@@ -4209,6 +4209,9 @@ definitions:
         type: string
       max_concurrency:
         type: integer
+      new_hosts:
+        description: 'NewHosts: it runs the script on hosts because they are new.'
+        type: boolean
       project_id:
         type: string
       request:
@@ -7748,6 +7751,53 @@ definitions:
     - limit
     - machines
     type: object
+  github_com_WangYihang_Platypus_internal_operations.NewHostRunView:
+    properties:
+      code:
+        type: string
+      finished_at_ms:
+        type: integer
+      script_id:
+        type: string
+      script_name:
+        type: string
+      seq:
+        type: integer
+      started_at_ms:
+        type: integer
+      state:
+        enum:
+        - queued
+        - running
+        - succeeded
+        - failed
+        - offline
+        - cancelled
+        - unknown
+        type: string
+      task_id:
+        description: 'TaskID and Seq name its result: the host Seq of that bulk task.'
+        type: string
+      waiting:
+        description: 'Waiting: nothing was sent to the host, and it is tried again.'
+        type: boolean
+    required:
+    - script_id
+    - script_name
+    - seq
+    - started_at_ms
+    - state
+    - task_id
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.NewHostRuns:
+    properties:
+      runs:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.NewHostRunView'
+        type: array
+    required:
+    - runs
+    type: object
   github_com_WangYihang_Platypus_internal_operations.NewSecondFactor:
     properties:
       secret:
@@ -9339,6 +9389,11 @@ definitions:
         type: string
       name:
         type: string
+      new_hosts:
+        description: |-
+          NewHosts runs it once on each host in scope that is approved after it was
+          turned on, when the host is online.
+        type: boolean
       schedule:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
@@ -9381,6 +9436,11 @@ definitions:
         description: LastRun is absent before the first.
       name:
         type: string
+      new_hosts:
+        description: |-
+          NewHosts: it also runs once on each host that is approved from now on,
+          with the same right.
+        type: boolean
       next_run_at_ms:
         type: integer
       project_id:
@@ -9412,7 +9472,7 @@ definitions:
         type: integer
       stopped_at_ms:
         description: |-
-          StoppedAtMs is when the schedule turned itself off, because who saved
+          StoppedAtMs is when it stopped to run by itself, because who saved
           the script last may no longer run commands. Saving it starts it again.
         type: integer
       text:
@@ -11922,6 +11982,11 @@ definitions:
         type: string
       name:
         type: string
+      new_hosts:
+        description: |-
+          NewHosts runs it once on each host in scope that is approved after it was
+          turned on, when the host is online.
+        type: boolean
       revision:
         description: |-
           Revision is that of the script the change was made on. When it is not
@@ -26464,6 +26529,43 @@ paths:
       summary: Collect the host's network security now
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/new_host_runs:
+    get:
+      description: |-
+        The first one first, each with how it ended. A script with new_hosts runs once on
+        each host that is approved after that was turned on. Needs hosts:exec.
+      operationId: new_host_runs
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.NewHostRuns'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the scripts that ran on a new host
+      tags:
+      - scripts
   /api/v1/projects/{pid}/hosts/{hid}/note:
     put:
       consumes:
@@ -32142,7 +32244,8 @@ paths:
       consumes:
       - application/json
       description: |-
-        With a schedule it also runs by itself, with the right of who saved it last.
+        With a schedule it also runs by itself, with the right of who saved it last. With
+        new_hosts it runs once on each host that is approved from then on.
         Needs hosts:exec.
       operationId: script_create
       parameters:

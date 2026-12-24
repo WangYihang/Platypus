@@ -71,6 +71,44 @@ func TestScheduledScriptFailed(t *testing.T) {
 	w.want(w.titles(open...))
 }
 
+// Runs on new hosts have an alert of their own, until the script succeeded on
+// each of them or the host is gone.
+func TestScriptFailedOnNewHosts(t *testing.T) {
+	w := newWorld(t, 3)
+	hosts := w.fleet.Hosts[0]
+	open := []string{storage.AlertOpen, storage.AlertAcknowledged}
+	s := &storage.Script{ProjectID: w.host.ProjectID, Name: "Tools", Text: "true", Interpreter: "sh", TimeoutSec: 1, UpdatedBy: "u"}
+	w.must(w.db.Scripts().Create(w.Context(), s, 1, w.now))
+	w.exec(`UPDATE scripts SET new_hosts = 1`)
+	run := func(h *storage.Host, isNew bool, state string) {
+		w.Helper()
+		w.now = w.now.Add(time.Hour)
+		w.must(w.db.BulkTasks().Create(w.Context(), &storage.BulkTask{
+			ID: fmt.Sprint("run", w.now.Unix()), ProjectID: s.ProjectID, Kind: "exec", MaxConcurrency: 1, ScriptID: s.ID, NewHosts: isNew, CreatedAt: w.now.UnixMilli(),
+		}, "", []*storage.BulkTaskHost{{HostID: h.ID, AgentID: h.AgentID, Hostname: h.Hostname, State: state}}))
+		w.timer(time.Minute)
+	}
+	run(hosts[0], true, storage.BulkSucceeded)
+	w.want(w.titles())
+	run(hosts[1], true, storage.BulkFailed)
+	run(hosts[2], true, storage.BulkUnknown)
+	w.want(w.titles(open...), "Tools failed on new hosts")
+	a := w.alerts()[0]
+	if a.Detail != "host-00001, host-00002" || a.HostID != "" || ScriptOf(a.Subject) != s.ID || alertPath(a) != "/activity/scripts/"+s.ID {
+		t.Errorf("alert %+v", a)
+	}
+	run(hosts[1], false, storage.BulkSucceeded)
+	w.want(w.titles(open...), "Tools failed on new hosts")
+	w.exec(`DELETE FROM hosts WHERE id = ?`, hosts[2].ID)
+	w.timer(time.Minute)
+	w.want(w.titles(open...))
+
+	w.now = w.now.Add(time.Hour)
+	w.must(w.db.Scripts().Stop(w.Context(), s, w.now))
+	w.timer(time.Minute)
+	w.want(w.titles(open...), "The schedule of Tools has stopped")
+}
+
 func TestAlertAboutNoHost(t *testing.T) {
 	a := storage.NoticedAlert{Event: storage.AlertEventOpened, Alert: &storage.Alert{Subject: "s1", Severity: "medium", Title: "Clean failed on 1 of 3 hosts"}}
 	if got := alertLine(a, true); got != "[medium] Clean failed on 1 of 3 hosts" {

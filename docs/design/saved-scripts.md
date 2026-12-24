@@ -101,6 +101,22 @@ Fedora 43 and 44, Alpine Linux 3.23, Arch Linux, openSUSE Leap 15.6 and 16.0. Th
 start was tried with systemd on Debian 12, Ubuntu 24.04 and Rocky Linux 9 only. Not tried: Red Hat, CentOS, OpenRC, that an update
 installs at night, a restart of the host.
 
+### New hosts (#649)
+
+`new_hosts` of a script, beside its schedule: once on each host that comes later. It takes the same way as a scheduled run
+(`runAsSaved`): the right of who saved it, checked again, `stopped_at` and the alert when it is gone, a bulk task as the result.
+
+- **The table `script_new_hosts` has the hosts that are no longer new to a script**, not a list of the new ones. Turning
+  it on puts every approved host there, and confirming a host as reinstalled puts that one there. So nothing has to happen
+  at the approval, and a server that was down misses nothing.
+- **The row and the bulk task are stored in one transaction**, and the key is script and host. Two servers that both
+  look create one run. After that the bulk task has its own claim for each host and survives a restart.
+- Nothing was sent (offline, or cancelled by the loss of the right): the host is new again after a minute. It may have been sent (`unknown`): it is
+  not run again, the alert tells. *Retry* takes over the row, so the page of the host shows the latest try.
+- The leader looks every 10 seconds, not at an event: approval, link, plugin and tag come in any order and on any server. It waits for
+  the plugin that runs commands, and up to two minutes for the machine ID that would show an old host.
+- The alert is a second one for the script, as a schedule without failures says nothing about the new hosts.
+
 ## Installing updates (#616)
 
 It is two kinds of bulk task, `package_check` and `package_install`, with a script that is part of the server. So the engine is the same, but it is not a row in the
@@ -177,7 +193,7 @@ For updates: choosing single packages, updates on a schedule (the systems have
 
 ## Storage and API
 
-Migration 000125: table `scripts`; `bulk_tasks` gets `script_id`, `scheduled` and `stop_after`. #616 needs none, so
+Migration 000128 (#649): `scripts.new_hosts`, `bulk_tasks.new_hosts`, table `script_new_hosts`. Migration 000125: table `scripts`; `bulk_tasks` gets `script_id`, `scheduled` and `stop_after`. #616 needs none, so
 000126 is free. Under `/api/v1/projects/{pid}`: `scripts` (list, create, change, delete), `scripts/{id}/run`; `package_updates/check` and
 `package_updates/install`. Runs are bulk tasks and need no new routes. All of it is in the activity log.
 
@@ -190,6 +206,9 @@ Migration 000125: table `scripts`; `bulk_tasks` gets `script_id`, `scheduled` an
 | The form | ![](saved-scripts/3-form-1440.webp) | ![](saved-scripts/3-form-390.webp) |
 | What will change | ![](saved-scripts/4-check-1440.webp) | ![](saved-scripts/4-check-390.webp) |
 | Installed, stopped after a failure | ![](saved-scripts/5-install-1440.webp) | ![](saved-scripts/5-install-390.webp) |
+| Ready-made scripts (#647), as built | ![](saved-scripts/6-ready-1440.webp) | ![](saved-scripts/6-ready-390.webp) |
+| The form with new hosts (#649), as built | ![](saved-scripts/7-new-hosts-form-1440.webp) | ![](saved-scripts/7-new-hosts-form-390.webp) |
+| The page of a new host, as built | ![](saved-scripts/8-new-host-1440.webp) | ![](saved-scripts/8-new-host-390.webp) |
 
 ## Decisions
 
@@ -201,5 +220,6 @@ Migration 000125: table `scripts`; `bulk_tasks` gets `script_id`, `scheduled` an
 | A host that was offline does not run it later; a run that the server missed is made up for within an hour | |
 | 30 scheduled runs are kept | |
 | One alert for each script | |
+| A host that comes while a script is stopped gets it when somebody saves the script again | It is still new, and nobody would remember it |
 | 5 hosts at a time, not fixed groups | |
 | *Activity → Scripts*, beside *Tasks* | |

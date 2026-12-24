@@ -53,7 +53,7 @@ function Ready({ script: s }: { script: ReadyScript }) {
     const name = s.name[lang];
     const add = useMutation({
         mutationFn: () =>
-            createScript(project.id, { name, text: s.text, interpreter: "sh", timeout_sec: DEFAULT_TIMEOUT_S, scope: {}, schedule: {} }),
+            createScript(project.id, { name, text: s.text, interpreter: "sh", timeout_sec: DEFAULT_TIMEOUT_S, scope: {}, schedule: {}, new_hosts: false }),
         onSuccess: (saved) => {
             client.setQueryData(qk.script(project.id, saved.id), saved);
             void client.invalidateQueries({ queryKey: qk.scriptList(project.id) });

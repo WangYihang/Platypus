@@ -12,11 +12,10 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { newScriptHref, readyScriptsHref, scriptHref, taskHref } from "@/layout/nav";
 import type { Script } from "@/lib/api";
 import { useScripts } from "@/lib/queries/scripts";
-import { scheduleText } from "@/lib/schedule";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { TaskCounts } from "@/pages/tasks/TaskProgress";
 
-import { savedBy } from "./scripts";
+import { savedBy, whenItRuns } from "./scripts";
 import { type T, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
@@ -87,7 +86,7 @@ const scriptColumns = (t: T, slug: string): CompleteColumn<Script>[] => [
                     <span className="block text-xs">{t("scripts:stoppedWhy", { who: savedBy(s) })}</span>
                 </>
             ) : (
-                scheduleText(s.schedule)
+                whenItRuns(s)
             ),
     },
     {

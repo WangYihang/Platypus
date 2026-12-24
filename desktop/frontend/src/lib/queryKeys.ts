@@ -193,6 +193,8 @@ export const qk = {
         ["scripts", projectId, "one", id] as const,
     scriptHosts: (projectId: string, of: object) =>
         ["scripts", projectId, "hosts", of] as const,
+    newHostRuns: (projectId: string, hostId: string) =>
+        ["scripts", projectId, "new-host", hostId] as const,
     // The prefix of all about a project's inspections and their runs.
     inspections: (projectId: string) =>
         ["inspections", projectId] as const,

@@ -221,6 +221,7 @@ hosts:exec
 	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
 	POST /api/v1/projects/:pid/package_updates/check
 	POST /api/v1/projects/:pid/package_updates/install
+	GET /api/v1/projects/:pid/hosts/:hid/new_host_runs
 	GET /api/v1/projects/:pid/ready_scripts
 	GET /api/v1/projects/:pid/script_hosts
 	GET /api/v1/projects/:pid/scripts

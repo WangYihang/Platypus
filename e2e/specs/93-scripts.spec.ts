@@ -41,6 +41,27 @@ test.describe("scripts", () => {
         await expect(page.getByTestId("host-result")).toContainText("Nothing was deleted.");
     });
 
+    test("a script runs once on a host that comes later, and its page has the result", async ({ page }) => {
+        await page.goto(`/projects/${slug}/activity/scripts/new`);
+        await page.getByRole("textbox", { name: "Name", exact: true }).fill("Usual tools");
+        await page.getByRole("textbox", { name: "Text" }).fill("echo welcome");
+        await page.getByRole("checkbox", { name: "Also run it once on each new host" }).click();
+        await page.getByRole("button", { name: "Save" }).click();
+        await expect(page.getByText("It runs on the next new host.")).toBeVisible();
+
+        agent = await spawnAgent({ projectID });
+        const [host] = await listProjectHosts(backendURL, token, projectID);
+        await waitForCommands(backendURL, token, projectID, host!.id);
+        const runs = page.getByTestId("data-table").or(page.getByRole("table"));
+        await expect(runs.getByRole("cell", { name: "New hosts" })).toBeVisible({ timeout: 30_000 });
+        await page.goto(`/projects/${slug}/hosts/${host!.id}/info`);
+        const result = page.getByTestId("new-host-scripts").getByRole("listitem");
+        await expect(result).toHaveCount(1);
+        await expect(result).toContainText("Succeeded");
+        await result.getByRole("link", { name: "Usual tools" }).click();
+        await expect(page.getByTestId("host-result")).toContainText("welcome");
+    });
+
     test("a ready-made script that needs settings opens in the form", async ({ page }) => {
         await page.goto(`/projects/${slug}/activity/scripts/ready`);
         await page.getByRole("button", { name: "Add “Add a user with an SSH key”" }).click();

@@ -1477,6 +1477,9 @@
         "script_failed": {
             "text": "{{name}} failed on {{failed}} of {{hosts}} hosts"
         },
+        "script_failed_new": {
+            "text": "{{name}} failed on new hosts"
+        },
         "script_failed_on": {
             "text": "{{hosts}}"
         },
@@ -1485,6 +1488,9 @@
         },
         "script_fine": {
             "text": "The last run had no failures."
+        },
+        "script_new_fine": {
+            "text": "No new host is left on which it failed."
         },
         "script_runs_again": {
             "text": "The schedule was started again."

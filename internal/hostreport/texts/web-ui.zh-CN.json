@@ -1620,6 +1620,9 @@
    "script_failed": {
     "text": "{{name}}：{{hosts}} 台主机中有 {{failed}} 台失败"
    },
+   "script_failed_new": {
+    "text": "“{{name}}”在新主机上失败"
+   },
    "script_failed_on": {
     "text": "{{hosts}}"
    },
@@ -1628,6 +1631,9 @@
    },
    "script_fine": {
     "text": "最近一次运行没有失败。"
+   },
+   "script_new_fine": {
+    "text": "已经没有它失败的新主机。"
    },
    "script_runs_again": {
     "text": "定时已重新开启。"

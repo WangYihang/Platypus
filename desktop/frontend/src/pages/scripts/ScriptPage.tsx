@@ -19,11 +19,10 @@ import { type Script, deleteScript } from "@/lib/api";
 import { statusOf } from "@/lib/apiError";
 import { useScript } from "@/lib/queries/scripts";
 import { qk } from "@/lib/queryKeys";
-import { scheduleText } from "@/lib/schedule";
 
 import RunScriptDialog from "./RunScriptDialog";
 import ScriptRuns from "./ScriptRuns";
-import { KEPT_RUNS, at, howItRuns, savedBy } from "./scripts";
+import { KEPT_RUNS, at, howItRuns, savedBy, whenItRuns } from "./scripts";
 import { t, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
@@ -56,7 +55,7 @@ function Loaded({ script }: { script: Script }) {
                     <span>
                         <ScopeText {...script.scope} />
                     </span>
-                    <span>{scheduleText(script.schedule)}</span>
+                    <span>{whenItRuns(script)}</span>
                 </span>
             }
             actions={<Actions script={script} />}
@@ -75,9 +74,10 @@ function Loaded({ script }: { script: Script }) {
                     </Card>
                 </div>
                 <div className="grid gap-4">
-                    {script.schedule && !!script.next_run_at_ms && (
+                    {!script.stopped_at_ms && (script.schedule || script.new_hosts) && (
                         <Card header={t("scripts:column.schedule")}>
-                            <p className="text-sm">{t("scripts:schedule.next", { time: at(script.next_run_at_ms) })}</p>
+                            {!!script.next_run_at_ms && <p className="text-sm">{t("scripts:schedule.next", { time: at(script.next_run_at_ms) })}</p>}
+                            {script.new_hosts && <p className="text-sm">{t("scripts:newHosts.only")}</p>}
                             <p className="mt-2 text-xs text-text-muted">{t("scripts:schedule.right", { who: savedBy(script) })}</p>
                         </Card>
                     )}

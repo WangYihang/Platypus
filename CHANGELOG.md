@@ -12,6 +12,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   changes and where it was tried. One click makes a copy in the project. What deletes only
   shows at first what it would delete. API: `GET /ready_scripts`. See
   [the guide](docs/scripts.md#ready-made-scripts).
+- (scripts) **A script can run once on each new host** (#649), all or by tag, when the host
+  is approved, with the right of whoever saved the script last. The result is on the page of
+  the host, and a failure opens an alert. API: `new_hosts` of a script,
+  `GET /hosts/{host_id}/new_host_runs`. See [the guide](docs/scripts.md#new-hosts).
 
 ### Added (v2.1.0)
 

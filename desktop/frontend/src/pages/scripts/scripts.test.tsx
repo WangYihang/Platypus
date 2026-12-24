@@ -84,7 +84,7 @@ beforeEach(() => vi.clearAllMocks());
 
 test("a schedule that stopped says whose right is gone", async () => {
     show(PATHS.list, { stopped_at_ms: 5, next_run_at_ms: 0 });
-    expect(await screen.findByText("The schedule has stopped")).toBeInTheDocument();
+    expect(await screen.findByText("It no longer runs by itself")).toBeInTheDocument();
     expect(screen.getByText("alice may no longer run commands")).toBeInTheDocument();
     expect(screen.queryByText(/Every day/)).toBeNull();
 });
@@ -118,12 +118,20 @@ test("saving an outdated script keeps what was typed and says why", async () => 
     expect(sent[0]).toMatchObject({ method: "PATCH", path: "/scripts/s1", body: { revision: 4, text: "rm -rf /var/log/old x", schedule: script.schedule } });
 });
 
+test("a script that is set to run on new hosts says so and is saved with that", async () => {
+    show(`${PATHS.one}/edit`, { schedule: undefined, next_run_at_ms: 0 });
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Also run it once on each new host" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ method: "PATCH", body: { schedule: {}, new_hosts: true } });
+});
+
 test("a copy runs only by hand at first", async () => {
-    show(`${PATHS.list}/new?from=s1`);
+    show(`${PATHS.list}/new?from=s1`, { new_hosts: true });
     expect(await screen.findByLabelText(/^Name/)).toHaveValue("Clean logs (copy)");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toMatchObject({ method: "POST", path: "/scripts", body: { text: script.text, scope: script.scope, schedule: {} } });
+    expect(sent[0]).toMatchObject({ method: "POST", path: "/scripts", body: { text: script.text, scope: script.scope, schedule: {}, new_hosts: false } });
 });
 
 test("one click copies a ready-made script, which does not run by itself", async () => {
@@ -135,7 +143,7 @@ test("one click copies a ready-made script, which does not run by itself", async
         {
             method: "POST",
             path: "/scripts",
-            body: { name: "Find large files", text: "find /", interpreter: "sh", timeout_sec: 300, scope: {}, schedule: {} },
+            body: { name: "Find large files", text: "find /", interpreter: "sh", timeout_sec: 300, scope: {}, schedule: {}, new_hosts: false },
         },
     ]);
 });

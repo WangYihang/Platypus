@@ -127,6 +127,7 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
                 <span>{kindLabel(task.kind)}</span>
             )}
             {task.scheduled && <span>{t("tasks:scheduled")}</span>}
+            {task.new_hosts && <span>{t("tasks:newHosts")}</span>}
             <span>
                 <Trans
                     k="tasks:startedBy"

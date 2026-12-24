@@ -28,6 +28,7 @@ import { useHostContext } from "./HostContext";
 import HostNote from "./HostNote";
 import { HostMuted } from "@/pages/alerts/mutes/later";
 import HostProblems from "./HostProblems";
+import NewHostScripts from "./NewHostScripts";
 import InfoMetrics from "./InfoMetrics";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
 import { formatBytes } from "./format";
@@ -51,6 +52,7 @@ export default function InfoTab() {
                 <>
                     <HostMuted host={host} />
                     <HostProblems host={host} access={access} />
+                    <NewHostScripts host={host} access={access} />
                     <InfoMetrics host={host} sysInfo={sysInfo} />
                     <HostNote projectID={host.project_id} hostID={hostID} />
                 </>

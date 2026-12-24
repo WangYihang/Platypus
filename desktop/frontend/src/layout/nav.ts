@@ -175,8 +175,9 @@ export function alertsHref(slug: string, kind?: string): string {
     return projectHref(slug, kind ? `alerts/list?kind=${kind}` : "alerts");
 }
 
-export function taskHref(slug: string, taskID: string): string {
-    return projectHref(slug, `activity/tasks/${taskID}`);
+// taskHref is a task, or what one host of it (its seq) answered.
+export function taskHref(slug: string, taskID: string, seq?: number): string {
+    return projectHref(slug, `activity/tasks/${taskID}${seq === undefined ? "" : `?host=${seq}`}`);
 }
 
 const SCRIPTS = "activity/scripts";

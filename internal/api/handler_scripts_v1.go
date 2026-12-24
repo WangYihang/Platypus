@@ -37,6 +37,7 @@ func RegisterV1ScriptRoutes(engine *gin.Engine, links *core.AgentLinkService, rb
 	g.POST("/scripts", createScript(ops))
 	g.GET("/script_hosts", scriptHosts(ops))
 	g.GET("/ready_scripts", readyScripts(ops))
+	g.GET("/hosts/:hid/new_host_runs", newHostRuns(ops))
 	g.GET("/scripts/:id", getScript(ops))
 	g.PATCH("/scripts/:id", updateScript(ops))
 	g.DELETE("/scripts/:id", deleteScript(ops))
@@ -120,10 +121,35 @@ func readyScripts(ops *operations.Service) gin.HandlerFunc {
 	}
 }
 
+// newHostRuns lists the scripts that ran on a host because it was new.
+//
+// @Summary     List the scripts that ran on a new host
+// @Description The first one first, each with how it ended. A script with new_hosts runs once on
+// @Description each host that is approved after that was turned on. Needs hosts:exec.
+// @ID          new_host_runs
+// @Tags        scripts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} operations.NewHostRuns
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/new_host_runs [get]
+func newHostRuns(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.NewHostRuns.Do(c.Request.Context(), restCaller(c), &operations.NewHostRunsRequest{
+			HostTarget: operations.HostTarget{Project: c.Param("pid"), Host: c.Param("hid")},
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
 // createScript saves a new script.
 //
 // @Summary     Create a script
-// @Description With a schedule it also runs by itself, with the right of who saved it last.
+// @Description With a schedule it also runs by itself, with the right of who saved it last. With
+// @Description new_hosts it runs once on each host that is approved from then on.
 // @Description Needs hosts:exec.
 // @ID          script_create
 // @Tags        scripts

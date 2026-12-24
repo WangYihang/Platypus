@@ -176,6 +176,7 @@
     },
     "script": "脚本",
     "scheduled": "定时运行",
+    "newHosts": "在新主机上运行",
     "stopped": {
         "title_other": "{{count}} 台主机没有开始",
         "why": "有其他主机失败，任务已停止。没有开始的主机没有任何改动。"
