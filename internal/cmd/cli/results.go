@@ -107,7 +107,8 @@ func (rc *runContext) showResult(r *platypus.Result) {
 	if r.Truncated {
 		notes = append(notes, "the output was longer")
 	}
-	if r.Error != "" && !slices.Contains(notes, r.Error) {
+	said := r.Error == fmt.Sprintf("exit status %d", r.ExitCode) || slices.Contains(notes, r.Error)
+	if r.Error != "" && !said {
 		notes = append(notes, r.Error)
 	}
 	if len(notes) > 0 {

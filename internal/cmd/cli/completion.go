@@ -69,8 +69,9 @@ func candidates(ctx context.Context, node *kong.Node, before []string, current s
 		return nil
 	}
 	positionals := 0
-	for i := 0; i < len(before); i++ {
-		word := before[i]
+	for len(before) > 0 {
+		word := before[0]
+		before = before[1:]
 		switch {
 		case word == "--":
 			return nil // a command for a host
@@ -80,10 +81,10 @@ func candidates(ctx context.Context, node *kong.Node, before []string, current s
 				continue
 			}
 			if !hasValue {
-				if i++; i == len(before) {
+				if len(before) == 0 {
 					return valuesOf(ctx, conn, flag.Value)
 				}
-				value = before[i]
+				value, before = before[0], before[1:]
 			}
 			conn.take(flag.Name, value)
 		default:

@@ -90,6 +90,9 @@ func (c *execCmd) onOne(rc *runContext) error {
 		command = append(shell, strings.Join(command, " "))
 	}
 	r, err := host.Exec(rc, command[0], command[1:]...)
+	if errors.Is(err, context.Canceled) {
+		return &explained{"interrupted; the command may go on, on the host", err}
+	}
 	if err != nil {
 		return err
 	}

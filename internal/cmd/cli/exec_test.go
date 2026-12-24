@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
+	"time"
 
 	platypus "github.com/WangYihang/Platypus/sdk/go/v2"
 )
@@ -49,5 +51,19 @@ func TestShowResult(t *testing.T) {
 		if out.String() != c.out || errOut.String() != c.errOut {
 			t.Errorf("%+v: %q, %q", c.r, out.String(), errOut.String())
 		}
+	}
+}
+
+// The server cannot stop a command, so the user has to know that it goes on.
+func TestServerExecInterrupted(t *testing.T) {
+	s := useServer(t)
+	s.signIn(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	time.AfterFunc(time.Second, cancel)
+	var errOut bytes.Buffer
+	code := run(&runContext{Context: ctx, in: strings.NewReader(""), out: io.Discard, errOut: &errOut}, []string{"exec", s.host.Name, "--", "sleep", "3"})
+	if code != exitInterrupted || !strings.Contains(errOut.String(), "may go on") {
+		t.Errorf("exit code %d, %s", code, errOut.String())
 	}
 }
