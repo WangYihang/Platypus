@@ -149,7 +149,7 @@ func TestSummarise_WaitDrains(t *testing.T) {
 	m, id, db := seedFinishedRecording(t, true, srv.URL)
 
 	m.summarise(id)
-	m.Wait()
+	m.Wait(t.Context())
 
 	rec, err := db.TerminalRecordings().Get(context.Background(), id)
 	if err != nil {
@@ -160,6 +160,17 @@ func TestSummarise_WaitDrains(t *testing.T) {
 	}
 }
 
+// A model that does not answer cannot hold the shutdown.
+func TestWaitEndsWithTheContext(t *testing.T) {
+	m := &Manager{}
+	hold := make(chan struct{})
+	defer close(hold)
+	m.wg.Go(func() { <-hold })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	m.Wait(ctx)
+}
+
 // TestSummarise_NoClientIsNoop guards the default deployment: with no
 // API key configured nothing is spawned, so Wait returns immediately
 // and no row is touched.
@@ -168,7 +179,7 @@ func TestSummarise_NoClientIsNoop(t *testing.T) {
 	m.llm = llm.New("", "", "") // no API key → Available() == false
 
 	m.summarise(id)
-	m.Wait()
+	m.Wait(t.Context())
 
 	rec, _ := db.TerminalRecordings().Get(context.Background(), id)
 	if rec.Summary != "" {

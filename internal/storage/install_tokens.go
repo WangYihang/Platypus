@@ -199,11 +199,9 @@ func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID 
 		func(t *InstallDownloadToken) []string { return []string{timeKey(t.IssuedAt), t.DownloadID} })
 }
 
-// installTokenRejection says why a token cannot be used, or that it can
+// Rejection says why the token cannot be used, or that it can
 // (InstallOutcomeSuccess).
-func installTokenRejection(
-	t *InstallDownloadToken, secret []byte, now time.Time,
-) InstallTokenOutcome {
+func (t *InstallDownloadToken) Rejection(secret []byte, now time.Time) InstallTokenOutcome {
 	switch {
 	case subtle.ConstantTimeCompare(sha256Sum(secret), t.SecretHash) != 1:
 		return InstallOutcomeInvalidSecret
@@ -291,7 +289,7 @@ func (r *InstallDownloadTokenRepo) TryConsume(
 	if err != nil {
 		return nil, "", err
 	}
-	if outcome := installTokenRejection(t, secret, now); outcome != InstallOutcomeSuccess {
+	if outcome := t.Rejection(secret, now); outcome != InstallOutcomeSuccess {
 		return t, outcome, nil
 	}
 	consumed, err := consumeInstallDownloadTx(
@@ -469,9 +467,9 @@ func (r *InstallDownloadEventRepo) Record(ctx context.Context, e *InstallDownloa
 		INSERT INTO install_download_events
 			(at, download_id, client_ip, client_ua, pat_token_id, outcome, error_detail)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		e.At.UTC(), e.DownloadID,
+		e.At.UTC(), truncateUTF8(e.DownloadID, maxActivityID),
 		nullableString(e.ClientIP),
-		nullableString(e.ClientUA),
+		nullableString(truncateUTF8(e.ClientUA, maxActivityID)),
 		nullableString(e.PATTokenID),
 		e.Outcome,
 		nullableString(e.ErrorDetail),

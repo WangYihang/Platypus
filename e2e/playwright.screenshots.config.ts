@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 import base, { devServer } from "./playwright.config";
-import { FRONTEND_PORT, baseURL } from "./fixtures/env";
+import { BACKEND_HOST, BACKEND_PORT, FRONTEND_PORT, baseURL } from "./fixtures/env";
 
 // The images in docs/screenshots and docs/zh/screenshots, taken by
 // `task e2e:screenshots` only. They have a config and a directory of their
@@ -21,6 +21,8 @@ export default defineConfig({
                 deviceScaleFactor: 2,
                 timezoneId: "UTC",
                 locale: "en-US",
+                // The images show a name of the server, not an address of this machine.
+                launchOptions: { args: [`--host-resolver-rules=MAP platypus.example.com:443 ${BACKEND_HOST}:${BACKEND_PORT}`] },
                 trace: "off",
                 video: "off",
             },

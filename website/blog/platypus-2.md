@@ -45,8 +45,9 @@ Before you start:
 - Reading files on hosts now needs the role Operator. Viewer is not enough.
 - Sign your own plugins again before you upgrade the server.
 - There are no new agents for MIPS and 32-bit FreeBSD. Installed ones keep running.
+- Scripts with an access token can no longer change the account of its owner, such as the password. New passwords need at least 8 characters.
 
-The [upgrade guide](../../docs/upgrading.md) has the steps. There is also a [longer list of changes](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/whats-new.md#before-you-upgrade).
+The [upgrade guide](../../docs/upgrading.md) has the steps. If you use v2.0.0-rc.2 or v2.0.0-rc.3, less has changed for you. [What is new](../../docs/whats-new.md#before-you-upgrade) says what to look at from each version.
 
 ## What is missing or not tested
 
@@ -56,6 +57,8 @@ The [upgrade guide](../../docs/upgrading.md) has the steps. There is also a [lon
 - The Linux distributions were tested in containers. Services, the system log and reboots were not part of these tests.
 - The health check for disks has not been tried on a physical disk.
 - We measured the server with up to 1,000 simulated hosts. 5,000 hosts have not been measured.
+- There is a desktop app, but no download for it yet. Use the web interface, or [build the app](../../README.md#build-the-desktop-app) from the source.
+- The [Python client](../../sdk/python/README.md) comes to PyPI with v2.1.0. Its calls will change until then.
 
 The [compatibility page](/platforms/) lists what was tested on each system.
 

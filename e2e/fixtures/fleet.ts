@@ -1,5 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
+import type { InstalledPlugin, PluginCompatJSON } from "@/lib/api/schema.gen";
+
 import { hostTimeline } from "./timeline";
 import { fakeCompare } from "./compare";
 import { fileIntegrity } from "./file_integrity";
@@ -34,6 +36,18 @@ const INSTALLED = sys(
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
     "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "security-windows", "pkg-audit-windows", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
+
+const installedPlugin = (id: string): InstalledPlugin => ({
+    id,
+    name: id,
+    author: "Platypus",
+    version: "1.0.0",
+    enabled: true,
+    granted_capabilities: [],
+    install_unix: now() - 30 * DAY,
+    publisher_key_id: "9f2c1ab4",
+    publisher_status: "system",
+});
 
 type FakeTag = { key: string; value?: string };
 type FakeHost = Record<string, unknown> & {
@@ -85,7 +99,7 @@ function hosts(): FakeHost[] {
             primary_mac: "02:00:5e:10:0b:11",
             egress_ip: "192.0.2.11",
             public_ipv4: "192.0.2.11",
-            public_ipv4_info: { ip: "192.0.2.11", version: 4, country: "德国", province: "黑森州", city: "法兰克福", isp: "Hetzner Online" },
+            public_ipv4_info: { ip: "192.0.2.11", version: 4, country: "Germany", country_code: "DE", province: "Hesse", city: "Frankfurt am Main", isp: "Hetzner Online" },
             public_ipv6: "2001:db8:42::11",
             security_severity_counts: { critical: 0, high: 2, medium: 1, low: 0, info: 4 },
             tags: [{ key: "env", value: "prod" }, { key: "role", value: "web" }, { key: "team", value: "shop" }],
@@ -1163,7 +1177,10 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
                 const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware|devtools|git-repos/.test(p)) : INSTALLED;
-                return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
+                return reply(route, { plugins: have.map(installedPlugin) });
+            }
+            if (rest === "/plugin_compat") {
+                return reply(route, { agent_support: { features: [], host_functions: [], legacy: false }, blocks: [] } satisfies PluginCompatJSON);
             }
             return route.fallback();
         }

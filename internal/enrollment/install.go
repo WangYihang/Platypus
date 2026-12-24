@@ -2,7 +2,6 @@ package enrollment
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"strings"
@@ -180,24 +179,26 @@ type ConsumeContext struct {
 func (s *Service) ConsumeInstallDownload(ctx context.Context, raw string, cctx ConsumeContext) (*ConsumeResult, error) {
 	id, secret, err := parseInstallToken(raw)
 	if err != nil {
-		s.logInstallEvent(ctx, "", cctx, "", "malformed", "")
+		if s.isFirstRefusal("malformed", cctx.ClientIP) {
+			s.logInstallEvent(ctx, "", cctx, "", "malformed", "")
+		}
 		return &ConsumeResult{Outcome: "malformed"}, ErrMalformed
 	}
 
-	// Pre-check: is the install token even plausibly live? Cheap read
-	// avoids minting a throwaway PAT against an invalid request.
+	// A link that cannot be used gets no PAT, not even for a moment.
 	tok, err := s.db.InstallDownloadTokens().Get(ctx, id)
 	if err != nil {
-		s.logInstallEvent(ctx, id, cctx, "", "unknown_id", "")
+		if s.isFirstRefusal("unknown_id", cctx.ClientIP) {
+			s.logInstallEvent(ctx, id, cctx, "", "unknown_id", "")
+		}
 		return &ConsumeResult{Outcome: "unknown_id"}, nil
 	}
 
-	// Check secret first (constant-time). If it's wrong we log and bail
-	// without minting the PAT.
-	hash := sha256.Sum256(secret)
-	if !bytesEqualCT(hash[:], tok.SecretHash) {
-		s.logInstallEvent(ctx, id, cctx, "", "invalid_secret", "")
-		return &ConsumeResult{Outcome: "invalid_secret"}, nil
+	if outcome := tok.Rejection(secret, time.Now().UTC()); outcome != storage.InstallOutcomeSuccess {
+		if s.isFirstRefusal(string(outcome)+" "+tok.DownloadID, cctx.ClientIP) {
+			s.logInstallEvent(ctx, id, cctx, "", string(outcome), "")
+		}
+		return &ConsumeResult{Outcome: string(outcome)}, nil
 	}
 
 	// Now mint the PAT. It inherits TTL + binding + auto_approve

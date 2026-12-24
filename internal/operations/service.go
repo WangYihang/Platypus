@@ -99,8 +99,13 @@ type Deps struct {
 	// PasswordThrottle does the same for the current password that a
 	// password change asks for, per session. Nil disables it.
 	PasswordThrottle LoginThrottle
-	// SetupRefusals limits refused attempts to set the server up. Nil disables it.
-	SetupRefusals SetupRefusals
+	// SetupLimiter limits refused attempts to set the server up, by address.
+	// Nil disables it.
+	SetupLimiter Limiter
+	// FirstRefusal says whether an address was not refused in this way for a
+	// while. Only then a refusal that anybody can cause gets an activity row.
+	// Nil records all.
+	FirstRefusal func(kind, ip string) bool
 	// Codes keeps the codes that sign a command line in. Nil disables them.
 	Codes authn.Codes
 	// SecondFactorRequired says whether a user must have a second factor
@@ -195,7 +200,8 @@ type Service struct {
 	loginThrottle    LoginThrottle
 	codes            authn.Codes
 	passwordThrottle LoginThrottle
-	setupRefusals    SetupRefusals
+	setupLimiter     Limiter
+	firstRefusal     func(kind, ip string) bool
 	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
 
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
@@ -618,7 +624,7 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupRefusals: d.SetupRefusals,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,

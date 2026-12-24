@@ -3,6 +3,7 @@ package activity
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -157,4 +158,31 @@ func TestRecorder_RecordWithContext_HonoursCancel(t *testing.T) {
 	case <-time.After(500 * time.Millisecond):
 		t.Fatal("RecordWithContext did not honour ctx cancellation")
 	}
+}
+
+func TestRecorder_CloseWithinGivesUp(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "platypus.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	busy, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := busy.Exec(`DELETE FROM activities`); err != nil { // nobody else can write
+		t.Fatal(err)
+	}
+	r := New(db)
+	for range 3 {
+		r.Record(Input{Category: storage.CategoryAgent, Action: "x"})
+	}
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	r.CloseWithin(ended)
+	if len(r.queue) == 0 {
+		t.Error("it waited for the database")
+	}
+	_ = busy.Rollback()
+	r.Close() // the writer goes on, and has the database open
 }

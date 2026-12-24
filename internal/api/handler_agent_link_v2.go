@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"sync"
 	"time"
@@ -200,7 +201,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		log.L.Warn("link.handshake_failed",
 			"remote_addr", c.Request.RemoteAddr,
 			"client_ip", c.ClientIP(),
-			"error", err.Error(),
+			"error", fmt.Sprintf("%.500s", err), // may quote headers of any length
 		)
 		return
 	}
@@ -209,12 +210,13 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	if welcome.Status == link.WelcomeOK {
 		welcome.ServerKeys = h.serverKeysToPin(c.Request.Context())
 	} else {
+		// The certificate may be from anybody.
 		log.L.Warn("link.refused",
-			"agent_id", agent.AgentID,
-			"project_id", agent.ProjectID,
+			"agent_id", fmt.Sprintf("%.200s", agent.AgentID),
+			"project_id", fmt.Sprintf("%.200s", agent.ProjectID),
 			"client_ip", c.ClientIP(),
 			"status", welcome.Status,
-			"reason", welcome.Message,
+			"reason", fmt.Sprintf("%.500s", welcome.Message),
 		)
 	}
 	conn, err := peer.Respond(welcome)

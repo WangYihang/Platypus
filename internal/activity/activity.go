@@ -156,14 +156,26 @@ func (r *Recorder) Time(in Input, fn func() error) error {
 // exit. Blocks until the writer has finished processing everything it
 // had in hand when Close was called. Safe to call multiple times;
 // only the first call has an effect.
-func (r *Recorder) Close() {
+func (r *Recorder) Close() { r.CloseWithin(context.Background()) }
+
+// CloseWithin is Close, but waits no longer than ctx.
+func (r *Recorder) CloseWithin(ctx context.Context) {
 	if r == nil {
 		return
 	}
 	r.closeOnce.Do(func() {
 		close(r.closing)
 	})
-	r.wg.Wait()
+	written := make(chan struct{})
+	go func() {
+		r.wg.Wait()
+		close(written)
+	}()
+	select {
+	case <-written:
+	case <-ctx.Done():
+		log.Warn("activity: gave up with %d rows not written", len(r.queue))
+	}
 }
 
 // writer is the single consumer of the queue. It drains each event

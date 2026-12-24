@@ -195,27 +195,12 @@ func (s *Service) notSetUp(ctx context.Context, c *Call) error {
 	return nil
 }
 
-// SetupRefusals counts, by address, the refused attempts to set the server up.
-// Refused reports whether this is the first audited one for a while, and how
-// long to wait after too many.
-type SetupRefusals interface {
-	Refused(ip string, audited bool) (first bool, wait time.Duration)
-}
-
-// refuseSetup answers a wrong secret or key. Anybody can send one, so an address
-// gets one activity row for a while. The right one is random and long, and never
-// has to wait: others may have the same address.
+// refuseSetup answers a wrong secret or key. The right one is random and long,
+// and never has to wait: others may have the same address.
 func (s *Service) refuseSetup(c *Call, kind apierror.Code, why string) error {
-	c.setOutcome(storage.OutcomeDenied, why)
-	if s.setupRefusals == nil {
-		return Errorf(kind, "%s", why)
-	}
-	first, wait := s.setupRefusals.Refused(c.Caller.IP, c.Spec.Audit != nil)
-	if !first {
-		c.skipAudit()
-	}
-	if wait > 0 {
-		return &Error{Kind: apierror.CodeRateLimited, Msg: "too many refused attempts — wait a moment and try again", RetryAfter: wait}
+	s.refusedByAddress(c, why)
+	if ip := c.Caller.IP; s.setupLimiter != nil && !s.setupLimiter.Allow(ip) {
+		return &Error{Kind: apierror.CodeRateLimited, Msg: "too many refused attempts — wait a moment and try again", RetryAfter: s.setupLimiter.RetryAfter(ip)}
 	}
 	return Errorf(kind, "%s", why)
 }
@@ -287,12 +272,12 @@ func errInvalidCredentials() error {
 // or bcrypt work.
 func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSession, error) {
 	ip := c.Caller.IP
-	c.setMeta("username", req.Username)
+	c.setMeta("username", TruncateForAudit(req.Username, maxUsernameRecorded))
 	end, retryAfter := beginAttempt(ctx, s.loginThrottle, ip, req.Username)
 	if end == nil {
 		c.setAction("user.login_blocked")
 		c.setMeta("client_ip", ip)
-		c.setOutcome(storage.OutcomeDenied, "rate limit exceeded")
+		s.refusedByAddress(c, "rate limit exceeded")
 		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many login attempts — wait a moment and try again", RetryAfter: retryAfter}
 	}
 	defer end(LoginUnchecked)
@@ -380,6 +365,18 @@ func (s *Service) loginFactor(ctx context.Context, c *Call, u *user.User, f *sto
 		loginFailed(c, cmp.Or(reason, "wrong_code"), "the code of the second factor: "+refused.Reason)
 	}
 	return used, false, err
+}
+
+// maxUsernameRecorded bounds a name that nobody has checked, in bytes.
+const maxUsernameRecorded = 256
+
+// refusedByAddress records a refusal that anybody can cause, once for each
+// address and action in a while.
+func (s *Service) refusedByAddress(c *Call, why string) {
+	c.setOutcome(storage.OutcomeDenied, why)
+	if s.firstRefusal != nil && !s.firstRefusal(c.Spec.Name, c.Caller.IP) {
+		c.skipAudit()
+	}
 }
 
 // loginFailed records a refused password in the activity row.

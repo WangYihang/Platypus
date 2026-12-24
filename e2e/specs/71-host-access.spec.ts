@@ -191,6 +191,7 @@ test("a host without the collectors says what to install", async ({ page }) => {
     }
     await page.getByRole("link", { name: "Open Plugins" }).click();
     await expect(page).toHaveURL(`${H}/host-web/plugins`);
+    await expect(page.getByTestId("host-view-body-plugins")).toContainText("com.platypus.sys-info");
 });
 
 test("a host never collected from says so", async ({ page }) => {

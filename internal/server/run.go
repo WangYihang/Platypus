@@ -243,16 +243,17 @@ func Run(cfg *config.Options) {
 	defer cancel()
 	cl.shutdown(shutdownCtx, httpSrv, cfg.ShutdownGrace)
 
-	// Drain in-flight recording summarisers. They run on their own
-	// background contexts (a request-scoped one would be cancelled
-	// before the LLM answers), so without this the process could exit
-	// with a summary half-written.
-	recMgr.Wait()
+	// Summaries and uploads of recordings that are under way. They leave
+	// some of the time for the writes below.
+	end, _ := shutdownCtx.Deadline()
+	recCtx, cancelRec := context.WithDeadline(shutdownCtx, end.Add(-shutdownSlack/2))
+	defer cancelRec()
+	recMgr.Wait(recCtx)
 	if err := db.PermissionUses().Flush(shutdownCtx); err != nil {
 		log.L.Warn("permission_uses.write_failed", "error", err.Error())
 	}
 	cl.Close(shutdownCtx)
-	activity.GetRecorder().Close() // writes server.stop and what else is waiting
+	activity.GetRecorder().CloseWithin(shutdownCtx) // writes server.stop and what else is waiting
 	stopRun()
 	log.Success("Server stopped cleanly")
 	if restores.Restoring() {
