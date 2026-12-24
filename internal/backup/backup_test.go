@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -451,6 +452,23 @@ func TestUnpackLeavesTheKEKOut(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "keys", "ca.kek")); (err == nil) != with {
 			t.Errorf("with the KEK %v: %v", with, err)
 		}
+	}
+}
+
+func TestAPasswordLeavesNoMemoryBehind(t *testing.T) {
+	src := newServer(t, kekA, nil)
+	defer func(before int) { backup.WorkFactor = before }(backup.WorkFactor)
+	backup.WorkFactor = 14 // 16 MB
+	data := create(t, src, backup.CreateOptions{Password: password})
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	if _, err := backup.KEK(bytes.NewReader(data), ask); err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	if after.HeapAlloc > before.HeapAlloc+8<<20 {
+		t.Errorf("%d MB are left", (after.HeapAlloc-before.HeapAlloc)>>20)
 	}
 }
 

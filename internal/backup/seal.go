@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"runtime/debug"
 
 	"filippo.io/age"
 )
@@ -64,6 +65,8 @@ func open(r io.Reader, password func() (string, error)) (io.Reader, error) {
 	// A file could ask for more memory than the server has.
 	id.SetMaxWorkFactor(maxWorkFactor)
 	plain, err := age.Decrypt(br, id)
+	// Each password took 256 MB, which would still be there at the next one.
+	debug.FreeOSMemory()
 	if _, ok := errors.AsType[*age.NoIdentityMatchError](err); ok {
 		return nil, ErrPassword
 	}
