@@ -101,7 +101,7 @@ function One({ event: e, slug }: { event: TimelineEvent; slug: string }) {
             </div>
         );
     }
-    if (e.activity) return <ActivityDetail item={e.activity} />;
+    if (e.activity) return <ActivityDetail item={e.activity} withAction />;
     return <DataList items={[when, ...facts(e)]} />;
 }
 
