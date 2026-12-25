@@ -43,6 +43,7 @@ export * from "./services";
 export * from "./backups";
 export * from "./devtools_git";
 export * from "./disk_space";
+export * from "./log_search";
 export * from "./network_machines";
 export * from "./hostWork";
 export * from "./problems";

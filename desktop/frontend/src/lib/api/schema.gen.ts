@@ -4814,6 +4814,76 @@ export interface ListenerOwner {
     user: string;
 }
 
+export interface LogEntry {
+    /** Cut: it was longer. */
+    cut?: boolean;
+    /** Source is the program, the file or the container. */
+    source: string;
+    text: string;
+    /** Time is by the clock of the host, RFC 3339, or "" when it has none. */
+    time?: string;
+}
+
+export interface LogSearchBody {
+    agent_ids: string[];
+    /**
+     * Name is a service of the journal (may be empty), the path of a file, or the
+     * name of a container.
+     */
+    name?: string;
+    /** Selector is how the hosts were chosen, for the activity log only. */
+    selector?: string;
+    since: string;
+    source: "journal" | "file" | "container";
+    text: string;
+    until: string;
+}
+
+export interface LogSearchEnd {
+    entries: number;
+    hosts: number;
+    /** MaskedValues is how many secrets the inventory policy masked. */
+    masked_values: number;
+}
+
+export interface LogSearchEvent {
+    code?: string;
+    error?: string;
+    host?: LogSearchHost;
+    result?: LogSearchEnd;
+}
+
+export interface LogSearchHost {
+    agent_id: string;
+    /**
+     * Code is no_journal, no_file, not_a_file, not_readable, no_container,
+     * no_tool, not_reached (the search ended before its turn), or that of an error.
+     */
+    code?: string;
+    /** Entries are the newest first; those without a time come last. */
+    entries: LogEntry[];
+    error?: string;
+    /** From and Until are what was searched of a partial host, where known. */
+    from?: string;
+    host_id: string;
+    hostname: string;
+    /** OwnOnly: the agent may not read the entries of others in the journal. */
+    own_only?: boolean;
+    /** Skipped: there are files compressed in another way than gzip. */
+    skipped?: boolean;
+    /**
+     * State is done; partial, when Stopped says why not everything was
+     * searched; or failed, when Code says why.
+     */
+    state: "done" | "partial" | "failed";
+    /**
+     * Stopped is entries or bytes (there are more), read (the files are too
+     * large), time or error.
+     */
+    stopped?: "entries" | "bytes" | "read" | "time" | "error";
+    until?: string;
+}
+
 export interface LoginRequest {
     /**
      * Code is of the second factor, if the user has one: the six digits of the

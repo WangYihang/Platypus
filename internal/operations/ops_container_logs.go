@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -20,8 +21,8 @@ import (
 const (
 	defaultLogLines = 200
 	maxLogLines     = 5000
-	// containerLogsTimeout is how long the lines are read; those that came
-	// until then are the answer.
+	// containerLogsTimeout is how long lines are read; those that came until
+	// then are the answer.
 	containerLogsTimeout = 30 * time.Second
 )
 
@@ -78,7 +79,10 @@ func (s *Service) containerLogs(ctx context.Context, c *Call, req *ContainerLogs
 	}
 	stdout, stderr := &logReader{}, &logReader{stderr: true}
 	out = &ContainerLogs{}
-	code, err := s.readProcess(ctx, c, containerProgram, containerArgs(ct, args...), stdout.write, stderr.write)
+	run := &v2pb.ProcessOpenRequest{Command: containerProgram, Args: containerArgs(ct, args...)}
+	rctx, cancel := context.WithTimeout(ctx, containerLogsTimeout)
+	defer cancel()
+	code, err := s.readProcess(rctx, c.Host, run, nil, stdout.write, stderr.write)
 	stdout.end()
 	stderr.end()
 	if err != nil {
@@ -116,11 +120,11 @@ func (r *ContainerLogsRequest) bounds() (lines int, since time.Time, err error) 
 	return lines, since.UTC(), nil
 }
 
-// readProcess runs a program that ends by itself on the call's host and hands
-// on what it writes. It returns the exit code. A stream, not an exec: that
-// holds the whole output in the plugin's small memory.
-func (s *Service) readProcess(ctx context.Context, c *Call, program string, args []string, stdout, stderr func([]byte)) (int32, error) {
-	agentID, err := needAgent(c)
+// readProcess runs a program that ends by itself on a host, gives it stdin and
+// hands on what it writes, for as long as ctx lasts. It returns the exit code. A stream, not an exec:
+// that holds the whole output in the plugin's small memory.
+func (s *Service) readProcess(ctx context.Context, h *storage.Host, run *v2pb.ProcessOpenRequest, stdin []byte, stdout, stderr func([]byte)) (int32, error) {
+	agentID, err := needAgent(&Call{Host: h})
 	if err != nil {
 		return 0, err
 	}
@@ -131,12 +135,10 @@ func (s *Service) readProcess(ctx context.Context, c *Call, program string, args
 	if !ok {
 		return 0, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
-	meta, err := proto.Marshal(&v2pb.ProcessOpenRequest{Command: program, Args: args})
+	meta, err := proto.Marshal(run)
 	if err != nil {
 		return 0, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, containerLogsTimeout)
-	defer cancel()
 	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "process-"+agentID)
 	if err != nil {
 		return 0, streamCut(ctx, err)
@@ -148,6 +150,12 @@ func (s *Service) readProcess(ctx context.Context, c *Call, program string, args
 	}
 	if ack.GetError() != "" {
 		return 0, AgentError(ack.GetError())
+	}
+	if len(stdin) > 0 {
+		err := link.WriteFrame(stream, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdin{Stdin: stdin}})
+		if err != nil {
+			return 0, streamCut(ctx, err)
+		}
 	}
 	return readFrames(ctx, stream, stdout, stderr)
 }

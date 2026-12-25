@@ -7726,6 +7726,98 @@ definitions:
         example: 86400
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.LogEntry:
+    properties:
+      cut:
+        description: 'Cut: it was longer.'
+        type: boolean
+      source:
+        description: Source is the program, the file or the container.
+        type: string
+      text:
+        type: string
+      time:
+        description: Time is by the clock of the host, RFC 3339, or "" when it has
+          none.
+        type: string
+    required:
+    - source
+    - text
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.LogSearchEnd:
+    properties:
+      entries:
+        type: integer
+      hosts:
+        type: integer
+      masked_values:
+        description: MaskedValues is how many secrets the inventory policy masked.
+        type: integer
+    required:
+    - entries
+    - hosts
+    - masked_values
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.LogSearchHost:
+    properties:
+      agent_id:
+        type: string
+      code:
+        description: |-
+          Code is no_journal, no_file, not_a_file, not_readable, no_container,
+          no_tool, not_reached (the search ended before its turn), or that of an error.
+        type: string
+      entries:
+        description: Entries are the newest first; those without a time come last.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogEntry'
+        type: array
+      error:
+        type: string
+      from:
+        description: From and Until are what was searched of a partial host, where
+          known.
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+      own_only:
+        description: 'OwnOnly: the agent may not read the entries of others in the
+          journal.'
+        type: boolean
+      skipped:
+        description: 'Skipped: there are files compressed in another way than gzip.'
+        type: boolean
+      state:
+        description: |-
+          State is done; partial, when Stopped says why not everything was
+          searched; or failed, when Code says why.
+        enum:
+        - done
+        - partial
+        - failed
+        type: string
+      stopped:
+        description: |-
+          Stopped is entries or bytes (there are more), read (the files are too
+          large), time or error.
+        enum:
+        - entries
+        - bytes
+        - read
+        - time
+        - error
+        type: string
+      until:
+        type: string
+    required:
+    - agent_id
+    - entries
+    - host_id
+    - hostname
+    - state
+    type: object
   github_com_WangYihang_Platypus_internal_operations.MarkNetworkMachineRequest:
     properties:
       expected:
@@ -14662,6 +14754,55 @@ definitions:
     - complete
     - entries
     - paged
+    type: object
+  internal_api.logSearchBody:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      name:
+        description: |-
+          Name is a service of the journal (may be empty), the path of a file, or the
+          name of a container.
+        example: /var/log/nginx/error.log
+        type: string
+      selector:
+        description: Selector is how the hosts were chosen, for the activity log only.
+        example: tag=web
+        type: string
+      since:
+        example: "2026-01-31T07:00:00Z"
+        type: string
+      source:
+        enum:
+        - journal
+        - file
+        - container
+        type: string
+      text:
+        example: A-10023
+        type: string
+      until:
+        example: "2026-01-31T08:00:00Z"
+        type: string
+    required:
+    - agent_ids
+    - since
+    - source
+    - text
+    - until
+    type: object
+  internal_api.logSearchEvent:
+    properties:
+      code:
+        type: string
+      error:
+        type: string
+      host:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchHost'
+      result:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchEnd'
     type: object
   internal_api.loginRequest:
     properties:
@@ -33165,6 +33306,84 @@ paths:
       - inventory
       x-permissions:
       - inventory:read
+  /api/v1/projects/{pid}/logs/search:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Looks for a text, upper and lower case alike, in the journal, in a file with its
+        rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+        over at most 7 days. The logs are read on the hosts now, and nothing of them is
+        stored. The answer has a line of JSON with host for each host as it is done; the
+        last line has result, or error and code. A search that fails before the first line
+        answers with a status as usual. Closing the request ends it on the hosts too. A
+        host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+        give at most 5000 entries; stopped says when there is more. Secrets are masked by
+        the inventory policy before the text is compared. The text is kept in the activity
+        log, for those with inventory:history. One search runs per person. Needs files:read.
+        Rate limited.
+      operationId: search_logs
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: What to look for, and where
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.logSearchBody'
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: one per line
+          schema:
+            $ref: '#/definitions/internal_api.logSearchEvent'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: another search of yours is running (already_running)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: too many searches are running (unavailable)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Search the logs of many hosts
+      tags:
+      - files
+      x-example:
+        agent_ids:
+        - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        name: /var/log/nginx/error.log
+        selector: tag=web
+        since: "2026-01-31T07:00:00Z"
+        source: journal
+        text: A-10023
+        until: "2026-01-31T08:00:00Z"
+      x-permissions:
+      - files:read
   /api/v1/projects/{pid}/members:
     get:
       description: Needs projects:read.

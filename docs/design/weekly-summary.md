@@ -1,6 +1,6 @@
 # A weekly summary (#654)
 
-**Status: proposed.** On Monday at 9 one message arrives in the channel of the team: two disks are nearly full, five hosts miss security
+**Status: accepted.** On Monday at 9 one message arrives in the channel of the team: two disks are nearly full, five hosts miss security
 updates, 14 alerts last week and 3 of them still open. Nobody has to open Platypus to know what the week needs.
 
 | Drawing | 1440 | 390 |
@@ -26,7 +26,7 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 
 - **Short:** each part has a count, at most three names, "and 2 more", and a link to its page. A part with nothing to tell is left out.
 - **What is not known is said:** "2 of 18 hosts have no data on disks or updates". Without this line, a host that is not checked would look healthy.
-- **A week with nothing to do** gets one line: "Nothing needs attention" (question 1).
+- **A week with nothing to do** gets one line: "Nothing needs attention".
 - Security updates are known on Linux only, as today.
 
 | Channel | Form |
@@ -62,9 +62,8 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 - **Database:** one migration that adds columns for the schedule and the next time to `alert_channels`.
 - No new operation: API, SDK and CLI get the fields of the channel.
 
-## Questions for the owner
+## Decided by the owner
 
-1. **Send it also when nothing needs attention?** Recommended: yes, one line: "Production: nothing needs attention, 18 hosts checked".
-   Cost: a message in quiet weeks. Without it, silence can mean "all is well" or "the channel is broken".
-2. **Is "gone" one day offline?** Recommended: yes. A laptop that was off over the weekend is then named on Monday. With 7 days it would not be,
-   but a server that failed on Friday would be missing from Monday's message too. Cost: projects with many laptops see a longer list; only three are named.
+1. **It is sent also when nothing needs attention**, as one line: "Production: nothing needs attention, 18 hosts checked". Without it,
+   silence could mean "all is well" or "the channel is broken".
+2. **A host is gone when it is offline for more than a day.** With 7 days, a server that failed on Friday would be missing from Monday's message.

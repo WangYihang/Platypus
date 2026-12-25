@@ -103,6 +103,7 @@
         "more": "and {{n}} more"
     },
     "search": "Search name, OS or IP",
+    "searchLogs": "Search logs",
     "compare": {
         "hint": "Select {{min}} to {{max}} hosts to compare them",
         "do": "Compare"

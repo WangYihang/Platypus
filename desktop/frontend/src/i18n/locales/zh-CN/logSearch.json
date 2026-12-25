@@ -1,0 +1,108 @@
+{
+    "form": {
+        "title": "搜索日志",
+        "text": "查找内容",
+        "kept": "查找内容会记录在活动日志中。",
+        "hosts": "主机",
+        "allHosts": "所有主机",
+        "chosen_other": "选定的主机（{{count}} 台）",
+        "choose": "选择主机",
+        "tag_other": "标签 {{tag}}（{{count}} 台）",
+        "time": "时间",
+        "last": {
+            "quarter": "最近 15 分钟",
+            "hour": "最近 1 小时",
+            "hours6": "最近 6 小时",
+            "day": "最近 24 小时",
+            "week": "最近 7 天"
+        },
+        "between": "指定时间",
+        "from": "开始时间",
+        "until": "结束时间",
+        "source": "日志来源",
+        "sources": {
+            "journal": "系统日志（journal）",
+            "file": "文件",
+            "container": "容器"
+        },
+        "search": "搜索",
+        "stop": "停止",
+        "how": "按原样查找，不区分大小写，不支持正则表达式。日志从主机上直接读取，不保存在服务器上。",
+        "noHosts": "没有可以搜索的主机",
+        "tooMany": "选中了 {{n}} 台主机，一次最多搜索 {{max}} 台",
+        "names": {
+            "journal": "服务（可选）",
+            "file": "文件路径",
+            "container": "容器名称"
+        }
+    },
+    "progress_other": "已完成 {{done}} 台，共 {{count}} 台。停止后保留已经找到的内容。",
+    "found_other": "{{hosts}} 台主机上找到 {{count}} 条，最新的在前。",
+    "clocks": "时间按本地时区显示，以各主机的时钟为准。",
+    "masked_other": "遮盖了 {{count}} 处敏感信息。",
+    "copy": "复制全部",
+    "nothing": {
+        "title": "没有找到",
+        "hint": "可以扩大时间范围，或检查日志来源。"
+    },
+    "incomplete": {
+        "title_other": "{{count}} 台主机中有 {{n}} 台没有查完",
+        "stopped_other": "搜索已停止，{{count}} 台主机中有 {{n}} 台没有查完",
+        "colon": "：",
+        "more_other": "另外 {{count}} 台"
+    },
+    "hosts": {
+        "title": "各主机的状态",
+        "host": "主机",
+        "state": "状态",
+        "entries": "条数",
+        "note": "说明",
+        "show": "查看各主机",
+        "hide": "收起各主机"
+    },
+    "state": {
+        "running": "正在搜索",
+        "stopped": "已停止",
+        "done": "已完成",
+        "nothing": "未找到",
+        "partial": "没有查完",
+        "failed": "无法搜索",
+        "offline": "离线"
+    },
+    "failed": {
+        "offline": "离线，没有搜索。",
+        "unsupported": "目前只支持 Linux 主机。",
+        "notReached": "搜索时间已到，没有轮到这台主机。",
+        "noJournal": "主机上没有 systemd 日志，可以改为搜索文件。",
+        "noFile": "没有文件 {{name}}。",
+        "notAFile": "{{name}} 不是普通文件。",
+        "notReadable": "agent 没有权限读取 {{name}}。",
+        "noContainer": "没有名为 {{name}} 的容器。",
+        "noTool": "主机上缺少命令 setsid，无法搜索。",
+        "noPlugin": "主机上没有安装进程插件。",
+        "other": "没有搜索：{{error}}"
+    },
+    "stopped": {
+        "entries_other": "找到的内容太多，只保留最新的 {{count}} 条。",
+        "bytes_other": "找到的内容太长，只保留最新的 {{count}} 条。",
+        "read_other": "文件太大，只读取了最新的部分。",
+        "time_other": "{{seconds}} 秒内没有查完。",
+        "error": "读取中断：{{error}}。",
+        "from": "查到 {{time}} 为止，更早的内容没有查。",
+        "until": "{{time}} 之后的内容没有查。",
+        "ownOnly": "agent 只能读取自己的系统日志。",
+        "skipped": "有些旧文件不是 gzip 压缩，没有搜索。",
+        "byUser": "停止时还没有查完。",
+        "between": "",
+        "format": "M 月 D 日 HH:mm"
+    },
+    "entries": {
+        "time": "时间",
+        "host": "主机",
+        "source": "来源",
+        "text": "内容",
+        "noTime": "没有时间",
+        "cut": "内容过长，已截断",
+        "more_other": "显示更多（还有 {{count}} 条）"
+    }
+}

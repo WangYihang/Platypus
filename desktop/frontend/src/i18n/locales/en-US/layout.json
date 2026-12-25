@@ -27,6 +27,7 @@
         "activity": "Activity",
         "sessions": "Sessions",
         "events": "Events",
+        "logSearch": "Logs",
         "tasks": "Tasks",
         "recordings": "Recordings",
         "transfers": "Transfers",

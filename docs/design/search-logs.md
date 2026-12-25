@@ -1,11 +1,11 @@
 # Search the logs of many hosts (#652)
 
-**Status: proposed.** An order fails. Somebody types its number, chooses the 10 hosts of the shop and the last hour, and reads
+**Status: accepted.** An order fails. Somebody types its number, chooses the 10 hosts of the shop and the last hour, and reads
 what nginx, the API and the database said about it, in one list by time.
 
 | Drawing | 1440 | 390 |
 |---|---|---|
-| What was found | ![](search-logs/1-results-1440.webp) | ![](search-logs/1-results-390.webp) |
+| What was found, and which hosts were not searched to the end | ![](search-logs/1-results-1440.webp) | ![](search-logs/1-results-390.webp) |
 | While it runs: each host and its state | ![](search-logs/2-hosts-1440.webp) | ![](search-logs/2-hosts-390.webp) |
 
 Logs are read on the hosts when somebody searches. The server passes them on and stores none of them.
@@ -37,10 +37,11 @@ characters, so no search can make a host calculate for minutes. It goes to the h
 - It is not a bulk task: those store their results in the database. It is one request, whose answer grows by
   one part for each host that is done. **Stop**, or closing the page, ends the search on the hosts too.
 - With several servers it works as other calls do: the one that is asked reaches hosts that are connected to another.
+- The text is the first line of the script's input, so it is not among the arguments, which every user of a host can read.
 - The script has low priority on the host, reads the newest first and ends as soon as it has enough.
 
-Tried on Ubuntu 24.04 with 150,000 journal entries: a rare text took 1.0 s, a frequent one 0.04 s, and stopping took effect within 10 ms.
-Files, containers, other distributions and the way through a real agent are not tried yet.
+Tried with real agents on Debian 12, Rocky 9, Alpine 3.20 and Ubuntu 24.04, and with two servers: 150,000 journal entries took 1.0 s, a file of
+250 MiB 2 to 4 s. After a stop, nothing of the search was left on the hosts within about a second.
 
 ## 3. Limits, and how they are said
 
@@ -48,7 +49,7 @@ Files, containers, other distributions and the way through a real agent are not 
 |---|---|---|
 | Lines | 5,000 in all, shared equally among the hosts, at most 500 each: 10 hosts get 500, 100 hosts get 50 | "only the newest 500 lines are kept" |
 | Bytes | 1 MiB of lines per host; a line is cut at 8 KiB | "too much text", or a mark at the line |
-| Files | the newest 256 MiB per host | "searched back to 14:20" |
+| Files | the newest 256 MiB per host; 32 MiB with BusyBox, whose awk takes ten times as long | "searched back to 14:20" |
 | Time | 30 s per host, 2 minutes in all, 25 hosts at once | "searched back to 15:22" |
 | Searches | 1 per person, 4 per server | "another search is running" |
 
@@ -66,14 +67,15 @@ lines are in the wrong place, and the page says that it goes by these clocks.
 - **Permission `files:read`** (operators, admins). It already covers files and the logs of containers, for the same reason: they can contain
   passwords. It is checked at the start, and for each host again just before it is read.
 - Known secrets are masked by the rules of each host, as in container logs. This cannot find every secret.
-- **Activity log:** one row with who, source, time, hosts and number of lines. The searched text is not recorded, because
-  it may be a secret or personal. It is not in the address of the page either.
+- **The text is compared again after masking.** Otherwise somebody who may not see a secret could guess it by searching for it.
+- **Activity log:** one row with who, source, time, hosts and number of lines. The searched text is kept as complete
+  commands are, for those with `inventory:history` only, and a sentence at the field says so. It is not in the address of the page.
 
 ## 5. Not in the first version
 
 - Regular expressions, "and"/"or", several sources in one search, lines before and after a match.
 - Following live, alerts from logs, saved searches, export (the list can be copied).
-- Windows and macOS (question 1), Kubernetes logs, hosts without systemd for the journal (their files work).
+- Windows and macOS, Kubernetes logs, hosts without systemd for the journal (their files work).
 - MCP and CLI. The API is there for both.
 
 ## 6. Files
@@ -84,9 +86,8 @@ lines are in the wrong place, and the page says that it goes by these clocks.
   `pages/fleet/bulk/bulkActions.tsx` is also changed by #651: one entry in a menu.
 - **Database:** no migration.
 
-## Questions for the owner
+## Decided by the owner
 
-1. **Linux only at first?** Recommended: yes. A search over 9 Linux hosts and `ad-ams-01` shows the 9 and says "Windows is not supported yet".
-   Cost: whoever runs Windows servers opens the event log of each host, as today. Adding it later needs no signature either, but a second script and tests on Windows.
-2. **Record the searched text in the activity log?** Recommended: no. With it, an admin could read "lina searched for a-10023";
-   but if Lina searches for a leaked password, it would stay there. Cost: the log says that somebody searched, where and when, but not for what.
+1. **Linux only at first.** A search over 9 Linux hosts and `ad-ams-01` shows the 9 and says that only Linux is supported. Windows needs no
+   signature later either, but a second script and tests there.
+2. **The searched text is recorded in the activity log**, so that it can be seen afterwards who searched for what.

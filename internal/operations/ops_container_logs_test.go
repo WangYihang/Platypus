@@ -85,7 +85,7 @@ func TestReadProcess_Ends(t *testing.T) {
 	svc := New(Deps{DB: d.db, Links: links})
 	ctx, cancel := context.WithCancel(t.Context())
 	var got string
-	_, err := svc.readProcess(ctx, &Call{Host: d.dbA, Caller: d.operator()}, "x", nil, func(p []byte) { got += string(p); cancel() }, nil)
+	_, err := svc.readProcess(ctx, d.dbA, &v2pb.ProcessOpenRequest{Command: "x"}, nil, func(p []byte) { got += string(p); cancel() }, nil)
 	if got != "one" || KindOf(err) != apierror.CodeCanceled {
 		t.Errorf("read %q, %v", got, err)
 	}

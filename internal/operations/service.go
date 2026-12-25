@@ -182,6 +182,7 @@ type Service struct {
 	limiter Limiter
 	// logReads says which reads of a container's log have an activity row.
 	logReads    partReads
+	logSearches logSearches
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
@@ -427,6 +428,8 @@ type Service struct {
 	RefreshHostVulnerabilities *Op[RefreshRequest, HostVulnerabilityCheck]
 	ExpectProblem              *Op[ExpectProblemRequest, Done]
 	UnexpectProblem            *Op[UnexpectProblemRequest, Done]
+
+	SearchLogs *Op[LogSearchRequest, LogSearchEnd]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
@@ -700,6 +703,7 @@ func New(d Deps) *Service {
 	s.registerFileRPCs()
 	s.registerFileStreams()
 	s.registerDiskSpace()
+	s.registerLogSearch()
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()
