@@ -67,10 +67,10 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 2. **"Gone" is one day offline.** A laptop that was off over the weekend is then named on Monday. With 7 days, a server that failed on
    Friday would be missing from Monday's message too.
 
-## The PDF of a mail (proposed)
+## The PDF of a mail
 
-**Status: built; the look and the texts wait for the owner.** A mail has only the numbers and the first three tasks, and a PDF has the whole lists. Without the PDF (switched off, a quiet
-week, or it could not be made) the mail stays as it is now. The other kinds of channels stay as they are.
+**Status: built.** A mail has the numbers and the first three tasks, and a PDF has the whole lists. Without the PDF (switched off, a quiet
+week, or it could not be made) the mail has the names itself. The other kinds of channels stay as they are.
 
 [The sample](weekly-summary/sample.pdf) has made-up data of 18 hosts.
 
@@ -82,15 +82,13 @@ week, or it could not be made) the mail stays as it is now. The other kinds of c
 
 ### The look of the mail
 
-**Status: built as D, waits for the choice of the owner.** It is the look of the web UI: no fill, hairlines, one black button, and red only
+It is the look of the web UI: no fill, hairlines, one black button, and red only
 where something is critical or high. The mails about alerts and the test mail have the same frame.
 
 | | 1440 | 390 |
 |---|---|---|
-| C: the numbers as cells | ![C](weekly-summary/mail-c-1440.webp) | ![C](weekly-summary/mail-c-390.webp) |
-| C in dark mode | ![C, dark](weekly-summary/mail-c-1440-dark.webp) | ![C, dark](weekly-summary/mail-c-390-dark.webp) |
-| D: the numbers as a list | ![D](weekly-summary/mail-d-1440.webp) | ![D](weekly-summary/mail-d-390.webp) |
-| D in dark mode | ![D, dark](weekly-summary/mail-d-1440-dark.webp) | ![D, dark](weekly-summary/mail-d-390-dark.webp) |
+| A week, sent by a server | ![Weekly mail](weekly-summary/2-message-1440.webp) | ![Weekly mail](weekly-summary/2-message-390.webp) |
+| In dark mode | ![Weekly mail, dark](weekly-summary/2-message-1440-dark.webp) | ![Weekly mail, dark](weekly-summary/2-message-390-dark.webp) |
 | An alert | ![Alert](weekly-summary/mail-alert-1440.webp) | ![Alert](weekly-summary/mail-alert-390.webp) |
 | An alert in dark mode | ![Alert, dark](weekly-summary/mail-alert-1440-dark.webp) | |
 

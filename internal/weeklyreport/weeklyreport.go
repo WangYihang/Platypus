@@ -1,5 +1,5 @@
 // Package weeklyreport is the PDF of a weekly summary: the whole lists of which
-// the message has only the numbers.
+// the message has the numbers and the first tasks.
 package weeklyreport
 
 import (

@@ -251,7 +251,7 @@ func (m message) why() string {
 	return mailWhy.In(m.language, shorten(m.project.Name, 200, plain), m.channel)
 }
 
-// emailBody has only the counts when the report has the rest.
+// emailBody has the counts and the first tasks when the report has the rest.
 func (m message) emailBody() string {
 	text := strings.TrimRight(m.text(emailText, plain), "\n")
 	switch {
