@@ -226,6 +226,14 @@ test("hears from the hosts without being asked", async ({ page, demo }) => {
     await expect(row).not.toHaveText(before, { useInnerText: true, timeout: 45_000 });
 });
 
+test("updates the plugins of the newest host, and shows its log", async ({ page, demo }) => {
+    await demo.open("hosts/host-pi-store/info");
+    const bar = page.getByTestId("prepare-bar");
+    await expect(bar.getByRole("heading", { name: "Updating the host's plugins" })).toBeVisible();
+    await bar.getByRole("button", { name: "View log" }).click();
+    await expect(page.getByTestId("terminal-dock").getByRole("log").getByText("Installed").first()).toBeVisible();
+});
+
 test("has a report that ben made", async ({ page, demo }) => {
     await demo.open("hosts/host-web-01/reports");
     await expect(page.locator("#main")).toContainText("ben");
