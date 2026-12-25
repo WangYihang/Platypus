@@ -201,6 +201,7 @@ test("the real server keeps the URL of a channel to itself", async ({ page }) =>
     await dialog.getByRole("button", { name: "Add channel" }).click();
     await expect(page.getByTestId("alert-channels-table")).toContainText("Telegram · -1001234567890");
     await expect(page.locator("body")).not.toContainText("made-up-token");
+    await page.mouse.move(0, 0); // The message that it was added covers the button, and stays while the mouse is on it.
     await page.getByRole("button", { name: "Edit Chat" }).click();
     await expect(dialog.getByRole("combobox", { name: "Language of the messages" })).toHaveText("简体中文");
     await page.keyboard.press("Escape");

@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"cmp"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -49,6 +50,9 @@ func (m message) eventLine(e storage.ChannelEvent) string {
 	if i := e.Inspection; i != nil {
 		about = m.inspectionWords(about, i)
 	}
+	if d := e.Disk; d != nil {
+		about = append(about, diskRoom.In(l, d.Path, size(d.FreeBytes), size(d.TotalBytes)))
+	}
 	if e.Host != nil {
 		about = append(about, e.Host.Name)
 	}
@@ -73,7 +77,23 @@ func (m message) inspectionWords(words []string, i *storage.EventInspection) []s
 	return m.counted(m.counted(words, i.NewlyFailed, newlyFailed), i.Fixed, fixedChecks)
 }
 
-// eventPath is the page of the project that shows more.
+// size is such as "1.2 GB".
+func size(bytes uint64) string {
+	if bytes < 1<<30 {
+		return fmt.Sprintf("%d MB", bytes>>20)
+	}
+	return fmt.Sprintf("%.1f GB", float64(bytes)/(1<<30))
+}
+
+// eventURL is the page of the web UI that shows more.
+func (m message) eventURL(e storage.ChannelEvent) string {
+	if e.Disk != nil {
+		return strings.TrimSuffix(m.root, "/projects") + "/admin/server"
+	}
+	return m.webOf(e.ProjectID) + eventPath(e)
+}
+
+// eventPath is that page in the project.
 func eventPath(e storage.ChannelEvent) string {
 	switch {
 	case e.Event == storage.EventHostPending:

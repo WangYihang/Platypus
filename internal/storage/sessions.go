@@ -29,10 +29,13 @@ type Session struct {
 	DisconnectedAt *time.Time
 }
 
-func (db *DB) Sessions() *SessionRepo { return &SessionRepo{db: db.DB, replicaID: db.ReplicaID} }
+func (db *DB) Sessions() *SessionRepo {
+	return &SessionRepo{db: db.DB, of: db, replicaID: db.ReplicaID}
+}
 
 type SessionRepo struct {
 	db        *sql.DB
+	of        *DB // knows which agents are connected
 	replicaID string
 }
 

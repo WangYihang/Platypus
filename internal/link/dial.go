@@ -42,6 +42,8 @@ type DialOptions struct {
 	// Relay, when set, returns Hello.Relay. It is called once the server is
 	// reached, so that it can say by which way.
 	Relay func() *HelloRelay
+	// Addresses is Hello.Addresses.
+	Addresses bool
 }
 
 // connectTimeout bounds connecting to the server up to the WebSocket
@@ -118,7 +120,7 @@ func dial(ctx context.Context, opts DialOptions) (*Session, error) {
 	// top of this connection.
 	nc := websocket.NetConn(context.Background(), c, websocket.MessageBinary)
 
-	hello := Hello{Cert: opts.Cert}
+	hello := Hello{Cert: opts.Cert, Addresses: opts.Addresses}
 	if opts.Relay != nil {
 		hello.Relay = opts.Relay()
 	}

@@ -155,6 +155,13 @@ func CheckEndpoint(endpoint string) error {
 	return CheckPort(port)
 }
 
+// SameEndpoint reports whether a and b, both HOST:PORT, are the same address.
+func SameEndpoint(a, b string) bool {
+	_, portA, _ := net.SplitHostPort(a)
+	_, portB, _ := net.SplitHostPort(b)
+	return portA == portB && NormalizeHost(a) == NormalizeHost(b)
+}
+
 // CheckPort refuses a port that is not a number from 1 to 65535.
 func CheckPort(port string) error {
 	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {

@@ -169,6 +169,11 @@ func TestIngressCert_RenewsWhileRunning(t *testing.T) {
 		t.Fatal("not renewed")
 	}
 	servesDisk(t, c)
+	c.addresses = func(context.Context) []string { return []string{"new.test:443"} }
+	_ = c.check(ctx)
+	if err := c.cur.Load().Leaf.VerifyHostname("new.test"); err != nil {
+		t.Fatalf("after another address was added: %v", err)
+	}
 	if left := time.Until(c.cur.Load().Leaf.NotAfter); left < 29*24*time.Hour {
 		t.Fatalf("the new certificate lasts %s", left)
 	}

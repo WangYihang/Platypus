@@ -51,7 +51,14 @@ func (s *agentServer) connect(t *testing.T, p *accessProject) *link.Session {
 	must(t, err)
 	sess, err := s.dial(t, key, []byte(cert.CertPEM))
 	must(t, err)
-	return sess
+	for range 1000 { // the server registers the link just after the handshake
+		if _, ok := s.links.Get(p.host.AgentID); ok {
+			return sess
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the agent never connected")
+	return nil
 }
 
 func (s *agentServer) dial(t *testing.T, key ed25519.PrivateKey, certPEM []byte) (*link.Session, error) {

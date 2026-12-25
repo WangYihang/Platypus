@@ -79,3 +79,30 @@ func TestServerChannelKeepsMutes(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+// The disk of the server is of no project.
+func TestServerChannelToldOfDisk(t *testing.T) {
+	r := newReceiver(newWorldOf(t, 1, 1))
+	r.tell(r.ch(ChannelJSON, ""), storage.EventServerDiskLow) // of a project: is not told
+	for _, kind := range []string{ChannelJSON, ChannelSlack} {
+		r.tell(r.serverChannel(kind, ""), storage.EventServerDiskLow)
+	}
+	disk := storage.EventDisk{Path: "/data", Level: "low", FreeBytes: 900 << 20, TotalBytes: 40 << 30}
+	r.must(r.db.NoteDisks(t.Context(), map[string]string{"/data": "low"}, []storage.EventDisk{disk}, r.now))
+	got := r.sent(time.Second)
+	if len(got) != 2 {
+		t.Fatalf("%d messages", len(got))
+	}
+	for _, g := range got {
+		raw := string(g.raw)
+		if g.body.Version == 0 {
+			if !strings.Contains(raw, "/data has 900 MB free of 40.0 GB") || !strings.Contains(raw, "https://p.example/admin/server") {
+				t.Errorf("text: %s", raw)
+			}
+			continue
+		}
+		if len(g.body.Events) != 1 || g.body.Events[0].Disk == nil || *g.body.Events[0].Disk != disk || g.body.URL != "https://p.example/admin/server" || g.body.Events[0].URL != g.body.URL {
+			t.Errorf("json: %s", raw)
+		}
+	}
+}

@@ -475,6 +475,7 @@ the lists rather than this field:
 | `plugin` (`id`, `version`, `from_version`) | `plugin.*` |
 | `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token` or `install_command` |
 | `inspection` (`id`, `run_id`, `name`, `result`, `hosts`, `hosts_failed`, `newly_failed`, `fixed`) | `inspection.ended`. `result` is `finished`, or `failed` when the run was given up before the last host. `newly_failed` and `fixed` count checks on hosts against the run before |
+| `disk` (`path`, `level`, `free_bytes`, `total_bytes`) | `server.disk_low`. `path` is a directory of the server, `level` is `low` or `critical`. The event has no `project` |
 
 ### Weekly summary
 

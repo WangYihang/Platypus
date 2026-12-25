@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 
 vi.mock("@/lib/api", () => ({
+    getServerStorage: vi.fn().mockResolvedValue({ disks: [], parts: [] }),
     getServerInfo: vi.fn().mockResolvedValue({
         version: "v2.6.0",
         commit: "4be19d2",

@@ -2,9 +2,11 @@ package server
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"net"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -29,7 +31,7 @@ const dataDirProbeTTL = 5 * time.Second
 
 // readinessProbes are the /readyz checks: the database answers a
 // ping, its schema is at the version this binary migrates to, and the
-// data dir accepts new files.
+// data dir accepts new files and the database writes.
 func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store, extra ...ops.Check) (*ops.Probes, error) {
 	want, err := storage.ExpectedSchemaVersion()
 	if err != nil {
@@ -39,11 +41,34 @@ func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store
 		ops.DBCheck(metrics.TimedPinger{P: db}),
 		ops.MigrationsCheck(db, want),
 		ops.DataDirCheck(cfg.DataDir, dataDirProbeTTL),
+		savingCheck(db),
 	}
 	if c, ok := objectsCheck(objects); ok {
 		checks = append(checks, c)
 	}
 	return ops.NewProbes(append(checks, extra...)...), nil
+}
+
+// savingCheck is degraded while the database takes no writes: pages, terminals
+// and commands work all the same then, and a server that is taken away or
+// restarted loses the activity rows that wait in memory. One that starts has
+// to have written something first.
+func savingCheck(db *storage.DB) ops.Check {
+	var wrote atomic.Bool
+	return ops.Check{Name: "database_writes", Fn: func(ctx context.Context) error {
+		if !wrote.Load() && db.TrySave(ctx) == nil {
+			wrote.Store(true)
+		}
+		switch problem := db.Saving().Problem; {
+		case problem == storage.SaveDiskFull:
+			return ops.Degraded(errors.New("the database cannot be written: its disk is full"))
+		case problem == storage.SaveReadOnly:
+			return ops.Degraded(errors.New("the database cannot be written: it is read-only"))
+		case problem != "", !wrote.Load():
+			return ops.Degraded(errors.New("the database cannot be written"))
+		}
+		return nil
+	}}
 }
 
 // SetupObservability mounts the probes on the public engine and starts the

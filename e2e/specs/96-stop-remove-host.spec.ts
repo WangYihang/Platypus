@@ -4,7 +4,7 @@ import { spawnAgent } from "../fixtures/agent";
 import { createProject, listProjectHosts, waitForCommands } from "../fixtures/api";
 import { loginAsAdmin } from "../fixtures/auth";
 import { backendURL, baseURL } from "../fixtures/env";
-import { expect, test } from "../fixtures/test";
+import { deletedHosts, expect, test } from "../fixtures/test";
 
 const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
 
@@ -35,6 +35,7 @@ test("an agent is stopped, and a host is removed with the files of its agent", a
         await page.getByRole("button", { name: "More actions" }).click();
         await page.getByRole("menuitem", { name: "Remove host…" }).click();
         await page.getByRole("alertdialog").getByRole("textbox").fill(host.hostname!);
+        deletedHosts.add(host.agent_id!);
         await page.getByRole("alertdialog").getByRole("button", { name: "Remove host" }).click();
         // The program is that of the test run, so it stays.
         await expect(page.getByTestId("agent-left").getByRole("listitem")).toHaveCount(1);

@@ -101,7 +101,7 @@ func (h *Hub) Run(ctx context.Context) {
 }
 
 func (h *Hub) warn(ctx context.Context, msg string, err error) {
-	if err != nil && ctx.Err() == nil {
+	if err != nil && ctx.Err() == nil && !storage.SaidOnce(err) {
 		h.logger.Warn(msg, slog.String("error", err.Error()))
 	}
 }

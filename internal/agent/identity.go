@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/x509"
 	"encoding/pem"
@@ -174,6 +175,18 @@ func SaveServerTrust(dir string, keys []string, tlsCAPEM []byte) error {
 		return fmt.Errorf("agent: SaveServerTrust write TLS CA: %w", err)
 	}
 	return nil
+}
+
+// AddTLSCA adds caPEM to the extra CAs of the active identity under root.
+func AddTLSCA(root string, caPEM []byte) error {
+	id, err := LoadActiveIdentity(root)
+	if err != nil || len(caPEM) == 0 || bytes.Contains(id.TLSCAPEM, bytes.TrimSpace(caPEM)) {
+		return err
+	}
+	if _, err := OuterTLSConfig(caPEM); err != nil {
+		return err
+	}
+	return writeFileAtomic(filepath.Join(id.Dir, tlsCAFileName), slices.Concat(bytes.TrimSpace(id.TLSCAPEM), []byte("\n"), caPEM))
 }
 
 // SaveCertificate replaces the certificate in dir after a renewal, by one

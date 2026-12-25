@@ -33,15 +33,21 @@ Answers `200` as long as the server runs. In Kubernetes use it as `livenessProbe
 
 ### `/readyz`
 
-Answers `200` if everything below works, else `503`. Use it as `readinessProbe`, with a
+Answers `200`, or `503` if a check below fails. Use it as `readinessProbe`, with a
 period of 10 s and a timeout of 3 s or more.
 
 | Check | Fails when |
 |---|---|
 | `database` | The database does not answer within 2 s. |
 | `migrations` | Its structure is too old, or too new, for this server: see [upgrading](upgrading.md#the-two-release-rule). |
-| `data_dir` | The server cannot write to `--data-dir`. |
+| `data_dir` | The server cannot write to `--data-dir`. If only its disk is full: `degraded`, see below. |
+| `database_writes` | A server that starts cannot store anything. Later it is `degraded`, see below, until about 20 s after writes work again. |
 | `objects` | The bucket does not answer; only with `--objects-backend s3`. |
+
+A server that ran well and then can no longer save, such as when its [disk is
+full](database.md#when-the-disk-of-the-server-is-full), stays ready: `200` with the status `degraded` for the check and for the whole. Pages,
+terminals and commands still work, and a restart would lose the entries of the activity log that wait in memory. So watch
+the status, not only the code.
 
 The answer names the check and a short reason. The whole error is in the log, as
 `readyz.check_failed`:

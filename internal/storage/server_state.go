@@ -15,6 +15,11 @@ const (
 	StateNewVersion = "new_version"
 	// StateHiddenVersion is the version whose notice an administrator hid.
 	StateHiddenVersion = "hidden_version"
+	// StateExternalAddr is --external-addr as given at the last start.
+	StateExternalAddr = "external_addr"
+	// StateDisksTold is how little room the disks of the server had, by path,
+	// when its channels were last told.
+	StateDisksTold = "disks_told"
 )
 
 // NewVersion is the value of StateNewVersion: what the last check found.
@@ -34,6 +39,10 @@ type LastBackup struct {
 
 // SetState stores value as JSON under key.
 func (db *DB) SetState(ctx context.Context, key string, value any) error {
+	return setState(ctx, db, key, value)
+}
+
+func setState(ctx context.Context, db execer, key string, value any) error {
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return err

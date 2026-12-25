@@ -35,6 +35,7 @@ const TERMS = `
     KiB MiB GiB TiB Web Model Context Protocol Copilot Grok Build Anthropic React Flow attribution Ubuntu debian Debian Alpine git
     default staging operator viewer vm node home data platypus keys password permission denied Example Internal Rocky clean oncall runner plt backup postgres
     Asia Shanghai osv vulnerabilities storage googleapis com security metadata canonical raid sql gz
+    external addr Cloudflare trycloudflare
 `;
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();

@@ -1,20 +1,11 @@
 package server
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/pem"
-	"math/big"
 	"net"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
-
-	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
 // TestCertHostsForSAN locks in the SAN list shape — the auto-issued
@@ -26,6 +17,7 @@ func TestCertHostsForSAN(t *testing.T) {
 	tests := []struct {
 		name         string
 		externalAddr string
+		more         []string
 		want         []string
 	}{
 		{
@@ -44,6 +36,12 @@ func TestCertHostsForSAN(t *testing.T) {
 			want:         []string{"localhost", "127.0.0.1", "::1"},
 		},
 		{
+			name:         "more addresses",
+			externalAddr: "a.example:9443",
+			more:         []string{"A.example:443", "[2001:db8::1]:443", "b.example:443"},
+			want:         []string{"a.example", "localhost", "127.0.0.1", "::1", "2001:db8::1", "b.example"},
+		},
+		{
 			name:         "empty external",
 			externalAddr: "",
 			want:         nil,
@@ -52,8 +50,7 @@ func TestCertHostsForSAN(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := &config.Options{ExternalAddr: tc.externalAddr}
-			got := certHostsForSAN(cfg)
+			got := certHostsForSAN(tc.externalAddr, tc.more...)
 			if len(got) != len(tc.want) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
@@ -66,15 +63,15 @@ func TestCertHostsForSAN(t *testing.T) {
 	}
 }
 
-// TestCertCoversHosts verifies the on-disk SAN check that gates the
+// TestCertCoversHosts verifies the SAN check that gates the
 // "external-addr changed since last run, re-issue" path. False
 // positives keep stale certs in service; false negatives churn a
 // valid cert. Both are bad.
 func TestCertCoversHosts(t *testing.T) {
-	dir := t.TempDir()
-	certPath := filepath.Join(dir, "cert.pem")
-
-	writeCertWithSAN(t, certPath, []string{"platypus.example.com", "localhost"}, []string{"127.0.0.1", "::1"})
+	leaf := &x509.Certificate{
+		DNSNames:    []string{"platypus.example.com", "localhost"},
+		IPAddresses: []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
+	}
 
 	tests := []struct {
 		name  string
@@ -91,27 +88,11 @@ func TestCertCoversHosts(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := certCoversHosts(certPath, tc.wants); got != tc.want {
+			if got := certCoversHosts(leaf, tc.wants); got != tc.want {
 				t.Errorf("certCoversHosts(%v) = %v, want %v", tc.wants, got, tc.want)
 			}
 		})
 	}
-
-	t.Run("missing file → false (re-issue)", func(t *testing.T) {
-		if certCoversHosts(filepath.Join(dir, "nope.pem"), []string{"x"}) {
-			t.Error("missing cert file should not satisfy coverage")
-		}
-	})
-
-	t.Run("garbage PEM → false", func(t *testing.T) {
-		bad := filepath.Join(dir, "bad.pem")
-		if err := os.WriteFile(bad, []byte("not a pem"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if certCoversHosts(bad, []string{"x"}) {
-			t.Error("unparseable cert should not satisfy coverage")
-		}
-	})
 }
 
 // TestPersistAutoIssuedLeaf covers the file-mode + half-pair contract:
@@ -137,36 +118,5 @@ func TestPersistAutoIssuedLeaf(t *testing.T) {
 	}
 	if mode := keyInfo.Mode().Perm(); mode != 0o600 {
 		t.Errorf("key mode = %#o, want 0600", mode)
-	}
-}
-
-// writeCertWithSAN mints a tiny self-signed cert with the requested
-// DNS / IP SANs and writes it as PEM at the given path. ECDSA P-256
-// keeps the test fast.
-func writeCertWithSAN(t *testing.T, path string, dnsNames, ipStrings []string) {
-	t.Helper()
-	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	template := x509.Certificate{
-		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: "test"},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(time.Hour),
-		DNSNames:     dnsNames,
-	}
-	for _, s := range ipStrings {
-		if ip := net.ParseIP(s); ip != nil {
-			template.IPAddresses = append(template.IPAddresses, ip)
-		}
-	}
-	der, err := x509.CreateCertificate(rand.Reader, &template, &template, &priv.PublicKey, priv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	if err := os.WriteFile(path, pemBytes, 0o600); err != nil {
-		t.Fatal(err)
 	}
 }

@@ -21,7 +21,7 @@ const usual = (h: Host) => (near(h)?.hosts.includes(h.facts.name) ? near(h)!.thr
 export function linksOf(h: Host): Link[] {
     const all = everyDay(h);
     const night = near(h);
-    if (!night || night.lost > OPENED - 2 * HOUR || !(usual(h) || h.facts.name === night.through)) return all;
+    if (!night || !(usual(h) || h.facts.name === night.through)) return all;
     // What else happened since then is left out, so that the story can be seen.
     const before = all.filter((l) => l.start < night.lost - HOUR).map((l, i) => (i === 0 ? { ...l, end: night.lost } : l));
     const second = night.hosts.indexOf(h.facts.name) + 1;

@@ -15,8 +15,8 @@ import (
 func TestServeInstallScript_BootstrapToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const token = "plt_aaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaa"
-	SetBootstrapInstall(token, "localhost:29443")
-	t.Cleanup(func() { SetBootstrapInstall("", "") })
+	SetBootstrapInstall(token, func(context.Context) string { return "localhost:29443" })
+	t.Cleanup(func() { SetBootstrapInstall("", nil) })
 	SetInstallTrust(InstallTrust{
 		ServerKey: func(context.Context) (string, error) { return testServerKey, nil },
 		TLSCAPEM:  "ca-pem",
@@ -55,13 +55,13 @@ func TestServeInstallScript_BootstrapToken(t *testing.T) {
 			t.Errorf("Host %q: status = %d, want %d", host, rec.Code, want)
 		}
 	}
-	SetBootstrapInstall(token, "localhost:x")
+	SetBootstrapInstall(token, func(context.Context) string { return "localhost:x" })
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/install/"+token, nil))
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("a link with a bad port: status = %d, want 400", rec.Code)
 	}
-	SetBootstrapInstall(token, "localhost:29443")
+	SetBootstrapInstall(token, func(context.Context) string { return "localhost:29443" })
 
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
