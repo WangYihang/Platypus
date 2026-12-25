@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -201,7 +202,9 @@ type Service struct {
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
 	refreshing, collecting turns
-	relays                 relayProjects
+	// fileChecks has the hosts whose installed files are being checked.
+	fileChecks sync.Map
+	relays     relayProjects
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource

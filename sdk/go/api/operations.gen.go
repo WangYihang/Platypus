@@ -394,10 +394,10 @@ func (c *Client) CheckAccessDocument(ctx context.Context, q *CheckAccessDocument
 }
 
 // CheckHostPackageFiles: Compare the host's programs and libraries with their packages now
-// Has the package manager read every installed file, which can take over a
-// minute, and stores which programs and libraries differ, as items of the types
+// Has the package manager read every installed file, which can take
+// minutes, and stores which programs and libraries differ, as items of the types
 // file_check and changed_file. They stay until the next check. A check that
-// fails or takes too long stores nothing. Rate limited.
+// fails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.
 func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid string) (*PackageFileCheck, error) {
 	return call[PackageFileCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/package-audit/check-files"})
 }

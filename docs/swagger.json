@@ -17910,7 +17910,7 @@
         },
         "/api/v1/projects/{pid}/hosts/{hid}/package-audit/check-files": {
             "post": {
-                "description": "Has the package manager read every installed file, which can take over a\nminute, and stores which programs and libraries differ, as items of the types\nfile_check and changed_file. They stay until the next check. A check that\nfails or takes too long stores nothing. Rate limited.",
+                "description": "Has the package manager read every installed file, which can take\nminutes, and stores which programs and libraries differ, as items of the types\nfile_check and changed_file. They stay until the next check. A check that\nfails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.",
                 "produces": [
                     "application/json"
                 ],
@@ -17957,7 +17957,7 @@
                         }
                     },
                     "409": {
-                        "description": "nothing collected yet, plugin missing or too old, or collection disabled by policy",
+                        "description": "nothing collected yet, plugin missing or too old, a check is running, or collection disabled by policy",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

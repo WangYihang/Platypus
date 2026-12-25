@@ -195,10 +195,13 @@ func firstNames[V any](names map[string]V, limit int) []string {
 	return append([]string{}, out[:min(len(out), limit)]...)
 }
 
-// completeTimeout is for a call of complete: a package manager may think for
-// long, but what was collected must still be stored afterwards.
-func completeTimeout(ctx context.Context) (context.Context, context.CancelFunc, uint32) {
-	timeout := 90 * time.Second
+// completeLimit is for a call of complete: a package manager may think for long.
+const completeLimit = 90 * time.Second
+
+// callTimeout is limit, or less if ctx ends sooner: what was collected must
+// still be stored after the call.
+func callTimeout(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc, uint32) {
+	timeout := limit
 	if end, ok := ctx.Deadline(); ok {
 		timeout = max(time.Second, min(timeout, time.Until(end)-10*time.Second))
 	}
@@ -226,7 +229,7 @@ func (k *auditKind) collect(
 	}
 	if k.complete != nil {
 		s.list = k.complete(ctx, func(ctx context.Context, plugin, method string, out any) error {
-			ctx, cancel, timeout := completeTimeout(ctx)
+			ctx, cancel, timeout := callTimeout(ctx, completeLimit)
 			defer cancel()
 			return callPluginJSON(ctx, svc, host.AgentID, plugin, method, timeout, struct{}{}, out)
 		}, s.audit, s.list)
