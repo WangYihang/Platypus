@@ -286,10 +286,12 @@ Home and End go to the start and to now, Space plays, Esc goes back to now.
   corrects when a host was lost once it is back. Until then the time has "about" and can be 40 seconds late.
 - A stop of the server, as for an upgrade, is a grey line on the bar and one entry with how long the
   hosts were without a connection. They are not shown as offline but as *Reconnecting*, and as offline only if they are not back
-  a minute after the first one. Stops from before the upgrade to v2.4.0 look as if all hosts had gone offline.
+  a minute after the first one. The topology of now does the same. Stops from before the upgrade to v2.4.0 look as if all hosts had gone offline.
 - With more than 60 hosts there is one box for each network, and one square for each host.
 - Who may see only [some hosts](permissions.md#only-some-hosts-of-a-project) sees the
   changes of these. Any other host between is "another host". The tags of now decide.
+- Of a host that connects again and again, the newest 200 connections in the time shown are listed, and the
+  list says so; what was before them is not shown for that host. Not more than 10,000 are kept for each host.
 - With more than 5,000 changes in the time shown there is no list. Click a time on the bar to
   see a shorter time around it.
 

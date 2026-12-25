@@ -11,7 +11,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   back or took another way. Drag it to see the network at that time, play it, or read the changes in words, with their
   reason. In the topology of now, a host that takes another way moves there and is lit for a moment, and an offline host stays
   behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
-  known from the upgrade of the server on, and why they changed from that of their agents on. See
+  known from the upgrade of the server on, and why they changed from that of their agents on. After a stop of the
+  server the topology says *Reconnecting* and not offline, until a minute after the first host is back. See
   [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`. Migration 000147.
 - (hosts, alerts) **When a disk will be full** (#670): *Usage* and *Disk space* of a host say it for a disk that has grown
   steadily for 17 days and will be full within 14. The new built-in rule *Disk filling up* (`disk_filling`) is **on** in all projects: it

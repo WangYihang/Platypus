@@ -48,7 +48,7 @@ bad nights in which every host changes four times, are 19,000 rows: 14 MB, of wh
   Why gw-01 itself was lost is not known and not said; only whether its agent restarted.
 - A server that stops closes all rows at once and marks them (`ended_by`). It says nothing of
   the hosts: they wait ("等待重连") until a minute after any host is back, and only then are
-  offline (`past/stops.ts`). A stop is one entry, a grey line on the bar and never red.
+  offline (`past/stops.ts`; for the topology of now the server says it, `waiting`). A stop is one entry, a grey line on the bar and never red.
 
 **Several replicas.** The one that holds the link writes the row, by its own clock. For one
 host the order is `(connected_at, id)`, and a row that overlaps the next ends where that
@@ -59,8 +59,10 @@ one entry and no order is claimed.
 
 `GET /projects/{pid}/topology/history?from&to`, `hosts:read`: the state at `from`, one row a
 host, and the rows after it. The browser works out any moment from that, so dragging asks
-nothing. Over 5,000 rows it gives counts for 300 steps; the list then says so, and a click on
-the bar goes to the next shorter span around that time.
+nothing. Of each host it gives the newest 200, so that one that connects again and again does not
+hide the others, and names it in `cut`. Over 5,000 rows it gives counts for 300 steps; the list then says so, and a click on
+the bar goes to the next shorter span around that time. At most 400 days can be asked for, and
+the reaper keeps at most 10,000 closed rows of a host.
 
 A new link raises the revision of the list of hosts, so that open pages hear of a host that
 took another way within seconds, though it was never offline.
