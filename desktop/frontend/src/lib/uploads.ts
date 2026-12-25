@@ -6,7 +6,7 @@ import { nth } from "./list";
 import { cancelTransfer, type TransferItem } from "./transfers";
 import { continueUpload } from "./upload-parts";
 import { uploadFile } from "./file-upload";
-import { senderOf, whileUploading } from "./upload-senders";
+import { endDownload, senderOf, whileUploading } from "./upload-senders";
 import { askReplace } from "./uploadQuestions";
 import { getActiveServerId } from "./servers";
 import { t } from "@/i18n";
@@ -40,4 +40,5 @@ export async function startAgain(it: TransferItem, file: File): Promise<boolean>
 export async function cancel(it: TransferItem): Promise<void> {
     await cancelTransfer({ projectId: it.project_id, transferId: it.id });
     senderOf(it.id)?.resume();
+    endDownload(it.id);
 }

@@ -1103,7 +1103,7 @@ type FSDownloadQuery struct {
 // connection, a request with that ID in the header X-Transfer-Id and Range:
 // bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
 // somebody canceled the transfer, it is a 409. A request for one range without an
-// ID is answered 206 and not listed. All are in the activity log; further ranges of
+// ID is answered 206 and not listed, nor is one with offset or length. All are in the activity log; further ranges of
 // the same file share an entry for 5 minutes. In place of the bearer token it takes
 // exp and preview_token of fs_preview_token. Needs files:read.
 // path: Absolute path on the host

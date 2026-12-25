@@ -9,7 +9,7 @@ import { humanizeError } from "@/lib/humanizeError";
 import { pickFile } from "@/lib/pickFile";
 import { TERMINAL_STATUSES, type TransferItem, type TransferStatus } from "@/lib/transfers";
 import { type UploadPhase, isLeft, uploadPhase } from "@/lib/uploadPhase";
-import { senderOf } from "@/lib/upload-senders";
+import { downloadOf, senderOf } from "@/lib/upload-senders";
 import { canStartAgain, cancel, continueLeft, startAgain } from "@/lib/uploads";
 import { useSenders, userId } from "@/lib/useMoving";
 import { useNow } from "@/lib/useNow";
@@ -67,18 +67,19 @@ const TEXTS: Partial<Record<UploadPhase, TextKey>> = {
     "left-by-other": "transfers:now.leftByOther",
 };
 
+const dayOf = (at: string) => new Date(at).toLocaleDateString(locale("en-GB"), { day: "numeric", month: "short" });
+
 /** What the transfer does now: its speed, or what it waits for. */
 export function TransferNow({ it }: { it: TransferItem }) {
     const t = useT();
     const phase = usePhase(it);
     const text = phase && TEXTS[phase];
     if (!text) return <TransferPace it={it} />;
-    const until = new Date(it.upload!.expires_at).toLocaleDateString(locale("en-GB"), { day: "numeric", month: "short" });
     return (
         <span data-testid="transfer-now" className="flex min-h-lh flex-col">
             <span>
                 {t(text)}
-                {isLeft(phase) && <span className="whitespace-nowrap"> · {t("transfers:now.keptUntil", { day: until })}</span>}
+                {isLeft(phase) && <span className="whitespace-nowrap"> · {t("transfers:now.keptUntil", { day: dayOf(it.upload!.expires_at) })}</span>}
             </span>
             {it.upload?.error && <span className="text-danger">{it.upload.error}</span>}
         </span>
@@ -105,7 +106,7 @@ interface Action {
 }
 
 function actionOf(it: TransferItem, phase: UploadPhase | undefined): Action | undefined {
-    const sender = senderOf(it.id);
+    const sender = senderOf(it.id) ?? downloadOf(it.id);
     switch (phase) {
         case "sending":
             return { label: "transfers:actions.pause", run: () => sender?.pause() };

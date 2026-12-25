@@ -6338,7 +6338,7 @@
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/fs/read": {
             "get": {
-                "description": "Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken\nconnection, a request with that ID in the header X-Transfer-Id and Range:\nbytes=N- goes on with it from byte N: 206. If the file changed meanwhile or\nsomebody canceled the transfer, it is a 409. A request for one range without an\nID is answered 206 and not listed. All are in the activity log; further ranges of\nthe same file share an entry for 5 minutes. In place of the bearer token it takes\nexp and preview_token of fs_preview_token. Needs files:read.",
+                "description": "Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken\nconnection, a request with that ID in the header X-Transfer-Id and Range:\nbytes=N- goes on with it from byte N: 206. If the file changed meanwhile or\nsomebody canceled the transfer, it is a 409. A request for one range without an\nID is answered 206 and not listed, nor is one with offset or length. All are in the activity log; further ranges of\nthe same file share an entry for 5 minutes. In place of the bearer token it takes\nexp and preview_token of fs_preview_token. Needs files:read.",
                 "produces": [
                     "application/octet-stream",
                     "application/json"

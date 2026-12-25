@@ -2,7 +2,11 @@
 // to show and to control. The server only sees an upload without new parts;
 // whether that is a pause, a lost connection or a closed page is known here.
 
+import { ApiError } from "./apiError";
 import { wait } from "./retryWait";
+
+/** What a transfer waits for after an error. */
+export const waitsFor = (e: unknown): SenderState => (e instanceof ApiError && e.code === "offline" ? "no-host" : "no-connection");
 
 /** comparing: a file chosen to go on with is compared with what was sent. */
 export type SenderState = "sending" | "pausing" | "paused" | "no-connection" | "no-host" | "comparing";
@@ -63,6 +67,22 @@ export function onSendersChange(fn: () => void): () => void {
 
 /** Another number after every change. */
 export const sendersVersion = () => version;
+
+const downloads = new Map<string, Sender>();
+
+/** Shows a download of this page as its own state, whatever the server says of it, until it is over. */
+export function startDownload(transferId: string): Sender {
+    const s = new Sender();
+    downloads.set(transferId, s);
+    changed();
+    return s;
+}
+
+export function endDownload(transferId: string) {
+    if (downloads.delete(transferId)) changed();
+}
+
+export const downloadOf = (transferId: string): Sender | undefined => downloads.get(transferId);
 
 export const senderOf = (transferId: string): Sender | undefined => senders.get(transferId);
 

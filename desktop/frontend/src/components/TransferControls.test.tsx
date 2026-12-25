@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { asSender, senderOf } from "@/lib/upload-senders";
+import { asSender, endDownload, senderOf, startDownload } from "@/lib/upload-senders";
 import type { TransferItem, TransferUpload } from "@/lib/transfers";
 
 const m = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ vi.mock("@/lib/transfers", async (orig) => ({ ...(await orig<object>()), cancelT
 vi.mock("sonner", () => ({ toast: { success: m.success, error: m.error } }));
 
 import { TransferActions, TransferBadge, TransferNow } from "./TransferControls";
-import { useMoving } from "@/lib/useMoving";
+import { useKnownHere, useMoving } from "@/lib/useMoving";
 
 const row = (over: Partial<TransferItem> = {}, upload: Partial<TransferUpload> = {}) =>
     ({
@@ -156,4 +156,26 @@ it("a paused upload learns at once that it was canceled", async () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await act(() => done);
     expect(woken).toBe(true);
+});
+
+function KnownRow({ it }: { it: TransferItem }) {
+    return <Row it={useKnownHere([it])[0]!} />;
+}
+
+it("shows a download that waits here as waiting, though the server calls it failed", async () => {
+    const failed = row({ direction: "download", status: "failed", error_message: "gone", upload: undefined });
+    render(<KnownRow it={failed} />);
+    expect(screen.getByText("failed")).toBeInTheDocument();
+    const download = startDownload("t");
+    act(() => download.show("no-connection"));
+    expect(screen.getByText("Waiting for the connection")).toBeInTheDocument();
+    expect(screen.queryByText("failed")).toBeNull();
+    expect(buttons()).toEqual(["Try now", "Cancel"]);
+    act(() => download.show("sending"));
+    expect(screen.getByText("running")).toBeInTheDocument();
+    expect(buttons()).toEqual(["Cancel"]);
+    // Canceled here: what the server says counts at once.
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("failed")).toBeInTheDocument();
+    act(() => endDownload("t"));
 });

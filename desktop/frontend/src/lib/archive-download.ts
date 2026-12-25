@@ -7,8 +7,9 @@
 import { authFetch } from "./auth";
 import { DOWNLOAD_TRIES } from "./file-download";
 import { mayPass } from "./mayPass";
-import { wait, waitFor } from "./retryWait";
+import { waitFor } from "./retryWait";
 import { listTransfers } from "./transfers";
+import { type Sender, endDownload, startDownload, waitsFor } from "./upload-senders";
 import { t } from "@/i18n";
 
 export type ArchiveFormat = "tar" | "tar.gz";
@@ -149,6 +150,7 @@ class Broken extends Error {
  */
 export async function downloadArchive(opts: DownloadArchiveOptions): Promise<DownloadArchiveResult> {
     let sink: Sink | undefined;
+    let next: Response | undefined;
     const openSink = async () => {
         if (sink) await sink.clear();
         return (sink ??= new Sink(await pickWritable(opts.filename, opts.format)));
@@ -156,15 +158,13 @@ export async function downloadArchive(opts: DownloadArchiveOptions): Promise<Dow
     try {
         for (let restarts = 0; ; restarts++) {
             try {
-                const result = await receive(opts, await (restarts > 0 ? untilStarted(opts) : start(opts)), openSink);
+                const result = await receive(opts, next ?? (await start(opts)), openSink);
                 await sink?.save(opts);
                 return result;
             } catch (e) {
                 if (!(e instanceof Broken)) throw e;
                 if (!e.transferId || restarts >= RESTARTS || opts.signal?.aborted) throw e.why;
-                opts.onWait?.(true);
-                await wait(waitFor(1), opts.signal);
-                await notCanceled(opts, e.transferId);
+                next = await afterBreak(opts, e);
             }
         }
     } catch (e) {
@@ -191,27 +191,38 @@ function start(opts: DownloadArchiveOptions): Promise<Response> {
     });
 }
 
+/** The answer to the next try, once the server and the host are back. */
+async function afterBreak(opts: DownloadArchiveOptions, { why, transferId }: Broken): Promise<Response> {
+    const shown = startDownload(transferId);
+    try {
+        opts.onWait?.(true);
+        shown.show(waitsFor(why));
+        await shown.sleep(waitFor(1), opts.signal);
+        await notCanceled(opts, transferId, shown);
+        const r = await untilAnswered(() => start(opts), shown, opts.signal);
+        opts.onWait?.(false);
+        return r;
+    } finally {
+        endDownload(transferId);
+    }
+}
+
 /** Asks for what until the server answers and the host is back. */
-async function untilAnswered<T>(what: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+async function untilAnswered<T>(what: () => Promise<T>, shown: Sender, signal?: AbortSignal): Promise<T> {
     for (let tries = 1; ; tries++) {
         try {
             return await what();
         } catch (e) {
             if (signal?.aborted || tries > DOWNLOAD_TRIES || !mayPass(e, tries)) throw e;
+            shown.show(waitsFor(e));
         }
-        await wait(waitFor(tries), signal);
+        await shown.sleep(waitFor(tries), signal);
     }
 }
 
-async function untilStarted(opts: DownloadArchiveOptions): Promise<Response> {
-    const r = await untilAnswered(() => start(opts), opts.signal);
-    opts.onWait?.(false);
-    return r;
-}
-
 /** A download that somebody canceled breaks in the same way. */
-async function notCanceled(opts: DownloadArchiveOptions, transferId: string): Promise<void> {
-    const { items } = await untilAnswered(() => listTransfers(opts.projectId, { direction: "download" }), opts.signal);
+async function notCanceled(opts: DownloadArchiveOptions, transferId: string, shown: Sender): Promise<void> {
+    const { items } = await untilAnswered(() => listTransfers(opts.projectId, { direction: "download" }), shown, opts.signal);
     // One whose connection broke has another message.
     const it = items.find(({ id }) => id === transferId);
     if (it?.status === "canceled" && it.error_message === "canceled") throw new Error(t("common:download.canceled"));

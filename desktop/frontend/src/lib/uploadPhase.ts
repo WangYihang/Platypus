@@ -3,7 +3,7 @@
 // counts them does not need.
 
 import type { TransferItem } from "./transfers";
-import { type SenderState, senderOf, wasSentHere } from "./upload-senders";
+import { type SenderState, downloadOf, senderOf, wasSentHere } from "./upload-senders";
 
 /**
  * Where an upload is. From "left" on nobody sends it: it waits for its
@@ -14,9 +14,17 @@ export type UploadPhase = SenderState | "finishing" | "target-changed" | "left" 
 // No part for so long: no page is sending.
 const LEFT_MS = 60_000;
 
-/** Undefined for all that is no upload in parts, has ended, or is sent by
- *  another page. */
+/** The row as this page knows it: the server calls a download over that this page goes on with. */
+export function asKnownHere(it: TransferItem): TransferItem {
+    const over = it.status === "failed" || (it.status === "canceled" && it.error_message !== "canceled");
+    return over && downloadOf(it.id) ? { ...it, status: "running", error_message: undefined, finished_at: undefined } : it;
+}
+
+/** Undefined for a transfer that only moves, has ended, or is of another
+ *  page and no upload in parts. */
 export function uploadPhase(it: TransferItem, userId: string | undefined, now: Date): UploadPhase | undefined {
+    const download = it.status === "running" ? downloadOf(it.id) : undefined;
+    if (download) return download.state === "sending" ? undefined : download.state;
     const u = it.upload;
     if (it.status !== "running" || !u) return undefined;
     if (u.state === "finishing") return "finishing";

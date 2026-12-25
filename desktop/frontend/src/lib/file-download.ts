@@ -4,7 +4,8 @@
 import { ApiError } from "./apiError";
 import { authFetchOn } from "./auth";
 import { mayPass } from "./mayPass";
-import { wait, waitFor } from "./retryWait";
+import { waitFor } from "./retryWait";
+import { type Sender, endDownload, startDownload, waitsFor } from "./upload-senders";
 
 /** Failures in a row, some eight minutes, after which a download gives up. */
 export const DOWNLOAD_TRIES = 20;
@@ -58,33 +59,62 @@ export async function fileBlob(serverId: string, url: string, onWait: (waits: bo
     }
 }
 
-async function oneVersion(serverId: string, url: string, onWait: (waits: boolean) => void): Promise<Blob> {
-    const got = new Pieces();
-    let id = ""; // of the transfer
-    let total = -1;
-    for (let tries = 0; ; ) {
-        const before = got.size;
-        try {
-            const headers: HeadersInit = id ? { "X-Transfer-Id": id, Range: `bytes=${got.size}-` } : {};
-            const r = await authFetchOn(serverId, url, { headers });
-            if (id) {
-                onWait(false);
-            } else {
-                id = r.headers.get("X-Transfer-Id") ?? "";
-                total = Number(r.headers.get("Content-Length") ?? -1);
-            }
-            if (r.body) await got.take(r.body);
-            return got.blob();
-        } catch (e) {
-            // Only the end may have been lost.
-            if (got.size === total) return got.blob();
-            tries = got.size > before ? 1 : tries + 1;
-            if (!id || tries > DOWNLOAD_TRIES || !mayPass(e, tries)) {
-                onWait(false);
-                throw e;
-            }
+/** One version of a file, over several requests. */
+class Version {
+    readonly got = new Pieces();
+    /** Set once there is a transfer that can go on. */
+    shown: Sender | undefined;
+    #id = "";
+    #total = -1;
+
+    constructor(readonly serverId: string, readonly url: string, readonly onWait: (waits: boolean) => void) {}
+
+    /** Whether all of it came, though the end of the answer may have been lost. */
+    get whole(): boolean {
+        return this.got.size === this.#total;
+    }
+
+    /** Asks for the bytes that are missing, and takes them. */
+    async ask(): Promise<void> {
+        const headers: HeadersInit = this.shown ? { "X-Transfer-Id": this.#id, Range: `bytes=${this.got.size}-` } : {};
+        const r = await authFetchOn(this.serverId, this.url, { headers });
+        if (this.shown) {
+            this.onWait(false);
+            this.shown.show("sending");
+        } else {
+            this.#id = r.headers.get("X-Transfer-Id") ?? "";
+            this.#total = Number(r.headers.get("Content-Length") ?? -1);
+            if (this.#id) this.shown = startDownload(this.#id);
         }
-        onWait(true);
-        await wait(waitFor(tries));
+        if (r.body) await this.got.take(r.body);
+    }
+
+    end() {
+        if (this.shown) endDownload(this.#id);
+    }
+}
+
+async function oneVersion(serverId: string, url: string, onWait: (waits: boolean) => void): Promise<Blob> {
+    const v = new Version(serverId, url, onWait);
+    try {
+        for (let tries = 0; ; ) {
+            const before = v.got.size;
+            try {
+                await v.ask();
+                return v.got.blob();
+            } catch (e) {
+                if (v.whole) return v.got.blob();
+                tries = v.got.size > before ? 1 : tries + 1;
+                if (!v.shown || tries > DOWNLOAD_TRIES || !mayPass(e, tries)) throw e;
+                v.shown.show(waitsFor(e));
+            }
+            onWait(true);
+            await v.shown.sleep(waitFor(tries));
+        }
+    } catch (e) {
+        onWait(false);
+        throw e;
+    } finally {
+        v.end();
     }
 }

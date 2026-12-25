@@ -6,7 +6,7 @@
 import { authFetchOn } from "./auth";
 import { mayPass } from "./mayPass";
 import { waitFor } from "./retryWait";
-import { type Sender, asSender } from "./upload-senders";
+import { type Sender, asSender, waitsFor } from "./upload-senders";
 import { ApiError } from "./apiError";
 import { t } from "@/i18n";
 
@@ -258,7 +258,7 @@ async function resync(c: Unsent, sender: Sender, status: () => Promise<UploadSta
         // These say that the position is another one: nothing to wait for.
         const moved = e instanceof ApiError && (e.code === "upload_position" || e.code === "gone");
         if (!moved || tries > 1) {
-            sender.show(e instanceof ApiError && e.code === "offline" ? "no-host" : "no-connection");
+            sender.show(waitsFor(e));
             await sender.sleep(waitFor(tries), c.signal);
         }
         try {

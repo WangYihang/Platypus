@@ -7,6 +7,7 @@ import StateView from "@/components/StateView";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { useHostFilter } from "@/lib/queries/hosts";
 import type { TransferItem } from "@/lib/transfers";
+import { useKnownHere } from "@/lib/useMoving";
 import { useTableState } from "@/lib/useTableState";
 
 import TransferDetail from "./transfers/TransferDetail";
@@ -32,7 +33,9 @@ export default function TransfersPage() {
         }),
         [q, filters],
     );
-    const page = useTransferPages(project.id, query);
+    const listed = useTransferPages(project.id, query);
+    const items = useKnownHere(listed.items);
+    const page = { ...listed, items } as typeof listed;
     return (
         <PageBody>
             <DataTable<TransferItem>

@@ -4,7 +4,7 @@ import { ArrowDownToLine } from "lucide-react";
 import { getSession, onSessionChange } from "../lib/auth";
 import { createTransfersStore, type TransferItem } from "../lib/transfers";
 import { counted } from "@/lib/nouns";
-import { useMoving } from "@/lib/useMoving";
+import { useKnownHere, useMoving } from "@/lib/useMoving";
 import { TotalPace, TransferPaceProvider } from "./TransferPace";
 import { Button } from "./ui/button";
 import { lazyPart } from "./lazyPart";
@@ -35,7 +35,7 @@ export function TransfersDrawerProvider({
     children: ReactNode;
 }) {
     const [open, setOpen] = useState(false);
-    const [rows, setRows] = useState<TransferItem[]>([]);
+    const [listed, setRows] = useState<TransferItem[]>([]);
     const [sessionToken, setSessionToken] = useState<string | null>(
         () => getSession()?.sessionToken ?? null,
     );
@@ -79,6 +79,7 @@ export function TransfersDrawerProvider({
         };
     }, [store]);
 
+    const rows = useKnownHere(listed);
     const value = useMemo<TransfersDrawerContextValue>(
         () => ({ allowed, open: open && allowed, setOpen, rows }),
         [allowed, open, rows],

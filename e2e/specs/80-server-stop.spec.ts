@@ -92,10 +92,18 @@ async function downloadOverStop(page: Page, name: string, says: string) {
         await expect.poll(() => line.received() - before, { intervals: [50] }).toBeGreaterThan(12 * MiB);
         await stopBackend();
         await expect(page.getByText(says)).toBeVisible();
+        const row = page.getByTestId("transfers-drawer-row").first();
+        await row.evaluate((el) => {
+            const said = ((window as { said?: string[] }).said = []) as string[];
+            new MutationObserver(() => said.push(el.parentElement!.textContent)).observe(el.parentElement!, { childList: true, subtree: true, characterData: true });
+        });
+        await expect(row).toContainText("Waiting for the connection");
+        await expect(row).not.toContainText("Stalled");
         await restartBackend();
         const file = await (await saved).path();
         await expect(page.getByText(says)).toBeHidden();
-        return { content: readFileSync(src), file, received: line.received() - before };
+        const said = await page.evaluate(() => (window as { said?: string[] }).said!);
+        return { content: readFileSync(src), file, received: line.received() - before, said: said.join("\n") };
     } finally {
         line.close();
         rmSync(dir, { recursive: true, force: true });
@@ -104,8 +112,10 @@ async function downloadOverStop(page: Page, name: string, says: string) {
 
 test("a download goes on after the server was stopped and started", async ({ page }) => {
     test.setTimeout(120_000);
-    const { content, file, received } = await downloadOverStop(page, "big.bin", "The download of big.bin goes on when it is back.");
+    const { content, file, received, said } = await downloadOverStop(page, "big.bin", "The download of big.bin goes on when it is back.");
     expect(content.equals(readFileSync(file))).toBe(true);
+    expect(said).toContain("100%");
+    expect(said).not.toMatch(/failed|canceled/);
     // What had arrived was not sent again.
     expect(received).toBeLessThan(48 * MiB + 6 * MiB);
 });

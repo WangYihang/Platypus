@@ -25,7 +25,7 @@ import (
 // @Description connection, a request with that ID in the header X-Transfer-Id and Range:
 // @Description bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
 // @Description somebody canceled the transfer, it is a 409. A request for one range without an
-// @Description ID is answered 206 and not listed. All are in the activity log; further ranges of
+// @Description ID is answered 206 and not listed, nor is one with offset or length. All are in the activity log; further ranges of
 // @Description the same file share an entry for 5 minutes. In place of the bearer token it takes
 // @Description exp and preview_token of fs_preview_token. Needs files:read.
 // @ID          fs_download
@@ -80,6 +80,12 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		case ranged:
 			serveFsReadRange(c, d.deps, files, path, spec)
 		default:
+			offset, _ := parseInt64Query(c, "offset")
+			length, _ := parseInt64Query(c, "length")
+			if offset > 0 || length > 0 {
+				d.part(offset, length)
+				return
+			}
 			d.start()
 		}
 	}
@@ -106,24 +112,44 @@ func (d *fileDownload) unregister() {
 	}
 }
 
-// start sends the file, or the part of it that offset and length name.
+// part sends the bytes that offset and length name, for example a page of the
+// viewer. Like a range, it is not listed as a transfer.
+func (d *fileDownload) part(offset, length int64) {
+	ctx, cancel := context.WithCancel(d.c.Request.Context())
+	defer cancel()
+	file, err := openFileRead(ctx, d.files, d.path, "fs-read-"+d.c.Param("agent_id"), offset, length)
+	if err != nil {
+		refuseRead(d.c, d.deps, d.files, d.path, err)
+		return
+	}
+	defer file.close()
+	read := fmt.Sprintf("bytes */%d", file.size)
+	if left := file.size - offset; left > 0 {
+		if length == 0 || length > left {
+			length = left
+		}
+		read = fmt.Sprintf("bytes %d-%d/%d", offset, offset+length-1, file.size)
+	}
+	d.deps.Activity.PartRead(d.files.Host, d.path, read)
+	d.c.Status(http.StatusOK)
+	d.send(ctx, file, 0)
+}
+
+// start sends the whole file.
 func (d *fileDownload) start() {
 	c := d.c
-	offset, _ := parseInt64Query(c, "offset")
-	length, _ := parseInt64Query(c, "length")
-	whole := offset == 0 && length == 0
 	ctx, cancel := context.WithCancel(c.Request.Context())
 	defer cancel()
 
 	var mtime int64
-	if whole && d.deps.Recorder != nil {
+	if d.deps.Recorder != nil {
 		// Before the file is read: a change after this is noticed.
 		var err error
 		if mtime, err = d.files.ModTime(ctx, d.path); err != nil {
 			log.Warn("download of %s cannot go on after a break, its date is unknown: %v", d.path, err)
 		}
 	}
-	file, err := openFileRead(ctx, d.files, d.path, "fs-read-"+c.Param("agent_id"), offset, length)
+	file, err := openFileRead(ctx, d.files, d.path, "fs-read-"+c.Param("agent_id"), 0, 0)
 	if err != nil {
 		refuseRead(c, d.deps, d.files, d.path, err)
 		return
@@ -135,10 +161,7 @@ func (d *fileDownload) start() {
 			ID: d.deps.IDGenerator(), ProjectID: c.Param("pid"), HostID: d.files.Host.ID, UserID: d.userID,
 			Direction: storage.TransferDirectionDownload, Kind: storage.TransferKindFile,
 			PathsJSON: operations.TransferPath(d.path), Status: storage.TransferStatusRunning,
-			StartedAt: time.Now().UTC(), SourceMtimeNS: mtime,
-		}
-		if whole { // the size of a part is not known
-			d.ft.TotalBytes = file.size
+			TotalBytes: file.size, StartedAt: time.Now().UTC(), SourceMtimeNS: mtime,
 		}
 		if err := d.deps.Recorder.Create(c.Request.Context(), d.ft); err != nil {
 			log.Warn("file_transfer create (download): %v", err)
@@ -147,10 +170,10 @@ func (d *fileDownload) start() {
 		defer d.unregister()
 		broadcastTransfer(d.deps, d.ft, []string{d.path})
 	}
-	if whole && d.ft != nil && mtime != 0 {
+	if d.ft != nil && mtime != 0 {
 		offerDirect(c, d.deps, d.files.Host)
 	}
-	if whole && file.size > 0 {
+	if file.size > 0 {
 		c.Header("Content-Length", fmt.Sprintf("%d", file.size))
 	}
 	c.Status(http.StatusOK)

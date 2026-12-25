@@ -278,6 +278,27 @@ func TestFileRead_Range_DoesNotRecordTransfer(t *testing.T) {
 	}
 }
 
+// The viewer of large files reads a page so, 64 KiB each.
+func TestFileRead_PartByQueryIsNotATransfer(t *testing.T) {
+	a := newRangeAgent(t, "agent-part-norec")
+	srv := mountRangeRoutes(t, a)
+	for query, want := range map[string][]byte{
+		"&offset=0&length=10": rangeFixture100[:10], "&offset=90&length=20": rangeFixture100[90:], "&offset=95": rangeFixture100[95:],
+	} {
+		resp := fsReadGet(t, srv.URL, a.fixture.URL("/fs/read?path=/x"+query), a.fixture.Token, "")
+		got, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || !bytes.Equal(got, want) {
+			t.Errorf("%s: %s %q, want %q", query, resp.Status, got, want)
+		}
+	}
+	a.recorder.mu.Lock()
+	defer a.recorder.mu.Unlock()
+	if len(a.recorder.created) != 0 {
+		t.Errorf("listed: %+v", a.recorder.created)
+	}
+}
+
 // TestFileRead_Range_AcceptRangesHeader covers the affordance side:
 // every full-200 response advertises Range support so well-behaved
 // clients (pdf.js, video.js) opt into Range on the second request.

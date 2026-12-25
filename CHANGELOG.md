@@ -41,6 +41,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the server and the host are back. It closed without a word before.
 - (files) **A download in the browser goes on after a restart of the server** or a broken connection, from the byte it had, and an archive of
   a folder starts again, as does a file that changed meanwhile. A direct copy of `platypus-cli` goes on as well. It failed before, with an English message about an "agent link", also in Chinese pages.
+- (files) **While the server or the host is away, a download says what it waits for**, as an upload does, with *Try now*. It showed *stalled*, and *failed* for a moment.
+- (files) A large text file that is open in the viewer no longer adds an entry of 64 KB to the transfers for each page that is read: it looked like
+  a second download of the file. Nor does a request of `fs/read` with `offset` or `length`. The activity log still has them, as it has ranges. So it was since v2.0.0.
 - (files) On a host with drives, *Files* returns to the folder that was open in this tab of the browser, also after the page was
   loaded again. It went back to the list of drives.
 - (users) **Everybody can be deleted**, also who has made a project, sent a file or changed a setting: that was refused before.

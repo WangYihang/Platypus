@@ -14,6 +14,7 @@ vi.mock("./retryWait", async (original) => ({
 import { ApiError } from "./apiError";
 import { authFetchOn } from "./auth";
 import { DOWNLOAD_TRIES, fileBlob } from "./file-download";
+import { downloadOf } from "./upload-senders";
 
 const FILE = "0123456789";
 const away = new TypeError("Failed to fetch");
@@ -56,6 +57,22 @@ it("goes on with the byte it has not got, once the server and the host are back"
     expect(fetches.mock.lastCall).toEqual(["s1", "/file", { headers: { "X-Transfer-Id": "ft-1", Range: "bytes=7-" } }]);
     expect(waits).toEqual([1_000, 2_000, 4_000, 1_000]); // what arrived begins the waits anew
     expect(onWait.mock.calls.map(([on]) => on as boolean)).toEqual([true, true, true, false, true, false]);
+});
+
+it("says what it waits for, until it goes on", async () => {
+    const states: unknown[] = [];
+    const seen = (r: () => Response) => () => {
+        states.push(downloadOf("ft-1")?.state);
+        return Promise.resolve().then(r);
+    };
+    fetches
+        .mockImplementationOnce(seen(() => answer(0, 4)))
+        .mockImplementationOnce(seen(() => { throw refused(404, "offline"); }))
+        .mockImplementationOnce(seen(() => answer(4, 7)))
+        .mockImplementationOnce(seen(() => answer(7)));
+    await read();
+    expect(states).toEqual([undefined, "no-connection", "no-host", "no-connection"]);
+    expect(downloadOf("ft-1")).toBeUndefined();
 });
 
 it("has the file when only the end of the answer was lost", async () => {
