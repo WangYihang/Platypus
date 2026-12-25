@@ -92,26 +92,23 @@ export const isElsewhere = ({ before, after }: Change) => !!before && !!after &&
 
 /** All changes from from on, the oldest first. */
 export function changesOf(links: Links, from: number): Change[] {
-    const out: Change[] = [];
-    for (const [host, list] of links) {
-        for (const [i, after] of [...list, undefined].entries()) {
-            const before = list[i - 1];
-            const lost = before?.to;
-            if (before && lost === undefined) continue;
-            const away = !before || lost === undefined ? 0 : after ? after.from - lost : Infinity;
-            // A link that replaces another one at once is no outage.
-            if (lost !== undefined && away > 0) out.push({ host, at: lost, kind: "lost", before, after, away });
-            if (!after) continue;
-            const change: Change = { host, at: after.from, kind: before ? "back" : "new", before, after, away };
-            if (away === 0 && before) {
-                // Of two links that are not known nothing can be said.
-                if (before.via === UNKNOWN || after.via === UNKNOWN) continue;
-                change.kind = "moved";
-            } else if (isElsewhere(change)) change.kind = "moved";
-            out.push(change);
-        }
-    }
-    return out.filter((c) => c.at >= from).sort((a, b) => a.at - b.at);
+    const all = [...links.values()].flatMap((list) => [...list, undefined].flatMap((after, i) => between(list[i - 1], after)));
+    return all.filter((c) => c.at >= from).sort((a, b) => a.at - b.at);
+}
+
+/** What happened from one link of a host to its next one. */
+function between(before: Link | undefined, after: Link | undefined): Change[] {
+    if (!before) return after ? [{ host: after.host, at: after.from, kind: "new", after, away: 0 }] : [];
+    const { host, to: at } = before;
+    if (at === undefined) return [];
+    if (!after) return [{ host, at, kind: "lost", before, away: Infinity }];
+    const away = after.from - at;
+    const back: Change = { host, at: after.from, kind: "back", before, after, away };
+    if (isElsewhere(back)) back.kind = "moved";
+    if (away > 0) return [{ ...back, at, kind: "lost" }, back];
+    // A link that replaces another one at once is no outage. Of two links that
+    // are not known nothing can be said.
+    return before.via === UNKNOWN || after.via === UNKNOWN ? [] : [{ ...back, kind: "moved" }];
 }
 
 /** When something last changed before the time that links are about. */

@@ -21,16 +21,19 @@ const TOGETHER: Record<Kind, number> = { lost: 3_000, back: 5_000, moved: 90_000
 /** The same in a large network, where all takes longer. */
 const TOGETHER_LARGE = 60_000;
 
+/** The server had stopped. */
+const isStop = ({ kind, before }: Change) => kind === "lost" && before?.endedBy === "server";
+const wayOf = ({ kind, before, after }: Change) => (kind === "moved" ? `${before?.via} ${after?.via}` : "");
+
 /** The entries of the list, the oldest first. netOf is only for a large
  *  network: the hosts of one of its networks are one entry then. */
 export function itemsOf(changes: readonly Change[], netOf?: (host: string) => string): Item[] {
     const open = new Map<string, Item>();
     const out: Item[] = [];
     for (const c of changes) {
-        const server = c.kind === "lost" && c.before?.endedBy === "server";
+        const server = isStop(c);
         const net = server ? undefined : netOf?.(c.host);
-        const way = c.kind === "moved" && net === undefined ? `${c.before?.via} ${c.after?.via}` : "";
-        const key = [c.kind, server, net, way].join("|");
+        const key = [c.kind, server, net ?? wayOf(c)].join("|");
         const last = open.get(key);
         if (last && c.at - last.to <= (net === undefined ? TOGETHER[c.kind] : TOGETHER_LARGE)) {
             last.changes.push(c);

@@ -21,7 +21,7 @@ import { isSlow, rttText, type Traffic, trafficText } from "./quality";
 
 export type HostNode = Node<{ host: TreeHost; through?: string; news?: News; faint?: boolean; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
 export type ServerNode = Node<{ hosts: number; online: number }, "server">;
-export type LeftNode = Node<{ name: string }, "left">;
+export type LeftNode = Node<{ name: string; faint?: boolean }, "left">;
 export type MoreNode = Node<{ hosts: number; online: number; high: number; slug: string }, "more">;
 
 const LOOK =
@@ -106,6 +106,16 @@ function Usage({ used, narrow }: { used: Used[]; narrow: boolean }) {
     );
 }
 
+const throughWords = (t: T, { link }: TreeHost, name: string | undefined) => {
+    const host = link?.through_another ? t("topology:graph.another") : name;
+    return host && t("topology:graph.through", { host });
+};
+
+/** Something has just happened to the host. */
+const Lit = ({ news }: { news: News }) => (
+    <span aria-hidden className={cn(!news.stays && "just-now", "pointer-events-none absolute inset-0 rounded-lg border-2", news.kind === "lost" ? "border-danger" : "border-text-primary")} />
+);
+
 /** Not one that opens a link elsewhere. */
 const isPlain = (e: MouseEvent) => e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
 
@@ -116,14 +126,13 @@ export const HostCard = memo(function HostCard({ data: { host, through, news, fa
     const { id, name, state, machine, link } = host;
     const os = { ...machine.sys_info, os: machine.os };
     const { tone, label } = hostState(machine);
-    const by = state === "offline" ? undefined : link?.through_another ? t("topology:graph.another") : through;
     const rtt = state === "online" ? link?.rtt_ns : undefined;
-    const more = state === "offline" ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);
+    const offline = state === "offline";
+    const more = offline ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);
     const rate = trafficText(traffic);
     const roomy = height > LOW;
     const usage = roomy ? usageOf(t, host) : [];
-    const used = usage.map((u) => `${u.label} ${u.text}`);
-    const spoken = [name, osName(os), label, more, rate, ...used, by && t("topology:graph.through", { host: by })];
+    const spoken = [name, osName(os), label, more, rate, ...usage.map((u) => `${u.label} ${u.text}`), !offline && throughWords(t, host, through)];
     return (
         <>
             {ENDS}
@@ -133,7 +142,7 @@ export const HostCard = memo(function HostCard({ data: { host, through, news, fa
                 title={`${name} · ${osName(os)}`}
                 aria-label={spoken.filter(Boolean).join(", ")}
                 aria-haspopup="dialog"
-                className={cn(LOOK, PRESSED, state === "offline" && "border-dashed bg-main", faint && "opacity-40")}
+                className={cn(LOOK, PRESSED, offline && "border-dashed bg-main", faint && "opacity-40")}
                 onClick={(e) => {
                     if (!isPlain(e)) return;
                     e.preventDefault();
@@ -141,21 +150,21 @@ export const HostCard = memo(function HostCard({ data: { host, through, news, fa
                 }}
             >
                 <Name icon={<OsIcon host={os} className="text-text-secondary" />}>
-                    <span className={cn(state === "offline" && "text-text-secondary")}>{name}</span>
+                    <span className={cn(offline && "text-text-secondary")}>{name}</span>
                 </Name>
                 <Connection tone={tone} label={label} more={more} slow={isSlow(rtt)} rate={rate} />
                 {roomy && <Usage used={usage} narrow={width === SMALL_WIDTH} />}
             </Link>
             {/* Its key: once for each. */}
-            {news && <span key={news.at} aria-hidden className={cn(!news.stays && "just-now", "pointer-events-none absolute inset-0 rounded-lg border-2", news.kind === "lost" ? "border-danger" : "border-text-primary")} />}
+            {news && <Lit key={news.at} news={news} />}
         </>
     );
 });
 
 /** Where a host was, and may come back to. */
-export const LeftCard = memo(function LeftCard({ data: { name } }: NodeProps<LeftNode>) {
+export const LeftCard = memo(function LeftCard({ data: { name, faint } }: NodeProps<LeftNode>) {
     return (
-        <div aria-hidden className="flex size-full items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 text-xs text-text-muted">
+        <div aria-hidden className={cn("flex size-full items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 text-xs text-text-muted", faint && "opacity-40")}>
             <span className="truncate">{name}</span>
             <ArrowRight className="size-3 shrink-0" />
         </div>

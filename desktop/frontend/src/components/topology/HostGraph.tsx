@@ -239,7 +239,7 @@ function nodesAt({ cards, left, card }: Arranged, on: ReadonlyMap<string, CardDa
     return [
         ...left.flatMap((l): GraphNode[] => {
             const host = on.get(l.id);
-            return host?.type === "host" ? [{ ...place(l), id: `left ${l.id}`, type: "left", data: { name: host.data.host.name } }] : [];
+            return host?.type === "host" ? [{ ...place(l), id: `left ${l.id}`, type: "left", data: { name: host.data.host.name, faint: host.data.faint } }] : [];
         }),
         ...cards.map((c) => ({ ...place(c), id: c.id || "server", ...on.get(c.id)! }) as GraphNode),
     ];
