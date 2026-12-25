@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,6 +39,13 @@ type newServer struct {
 	TLSCAPEM []byte `json:"tls_ca,omitempty"`
 	// JoinKey is for an agent that has no good identity.
 	JoinKey string `json:"join_key,omitempty"`
+
+	newCA bool // TLSCAPEM was not known
+}
+
+// news reports whether the agent, which uses the address now, has to start again for s.
+func (s newServer) news(now string) bool {
+	return s.JoinKey != "" || s.Address != "" && (s.newCA || !link.SameEndpoint(s.Address, now))
 }
 
 // forSameServer returns opts with what is in its install bundle or join key, and
@@ -143,6 +151,8 @@ func takeNewServer(logger *slog.Logger, dir string, keysToo bool) (s newServer) 
 			logger.Warn("the new join key is not stored", slog.String("error", err.Error()))
 			return newServer{}
 		}
+	} else if s.newCA = newTLSCA(dir, s.TLSCAPEM); !s.newCA {
+		// Nothing to store.
 	} else if err := agent.AddTLSCA(dir, s.TLSCAPEM); err != nil {
 		logger.Warn("the CA of the new address is not stored", slog.String("error", err.Error()))
 	}
@@ -176,16 +186,27 @@ func watchNewServer(ctx context.Context, logger *slog.Logger, opts *options.Opti
 		if !ok {
 			continue // it restarts after the upgrade, and takes it then
 		}
-		if s := takeNewServer(logger, servers.dir, !opts.Join); s.Address != "" || s.JoinKey != "" {
-			if s.Address != "" {
-				servers.prefer(s.Address)
-			}
-			logger.Info("starting again with what a command gave", slog.String("endpoint", s.Address), slog.Bool("join_key", s.JoinKey != ""))
-			if err := restart(); err != nil {
-				logger.Error("not started again; it is used from the next start", slog.String("error", err.Error()))
-			}
+		if s := takeNewServer(logger, servers.dir, !opts.Join); s.news(servers.current()) {
+			restartWith(logger, servers, s, restart)
 		}
 		release()
+	}
+}
+
+// newTLSCA reports whether caPEM is none of the CAs of the identity in dir.
+func newTLSCA(dir string, caPEM []byte) bool {
+	id, err := agent.LoadActiveIdentity(dir)
+	return len(caPEM) > 0 && (err != nil || !bytes.Contains(id.TLSCAPEM, bytes.TrimSpace(caPEM)))
+}
+
+// restartWith starts the agent again with s.
+func restartWith(logger *slog.Logger, servers *serverAddrs, s newServer, restart func() error) {
+	if s.Address != "" {
+		servers.prefer(s.Address)
+	}
+	logger.Info("starting again with what a command gave", slog.String("endpoint", s.Address), slog.Bool("join_key", s.JoinKey != ""))
+	if err := restart(); err != nil {
+		logger.Error("not started again; it is used from the next start", slog.String("error", err.Error()))
 	}
 }
 
