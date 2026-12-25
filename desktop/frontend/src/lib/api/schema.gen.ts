@@ -4048,7 +4048,7 @@ export interface HostWorkItem {
     host_user?: string;
     /** ID tells the entries apart. */
     id: string;
-    kind: "terminal" | "shared_terminal" | "desktop" | "shared_desktop" | "download" | "upload" | "command" | "tunnel" | "task";
+    kind: "terminal" | "shared_terminal" | "desktop" | "shared_desktop" | "download" | "upload" | "command" | "ssh" | "tunnel" | "task";
     mine: boolean;
     started_at_ms: number;
     /** TaskID is there only for who may open the task. */
@@ -7405,6 +7405,19 @@ export interface SeverityCounts {
     info: number;
     low: number;
     medium: number;
+}
+
+export interface SshPolicyRequest {
+    enabled: boolean;
+}
+
+export interface SshPolicyResponse {
+    enabled: boolean;
+    /**
+     * Recorded: a terminal of ssh that is opened now is recorded, as the terminals
+     * of the web UI are.
+     */
+    recorded: boolean;
 }
 
 export interface SshauditFile {

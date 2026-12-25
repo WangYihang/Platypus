@@ -38,6 +38,10 @@ func (c *Call) keepCommand(command string, args []string) {
 	if TruncateForAudit(command, shortTextBytes) == command && slices.Equal(truncateArgsForAudit(args), args) {
 		return
 	}
+	c.fullCommand = completeCommand(command, args)
+}
+
+func completeCommand(command string, args []string) string {
 	line := command // alone it may be a line for a shell, which no quotes may change
 	if len(args) > 0 {
 		line = shellquote.Line(append([]string{command}, args...))
@@ -46,7 +50,7 @@ func (c *Call) keepCommand(command string, args []string) {
 	if missing := len(line) - len(kept); missing > 0 {
 		kept += fmt.Sprintf("… (%d bytes missing)", missing)
 	}
-	c.fullCommand = kept
+	return kept
 }
 
 // shortenAgentError cuts the agent's error, which may repeat the command, so

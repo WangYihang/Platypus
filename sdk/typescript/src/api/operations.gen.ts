@@ -1443,6 +1443,11 @@ export class Operations {
         return this.#http.json("GET", `/api/v1/info`);
     }
 
+    /** Read whether ssh is on in a project */
+    getSshPolicy(pid: string): Promise<t.SshPolicyResponse> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_policy`);
+    }
+
     /**
      * Read the port forwarding settings of a project
      * The switch and the targets that tunnels may reach. A target marked metadata
@@ -2511,6 +2516,24 @@ export class Operations {
     }
 
     /**
+     * Open an SSH connection to a host
+     * A WebSocket that speaks SSH in binary messages, with the agent as the SSH server.
+     * It is what "platypus-cli ssh proxy" gives to ssh, scp, rsync and editors. SSH asks
+     * for no key and no password. Shells, commands and files are those of the user that
+     * the role of the caller names on the host. Ports can be forwarded to localhost of
+     * the host only.
+     * Close codes: 1000 it ended, 1012 the server restarts, 4002 the agent connected
+     * again, 4003 the connection to the host was lost, 4004 the access ended, with the
+     * reason "turned_off" if a project admin turned ssh off.
+     * The activity log has the connection, each command, and that a shell, files or a port
+     * were opened. What has a terminal is recorded if the server records terminals; if
+     * the recording cannot begin, it does not start. Needs hosts:exec.
+     */
+    openSsh(pid: string, agentId: string, query?: OpenSshQuery): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/ssh/ws`, { query });
+    }
+
+    /**
      * Open a tunnel
      * Forwards ports through a host. The answer has a code that connects the
      * tunnel once, within a minute, at /api/v1/tunnels/{id}/ws. Needs tunnels:open.
@@ -3204,6 +3227,14 @@ export class Operations {
      */
     setSetting(key: string, body: { value?: unknown }): Promise<void> {
         return this.#http.none("PUT", `/api/v1/admin/settings/${encodeURIComponent(key)}`, { body });
+    }
+
+    /**
+     * Turn ssh on or off in a project
+     * Off ends the open connections. It is on by default. Needs projects:settings.
+     */
+    setSshPolicy(pid: string, body: t.SshPolicyRequest): Promise<t.SshPolicyResponse> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_policy`, { body });
     }
 
     /**
@@ -4790,6 +4821,12 @@ export interface OpenDesktopQuery {
     tell_id?: boolean;
     /** For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256> */
     certificate?: string;
+}
+
+/** What openSsh can be asked for. */
+export interface OpenSshQuery {
+    /** The user that was given to ssh. Another one than the role decides is refused */
+    user?: string;
 }
 
 /** What pluginLogs can be asked for. */

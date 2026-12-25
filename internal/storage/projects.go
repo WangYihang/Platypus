@@ -447,3 +447,22 @@ func (r *ProjectRepo) queryOne(ctx context.Context, q string, args ...any) (*Pro
 	}
 	return p, nil
 }
+
+// SSHEnabled is the project's switch for ssh; ErrNotFound without the project.
+func (r *ProjectRepo) SSHEnabled(ctx context.Context, projectID string) (bool, error) {
+	var enabled int
+	err := r.db.QueryRowContext(ctx, `SELECT ssh_enabled FROM projects WHERE id = ?`, projectID).Scan(&enabled)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, ErrNotFound
+	}
+	return enabled != 0, err
+}
+
+// SetSSHEnabled stores it; ErrNotFound without the project.
+func (r *ProjectRepo) SetSSHEnabled(ctx context.Context, projectID string, on bool) error {
+	res, err := checkedExec(ctx, r.db, `UPDATE projects SET ssh_enabled = ? WHERE id = ?`, boolToInt(on), projectID)
+	if err != nil {
+		return err
+	}
+	return expectOneRow(res)
+}

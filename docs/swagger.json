@@ -8026,6 +8026,77 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/ssh/ws": {
+            "get": {
+                "description": "A WebSocket that speaks SSH in binary messages, with the agent as the SSH server.\nIt is what \"platypus-cli ssh proxy\" gives to ssh, scp, rsync and editors. SSH asks\nfor no key and no password. Shells, commands and files are those of the user that\nthe role of the caller names on the host. Ports can be forwarded to localhost of\nthe host only.\nClose codes: 1000 it ended, 1012 the server restarts, 4002 the agent connected\nagain, 4003 the connection to the host was lost, 4004 the access ended, with the\nreason \"turned_off\" if a project admin turned ssh off.\nThe activity log has the connection, each command, and that a shell, files or a port\nwere opened. What has a terminal is recorded if the server records terminals; if\nthe recording cannot begin, it does not start. Needs hosts:exec.",
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "Open an SSH connection to a host",
+                "operationId": "open_ssh",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The user that was given to ssh. Another one than the role decides is refused",
+                        "name": "user",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket, or another user",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "ssh is off in the project, or the agent is too old or cannot become the user",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/sys": {
             "get": {
                 "description": "What the agent reports about its host now: hardware, system, load and\naddresses. Needs hosts:read.",
@@ -27674,6 +27745,114 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/ssh_policy": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "Read whether ssh is on in a project",
+                "operationId": "get_ssh_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.sshPolicyResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "projects:read"
+                ]
+            },
+            "put": {
+                "description": "Off ends the open connections. It is on by default. Needs projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "Turn ssh on or off in a project",
+                "operationId": "set_ssh_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The switch",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.sshPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.sshPolicyResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "enabled": true
+                },
+                "x-permissions": [
+                    "projects:settings"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/topology": {
             "get": {
                 "description": "The hosts of the project and how they are connected, live and as last\nstored. Needs hosts:read.",
@@ -38948,6 +39127,7 @@
                         "download",
                         "upload",
                         "command",
+                        "ssh",
                         "tunnel",
                         "task"
                     ]
@@ -51087,6 +51267,33 @@
                 }
             }
         },
+        "internal_api.sshPolicyRequest": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.sshPolicyResponse": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "recorded"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "recorded": {
+                    "description": "Recorded: a terminal of ssh that is opened now is recorded, as the terminals\nof the web UI are.",
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.startBackupRequest": {
             "type": "object",
             "required": [
@@ -52775,6 +52982,11 @@
             "description": "Remote desktops: who may open which, and opening one.",
             "name": "desktops",
             "x-title": "Remote desktops"
+        },
+        {
+            "description": "Hosts for your own ssh, scp, rsync and editors, and whether a project allows that.",
+            "name": "ssh",
+            "x-title": "SSH"
         },
         {
             "description": "Recorded terminals and desktops.",

@@ -23,6 +23,9 @@ const (
 	// maxTargets is how many ports and sockets of a connection are remembered,
 	// so that each is in the activity log once. The others are there each time.
 	maxTargets = 256
+	// maxChannels is how many shells, commands and connections one SSH
+	// connection may have at once.
+	maxChannels = 128
 )
 
 // server is one SSH connection.
@@ -57,24 +60,37 @@ func serve(in io.Reader, out io.Writer, home string, env []string) error {
 		return err
 	}
 	go ssh.DiscardRequests(requests) // ssh -R among them; the answer to a keepalive is a no
+	open := make(chan struct{}, maxChannels)
 	for ch := range channels {
+		var handle func(ssh.NewChannel)
 		switch ch.ChannelType() {
 		case "session":
-			c, reqs, err := ch.Accept()
-			if err == nil {
-				go (&session{server: s, ch: c, env: env}).serve(reqs)
-			}
+			handle = s.session
 		case "direct-tcpip":
-			go s.connectPort(ch)
+			handle = s.connectPort
 		case "direct-streamlocal@openssh.com":
-			go s.connectSocket(ch)
+			handle = s.connectSocket
 		default:
 			_ = ch.Reject(ssh.UnknownChannelType, "not offered")
+			continue
+		}
+		select {
+		case open <- struct{}{}:
+			go func() { defer func() { <-open }(); handle(ch) }()
+		default:
+			_ = ch.Reject(ssh.ResourceShortage, "too many at once")
 		}
 	}
 	s.endAll()
 	_ = conn.Close()
 	return nil
+}
+
+func (s *server) session(ch ssh.NewChannel) {
+	c, reqs, err := ch.Accept()
+	if err == nil {
+		(&session{server: s, ch: c, env: s.env}).serve(reqs)
+	}
 }
 
 func (s *server) connectPort(ch ssh.NewChannel) {

@@ -35,6 +35,16 @@ func surroundings() (name, home string, env []string) {
 	return cmp.Or(name, os.Getenv("USERNAME")), cmp.Or(home, `C:\`), os.Environ()
 }
 
+const otherShell = "cmd.exe"
+
+// shell is PowerShell, or cmd.exe on a system without it.
+func shell() string {
+	if ps, err := exec.LookPath("powershell.exe"); err == nil {
+		return ps
+	}
+	return otherShell
+}
+
 // afterCommand makes PowerShell exit with the code of the program that the
 // command ran. By itself it knows only 0 and 1.
 const afterCommand = "\n$platypus_ok = $?\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nif (-not $platypus_ok) { exit 1 }"
@@ -42,13 +52,13 @@ const afterCommand = "\n$platypus_ok = $?\nif ($LASTEXITCODE) { exit $LASTEXITCO
 // shellCommand is the shell that a terminal of Platypus opens on Windows,
 // PowerShell or else cmd.exe, with a command or without.
 func shellCommand(command string) (*exec.Cmd, error) {
-	if ps, err := exec.LookPath("powershell.exe"); err == nil {
+	if ps := shell(); ps != otherShell {
 		if command == "" {
 			return exec.Command(ps), nil //nolint:gosec // G204: PowerShell of the system
 		}
 		return exec.Command(ps, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command+afterCommand), nil //nolint:gosec // G204: what the person may do is asked before
 	}
-	cmd := exec.Command("cmd.exe")
+	cmd := exec.Command(otherShell)
 	if command != "" {
 		cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd.exe /s /c "` + command + `"`}
 	}

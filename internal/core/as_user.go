@@ -253,3 +253,13 @@ func refusalIn(frame []byte) error {
 	}
 	return &HostUserError{Code: rej.GetCode(), Message: rej.GetMessage()}
 }
+
+// Rejected is the code and the message of a StreamReject that was read as
+// answer, if that is what it was.
+func Rejected(answer proto.Message) (code, message string) {
+	var rej v2pb.StreamReject
+	if raw, err := proto.Marshal(answer); err != nil || proto.Unmarshal(raw, &rej) != nil {
+		return "", ""
+	}
+	return rej.GetCode(), rej.GetMessage()
+}

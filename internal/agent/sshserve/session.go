@@ -95,7 +95,7 @@ func (s *session) request(r *ssh.Request) bool {
 
 // begin starts what the session is for, once.
 func (s *session) begin(r *ssh.Request) bool {
-	start := &v2pb.SshStart{Kind: v2pb.SshStart_KIND_SHELL}
+	start := &v2pb.SshStart{Kind: v2pb.SshStart_KIND_SHELL, Text: shell()}
 	if r.Type != "shell" {
 		var c struct{ Text string }
 		if ssh.Unmarshal(r.Payload, &c) != nil {
@@ -105,7 +105,7 @@ func (s *session) begin(r *ssh.Request) bool {
 		case r.Type == "exec":
 			start.Kind, start.Text = v2pb.SshStart_KIND_COMMAND, c.Text
 		case c.Text == "sftp":
-			start.Kind = v2pb.SshStart_KIND_SFTP
+			start.Kind, start.Text = v2pb.SshStart_KIND_SFTP, ""
 		default:
 			return false
 		}
@@ -157,7 +157,11 @@ func (s *session) files(id uint32) {
 }
 
 func (s *session) start(what *v2pb.SshStart, record bool) error {
-	cmd, err := shellCommand(what.GetText())
+	command := ""
+	if what.GetKind() == v2pb.SshStart_KIND_COMMAND {
+		command = what.GetText()
+	}
+	cmd, err := shellCommand(command)
 	if err != nil {
 		return err
 	}

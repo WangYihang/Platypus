@@ -35,7 +35,7 @@ message SshReady {
 message SshStart {
   enum Kind {
     KIND_UNSPECIFIED = 0;
-    // The usual shell of the user.
+    // The usual shell of the user; text is its path.
     KIND_SHELL = 1;
     // text is the command.
     KIND_COMMAND = 2;

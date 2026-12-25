@@ -229,6 +229,7 @@ desktops:open
 	GET /api/v1/projects/:pid/agents/:agent_id/desktop/ws
 hosts:exec
 	POST /api/v1/projects/:pid/agents/:agent_id/exec
+	GET /api/v1/projects/:pid/agents/:agent_id/ssh/ws
 	GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws
 	POST /api/v1/projects/:pid/agents/bulk/connect
 	POST /api/v1/projects/:pid/agents/bulk/exec
@@ -443,6 +444,7 @@ projects:read
 	GET /api/v1/projects/:pid/desktop_policy
 	GET /api/v1/projects/:pid/relay_policy
 	GET /api/v1/projects/:pid/roles
+	GET /api/v1/projects/:pid/ssh_policy
 	GET /api/v1/projects/:pid/tunnel_policy
 	GET /api/v1/projects/:pid/tunnels
 projects:read projects:settings
@@ -461,6 +463,7 @@ projects:settings
 	PUT /api/v1/projects/:pid/hosts/:hid/relay
 	PUT /api/v1/projects/:pid/relay_policy
 	PUT /api/v1/projects/:pid/desktop_policy
+	PUT /api/v1/projects/:pid/ssh_policy
 	PUT /api/v1/projects/:pid/tunnel_policy
 recordings:manage
 	DELETE /api/v1/projects/:pid/recordings/:id

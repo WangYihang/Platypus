@@ -51,6 +51,9 @@
 // @tag.name        desktops
 // @tag.description Remote desktops: who may open which, and opening one.
 // @tag.x-title     Remote desktops
+// @tag.name        ssh
+// @tag.description Hosts for your own ssh, scp, rsync and editors, and whether a project allows that.
+// @tag.x-title     SSH
 // @tag.name        recordings
 // @tag.description Recorded terminals and desktops.
 // @tag.x-title     Recordings

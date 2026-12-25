@@ -25,7 +25,7 @@ type SshStart_Kind int32
 
 const (
 	SshStart_KIND_UNSPECIFIED SshStart_Kind = 0
-	// The usual shell of the user.
+	// The usual shell of the user; text is its path.
 	SshStart_KIND_SHELL SshStart_Kind = 1
 	// text is the command.
 	SshStart_KIND_COMMAND SshStart_Kind = 2
