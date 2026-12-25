@@ -219,6 +219,7 @@ takes it away. A new role keeps the end.
   terminals, remote desktops, transfers and tunnels there close within about 15 seconds, and their
   schedules turn off at the next run. The address of a file preview that is open already
   works for up to 5 minutes more.
+- **Mails go on**, also after you remove a member: take their address out of the [mail channels](alerts.md#email) of the project.
 - The account stays, with its other projects. The activity log of the project has
   `project.member_end`.
 - **Nobody gives more time than they have.** Somebody whose own access ends cannot add, change or
