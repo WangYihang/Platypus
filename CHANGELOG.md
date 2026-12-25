@@ -167,6 +167,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.2.0)
 
+- (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of
+  hosts that nobody had called offline, and never told of a host that died meanwhile. It now stores what it told last, and
+  waits 5 minutes before it calls a host offline, as the channels of projects do. See
+  [the guide](docs/notifications.md). Migration 000140.
 - (server) A browser or proxy that refuses compression as `gzip;Q=0` or `gzip;q=0.` gets an answer without
   it. Thanks to @basil-k-aji-dev (#671).
 - (files) An upload of several parts could fail when the agent confirmed a part very early.

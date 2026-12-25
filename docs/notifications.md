@@ -1,10 +1,18 @@
 # External notifications
 
 Platypus can post a message to a Feishu/Lark group when an approved,
-unarchived host goes online or offline. The first poll after startup
-records the current state as a baseline, so restarts do not replay
-alerts for hosts that were already online. In a multi-replica
+unarchived host goes online or offline. In a multi-replica
 deployment the monitor runs only on the elected leader.
+
+A restart or an update of the server repeats nothing and forgets nothing, as the bot
+stores what it told last:
+
+- For 5 minutes it calls no host offline, so that the agents can reconnect. A host that
+  comes back in that time is not told of.
+- A host that does not come back is told as offline then, once.
+- A host that was told as offline before and is back is told as online, once.
+- The first time that the bot runs, it takes the hosts as they are and sends nothing about them.
+- If you switch the bot off for some time, it tells afterwards what has changed since.
 
 This is one bot for the whole server. To have a project's
 [alerts](alerts.md#channels), or its hosts
