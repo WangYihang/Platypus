@@ -3,8 +3,11 @@ import { afterEach, expect, it } from "vitest";
 
 import { loadTexts, setLanguage } from "@/i18n";
 
-import examples from "../../../../internal/translate/testdata/details.json";
+// As text: the build of the server image checks the types without this file.
+import stored from "../../../../internal/translate/testdata/details.json?raw";
 import { detailText, reasonText } from "./detailText";
+
+const examples = JSON.parse(stored) as Record<string, string>;
 
 afterEach(() => setLanguage("en-US"));
 
