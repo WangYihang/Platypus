@@ -1,6 +1,6 @@
 # Access to chosen hosts of a project, by tag (#612)
 
-**Status: design, for v2.3.0.** It builds on [roles and tokens](access-policies.md). The questions for the owner are at the end.
+**Status: accepted, for v2.3.0, not built.** It builds on [roles and tokens](access-policies.md). The decisions are at the end.
 
 **In one sentence: when you add a person to a project you can say "only hosts with these tags", and for that person the
 other hosts of the project do not exist.**
@@ -95,7 +95,9 @@ marker. Counts for limited people cost one more lookup for each host: to be meas
 | The hosts, as Li sees them | ![](access-by-tag/2-hosts-1440.webp) |
 | Changing a tag that gives access | ![](access-by-tag/3-tag-1440.webp) |
 
-## Questions for the owner
+## Decisions of the owner
+
+All as recommended.
 
 1. **Who may change a tag that gives access?** Chen may edit tags but not members. If Chen puts `role=web` on db-1, Li gets into the database.
    (a) Only `projects:settings`. (b) Everybody with `hosts:annotate`, with a warning. **Recommended: a.** Whoever decides about members decides about this.

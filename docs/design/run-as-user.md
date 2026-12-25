@@ -1,6 +1,6 @@
 # Terminals and commands as a chosen user of the host (#618)
 
-**Status: design, for v2.3.0.** The questions for the owner are at the end. "Tried" means: in a small program as root on Linux, not in the agent.
+**Status: accepted, for v2.3.0.** The decisions are at the end. Step 1, the agent, is built. "Tried" means: as root on Linux.
 
 **In one sentence: a role can name a user of the host, such as `deploy`, and whatever people with this role run or open on a host happens as that
 user, or not at all.**
@@ -20,12 +20,12 @@ user, or not at all.**
 | | |
 |---|---|
 | **Linux** | Go starts the program with the user's uid, gid and groups. The agent [does this already](fixed-commands.md) for commands of plugins. Tried: right groups, no capabilities left |
-| **macOS, BSD** | The same call. macOS takes 16 groups at most; the user's own group must come first. Not tried |
+| **macOS, BSD** | The same call. macOS and OpenBSD take 16 groups at most, the user's own group first. It builds; the switch is only read, not tried |
 | **Windows** | Later. `LocalSystem` can get a token without a password (S4U, as OpenSSH for Windows does), without access to network shares. Until then refused |
-| **Finding the user** | The agent is built without cgo, so Go reads only `/etc/passwd` on Linux and BSD. For LDAP and the like it must ask `getent passwd` and `id -G` |
+| **Finding the user** | The agent is built without cgo, so Go reads only `/etc/passwd` on Linux and BSD. So the agent asks `getent passwd` and `id -G`, which know LDAP and the like. Without `getent`, as on macOS, it asks Go. Tried with LDAP. If the directory does not answer, the call is refused |
 | **uid 0** | Only the name `root` may lead to it. A user `backup` that has uid 0 is an error. Numbers are not accepted as names |
 | **Environment** | A new one: `HOME`, `USER`, `LOGNAME`, `SHELL`, `PATH`, `TERM`, `LANG`, and what the call adds. Nothing of the agent's, which may hold secrets |
-| **Directory** | The user's home, or `/` if there is none |
+| **Directory** | The user's home, or `/` if there is none or the user may not enter it |
 | **Terminal** | The agent opens it, gives it to the user, then starts the shell. Tried: if it stays root's, the user's programs cannot open it again. The shell is chosen as today, so `nologin` in the account does not matter |
 | **`sudo`** | Works as the host's rules say. Tried: it fails if the agent's service has `NoNewPrivileges=yes`; the service in our guide does not |
 | **PAM** | Not used, as `runuser` is not on every host. Tried: so the limits of the agent count, not those of `limits.conf` |
@@ -34,8 +34,11 @@ user, or not at all.**
 ## Old agents must refuse, not run as root
 
 A new field `user` in the request would be dangerous: an old agent, and an old version of the plugin `sys-process`, drop fields they do not
-know and would run the command **as root**. So the server wraps the request in a new kind, `as {user, request}`. An agent that does not know
-it answers with an error and starts nothing. The server looks at the agent's features first, to say "update the agent". In the agent the user belongs to the **call**, not to the plugin's request. The host functions read it there, so no plugin has to pass it on and none can change it.
+know and would run the command **as root**. So the server wraps the request in a stream of a new kind, `AS_USER {user, type, request}`. An agent that does not know
+it answers `unsupported_type` and starts nothing (tried with 2.0.0). The server looks at the agent's features first, to say "update the agent". In the agent the user belongs to the **call**, not to the plugin's request. The host functions read it there, so no plugin has to pass it on and none can change it. No plugin changed.
+
+The agent refuses twice: only terminals and commands may be wrapped, and in such a call a plugin gets only the host functions that start programs as the user or touch nothing of the host.
+A new host function is refused until somebody adds it to that list.
 
 ## Files
 
@@ -58,15 +61,17 @@ calls every route and MCP tool as somebody whose role names a user, with an agen
 | Terminal, also in the CLI; `rz` and `sz` in it | As the user. It ends when the role gets another user, like a transfer or a task |
 | Command: REST, CLI, SDK, MCP, bulk, dispatch to sessions, retry | As the user of whoever starts it |
 | Scripts by hand; on a schedule | The user of whoever starts it; of whoever saved it last. Tokens: the user of their owner's role |
-| Containers: start, stop, restart, log | As the user, so it works if that user may use Docker |
+| Containers: start, stop, restart, log, a terminal in one | As the user, so it works if that user may use Docker |
 | Package updates | As the user, so an install says "needs root" |
 | Files: list, read, preview, download, archive, upload, write, rename, delete, `cp`, MCP | As the user on Linux, refused elsewhere |
 | Changes of watched files, space on the disk | Refused: the agent read these as root |
 | Start and stop services | Refused: the agent does it itself. `sudo systemctl` in the terminal works if the host allows it |
 | Calling a plugin by method, resumable jobs and their schedules | System methods for programs, files and services: refused. Others: as today |
 | Install and change plugins | `plugins:manage` does not count: a plugin can have the agent's rights. Installed ones keep what they were granted |
-| Port forwarding, VPN mode | As today: a connection that any user of the host could make |
-| Inventory, inspections, reports, alerts, metrics; upgrade or stop the agent | As today, by the agent |
+| Port forwarding, VPN mode, remote desktops | As today: a connection that any user of the host could make. A desktop asks for its own password |
+| Ready scripts; scripts on new hosts | Like other scripts: the user of whoever starts it; of whoever set it for new hosts |
+| SSH keys on many hosts; sending a file to many hosts | Refused: both write as root |
+| Inventory, inspections, reports, also of databases and web servers, alerts, metrics; upgrade or stop the agent | As today, by the agent |
 | Activity log, timeline, recordings, session list, bulk results | Show the user. A host without the user gets a code of its own, the others go on. For a schedule it counts as failed and opens the alert |
 | Members and roles | Only somebody whose own role names the same user, or none, may give such a role |
 
@@ -96,7 +101,9 @@ the user runs as root. Hence the wrapping, the test and refusal by default.
 | The terminal as `deploy` | ![](run-as-user/2-terminal-1440.webp) |
 | A bulk command: one host has no such user | ![](run-as-user/3-bulk-1440.webp) |
 
-## Questions for the owner
+## Decisions of the owner
+
+All as recommended.
 
 1. **Is the user named in the role, or where a person is added?** Li should be `deploy` in the shop and `postgres` in the database project.
    (a) In the role: two roles, one change counts for everybody. (b) At the person: one role, a name for each person. **Recommended: a**, as #618
