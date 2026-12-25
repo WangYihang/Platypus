@@ -107,6 +107,27 @@ it("a gateway without power was lost when those behind it last heard of it, not 
     ]);
 });
 
+describe("agents that say what cannot be", () => {
+    const late = (host_id: string, via: string, end: number) => ({ host_id, way: "host" as const, via, start: iso(1), end: iso(end), ended_by: "notice" as const });
+    const early = { host_id: "z", way: "host" as const, via: "a", start: iso(-9000), end: iso(0), ended_by: "agent" as const };
+    it.each([
+        ["a host is behind itself", [late("a", "a", 10)]],
+        ["two hosts are behind each other", [late("a", "b", 10), late("b", "a", 11)]],
+        ["three are in a circle", [late("a", "b", 10), late("b", "c", 11), late("c", "a", 12)]],
+    ])("%s", (_, rows) => {
+        const links = read([early, ...rows]);
+        expect(links.get("a")!.at(-1)!.to).toBe(at(1));
+        expect(said(links).length).toBeGreaterThan(0);
+        expect(treeAt(stateAt(links, at(1)), machinesOf({ links: rows }), String).hosts).toHaveLength(rows.length);
+    });
+});
+
+it("a host with too many links is not new with the first one that is told", () => {
+    const rows = [{ host_id: "a", way: "direct" as const, start: iso(10), end: iso(20), ended_by: "peer" as const }, { host_id: "a", way: "direct" as const, start: iso(25), why: "ended" as const }];
+    const links = linksOf({ links: rows, cut: ["a"] }, machinesOf({ links: rows }));
+    expect(said(links).map((s) => s.slice(0, 27))).toEqual(["03:00:20 | a went offline |", "03:00:25 | a came back, con"]);
+});
+
 describe("a stop of the server", () => {
     const stopped = { start: iso(-9999), end: iso(0), ended_by: "server" as const };
     const again = (s: number) => ({ start: iso(s), why: "ended" as const });

@@ -2,7 +2,7 @@ import type { TopologyLink, TopologyMachine, TopologySnapshot } from "@/lib/api"
 import { hostName } from "@/lib/hostName";
 import { hostPending } from "@/lib/time";
 
-/** waiting: without a connection as the server had stopped, only in the past. */
+/** waiting: without a connection as the server had stopped. */
 export type HostState = "online" | "offline" | "pending" | "waiting";
 
 /** The id of the server in the tree; no host has it. */
@@ -82,7 +82,7 @@ export function hostTree({ machines, mesh_nodes, links }: Pick<TopologySnapshot,
             // An older server does not say what is online, but sends links of
             // those hosts only.
             const machine = { ...h.machine, online: h.machine.online ?? by.link?.up ?? false };
-            return { ...h, ...by, machine, state: hostPending(machine) ? "pending" : machine.online ? "online" : "offline" };
+            return { ...h, ...by, machine, state: hostPending(machine) ? "pending" : machine.online ? "online" : machine.waiting ? "waiting" : "offline" };
         }),
         others: between.filter(({ link }) => !used.has(link)),
     };

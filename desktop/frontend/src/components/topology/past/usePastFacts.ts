@@ -29,6 +29,8 @@ export function usePastFacts(snapshot: TopologySnapshot | undefined, history: To
             changes,
             items: itemsOf(changes, large ? netOf : undefined),
             last: lastBefore(links, from),
+            /** The hosts with more links than are told. */
+            cut: (history?.cut ?? []).filter((host) => links.has(host)),
             /** Behind whom each host is, or was last. */
             was: new Map([...links].map(([host, list]) => [host, nextOf(list.at(-1))])),
             /** When the picture changes, the oldest first. */

@@ -12,9 +12,12 @@ export function correctLate(links: Iterable<Link>) {
     const late = (l: Link) => l.endedBy === "notice";
     const near = (host: string, to: number) => (behind.get(host) ?? []).filter((l) => l.to <= to && to - l.to < LATE);
     const correct = (link: Link & { to: number }, at: number) => {
+        const to = Math.max(at, link.from);
+        // A host may say that it is behind itself, or two behind each other.
+        if (to >= link.to) return;
         // Who is behind it may have been noticed a little later than it was.
         const others = near(link.host, link.to + LATE / 2).filter((l) => late(l) && l.to > at);
-        link.to = Math.max(at, link.from);
+        link.to = to;
         for (const other of others) correct(other, at);
     };
     for (const link of ended.filter(late)) {

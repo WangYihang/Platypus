@@ -91,6 +91,10 @@ function latency(t: T, changes: readonly Change[]): string | undefined {
     return t(to > from ? "topology:past.slower" : "topology:past.faster", { a: about(a), b: about(b) });
 }
 
+/** That only a part is told of these hosts. */
+export const cutWords = ({ t, nameOf }: Speaker, cut: readonly string[]) =>
+    cut.length === 0 ? undefined : t("topology:past.cut", { who: between(cut.length === 1 ? nameOf(cut[0]!) : counted(t, "host", cut.length)) }).trim();
+
 const hosts = (changes: readonly Change[]) => new Set(changes.map((c) => c.host)).size;
 
 /** Those that a loss hit: how many came back soon, and how, and the others. */

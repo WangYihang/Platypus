@@ -119,6 +119,8 @@
         "last": "The last one: {{time}}",
         "none": "No change.",
         "tooMany": "There are too many changes to list them. Click a time on the bar to see less of it.",
+        "cut": "{{who}} connected more than 200 times. Of each host, only the latest 200 connections are listed.",
+        "broke": "The history could not be shown",
         "noNet": "unknown",
         "lost": "{{who}} went offline",
         "lostTogether": "{{who}} went offline together",

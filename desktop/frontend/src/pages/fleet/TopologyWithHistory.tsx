@@ -1,18 +1,21 @@
 import { type ReactNode, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { History, List } from "lucide-react";
 
 import InlineError from "@/components/InlineError";
 import ChangeList from "@/components/topology/past/ChangeList";
+import PastBoundary from "@/components/topology/past/PastBoundary";
 import PastPicture from "@/components/topology/past/PastPicture";
 import type { Window } from "@/components/topology/past/spans";
 import TimeBar from "@/components/topology/past/TimeBar";
 import { actionsOf, useEscape, usePast } from "@/components/topology/past/usePast";
 import { type PastFacts, usePastFacts } from "@/components/topology/past/usePastFacts";
-import { clock, day } from "@/components/topology/past/words";
+import { clock, cutWords, day } from "@/components/topology/past/words";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import type { Project, TopologyHistory } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { qk } from "@/lib/queryKeys";
 import { fromNow } from "@/lib/time";
 import { useIsPhone, useMediaQuery } from "@/lib/useMediaQuery";
 import { useTopology } from "@/pages/hooks/useTopology";
@@ -25,6 +28,38 @@ type ProjectRef = Pick<Project, "id" | "slug">;
 /** The topology of now, with a bar to look at that of the past, and a list of
  *  what changed. */
 export default function TopologyWithHistory({ project }: { project: ProjectRef }) {
+    const t = useT();
+    const client = useQueryClient();
+    const again = (retry: () => void) => {
+        client.removeQueries({ queryKey: qk.topologyHistories(project.id) });
+        retry();
+    };
+    return (
+        <PastBoundary
+            key={project.id}
+            instead={(error, retry) => (
+                <LiveOnly project={project}>
+                    <InlineError error={error} what={t("topology:past.broke")} onRetry={() => again(retry)} />
+                </LiveOnly>
+            )}
+        >
+            <LiveAndPast project={project} />
+        </PastBoundary>
+    );
+}
+
+function LiveOnly({ project, was, children }: { project: ProjectRef; was?: PastFacts["was"]; children: ReactNode }) {
+    return (
+        <div className="flex size-full flex-col">
+            <div className="min-h-0 flex-1">
+                <HostTopology project={project} was={was} />
+            </div>
+            <div className="p-3 empty:hidden">{children}</div>
+        </div>
+    );
+}
+
+function LiveAndPast({ project }: { project: ProjectRef }) {
     const still = useMediaQuery("(prefers-reduced-motion: reduce)");
     const shown = usePast(still);
 
@@ -35,12 +70,9 @@ export default function TopologyWithHistory({ project }: { project: ProjectRef }
 
     if (!history || facts.links.size === 0) {
         return (
-            <div className="flex size-full flex-col">
-                <div className="min-h-0 flex-1">
-                    <HostTopology project={project} was={facts.was} />
-                </div>
-                <InlineError error={error} onRetry={refetch} className="m-3" />
-            </div>
+            <LiveOnly project={project} was={facts.was}>
+                <InlineError error={error} onRetry={refetch} />
+            </LiveOnly>
         );
     }
     return <WithHistory project={project} shown={shown} history={history} facts={facts} />;
@@ -65,15 +97,17 @@ function WithHistory({ project, shown, history, facts }: WithHistoryProps) {
     const tooMany = !!history.counts;
     const act = actionsOf(shown, { window, items, last: facts.last, tooMany });
     const spanWords = t(`topology:past.span.${span}`);
+    const speaker = { t, nameOf: facts.nameOf, items: facts.items };
     const list = listed && (
         <ChangeList
-            speaker={{ t, nameOf: facts.nameOf, items: facts.items }}
+            speaker={speaker}
             items={items}
             current={current}
             t={at}
             open={open}
             chosen={chosen}
             title={t("topology:past.titleIn", { span: spanWords })}
+            cut={cutWords(speaker, facts.cut)}
             tooMany={tooMany}
             className={phone ? "h-60 border-t" : "w-90 shrink-0 border-l"}
             onOpen={act.openItem}

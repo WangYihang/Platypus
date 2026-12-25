@@ -64,7 +64,9 @@ function behindTheLast({ hosts }: HostTree, old: Hosts, was: ReadonlyMap<string,
 
 function whatHappened(last: TreeHost | undefined, { state, parent }: TreeHost): News["kind"] | undefined {
     if (!last || state === "pending") return undefined;
-    if (last.state !== state) return state === "online" ? "back" : "lost";
+    // That the server stopped says nothing of a host, nor that it is there again.
+    if (state === "waiting") return undefined;
+    if (last.state !== state && !(last.state === "waiting" && state === "online")) return state === "online" ? "back" : "lost";
     return last.parent !== parent && state === "online" ? "moved" : undefined;
 }
 

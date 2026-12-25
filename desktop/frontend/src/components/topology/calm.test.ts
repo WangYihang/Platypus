@@ -35,6 +35,14 @@ describe("a topology that changes", () => {
         expect([later.news.size, later.places]).toEqual([0, now.places]);
     });
 
+    it("does not light a stop of the server, but who has not come back after it", () => {
+        const all = (state: TreeHost["state"]) => tree(host("a", SERVER, state), host("b", SERVER, state === "waiting" ? state : "offline"));
+        const start = follow(tree(host("a"), host("b")), undefined, new Map(), 0);
+        const stopped = follow(all("waiting"), start, new Map(), 1);
+        const after = follow(all("online"), stopped, new Map(), 2);
+        expect([stopped.news.size, [...after.news].map(([id, n]) => `${id} ${n.kind}`)]).toEqual([0, ["b lost"]]);
+    });
+
     it("puts what was offline from the start behind whom it was last, but in no circle", () => {
         const was = new Map([["a", "b"], ["b", "a"], ["c", "gone"], ["d", "a"]]);
         const { hosts } = follow(tree(...["a", "b", "c", "d"].map((id) => host(id, SERVER, "offline"))), undefined, was, 0).tree;

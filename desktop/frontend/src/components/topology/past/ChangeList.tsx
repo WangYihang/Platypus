@@ -29,6 +29,8 @@ interface Props {
     open?: string;
     chosen?: string;
     title: string;
+    /** That some hosts changed too often to list all of it, in words. */
+    cut?: string;
     /** There are too many to list them. */
     tooMany: boolean;
     className?: string;
@@ -37,7 +39,7 @@ interface Props {
 }
 
 /** What changed, in words, the newest first. */
-export default function ChangeList({ speaker, items, current, t: at, open, chosen, title, tooMany, className, onOpen, onHost }: Props) {
+export default function ChangeList({ speaker, items, current, t: at, open, chosen, title, cut, tooMany, className, onOpen, onHost }: Props) {
     const t = useT();
     const list = useRef<HTMLUListElement>(null);
     const here = useRef<HTMLLIElement>(null);
@@ -47,6 +49,7 @@ export default function ChangeList({ speaker, items, current, t: at, open, chose
     return (
         <section aria-label={title} className={cn("flex flex-col border-border", className)}>
             <h2 className="border-b border-border px-3 py-2 text-sm font-medium">{title}</h2>
+            {cut && <p className="border-b border-border px-3 py-2 text-xs text-text-secondary">{cut}</p>}
             <ul ref={list} className="relative min-h-0 flex-1 overflow-y-auto">
                 {items.length === 0 && <li className="px-3 py-3 text-sm text-text-secondary">{t(tooMany ? "topology:past.tooMany" : "topology:past.none")}</li>}
                 {items.toReversed().map((item) => (

@@ -19,9 +19,10 @@ import {
 import { useT } from "@/i18n";
 import { hostHref } from "@/layout/nav";
 import type { TopologyLink } from "@/lib/api";
-import { fromNowPrecise, hostState } from "@/lib/time";
+import { fromNowPrecise } from "@/lib/time";
 
 import { countBehind, type HostTree, linksOf, type TreeHost } from "./hostTree";
+import { presenceOf } from "./presence";
 import { rateText, rttText, type Traffic } from "./quality";
 
 interface Props {
@@ -64,8 +65,8 @@ export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLi
                         <SheetHeader>
                             <SheetTitle className="wrap-anywhere">{host.name}</SheetTitle>
                             <SheetDescription className="flex items-center gap-2">
-                                <StatusDot tone={hostState(machine).tone} />
-                                {hostState(machine).label}
+                                <StatusDot tone={presenceOf(t, host).tone} />
+                                {presenceOf(t, host).label}
                             </SheetDescription>
                         </SheetHeader>
 

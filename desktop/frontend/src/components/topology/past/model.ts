@@ -25,6 +25,8 @@ export interface Link {
     /** The server ended it by stopping: until when that is why the host has no
      *  connection. From then on it is offline. */
     waits?: number;
+    /** The host had earlier ones in the time, which are not told. */
+    cut?: boolean;
 }
 
 /** By host, its links from the oldest on. */
@@ -34,7 +36,7 @@ const viaOf = (l: PastLink, known: ReadonlyMap<string, unknown>) =>
     l.way === "direct" ? SERVER : l.way === "unknown" ? UNKNOWN : l.via && known.has(l.via) ? l.via : HIDDEN;
 
 /** The links of the hosts that are known, by host. */
-export function linksOf({ links }: Pick<TopologyHistory, "links">, known: ReadonlyMap<string, unknown>): Links {
+export function linksOf({ links, cut = [] }: Pick<TopologyHistory, "links" | "cut">, known: ReadonlyMap<string, unknown>): Links {
     const out = new Map<string, Link[]>();
     for (const l of links) {
         if (!known.has(l.host_id)) continue;
@@ -43,6 +45,7 @@ export function linksOf({ links }: Pick<TopologyHistory, "links">, known: Readon
         if (list) list.push(link);
         else out.set(l.host_id, [link]);
     }
+    for (const host of cut) for (const first of out.get(host)?.slice(0, 1) ?? []) first.cut = true;
     const all = [...out.values()].flat();
     correctLate(all);
     waitForServer(all);
@@ -105,9 +108,12 @@ export function changesOf(links: Links, from: number): Change[] {
     return all.filter((c) => c.at >= from).sort((a, b) => a.at - b.at);
 }
 
+/** The first link that is told of a host. */
+const begun = (after: Link): Change[] => (after.cut ? [] : [{ host: after.host, at: after.from, kind: "new", after, away: 0 }]);
+
 /** What happened from one link of a host to its next one. */
 function between(before: Link | undefined, after: Link | undefined): Change[] {
-    if (!before) return after ? [{ host: after.host, at: after.from, kind: "new", after, away: 0 }] : [];
+    if (!before) return after ? begun(after) : [];
     const { host, to: at } = before;
     if (at === undefined) return [];
     const lost = before.waits === undefined ? "lost" : "stop";

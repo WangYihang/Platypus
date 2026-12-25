@@ -98,6 +98,22 @@ it("says when something last changed, if that was long ago", async () => {
     await waitFor(() => expect(vi.mocked(fetchTopologyHistory).mock.lastCall![1]).toBeLessThan(NIGHT - 200 * HOUR));
 });
 
+it("says of whom only the latest is listed", async () => {
+    const user = show({ cut: ["web-07"] });
+    await user.click(await screen.findByRole("button", { name: /^Changes/ }));
+    expect(screen.getByRole("region", { name: "Changes in 24 hours" })).toHaveTextContent("web-07 connected more than 200 times. Of each host, only the latest 200 connections are listed.");
+});
+
+it("shows the topology of now where the history cannot be drawn, and tries again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = show({ links: [null] as unknown as TopologyHistory["links"] });
+    expect(await screen.findByText("The history could not be shown")).toBeVisible();
+    expect(await screen.findByRole("link", { name: /^gw-01,/, hidden: true })).toBeInTheDocument();
+    vi.mocked(fetchTopologyHistory).mockImplementation((_, from, to) => Promise.resolve({ from: new Date(from).toISOString(), to: new Date(to).toISOString(), networks: {}, ...outage() }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await at()).toBe("Now");
+});
+
 it("shows a shorter time where there are too many changes to list them", async () => {
     show({ counts: Array.from({ length: 300 }, () => 20), links: [outage().links[0]!] });
     const track = await bar();
