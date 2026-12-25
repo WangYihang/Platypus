@@ -50,6 +50,7 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
     async function start(desktop: Desktop) {
         if (!screen.current) return;
         setState({ at: "connecting" });
+        let wasOpen = false;
         const ended = (message: string) => {
             stop();
             setState({ at: "idle", message });
@@ -64,9 +65,12 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
             const opened = await open(screen.current, desktop, quality, {
                 onSignIn: (needs, answer) => setState({ at: "signIn", needs, answer: connecting(answer) }),
                 onCertificate: (certificate, accept) => setState({ at: "certificate", certificate, accept: connecting(accept) }),
-                onOpen: () => setState({ at: "open" }),
+                onOpen: () => {
+                    wasOpen = true;
+                    setState({ at: "open" });
+                },
                 onCopied: (text) => void writeText(text),
-                onEnd: (reason) => ended(endText(reason)),
+                onEnd: (reason) => ended(endText(reason, wasOpen)),
             });
             if (gone.current) opened.close();
             else viewer.current = opened;

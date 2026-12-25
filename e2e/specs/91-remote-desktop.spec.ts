@@ -48,6 +48,17 @@ async function turnOn(page: Page) {
     await expect(list).not.toContainText("vnc:5900");
 }
 
+type WithDesktop = Window & { desktop?: WebSocket };
+
+/** Keeps the connection of the open desktop in window.desktop. noVNC takes no class of our own. */
+const keepSocket = () => {
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) {
+        if (this.url.includes("/desktop/ws")) (window as WithDesktop).desktop = this;
+        send.call(this, data);
+    };
+};
+
 /** The color in the middle of the picture. */
 const color = (page: Page) =>
     page.locator("canvas").evaluate((canvas: HTMLCanvasElement) =>
@@ -74,6 +85,7 @@ async function playsBack(page: Page) {
 }
 
 test("a desktop is shown, takes keys, and ends when it is turned off", async ({ page }) => {
+    await page.addInitScript(keepSocket);
     await loginAsAdmin(page);
     await turnOn(page);
 
@@ -91,9 +103,9 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await expect.poll(() => color(page)).toEqual([255, 0, 0]);
 
     await page.keyboard.type("hi");
-    await page.getByRole("textbox", { name: "Type text" }).fill("你");
+    await page.getByRole("textbox", { name: "Type text" }).fill("你A");
     await page.getByRole("textbox", { name: "Type text" }).press("Enter");
-    await expect.poll(() => vnc.keys).toEqual([0x68, 0x69, 0x01004f60]);
+    await expect.poll(() => vnc.keys).toEqual([0x68, 0x69, 0x01004f60, 0xffe1, 0x41]);
 
     await desktop.click({ position: { x: 5, y: 5 } }); // beside the picture, which is not wide
     const box = (await desktop.locator("canvas").boundingBox())!;
@@ -111,6 +123,13 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(desktop).toBeVisible();
     await expect(page.getByText("Not recorded", { exact: true })).toBeVisible();
+
+    await page.evaluate(() => (window as WithDesktop).desktop!.close()); // as a lost connection, without a reason
+    await expect(page.getByText("The connection to the server was lost. What was open on the host is still there")).toBeVisible();
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    await page.getByLabel("Password").fill("anything");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(desktop).toBeVisible();
     await serverSwitch(false);
     await expect(page.getByText("The desktop ended: remote desktop was turned off")).toBeVisible();
     await expect(desktop).toBeHidden();

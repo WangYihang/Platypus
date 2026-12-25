@@ -27,11 +27,11 @@ const REFUSALS: Record<string, TextKey> = {
     not_allowed: "desktop:refused.not_allowed",
 };
 
-/** What to tell about a desktop whose WebSocket closed with this reason. */
-export function endText(reason: string): string {
+/** What to tell about a desktop whose WebSocket closed with this reason, after it was open or before. */
+export function endText(reason: string, wasOpen: boolean): string {
     const at = reason.indexOf(": ");
     const kind = at < 0 ? reason : reason.slice(0, at);
-    if (!Object.hasOwn(ENDS, kind)) return t("desktop:end.cut");
+    if (!Object.hasOwn(ENDS, kind)) return t(wasOpen ? "desktop:end.lost" : "desktop:end.cut");
     const text = at < 0 ? "" : reason.slice(at + 2);
     if (kind === "desktop_refused" && Object.hasOwn(REFUSALS, text)) return t(REFUSALS[text]!);
     return t(ENDS[kind]!, { text: reasonText(text) });

@@ -49,7 +49,7 @@ listen on `127.0.0.1` only: the agent is on the same machine.
 | System | For example |
 |---|---|
 | Linux, a desktop of its own | TigerVNC: `vncpasswd`, then `vncserver -localhost yes :1` is port 5901 |
-| Linux, the screen that is there (X11) | `x11vnc -storepasswd`, then `x11vnc -localhost -forever -usepw -display :0` is port 5900 |
+| Linux, the screen that is there (X11) | `x11vnc -storepasswd`, then `x11vnc -localhost -forever -usepw -skip_lockkeys -display :0` is port 5900. Without `-skip_lockkeys`, Caps Lock turns small and capital letters round |
 | macOS | *System Settings → General → Sharing → Screen Sharing*, with *VNC viewers may control screen with password*. Not tried yet |
 
 A desktop that offers only encrypted sign-ins (VeNCrypt, RA2) cannot be opened. The
@@ -64,11 +64,16 @@ Platypus does not store it.
 - **Full screen**, and **Ctrl+Alt+Del**, which your own computer would keep for itself.
 - **The box beside them** is for an input method, for example for Chinese: write there
   and press Enter. TigerVNC takes every character; other servers may take only those of
-  their keyboard layout.
-- **Quality**: choose *For slow networks* if the picture lags.
+  their keyboard layout, and QEMU drops the rest without a word. Pasting
+  takes every character with TigerVNC, but not with x11vnc.
+- **Quality**: choose *For slow networks* if the picture lags. If your connection suddenly gets
+  very slow, keys may wait up to a minute behind the pictures that are on their way.
+- **If the connection is lost**, for example as the computer slept for more than 5 minutes,
+  choose **Connect** and sign in again. What was open on the host is still there.
 - **The size** of the desktop follows the page if the VNC server can do that. Otherwise
   the picture is made smaller.
 - **Paste** with the button or with Ctrl+V (Cmd+V), if the project sends the clipboard.
+  QEMU shares its clipboard only if it runs with `qemu-vdagent` and the guest with `spice-vdagent`.
 
 For a whole day of work a VNC program of your own is better: open a tunnel with
 [port forwarding](port-forwarding.md).

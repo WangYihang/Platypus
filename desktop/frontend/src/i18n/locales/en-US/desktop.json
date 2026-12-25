@@ -60,6 +60,8 @@
         "pasteFailed": "The browser did not give the clipboard: allow it for this page.",
         "type": "Type text",
         "typeHint": "For input methods: type here, Enter sends it",
+        "typeLayout": "Text from this box may arrive only as far as the desktop's keyboard layout has the characters.",
+        "typePaste": "If some are missing, try to paste it.",
         "quality": "Picture",
         "sharp": "Sharp",
         "balanced": "Balanced",
@@ -79,6 +81,7 @@
         "desktop_unreachable": "No desktop answers at this port of the host: {{text}}",
         "desktop_failed": "The desktop cannot be shown: {{text}}",
         "desktop_refused": "The desktop did not let you in: {{text}}",
+        "lost": "The connection to the server was lost. What was open on the host is still there: connect again.",
         "cut": "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open.",
         "desktop_unrecorded": "The desktop does not open, as it cannot be recorded: {{text}}",
         "recording_changed": "Recording was turned on or off on this server just now. Read the notice again, then connect."
