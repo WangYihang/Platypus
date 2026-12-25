@@ -174,6 +174,9 @@ func NewLimitedClientSession(conn net.Conn, waiting int) (*Session, error) {
 	})
 }
 
+// Closed reports whether the link has ended. A remote session does not know.
+func (s *Session) Closed() bool { return s.sess != nil && s.sess.IsClosed() }
+
 // NewServerSession is the counterpart used on the server side of
 // the connection.
 func NewServerSession(conn net.Conn) (*Session, error) {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -72,12 +73,22 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 			log.Error("system plugins: %s@%s is left out: %v", p.ID, p.Version, err)
 			continue
 		}
+		p.bytes = bundleSize(systemBundle, p)
 		latestByID[p.ID] = p
 	}
 	if oldWay > 0 {
 		log.Error("system plugins: %d of %d are left out, because their signatures do not cover plugin.yaml: hosts keep those they have, new hosts do not get them. Sign them again with `platypus-cli plugin sign`, or in the source with `task plugins:stage`", oldWay, len(catalog))
 	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
+}
+
+// bundleSize is how much the server sends to install p.
+func bundleSize(bundle fs.FS, p systemPluginInfo) int64 {
+	manifest, wasm, sig, err := readSystemBundle(bundle, p.ID, p.Version)
+	if err != nil {
+		return 0
+	}
+	return int64(len(manifest) + len(wasm) + len(sig))
 }
 
 // verifySystemPlugin checks p's files in the bundle with its key.
@@ -192,7 +203,7 @@ func reconcileSystemPlugins(
 		sess: sess, agentID: agentID, agentOS: agentOS, agentArch: agentArch,
 		bundle: systemBundle, gate: gate, specByID: specByID, haveInfo: haveInfo, pubkey: cat.pubkey,
 	}
-	if r.all(ctx, desired, cat) && gate.blocks != nil {
+	if r.install(ctx, r.plan(ctx, desired, cat)) && gate.blocks != nil {
 		if after, err := listInstalledViaMgmt(ctx, sess, agentID); err == nil {
 			gate.blocks.SnapshotInstalled(ctx, agentID, after)
 		}
@@ -213,17 +224,112 @@ type systemReconcile struct {
 	pubkey             []byte
 }
 
-// all brings each plugin to the build in cat, and reports whether it installed
-// anything. One of somebody else on the host is not missing there.
-func (r *systemReconcile) all(ctx context.Context, ids []string, cat *systemPluginCatalog) (changed bool) {
+// plannedInstall is a build that is going to be installed.
+type plannedInstall struct {
+	info systemPluginInfo
+	// action is for the log.
+	action string
+	spec   storage.PluginSpec
+	grants []string
+	// widened: system plugins need no approval, but it is recorded.
+	widened *operations.ScopeChange
+}
+
+// plan is what the agent lacks of the builds in cat, one group after another.
+// One of somebody else on the host is not missing there.
+func (r *systemReconcile) plan(ctx context.Context, ids []string, cat *systemPluginCatalog) []plannedInstall {
+	var out []plannedInstall
 	for _, id := range ids {
-		if info, ok := cat.latestByID[id]; ok {
-			changed = r.one(ctx, id, info) || changed
-		} else if r.haveInfo[id] == nil || !operations.ChosenPlugin(id) {
-			warnNotBundled(id)
+		if info, ok := cat.latestByID[id]; !ok {
+			if r.haveInfo[id] == nil || !operations.ChosenPlugin(id) {
+				warnNotBundled(id)
+			}
+		} else if p := r.one(ctx, id, info); p != nil {
+			out = append(out, *p)
 		}
 	}
+	slices.SortStableFunc(out, func(a, b plannedInstall) int {
+		_, x := operations.PluginGroupOf(a.info.ID)
+		_, y := operations.PluginGroupOf(b.info.ID)
+		return cmp.Compare(x, y)
+	})
+	return out
+}
+
+// install installs plan, and once more what failed. It reports whether it
+// installed anything. When the link ends the next one goes on.
+func (r *systemReconcile) install(ctx context.Context, plan []plannedInstall) (changed bool) {
+	round := r.gate.begin(plan, r.haveInfo)
+	var failed []plannedInstall
+	for _, p := range plan {
+		if r.over(ctx) {
+			break
+		}
+		if r.push(ctx, p, round) {
+			changed = true
+		} else {
+			failed = append(failed, p)
+		}
+	}
+	for _, p := range failed {
+		if r.over(ctx) {
+			break
+		}
+		round.Again(p.asPlanned())
+		changed = r.push(ctx, p, round) || changed
+	}
+	if r.closed() {
+		round.Suspend()
+	} else {
+		round.End(context.WithoutCancel(ctx), operations.PrepareTimeout)
+	}
 	return changed
+}
+
+func (p *plannedInstall) asPlanned() operations.PlannedPlugin {
+	return operations.PlannedPlugin{ID: p.info.ID, Version: p.info.Version, Bytes: p.info.bytes}
+}
+
+func (r *systemReconcile) over(ctx context.Context) bool { return ctx.Err() != nil || r.closed() }
+
+func (r *systemReconcile) closed() bool {
+	s, ok := r.sess.(interface{ Closed() bool })
+	return ok && s.Closed()
+}
+
+// push installs p.
+func (r *systemReconcile) push(ctx context.Context, p plannedInstall, round *operations.Preparation) bool {
+	id := p.info.ID
+	round.Start(id)
+	last, err := installOneViaMgmt(ctx, r.sess, r.agentID, p.info, p.spec, p.grants, r.pubkey, r.bundle,
+		func(f *v2pb.PluginInstallProgress) { round.Progress(id, f) })
+	if err != nil {
+		log.Warn("plugin sync: install %s@%s on %s: %v", id, p.info.Version, r.agentID, err)
+		if !r.closed() {
+			round.Finish(id, prepareCode(ctx, last, err), cmp.Or(last.GetErrorMessage(), err.Error()))
+		}
+		return false
+	}
+	round.Finish(id, "", "")
+	if p.widened != nil {
+		r.gate.blocks.RecordSystemScopeWidened(ctx, r.agentID, p.widened)
+	}
+	r.gate.clear(ctx, r.agentID, id)
+	log.Info("plugin sync: %s %s@%s on %s", p.action, id, p.info.Version, r.agentID)
+	return true
+}
+
+// prepareCode says why an install failed: last is what the agent said last.
+func prepareCode(ctx context.Context, last *v2pb.PluginInstallProgress, err error) string {
+	switch {
+	case last.GetPhase() == v2pb.PluginInstallProgress_PHASE_FAILED:
+		return cmp.Or(last.GetErrorCode(), operations.PrepareOther)
+	case ctx.Err() != nil:
+		return operations.PrepareTimeout
+	case errors.Is(err, operations.ErrBuildCutShort):
+		return operations.PrepareNotSent
+	}
+	return operations.PrepareOther
 }
 
 // fits reports whether the build is for the system of the agent.
@@ -244,18 +350,18 @@ func (r *systemReconcile) fits(id string, info systemPluginInfo) bool {
 	return true
 }
 
-// one brings plugin id to the staged system build info, reporting
-// whether it installed anything.
-func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginInfo) bool {
+// one is how to bring plugin id to the staged system build info, or nil when
+// there is nothing to do.
+func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginInfo) *plannedInstall {
 	agentID, gate := r.agentID, r.gate
 	if !r.fits(id, info) {
-		return false
+		return nil
 	}
 	have := r.haveInfo[id]
 	if have != nil && have.GetVersion() == info.Version && r.builtIn(have) {
 		// Already there: whatever was refused before is moot.
 		gate.clear(ctx, agentID, id)
-		return false
+		return nil
 	}
 	req, reqErr := gate.reqs.ForVersion(requirementsSourceSystem, info.ID, info.Version, func() ([]byte, []byte, error) {
 		manifest, wasm, _, err := readSystemBundle(r.bundle, info.ID, info.Version)
@@ -267,7 +373,7 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 		log.Warn("plugin sync: cannot read imports of %s@%s: %v; leaving the check to the agent", id, info.Version, reqErr)
 	} else if v := plugincompat.Check(req, gate.support); !v.OK() {
 		gate.refuse(ctx, agentID, id, info.Version, have.GetVersion(), storage.BlockSourceReconcile, v)
-		return false
+		return nil
 	}
 	action := "installed"
 	switch {
@@ -281,21 +387,12 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 	grants, free := r.grants(have, info, spec)
 	if !free {
 		gate.clear(ctx, agentID, id)
-		return false
+		return nil
 	}
-	widened := systemScopeWidening(have, info, grants, r.bundle)
-	if err := installOneViaMgmt(ctx, r.sess, agentID, info, spec, grants, r.pubkey, r.bundle); err != nil {
-		log.Warn("plugin sync: install %s@%s on %s: %v", id, info.Version, agentID, err)
-		return false
+	return &plannedInstall{
+		info: info, action: action, spec: spec, grants: grants,
+		widened: systemScopeWidening(have, info, grants, r.bundle),
 	}
-	if widened != nil {
-		// System plugins need no approval; the widening
-		// is logged and recorded for operators to see.
-		gate.blocks.RecordSystemScopeWidened(ctx, agentID, widened)
-	}
-	gate.clear(ctx, agentID, id)
-	log.Info("plugin sync: %s %s@%s on %s", action, id, info.Version, agentID)
-	return true
 }
 
 // grants is what the build is installed with, and whether it is installed
@@ -412,13 +509,14 @@ func installOneViaMgmt(
 	grants []string,
 	pubkeyBytes []byte,
 	systemBundle fs.FS,
-) error {
+	seen func(*v2pb.PluginInstallProgress),
+) (last *v2pb.PluginInstallProgress, err error) {
 	manifestBytes, wasmBytes, sigBytes, err := readSystemBundle(systemBundle, info.ID, info.Version)
 	if err != nil {
-		return fmt.Errorf("read bundle: %w", err)
+		return nil, fmt.Errorf("read bundle: %w", err)
 	}
 	if err := operations.CheckBuildSize(manifestBytes, wasmBytes, sigBytes); err != nil {
-		return err
+		return nil, err
 	}
 	req := &v2pb.PluginMgmtRequest{
 		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
@@ -436,22 +534,22 @@ func installOneViaMgmt(
 	}
 	meta, err := proto.Marshal(req)
 	if err != nil {
-		return fmt.Errorf("marshal install: %w", err)
+		return nil, fmt.Errorf("marshal install: %w", err)
 	}
 	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta,
 		"plugin-sync-install-"+agentID+"-"+info.ID)
 	if err != nil {
-		return fmt.Errorf("open install stream: %w", err)
+		return nil, fmt.Errorf("open install stream: %w", err)
 	}
-	progress, err := operations.InstallOverStream(ctx, stream, manifestBytes, wasmBytes, sigBytes)
+	progress, err := operations.InstallOverStream(ctx, stream, manifestBytes, wasmBytes, sigBytes, seen)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	last := progress[len(progress)-1]
+	last = progress[len(progress)-1]
 	if last.GetPhase() != v2pb.PluginInstallProgress_PHASE_INSTALLED {
-		return fmt.Errorf("ended in phase %s: %s", last.GetPhase(), last.GetErrorMessage())
+		return last, fmt.Errorf("ended in phase %s: %s", last.GetPhase(), last.GetErrorMessage())
 	}
-	return nil
+	return last, nil
 }
 
 // dedupeAppend appends ids onto out, skipping empty strings + ids

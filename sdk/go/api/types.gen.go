@@ -3524,6 +3524,40 @@ type HostPlacesResult struct {
 	Unknown HostCount   `json:"unknown"`
 }
 
+type HostPreparationView struct {
+	// Current is the attempt that runs, or the last one that ended.
+	Current *PreparedPluginView `json:"current,omitzero"`
+	// Details: the caller has plugins:read. The rest is absent without it.
+	Details bool `json:"details"`
+	// Failures are the plugins that the newest round could not install.
+	Failures   []PreparedPluginView   `json:"failures"`
+	Milestones []PreparationMilestone `json:"milestones"`
+	Next       int64                  `json:"next"`
+	// Percent is the share of the bytes that are installed.
+	Percent int64                `json:"percent"`
+	Plugins []PreparedPluginView `json:"plugins"`
+	// Round is absent when there is none.
+	Round *PreparationRound `json:"round,omitzero"`
+	// Rounds are all that are kept, the newest first, and Plugins the attempts
+	// in them that changed after the one asked for, the oldest first. Next is
+	// what to ask for then.
+	Rounds []PreparationRound `json:"rounds"`
+	// SecondsLeft is absent while nothing can be said.
+	SecondsLeft int64 `json:"seconds_left,omitzero"`
+	// One of: none, running, interrupted, failed, done
+	State string `json:"state"`
+}
+
+type HostPreparing struct {
+	Done   int64 `json:"done"`
+	Failed int64 `json:"failed"`
+	// One of: first, upgrade
+	Kind string `json:"kind"`
+	// One of: running, failed
+	State string `json:"state"`
+	Total int64  `json:"total"`
+}
+
 type HostRelayRequest struct {
 	// Never: the host carries nobody.
 	Never bool `json:"never"`
@@ -3677,14 +3711,17 @@ type HostResponse struct {
 	Platform        string `json:"platform,omitzero"`
 	PlatformFamily  string `json:"platform_family,omitzero"`
 	PlatformVersion string `json:"platform_version,omitzero"`
-	PrimaryAlias    string `json:"primary_alias,omitzero"`
-	PrimaryIP       string `json:"primary_ip,omitzero"`
-	PrimaryIPInfo   *Info  `json:"primary_ip_info,omitzero"`
-	PrimaryMAC      string `json:"primary_mac,omitzero"`
-	ProductName     string `json:"product_name,omitzero"`
-	ProductVendor   string `json:"product_vendor,omitzero"`
-	ProjectID       string `json:"project_id"`
-	ProtocolVersion int64  `json:"protocol_version,omitzero"`
+	// Preparing is there while the host gets its plugins, or lacks some that
+	// could not be installed. Absent while the host is offline.
+	Preparing       *HostPreparing `json:"preparing,omitzero"`
+	PrimaryAlias    string         `json:"primary_alias,omitzero"`
+	PrimaryIP       string         `json:"primary_ip,omitzero"`
+	PrimaryIPInfo   *Info          `json:"primary_ip_info,omitzero"`
+	PrimaryMAC      string         `json:"primary_mac,omitzero"`
+	ProductName     string         `json:"product_name,omitzero"`
+	ProductVendor   string         `json:"product_vendor,omitzero"`
+	ProjectID       string         `json:"project_id"`
+	ProtocolVersion int64          `json:"protocol_version,omitzero"`
 	// legacy single-family field
 	PublicIP              string `json:"public_ip,omitzero"`
 	PublicIPInfo          *Info  `json:"public_ip_info,omitzero"`
@@ -5634,6 +5671,60 @@ const (
 	PrecisionProvince Precision = "province"
 	PrecisionCountry  Precision = "country"
 )
+
+type PreparationMilestone struct {
+	Done   int64 `json:"done"`
+	Failed int64 `json:"failed"`
+	// One of: terminal, files, system, services, security
+	Group string `json:"group"`
+	// Percent is the share of the bytes when it is reached.
+	Percent int64 `json:"percent"`
+	Total   int64 `json:"total"`
+}
+
+type PreparationRound struct {
+	Done int64 `json:"done"`
+	// ElapsedMS is how long it ran, without the time that the host was away.
+	ElapsedMs int64  `json:"elapsed_ms"`
+	EndedAt   int64  `json:"ended_at,omitzero"`
+	Failed    int64  `json:"failed"`
+	ID        string `json:"id"`
+	// One of: first, upgrade
+	Kind      string `json:"kind"`
+	StartedAt int64  `json:"started_at"`
+	// One of: running, interrupted, failed, done
+	State string `json:"state"`
+	Total int64  `json:"total"`
+}
+
+type PreparedHost struct {
+	HostID string `json:"host_id"`
+	// Name is the alias of the host, or else its hostname.
+	Name  string           `json:"name"`
+	Round PreparationRound `json:"round"`
+}
+
+type PreparedHosts struct {
+	Hosts []PreparedHost `json:"hosts"`
+}
+
+type PreparedPluginView struct {
+	Attempt int64 `json:"attempt"`
+	Bytes   int64 `json:"bytes"`
+	// Code says why it failed, for programs; Error is the text of the agent.
+	Code    string `json:"code,omitzero"`
+	EndedAt int64  `json:"ended_at,omitzero"`
+	Error   string `json:"error,omitzero"`
+	// One of: terminal, files, system, services, security
+	Group      string `json:"group"`
+	PluginID   string `json:"plugin_id"`
+	ReceivedAt int64  `json:"received_at,omitzero"`
+	Round      string `json:"round"`
+	StartedAt  int64  `json:"started_at"`
+	// One of: downloading, installing, installed, failed
+	State   string `json:"state"`
+	Version string `json:"version"`
+}
 
 type Preview struct {
 	// Examples are up to 20 of them; none for SSH keys.

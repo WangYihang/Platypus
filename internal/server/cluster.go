@@ -144,9 +144,10 @@ func (cl *Cluster) abandonRecordings(ctx context.Context, db *storage.DB, msg st
 // clusterHooks is what the REST engine hands the cluster runtime to
 // relay between replicas.
 type clusterHooks struct {
-	relay     api.ClusterRelay
-	hostLogs  *api.HostLogsHandler
-	agentLink *api.AgentLinkHandler
+	relay       api.ClusterRelay
+	hostLogs    *api.HostLogsHandler
+	preparation *api.HostPreparationHandler
+	agentLink   *api.AgentLinkHandler
 }
 
 // forwarder sends requests to the other replicas; nil without --cluster.
@@ -192,6 +193,7 @@ func (cl *Cluster) wire(h clusterHooks) {
 		return
 	}
 	h.hostLogs.WithForwarder(cl.node)
+	h.preparation.WithForwarder(cl.node)
 }
 
 // wireBulkTasks makes b the runner of this process's bulk tasks:

@@ -264,6 +264,7 @@ var cells = map[string]any{
 	"host_ssh_keys.options": "[]", "host_inventory_changes.details": "[]", "inspection_results.findings": "[]", "reason_text": "",
 	"collected": "{}", "granted_capabilities": "[]", "declared_scopes": "[]", "config_resolved": "{}", "host_plugins.version": "1.0.0",
 	"host_plugins.state": "installed", "success": true,
+	"host_preparations.kind": "first", "host_preparations.body": `{"plugins":[{"id":"p","version":"1","started_at":1,"ended_at":1,"code":"other"}]}`,
 }
 
 func (s *accessServer) cell(p *accessProject, table, column, typ string) any {

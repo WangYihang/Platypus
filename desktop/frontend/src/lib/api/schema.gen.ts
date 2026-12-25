@@ -3702,6 +3702,39 @@ export interface HostPlacesResult {
     unknown: HostCount;
 }
 
+export interface HostPreparationView {
+    /** Current is the attempt that runs, or the last one that ended. */
+    current?: PreparedPluginView;
+    /** Details: the caller has plugins:read. The rest is absent without it. */
+    details: boolean;
+    /** Failures are the plugins that the newest round could not install. */
+    failures: PreparedPluginView[];
+    milestones: PreparationMilestone[];
+    next: number;
+    /** Percent is the share of the bytes that are installed. */
+    percent: number;
+    plugins: PreparedPluginView[];
+    /** Round is absent when there is none. */
+    round?: PreparationRound;
+    /**
+     * Rounds are all that are kept, the newest first, and Plugins the attempts
+     * in them that changed after the one asked for, the oldest first. Next is
+     * what to ask for then.
+     */
+    rounds: PreparationRound[];
+    /** SecondsLeft is absent while nothing can be said. */
+    seconds_left?: number;
+    state: "none" | "running" | "interrupted" | "failed" | "done";
+}
+
+export interface HostPreparing {
+    done: number;
+    failed: number;
+    kind: "first" | "upgrade";
+    state: "running" | "failed";
+    total: number;
+}
+
 export interface HostRelayRequest {
     /** Never: the host carries nobody. */
     never: boolean;
@@ -3871,6 +3904,11 @@ export interface HostResponse {
     platform?: string;
     platform_family?: string;
     platform_version?: string;
+    /**
+     * Preparing is there while the host gets its plugins, or lacks some that
+     * could not be installed. Absent while the host is offline.
+     */
+    preparing?: HostPreparing;
     primary_alias?: string;
     primary_ip?: string;
     primary_ip_info?: Info;
@@ -5950,6 +5988,55 @@ export interface PluginUpgradeResponse {
 }
 
 export type Precision = "city" | "province" | "country";
+
+export interface PreparationMilestone {
+    done: number;
+    failed: number;
+    group: "terminal" | "files" | "system" | "services" | "security";
+    /** Percent is the share of the bytes when it is reached. */
+    percent: number;
+    total: number;
+}
+
+export interface PreparationRound {
+    done: number;
+    /** ElapsedMS is how long it ran, without the time that the host was away. */
+    elapsed_ms: number;
+    ended_at?: number;
+    failed: number;
+    id: string;
+    kind: "first" | "upgrade";
+    started_at: number;
+    state: "running" | "interrupted" | "failed" | "done";
+    total: number;
+}
+
+export interface PreparedHost {
+    host_id: string;
+    /** Name is the alias of the host, or else its hostname. */
+    name: string;
+    round: PreparationRound;
+}
+
+export interface PreparedHosts {
+    hosts: PreparedHost[];
+}
+
+export interface PreparedPluginView {
+    attempt: number;
+    bytes: number;
+    /** Code says why it failed, for programs; Error is the text of the agent. */
+    code?: string;
+    ended_at?: number;
+    error?: string;
+    group: "terminal" | "files" | "system" | "services" | "security";
+    plugin_id: string;
+    received_at?: number;
+    round: string;
+    started_at: number;
+    state: "downloading" | "installing" | "installed" | "failed";
+    version: string;
+}
 
 export interface Preview {
     /** Examples are up to 20 of them; none for SSH keys. */

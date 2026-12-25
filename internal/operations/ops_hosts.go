@@ -61,6 +61,8 @@ type HostView struct {
 	DuplicateAgent bool `json:"duplicate_agent,omitempty" jsonschema:"Two running agents share this host's identity and keep cutting each other's link (get_host only)."`
 	// Tags are the host's tags, ordered by key (list_hosts only).
 	Tags []HostTagView `json:"tags,omitempty" jsonschema:"Operator-set labels (key or key=value), ordered by key."`
+	// Preparing is there while the host gets its plugins, or lacks some.
+	Preparing *HostPreparing `json:"preparing,omitempty" jsonschema:"The server installs plugins on the host, or could not install all; absent otherwise."`
 	// Machine is what tells the host's machine (get_host only).
 	Machine *HostMachineView `json:"machine,omitempty" jsonschema:"What tells the machine that the host runs on (get_host only)."`
 
@@ -384,6 +386,10 @@ func (s *Service) hostViews(ctx context.Context, reach storage.HostReach, hosts 
 	if err != nil {
 		return nil, err
 	}
+	preparing, err := s.preparing(ctx, ids, now)
+	if err != nil {
+		return nil, err
+	}
 	summaries := s.securitySummaries(ctx, ids, withSecurity)
 	if err := cmp.Or(s.dropClones(ctx, hosts, now), s.hideConflicts(ctx, reach, hosts)); err != nil {
 		return nil, err
@@ -395,7 +401,7 @@ func (s *Service) hostViews(ctx context.Context, reach storage.HostReach, hosts 
 			v.Tags = tagViews(t)
 		}
 		if v.Online {
-			v.Usage = usage[h.ID]
+			v.Usage, v.Preparing = usage[h.ID], preparing[h.ID]
 		}
 		if sum, ok := summaries[h.ID]; ok {
 			v.Security = &sum

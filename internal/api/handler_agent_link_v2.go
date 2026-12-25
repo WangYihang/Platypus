@@ -301,6 +301,9 @@ func (h *AgentLinkHandler) reconcilePlugins(ctx context.Context, sess *core.Agen
 		return
 	}
 	gate.catalog = cat
+	gate.prepare = func(plan []operations.PlannedPlugin, have map[string]string) *operations.Preparation {
+		return operations.BeginPreparation(ctx, h.db, host, sess.LinkSessionID(), plan, have)
+	}
 	if err := reconcileSystemPlugins(ctx, sess, host.AgentID, host.PluginSpecs, host.OS, host.Arch, h.systemBundle, gate); err != nil {
 		log.L.Warn("plugin sync: reconcile", "agent_id", host.AgentID, "error", err.Error())
 	}

@@ -30,6 +30,12 @@ type AgentStreams struct {
 // Streams opens streams on sess as the user as.
 func Streams(sess *link.Session, as authz.HostUser) *AgentStreams { return &AgentStreams{sess, as} }
 
+// LinkSessionID is link.Session.LinkSessionID.
+func (a *AgentStreams) LinkSessionID() string { return a.sess.LinkSessionID() }
+
+// Closed is link.Session.Closed.
+func (a *AgentStreams) Closed() bool { return a.sess.Closed() }
+
 // OpenContext is link.Session.OpenContext. As a user of the host it opens only
 // what the agent does as one. The first read may give a *HostUserError or a
 // *PluginMissingError; for a plugin that is being installed it waits a little.

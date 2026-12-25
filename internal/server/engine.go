@@ -292,6 +292,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)
 	hostLogsH := api.NewHostLogsHandler(db, logHub)
 	api.RegisterV1HostLogsRoutes(rest, hostLogsH, rbac)
+	preparationH := api.NewHostPreparationHandler(agentLinkH)
+	api.RegisterV1HostPreparationRoutes(rest, preparationH, rbac)
 	api.RegisterV1ConfigAuditRoutes(rest, hostsH, rbac)
 
 	// Resumable plugin jobs: the runner drives segmented plugin
@@ -467,7 +469,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel, Tunnels: tunnels,
 			Hosts: db.Relay(),
 		},
-		hostLogs: hostLogsH, agentLink: agentLinkH,
+		hostLogs: hostLogsH, preparation: preparationH, agentLink: agentLinkH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
 	registerMCP(rest, cfg, agentLinkSvc, rbac)

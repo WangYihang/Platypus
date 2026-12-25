@@ -301,8 +301,8 @@ func (s *Service) pushPluginBuild(ctx context.Context, agentID, actor string, bu
 	if err != nil {
 		return nil, err
 	}
-	progress, err := InstallOverStream(dctx, stream, build.Manifest, build.Wasm, build.Signature)
-	if errors.Is(err, errBuildCutShort) {
+	progress, err := InstallOverStream(dctx, stream, build.Manifest, build.Wasm, build.Signature, nil)
+	if errors.Is(err, ErrBuildCutShort) {
 		log.Warn("plugin install: %s@%s on %s: %v", build.PluginID, build.Version, agentID, err)
 		return nil, &Error{Kind: apierror.CodeUpstream, Msg: err.Error(), Err: err}
 	}
@@ -366,17 +366,17 @@ const (
 	installReasonWait = 5 * time.Second
 )
 
-// errBuildCutShort: the agent did not get all of a build, so it cannot
+// ErrBuildCutShort: the agent did not get all of a build, so it cannot
 // have installed it.
-var errBuildCutShort = errors.New("the agent did not receive the whole plugin build, so it was not installed")
+var ErrBuildCutShort = errors.New("the agent did not receive the whole plugin build, so it was not installed")
 
 // InstallOverStream sends a build and returns the agent's progress up to its
-// last phase, or an error without one: errBuildCutShort when the agent
+// last phase, or an error without one: ErrBuildCutShort when the agent
 // certainly did not install, else the outcome is unknown. It closes stream.
 //
 // It reads while it sends, as the agent may report or refuse while the push
-// waits for it.
-func InstallOverStream(ctx context.Context, stream io.ReadWriteCloser, manifest, wasm, sig []byte) ([]*v2pb.PluginInstallProgress, error) {
+// waits for it. seen, unless nil, gets each frame as it comes.
+func InstallOverStream(ctx context.Context, stream io.ReadWriteCloser, manifest, wasm, sig []byte, seen func(*v2pb.PluginInstallProgress)) ([]*v2pb.PluginInstallProgress, error) {
 	defer func() { _ = stream.Close() }()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -388,7 +388,7 @@ func InstallOverStream(ctx context.Context, stream io.ReadWriteCloser, manifest,
 			time.AfterFunc(installReasonWait, cancel)
 		}
 	}()
-	progress, err := DrainPluginInstall(ctx, stream)
+	progress, err := DrainPluginInstall(ctx, stream, seen)
 	if err == nil {
 		return progress, nil // the agent's word, also over a failed write
 	}
@@ -400,8 +400,8 @@ func InstallOverStream(ctx context.Context, stream io.ReadWriteCloser, manifest,
 	default:
 		// Still sending: closing the stream ends that.
 		_ = stream.Close()
-		if errors.Is(<-pushed, errBuildCutShort) {
-			err = fmt.Errorf("%w: waiting for the agent: %w", errBuildCutShort, err)
+		if errors.Is(<-pushed, ErrBuildCutShort) {
+			err = fmt.Errorf("%w: waiting for the agent: %w", ErrBuildCutShort, err)
 		}
 	}
 	return progress, err
@@ -410,7 +410,7 @@ func InstallOverStream(ctx context.Context, stream io.ReadWriteCloser, manifest,
 // PushPluginInstall writes the three parts of a build in the agent's
 // order: manifest, wasm, signature, each in frames of at most
 // pluginChunkBytes with last set on its final one. Its error wraps
-// errBuildCutShort unless it was the very last frame that failed, which
+// ErrBuildCutShort unless it was the very last frame that failed, which
 // may have arrived all the same.
 func PushPluginInstall(w io.Writer, manifest, wasm, sig []byte) error {
 	for _, part := range []struct {
@@ -429,7 +429,7 @@ func PushPluginInstall(w io.Writer, manifest, wasm, sig []byte) error {
 			case err != nil && last && part.kind == v2pb.PluginInstallChunk_KIND_SIGNATURE:
 				return fmt.Errorf("send plugin build: %w", err)
 			case err != nil:
-				return fmt.Errorf("%w: %w", errBuildCutShort, err)
+				return fmt.Errorf("%w: %w", ErrBuildCutShort, err)
 			}
 			rest = rest[n:]
 		}
@@ -439,8 +439,9 @@ func PushPluginInstall(w io.Writer, manifest, wasm, sig []byte) error {
 
 // DrainPluginInstall reads PluginInstallProgress frames until a
 // terminal phase or the end of ctx, which ends stream, and returns the
-// progression with the error that stopped it early, if any.
-func DrainPluginInstall(ctx context.Context, stream io.ReadCloser) ([]*v2pb.PluginInstallProgress, error) {
+// progression with the error that stopped it early, if any. seen, unless nil,
+// gets each frame as it comes.
+func DrainPluginInstall(ctx context.Context, stream io.ReadCloser, seen func(*v2pb.PluginInstallProgress)) ([]*v2pb.PluginInstallProgress, error) {
 	defer context.AfterFunc(ctx, func() { link.EndStream(stream) })()
 	out := make([]*v2pb.PluginInstallProgress, 0, 8)
 	for {
@@ -452,6 +453,9 @@ func DrainPluginInstall(ctx context.Context, stream io.ReadCloser) ([]*v2pb.Plug
 			return out, err
 		}
 		out = append(out, p)
+		if seen != nil {
+			seen(p)
+		}
 		switch p.GetPhase() {
 		case v2pb.PluginInstallProgress_PHASE_INSTALLED, v2pb.PluginInstallProgress_PHASE_FAILED:
 			return out, nil

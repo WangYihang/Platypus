@@ -6585,6 +6585,92 @@ definitions:
     - places
     - unknown
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostPreparationView:
+    properties:
+      current:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView'
+        description: Current is the attempt that runs, or the last one that ended.
+      details:
+        description: 'Details: the caller has plugins:read. The rest is absent without
+          it.'
+        type: boolean
+      failures:
+        description: Failures are the plugins that the newest round could not install.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView'
+        type: array
+      milestones:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationMilestone'
+        type: array
+      next:
+        type: integer
+      percent:
+        description: Percent is the share of the bytes that are installed.
+        type: integer
+      plugins:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView'
+        type: array
+      round:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound'
+        description: Round is absent when there is none.
+      rounds:
+        description: |-
+          Rounds are all that are kept, the newest first, and Plugins the attempts
+          in them that changed after the one asked for, the oldest first. Next is
+          what to ask for then.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound'
+        type: array
+      seconds_left:
+        description: SecondsLeft is absent while nothing can be said.
+        type: integer
+      state:
+        enum:
+        - none
+        - running
+        - interrupted
+        - failed
+        - done
+        type: string
+    required:
+    - details
+    - failures
+    - milestones
+    - next
+    - percent
+    - plugins
+    - rounds
+    - state
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostPreparing:
+    properties:
+      done:
+        type: integer
+      failed:
+        type: integer
+      kind:
+        enum:
+        - first
+        - upgrade
+        type: string
+      state:
+        enum:
+        - running
+        - failed
+        type: string
+      total:
+        type: integer
+    required:
+    - done
+    - failed
+    - kind
+    - state
+    - total
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostRef:
     properties:
       id:
@@ -8563,6 +8649,144 @@ definitions:
     - publisher
     - scope_change
     - to_version
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PreparationMilestone:
+    properties:
+      done:
+        type: integer
+      failed:
+        type: integer
+      group:
+        enum:
+        - terminal
+        - files
+        - system
+        - services
+        - security
+        type: string
+      percent:
+        description: Percent is the share of the bytes when it is reached.
+        type: integer
+      total:
+        type: integer
+    required:
+    - done
+    - failed
+    - group
+    - percent
+    - total
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PreparationRound:
+    properties:
+      done:
+        type: integer
+      elapsed_ms:
+        description: ElapsedMS is how long it ran, without the time that the host
+          was away.
+        type: integer
+      ended_at:
+        type: integer
+      failed:
+        type: integer
+      id:
+        type: string
+      kind:
+        enum:
+        - first
+        - upgrade
+        type: string
+      started_at:
+        type: integer
+      state:
+        enum:
+        - running
+        - interrupted
+        - failed
+        - done
+        type: string
+      total:
+        type: integer
+    required:
+    - done
+    - elapsed_ms
+    - failed
+    - id
+    - kind
+    - started_at
+    - state
+    - total
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PreparedHost:
+    properties:
+      host_id:
+        type: string
+      name:
+        description: Name is the alias of the host, or else its hostname.
+        type: string
+      round:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound'
+    required:
+    - host_id
+    - name
+    - round
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PreparedHosts:
+    properties:
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedHost'
+        type: array
+    required:
+    - hosts
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PreparedPluginView:
+    properties:
+      attempt:
+        type: integer
+      bytes:
+        type: integer
+      code:
+        description: Code says why it failed, for programs; Error is the text of the
+          agent.
+        type: string
+      ended_at:
+        type: integer
+      error:
+        type: string
+      group:
+        enum:
+        - terminal
+        - files
+        - system
+        - services
+        - security
+        type: string
+      plugin_id:
+        type: string
+      received_at:
+        type: integer
+      round:
+        type: string
+      started_at:
+        type: integer
+      state:
+        enum:
+        - downloading
+        - installing
+        - installed
+        - failed
+        type: string
+      version:
+        type: string
+    required:
+    - attempt
+    - bytes
+    - group
+    - plugin_id
+    - round
+    - started_at
+    - state
+    - version
     type: object
   github_com_WangYihang_Platypus_internal_operations.Problem:
     properties:
@@ -14178,6 +14402,12 @@ definitions:
         type: string
       platform_version:
         type: string
+      preparing:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPreparing'
+        description: |-
+          Preparing is there while the host gets its plugins, or lacks some that
+          could not be installed. Absent while the host is offline.
       primary_alias:
         type: string
       primary_ip:
@@ -29932,6 +30162,87 @@ paths:
       - inventory
       x-permissions:
       - inventory:refresh
+  /api/v1/projects/{pid}/hosts/{hid}/preparation:
+    get:
+      description: |-
+        The newest round in which the server installed plugins on the host: on a new
+        host all of them, after an upgrade of the server those that changed. With
+        plugins:read also the current step, what failed, and the plugins of the last
+        5 rounds that changed after the number in after; pass next for the rest.
+      operationId: host_preparation
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+        x-example: 3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53
+      - description: Only plugins that changed after this next
+        in: query
+        name: after
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPreparationView'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: How far the plugins of a host are
+      tags:
+      - hosts
+      x-permissions:
+      - hosts:read
+  /api/v1/projects/{pid}/hosts/{hid}/preparation/retry:
+    post:
+      description: |-
+        Installs the plugins of the server that the host lacks or has in another
+        version, and does not wait for it: GET preparation tells how far it is. Does
+        nothing while they are being installed already. Needs plugins:manage.
+      operationId: retry_preparation
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+        x-example: 3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53
+      responses:
+        "202":
+          description: started
+        "403":
+          description: missing plugins:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host, or it is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Install the missing plugins of a host again
+      tags:
+      - hosts
+      x-permissions:
+      - plugins:manage
   /api/v1/projects/{pid}/hosts/{hid}/processes:
     get:
       description: What the agent reports now, at most 500 processes. Needs hosts:read.
@@ -34769,6 +35080,43 @@ paths:
       - plugins
       x-permissions:
       - plugins:read
+  /api/v1/projects/{pid}/preparations:
+    get:
+      description: The newest round of each host that has one, the last written first.
+      operationId: list_preparations
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Most hosts (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedHosts'
+        "403":
+          description: missing hosts:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Hosts whose plugins the server installed
+      tags:
+      - hosts
+      x-permissions:
+      - hosts:read
   /api/v1/projects/{pid}/problems:
     get:
       description: |-

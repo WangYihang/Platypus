@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // pluginRequirements memoises what each plugin build imports.
@@ -52,6 +53,24 @@ type pluginGate struct {
 	// flush deletes them in a single statement at the end of a
 	// reconcile.
 	toClear []string
+
+	// prepare, unless nil, notes the round for the web UI.
+	prepare func(plan []operations.PlannedPlugin, have map[string]string) *operations.Preparation
+}
+
+// begin notes that plan is going to be installed on a host that has have.
+func (g *pluginGate) begin(plan []plannedInstall, have map[string]*v2pb.PluginInfo) *operations.Preparation {
+	if g.prepare == nil {
+		return nil
+	}
+	planned, versions := make([]operations.PlannedPlugin, len(plan)), make(map[string]string, len(have))
+	for i := range plan {
+		planned[i] = plan[i].asPlanned()
+	}
+	for id, p := range have {
+		versions[id] = p.GetVersion()
+	}
+	return g.prepare(planned, versions)
 }
 
 // newPluginGate builds the reconciler's gate for agentID. It loads the

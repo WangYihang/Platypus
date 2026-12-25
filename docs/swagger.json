@@ -18159,6 +18159,118 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/preparation": {
+            "get": {
+                "description": "The newest round in which the server installed plugins on the host: on a new\nhost all of them, after an upgrade of the server those that changed. With\nplugins:read also the current step, what failed, and the plugins of the last\n5 rounds that changed after the number in after; pass next for the rest.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "How far the plugins of a host are",
+                "operationId": "host_preparation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only plugins that changed after this next",
+                        "name": "after",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPreparationView"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/preparation/retry": {
+            "post": {
+                "description": "Installs the plugins of the server that the host lacks or has in another\nversion, and does not wait for it: GET preparation tells how far it is. Does\nnothing while they are being installed already. Needs plugins:manage.",
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Install the missing plugins of a host again",
+                "operationId": "retry_preparation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "started"
+                    },
+                    "403": {
+                        "description": "missing plugins:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "plugins:manage"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/processes": {
             "get": {
                 "description": "What the agent reports now, at most 500 processes. Needs hosts:read.",
@@ -24561,6 +24673,63 @@
                 ],
                 "x-permissions": [
                     "plugins:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/preparations": {
+            "get": {
+                "description": "The newest round of each host that has one, the last written first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Hosts whose plugins the server installed",
+                "operationId": "list_preparations",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Most hosts (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedHosts"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
                 ]
             }
         },
@@ -38335,6 +38504,123 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostPreparationView": {
+            "type": "object",
+            "required": [
+                "details",
+                "failures",
+                "milestones",
+                "next",
+                "percent",
+                "plugins",
+                "rounds",
+                "state"
+            ],
+            "properties": {
+                "current": {
+                    "description": "Current is the attempt that runs, or the last one that ended.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView"
+                        }
+                    ]
+                },
+                "details": {
+                    "description": "Details: the caller has plugins:read. The rest is absent without it.",
+                    "type": "boolean"
+                },
+                "failures": {
+                    "description": "Failures are the plugins that the newest round could not install.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView"
+                    }
+                },
+                "milestones": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationMilestone"
+                    }
+                },
+                "next": {
+                    "type": "integer"
+                },
+                "percent": {
+                    "description": "Percent is the share of the bytes that are installed.",
+                    "type": "integer"
+                },
+                "plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView"
+                    }
+                },
+                "round": {
+                    "description": "Round is absent when there is none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound"
+                        }
+                    ]
+                },
+                "rounds": {
+                    "description": "Rounds are all that are kept, the newest first, and Plugins the attempts\nin them that changed after the one asked for, the oldest first. Next is\nwhat to ask for then.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound"
+                    }
+                },
+                "seconds_left": {
+                    "description": "SecondsLeft is absent while nothing can be said.",
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "running",
+                        "interrupted",
+                        "failed",
+                        "done"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostPreparing": {
+            "type": "object",
+            "required": [
+                "done",
+                "failed",
+                "kind",
+                "state",
+                "total"
+            ],
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "first",
+                        "upgrade"
+                    ]
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "failed"
+                    ]
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostRef": {
             "type": "object",
             "required": [
@@ -40889,6 +41175,193 @@
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange"
                 },
                 "to_version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparationMilestone": {
+            "type": "object",
+            "required": [
+                "done",
+                "failed",
+                "group",
+                "percent",
+                "total"
+            ],
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "group": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "files",
+                        "system",
+                        "services",
+                        "security"
+                    ]
+                },
+                "percent": {
+                    "description": "Percent is the share of the bytes when it is reached.",
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparationRound": {
+            "type": "object",
+            "required": [
+                "done",
+                "elapsed_ms",
+                "failed",
+                "id",
+                "kind",
+                "started_at",
+                "state",
+                "total"
+            ],
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "elapsed_ms": {
+                    "description": "ElapsedMS is how long it ran, without the time that the host was away.",
+                    "type": "integer"
+                },
+                "ended_at": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "first",
+                        "upgrade"
+                    ]
+                },
+                "started_at": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "interrupted",
+                        "failed",
+                        "done"
+                    ]
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparedHost": {
+            "type": "object",
+            "required": [
+                "host_id",
+                "name",
+                "round"
+            ],
+            "properties": {
+                "host_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is the alias of the host, or else its hostname.",
+                    "type": "string"
+                },
+                "round": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparedHosts": {
+            "type": "object",
+            "required": [
+                "hosts"
+            ],
+            "properties": {
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedHost"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparedPluginView": {
+            "type": "object",
+            "required": [
+                "attempt",
+                "bytes",
+                "group",
+                "plugin_id",
+                "round",
+                "started_at",
+                "state",
+                "version"
+            ],
+            "properties": {
+                "attempt": {
+                    "type": "integer"
+                },
+                "bytes": {
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code says why it failed, for programs; Error is the text of the agent.",
+                    "type": "string"
+                },
+                "ended_at": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "group": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "files",
+                        "system",
+                        "services",
+                        "security"
+                    ]
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "received_at": {
+                    "type": "integer"
+                },
+                "round": {
+                    "type": "string"
+                },
+                "started_at": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "downloading",
+                        "installing",
+                        "installed",
+                        "failed"
+                    ]
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -48282,6 +48755,14 @@
                 },
                 "platform_version": {
                     "type": "string"
+                },
+                "preparing": {
+                    "description": "Preparing is there while the host gets its plugins, or lacks some that\ncould not be installed. Absent while the host is offline.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPreparing"
+                        }
+                    ]
                 },
                 "primary_alias": {
                     "type": "string"

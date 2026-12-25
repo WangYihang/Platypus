@@ -122,6 +122,9 @@ type hostResponse struct {
 	// old as LatencyMS in the list. Absent while the host is offline or
 	// its usage is not recorded.
 	Usage *operations.HostUsageNow `json:"usage,omitempty"`
+	// Preparing is there while the host gets its plugins, or lacks some that
+	// could not be installed. Absent while the host is offline.
+	Preparing *operations.HostPreparing `json:"preparing,omitempty"`
 	// DuplicateAgent: two running agents share this host's identity (started
 	// twice, or a copied data directory) and have kept cutting each other's
 	// link in the last minutes. Single host only, not in the list.
@@ -380,6 +383,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 func hostViewResponse(v operations.HostView) hostResponse {
 	row := toHostResponse(v.Row)
 	row.Online, row.LatencyMS, row.Usage = v.Online, v.LatencyMS, v.Usage
+	row.Preparing = v.Preparing
 	row.Tags = v.Tags
 	row.DuplicateAgent, row.Machine = v.DuplicateAgent, v.Machine
 	if v.Security != nil {

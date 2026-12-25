@@ -202,6 +202,8 @@ type Service struct {
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
 	refreshing, collecting turns
+	// busy has a lock for each agent whose plugins are being installed.
+	busy sync.Map
 	// fileChecks has the hosts whose installed files are being checked.
 	fileChecks sync.Map
 	relays     relayProjects
@@ -489,6 +491,10 @@ type Service struct {
 
 	HostLogs *Op[HostLogsRequest, HostLogs]
 
+	HostPreparation  *Op[HostPreparationRequest, HostPreparationView]
+	ListPreparations *Op[ListPreparationsRequest, PreparedHosts]
+	RetryPreparation *Op[RetryPreparationRequest, PreparationRetried]
+
 	CreateProject      *Op[CreateProjectRequest, ProjectRow]
 	GetProject         *Op[ProjectRequest, ProjectRow]
 	DeleteProject      *Op[DeleteProjectRequest, Done]
@@ -763,6 +769,7 @@ func New(d Deps) *Service {
 	s.registerResumable()
 	s.registerActivities()
 	s.registerHostLogs()
+	s.registerHostPreparation()
 
 	s.registerProjectAdmin()
 	s.registerProjectSecrets()

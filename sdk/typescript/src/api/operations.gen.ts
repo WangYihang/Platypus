@@ -1503,6 +1503,17 @@ export class Operations {
     }
 
     /**
+     * How far the plugins of a host are
+     * The newest round in which the server installed plugins on the host: on a new
+     * host all of them, after an upgrade of the server those that changed. With
+     * plugins:read also the current step, what failed, and the plugins of the last
+     * 5 rounds that changed after the number in after; pass next for the rest.
+     */
+    hostPreparation(pid: string, hid: string, query?: HostPreparationQuery): Promise<t.HostPreparationView> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/preparation`, { query });
+    }
+
+    /**
      * Read system information of a host
      * What the agent reports now: hardware, system, load and addresses. For a
      * host that is offline, get the host: it has the last known values. Needs
@@ -2136,6 +2147,14 @@ export class Operations {
      */
     listPlugins(pid: string, agentId: string): Promise<{ plugins?: t.InstalledPlugin[] }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins`);
+    }
+
+    /**
+     * Hosts whose plugins the server installed
+     * The newest round of each host that has one, the last written first.
+     */
+    listPreparations(pid: string, query?: ListPreparationsQuery): Promise<t.PreparedHosts> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/preparations`, { query });
     }
 
     /**
@@ -2900,6 +2919,16 @@ export class Operations {
      */
     retryAlertDelivery(pid: string, id: string): Promise<t.RetriedAlertDelivery> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alert_deliveries/${encodeURIComponent(id)}/retry`);
+    }
+
+    /**
+     * Install the missing plugins of a host again
+     * Installs the plugins of the server that the host lacks or has in another
+     * version, and does not wait for it: GET preparation tells how far it is. Does
+     * nothing while they are being installed already. Needs plugins:manage.
+     */
+    retryPreparation(pid: string, hid: string): Promise<void> {
+        return this.#http.none("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/preparation/retry`);
     }
 
     /**
@@ -3910,6 +3939,12 @@ export interface HostMetricsQuery {
     max?: number;
 }
 
+/** What hostPreparation can be asked for. */
+export interface HostPreparationQuery {
+    /** Only plugins that changed after this next */
+    after?: number;
+}
+
 /** What listActivities can be asked for. */
 export interface ListActivitiesQuery {
     /** RFC3339 lower bound (inclusive) */
@@ -4576,6 +4611,12 @@ export interface ListPluginPublishersQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What listPreparations can be asked for. */
+export interface ListPreparationsQuery {
+    /** Most hosts (default 50, max 200) */
+    limit?: number;
 }
 
 /** What listProblems can be asked for. */

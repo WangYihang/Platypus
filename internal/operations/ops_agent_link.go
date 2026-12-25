@@ -238,6 +238,9 @@ const pluginSyncTimeout = 5 * time.Minute
 
 // reconcile runs the system plugin reconciler for the agent's host.
 func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(context.Context, *core.AgentStreams, *storage.Host)) {
+	busy := l.s.installing(l.agent.AgentID)
+	busy.Lock()
+	defer busy.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), pluginSyncTimeout)
 	defer cancel()
 	if host == nil {

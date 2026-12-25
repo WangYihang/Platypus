@@ -282,6 +282,7 @@ hosts:read
 	GET /api/v1/projects/:pid/hosts/:hid/config-auditors
 	GET /api/v1/projects/:pid/hosts/:hid/config-audits
 	GET /api/v1/projects/:pid/hosts/:hid/control-proof
+	GET /api/v1/projects/:pid/hosts/:hid/preparation
 	GET /api/v1/projects/:pid/hosts/:hid/processes
 	GET /api/v1/projects/:pid/hosts/:hid/report/contents
 	GET /api/v1/projects/:pid/hosts/:hid/reports
@@ -304,6 +305,7 @@ hosts:read
 	GET /api/v1/projects/:pid/inspection_runs/:id/results/export
 	GET /api/v1/projects/:pid/inspections
 	GET /api/v1/projects/:pid/inspections/:id/runs
+	GET /api/v1/projects/:pid/preparations
 	GET /api/v1/projects/:pid/resumable-job-schedules
 	GET /api/v1/projects/:pid/resumable-jobs
 	GET /api/v1/projects/:pid/resumable-jobs/:jid
@@ -421,6 +423,7 @@ plugins:manage
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins/install_system
 	POST /api/v1/projects/:pid/agents/bulk/install_plugin
 	POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin
+	POST /api/v1/projects/:pid/hosts/:hid/preparation/retry
 plugins:read
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview
 	GET /api/v1/projects/:pid/agents/:agent_id/plugin_compat

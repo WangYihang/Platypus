@@ -18,6 +18,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
@@ -44,6 +45,8 @@ type fakeSession struct {
 	// installScript maps "plugin_id" → terminal phase to emit on the
 	// install stream. Missing entries default to PHASE_INSTALLED.
 	installScript map[string]v2pb.PluginInstallProgress_Phase
+	// closesAfter: the link ends when so many streams were opened.
+	closesAfter int
 	// calls records every Open invocation in order so tests can assert
 	// the exact agent-side conversation.
 	calls []openCall
@@ -72,6 +75,8 @@ type openCall struct {
 	installCaps          []string
 	installSchemaVersion int32
 }
+
+func (f *fakeSession) Closed() bool { return f.closesAfter > 0 && len(f.calls) >= f.closesAfter }
 
 func (f *fakeSession) OpenContext(_ context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
 	var req v2pb.PluginMgmtRequest
@@ -498,33 +503,33 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 		"com.platypus.sys-files-read",
 		"com.platypus.sys-files-write",
 		"com.platypus.sys-info",
-		"com.platypus.sys-env-linux",
-		"com.platypus.sys-command-history-linux",
-		"com.platypus.sys-ssh-audit-linux",
-		"com.platypus.sys-autostart-linux",
-		"com.platypus.sys-containers-linux",
-		"com.platypus.sys-credential-files-linux",
-		"com.platypus.sys-net-security-linux",
-		"com.platypus.sys-pkg-audit-linux",
-		"com.platypus.sys-hardware-linux",
-		"com.platypus.sys-devtools-linux",
-		"com.platypus.sys-git-repos-linux",
-		"com.platypus.sys-logins-linux",
-		"com.platypus.sys-home-proof",
-		"com.platypus.sys-cron-reboot-linux",
 		"com.platypus.sys-procs-linux",
 		"com.platypus.sys-disk-linux",
-		"com.platypus.sys-net-linux",
 		"com.platypus.sys-mounts-linux",
 		"com.platypus.sys-users-linux",
+		"com.platypus.sys-hardware-linux",
+		"com.platypus.sys-home-proof",
+		"com.platypus.sys-journald-linux",
+		"com.platypus.sys-command-history-linux",
 		"com.platypus.sys-systemd-linux",
 		"com.platypus.sys-cron-linux",
-		"com.platypus.sys-journald-linux",
+		"com.platypus.sys-cron-reboot-linux",
+		"com.platypus.sys-containers-linux",
 		"com.platypus.sys-pkg-linux",
-		"com.platypus.sys-firewall-linux",
-		"com.platypus.sys-file-caps-linux",
+		"com.platypus.sys-pkg-audit-linux",
+		"com.platypus.sys-devtools-linux",
+		"com.platypus.sys-git-repos-linux",
+		"com.platypus.sys-env-linux",
 		"com.platypus.sys-security",
 		"com.platypus.sys-config-audit",
+		"com.platypus.sys-ssh-audit-linux",
+		"com.platypus.sys-logins-linux",
+		"com.platypus.sys-autostart-linux",
+		"com.platypus.sys-credential-files-linux",
+		"com.platypus.sys-net-security-linux",
+		"com.platypus.sys-net-linux",
+		"com.platypus.sys-firewall-linux",
+		"com.platypus.sys-file-caps-linux",
 	}
 	// These may wait for their first signed bundle.
 	unsigned := []string{
@@ -579,6 +584,61 @@ func TestReconcileSystemPlugins_NotOnWindows(t *testing.T) {
 		if slices.Contains(notOnWindows, call.pluginID) {
 			t.Errorf("%s was sent to a Windows host", call.pluginID)
 		}
+	}
+}
+
+// A plugin that failed is tried once more after the others, and a link that
+// ends leaves the rest to the next one. The round says so.
+func TestReconcileSystemPlugins_FailedOrCutOff(t *testing.T) {
+	root := t.TempDir()
+	stagePublisherKey(t, root)
+	for _, id := range []string{"sys-process", "sys-files-read", "sys-info"} {
+		stageBundle(t, root, "com.platypus."+id, "1.0.0", nil)
+	}
+	f := newAgentRouteFixture(t, "agent-round")
+	ctx := context.Background()
+	host, err := f.DB.Hosts().GetByAgentID(ctx, f.AgentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reconcile := func(sess *fakeSession) (installs []string, round *storage.HostPreparation) {
+		t.Helper()
+		gate := newPluginGate(ctx, f.DB, host.AgentID)
+		gate.support, gate.warnf = plugincompat.Resolve(currentAdvertisement()), t.Logf
+		gate.prepare = func(plan []operations.PlannedPlugin, have map[string]string) *operations.Preparation {
+			return operations.BeginPreparation(ctx, f.DB, host, "link", plan, have)
+		}
+		if err := reconcileSystemPlugins(ctx, sess, host.AgentID, nil, "linux", "amd64", os.DirFS(root), gate); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range sess.calls {
+			if c.op == "install" {
+				installs = append(installs, strings.TrimPrefix(c.pluginID, "com.platypus."))
+			}
+		}
+		round, err := f.DB.HostPreparations().Latest(ctx, host.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return installs, round
+	}
+
+	got, round := reconcile(&fakeSession{closesAfter: 2}) // the list, and one install
+	if !slices.Equal(got, []string{"sys-process"}) || round.EndedAt != 0 || round.Total != 3 {
+		t.Fatalf("cut off: %v, %+v", got, round)
+	}
+	got, round = reconcile(&fakeSession{
+		installedVersions: map[string]string{"com.platypus.sys-process": "1.0.0"},
+		installScript:     map[string]v2pb.PluginInstallProgress_Phase{"com.platypus.sys-files-read": v2pb.PluginInstallProgress_PHASE_FAILED},
+	})
+	if !slices.Equal(got, []string{"sys-files-read", "sys-info", "sys-files-read"}) {
+		t.Errorf("installs %v", got)
+	}
+	if round.EndedAt == 0 || round.Total != 3 || round.Done != 2 || round.Failed != 1 || round.Plugins[0].Bytes == 0 {
+		t.Errorf("round %+v", round)
+	}
+	if kept, _ := f.DB.HostPreparations().List(ctx, host.ID); len(kept) != 1 {
+		t.Errorf("%d rounds, want the one that went on", len(kept))
 	}
 }
 

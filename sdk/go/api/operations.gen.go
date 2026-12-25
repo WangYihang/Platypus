@@ -1732,6 +1732,21 @@ func (c *Client) HostMetrics(ctx context.Context, pid string, hid string, q *Hos
 	return call[HostMetrics](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/metrics", query: query(q)})
 }
 
+// HostPreparationQuery is what HostPreparation can be asked for.
+type HostPreparationQuery struct {
+	// Only plugins that changed after this next
+	After int64 `url:"after"`
+}
+
+// HostPreparation: How far the plugins of a host are
+// The newest round in which the server installed plugins on the host: on a new
+// host all of them, after an upgrade of the server those that changed. With
+// plugins:read also the current step, what failed, and the plugins of the last
+// 5 rounds that changed after the number in after; pass next for the rest.
+func (c *Client) HostPreparation(ctx context.Context, pid string, hid string, q *HostPreparationQuery) (*HostPreparationView, error) {
+	return call[HostPreparationView](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/preparation", query: query(q)})
+}
+
 // HostSysinfo: Read system information of a host
 // What the agent reports now: hardware, system, load and addresses. For a
 // host that is offline, get the host: it has the last known values. Needs
@@ -3005,6 +3020,18 @@ func (c *Client) ListPlugins(ctx context.Context, pid string, agentID string) (*
 	return call[ListPluginsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins"})
 }
 
+// ListPreparationsQuery is what ListPreparations can be asked for.
+type ListPreparationsQuery struct {
+	// Most hosts (default 50, max 200)
+	Limit int64 `url:"limit"`
+}
+
+// ListPreparations: Hosts whose plugins the server installed
+// The newest round of each host that has one, the last written first.
+func (c *Client) ListPreparations(ctx context.Context, pid string, q *ListPreparationsQuery) (*PreparedHosts, error) {
+	return call[PreparedHosts](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/preparations", query: query(q)})
+}
+
 // ListProblemsQuery is what ListProblems can be asked for.
 type ListProblemsQuery struct {
 	// Only those of this host
@@ -3957,6 +3984,14 @@ func (c *Client) RestoreHost(ctx context.Context, pid string, hid string, body *
 // within seconds, with all its attempts.
 func (c *Client) RetryAlertDelivery(ctx context.Context, pid string, id string) (*RetriedAlertDelivery, error) {
 	return call[RetriedAlertDelivery](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_deliveries/" + url.PathEscape(id) + "/retry"})
+}
+
+// RetryPreparation: Install the missing plugins of a host again
+// Installs the plugins of the server that the host lacks or has in another
+// version, and does not wait for it: GET preparation tells how far it is. Does
+// nothing while they are being installed already. Needs plugins:manage.
+func (c *Client) RetryPreparation(ctx context.Context, pid string, hid string) error {
+	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/preparation/retry"})
 }
 
 // RevokeEnrollmentTokenQuery is what RevokeEnrollmentToken can be asked for.
