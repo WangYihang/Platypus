@@ -83,7 +83,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of
   each link kept a processor busy for nothing; the server went on collecting from its hosts and telling them of relays; and
   each link closed its own session. Now a server that stops leaves this work to the next one, and closes all
-  sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
+  sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. While
+  many hosts were being prepared, the activity log fell behind by hundreds of rows, which a stop then had no time for; rows
+  that wait are written together now, as are the plugins of a host, which held up all other writes to PostgreSQL. A host that
+  connects during the stop is sent away at once. See
   [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
 - (hosts) The timeline of a host says in words what was done with Platypus, such as *Open terminal* or *Approve host* instead of
   `shell.open` and `host.approve`, and *system* for what the server did itself. The names of the actions are in the details.

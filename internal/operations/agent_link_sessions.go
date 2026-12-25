@@ -77,7 +77,7 @@ func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer)
 	defer cancel()
 	host, err := l.s.db.Hosts().GetByAgentID(ctx, l.agent.AgentID)
 	if err != nil {
-		if !errors.Is(err, storage.ErrNotFound) {
+		if !errors.Is(err, storage.ErrNotFound) && parent.Err() == nil {
 			log.Warn("agent link: lookup host for session insert (agent=%s): %v", l.agent.AgentID, err)
 		}
 		return ""
@@ -86,11 +86,16 @@ func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer)
 		ID: uuid.NewString(), ProjectID: l.agent.ProjectID, IngressAddr: peer.IngressAddr,
 		HostID: host.ID, RemoteAddr: peer.RemoteAddr, Version: "v2", ConnectedAt: time.Now().UTC(),
 	}
+	l.s.sessions.begin(sess.ID)
 	if err := l.s.db.Sessions().Insert(ctx, sess); err != nil {
+		// The database may have the row even so: the end of the drain closes it.
+		l.s.sessions.end(sess.ID, time.Now().UTC())
+		if parent.Err() != nil {
+			return "" // the link ended, or the server stops
+		}
 		log.Warn("agent link: insert session (agent=%s host=%s): %v", l.agent.AgentID, host.ID, err)
 		return ""
 	}
-	l.s.sessions.begin(sess.ID)
 	if egress := stripRemotePort(peer.RemoteAddr); egress != "" {
 		if err := l.s.db.Hosts().SetEgressIP(ctx, host.ID, egress); err != nil && !errors.Is(err, storage.ErrNotFound) {
 			log.Debug("agent link: set egress ip (host=%s): %v", host.ID, err)

@@ -107,6 +107,11 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 		log.L.Info("link.unregistered", "agent_id", agentID, "project_id", projectID,
 			"link_session_id", linkSessionID, "elapsed_ms", time.Since(peer.Start).Milliseconds())
 	}()
+	// The handshake began before the drain, and the hand-over may have made its
+	// list already: nobody would end this link.
+	if drain.FromContext(ctx).Draining() {
+		return
+	}
 	log.L.Info("link.connected", "agent_id", agentID, "project_id", projectID, "link_session_id", linkSessionID,
 		"remote_addr", peer.RemoteAddr, "client_ip", peer.ClientIP)
 
@@ -177,7 +182,7 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	}()
 	// Keep hosts.last_seen_at and the latency fresh for the whole of a
 	// quiet link.
-	sessionID := l.startLiveSession(ctx, peer)
+	sessionID := l.startLiveSession(workCtx, peer) // none after the drain has closed all
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)

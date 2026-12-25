@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"fmt"
 	"sort"
@@ -114,16 +115,17 @@ func coalesceKey(e *Activity) string {
 // less than window ago, else inserts one. Both in one transaction that takes
 // the write lock at its start, so that two calls at once do not make two rows
 // or lose a count.
-func (r *ActivityRepo) recordCoalesced(ctx context.Context, e *Activity, window time.Duration) (bool, error) {
+func (r *ActivityRepo) recordCoalesced(ctx context.Context, e *Activity, window time.Duration) (coalesced bool, err error) {
+	err = inTx(ctx, r.db, func(tx *sql.Tx) error {
+		coalesced, err = coalesce(ctx, tx, e, window)
+		return err
+	})
+	return coalesced && err == nil, err
+}
+
+func coalesce(ctx context.Context, tx *sql.Tx, e *Activity, window time.Duration) (bool, error) {
 	key := coalesceKey(e)
 	at := e.At.UTC()
-
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	res, err := tx.ExecContext(ctx, `
 		UPDATE activities
 		   SET count = count + 1,
@@ -144,14 +146,8 @@ func (r *ActivityRepo) recordCoalesced(ctx context.Context, e *Activity, window 
 	if err != nil {
 		return false, err
 	}
-	coalesced := n > 0
-	if !coalesced {
-		if err := insertActivity(ctx, tx, e, key); err != nil {
-			return false, err
-		}
+	if n > 0 {
+		return true, nil
 	}
-	if err := tx.Commit(); err != nil {
-		return false, err
-	}
-	return coalesced, nil
+	return false, insertActivity(ctx, tx, e, key)
 }
