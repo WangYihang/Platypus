@@ -210,21 +210,26 @@ func (s *agentServer) everyCall(t *testing.T, a *arrivals, token string) map[str
 	out := map[string]result{}
 	tools := s.tools(t)
 	for _, name := range slices.Sorted(maps.Keys(tools)) {
-		out[name] = result{answer: s.callTool(t, tools[name], s.here.id, s.here.host.ID, s.here.objects, token), arrived: a.take()}
+		answer := patiently(func() string {
+			return s.callTool(t, tools[name], s.here.id, s.here.host.ID, s.here.objects, token)
+		})
+		out[name] = result{answer: answer, arrived: a.take()}
 	}
 	docs, rules := documentedRoutes(t), parseRules(t, routeRules)
 	for _, name := range routeOrder(rules) {
 		if skipped(name, rules[name]) {
 			continue
 		}
-		var r result
-		if strings.HasSuffix(name, "/ws") {
-			r.answer = s.dialRoute(t, name, token)
-		} else if op, ok := docs[name]; ok && !op.WebUI {
-			r.answer = s.exampleAs(t, name, op, token).Body.String()
-		} else {
-			_, r.answer = s.call(t, name, s.here.id, s.here.objects, token)
-		}
+		r := result{answer: patiently(func() string {
+			if strings.HasSuffix(name, "/ws") {
+				return s.dialRoute(t, name, token)
+			}
+			if op, ok := docs[name]; ok && !op.WebUI {
+				return s.exampleAs(t, name, op, token).Body.String()
+			}
+			_, answer := s.call(t, name, s.here.id, s.here.objects, token)
+			return answer
+		})}
 		if !strings.HasPrefix(name, "GET ") {
 			time.Sleep(20 * time.Millisecond) // what it starts, such as a bulk task, goes on after the answer
 		}
@@ -232,6 +237,20 @@ func (s *agentServer) everyCall(t *testing.T, a *arrivals, token string) map[str
 		out[name] = r
 	}
 	return out
+}
+
+// patiently calls again while the server says that there were too many calls:
+// such an answer would hide what the call does.
+func patiently(call func() string) string {
+	answer := call()
+	for range 100 {
+		if !strings.Contains(answer, "rate limit exceeded") {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+		answer = call()
+	}
+	return answer
 }
 
 // skipped are routes that would end the test: signing out, and what takes the
