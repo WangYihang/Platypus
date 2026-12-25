@@ -83,7 +83,7 @@ describe("<AdminUsers>", () => {
     it("creates a user with a role in a project", async () => {
         const user = open();
         await user.click(await screen.findByRole("button", { name: "New user" }));
-        expect(screen.getByText("This user will see no project until you add one.")).toBeInTheDocument();
+        expect(await screen.findByText("This user will see no project until you add one.")).toBeInTheDocument();
         expect(screen.getByText(/^Sees only the projects added below/)).toBeInTheDocument();
         await user.click(screen.getByRole("radio", { name: "Set a password myself" }));
         await user.type(screen.getByLabelText("Username"), "eve");
@@ -110,7 +110,7 @@ describe("<AdminUsers>", () => {
     it("asks for no projects for a global admin", async () => {
         const user = open();
         await user.click(await screen.findByRole("button", { name: "New user" }));
-        await user.click(screen.getByRole("radio", { name: "Set a password myself" }));
+        await user.click(await screen.findByRole("radio", { name: "Set a password myself" }));
         await choose(user, "Global role", "Admin");
         expect(screen.getByText("Sees and controls every project and the server.")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Add project" })).toBeNull();
@@ -121,7 +121,7 @@ describe("<AdminUsers>", () => {
         expect(await screen.findByRole("button", { name: "Projects of root: All" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Projects of bob: None" })).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Projects of ada: Web, 1 you cannot see" }));
-        const dialog = screen.getByRole("dialog", { name: "Projects of ada" });
+        const dialog = await screen.findByRole("dialog", { name: "Projects of ada" });
         await choose(user, "Role in Web", "Viewer");
         await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "ada" }, "viewer", undefined));
         await choose(user, "Project", "Database");
@@ -153,7 +153,7 @@ describe("<AdminUsers>", () => {
         api.inviteUser.mockResolvedValue({ id: "l", secret: "pli_a.b", expires_at: "2030-01-02T03:04:00Z" });
         const user = open();
         await user.click(await screen.findByRole("button", { name: "New user" }));
-        await user.click(screen.getByRole("combobox", { name: "Global role" }));
+        await user.click(await screen.findByRole("combobox", { name: "Global role" }));
         expect(screen.queryByRole("option", { name: "Admin" })).toBeNull();
         await user.click(screen.getByRole("option", { name: "Operator" }));
         await user.click(screen.getByRole("button", { name: "Create link" }));
@@ -172,7 +172,7 @@ describe("<AdminUsers>", () => {
         const user = open();
         const bob = await screen.findByRole("row", { name: /bob/ });
         await user.click(within(bob).getByRole("button", { name: "Reset password" }));
-        await user.click(screen.getByRole("button", { name: "Create link" }));
+        await user.click(await screen.findByRole("button", { name: "Create link" }));
         expect(await screen.findByText(/\/link#pli_c\.d$/)).toBeInTheDocument();
         expect(api.newPasswordLink).toHaveBeenCalledWith("bob");
         expect(api.updateUser).not.toHaveBeenCalled();

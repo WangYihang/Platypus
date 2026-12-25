@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
+import { lazyDialog } from "@/components/lazyPart";
 import { field } from "@/components/tableField";
 import PageShell from "@/components/PageShell";
 import RoleHelpIcon from "@/components/RoleHelpIcon";
@@ -26,12 +27,13 @@ import { useGlobalRoles } from "@/lib/useRoles";
 import { useTableState } from "@/lib/useTableState";
 
 import LinkDialog, { type MadeLink } from "./users/LinkDialog";
-import NewUserDialog from "./users/NewUserDialog";
 import OpenLinks from "./users/OpenLinks";
 import RemoveFactorDialog from "./users/RemoveFactorDialog";
-import ResetPasswordDialog from "./users/ResetPasswordDialog";
-import UserProjectsDialog from "./users/UserProjectsDialog";
-import { type T, t, translated, useT } from "@/i18n";
+import { type T, t, translated, useT, withTexts } from "@/i18n";
+
+const NewUserDialog = lazyDialog(withTexts(() => import("./users/NewUserDialog"), "admin"));
+const ResetPasswordDialog = lazyDialog(withTexts(() => import("./users/ResetPasswordDialog"), "admin"));
+const UserProjectsDialog = lazyDialog(withTexts(() => import("./users/UserProjectsDialog"), "admin"));
 
 const FILTERS = ["role", "second_factor"] as const;
 const BY_NAME = { id: "username", desc: false };
