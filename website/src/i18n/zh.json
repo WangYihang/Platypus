@@ -136,7 +136,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "1618b92f340e7daf",
+    "hash": "886ef999d2b297cb",
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
@@ -152,7 +152,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
-    "hash": "f56ed71bb3b74ed3",
+    "hash": "851c7de4f2881ee4",
     "date": "2026-12-25"
   },
   "docs/zh/big-screen.md": {
@@ -172,11 +172,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "384e5c55e4fa69e4",
+    "hash": "929db0109582dca5",
     "date": "2026-12-25"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "990f029d82115552",
+    "hash": "c8621cd8c51c7e03",
     "date": "2026-12-25"
   },
   "docs/zh/hardening.md": {

@@ -12,6 +12,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.3.0)
 
+- (server) **The server can get a new address**, for example behind a tunnel whose name changes. The web UI, opened at an address the server does
+  not know, asks an administrator whether to use it from now on, and *Hosts* says when all hosts are offline because they know only the old one.
+  The install command, run on a host that has an agent of this server, gives it the new address; the host keeps its record and the token is not used.
+  The server tells its agents every address in the new setting `server.addresses`, and an agent that cannot reach one tries the next. A host that
+  connects through another learns the address from it. An install command for an unknown address adds it, with `admin:settings`. The agents
+  need v2.3.0 for this; an older one in the background is replaced by the install command. API: `last_address` of `hosts/filters`. See
+  [the guide](docs/agent-link.md#the-server-gets-a-new-address).
 - (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a
   new host, its page has a bar with the parts that are ready, the current step and the time
   left, the list of hosts says *Preparing*, and the add-host dialog stays open and goes on to
