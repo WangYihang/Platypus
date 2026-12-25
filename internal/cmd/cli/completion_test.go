@@ -26,7 +26,7 @@ func TestCompletion(t *testing.T) {
 	}
 	for name, c := range map[string]struct{ words, want []string }{
 		"a command":      {[]string{"pro"}, []string{"profile", "project", "problem"}},
-		"in a group":     {[]string{"alert", ""}, []string{"list", "show", "ack"}},
+		"in a group":     {[]string{"alert", ""}, []string{"list", "show", "ack", "take"}},
 		"a flag":         {[]string{"alert", "list", "--sev"}, []string{"--severity"}},
 		"its value":      {[]string{"alert", "list", "--severity", "h"}, []string{"high"}},
 		"an argument":    {[]string{"completion", "z"}, []string{"zsh"}},
