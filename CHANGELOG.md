@@ -104,8 +104,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   commands are in one project: 0.4 to 1 s with 1 million commands instead of 1.5 to 2.6 s.
   See [performance](docs/performance.md#known-limits) (#665).
 - (web) Less code before the first page: 261 kB instead of 279 kB. A page of a host needs
-  about 60 kB less on top of that; the file browser, the plugins, the open terminal and the
-  list of transfers come when they are opened (#664).
+  about 60 kB less on top of that; the plugins and the list of transfers come when they are
+  opened, the file browser and the terminal once the page of a host is there (#664).
+
+### Fixed (v2.2.0)
+
+- (files) An upload of several parts could fail when the agent confirmed a part very early.
+  The old file stayed as it was.
 
 ### Removed (v2.2.0)
 
