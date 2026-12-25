@@ -40,7 +40,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   only requests, commands and transfers use the time. The tab of the terminal **stays and says why it ended**, and opens a new one once
   the server and the host are back. It closed without a word before.
 - (files) **A download in the browser goes on after a restart of the server** or a broken connection, from the byte it had, and an archive of
-  a folder starts again. A direct copy of `platypus-cli` goes on as well. It failed before, with an English message about an "agent link", also in Chinese pages.
+  a folder starts again, as does a file that changed meanwhile. A direct copy of `platypus-cli` goes on as well. It failed before, with an English message about an "agent link", also in Chinese pages.
 - (files) On a host with drives, *Files* returns to the folder that was open in this tab of the browser, also after the page was
   loaded again. It went back to the list of drives.
 

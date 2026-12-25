@@ -24,6 +24,8 @@ settings, is in the [changelog](../CHANGELOG.md).
 ### What is different without your doing
 
 - **A preset or an install link cannot name a secret** in `plugin_specs`: the server refuses it. Until now the reference went to the agent as text and did nothing.
+- **A stop or restart of the server ends terminals at once**, and remote desktops, SSH connections and tunnels, also with a long
+  `PLATYPUS_SHUTDOWN_GRACE`. Only requests, commands and transfers [use that time](upgrading.md#what-the-server-does-on-sigterm).
 
 Direct copies are off, and tabs appear only once you open a host in one.
 

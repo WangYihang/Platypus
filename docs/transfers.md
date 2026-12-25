@@ -101,7 +101,8 @@ file and sends it from the beginning, to the same path.
 
 A download with the [Go client](https://github.com/WangYihang/Platypus/blob/main/sdk/go/README.md)
 or of a file in the browser goes on after a broken connection or a restart of the
-server, and stays one entry in the list. The page says so while it waits. An archive
+server, and stays one entry in the list. If the file changed meanwhile, the browser
+starts again. The page says so while it waits. An archive
 of a folder starts again from the beginning. A program of your own does it like this:
 
 1. Keep the header `X-Transfer-Id` of the first answer.
@@ -109,7 +110,7 @@ of a folder starts again from the beginning. A program of your own does it like 
    `Range: bytes=N-`, where `N` is the number of bytes you have. The answer is
    206 and has the rest.
 
-The server compares size and date of the file. If it changed, the answer is 409:
+The server compares size and date of the file. If it changed, the answer is 409 `changed_meanwhile`:
 start again. It is also a 409 if somebody pressed **Cancel** while it ran. The date
 of most hosts is exact to a second: a change of equal size within the same second
 is not noticed. An archive of a folder cannot go on.

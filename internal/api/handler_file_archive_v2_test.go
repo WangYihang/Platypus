@@ -525,7 +525,7 @@ func TestFileV2_ArchiveCancel(t *testing.T) {
 	a.recorder.mu.Lock()
 	finals := append([]TransferFinalUpdate(nil), a.recorder.finals...)
 	a.recorder.mu.Unlock()
-	if len(finals) != 1 || finals[0].Status != storage.TransferStatusCanceled {
+	if len(finals) != 1 || finals[0].Status != storage.TransferStatusCanceled || finals[0].Error != "canceled" {
 		t.Fatalf("finals = %+v; want one canceled entry", finals)
 	}
 }

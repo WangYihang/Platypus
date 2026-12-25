@@ -231,6 +231,18 @@ describe("<TerminalDock>", () => {
         expect(useTerminals.getState().shells).toHaveLength(0);
     });
 
+    it("offers no new terminal to somebody whose right was taken away meanwhile", async () => {
+        renderDock();
+        open();
+        await started("t1", "/bin/bash");
+        state.role = "viewer";
+        act(() => events.get("terminal:closed:t1")?.("connection_moved"));
+        const strip = screen.getByRole("status");
+        expect(strip).toHaveTextContent(/ended this terminal\. You cannot open a new one\. You need .*permission/);
+        expect(within(strip).queryByRole("button")).toBeNull();
+        expect(OpenTerminal).toHaveBeenCalledOnce();
+    });
+
     it("offers another try when a terminal did not open, and closes the tab of one that ended by itself", async () => {
         OpenTerminal.mockRejectedValueOnce(new Error("no server"));
         renderDock();

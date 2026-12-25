@@ -84,7 +84,7 @@ func (d *fileDownload) reopen(ctx context.Context, id string, offset int64) (*fi
 }
 
 func errFileChanged() error {
-	return operations.Errorf(apierror.CodeConflict, "the file changed since the download began; start again")
+	return operations.Errorf(apierror.CodeChangedMeanwhile, "the file changed since the download began; start again")
 }
 
 // find sets d.ft to the caller's download id, if it can go on at all.

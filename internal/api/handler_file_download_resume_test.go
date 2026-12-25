@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -133,10 +134,11 @@ func TestDownloadDoesNotGoOn(t *testing.T) {
 		change    func(*resumeEnv, string)
 		path, rng string
 		want      int
+		code      string // where the web UI acts on it
 	}{
-		"another date":    {change: func(e *resumeEnv, _ string) { e.mtime.Add(1e9) }, want: 409},
-		"another size":    {change: func(e *resumeEnv, _ string) { e.content = e.content[1:] }, want: 409},
-		"canceled":        {change: func(e *resumeEnv, id string) { e.cancel(id) }, want: 409},
+		"another date":    {change: func(e *resumeEnv, _ string) { e.mtime.Add(1e9) }, want: 409, code: "changed_meanwhile"},
+		"another size":    {change: func(e *resumeEnv, _ string) { e.content = e.content[1:] }, want: 409, code: "changed_meanwhile"},
+		"canceled":        {change: func(e *resumeEnv, id string) { e.cancel(id) }, want: 409, code: "conflict"},
 		"another file":    {path: "/g", want: 404},
 		"of another user": {change: (*resumeEnv).giveAway, want: 404},
 		"an upload": {change: func(e *resumeEnv, id string) {
@@ -159,8 +161,10 @@ func TestDownloadDoesNotGoOn(t *testing.T) {
 			if c.rng != "" {
 				rng = c.rng
 			}
-			if resp := e.ask(t.Context(), path, id, rng); resp.StatusCode != c.want {
-				t.Errorf("%s, want %d", resp.Status, c.want)
+			resp := e.ask(t.Context(), path, id, rng)
+			body, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode != c.want || !strings.Contains(string(body), c.code) {
+				t.Errorf("%s %s, want %d %s", resp.Status, body, c.want, c.code)
 			}
 		})
 	}

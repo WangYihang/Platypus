@@ -212,7 +212,9 @@ async function untilStarted(opts: DownloadArchiveOptions): Promise<Response> {
 /** A download that somebody canceled breaks in the same way. */
 async function notCanceled(opts: DownloadArchiveOptions, transferId: string): Promise<void> {
     const { items } = await untilAnswered(() => listTransfers(opts.projectId, { direction: "download" }), opts.signal);
-    if (items.find((it) => it.id === transferId)?.status === "canceled") throw new Error(t("common:download.canceled"));
+    // One whose connection broke has another message.
+    const it = items.find(({ id }) => id === transferId);
+    if (it?.status === "canceled" && it.error_message === "canceled") throw new Error(t("common:download.canceled"));
 }
 
 /** Where the archive goes: to disk, or into memory and then to disk. */
@@ -243,54 +245,40 @@ class Sink {
 
 async function receive(opts: DownloadArchiveOptions, resp: Response, openSink: () => Promise<Sink>): Promise<DownloadArchiveResult> {
     const transferId = resp.headers.get("X-Transfer-Id") || "";
-    const totalHeader = resp.headers.get("X-Total-Bytes");
-    const contentLength = resp.headers.get("Content-Length");
-    const total = Number(totalHeader || contentLength || 0) || 0;
-
-    if (!resp.body) {
-        // Some test runners return a Response without a stream body;
-        // bail out cleanly so we don't deadlock.
-        return { transferId, bytesWritten: 0 };
-    }
+    const total = Number(resp.headers.get("X-Total-Bytes") || resp.headers.get("Content-Length")) || 0;
+    // Some test runners return a Response without a stream body.
+    if (!resp.body) return { transferId, bytesWritten: 0 };
 
     const sink = await openSink();
-    const reader = resp.body.getReader();
-    const abort = cancelWith(reader, opts.signal);
     let received = 0;
     const tell = () => opts.onProgress?.(received, Math.max(total, received));
-    try {
-        while (true) {
-            abort.check();
-            const { done, value } = await reader.read().catch((e: unknown) => {
-                throw new Broken(e, transferId);
-            });
-            if (done) break;
-            if (!value?.byteLength) continue;
-            received += value.byteLength;
-            await sink.write(value);
-            tell();
-        }
-        // So that the UI sees 100 % of an empty archive, too.
+    for await (const chunk of untilAborted(resp.body.getReader(), transferId, opts.signal)) {
+        received += chunk.byteLength;
+        await sink.write(chunk);
         tell();
-    } finally {
-        abort.release();
     }
+    // So that the page sees 100 % even when nothing came.
+    tell();
     return { transferId, bytesWritten: received };
 }
 
-/**
- * Cancels reader when signal aborts, as not every body does that by itself: a
- * read that waits then ends. check throws once it is aborted.
- */
-function cancelWith(reader: ReadableStreamDefaultReader<Uint8Array>, signal?: AbortSignal) {
-    const reason = () => signal?.reason ?? new DOMException("aborted", "AbortError");
-    const cancel = () => void reader.cancel(reason()).catch(() => {});
-    if (signal?.aborted) cancel();
-    else signal?.addEventListener("abort", cancel, { once: true });
-    return {
-        check: () => {
-            if (signal?.aborted) throw reason();
-        },
-        release: () => signal?.removeEventListener("abort", cancel),
-    };
+/** The chunks of reader. The signal is watched here too, as not every body forwards it. */
+async function* untilAborted(reader: ReadableStreamDefaultReader<Uint8Array>, transferId: string, signal?: AbortSignal) {
+    const onAbort = () => void reader.cancel(signal?.reason).catch(() => {});
+    if (signal?.aborted) onAbort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+        for (;;) {
+            signal?.throwIfAborted();
+            const { done, value } = await reader.read().catch((e: unknown) => {
+                throw new Broken(e, transferId);
+            });
+            // A canceled reader says that it is done.
+            signal?.throwIfAborted();
+            if (done) return;
+            if (value.byteLength > 0) yield value;
+        }
+    } finally {
+        signal?.removeEventListener("abort", onAbort);
+    }
 }

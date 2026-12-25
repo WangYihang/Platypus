@@ -1,5 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { Page } from "@playwright/test";
@@ -23,7 +24,7 @@ test("two terminals do not hold the stop, and the tab of each leads to a new one
     await openBaselineHost(page);
     await page.getByTestId("host-header").getByRole("button", { name: "Open terminal", exact: true }).click();
     await expect(rows(page)).toContainText(/[$#]/);
-    await page.keyboard.type("echo be$((1))fore\n");
+    await page.keyboard.type("seq 1 5000; echo be$((1))fore\n");
     await expect(rows(page)).toContainText("be1fore");
     await page.getByRole("button", { name: "New terminal", exact: true }).click();
     const tabs = dock(page).getByRole("tablist", { name: "Terminals" }).getByRole("tab");
@@ -57,42 +58,63 @@ test("two terminals do not hold the stop, and the tab of each leads to a new one
     const r = await fetch(`${backendURL}/api/v1/projects/default/recordings?limit=4`, {
         headers: { Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
     });
-    const { items } = (await r.json()) as { items: { status: string }[] };
+    const { items } = (await r.json()) as { items: { id: string; status: string }[] };
     expect(items.map((it) => it.status)).toEqual(["recording", "recording", "completed", "completed"]);
+    const cast = await fetch(`${backendURL}/api/v1/projects/default/recordings/${items[3].id}/cast`, {
+        headers: { Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
+    });
+    expect(await cast.text()).toMatch(/5000[^]*be1fore/);
 });
 
-test("a download goes on after the server was stopped and started", async ({ page }) => {
-    test.setTimeout(120_000);
-    // This download would outlast any grace; the test need not.
+/** Downloads name of a folder with one file of 48 MiB, with a stop in the middle, over a line of 8 MiB/s. */
+async function downloadOverStop(page: Page, name: string, says: string) {
+    // It would outlast any grace; the test need not.
     await stopBackend();
     await restartBackend({ PLATYPUS_SHUTDOWN_GRACE: "1s" });
     const dir = mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-stop-"));
-    const src = path.join(dir, "big.bin");
+    const src = path.join(dir, "folder", "big.bin");
+    mkdirSync(path.dirname(src));
     writeFileSync(src, randomBytes(48 * MiB));
     const line = await openLine();
     try {
         await loginWithForm(page, line.url);
         await openBaselineHost(page);
         await page.getByRole("button", { name: "Edit path" }).click();
-        await page.getByLabel("Go to path").fill(dir);
+        await page.getByLabel("Go to path").fill(name === "folder" ? dir : path.dirname(src));
         await page.getByLabel("Go to path").press("Enter");
-        await page.getByText("big.bin", { exact: true }).click({ button: "right" });
+        await page.getByText(name, { exact: true }).click({ button: "right" });
 
         line.down(8 * MiB);
         const before = line.received();
         const saved = page.waitForEvent("download", { timeout: 90_000 });
         await page.getByRole("menuitem", { name: "Download", exact: true }).click();
+        if (name === "folder") await page.getByRole("dialog").getByRole("button", { name: "Download" }).click();
         await expect.poll(() => line.received() - before, { intervals: [50] }).toBeGreaterThan(12 * MiB);
         await stopBackend();
-        await expect(page.getByText("The download of big.bin goes on when it is back.")).toBeVisible();
+        await expect(page.getByText(says)).toBeVisible();
         await restartBackend();
         const file = await (await saved).path();
-        expect(createHash("sha256").update(readFileSync(file)).digest("hex")).toBe(createHash("sha256").update(readFileSync(src)).digest("hex"));
-        // What had arrived was not sent again.
-        expect(line.received() - before).toBeLessThan(48 * MiB + 6 * MiB);
-        await expect(page.getByText("goes on when it is back")).toBeHidden();
+        await expect(page.getByText(says)).toBeHidden();
+        return { content: readFileSync(src), file, received: line.received() - before };
     } finally {
         line.close();
         rmSync(dir, { recursive: true, force: true });
     }
+}
+
+test("a download goes on after the server was stopped and started", async ({ page }) => {
+    test.setTimeout(120_000);
+    const { content, file, received } = await downloadOverStop(page, "big.bin", "The download of big.bin goes on when it is back.");
+    expect(content.equals(readFileSync(file))).toBe(true);
+    // What had arrived was not sent again.
+    expect(received).toBeLessThan(48 * MiB + 6 * MiB);
+});
+
+test("an archive starts again after the server was stopped and started", async ({ page }) => {
+    test.setTimeout(120_000);
+    // Without the dialog of the system, which no test can answer.
+    await page.addInitScript(() => delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker);
+    const { content, file } = await downloadOverStop(page, "folder", "The download of folder.tar.gz starts again when it is back.");
+    // Nothing of the first try is in it.
+    expect(content.equals(execFileSync("tar", ["-xzOf", file, "folder/big.bin"], { maxBuffer: 64 * MiB }))).toBe(true);
 });

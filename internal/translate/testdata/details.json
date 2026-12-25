@@ -163,6 +163,7 @@
     "the agent ended the stream early; the data is incomplete": "agent 提前结束了传输，数据不完整",
     "the agent is gone": "agent 的连接已断开",
     "direct connections are switched off for the server or the project": "服务端或项目已关闭直接连接",
+    "canceled": "已取消",
     "the server is restarting; try again in a moment": "服务端正在重启，请稍后重试",
     "this download cannot go on: it was canceled, or the date of the file was not known; start again": "这次下载无法继续：它已被取消，或者不知道文件的修改时间。请重新下载",
     "the file changed since the download began; start again": "下载期间文件有改动，请重新下载"

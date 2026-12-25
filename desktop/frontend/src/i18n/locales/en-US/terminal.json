@@ -82,6 +82,7 @@
         "lost": "The connection to the server broke, which ended this terminal.",
         "notOpened": "The terminal did not open.",
         "wait": "{{what}} You can open a new one once the server and the host are back.",
+        "refused": "{{what}} You cannot open a new one. {{why}}.",
         "serverAway": "The server is not connected",
         "again": "Open a new terminal"
     },

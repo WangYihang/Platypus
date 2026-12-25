@@ -1,6 +1,7 @@
 // Downloads a file into memory, over one connection after the other: a server that is
 // restarted, or a host that is away for a moment, does not end it.
 
+import { ApiError } from "./apiError";
 import { authFetchOn } from "./auth";
 import { mayPass } from "./mayPass";
 import { wait, waitFor } from "./retryWait";
@@ -39,12 +40,25 @@ class Pieces {
     }
 }
 
+// So often it begins anew because the file changed.
+const RESTARTS = 3;
+
 /**
  * The file that url reads whole. After a broken connection it goes on with the
- * byte it has not got; the server refuses that if the file has changed or the
- * download was canceled. onWait hears when it waits for that, and when it goes on.
+ * byte it has not got, or begins anew if the file has changed since; the server
+ * refuses both once the download was canceled. onWait hears when it waits for that, and when it goes on.
  */
 export async function fileBlob(serverId: string, url: string, onWait: (waits: boolean) => void): Promise<Blob> {
+    for (let restarts = 0; ; restarts++) {
+        try {
+            return await oneVersion(serverId, url, onWait);
+        } catch (e) {
+            if (restarts >= RESTARTS || !(e instanceof ApiError) || e.code !== "changed_meanwhile") throw e;
+        }
+    }
+}
+
+async function oneVersion(serverId: string, url: string, onWait: (waits: boolean) => void): Promise<Blob> {
     const got = new Pieces();
     let id = ""; // of the transfer
     let total = -1;
