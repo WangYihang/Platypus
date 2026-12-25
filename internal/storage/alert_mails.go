@@ -56,7 +56,8 @@ func (r *AlertsRepo) DueSince(ctx context.Context, deliveryID string) (time.Time
 	var ms sql.NullInt64
 	err := r.db.QueryRowContext(ctx, `SELECT MIN(due_at) FROM (SELECT due_at FROM alert_notices WHERE delivery_id = ?
 		UNION ALL SELECT due_at FROM host_notices WHERE delivery_id = ?
-		UNION ALL SELECT due_at FROM event_notices WHERE delivery_id = ?) n`, deliveryID, deliveryID, deliveryID).Scan(&ms)
+		UNION ALL SELECT due_at FROM event_notices WHERE delivery_id = ?
+		UNION ALL SELECT created_at FROM alert_deliveries WHERE id = ? AND summary <> '') n`, deliveryID, deliveryID, deliveryID, deliveryID).Scan(&ms)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("alert_deliveries: due since: %w", err)
 	}

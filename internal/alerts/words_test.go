@@ -184,6 +184,14 @@ func bothExamples(t *testing.T) []oneMessage {
 		}
 		add("event "+event, m)
 	}
+	add("weekly summary", message{summary: exampleSummary(now)})
+	quiet := storage.WeeklySummary{From: now.Add(-week), To: now, TimeZone: "Asia/Shanghai", Hosts: 18}
+	add("weekly summary, nothing to do", message{summary: &quiet})
+	over := quiet
+	over.Alerts = storage.WeekAlerts{Opened: 1, BySeverity: map[string]int{"high": 1}, MostFrequent: &storage.WeekRule{Name: "My rule", Kind: storage.AlertUsageHigh, Count: 1}}
+	add("weekly summary, all alerts over", message{summary: &over})
+	add("weekly summary, no hosts", message{summary: &storage.WeeklySummary{From: quiet.From, To: now, TimeZone: "UTC"}})
+	add("weekly summary, only its counts", message{summary: exampleSummary(now), brief: true})
 	add("test", message{test: true})
 	return out
 }
@@ -201,7 +209,7 @@ func TestWordsInBothLanguages(t *testing.T) {
 			text := m.text(5_000, plain)
 			fmt.Fprintf(&b, "\n%s\n%s\n(%s)\n", m.title(), text, label)
 			for _, line := range append(strings.Split(text, "\n"), m.title(), label) {
-				if line != "" && said[line] {
+				if line != "" && said[line] && !strings.HasPrefix(line, m.web) {
 					t.Errorf("%s: not translated: %s", e.name, line)
 				}
 			}

@@ -314,6 +314,13 @@ export interface AlertChannelCreateRequest {
      * change "" removes one, and those that are absent stay.
      */
     settings?: Record<string, string>;
+    /**
+     * WeeklySummary has the channel told once a week of disks that are
+     * nearly full, security updates, alerts and hosts that are gone; every is
+     * week, {} for never. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelDeliveriesPage {
@@ -341,6 +348,8 @@ export interface AlertChannelDelivery {
     resolved: number;
     state: "pending" | "sent" | "failed";
     taken: number;
+    /** WeeklySummary: it is the weekly summary, which counts none of these. */
+    weekly_summary: boolean;
 }
 
 export interface AlertChannelFields {
@@ -370,6 +379,13 @@ export interface AlertChannelFields {
      * change "" removes one, and those that are absent stay.
      */
     settings?: Record<string, string>;
+    /**
+     * WeeklySummary has the channel told once a week of disks that are
+     * nearly full, security updates, alerts and hosts that are gone; every is
+     * week, {} for never. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelTest {
@@ -411,6 +427,11 @@ export interface AlertChannelView {
     updated_at_ms: number;
     updated_by?: string;
     updated_by_name?: string;
+    /**
+     * WeeklySummary is when it is told what the project needs, absent for
+     * never.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelsPage {

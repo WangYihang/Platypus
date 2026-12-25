@@ -274,6 +274,11 @@ type AlertChannelCreateRequest struct {
 	// bark device_key, and email recipients, separated by commas. In a
 	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// WeeklySummary has the channel told once a week of disks that are
+	// nearly full, security updates, alerts and hosts that are gone; every is
+	// week, {} for never. To turn it on also needs hosts:read and
+	// inventory:read.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelDeliveriesPage struct {
@@ -302,6 +307,8 @@ type AlertChannelDelivery struct {
 	// One of: pending, sent, failed
 	State string `json:"state"`
 	Taken int64  `json:"taken"`
+	// WeeklySummary: it is the weekly summary, which counts none of these.
+	WeeklySummary bool `json:"weekly_summary"`
 }
 
 type AlertChannelFields struct {
@@ -326,6 +333,11 @@ type AlertChannelFields struct {
 	// bark device_key, and email recipients, separated by commas. In a
 	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// WeeklySummary has the channel told once a week of disks that are
+	// nearly full, security updates, alerts and hosts that are gone; every is
+	// week, {} for never. To turn it on also needs hosts:read and
+	// inventory:read.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelTest struct {
@@ -363,6 +375,9 @@ type AlertChannelView struct {
 	UpdatedAtMs   int64  `json:"updated_at_ms"`
 	UpdatedBy     string `json:"updated_by,omitzero"`
 	UpdatedByName string `json:"updated_by_name,omitzero"`
+	// WeeklySummary is when it is told what the project needs, absent for
+	// never.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelsPage struct {

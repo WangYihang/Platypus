@@ -2504,6 +2504,10 @@ definitions:
         type: string
       taken:
         type: integer
+      weekly_summary:
+        description: 'WeeklySummary: it is the weekly summary, which counts none of
+          these.'
+        type: boolean
     required:
     - attempts
     - created_at_ms
@@ -2516,6 +2520,7 @@ definitions:
     - resolved
     - state
     - taken
+    - weekly_summary
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelFields:
     properties:
@@ -2564,6 +2569,14 @@ definitions:
           bark device_key, and email recipients, separated by commas. In a
           change "" removes one, and those that are absent stay.
         type: object
+      weekly_summary:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: |-
+          WeeklySummary has the channel told once a week of disks that are
+          nearly full, security updates, alerts and hosts that are gone; every is
+          week, {} for never. To turn it on also needs hosts:read and
+          inventory:read.
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelTest:
     properties:
@@ -2652,6 +2665,12 @@ definitions:
         type: string
       updated_by_name:
         type: string
+      weekly_summary:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: |-
+          WeeklySummary is when it is told what the project needs, absent for
+          never.
     required:
     - created_at_ms
     - enabled
@@ -11690,6 +11709,14 @@ definitions:
           bark device_key, and email recipients, separated by commas. In a
           change "" removes one, and those that are absent stay.
         type: object
+      weekly_summary:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: |-
+          WeeklySummary has the channel told once a week of disks that are
+          nearly full, security updates, alerts and hosts that are gone; every is
+          week, {} for never. To turn it on also needs hosts:read and
+          inventory:read.
     required:
     - kind
     type: object

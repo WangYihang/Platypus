@@ -83,6 +83,7 @@ func checkNtfy(ctx context.Context, w *Channels, changed storage.ChannelSettings
 }
 
 func sendNtfy(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
+	m.brief = true
 	href, _ := m.link()
 	header := http.Header{}
 	if token := settings[settingToken]; token != "" {
@@ -95,6 +96,7 @@ func sendNtfy(ctx context.Context, w *Channels, settings storage.ChannelSettings
 }
 
 func sendGotify(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
+	m.brief = true
 	href, _ := m.link()
 	return w.push(ctx, ChannelGotify, settings[settingURL], "message", http.Header{"X-Gotify-Key": {settings[settingToken]}}, map[string]any{
 		"title": m.title(), "message": m.text(pushText, plain), "priority": gotifyPriority.of(m),
@@ -103,6 +105,7 @@ func sendGotify(ctx context.Context, w *Channels, settings storage.ChannelSettin
 }
 
 func sendBark(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
+	m.brief = true
 	href, _ := m.link()
 	return w.push(ctx, ChannelBark, settings[settingURL], "push", nil, map[string]any{
 		"device_key": settings[settingDeviceKey], "title": m.title(), "body": m.text(barkText, plain),
@@ -167,6 +170,10 @@ var (
 
 func (m message) discord() string {
 	href, _ := m.link()
+	if m.summary != nil { // a block of code would have no links
+		head, tail := "**"+discordTitle(m.title())+"**\n", "\n"+href
+		return head + m.text(discordChars-len(head)-len(tail), discordTitle) + tail
+	}
 	head, tail := "**"+discordTitle(m.title())+"**\n```\n", "\n```\n"+href
 	const more = 60 // for "and 1 more, 1 in all"
 	return head + m.text(discordChars-len(head)-len(tail)-more, discordCode) + tail

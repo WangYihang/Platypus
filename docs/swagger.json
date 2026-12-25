@@ -32461,7 +32461,8 @@
                 "released",
                 "resolved",
                 "state",
-                "taken"
+                "taken",
+                "weekly_summary"
             ],
             "properties": {
                 "attempts": {
@@ -32512,6 +32513,10 @@
                 },
                 "taken": {
                     "type": "integer"
+                },
+                "weekly_summary": {
+                    "description": "WeeklySummary: it is the weekly summary, which counts none of these.",
+                    "type": "boolean"
                 }
             }
         },
@@ -32559,6 +32564,14 @@
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "weekly_summary": {
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
                 }
             }
         },
@@ -32683,6 +32696,14 @@
                 },
                 "updated_by_name": {
                     "type": "string"
+                },
+                "weekly_summary": {
+                    "description": "WeeklySummary is when it is told what the project needs, absent for\nnever.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
                 }
             }
         },
@@ -44583,6 +44604,14 @@
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "weekly_summary": {
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
                 }
             }
         },
