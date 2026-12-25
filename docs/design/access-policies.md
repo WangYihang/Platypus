@@ -108,10 +108,11 @@ and the same SQL must work on PostgreSQL.
 - **`all_projects` is a column of its own.** If "no rows" meant "all", then
   deleting the last project of a token would open every other one.
 - **Existing roles** do not change at all.
-- **Existing tokens** get `all_projects = 1` and keep exactly their rights,
-  also the two old kinds: scopes that bind over MCP only, and no scopes
-  (`authz.ScopeMode`). The page says so for these. Their first edit makes the
-  scopes bind everywhere, and the page says that before saving.
+- **Existing tokens** get `all_projects = 1`. Up to v2.3.0 two old kinds kept wider
+  rights: scopes that counted over MCP only, and no scopes. Since v2.4.0 the
+  scopes of every token count everywhere, and one without scopes reads only what
+  every signed-in user may. `scopes_enforced` stays for a server of v2.3.0 on the
+  same database: a new secret and every edit set it.
 - **An older server must refuse a limited token, not ignore its limit.**
   Old and new replicas share the database during a rolling update, and an
   older server also starts on the new tables. So the stored hash of a limited

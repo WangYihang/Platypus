@@ -205,7 +205,7 @@ func TestRevocation_DropsWSTickets(t *testing.T) {
 	}
 	other := &Principal{TokenID: "other", UserID: "someone-else"}
 
-	byToken, byUser, kept := e.auth.IssueWSTicketFor(p), e.auth.IssueWSTicketFor(p), e.auth.IssueWSTicketFor(other)
+	byToken, byUser, kept := wsTicketFor(t, e.auth, p), wsTicketFor(t, e.auth, p), wsTicketFor(t, e.auth, other)
 
 	e.verifier.Invalidate(p.TokenID)
 	if _, ok := e.auth.ConsumeWSTicketPrincipal(byToken); ok {

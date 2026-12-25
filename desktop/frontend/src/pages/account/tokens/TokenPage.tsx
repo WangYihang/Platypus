@@ -122,7 +122,7 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
                         </Alert>
                     )
                 }
-                extra={() => <SecretCard id={id} old={value.old_secret} end={end} onIssued={renewed} />}
+                extra={() => <SecretCard id={id} old={value.old_secret} end={end} fixedEnd={!(value.document as unknown as AccessDocument).permissions?.length} onIssued={renewed} />}
                 before={(doc, change) =>
                     value.permission_use && (
                         <UseCard

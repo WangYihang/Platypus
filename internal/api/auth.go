@@ -31,7 +31,7 @@ func NewAuth() *Auth {
 // which stands for p. Browsers can't set Bearer headers on a WS upgrade, so
 // clients trade a Bearer token for a ticket and pass ?ticket=<value> on the
 // WS URL.
-func (a *Auth) IssueWSTicketFor(p *Principal) string {
+func (a *Auth) IssueWSTicketFor(p *Principal) (string, error) {
 	return a.wsTickets.IssueFor(p)
 }
 

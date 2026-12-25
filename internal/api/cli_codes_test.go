@@ -113,7 +113,7 @@ func TestCLICode_Refusals(t *testing.T) {
 	e.expect(t, http.StatusForbidden, "POST", cliCodePath, session, map[string]any{"name": "x", "scopes": []string{"admin:users"}})
 	e.expect(t, http.StatusBadRequest, "POST", cliExchangePath, "", map[string]any{})
 	// A ticket for a WebSocket is no code.
-	e.expect(t, http.StatusUnauthorized, "POST", cliExchangePath, "", map[string]any{"code": e.auth.IssueWSTicketFor(&Principal{UserID: "u"})})
+	e.expect(t, http.StatusUnauthorized, "POST", cliExchangePath, "", map[string]any{"code": wsTicketFor(t, e.auth, &Principal{UserID: "u"})})
 	for range loginRateMaxFailures - 1 {
 		e.expect(t, http.StatusUnauthorized, "POST", cliExchangePath, "", map[string]any{"code": "wrong"})
 	}

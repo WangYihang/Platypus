@@ -81,7 +81,7 @@ func TestWebSocketAuth_AcceptsValidTicketOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tk := auth.IssueWSTicketFor(p)
+	tk := wsTicketFor(t, auth, p)
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/notify?ticket="+tk, nil)
@@ -107,4 +107,13 @@ func TestWebSocketAuth_RejectsBogusTicket(t *testing.T) {
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("bogus ticket → %d; want 401", w.Code)
 	}
+}
+
+func wsTicketFor(t *testing.T, auth *Auth, p *Principal) string {
+	t.Helper()
+	ticket, err := auth.IssueWSTicketFor(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ticket
 }

@@ -16,8 +16,9 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   the server names when it starts. A program signs in with an [access token](docs/api.md). Whoever calls the API is now always a user.
 - (tokens) **Tokens that can do more than they say.** The permissions of a few tokens made before v2.0.0 counted only over MCP: in the REST API they
   could do all that their owner can, and one without permissions could do so everywhere. Now a token can do what it says, on every
-  surface, and one without permissions can do nothing. **If you still use such a token, add the permissions it needs under *Account → Tokens*.** Up to v2.3.0
-  that page calls it an older token. In the API the field `scopes_enforced` of a token and the warning `scopes_bind` are gone.
+  surface; one without permissions reads only what every signed-in user may, and gets no new end. **If you still use such a token, add the
+  permissions it needs under *Account → Tokens*; if not, revoke it.** Up to v2.3.0 that page calls it an older token. With several replicas,
+  such tokens keep their old rights until the last replica of v2.3.0 has stopped. In the API the field `scopes_enforced` of a token and the warning `scopes_bind` are gone.
 - (plugins) **Plugins whose signature does not cover `plugin.yaml`** do not run any more on an agent of v2.4.0. They could not be installed since
   v2.0.0; only what an agent of v2.0.0-rc.1 had installed went on running. The server sends the plugins that belong to it again by itself, within the
   first minutes after the upgrade of the agent. A plugin of somebody else has to be signed again by its author, and installed again;

@@ -63,7 +63,7 @@
         "projects": "项目",
         "everyProject": "全部",
         "noProject": "无",
-        "noScopes": "无，不能进行任何操作",
+        "noScopes": "无：只能读取所有已登录用户都能查看的内容。可以添加权限，或者吊销令牌。",
         "template": {
             "title": "从模板开始",
             "note": "选了以后还可以改",

@@ -26,11 +26,13 @@ interface Props {
     old: AccountPAT["old_secret"];
     /** The end of the token. */
     end: string;
+    /** A token without permissions keeps its end. */
+    fixedEnd: boolean;
     onIssued: (issued: IssueAccountPATResponse) => void;
 }
 
 // SecretCard gives a token a new secret, and ends the old one.
-export default function SecretCard({ id, old: first, end, onIssued }: Props) {
+export default function SecretCard({ id, old: first, end, fixedEnd, onIssued }: Props) {
     const t = useT();
     const queryClient = useQueryClient();
     const [old, setOld] = useState(first);
@@ -43,7 +45,7 @@ export default function SecretCard({ id, old: first, end, onIssued }: Props) {
         void queryClient.invalidateQueries({ queryKey: ["accountPATs"] });
     };
     const askNew = () => {
-        setDays(endsSoon(end) ? USUAL_DAYS : null);
+        setDays(!fixedEnd && endsSoon(end) ? USUAL_DAYS : null);
         setAsking("new");
     };
     return (
@@ -98,7 +100,7 @@ export default function SecretCard({ id, old: first, end, onIssued }: Props) {
                         </RadioLine>
                     ))}
                 </RadioGroup.Root>
-                <EndChoice end={end} days={days} onChange={setDays} />
+                {!fixedEnd && <EndChoice end={end} days={days} onChange={setDays} />}
             </ConfirmDialog>
             <ConfirmDialog
                 open={asking === "end"}

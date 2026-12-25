@@ -124,7 +124,7 @@ describe("<Account>", () => {
         expect((await row("deploy")).getByRole("link", { name: "Edit deploy" })).toHaveAttribute("href", "/account/tokens/pat_a");
         expect((await row("lost")).getByText("None")).toBeInTheDocument();
         expect((await row("old")).getByText("All")).toBeInTheDocument();
-        expect((await row("old")).getByText(/can do nothing/)).toBeInTheDocument();
+        expect((await row("old")).getByText(/only what every signed-in user may/)).toBeInTheDocument();
         expect((await row("old")).queryByRole("link")).toBeNull();
         expect(screen.getByRole("link", { name: /issue token/i })).toHaveAttribute("href", "/account/tokens/new");
     });

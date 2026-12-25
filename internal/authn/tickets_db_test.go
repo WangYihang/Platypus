@@ -28,7 +28,10 @@ func TestTicketOfLimitedToken(t *testing.T) {
 		{"limited token", authn.Principal{Kind: authn.PrincipalPATKind, TokenID: "pat_b", Projects: storage.TokenProjects{IDs: []string{"p1"}}}, false},
 		{"token for an address", authn.Principal{Kind: authn.PrincipalPATKind, TokenID: "pat_c", Projects: storage.TokenProjects{All: true}, Addresses: []string{"::1"}}, false},
 	} {
-		ticket := tickets.IssueFor(&c.p)
+		ticket, err := tickets.IssueFor(&c.p)
+		if err != nil {
+			t.Fatal(err)
+		}
 		var raw string
 		if err := db.QueryRowContext(t.Context(), `SELECT principal FROM ws_tickets`).Scan(&raw); err != nil {
 			t.Fatal(err)

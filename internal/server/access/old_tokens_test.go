@@ -51,8 +51,21 @@ func TestOldTokensDoWhatTheySay(t *testing.T) {
 	if w := s.do(http.MethodGet, "/api/v1/account/pat", owner, ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"scopes":[]`) {
 		t.Errorf("the list: %d %s", w.Code, w.Body)
 	}
-	if w := s.do(http.MethodPost, path+"/secret", owner, `{"expires_in_days":30,"old_secret_seconds":3600}`); w.Code != http.StatusOK {
+	newEnd := `{"expires_in_days":30,"old_secret_seconds":3600}`
+	if w := s.do(http.MethodPost, path+"/secret", owner, newEnd); w.Code != http.StatusConflict {
+		t.Errorf("a new end without permissions: %d %s", w.Code, w.Body)
+	}
+	if w := s.do(http.MethodPost, path+"/secret", owner, `{"old_secret_seconds":3600}`); w.Code != http.StatusOK {
+		t.Errorf("a new secret without permissions: %d %s", w.Code, w.Body)
+	}
+	// Renewed, a token is no old one for a server of v2.3.0 either.
+	if w := s.do(http.MethodPost, "/api/v1/account/pat/"+tokenIDOf(t, old)+"/secret", owner, newEnd); w.Code != http.StatusOK {
 		t.Errorf("a new end: %d %s", w.Code, w.Body)
+	}
+	var enforced int
+	must(t, s.db.QueryRowContext(t.Context(), `SELECT scopes_enforced FROM auth_tokens WHERE token_id = ?`, tokenIDOf(t, old)).Scan(&enforced))
+	if enforced != 1 {
+		t.Errorf("scopes_enforced = %d after a new secret", enforced)
 	}
 	if w := s.do(http.MethodPut, path, owner, tokenText(`"all"`, `["hosts:read"]`)); w.Code != http.StatusOK {
 		t.Errorf("other permissions: %d %s", w.Code, w.Body)

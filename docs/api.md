@@ -150,7 +150,7 @@ If somebody may have the secret, let it end at once, or press *End the old secre
 (`DELETE /api/v1/account/pat/{id}/old_secret`). What was opened with it ends too, such as
 a terminal or a tunnel; a bulk task goes on. Two weeks before a token ends, its page
 says so. To renew it, choose another end with the new secret, or send `expires_in_days`,
-1 to 365 from now. Without it the end stays. The old secret never works longer than it
+1 to 365 from now. Without it the end stays. A token without permissions gets no new end. The old secret never works longer than it
 would have.
 
 During a rolling update, what the old secret has open on a server of the version before,

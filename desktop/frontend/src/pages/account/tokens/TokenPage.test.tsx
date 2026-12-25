@@ -411,6 +411,17 @@ describe("changing a token", () => {
         expect(screen.getByRole("radio", { name: /As now/ })).toBeChecked();
     });
 
+    it("offers a token without permissions a new secret, but no later end", async () => {
+        const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
+        api.getTokenDocument.mockResolvedValue({ value: { name: "old", expires_at: soon, document: { ...document, permissions: [] } }, etag: '"1"' });
+        api.newSecret.mockResolvedValue({ token_id: "pat_a", token: "pat_a.second", name: "old", scopes: [], expires_at: soon });
+        const user = open("/account/tokens/pat_a");
+        await user.click(await screen.findByRole("button", { name: "New secret" }));
+        expect(screen.queryByRole("radio", { name: /As now/ })).toBeNull();
+        await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "New secret" }));
+        expect(api.newSecret).toHaveBeenCalledWith("pat_a", 86400, null);
+    });
+
     it("advises nothing before it has watched long enough", async () => {
         const permission_use = { since: new Date().toISOString(), permissions: [{ permission: "hosts:read", used_at: new Date().toISOString(), refused: 0 }] };
         api.getTokenDocument.mockResolvedValue({

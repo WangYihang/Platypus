@@ -66,7 +66,7 @@ func TestCodes_WorkOnceForAMinute(t *testing.T) {
 // A ticket for a WebSocket must never become a token, nor a code open a socket.
 func TestCodes_AreNoTickets(t *testing.T) {
 	eachStore(t, func(t *testing.T, s Tickets, _ func(time.Duration)) {
-		if _, _, ok := s.ConsumeCode(s.IssueFor(session)); ok {
+		if _, _, ok := s.ConsumeCode(ticketOf(t, s)); ok {
 			t.Error("a ticket is taken as a code")
 		}
 		code := issueCode(t, s)
@@ -89,6 +89,26 @@ func TestCodes_EndWithTheSession(t *testing.T) {
 			if _, _, ok := s.ConsumeCode(code); ok {
 				t.Errorf("%s: the code still works", name)
 			}
+		}
+	})
+}
+
+func ticketOf(t *testing.T, s Tickets) string {
+	t.Helper()
+	ticket, err := s.IssueFor(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ticket
+}
+
+func TestTicketForNobody(t *testing.T) {
+	eachStore(t, func(t *testing.T, s Tickets, _ func(time.Duration)) {
+		if ticket, err := s.IssueFor(nil); err == nil || ticket != "" {
+			t.Errorf("ticket %q, %v", ticket, err)
+		}
+		if code, err := s.IssueCode(nil, "x"); err == nil || code != "" {
+			t.Errorf("code %q, %v", code, err)
 		}
 	})
 }

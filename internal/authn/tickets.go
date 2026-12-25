@@ -6,10 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"sync"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -18,7 +18,8 @@ import (
 // single server (MemoryTickets), in the database with several replicas
 // (dbTickets).
 type Tickets interface {
-	IssueFor(p *Principal) string
+	// IssueFor and IssueCode refuse a nil principal.
+	IssueFor(p *Principal) (string, error)
 	ConsumePrincipal(t string) (*Principal, bool)
 	ForgetToken(tokenID string)
 	ForgetUser(userID string)
@@ -33,6 +34,8 @@ type Codes interface {
 	IssueCode(p *Principal, data string) (string, error)
 	ConsumeCode(code string) (p *Principal, data string, ok bool)
 }
+
+var errNoPrincipal = errors.New("a ticket has to stand for somebody")
 
 // codeKey is what a code is stored under. No ticket starts like this.
 func codeKey(code string) string { return "code:" + code }
@@ -65,14 +68,20 @@ func NewMemoryTickets() *MemoryTickets {
 
 // IssueFor mints a ticket that stands for p and records its expiry. Each call
 // sweeps the expired entries, of which there are few.
-func (s *MemoryTickets) IssueFor(p *Principal) string {
+func (s *MemoryTickets) IssueFor(p *Principal) (string, error) {
+	if p == nil {
+		return "", errNoPrincipal
+	}
 	t := randomHex(32)
 	s.put(t, wsTicket{principal: p})
-	return t
+	return t, nil
 }
 
 // IssueCode implements Codes.
 func (s *MemoryTickets) IssueCode(p *Principal, data string) (string, error) {
+	if p == nil {
+		return "", errNoPrincipal
+	}
 	code := rand.Text()
 	s.put(codeKey(code), wsTicket{principal: p, data: data})
 	return code, nil
@@ -168,22 +177,24 @@ func ticketHash(t string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func (s *dbTickets) IssueFor(p *Principal) string {
-	t := randomHex(32)
+func (s *dbTickets) IssueFor(p *Principal) (string, error) {
+	if p == nil {
+		return "", errNoPrincipal
+	}
 	b, err := json.Marshal(p) //nolint:gosec // G117: Secret is the ID of a secret
-	if err == nil {
-		if p.Kind == PrincipalPATKind {
-			// A server that does not know the limits cannot read
-			// this, instead of ignoring them.
-			b = optoken.MarkFor(p.Projects.All, p.Addresses).Put(b)
-		}
-		err = s.insert(t, p, string(b))
-	}
 	if err != nil {
-		log.L.Error("ws ticket: store", "error", err.Error())
-		return randomHex(32) // a ticket that redeems nowhere
+		return "", err
 	}
-	return t
+	if p.Kind == PrincipalPATKind {
+		// A server that does not know the limits cannot read
+		// this, instead of ignoring them.
+		b = optoken.MarkFor(p.Projects.All, p.Addresses).Put(b)
+	}
+	t := randomHex(32)
+	if err := s.insert(t, p, string(b)); err != nil {
+		return "", err
+	}
+	return t, nil
 }
 
 // storedCode is what the table has of a code in place of the principal.
@@ -194,6 +205,9 @@ type storedCode struct {
 
 // IssueCode implements Codes.
 func (s *dbTickets) IssueCode(p *Principal, data string) (string, error) {
+	if p == nil {
+		return "", errNoPrincipal
+	}
 	code := rand.Text()
 	raw, err := json.Marshal(storedCode{Principal: p, Data: data})
 	if err != nil {

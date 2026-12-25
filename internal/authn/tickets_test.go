@@ -4,7 +4,7 @@ import "testing"
 
 func TestWSTicket_IssueAndConsume(t *testing.T) {
 	s := NewMemoryTickets()
-	tk := s.IssueFor(session)
+	tk := ticketOf(t, s)
 	if len(tk) < 32 {
 		t.Fatalf("issued ticket too short: %q", tk)
 	}
@@ -18,7 +18,7 @@ func TestWSTicket_IssueAndConsume(t *testing.T) {
 
 func TestWSTicket_Expiry(t *testing.T) {
 	s := NewMemoryTickets()
-	tk := s.IssueFor(session)
+	tk := ticketOf(t, s)
 	s.ExpireForTest(tk)
 	if _, ok := s.ConsumePrincipal(tk); ok {
 		t.Fatalf("Consume(%q) succeeded on expired ticket; want false", tk)

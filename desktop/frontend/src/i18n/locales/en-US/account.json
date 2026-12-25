@@ -63,7 +63,7 @@
         "projects": "Projects",
         "everyProject": "All",
         "noProject": "None",
-        "noScopes": "None: it can do nothing",
+        "noScopes": "None: it reads only what every signed-in user may. Add permissions or revoke it.",
         "template": {
             "title": "Start from a template",
             "note": "You can change everything after",
