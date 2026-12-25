@@ -3,6 +3,7 @@ package pluginbundle
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -74,6 +75,14 @@ func SetSetting(settings any, pointer string, value any) {
 	}
 }
 
+// WithinSetting reports whether a JSON pointer is that of field, or of
+// something in it, however either is escaped.
+func WithinSetting(pointer, field string) bool {
+	at, ok := pointerTokens(pointer)
+	in, isField := pointerTokens(field)
+	return ok && isField && len(at) >= len(in) && slices.Equal(at[:len(in)], in)
+}
+
 func member(v any, token string) (any, bool) {
 	switch t := v.(type) {
 	case map[string]any:
@@ -81,7 +90,8 @@ func member(v any, token string) (any, bool) {
 		return m, ok
 	case []any:
 		n, err := strconv.Atoi(token)
-		if err != nil || n < 0 || n >= len(t) {
+		// "01" is no index: errors about the entry name it "1".
+		if err != nil || n < 0 || n >= len(t) || strconv.Itoa(n) != token {
 			return nil, false
 		}
 		return t[n], true

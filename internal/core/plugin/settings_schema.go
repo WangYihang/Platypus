@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/url"
 	"slices"
-	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 
@@ -57,7 +56,7 @@ func CheckSettings(schemaJSON []byte, settings map[string]any, secretFields []st
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return err
 	}
-	return describe(schema.Validate(value), value, secretFields)
+	return describe(schema.Validate(value), secretFields)
 }
 
 // compileSchema compiles a schema without loading anything for it.
@@ -102,9 +101,10 @@ func hasReference(v any) bool {
 }
 
 // describe turns an error of the validator into what the form shows: the first
-// setting that does not fit, and why. The validator quotes values in some of
-// its messages.
-func describe(err error, settings any, secretFields []string) error {
+// setting that does not fit, and why. The validator quotes values, some of them
+// escaped, but only in messages about the value itself or a part of it. So what
+// it says at or under a secret field is never shown.
+func describe(err error, secretFields []string) error {
 	if err == nil {
 		return nil
 	}
@@ -120,12 +120,8 @@ func describe(err error, settings any, secretFields []string) error {
 		at = plain
 	}
 	for _, field := range secretFields {
-		if at == field || strings.HasPrefix(at, field+"/") {
-			return fmt.Errorf("%s: the value of the secret does not fit the plugin's schema", at)
-		}
-		v, _ := pluginbundle.SettingAt(settings, field)
-		if s, _ := v.(string); s != "" && strings.Contains(broken.Message, s) {
-			return errors.New("the settings do not fit the plugin's schema")
+		if pluginbundle.WithinSetting(at, field) {
+			return fmt.Errorf("%s: the value of the secret does not fit the plugin's schema", field)
 		}
 	}
 	if at == "" {
