@@ -216,7 +216,7 @@ Access to a project can end by itself, for example that of a contractor. Choose 
 takes it away. A new role keeps the end.
 
 - From that moment the server refuses the member in this project, and their tokens too. Their
-  terminals, transfers and tunnels there close within about 15 seconds, and their
+  terminals, remote desktops, transfers and tunnels there close within about 15 seconds, and their
   schedules turn off at the next run. The address of a file preview that is open already
   works for up to 5 minutes more.
 - The account stays, with its other projects. The activity log of the project has

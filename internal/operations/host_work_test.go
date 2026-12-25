@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -103,5 +104,32 @@ func TestHostWork_Permissions(t *testing.T) {
 		if KindOf(err) != c.want {
 			t.Errorf("%s: %v, want %s", name, err, c.want)
 		}
+	}
+}
+
+// When access ends, the terminal closes and leaves the list, which its user no
+// longer gets.
+func TestHostWork_EndsWithTheAccess(t *testing.T) {
+	f := newFixture(t)
+	f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, nil, f.hostA.AgentID), AccessRecheck: 5 * time.Millisecond})
+	f.svc.workAfter = 0
+	as, web := f.callers["operator"], HostTarget{HostID: f.hostA.ID}
+	term, err := f.svc.OpenTerminal.Do(t.Context(), as, &TerminalRequest{HostTarget: web})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := term.WatchAccess(t.Context())
+	defer stop()
+	onWeb(t, f, "viewer", 1)
+	m := storage.Membership{ProjectID: "A", Role: user.RoleOperator, EndsAt: time.Now().Add(-time.Second)}
+	if err := f.db.Projects().SetMemberKeepAdmin(t.Context(), as.UserID, m, "projects:settings"); err != nil {
+		t.Fatal(err)
+	}
+	onWeb(t, f, "viewer", 0)
+	if !AccessEnded(ctx) {
+		t.Error("the terminal is still open")
+	}
+	if _, err := f.svc.ListHostWork.Do(t.Context(), as, &HostWorkRequest{HostTarget: web}); KindOf(err) != apierror.CodeForbidden {
+		t.Errorf("the list after the end: %v", err)
 	}
 }

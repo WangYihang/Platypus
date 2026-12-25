@@ -735,7 +735,7 @@
         "until": "until {{time}}",
         "change": "Change end",
         "title": "When the access of {{user}} to {{project}} ends",
-        "what": "Then the terminals, transfers and tunnels that {{user}} has open in this project close, and their tokens and schedules can no longer use it. The account stays.",
+        "what": "Then the terminals, remote desktops, transfers and tunnels that {{user}} has open in this project close, and their tokens and schedules can no longer use it. The account stays.",
         "lastAdmin": "A project keeps at least one admin whose access has no end.",
         "saved": "Saved when the access of {{user}} ends",
         "role": "{{project}}: {{role}}",

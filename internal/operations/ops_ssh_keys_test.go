@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -47,6 +48,8 @@ type keyHosts struct {
 	says  map[string]string
 	exit  map[string]int32
 	asked map[string][]string
+	// asking, if set, runs before an agent answers.
+	asking func()
 	// left are the files that have the key after all.
 	left []SSHKeyFile
 	// uncollected says that nobody looked.
@@ -64,6 +67,9 @@ func newKeyHosts(t *testing.T) *keyHosts {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.asked[agent] = req.GetExec().GetArgs()[4:]
+		if f.asking != nil {
+			f.asking()
+		}
 		return execReply(f.exit[agent], f.says[agent])
 	}, agentsOf(f.hosts)...), "s/1", "").svc
 	f.svc.bulk.sshKeysNow = func(context.Context, *storage.Host, []string) ([]SSHKeyFile, bool) { return f.left, !f.uncollected }
@@ -198,5 +204,33 @@ func TestAddSSHKeys(t *testing.T) {
 	}
 	if _, err := f.svc.RemoveSSHKeys.Do(ctx, as, &RemoveSSHKeysRequest{BulkRequest: f.all(), Fingerprints: []string{"SHA256:$(id)"}}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("not a fingerprint: %v", err)
+	}
+}
+
+// Access that ends while a task runs ends the task before the next host.
+func TestSSHKeyTaskStopsAtTheEndOfAccess(t *testing.T) {
+	f := newKeyHosts(t)
+	as := f.callers["operator"]
+	f.asking = func() {
+		m := storage.Membership{ProjectID: "A", Role: user.RoleOperator, EndsAt: time.Now().Add(-time.Second)}
+		if err := f.db.Projects().SetMemberKeepAdmin(context.Background(), as.UserID, m, "projects:settings"); err != nil {
+			t.Error(err)
+		}
+	}
+	_, fp := newKeyLine(t, "alice@laptop")
+	to := f.all()
+	to.MaxConcurrency = 1
+	v, err := f.svc.RemoveSSHKeys.Do(t.Context(), as, &RemoveSSHKeysRequest{BulkRequest: to, Fingerprints: []string{fp}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := 0
+	for _, h := range ended(t, f.db, v.ID) {
+		if h.State == storage.BulkCancelled && h.Code == bulkCodeForbidden {
+			refused++
+		}
+	}
+	if len(f.asked) != 1 || refused != 2 {
+		t.Errorf("%d hosts were asked and %d refused, want 1 and 2", len(f.asked), refused)
 	}
 }
