@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jedisct1/go-minisign"
@@ -176,4 +178,39 @@ func TestSettingAtPointers(t *testing.T) {
 	if len(settings) != 2 {
 		t.Errorf("a pointer to nothing added a setting: %v", settings)
 	}
+}
+
+// A call that finds the plugin just as it gets other settings is made with
+// those, and does not fail.
+func TestCallsWhileSettingsChange(t *testing.T) {
+	sk, pk, err := pluginbundle.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := New(Options{Paths: NewPaths(t.TempDir())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	installSettings(t, reg, sk, pk, "1.0.0")
+	ctx, stop := context.WithCancel(t.Context())
+	var calls sync.WaitGroup
+	for range 4 {
+		calls.Go(func() {
+			for ctx.Err() == nil {
+				if resp := callSettings(t, reg, "show"); resp.GetError() != "" {
+					t.Errorf("call: %s", resp.GetError())
+					return
+				}
+			}
+		})
+	}
+	for i := range 20 {
+		if err := reg.Configure(t.Context(), &v2pb.PluginConfigureRequest{
+			PluginId: settingsID, Version: "1.0.0", PublisherKeyId: pluginbundle.HumanKeyID(pk), ConfigJson: fmt.Appendf(nil, `{"n":%d}`, i),
+		}); err != nil {
+			t.Error(err)
+		}
+	}
+	stop()
+	calls.Wait()
 }

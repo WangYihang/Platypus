@@ -57,6 +57,9 @@ func (r *Registry) DispatchLegacyWasmStream(
 		_, err := inst.callStream(ctx, method, metadata)
 		return err
 	})
+	if r.replaced(l, callErr) {
+		return r.DispatchLegacyWasmStream(ctx, t, stream, pluginID, method, metadata)
+	}
 	if callErr != nil {
 		log.L.Warn("plugin.legacy_wasm.invoke_failed",
 			"plugin_id", pluginID,
