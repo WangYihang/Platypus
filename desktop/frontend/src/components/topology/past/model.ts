@@ -4,6 +4,7 @@ import type { PastLink, TopologyHistory } from "@/lib/api";
 
 import { SERVER } from "../hostTree";
 import { correctLate } from "./late";
+import { waitForServer } from "./stops";
 
 /** In place of the host between, if the reader may not see it. */
 export const HIDDEN = "?";
@@ -21,6 +22,9 @@ export interface Link {
     rtt?: number;
     why?: PastLink["why"];
     endedBy?: PastLink["ended_by"];
+    /** The server ended it by stopping: until when that is why the host has no
+     *  connection. From then on it is offline. */
+    waits?: number;
 }
 
 /** By host, its links from the oldest on. */
@@ -39,7 +43,9 @@ export function linksOf({ links }: Pick<TopologyHistory, "links">, known: Readon
         if (list) list.push(link);
         else out.set(l.host_id, [link]);
     }
-    correctLate([...out.values()].flat());
+    const all = [...out.values()].flat();
+    correctLate(all);
+    waitForServer(all);
     return out;
 }
 
@@ -47,6 +53,8 @@ export interface At {
     /** The link then, or the last one: what is offline stays there. */
     link: Link;
     online: boolean;
+    /** The server had stopped, and the host has not connected again yet. */
+    waiting: boolean;
     /** Since when it is so. */
     since: number;
 }
@@ -59,7 +67,7 @@ export function stateAt(links: Links, t: number): State {
         const link = list.findLast((l) => l.from <= t);
         if (!link) continue;
         const ended = link.to !== undefined && link.to <= t ? link.to : undefined;
-        out.set(host, { link, online: ended === undefined, since: ended ?? link.from });
+        out.set(host, { link, online: ended === undefined, waiting: ended !== undefined && t < (link.waits ?? 0), since: ended ?? link.from });
     }
     return out;
 }
@@ -74,7 +82,8 @@ export function wayOf(state: State, host: string): Set<string> {
     return way;
 }
 
-export type Kind = "lost" | "back" | "moved" | "new";
+/** stop: the server stopped. It says nothing of the host, which may be well. */
+export type Kind = "lost" | "back" | "moved" | "new" | "stop";
 
 /** What happened to one host. */
 export interface Change {
@@ -101,11 +110,14 @@ function between(before: Link | undefined, after: Link | undefined): Change[] {
     if (!before) return after ? [{ host: after.host, at: after.from, kind: "new", after, away: 0 }] : [];
     const { host, to: at } = before;
     if (at === undefined) return [];
-    if (!after) return [{ host, at, kind: "lost", before, away: Infinity }];
+    const lost = before.waits === undefined ? "lost" : "stop";
+    if (!after) return [{ host, at, kind: lost, before, away: Infinity }];
     const away = after.from - at;
     const back: Change = { host, at: after.from, kind: "back", before, after, away };
     if (isElsewhere(back)) back.kind = "moved";
-    if (away > 0) return [{ ...back, at, kind: "lost" }, back];
+    // That it is there again soon after a stop, by the same way, goes without saying.
+    if (lost === "stop") return [{ ...back, at, kind: lost }, ...(back.kind === "moved" || after.from > before.waits! ? [back] : [])];
+    if (away > 0) return [{ ...back, at, kind: lost }, back];
     // A link that replaces another one at once is no outage. Of two links that
     // are not known nothing can be said.
     return before.via === UNKNOWN || after.via === UNKNOWN ? [] : [{ ...back, kind: "moved" }];

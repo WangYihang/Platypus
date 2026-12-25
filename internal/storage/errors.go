@@ -2,6 +2,8 @@ package storage
 
 import (
 	"errors"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"modernc.org/sqlite"
@@ -60,3 +62,27 @@ func uniqueViolation(err error) (string, bool) {
 
 // pgUniqueViolation is the SQLSTATE of unique_violation.
 const pgUniqueViolation = "23505"
+
+// ErrRefused is an error of a write that fails however often it is tried.
+var ErrRefused = errors.New("storage: refused")
+
+// IsRefused reports whether a write failed for what was to be written, or for
+// good, so that there is no use in trying it again. All else counts as a
+// database that is busy or away.
+func IsRefused(err error) bool {
+	if errors.Is(err, ErrRefused) {
+		return true
+	}
+	if e, ok := errors.AsType[*pgconn.PgError](err); ok && len(e.Code) == 5 {
+		// Not supported, data, constraints, no such table, limits, internal.
+		return slices.Contains([]string{"0A", "22", "23", "42", "54", "XX"}, e.Code[:2])
+	}
+	if e, ok := errors.AsType[*sqlite.Error](err); ok {
+		return !slices.Contains([]int{
+			sqlite3lib.SQLITE_BUSY, sqlite3lib.SQLITE_LOCKED, sqlite3lib.SQLITE_IOERR, sqlite3lib.SQLITE_FULL, sqlite3lib.SQLITE_CANTOPEN,
+			sqlite3lib.SQLITE_READONLY, sqlite3lib.SQLITE_NOMEM, sqlite3lib.SQLITE_INTERRUPT, sqlite3lib.SQLITE_PROTOCOL,
+		}, e.Code()&0xff)
+	}
+	// database/sql has no names for these.
+	return err != nil && (err.Error() == "sql: database is closed" || strings.Contains(err.Error(), "sql: Scan error"))
+}

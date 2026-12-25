@@ -18,6 +18,7 @@ export type Permission =
     | "hosts:annotate"
     | "hosts:enroll"
     | "hosts:exec"
+    | "hosts:logs"
     | "hosts:manage"
     | "hosts:read"
     | "hosts:scan"

@@ -186,8 +186,8 @@ func TestHostEventsLate(t *testing.T) {
 	if got[0].body.Hosts[0].ChangedAt == nil {
 		t.Fatalf("does not say that it is over: %s", got[0].raw)
 	}
-	line := (message{}).hostLine(storage.NoticedHost{Name: "web", At: 0, ChangedAt: 60_000})
-	if line != "[offline] web: last seen 1970-01-01 00:00 UTC. It is online since 1970-01-01 00:01 UTC." {
+	line := (message{clock: message{}.newClock()}).hostLine(storage.NoticedHost{Name: "web", At: 0, ChangedAt: 60_000})
+	if line != "[offline] web: last seen Jan 1, 1970, 00:00 (UTC). It is online since Jan 1, 1970, 00:01." {
 		t.Fatalf("line %q", line)
 	}
 
@@ -208,20 +208,5 @@ func TestHostEventsLate(t *testing.T) {
 	r.must(err)
 	if n != 2 {
 		t.Fatalf("%d messages deleted, want 2", n)
-	}
-}
-
-func TestChannelIsServerBot(t *testing.T) {
-	r := newReceiver(newWorld(t, 1))
-	ch := r.ch(ChannelFeishu, "")
-	is := func(bot string, changed storage.ChannelSettings) bool {
-		r.sender.ServerBot = bot
-		same, err := r.sender.IsServerBot(t.Context(), ch, changed)
-		r.must(err)
-		return same
-	}
-	other := storage.ChannelSettings{settingURL: "https://open.feishu.cn/x"}
-	if is("", nil) || !is(r.url+"/ ", nil) || is(r.url, other) || !is("https://OPEN.feishu.cn/x", other) || is("https://open.feishu.cn/X", other) {
-		t.Fatal("the server's bot is not recognised, or another one is taken for it")
 	}
 }

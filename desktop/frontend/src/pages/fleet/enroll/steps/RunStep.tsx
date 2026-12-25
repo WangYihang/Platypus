@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import Mono from "../../../../components/Mono";
 import { font, palette } from "../../../../layout/theme";
 import { IssueInstallResponse } from "../../../../lib/api";
+import StateSign from "@/components/StateSign";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DownloaderPicker, { defaultDownloader } from "../DownloaderPicker";
@@ -18,7 +19,8 @@ interface Props {
 
 // The install command, as a script and as a bundle. Both use the same token, so only one of
 // them is to be run. The tool can be changed without a new token, for a host where one does
-// not work, such as macOS's curl with the server's certificate. "Done" starts the
+// not work, such as macOS's curl with the server's certificate. Once the
+// host is online its progress comes in the place of this; "Done" before that starts the
 // EnrollmentWaitBanner.
 export default function RunStep({ result, initialSkipTLS = true }: Props) {
     const t = useT();
@@ -115,6 +117,10 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
                 </TabsContent>
             </Tabs>
             <ThroughHosts result={result} />
+            <p role="status" className="flex items-center gap-2 text-sm text-text-secondary">
+                <StateSign state="running" />
+                {t("prepare:arrived.waiting")}
+            </p>
         </div>
     );
 }

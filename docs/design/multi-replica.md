@@ -370,7 +370,10 @@ mode; the operator view is in [upgrading](../upgrading.md).
    resigns the leader lease, so the singleton work (resumable jobs,
    janitor, …) moves at once; the elector cancels its tasks, and an
    interrupted resumable segment is retried from its last token by the
-   new leader. A single server resigns its local elector.
+   new leader. A single server resigns its local elector. What the
+   server does for its hosts by itself ends too (`drain.State.UntilBegin`):
+   the refresh and the collections after a connect, relay news and
+   heartbeats. Each would hold its link until the grace ends.
 3. **Hand-over** (`AgentLinkService.Handover`), alongside the HTTP
    drain. The replica announces the agents it is about to drop
    (`agents.moving` with a deadline), then, staggered over 5 s and
@@ -399,7 +402,11 @@ mode; the operator view is in [upgrading](../upgrading.md).
    transfers are marked failed with that message, `/notify` sockets are
    closed with the same code (the browser reconnects to another
    replica), and 2 s later the HTTP server closes what is left.
-6. The server waits for recording summaries and calls `Close`, which
+6. The rows of the links in `sessions` are closed together, by id, as
+   other replicas have rows of their own (`Service.EndSessions`):
+   with one statement for each of some hundred links, rows stayed open
+   on SQLite. Links that do not end leave 7 s for it.
+7. The server waits for recording summaries and calls `Close`, which
    deletes its presence and heartbeat rows, so others stop routing here
    without waiting for the janitor.
 

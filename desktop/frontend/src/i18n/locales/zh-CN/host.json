@@ -632,7 +632,6 @@
         "after": "发生在 {{at}} 之后。",
         "unknown": "实际发生的时间未知。"
     },
-    "logs": "日志",
     "config": {
         "background": "后台审计",
         "failed": "审计失败",

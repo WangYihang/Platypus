@@ -3,4 +3,4 @@
 export const SITE = (globalThis.process?.env.SITE_URL || "https://platypus.overflow.host").replace(/\/$/, "");
 export const BASE = new URL(SITE).pathname.replace(/\/$/, "");
 export const REPOSITORY = "https://github.com/WangYihang/Platypus";
-export const RELEASE = "v2.1.0";
+export const RELEASE = "v2.2.0";

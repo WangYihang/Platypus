@@ -48,8 +48,8 @@ func TestPluginSyncLargeBuild(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	err = installOneViaMgmt(ctx, registrySession{reg}, "ag", systemPluginInfo{ID: id, Version: "1.0.0"},
-		storage.PluginSpec{PluginID: id}, nil, []byte(bundlePublisher(t).Pubkey), os.DirFS(root))
+	_, err = installOneViaMgmt(ctx, registrySession{reg}, "ag", systemPluginInfo{ID: id, Version: "1.0.0"},
+		storage.PluginSpec{PluginID: id}, nil, []byte(bundlePublisher(t).Pubkey), os.DirFS(root), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

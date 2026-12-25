@@ -7,6 +7,7 @@ import { world } from "../world/current";
 import { drift, unrest } from "../world/rhythm";
 import { fleet, hostsIn } from "../world/world";
 import { USER, VERSION } from "./about";
+import { current } from "./alerts";
 import { HELD, PERMISSIONS } from "./permissions";
 import { places } from "./places";
 import { P, type Routes } from "./server";
@@ -18,7 +19,7 @@ const SERVER_STARTED = OPENED - 16 * DAY - 7 * HOUR - 2291;
 
 const project = ({ id, name }: ProjectData): api.ProjectResponse => ({
     id, slug: id, name, created_at: iso(STARTED), created_by: USER.id, ai_summaries_enabled: false,
-    log_forward_level: "off", signs_server_certificate: true, host_count: hostsIn(id).length, online_count: online(hostsIn(id)).length,
+    log_forward_level: "warn", signs_server_certificate: true, host_count: hostsIn(id).length, online_count: online(hostsIn(id)).length,
 });
 
 const online = (hosts = fleet) => hosts.filter((h) => h.online);
@@ -53,7 +54,7 @@ export const projectRoutes: Routes = {
     "GET /api/v1/transfers": (): api.TransferListResponse => ({ items: [] }),
     [`GET ${P}/transfers`]: (): api.TransferListResponse => ({ items: [] }),
     [`GET ${P}/hosts/summary`]: ({ at }) => summary(hostsIn(at.project)),
-    [`GET ${P}/hosts/places`]: ({ at }) => places(hostsIn(at.project)),
+    [`GET ${P}/hosts/places`]: ({ at }) => places(hostsIn(at.project), current(at.project).filter((a) => a.state === "open")),
     [`GET ${P}/hosts/pending/count`]: () => ({ pending: 0 }),
     [`GET ${P}/hosts/pending`]: () => ({ hosts: [] }),
     [`GET ${P}/agent_upgrades/summary`]: (): api.UpgradeSummary => ({

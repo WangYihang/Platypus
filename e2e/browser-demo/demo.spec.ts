@@ -119,7 +119,8 @@ test("installs security updates, which repairs what was known to be wrong", asyn
     await expect(page.getByRole("row", { name: /win-office/ })).toContainText("Linux");
     await page.getByRole("button", { name: /Install/ }).click();
     await dialog.getByRole("button", { name: /Install/ }).click();
-    await expect(page.locator("#main")).toContainText("1 succeeded", { timeout: 15_000 });
+    // Not "1 succeeded", which the page of the check before it says too.
+    await expect(page.locator("#main")).toContainText("packages updated", { timeout: 15_000 });
     // Not a new page, which would start again.
     await page.evaluate(() => (location.hash = "/projects/office/hosts/host-db-02/vulnerabilities"));
     await expect(page.locator("#main")).toContainText("No known vulnerability");

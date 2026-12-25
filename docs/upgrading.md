@@ -132,7 +132,9 @@ once:
    new requests.
 2. It refuses new agent links (`503 Retry-After: 1`) and, with several
    replicas, gives up the leader role, so the background jobs move to
-   another replica at once.
+   another replica at once. What it does for its hosts by itself
+   ends, such as collecting the inventory and installing the system
+   plugins, and goes on when they connect again.
 3. It hands its agents over. Each link stops taking new streams, waits
    for the open ones (an RPC, a terminal, a file transfer) to finish,
    then tells the agent to reconnect within 3 s (a random delay, so a
@@ -155,7 +157,9 @@ once:
    retry of the task repeats them; those not started run on another
    replica, or after the restart (a command only if it was started with
    `async`).
-6. It waits for recording summaries, leaves the cluster and exits.
+6. It closes the sessions of all its links in the database at once,
+   waits for recording summaries, leaves the cluster and exits. If it
+   is killed before that, the next start closes them.
 
 Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
 Give the process manager at least that much before it kills the server:
@@ -179,6 +183,17 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
+## From v2.2.0 to v2.3.0
+
+**The Feishu bot of the server is gone.** If you set `--feishu-webhook`, that group gets no message about hosts after the upgrade until you
+[add a channel for all projects](notifications.md) with the same address. The other old settings of the bot do nothing either, and the server starts with
+them.
+
+**Alert channels**: the time zone of the weekly summary is now that of the channel, for all times in its messages. In the API it is
+`time_zone` of the channel; `weekly_summary.time_zone` is refused.
+
+v2.2.0 cannot use the database afterwards: to go back, restore the backup.
+
 ## From v2.1.0 to v2.2.0
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
@@ -197,14 +212,20 @@ server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` mak
 [takes it or gives it back](alerts.md#who-works-on-an-alert). Change a program that takes everything but
 `opened` for the end of an alert.
 
+**A command that the host could not run** is an error in the API: `POST …/exec` answers 409 with the code
+[`not_run`](api.md#errors), or `plugin_not_installed`. Before it was a 200 with the field `error`, which is gone. Change a
+program that reads this field. A command that ends with an exit code is a 200 as before.
+
 **Viewers see who works on a host**, on its page, because they may read the activity log. To hide it, use a role without
 [`activity:read`](permissions.md).
 
 **With several replicas**, set no [end of access](permissions.md#access-that-ends) and send no
 [link to join](permissions.md#links-to-join-and-for-a-new-password) until all of them are upgraded: an older one ignores the
 end without saying so, and does not know the link. Nor does it know the limit to
-[some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. The same holds after
-going back to an older release, so remove those members before.
+[some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. A user of the hosts
+[in a role](permissions.md#a-user-of-the-hosts-for-a-role) it ignores as well, so that its people work as the user of the agent,
+and it does not know the link to a shared terminal. The same holds after
+going back to an older release, so remove those members, and take such roles from their people, before.
 
 **The database**: migrations 000127 to 000140 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel

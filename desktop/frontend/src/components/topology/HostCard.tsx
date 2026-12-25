@@ -20,7 +20,7 @@ import type { TreeHost } from "./hostTree";
 import { isSlow, rttText, type Traffic, trafficText } from "./quality";
 
 export type HostNode = Node<{ host: TreeHost; through?: string; news?: News; faint?: boolean; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
-export type ServerNode = Node<{ hosts: number; online: number }, "server">;
+export type ServerNode = Node<{ hosts: number; online: number; waiting: number }, "server">;
 export type LeftNode = Node<{ name: string; faint?: boolean }, "left">;
 export type MoreNode = Node<{ hosts: number; online: number; high: number; slug: string }, "more">;
 
@@ -125,10 +125,10 @@ export const HostCard = memo(function HostCard({ data: { host, through, news, fa
     const t = useT();
     const { id, name, state, machine, link } = host;
     const os = { ...machine.sys_info, os: machine.os };
-    const { tone, label } = hostState(machine);
+    const { tone, label } = state === "waiting" ? { tone: "info" as const, label: t("common:host.waiting") } : hostState(machine);
     const rtt = state === "online" ? link?.rtt_ns : undefined;
     const offline = state === "offline";
-    const more = offline ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);
+    const more = offline || state === "waiting" ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);
     const rate = trafficText(traffic);
     const roomy = height > LOW;
     const usage = roomy ? usageOf(t, host) : [];
@@ -171,15 +171,19 @@ export const LeftCard = memo(function LeftCard({ data: { name, faint } }: NodePr
     );
 });
 
+/** How many are online, or wait for the server. */
+export const onlineText = (t: T, online: number, waiting: number, all: number) =>
+    waiting > 0 ? t("topology:past.waiting", { count: waiting, n: written(waiting) }) : t("topology:places.online", { online: written(online), all: written(all) });
+
 /** The server, which is not a host and cannot be opened. */
-export const ServerCard = memo(function ServerCard({ data: { hosts, online } }: NodeProps<ServerNode>) {
+export const ServerCard = memo(function ServerCard({ data: { hosts, online, waiting } }: NodeProps<ServerNode>) {
     const t = useT();
     return (
         <>
             {ENDS}
             <div className={cn(LOOK, "border-border-strong")}>
                 <Name icon={<Server aria-hidden className="size-3.5 shrink-0 text-info" />}>{t("topology:graph.server")}</Name>
-                <span className="truncate pl-5.5">{t("topology:places.online", { online: written(online), all: written(hosts) })}</span>
+                <span className="truncate pl-5.5">{onlineText(t, online, waiting, hosts)}</span>
             </div>
         </>
     );

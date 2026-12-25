@@ -71,10 +71,6 @@ plugin-index: https://plugins.example.com/index.json
 | `--allow-internal-address` | `PLATYPUS_ALLOW_INTERNAL_ADDRESS` |  | 允许服务端连接的内网地址（IP 或 CIDR，例如 10.0.5.20 或 10.0.5.0/24），用于项目的告警渠道（对这些地址也可以用明文的 `http://`），以及下载插件索引里列出的构建文件。渠道的 URL 由项目管理员填写，请求却从服务端所在的网络发出，所以默认拒绝环回、私有、链路本地和其他非公网地址。请只允许接收方的地址，不要允许整个网络。设置了 --alert-channel-proxy 时，也可以填完整的主机名，例如 chat.example.com，表示可以通过代理访问它；没有代理时，主机名不起作用。可以重复使用；在环境变量里用逗号分隔。见 docs/alerts.md。 |
 | `--max-request-size` | `PLATYPUS_MAX_REQUEST_SIZE` | `1` | API 请求体的最大值，单位是 MiB，从 1 到 1024。更大的请求不会读取，直接返回 413。服务端处理请求体时，会把它放在内存里。写入主机的文件没有大小限制，因为它们是边接收边转发的；登录（16 KiB）、注册 agent 和安装插件（96 MiB）有各自的限制。 |
 | `--agent-hostname` | `PLATYPUS_AGENT_HOSTNAMES` |  | 除了 --external-addr 里的主机和环回名称，agent 还可以用哪些主机名连接这个服务端。agent 会把它连接的主机名写进握手，不在允许范围内的主机名会被服务端拒绝。可以重复使用；在环境变量里用逗号分隔。 |
-| `--feishu-webhook` | `PLATYPUS_FEISHU_WEBHOOK` |  | **机密信息** 飞书 / Lark 自定义机器人的 webhook URL。设置后，已批准的主机上线或离线时会向群里发消息。留空则不发外部通知。 |
-| `--feishu-webhook-file` | `PLATYPUS_FEISHU_WEBHOOK_FILE` |  | 从这个文件读取 --feishu-webhook（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和 --feishu-webhook 同时设置。 |
-| `--feishu-webhook-secret` | `PLATYPUS_FEISHU_WEBHOOK_SECRET` |  | **机密信息** 可选，飞书自定义机器人的签名密钥（“签名校验”下面显示的密钥）。机器人开启了签名校验时必须填写。 |
-| `--feishu-webhook-secret-file` | `PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE` |  | 从这个文件读取 --feishu-webhook-secret（去掉末尾的换行）。不能和 --feishu-webhook-secret 同时设置。 |
 | `--web-url` | `PLATYPUS_WEB_URL` |  | 网页界面对外的地址，用来生成外部通知里的主机链接，例如 `https://platypus.example.com`。留空：`https://<external-addr>`。如果前面有终止 TLS 的代理，或者浏览器访问的地址和 --external-addr 不同，请明确设置。 |
 | `--alert-channel-proxy` | `PLATYPUS_ALERT_CHANNEL_PROXY` |  | **机密信息** 项目的告警渠道通过哪个代理发送：`http://`、`https://` 或 socks5://[user:password@]host:port 用于所有渠道，写成 kind=URL 则只用于一种渠道。多个之间用逗号分隔。只有已知服务的主机名和 --allow-internal-address 里的主机名会通过代理访问；允许的内网地址直接连接；代理出故障时，不会改成直接发送。留空则直接连接，不使用 HTTPS_PROXY。见 docs/alerts.md。 |
 | `--alert-channel-proxy-file` | `PLATYPUS_ALERT_CHANNEL_PROXY_FILE` |  | 从这个文件读取 --alert-channel-proxy（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和 --alert-channel-proxy 同时设置。 |
@@ -86,9 +82,6 @@ plugin-index: https://plugins.example.com/index.json
 | `--smtp-password-file` | `PLATYPUS_SMTP_PASSWORD_FILE` |  | 从这个文件读取 --smtp-password（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和 --smtp-password 同时设置。 |
 | `--smtp-from` | `PLATYPUS_SMTP_FROM` |  | 邮件的发件人，例如 Platypus &lt;alerts@example.com&gt;。设置了 --smtp-address 时必须填写。 |
 | `--smtp-hourly-limit` | `PLATYPUS_SMTP_HOURLY_LIMIT` | `200` | 每个项目一小时最多发多少封邮件，防止有人用服务端发垃圾邮件。发给 5 个收件人的一封邮件算 5 封。达到限额后，告警会等待，稍后再发。 |
-| `--notify-language` | `PLATYPUS_NOTIFY_LANGUAGE` | `zh-CN` | --feishu-webhook 的消息使用的语言：en-US 或 zh-CN。项目的告警渠道各有自己的语言。 |
-| `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` |  | 主机上线和离线的外部通知使用的标题模板，格式是 Go text/template。留空则使用内置标题，语言由 --notify-language 决定。可用的字段和示例：docs/notifications.md。 |
-| `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` |  | 主机上线和离线的外部通知使用的正文模板，格式是 Go text/template。留空则使用内置正文，语言由 --notify-language 决定，包括主机、项目、系统、用户、IP 和时间。可用的字段和示例：docs/notifications.md。 |
 | `--metrics-listen` | `PLATYPUS_METRICS_LISTEN` | `127.0.0.1:9464` | 内部的运维端口（明文 HTTP），提供 Prometheus 的 /metrics、/debug/pprof/ 下的 net/http/pprof，以及 /livez 和 /readyz 健康检查。不要让公网能访问它：默认只监听环回地址；在 Kubernetes 里监听 0.0.0.0:9464，并且只在集群内开放这个端口。留空或 off 表示关闭。--listen 上也有这两个健康检查。见 docs/observability.md。 |
 | `--pyroscope-url` | `PLATYPUS_PYROSCOPE_URL` |  | 把持续性能剖析的数据（CPU、堆、goroutine、互斥锁、阻塞）推送到这个 Pyroscope 地址，例如 `http://pyroscope:4040`（也可以是 Grafana Cloud Profiles 或 Alloy 的 pyroscope.receive_http）。留空则不推送；--metrics-listen 上的 pprof 不受影响。链路追踪用标准的 OTEL_* 变量配置，不在这里设置。见 docs/observability.md。 |
 | `--pyroscope-user` | `PLATYPUS_PYROSCOPE_USER` |  | --pyroscope-url 的 HTTP basic auth 用户名（例如 Grafana Cloud 的 stack user id）。 |

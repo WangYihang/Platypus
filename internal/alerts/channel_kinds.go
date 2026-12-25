@@ -67,17 +67,40 @@ type channelKind struct {
 }
 
 var channelKinds = map[string]channelKind{
-	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false, SettingHostDetails: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
-	ChannelSlack:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelSlack), sendSlack},
-	ChannelFeishu:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelFeishu), sendFeishu},
-	ChannelTelegram: {map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}, 30 * time.Second, checkTelegram, sendTelegram},
-	ChannelWeCom:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelWeCom), sendWeCom},
-	ChannelDingTalk: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelDingTalk), sendDingTalk},
-	ChannelEmail:    {map[string]bool{settingRecipients: true, SettingWeeklyReport: false}, emailSpacing, checkEmail, sendEmail},
-	ChannelNtfy:     {map[string]bool{settingURL: true, settingTopic: true, settingToken: false}, 30 * time.Second, checkNtfy, sendNtfy},
-	ChannelGotify:   {map[string]bool{settingURL: true, settingToken: true}, 30 * time.Second, checkURL(ChannelGotify), sendGotify},
-	ChannelBark:     {map[string]bool{settingURL: true, settingDeviceKey: true}, 30 * time.Second, checkURL(ChannelBark), sendBark},
-	ChannelDiscord:  {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelDiscord), sendDiscord},
+	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false, SettingHostDetails: false, SettingPeople: false, SettingNote: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
+	ChannelSlack:    {withAbout(map[string]bool{settingURL: true}), 30 * time.Second, checkURL(ChannelSlack), sendSlack},
+	ChannelFeishu:   {withAbout(map[string]bool{settingURL: true, settingSigningKey: false}), 30 * time.Second, checkURL(ChannelFeishu), sendFeishu},
+	ChannelTelegram: {withAbout(map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}), 30 * time.Second, checkTelegram, sendTelegram},
+	ChannelWeCom:    {withAbout(map[string]bool{settingURL: true}), 30 * time.Second, checkURL(ChannelWeCom), sendWeCom},
+	ChannelDingTalk: {withAbout(map[string]bool{settingURL: true, settingSigningKey: false}), 30 * time.Second, checkURL(ChannelDingTalk), sendDingTalk},
+	ChannelEmail:    {withAbout(map[string]bool{settingRecipients: true, SettingWeeklyReport: false}), emailSpacing, checkEmail, sendEmail},
+	ChannelNtfy:     {withAbout(map[string]bool{settingURL: true, settingTopic: true, settingToken: false}), 30 * time.Second, checkNtfy, sendNtfy},
+	ChannelGotify:   {withAbout(map[string]bool{settingURL: true, settingToken: true}), 30 * time.Second, checkURL(ChannelGotify), sendGotify},
+	ChannelBark:     {withAbout(map[string]bool{settingURL: true, settingDeviceKey: true}), 30 * time.Second, checkURL(ChannelBark), sendBark},
+	ChannelDiscord:  {withAbout(map[string]bool{settingURL: true}), 30 * time.Second, checkURL(ChannelDiscord), sendDiscord},
+}
+
+// withAbout adds what a message may say about hosts to the settings of a kind.
+func withAbout(settings map[string]bool) map[string]bool {
+	for _, name := range []string{SettingAddresses, SettingPeople, SettingNote} {
+		settings[name] = false
+	}
+	return settings
+}
+
+// says has the settings that are about what messages have. All others name where
+// they go, or open it.
+var says = map[string]bool{SettingHostDetails: true, SettingWeeklyReport: true, SettingAddresses: true, SettingPeople: true, SettingNote: true}
+
+// AddressChanged reports whether changed gives a channel with the settings
+// stored another address, or another key for it.
+func AddressChanged(stored, changed storage.ChannelSettings) bool {
+	for name, value := range changed {
+		if !says[name] && value != stored[name] {
+			return true
+		}
+	}
+	return false
 }
 
 // ChannelKinds returns the kinds, sorted.
@@ -124,6 +147,9 @@ func (w *Channels) CheckChange(ctx context.Context, kind string, changed storage
 		if required && changed[name] == "" {
 			return "", fmt.Errorf("%s is required", name)
 		}
+		if s, ok := settingFormats[name]; ok && changed[name] != "" && !s.valid.MatchString(changed[name]) {
+			return "", fmt.Errorf("%s must be %s", name, s.is)
+		}
 	}
 	return k.check(ctx, w, changed)
 }
@@ -132,11 +158,6 @@ func checkURL(kind string) func(context.Context, *Channels, storage.ChannelSetti
 	return func(ctx context.Context, w *Channels, changed storage.ChannelSettings) (string, error) {
 		if utf8.RuneCountInString(changed[settingSigningKey]) > maxSigningKey {
 			return "", fmt.Errorf("signing_key is longer than %d characters", maxSigningKey)
-		}
-		for name, s := range settingFormats {
-			if v := changed[name]; v != "" && !s.valid.MatchString(v) {
-				return "", fmt.Errorf("%s must be %s", name, s.is)
-			}
 		}
 		if changed[settingURL] == "" {
 			return "", nil
@@ -159,7 +180,7 @@ func sendJSON(ctx context.Context, w *Channels, settings storage.ChannelSettings
 	m.listed, m.hosts = m.listed[:min(len(m.listed), maxListed)], m.hosts[:min(len(m.hosts), maxListed)]
 	if settings[SettingHostDetails] != "" {
 		var err error
-		if m.details, err = w.hostDetails(ctx, m); err != nil {
+		if m.details, err = w.hostDetails(ctx, settings, m); err != nil {
 			return &notify.SendError{Reason: "the details of the hosts could not be read", Retry: true}
 		}
 	}
@@ -204,7 +225,12 @@ func sendSlack(ctx context.Context, w *Channels, settings storage.ChannelSetting
 	if u, err := url.Parse(settings[settingURL]); err == nil {
 		host = u.Hostname()
 	}
-	body, err := json.Marshal(map[string]string{"text": m.slack(host)})
+	said := map[string]any{"text": m.slack(host)}
+	if m.hostsAbout != nil && host == slackHost {
+		// The text is for notifications then.
+		said["text"], said["blocks"] = slackClean(m.title()), m.aboutSlack()
+	}
+	body, err := json.Marshal(said)
 	if err != nil {
 		return errUnwritten
 	}
@@ -226,7 +252,11 @@ func (m message) slack(host string) string {
 }
 
 func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
-	body, err := notify.FeishuMessage(m.feishu(), settings[settingSigningKey], m.now)
+	card := m.feishu()
+	if m.hostsAbout != nil {
+		card = m.aboutFeishu()
+	}
+	body, err := card.Encode(settings[settingSigningKey], m.now)
 	if err != nil {
 		return errUnwritten
 	}
@@ -237,12 +267,12 @@ func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettin
 	return feishuError(answer)
 }
 
-func (m message) feishu() notify.Notification {
-	href, label := m.link()
-	return notify.Notification{
-		Title: m.title(), Body: m.text(feishuText, plain), Plain: true,
-		URL: href, LinkText: label,
+func (m message) feishu() notify.FeishuCard {
+	card := notify.FeishuCard{Title: m.title(), Colour: "blue", Sections: []string{m.text(feishuText, plain)}, Plain: true}
+	if href, label := m.link(); href != "" {
+		card.Buttons = []notify.FeishuLink{{Text: label, URL: href}}
 	}
+	return card
 }
 
 // feishuError reads the answer of a Feishu bot, which refuses a message

@@ -1,23 +1,7 @@
 {
     "source": {
-        "system": "系统日志",
-        "agent": "agent 和插件",
         "offline": "系统日志要直接从主机读取",
         "offlineHint": "服务端不保存这些日志，主机上线后就能看到。"
-    },
-    "view": {
-        "title": "agent 和插件的日志",
-        "pluginDescription": "这个插件最近在 agent 上写下并转发到服务端的日志，每 {{seconds}} 秒刷新一次。",
-        "empty": "还没有转发来的日志。",
-        "unsupported": "这台主机的 agent 不支持日志转发。重新安装 agent 后就能在这里看到它的日志。",
-        "notStreaming": "agent 没有连接，显示的是断开前收到的日志。",
-        "off": "这个项目关闭了日志转发，可以在项目设置里打开。",
-        "level": "转发 {{level}} 及以上级别"
-    },
-    "filter": {
-        "all": "全部来源",
-        "agent": "agent",
-        "plugin": "插件"
     },
     "settings": {
         "title": "日志转发",

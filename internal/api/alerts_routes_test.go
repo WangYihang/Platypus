@@ -97,7 +97,7 @@ func TestAlertRoutes(t *testing.T) {
 		routeCase{role: "operator", method: "DELETE", path: rule, status: 403},
 		routeCase{role: "admin", method: "DELETE", path: rule, status: 409},
 		routeCase{role: "operator", method: "GET", path: base + "/alert_channels", status: 403},
-		routeCase{role: "admin", method: "GET", path: base + "/alert_channels", status: 200, want: `{"channels":[],"server_bot":false,"unavailable":{"email":"this server has no mail server set; its operator sets one with --smtp-address"}}`},
+		routeCase{role: "admin", method: "GET", path: base + "/alert_channels", status: 200, want: `{"channels":[],"unavailable":{"email":"this server has no mail server set; its operator sets one with --smtp-address"}}`},
 		routeCase{role: "operator", method: "POST", path: base + "/alert_channels", body: `{}`, status: 403},
 		routeCase{role: "admin", method: "POST", path: base + "/alert_channels", body: `{"kind":"slack","name":"x","settings":{"url":"https://169.254.169.254/"}}`, status: 400},
 		routeCase{role: "admin", method: "POST", path: base + "/alert_channels", body: `{"kind":"slack","name":"x","settings":{"url":"https://8.8.8.8/secret"}}`, status: 201},

@@ -34,11 +34,14 @@ type Session struct {
 	watch     watch
 	turns     Turns
 	guest     Input // under the lock of turns
+
+	// One for each, so that keys of a guest which are dropped do not hold up the owner.
+	ownerTypes, guestTypes Typing
 }
 
 // NewSession is a session that carries the clipboard if it may.
 func NewSession(browser io.ReadWriter, desktop io.ReadWriteCloser, clipboard bool) *Session {
-	s := &Session{browser: NewViewer(browser), desktop: desktop}
+	s := &Session{browser: NewViewer(browser), desktop: desktop, ownerTypes: NewTyping(), guestTypes: NewTyping()}
 	s.clipboard.Store(clipboard)
 	return s
 }

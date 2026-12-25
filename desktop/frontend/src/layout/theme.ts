@@ -72,6 +72,9 @@ export const tones: Record<Tone, { fg: string; bg: string }> = {
     info: { fg: palette.info, bg: palette.infoSoft },
 };
 
+/** The colour of a tone where it is a dot or an icon of its own. */
+export const markColor = (tone: Tone) => (tone === "critical" ? palette.dangerSolid : tones[tone].fg);
+
 export const radius = {
     sm: "var(--radius-sm)",
     md: "var(--radius-md)",

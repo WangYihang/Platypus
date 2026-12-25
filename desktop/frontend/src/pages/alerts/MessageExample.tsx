@@ -13,9 +13,14 @@ import messages from "./messageExamples.json";
 import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
+// A message of a channel of the server names the project with each thing.
+function withProjects({ project, ...message }: { project: object }) {
+    return Object.fromEntries(Object.entries(message).map(([key, v]) => [key, Array.isArray(v) ? v.map((one: object) => ({ ...one, project })) : v]));
+}
+
 // MessageExample shows a webhook's message about each thing that the
 // channel is told of.
-export default function MessageExample({ hostEvents, events, weekly, details }: { hostEvents: boolean; events: readonly ChannelEvent[]; weekly: boolean; details: boolean }) {
+export default function MessageExample({ hostEvents, events, weekly, details, ofServer }: { hostEvents: boolean; events: readonly ChannelEvent[]; weekly: boolean; details: boolean; ofServer: boolean }) {
     const t = useT();
     const [chosen, setChosen] = useState("");
     const about = [
@@ -25,7 +30,7 @@ export default function MessageExample({ hostEvents, events, weekly, details }: 
         { value: "alerts", label: t("alerts:example.alerts") },
     ];
     const { value } = about.find((o) => o.value === chosen) ?? about[0]!;
-    const text = JSON.stringify(messages[value as keyof typeof messages], (key, v: unknown) => (key === "details" && !details ? undefined : v), 2);
+    const text = JSON.stringify(ofServer ? withProjects(messages[value as keyof typeof messages]) : messages[value as keyof typeof messages], (key, v: unknown) => (key === "details" && !details ? undefined : v), 2);
     return (
         <Disclosure summary={t("alerts:example.title")}>
             <div className="flex flex-wrap items-center justify-between gap-2">

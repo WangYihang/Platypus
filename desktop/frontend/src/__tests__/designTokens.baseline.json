@@ -2,9 +2,9 @@
     "colour": {},
     "dialogOrSpinner": {
         "components/CapabilityConfirmDialog.tsx": 1,
-        "components/EnrollmentWaitBanner.tsx": 1,
         "components/FormDialog.tsx": 1,
         "components/SecretDialog.tsx": 1,
+        "components/StateSign.tsx": 1,
         "components/StateView.tsx": 1,
         "components/ui/button.tsx": 1,
         "layout/ShortcutsDialog.tsx": 1,

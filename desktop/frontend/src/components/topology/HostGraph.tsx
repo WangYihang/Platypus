@@ -221,7 +221,7 @@ function cardsOf({ rest }: Picture, { hosts }: HostTree, { news, traffic, slug, 
             };
             return [host.id, { type: "host", data }];
         }),
-        [SERVER, { type: "server", height: LOW, data: count(hosts) }],
+        [SERVER, { type: "server", height: LOW, data: { ...count(hosts), waiting: hosts.filter((h) => h.state === "waiting").length } }],
         [MORE, { type: "more", data: { ...count(rest), high: rest.filter((h) => usesMuch(h.machine.usage)).length, slug } }],
     ]);
 }

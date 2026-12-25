@@ -34,13 +34,13 @@ function parentsIn(state: State): Map<string, string> {
 /** The topology of the past. sinceText: since when a host is offline. */
 export function treeAt(state: State, machines: ReadonlyMap<string, TopologyMachine>, sinceText: (at: number) => string): HostTree {
     const parents = parentsIn(state);
-    const hosts = [...state].flatMap(([id, { link, online, since }]): TreeHost[] => {
+    const hosts = [...state].flatMap(([id, { link, online, waiting, since }]): TreeHost[] => {
         const machine = machines.get(id);
         if (!machine) return [];
         return [{
             id,
             name: hostName({ ...machine, id }),
-            state: online ? "online" : "offline",
+            state: online ? "online" : waiting ? "waiting" : "offline",
             machine: { ...machine, online, approval_status: "approved" },
             parent: parents.get(id)!,
             ...(online ? { link: { a: parents.get(id)!, b: id, up: true, rtt_ns: link.rtt === undefined ? undefined : Math.max(link.rtt, 0.5) * 1e6, ...(link.via === HIDDEN && { through_another: true }) } } : { since: sinceText(since) }),

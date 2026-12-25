@@ -1,0 +1,43 @@
+{
+    "of": "{{host}} 的日志",
+    "toEnd": "跳到最新",
+    "copy": "复制日志",
+    "host": "选择主机",
+    "noHost": "打开一台主机的页面后可查看它的日志。",
+    "none": "没有日志",
+    "noneRound": "没有这台主机的准备记录。",
+    "gone": "这一条目的日志已不在：只保留最近 5 轮的日志。",
+    "step": {
+        "began": "开始准备",
+        "resumed": "再次尝试",
+        "downloading": "正在下载",
+        "downloaded": "已下载",
+        "installing": "正在安装",
+        "installed": "已安装",
+        "failed": "未能安装",
+        "done": "准备就绪",
+        "partly": "已结束",
+        "interrupted": "已中断",
+        "error": "错误",
+        "warn": "警告",
+        "info": "信息",
+        "debug": "调试"
+    },
+    "channel": {
+        "label": "选择日志",
+        "preparation": "准备主机",
+        "agent": "agent",
+        "wrote": "有日志的插件",
+        "silent": "其他插件",
+        "lines_other": "{{count}} 行"
+    },
+    "empty": {
+        "plugin": "这个插件没有写日志。插件通常只在遇到问题时才写。",
+        "agent": "agent 没有写“{{level}}”及以上级别的日志。",
+        "since": "服务端只有 {{time}} 启动之后收到的日志，每台主机最多 1000 行。",
+        "unsupported": "这台主机的 agent 不支持日志转发，重新安装 agent 后可以查看。",
+        "off": "这个项目关闭了日志转发，可以在项目设置中打开。",
+        "offline": "agent 没有连接，显示的是断开前收到的日志。",
+        "both": "{{none}}{{since}}"
+    }
+}

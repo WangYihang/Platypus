@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { useResetOnOpen } from "@/lib/useOnValueChange";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+import { hostHref } from "../../../layout/nav";
 import { useCurrentProject } from "../../../layout/ProjectShell";
 import {
     EnrollmentPreset,
@@ -13,6 +15,8 @@ import {
     listEnrollmentPresets,
     seedEnrollmentPresets,
 } from "../../../lib/api";
+import { lazyPart } from "../../../components/lazyPart";
+import StateView from "../../../components/StateView";
 import { PluginSpecDraft } from "../../../components/PluginSpecEditor";
 import { humanizeError } from "../../../lib/humanizeError";
 import { duration } from "../../../lib/time";
@@ -47,8 +51,11 @@ import DescriptionStep from "./steps/DescriptionStep";
 import ReviewStep from "./steps/ReviewStep";
 import RunStep from "./steps/RunStep";
 import { STEPS, Step } from "./steps";
+import { useArrivals } from "./useArrivals";
 import { useEnrollWizardOpen } from "./useEnrollWizardOpen";
-import { type T, useT } from "@/i18n";
+import { type T, useT, withTexts } from "@/i18n";
+
+const ArrivedStep = lazyPart(withTexts(() => import("./steps/ArrivedStep"), "host", "hosts", "plugins", "prepare"));
 
 type InstallPlatformsState = ReturnType<typeof useInstallPlatforms>;
 
@@ -538,8 +545,11 @@ export default function EnrollAgentWizard() {
     const t = useT();
     const project = useCurrentProject();
     const { open, setOpen } = useEnrollWizardOpen();
+    const navigate = useNavigate();
 
     const [step, setStep] = useState<Step>("pick_preset");
+    const arrivals = useArrivals(project.id, open && step === "run");
+    const arrived = arrivals?.kind === "arrived" ? arrivals : undefined;
     const [skipTLSVerification, setSkipTLSVerification] = useState(true);
     const [targetOS, setTargetOS] = useState("");
     const [targetArch, setTargetArch] = useState("");
@@ -576,7 +586,7 @@ export default function EnrollAgentWizard() {
 
     // Form state resets during render; the loads below stay in an
     // effect because they are what effects are for.
-    useResetOnOpen(open, () => {
+    const reset = () => {
         setStep("pick_preset");
         setTargetOS("");
         setTargetArch("");
@@ -590,7 +600,8 @@ export default function EnrollAgentWizard() {
         setIssued(null);
         setSubmitting(false);
         setEditingPresetID(null);
-    });
+    };
+    useResetOnOpen(open, reset);
 
     useEffect(() => {
         // The helper owns the loading/error branches so this effect
@@ -639,7 +650,11 @@ export default function EnrollAgentWizard() {
         }
     }
 
-    function finishToFleet() {
+    function finish() {
+        if (arrived) {
+            void navigate(hostHref(project.slug, arrived.first.id));
+            return;
+        }
         // Strip ?enroll AND set ?await=enroll in one history entry so
         // the existing wait banner picks up the new agent without the
         // URL flickering through an intermediate state.
@@ -723,49 +738,56 @@ export default function EnrollAgentWizard() {
                 <DialogHeader>
                     <DialogTitle>{t("enrollment:wizard.title")}</DialogTitle>
                     <DialogDescription>
-                        {t("enrollment:wizard.hint")}
+                        {t(arrived ? "prepare:arrived.hint" : "enrollment:wizard.hint")}
                     </DialogDescription>
                 </DialogHeader>
 
-                <StepIndicator current={step} />
-
-                <WizardStepView
-                    step={step}
-                    projectID={project.id}
-                    presets={presets}
-                    platforms={platforms}
-                    osList={osList}
-                    archList={archList}
-                    targetOS={targetOS}
-                    targetArch={targetArch}
-                    serverEndpoint={serverEndpoint}
-                    skipTLSVerification={skipTLSVerification}
-                    ttlSeconds={ttlSeconds}
-                    installMaxUses={installMaxUses}
-                    patMaxUses={patMaxUses}
-                    autoApprove={autoApprove}
-                    pluginSpecs={pluginSpecs}
-                    description={description}
-                    liveServerEndpoint={liveServerEndpoint}
-                    issued={issued}
-                    editingPresetID={editingPresetID}
-                    reviewSummary={reviewSummary}
-                    setStep={setStep}
-                    setTargetOS={setTargetOS}
-                    setTargetArch={setTargetArch}
-                    setServerEndpoint={setServerEndpoint}
-                    setSkipTLSVerification={setSkipTLSVerification}
-                    setTtlSeconds={setTtlSeconds}
-                    setInstallMaxUses={setInstallMaxUses}
-                    setPatMaxUses={setPatMaxUses}
-                    setAutoApprove={setAutoApprove}
-                    setPluginSpecs={setPluginSpecs}
-                    setDescription={setDescription}
-                    setPresets={setPresets}
-                    setEditingPresetID={setEditingPresetID}
-                    onPickPreset={applyPreset}
-                    onEditPreset={editPreset}
-                />
+                {arrived ? (
+                    <Suspense fallback={<StateView state="loading" />}>
+                        <ArrivedStep key={arrived.first.id} arrived={arrived.first} others={arrived.count - 1} onMore={reset} />
+                    </Suspense>
+                ) : (
+                    <>
+                        <StepIndicator current={step} />
+                        <WizardStepView
+                            step={step}
+                            projectID={project.id}
+                            presets={presets}
+                            platforms={platforms}
+                            osList={osList}
+                            archList={archList}
+                            targetOS={targetOS}
+                            targetArch={targetArch}
+                            serverEndpoint={serverEndpoint}
+                            skipTLSVerification={skipTLSVerification}
+                            ttlSeconds={ttlSeconds}
+                            installMaxUses={installMaxUses}
+                            patMaxUses={patMaxUses}
+                            autoApprove={autoApprove}
+                            pluginSpecs={pluginSpecs}
+                            description={description}
+                            liveServerEndpoint={liveServerEndpoint}
+                            issued={issued}
+                            editingPresetID={editingPresetID}
+                            reviewSummary={reviewSummary}
+                            setStep={setStep}
+                            setTargetOS={setTargetOS}
+                            setTargetArch={setTargetArch}
+                            setServerEndpoint={setServerEndpoint}
+                            setSkipTLSVerification={setSkipTLSVerification}
+                            setTtlSeconds={setTtlSeconds}
+                            setInstallMaxUses={setInstallMaxUses}
+                            setPatMaxUses={setPatMaxUses}
+                            setAutoApprove={setAutoApprove}
+                            setPluginSpecs={setPluginSpecs}
+                            setDescription={setDescription}
+                            setPresets={setPresets}
+                            setEditingPresetID={setEditingPresetID}
+                            onPickPreset={applyPreset}
+                            onEditPreset={editPreset}
+                        />
+                    </>
+                )}
 
                 <WizardFooter
                     step={step}
@@ -776,7 +798,8 @@ export default function EnrollAgentWizard() {
                     onBack={goBack}
                     onNext={goNext}
                     onGenerate={generateCommands}
-                    onFinish={finishToFleet}
+                    onFinish={finish}
+                    arrived={!!arrived}
                 />
             </DialogContent>
         </Dialog>

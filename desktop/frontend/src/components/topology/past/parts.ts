@@ -96,20 +96,23 @@ export interface PartState {
     /** How many go through each network, or SERVER. */
     to: [net: string, hosts: number][];
     offline: number;
+    /** How many wait for the server. */
+    waiting: number;
 }
 
 export function stateOfPart({ hosts }: Part, state: State, netOf: (host: string) => string): PartState {
     const to = new Map<string, number>();
-    let offline = 0;
+    let [offline, waiting] = [0, 0];
     for (const host of hosts) {
         const at = state.get(host);
         if (!at) continue;
-        if (!at.online) offline++;
+        if (at.waiting) waiting++;
+        else if (!at.online) offline++;
         else {
             const next = nextOf(at.link);
             const net = next === SERVER ? SERVER : netOf(next);
             to.set(net, (to.get(net) ?? 0) + 1);
         }
     }
-    return { to: [...to].sort((a, b) => b[1] - a[1]), offline };
+    return { to: [...to].sort((a, b) => b[1] - a[1]), offline, waiting };
 }

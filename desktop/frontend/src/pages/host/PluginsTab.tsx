@@ -46,7 +46,6 @@ import {
     listSystemPlugins,
 } from "../../lib/api/system_plugins";
 
-import PluginLogsDrawer from "./plugins/PluginLogsDrawer";
 import PublisherBadge from "./plugins/PublisherBadge";
 import { usePluginLatest } from "./plugins/usePluginLatest";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
@@ -58,11 +57,12 @@ import InlineError from "@/components/InlineError";
 import { Alert } from "@/components/ui/alert";
 import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
-import { HostActionButton } from "./HostContext";
+import { HostActionButton, useWhyNot } from "./HostContext";
 import PluginItem from "./PluginItem";
 import { lazyPart } from "@/components/lazyPart";
 import { t, useT, withTexts } from "@/i18n";
 import { pluginAbout, pluginName } from "@/lib/pluginName";
+import { useTerminals } from "@/terminal/terminals";
 
 const UpgradePluginDialog = lazyPart(withTexts(() => import("./plugins/UpgradePluginDialog"), "plugins"), ({ open, onClose }) => ({
     open,
@@ -71,8 +71,6 @@ const UpgradePluginDialog = lazyPart(withTexts(() => import("./plugins/UpgradePl
 
 interface Props {
     projectID: string;
-    /** Host row UUID — used for cache keys + react-query invalidation. */
-    hostID: string;
     /**
      * The host's agent_id (cert SAN). All `/agents/:agent_id/...`
      * endpoints key on this, NOT on the host row UUID. Empty string
@@ -96,7 +94,6 @@ interface Props {
 // and read their log, which the server keeps.
 export default function PluginsTab({
     projectID,
-    hostID,
     agentID,
     hostOS,
     active,
@@ -166,7 +163,6 @@ export default function PluginsTab({
         void queryClient.invalidateQueries({ queryKey });
     }
 
-    const [logsTarget, setLogsTarget] = useState<InstalledPlugin | null>(null);
     const [upgrading, setUpgrading] = useState<InstalledPlugin | null>(null);
     // Newest marketplace version per installed plugin (#475).
     const latestOf = usePluginLatest(projectID, active && agentID !== "");
@@ -297,7 +293,6 @@ export default function PluginsTab({
                                     enable.mutate({ id: p.id, enabled: next })
                                 }
                                 onUninstall={() => setConfirming(p)}
-                                onViewLogs={() => setLogsTarget(p)}
                                 latest={latestOf(p)}
                                 onUpgrade={() => setUpgrading(p)}
                                 onPermissions={
@@ -378,13 +373,6 @@ export default function PluginsTab({
                     {t("host:plugins.uninstall.purge")}
                 </CheckboxLabel>
             </ConfirmDialog>
-
-            <PluginLogsDrawer
-                projectID={projectID}
-                hostID={hostID}
-                plugin={logsTarget}
-                onClose={() => setLogsTarget(null)}
-            />
 
             {upgrading && (
                 <Suspense fallback={null}>
@@ -495,7 +483,6 @@ function PluginRow({
     latest,
     onToggle,
     onUninstall,
-    onViewLogs,
     onUpgrade,
     onPermissions,
 }: {
@@ -506,12 +493,14 @@ function PluginRow({
     latest?: string;
     onToggle: (next: boolean) => void;
     onUninstall: () => void;
-    onViewLogs: () => void;
     onUpgrade: () => void;
     /** Set for a plugin whose permissions can be changed. */
     onPermissions?: () => void;
 }) {
     const t = useT();
+    // In the panel, whose host is that of the page.
+    const { log, showLog } = useTerminals();
+    const mayNotRead = useWhyNot("hosts:logs");
     const lacks = onPermissions ? withheld(plugin) : [];
     return (
         <PluginItem
@@ -566,7 +555,7 @@ function PluginRow({
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={onViewLogs}>
+                            <DropdownMenuItem disabled={mayNotRead !== ""} title={mayNotRead} onClick={() => showLog({ host: log.host, channel: plugin.id })}>
                                 <ScrollText className="size-4" />
                                 {t("host:plugins.logs")}
                             </DropdownMenuItem>

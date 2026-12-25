@@ -1,0 +1,81 @@
+{
+    "title": "Preparing the host",
+    "upgrading": "Updating the host's plugins",
+    "ready": "The host is ready",
+    "upgraded": "The host's plugins are updated",
+    "partly_one": "{{count}} plugin could not be installed",
+    "partly_other": "{{count}} plugins could not be installed",
+    "left": "about {{n}} s left",
+    "took": "took {{time}}",
+    "short": "< 0.1 s",
+    "starting": "Starting.",
+    "collecting": "Information about the host is being collected for the first time.",
+    "now": {
+        "downloading": "Downloading {{what}}",
+        "installing": "Installing {{what}}",
+        "installed": "Installed {{what}}",
+        "failed": "Could not install {{what}}"
+    },
+    "failedOne": "“{{name}}” could not be installed: {{reason}}",
+    "failedMany_one": "“{{name}}” could not be installed: {{reason}} {{count}} more failed.",
+    "failedMany_other": "“{{name}}” could not be installed: {{reason}} {{count}} more failed.",
+    "missing": "{{count}} missing",
+    "log": "View log",
+    "retry": "Retry",
+    "connected": "Connected",
+    "group": {
+        "terminal": "Terminal",
+        "files": "Files",
+        "system": "System",
+        "services": "Services",
+        "security": "Security"
+    },
+    "reason": {
+        "no_space": "the host has no free disk space.",
+        "extract_failed": "its files could not be written on the host.",
+        "catalog_write_failed": "its files could not be written on the host.",
+        "load_failed": "the agent could not load it.",
+        "publisher_key_invalid": "its signature is not valid.",
+        "publisher_key_conflict": "the host trusts another key of its publisher.",
+        "publisher_key_persist_failed": "its files could not be written on the host.",
+        "sha256_mismatch": "it did not arrive as it was sent.",
+        "agent_ending": "the agent was stopping.",
+        "interrupted": "the connection was lost.",
+        "timeout": "it took too long.",
+        "not_sent": "the server could not send it.",
+        "needs_agent_upgrade": "the agent is too old for it.",
+        "capability_overgrant": "it asks for a permission that it may not have.",
+        "other": "the agent refused it."
+    },
+    "hostState": "Preparing",
+    "hostCount": "{{done}} / {{total}}",
+    "waiting": {
+        "terminal": "The terminal opens when the host can start one.",
+        "typed": "What you type now is sent then.",
+        "view": "{{view}} opens when its plugins are installed.",
+        "viewWhy": "The server is still installing plugins on this host. Nothing needs to be done."
+    },
+    "arrived": {
+        "hint": "The install command has run, and the host is connected to the server.",
+        "waiting": "Waiting for the host. When the command has run, its progress shows here.",
+        "others_one": "{{count}} more host has connected.",
+        "others_other": "{{count}} more hosts have connected.",
+        "pending": "The host waits for approval. Its plugins are installed once it is approved.",
+        "open": "Go to the host",
+        "terminal": "Open a terminal",
+        "terminalWhat": "Run commands on this host",
+        "tags": "Tags",
+        "tagsWhat": "Group hosts by purpose or environment",
+        "more": "Add another host",
+        "moreWhat": "Create a new install command"
+    },
+    "event": {
+        "first_one": "The host is ready: {{count}} plugin in {{time}}",
+        "first_other": "The host is ready: {{count}} plugins in {{time}}",
+        "upgrade_one": "{{count}} plugin updated in {{time}}",
+        "upgrade_other": "{{count}} plugins updated in {{time}}",
+        "partly": "{{done}} of {{total}} plugins installed in {{time}}",
+        "failed": "“{{name}}” could not be installed: {{reason}}",
+        "retry": "Installation of the missing plugins started again"
+    }
+}

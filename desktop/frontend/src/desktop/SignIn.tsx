@@ -37,7 +37,7 @@ export default function SignIn({ needs, rdp, onSubmit, onCancel }: Props) {
                 <Input autoFocus={!asksName} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <div className="flex gap-2">
-                <Button type="submit" size="sm">
+                <Button type="submit" size="sm" disabled={asksName && !username.trim()}>
                     {t("desktop:signIn.submit")}
                 </Button>
                 <Button type="button" size="sm" variant="outline" onClick={onCancel}>

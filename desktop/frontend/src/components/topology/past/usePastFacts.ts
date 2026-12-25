@@ -31,8 +31,8 @@ export function usePastFacts(snapshot: TopologySnapshot | undefined, history: To
             last: lastBefore(links, from),
             /** Behind whom each host is, or was last. */
             was: new Map([...links].map(([host, list]) => [host, nextOf(list.at(-1))])),
-            /** When anything changed, the oldest first. */
-            times: [...links.values()].flat().flatMap((l) => (l.to === undefined ? [l.from] : [l.from, l.to])).sort((a, b) => a - b),
+            /** When the picture changes, the oldest first. */
+            times: [...links.values()].flat().flatMap((l) => [l.from, l.to, l.waits].filter((x) => x !== undefined)).sort((a, b) => a - b),
             nameOf: (host: string) => hostName({ ...machines.get(host), id: host }),
         };
     }, [machines, history]);

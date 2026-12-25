@@ -3,7 +3,8 @@ import { ArrowLeft, MapPinOff, X } from "lucide-react";
 
 import type { PlacedHosts } from "@/components/hostmap/cluster";
 import HostMap from "@/components/hostmap/HostMap";
-import { hostCount, listed, placeName, placePrecision, placeRegion } from "@/components/hostmap/placeName";
+import OpenAlerts from "@/components/hostmap/OpenAlerts";
+import { hostCount, listed, openAlerts, placeName, placePrecision, placeRegion } from "@/components/hostmap/placeName";
 import HostLink from "@/components/HostLink";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import OsName from "@/components/OsName";
@@ -28,7 +29,7 @@ import { useT } from "@/i18n";
 export type Shown = "all" | { places: readonly string[] } | { place: string };
 
 /** Hosts that are at no place, by the id the server lists them under. */
-const ELSEWHERE = [
+export const ELSEWHERE = [
     { id: "no_address", name: "topology:elsewhere.noAddress", hint: "topology:elsewhere.noAddressWhy" },
     { id: "unknown", name: "topology:elsewhere.unknown", hint: "topology:elsewhere.unknownWhy" },
 ] as const;
@@ -66,11 +67,13 @@ export function PlacesMap({
     shown,
     onShow,
     pageScrolls,
+    kind,
 }: {
     places: readonly PlacedHosts[];
     shown: Shown;
     onShow: (shown: Shown) => void;
     pageScrolls?: boolean;
+    kind?: "flat" | "globe";
 }) {
     const selected = useMemo(() => {
         if (shown === "all") return [];
@@ -81,12 +84,30 @@ export function PlacesMap({
             places={places}
             selected={selected}
             pageScrolls={pageScrolls}
+            kind={kind}
             onOpen={(opened) => {
                 const one = only(opened);
                 onShow(one ? { place: one.id } : { places: opened.map((p) => p.id) });
             }}
         />
     );
+}
+
+/** What was pressed to change the list may be gone: the focus goes on at the
+ *  new heading, which also brings it into sight on a phone, or without one at
+ *  the place that was open. opened says that the user opened the list itself. */
+export function useFocusOnShown(shown: Shown, opened = false) {
+    const list = useRef<HTMLElement>(null);
+    const was = useRef(opened ? null : shown);
+    useEffect(() => {
+        const before = was.current;
+        was.current = shown;
+        if (before === shown) return;
+        const left = before && before !== "all" && "place" in before ? before.place : undefined;
+        const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-place]") ?? [])];
+        (list.current?.querySelector("h2") ?? rows.find((r) => r.dataset.place === left) ?? rows[0])?.focus();
+    }, [shown]);
+    return list;
 }
 
 /** PlacesList is the places, or the hosts of one. With onClose it was opened
@@ -111,14 +132,7 @@ export function PlacesList({
     className: string;
 }) {
     const t = useT();
-    // What was pressed may be gone: the focus goes on at the new heading,
-    // which also brings it into sight on a phone.
-    const list = useRef<HTMLElement>(null);
-    const was = useRef(onClose ? null : shown);
-    useEffect(() => {
-        if (was.current !== shown) list.current?.querySelector("h2")?.focus();
-        was.current = shown;
-    }, [shown]);
+    const list = useFocusOnShown(shown, onClose !== undefined);
     const some = shown === "all" ? null : shown;
     const back = some ? () => onShow("all") : undefined;
     return (
@@ -200,7 +214,7 @@ function PlaceList({
     );
 }
 
-function Heading({
+export function Heading({
     title,
     note,
     onBack,
@@ -248,7 +262,7 @@ function PlaceRow({
         <li>
             <Button
                 variant="ghost"
-                aria-label={listed(t, name, detail, hostCount(count))}
+                aria-label={listed(t, name, detail, hostCount(count), openAlerts(count))}
                 className="h-auto w-full justify-start rounded-none px-4 py-2 text-left font-normal whitespace-normal"
                 onClick={onOpen}
             >
@@ -257,6 +271,7 @@ function PlaceRow({
                     <span className="block break-words text-text-primary">{name}</span>
                     {detail && <span className="block text-xs text-text-muted">{detail}</span>}
                 </span>
+                {count.alerts > 0 && <OpenAlerts count={count} />}
                 <span className="text-xs text-text-secondary tabular-nums">
                     {count.online < count.hosts
                         ? t("topology:places.online", { online: count.online, all: count.hosts })
@@ -268,7 +283,7 @@ function PlaceRow({
 }
 
 // PlaceHosts are the hosts of a place, page by page.
-function PlaceHosts({
+export function PlaceHosts({
     project,
     id,
     place,

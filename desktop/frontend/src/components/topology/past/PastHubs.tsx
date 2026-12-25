@@ -44,15 +44,15 @@ export default function PastHubs(seen: Seen) {
                 {next.filter((h) => behind.has(h)).map((id) => {
                     const at = state.get(id)!;
                     const deep = all(id, new Set([id]));
-                    const offline = deep.filter((h) => !state.get(h)!.online).length;
+                    const offline = deep.filter((h) => !state.get(h)!.online && !state.get(h)!.waiting).length;
                     return (
                         <div key={id} className={cn(of !== SERVER && "ml-3 border-l border-border-strong pl-3")}>
                             <div className={cn("mb-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text-secondary", lit.has(id) && (at.online ? "border-text-primary" : "border-danger"), chosen === id && "ring-1 ring-text-primary")}>
                                 <Button variant="link" onClick={() => onChoose(id)} className="h-auto w-full justify-start p-0 text-text-primary">
-                                    <StatusDot tone={at.online ? "success" : lit.has(id) ? "danger" : "neutral"} />
+                                    <StatusDot tone={at.online ? "success" : at.waiting ? "info" : lit.has(id) ? "danger" : "neutral"} />
                                     <span className="truncate">{nameOf(id)}</span>
                                     <span className="ml-auto shrink-0 text-xs font-normal text-text-secondary tabular-nums">
-                                        {at.online ? rttText((at.link.rtt ?? 0) * 1e6) : t("common:host.offline")}
+                                        {at.online ? rttText((at.link.rtt ?? 0) * 1e6) : t(at.waiting ? "common:host.waiting" : "common:host.offline")}
                                     </span>
                                 </Button>
                                 <span className="mt-1 flex items-center justify-between gap-3">

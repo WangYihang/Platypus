@@ -30,7 +30,7 @@ const ANSWERS: Record<string, () => unknown> = {
         approved: 3, online: 2, offline: 1, recently_offline: 0, recently_offline_days: 7, pending: 1,
         recently_offline_hosts: [], pending_hosts: [{ id: "h9", hostname: "new", alias: "", last_seen_at: "2026-01-01T00:00:00Z" }],
     }),
-    "hosts/places": () => ({ places: [], no_address: { hosts: 3, online: 2 }, unknown: { hosts: 0, online: 0 }, database: true }),
+    "hosts/places": () => ({ places: [], no_address: { hosts: 3, online: 2, alerts: 0 }, unknown: { hosts: 0, online: 0, alerts: 0 }, through_others: 0, database: true }),
     "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
     problems: () => ({
         problems: [], counts: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, kinds: {}, hosts: 0, expected: 0, can_mark: false,

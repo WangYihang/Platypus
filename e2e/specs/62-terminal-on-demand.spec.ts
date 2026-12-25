@@ -44,9 +44,9 @@ test("a terminal opens on click only, and then stays open", async ({ page }) => 
 
     await page.getByTestId("host-view-files").click();
     await expect(rows).toContainText("still-42");
-    await page.getByRole("button", { name: "Collapse terminal" }).click();
+    await page.getByRole("button", { name: "Collapse the panel" }).click();
     await expect(page.getByTestId("terminal-dock")).toHaveAttribute("data-open", "false");
-    await page.getByRole("button", { name: "Expand terminal" }).click();
+    await page.getByRole("button", { name: "Expand the panel" }).click();
     await expect(rows).toContainText("still-42");
     await expect(page.locator(".xterm")).toHaveCount(1);
     expect(await openShellCount()).toBe(before + 1);

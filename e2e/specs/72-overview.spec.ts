@@ -173,8 +173,8 @@ for (const width of [1440, 390]) {
         await map(page).getByRole("button", { name: /^San Jose/ }).click();
         const places = card(page).getByRole("region", { name: "Places" });
         await expect(places.getByRole("link", { name: "web-fra-01" })).toHaveAttribute("href", /\/hosts\/host-web-fra-01/);
-        await places.getByRole("button", { name: "Close places" }).click();
-        await expect(map(page)).toBeFocused();
+        await places.getByRole("button", { name: "All places" }).click();
+        await expect(places.getByRole("button", { name: /^San Jose/ })).toBeFocused();
         expect((await card(page).boundingBox())!.height).toBe(size!.height);
 
         // The topology, which is remembered and then loaded alone.
@@ -185,9 +185,9 @@ for (const width of [1440, 390]) {
         const host = card(page).getByRole("link", { name: /^web-sjc-01, .*140 ms, connected through web-fra-01$/ });
         await expect(host).toBeVisible();
         expect(asked).toContain("topology");
-        expect(asked).not.toContain("places");
         expect(code).not.toContain("OverviewMap");
-        expect((await card(page).boundingBox())!.height).toBe(size!.height);
+        // On a phone the map has its list below it.
+        if (width > 640) expect((await card(page).boundingBox())!.height).toBe(size!.height);
         await expect(host).toHaveAttribute("href", "/projects/default/hosts/host-web-sjc-01/info");
         await host.press("Enter");
         await expect(page.getByRole("dialog")).toContainText("web-sjc-01");
@@ -235,16 +235,19 @@ test("the page scrolls over the hosts, which zoom with ctrl", async ({ page }) =
     await expect.poll(async () => (await host.boundingBox())!.width).toBeGreaterThan(width);
 });
 
-test("hosts at no known place are said to be, beside the topology", async ({ page }) => {
+test("hosts at no known place are in the topology, and the map says so", async ({ page }) => {
     const state = busyProject();
-    state.places = { ...state.places, places: [], unknown: { hosts: 17, online: 14 } };
+    state.places = { ...state.places, places: [], unknown: { hosts: 17, online: 14, alerts: 0 } };
     await fakeOverview(page, state);
     await fakeTopology(page);
     await loginAsAdmin(page);
     await page.goto(URL);
+    const host = card(page).getByRole("link", { name: /^web-fra-01/ });
+    await expect(host).toBeVisible();
+    await card(page).getByRole("tab", { name: "Flat" }).click();
     await expect(card(page)).toContainText("No host has a known place");
     await card(page).getByRole("button", { name: "Show topology" }).click();
-    await expect(card(page).getByRole("link", { name: /^web-fra-01/ })).toBeVisible();
+    await expect(host).toBeVisible();
 });
 
 test.describe("with a finger", () => {

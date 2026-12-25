@@ -167,8 +167,10 @@ func (s *Service) archiveHost(ctx context.Context, c *Call, req *HostDecisionReq
 		c.setMeta("reason", req.Reason)
 		return &Done{}, nil
 	}
-	s.tellWorkers(ctx, c, ActArchiveHost, "")
-	if err := s.decide(ctx, c, req, "archive", s.db.Hosts().Archive); err != nil {
+	told := s.tellWorkers(ctx, c, ActArchiveHost, "")
+	err := s.decide(ctx, c, req, "archive", s.db.Hosts().Archive)
+	told.ended(c.Host.ID, endOf(err))
+	if err != nil {
 		return nil, err
 	}
 	s.cancelHostJobs(ctx, c.Host, resumable.ReasonHostArchived)

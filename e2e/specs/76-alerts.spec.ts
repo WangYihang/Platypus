@@ -181,6 +181,7 @@ test("the real server keeps the URL of a channel to itself", async ({ page }) =>
     // A documentation name: it does not resolve, and nothing is sent to it.
     await dialog.getByLabel("URL").fill("https://pager.invalid/token");
     await dialog.getByRole("checkbox", { name: "Tell when a host goes online or offline" }).click();
+    await dialog.getByRole("button", { name: /^Tell also when/ }).click();
     await dialog.getByRole("checkbox", { name: "A plugin is upgraded" }).click();
     await dialog.getByRole("button", { name: "Add channel" }).click();
     await expect(page.getByTestId("alert-channels-table")).toContainText("pager.invalid · host events · 1 other event");

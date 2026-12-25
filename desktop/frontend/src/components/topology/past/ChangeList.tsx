@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import { ChevronDown, ChevronRight, Plus, Shuffle, Undo2, Unplug } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Power, Shuffle, Undo2, Unplug } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
@@ -13,6 +13,7 @@ const SIGN: Record<Kind, ReactNode> = {
     lost: <Unplug aria-hidden className="mt-0.5 size-3.5 shrink-0 text-danger" />,
     back: <Undo2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-success" />,
     moved: <Shuffle aria-hidden className="mt-0.5 size-3.5 shrink-0" />,
+    stop: <Power aria-hidden className="mt-0.5 size-3.5 shrink-0 text-text-secondary" />,
     new: <Plus aria-hidden className="mt-0.5 size-3.5 shrink-0" />,
 };
 const ROW = "h-auto w-full items-start justify-start rounded-none text-left font-normal whitespace-normal focus-visible:ring-inset";

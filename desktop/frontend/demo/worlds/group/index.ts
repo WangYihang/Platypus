@@ -31,6 +31,7 @@ const centre: ProjectData = {
         { id: "finance-copy", name: "财务数据库异机副本", path: "/srv/backup/finance/finance-*.dump", tag: "role=backup", max_age_sec: 26 * HOUR, min_size: GB },
     ],
     busyRule: { name: "办公系统繁忙", tag: "role=oa" }, channel, inspection,
+    displays: [{ name: "一楼大厅", names: false, from: "10.10.2.31" }],
     machines: [
         machine("10.10.1.1", { router: true, quiet: 11 }), expected("10.10.1.60", "机房温湿度监测", 210, { quiet: 47 }), expected("10.10.1.71", "存储设备管理口", 210, { quiet: 2 * MINUTE }), machine("10.10.1.99", { firstSeen: OPENED - 3 * DAY - 9341, quiet: 17 * MINUTE }),
     ],
@@ -54,6 +55,7 @@ const plant: ProjectData = {
         { id: "mes-dump", name: "生产管理数据库备份", path: "/var/lib/pgsql/backup/mes-*.dump", tag: "role=mes", max_age_sec: 26 * HOUR, min_size: GB },
     ],
     busyRule: { name: "生产管理系统繁忙", tag: "role=mes" }, channel, inspection,
+    displays: [{ name: "值班室", names: true, from: "10.20.8.52" }, { name: "二号车间入口", names: false, from: "10.20.8.53" }],
     machines: [
         machine("10.20.1.1", { router: true, quiet: 9 }), machine("10.20.8.1", { router: true, quiet: 13 }), expected("10.20.8.31", "一号线控制器", 190, { quiet: 4 }), expected("10.20.8.32", "二号线控制器", 190, { quiet: 6 }), expected("10.20.8.41", "三坐标测量机", 190, { quiet: 38 }), expected("10.20.8.51", "车间看板", 122, { quiet: 21 }),
         machine("10.20.8.112", { mac: "02:00:5e:00:53:70", madeUp: true, firstSeen: OPENED - DAY - 7 * HOUR - 1290, quiet: 5 * HOUR + 771 }), machine("192.168.10.1", { router: true, quiet: 12 }), expected("192.168.10.21", "宣城厂区控制器", 150, { quiet: 4 * MINUTE }),
@@ -76,6 +78,7 @@ const commerce: ProjectData = {
     former: { "web-01:/etc/nginx/conf.d/mall.conf": () => nginxConf(MALL, false) },
     backups: [{ id: "mall-dump", name: "商城数据库备份", path: "/var/lib/postgresql/backup/mall-*.dump", tag: "role=db", max_age_sec: 26 * HOUR, min_size: GB }],
     busyRule: { name: "商城服务器繁忙", tag: "role=web" }, channel, inspection,
+    displays: [],
     machines: [
         machine("198.51.100.1", { router: true, quiet: 14 }), expected("198.51.100.2", "云服务商 DNS", 176, { quiet: 23 }), machine("203.0.113.1", { router: true, quiet: 12 }), machine("10.10.2.1", { router: true, quiet: 8 }),
         expected("10.10.2.70", "二楼打印机", 175, { quiet: 26 * MINUTE }), expected(CHEN.ip, "陈思远的电脑", 141, { mac: "02:00:5e:00:53:4d", madeUp: true, quiet: 3 * MINUTE }), expected(LI.ip, "李文静的电脑", 141, { quiet: 95 }),

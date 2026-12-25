@@ -15,6 +15,8 @@ interface Props {
     onNext: () => void;
     onGenerate: () => void;
     onFinish: () => void;
+    /** The host of the command is there. */
+    arrived: boolean;
 }
 
 // WizardFooter renders the per-step action row at the bottom of the
@@ -30,6 +32,7 @@ export default function WizardFooter({
     onNext,
     onGenerate,
     onFinish,
+    arrived,
 }: Props) {
     const t = useT();
     if (step === "pick_preset") {
@@ -49,7 +52,7 @@ export default function WizardFooter({
                 }}
             >
                 <Button onClick={onFinish} data-testid="enroll-wizard-finish">
-                    {t("enrollment:wizard.done")}
+                    {t(arrived ? "prepare:arrived.open" : "enrollment:wizard.done")}
                 </Button>
             </div>
         );

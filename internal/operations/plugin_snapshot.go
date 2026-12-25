@@ -62,6 +62,15 @@ func snapshotInstalled(ctx context.Context, db *storage.DB, hostID string, build
 	if err := db.HostPlugins().RecordReported(context.WithoutCancel(ctx), hostID, r, time.Now()); err != nil {
 		log.Warn("plugin snapshot: host %s plugin %s: %v", hostID, build.PluginID, err)
 	}
+	settlePreparation(ctx, db, hostID, build.PluginID)
+}
+
+// settlePreparation: a plugin that a round could not install is no failure any
+// more.
+func settlePreparation(ctx context.Context, db *storage.DB, hostID, pluginID string) {
+	if err := db.HostPreparations().Settle(context.WithoutCancel(ctx), hostID, pluginID); err != nil {
+		log.Warn("host preparation: host %s plugin %s: %v", hostID, pluginID, err)
+	}
 }
 
 // snapshotRemoved records that pluginID left hostID.
@@ -73,6 +82,7 @@ func snapshotRemoved(ctx context.Context, db *storage.DB, hostID, pluginID strin
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		log.Warn("plugin snapshot: host %s plugin %s: %v", hostID, pluginID, err)
 	}
+	settlePreparation(ctx, db, hostID, pluginID)
 }
 
 // snapshotEnabled records a plugin enabled or disabled.

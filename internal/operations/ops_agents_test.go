@@ -252,7 +252,7 @@ func TestRefreshHost_CleansTexts(t *testing.T) {
 		}}}
 	}, f.hostA.AgentID)
 	l := &AgentLink{s: New(Deps{DB: f.db, Links: links}), agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}}
-	h := l.refreshHost()
+	h := l.refreshHost(t.Context())
 	if h == nil || h.ID != f.hostA.ID || h.Hostname != "wéb-1" || h.ProductName != "Model X" || h.GPUSummary != "ACME G1" || h.NumCPU != 4 {
 		t.Fatalf("host = %+v", h)
 	}

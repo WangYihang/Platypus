@@ -35,9 +35,12 @@ type world struct {
 	kills int // stored so far
 }
 
-func newWorld(t *testing.T, hosts int) *world {
+func newWorld(t *testing.T, hosts int) *world { return newWorldOf(t, 1, hosts) }
+
+// newWorldOf has more projects; host is of the first.
+func newWorldOf(t *testing.T, projects, hosts int) *world {
 	db := storagetest.OpenDB(t)
-	w := &world{T: t, db: db, now: time.Now().UTC().Truncate(time.Second), fleet: storagetest.SeedFleet(t, db, 1, hosts)}
+	w := &world{T: t, db: db, now: time.Now().UTC().Truncate(time.Second), fleet: storagetest.SeedFleet(t, db, projects, hosts)}
 	w.host = w.fleet.Hosts[0][0]
 	w.e = w.engine()
 	w.must(w.e.Timer(t.Context()))

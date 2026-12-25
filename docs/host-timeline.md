@@ -34,7 +34,7 @@ to one hour after. Alerts and *Logins* have that link too.
 | `commands` | The [command history](inventory/environment.md#environment) | when it was run, by the host's clock; else when it was first seen | `inventory:history` |
 | `connections` | The agent of the host connected, or was disconnected | the server's clock | `hosts:read` |
 | `alerts` | [Alerts](alerts.md), when they opened | the server's clock | `hosts:read`, and [what the alert is about](alerts.md#permissions) |
-| `platypus` | What people did to the host through Platypus: terminals, commands, files, upgrades. Not which pages they looked at. Long commands are [shortened](permissions.md#commands-in-the-activity-log) without `inventory:history` | the server's clock | `activity:read` |
+| `platypus` | What people did to the host through Platypus: terminals, commands, files, upgrades. Also how the server installed or upgraded the host's plugins: one entry each time, and one for each plugin that failed. Not which pages they looked at. Long commands are [shortened](permissions.md#commands-in-the-activity-log) without `inventory:history` | the server's clock | `activity:read` |
 
 You see the sources you may read. The answer names the others and the
 permission each needs. Rows are masked as in the source's own list.

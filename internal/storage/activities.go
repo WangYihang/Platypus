@@ -3,7 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -119,8 +119,9 @@ func (r *ActivityRepo) RecordWithin(ctx context.Context, e *Activity, window tim
 }
 
 // recordWithEvent inserts e and, in the same transaction, tells channels of
-// the event it stands for. The row must not depend on them: when they
-// cannot be told, it is stored alone.
+// the event it stands for. While the database is busy or away neither happens,
+// for the caller to try again. If only the channels can never be told, the row
+// is stored alone.
 func (r *ActivityRepo) recordWithEvent(ctx context.Context, e *Activity) error {
 	if event, _, _ := activityEvent(e); event == "" {
 		return insertActivity(ctx, r.db, e, "")
@@ -131,14 +132,15 @@ func (r *ActivityRepo) recordWithEvent(ctx context.Context, e *Activity) error {
 		}
 		return noteActivityEvent(ctx, tx, e)
 	})
-	if err == nil {
-		return nil
+	if err == nil || !IsRefused(err) {
+		return err
 	}
-	slog.WarnContext(ctx, "channels not told of an event", slog.String("action", e.Action), slog.String("error", err.Error()))
-	// The time of ctx may be used up.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-	defer cancel()
-	return insertActivity(ctx, r.db, e, "")
+	if alone := insertActivity(ctx, r.db, e, ""); alone != nil {
+		return alone
+	}
+	slog.ErrorContext(ctx, "activity.event_lost", "action", e.Action, "target_id", e.TargetID, "target", e.TargetLabel,
+		"actor", e.ActorUser, "error", err.Error())
+	return nil
 }
 
 func inTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
@@ -157,7 +159,7 @@ func inTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
 // fields.
 func normalizeActivity(e *Activity) error {
 	if e == nil {
-		return errors.New("activities: nil event")
+		return fmt.Errorf("%w: activities: nil event", ErrRefused)
 	}
 	if e.At.IsZero() {
 		e.At = time.Now().UTC()
@@ -169,10 +171,10 @@ func normalizeActivity(e *Activity) error {
 		e.Outcome = OutcomeSuccess
 	}
 	if e.Category == "" {
-		return errors.New("activities: category required")
+		return fmt.Errorf("%w: activities: category required", ErrRefused)
 	}
 	if e.Action == "" {
-		return errors.New("activities: action required")
+		return fmt.Errorf("%w: activities: action required", ErrRefused)
 	}
 	if e.ProjectID != nil {
 		id := storableText(*e.ProjectID)

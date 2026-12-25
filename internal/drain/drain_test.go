@@ -114,6 +114,32 @@ func TestShutdownWaitsForTheWorkOfTheLinks(t *testing.T) {
 	})
 }
 
+// Links that do not end leave the time to close the rows of all others.
+func TestEndedHasTimeLeft(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, start := New(), time.Now()
+		work, end := s.UntilBegin(t.Context())
+		defer end()
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		s.TrackLink()
+		ended := false
+		s.Shutdown(ctx, Plan{
+			Handover: func(ctx context.Context, _ time.Time) {
+				synctest.Wait()
+				if work.Err() == nil {
+					t.Error("work that a stopping server need not do goes on")
+				}
+				<-ctx.Done()
+			},
+			Ended: func(ctx context.Context) { ended = ctx.Err() == nil },
+		})
+		if took := time.Since(start); !ended || took != 30*time.Second-endWait {
+			t.Errorf("ended %v after %s", ended, took)
+		}
+	})
+}
+
 func TestNilStateNeverDrains(t *testing.T) {
 	var s *State
 	s.Begin()

@@ -281,7 +281,7 @@ events, or both.
   state. After two notices within 10 minutes the next waits for 10 minutes.
 - *Failures.* Host events have no alert to show them on, so the channel gets
   a list of its messages with state, reason and *Send again*.
-- *The server-wide Feishu bot* (`--feishu-webhook`) stays the code it is, with
+- *The server-wide Feishu bot* (gone since v2.3.0, see [One way out for messages](unified-messages.md); `--feishu-webhook`) stays the code it is, with
   its templates, its leader job and `HTTPS_PROXY`. It reports all projects
   and is not a channel. **Nothing is sent twice after an upgrade, because no
   channel has the switch on.** Later, a project that turns it on for a

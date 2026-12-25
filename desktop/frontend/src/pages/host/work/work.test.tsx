@@ -105,3 +105,10 @@ it("asks nothing without the permission", () => {
     expect(question("h1").container).toBeEmptyDOMElement();
     expect(list).not.toHaveBeenCalled();
 });
+
+it("names only those with a desktop open before one connects to it", async () => {
+    answer(at("lina", "terminal", 42), at("bo", "desktop", 3), at("me", "desktop", 1));
+    renderWithQueryClient(<OthersAtWork projectID="p1" hostIDs={["h1"]} kind="desktop">One at a time</OthersAtWork>);
+    expect((await screen.findAllByRole("listitem")).map((li) => li.textContent)).toEqual(["bo (remote desktop, 3m)"]);
+    expect(screen.getByTestId("others-at-work")).toHaveTextContent("One at a time");
+});

@@ -2,7 +2,8 @@ import type { TopologyLink, TopologyMachine, TopologySnapshot } from "@/lib/api"
 import { hostName } from "@/lib/hostName";
 import { hostPending } from "@/lib/time";
 
-export type HostState = "online" | "offline" | "pending";
+/** waiting: without a connection as the server had stopped, only in the past. */
+export type HostState = "online" | "offline" | "pending" | "waiting";
 
 /** The id of the server in the tree; no host has it. */
 export const SERVER = "";

@@ -77,7 +77,7 @@ export function distance([lonA, latA]: LonLat, [lonB, latB]: LonLat): number {
     return 2 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-export const MAX_SCALE = 3200;
+export const MAX_SCALE = 6000;
 const GLOBE_FIT = 0.43; // of the smaller side
 const PADDING = 48;
 
@@ -89,6 +89,14 @@ export const minScale = (size: Size, globe: boolean) =>
 
 /** At most how close fit goes, so that a place is seen in its region. */
 const FIT_SCALE = 900;
+/** It goes closer until the two nearest places are so many pixels apart. */
+const FIT_APART = 90;
+
+function apartAt(places: readonly { at: LonLat }[]): number {
+    const near = places.slice(0, CANDIDATES);
+    const least = Math.min(...near.flatMap((p, i) => near.slice(i + 1).map((q) => distance(p.at, q.at))));
+    return Number.isFinite(least) && least > 0 ? Math.min(FIT_APART / least, MAX_SCALE) : 0;
+}
 
 /**
  * fit is the view that shows the places: on the flat map all of them, on
@@ -107,7 +115,7 @@ export function fit(places: readonly { at: LonLat; weight: number }[], size: Siz
     const scale = Math.min(
         (size.width - 2 * PADDING) / Math.max(x1 - x0, 1e-6),
         (size.height - 2 * PADDING) / Math.max(y1 - y0, 1e-6),
-        FIT_SCALE,
+        Math.max(FIT_SCALE, apartAt(places)),
     );
     return keepInside({ ...at(unflat((x0 + x1) / 2, (y0 + y1) / 2)), scale: Math.max(scale, world), globe: 0 }, size);
 }
@@ -163,8 +171,9 @@ export function zoom(view: View, factor: number, x: number, y: number, size: Siz
 /** How close a single place is shown at least. */
 const PLACE_SCALE = 600;
 
-/** focus is the view that brings places into sight, no further out than now. */
-export function focus(points: readonly LonLat[], view: View, size: Size, globe: boolean): View {
+/** focus is the view that brings places into sight, no further out than now. On
+ *  the flat map a single one is seen apart from the others. */
+export function focus(points: readonly LonLat[], view: View, size: Size, globe: boolean, others: readonly LonLat[] = []): View {
     if (points.length > 1 && !globe) {
         const all = fit(points.map((at) => ({ at, weight: 1 })), size, false);
         return { ...all, scale: Math.max(all.scale, view.scale) };
@@ -174,6 +183,8 @@ export function focus(points: readonly LonLat[], view: View, size: Size, globe: 
     const [lon, lat] = first;
     const widest = Math.max(...points.map((p) => distance(first, p)));
     const apart = widest > 0 ? (Math.min(size.width, size.height) / 2 - PADDING) / widest : 0;
-    const wanted = Math.max(view.scale, globe ? apart : PLACE_SCALE, minScale(size, globe));
+    const nearest = Math.min(...others.map((o) => distance(first, o)).filter((d) => d > 0));
+    const alone = Number.isFinite(nearest) ? Math.max(PLACE_SCALE, FIT_APART / nearest) : PLACE_SCALE;
+    const wanted = Math.max(view.scale, globe ? apart : alone, minScale(size, globe));
     return keepInside({ lon, lat, scale: Math.min(wanted, MAX_SCALE), globe: Number(globe) }, size);
 }

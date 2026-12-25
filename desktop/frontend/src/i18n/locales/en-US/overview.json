@@ -48,11 +48,7 @@
         "noAddress_other": "The server sees no public address of {{count}} hosts.",
         "unknown_one": "The location database does not know the address of {{count}} host.",
         "unknown_other": "The location database does not know the address of {{count}} hosts.",
-        "source": "Approximate, by IP address. Data: GeoNames, Natural Earth.",
-        "places_one": "{{count}} place",
-        "places_other": "{{count}} places",
-        "nowhere_one": ", {{count}} host not on the map",
-        "nowhere_other": ", {{count}} hosts not on the map"
+        "source": "Approximate, by IP address. Data: GeoNames, Natural Earth."
     },
     "hostsFailed": "Could not load the hosts",
     "attention": {
@@ -163,5 +159,19 @@
         "env": "environment variable",
         "shell": "shell",
         "webapp": "web application"
-    }
+    },
+    "hostViews": {
+        "flat": "Flat",
+        "globe": "Globe",
+        "topology": "Topology",
+        "automatic": "Chosen by where the hosts are"
+    },
+    "places": {
+        "place": "Place",
+        "hosts": "Hosts",
+        "offline": "Offline",
+        "alerts": "Alerts",
+        "elsewhere": "Unknown location"
+    },
+    "bigScreen": "Big screen"
 }

@@ -257,7 +257,7 @@ others are what the vendors, their source code, or others, say:
 
 A host is online while its agent is connected and was heard from in the last
 minute. It is offline at once when the connection closes, and within a minute
-when the agent goes silent. [Notifications](notifications.md) and the offline
+when the agent goes silent. [Messages about hosts](alerts.md#hosts-online-and-offline) and the offline
 [alert](alerts.md) go by the last minute only, so a short reconnect, as after
 an upgrade, is not announced.
 

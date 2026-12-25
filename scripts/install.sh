@@ -2,7 +2,7 @@
 # Install platypus-server, or platypus-cli, from the official GitHub Release.
 #
 #   curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
-#   curl -fsSL …/install.sh | PLATYPUS_VERSION=v2.1.0 sh       # a given release
+#   curl -fsSL …/install.sh | PLATYPUS_VERSION=v2.2.0 sh       # a given release
 #   curl -fsSL …/install.sh | sh -s -- --service                     # then run it under systemd
 #   curl -fsSL …/install.sh | sh -s -- --cli                         # platypus-cli, for your own computer
 #

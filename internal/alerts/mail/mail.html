@@ -19,6 +19,9 @@
   .red{color:#ff8b8b!important;border-color:#6b3838!important}
   .amber{color:#f5a623!important;border-color:#66491a!important}
   .grey{color:#a1a1a1!important;border-color:#525252!important}
+  .fill{background-color:#a1a1a1!important}
+  .full{background-color:#ff6166!important}
+  .track{background-color:#2e2e2e!important}
   .button{background-color:#fafafa!important}
   .button a{color:#0a0a0a!important}
 }
@@ -40,6 +43,9 @@
 </td></tr>
 {{- with .Late}}
 <tr><td class="soft" style="padding-top:16px;font-size:14px;line-height:24px;color:#666666">{{.}}</td></tr>
+{{- end}}
+{{- range .Hosts}}
+<tr><td>{{template "host" .}}</td></tr>
 {{- end}}
 {{- if .Figures}}
 <tr><td style="padding-top:24px">{{template "figures" .}}</td></tr>
@@ -87,6 +93,30 @@
 </html>
 {{define "sans"}}Geist,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',Roboto,Arial,sans-serif{{end}}
 {{define "mono"}}'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace{{end}}
+{{define "host"}}
+{{- with .Title}}<div class="ink line" style="margin-top:28px;padding-top:24px;border-top:1px solid #eaeaea;font-size:16px;line-height:24px;font-weight:600;color:#171717;word-break:break-word">{{.}}</div>{{end}}
+{{- with .Top}}<div class="soft" style="font-size:14px;line-height:24px;color:#666666;word-break:break-word">{{.}}</div>{{end}}
+{{- with .Lead}}<div class="ink" style="padding-top:16px;font-size:14px;line-height:24px;font-weight:600;color:#171717">{{.}}</div>{{end}}
+{{- if .Bad}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px">
+{{- range .Bad}}
+<tr><td width="16" valign="top" style="font-size:8px;line-height:24px;color:#ee0000">&#9679;</td><td class="ink" style="font-size:14px;line-height:24px;color:#171717;word-break:break-word">{{.}}</td></tr>
+{{- end}}</table>{{end}}
+{{- with .Own}}<div class="ink" style="padding-top:16px;font-size:14px;line-height:24px;color:#171717;word-break:break-word;white-space:pre-line">
+{{- range .}}{{if .Link}}<a class="link" href="{{.Text}}" style="color:#0068d6;text-decoration:none">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}</div>{{end}}
+{{- range .Groups}}
+<div class="soft line" style="margin-top:20px;padding:16px 0 4px;border-top:1px solid #eaeaea;font-size:12px;line-height:20px;color:#666666">{{.Title}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{{- range .Rows}}
+<tr><td class="soft" width="84" valign="top" style="padding-right:12px;font-size:14px;line-height:24px;color:#666666;word-break:break-word">{{.Label}}</td>
+<td class="ink" valign="top" style="font-size:14px;line-height:24px;color:#171717;word-break:break-word">
+{{- if .Usage}}<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="80"><table role="presentation" width="80" cellpadding="0" cellspacing="0" border="0"><tr>
+{{- if .Fill}}<td class="{{if .Full}}full{{else}}fill{{end}}" width="{{.Fill}}" height="6" bgcolor="{{if .Full}}#e5484d{{else}}#666666{{end}}" style="font-size:0;line-height:6px">&nbsp;</td>{{end}}
+{{- if .Rest}}<td class="track" width="{{.Rest}}" height="6" bgcolor="#eaeaea" style="font-size:0;line-height:6px">&nbsp;</td>{{end}}</tr></table></td>
+<td class="{{if .Full}}red{{else}}ink{{end}}" style="padding-left:10px;font-size:14px;line-height:24px;color:{{if .Full}}#cb2a2f{{else}}#171717{{end}};font-variant-numeric:tabular-nums">{{.Text}}</td></tr></table>
+{{- else}}{{.Text}}{{end}}</td></tr>
+{{- end}}</table>
+{{- end}}{{end}}
 {{define "figures"}}<table role="presentation" class="line" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #eaeaea;border-radius:8px">
 {{- range $i, $f := .Figures}}
 <tr><td class="ink{{if $i}} line{{end}}" valign="top" style="padding:12px 0 12px 16px{{if $i}};border-top:1px solid #eaeaea{{end}};font-size:14px;line-height:24px;color:#171717">{{.Label}}

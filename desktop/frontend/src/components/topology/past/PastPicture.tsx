@@ -41,11 +41,14 @@ export default function PastPicture({ facts, t: at, window, current, chosen, nar
     const recent = (window.to - window.from) / LIT_PART;
     const isLit = !!current && at - current.to < recent;
     const lit = useMemo(() => {
-        const kindOf = { new: "back", back: "back", moved: "moved", lost: "lost" } as const;
+        const kindOf = { new: "back", back: "back", moved: "moved", lost: "lost", stop: undefined } as const;
         // In a large network much goes on at once: not only what the entry has.
         const all = large ? changes.filter((c) => c.at > moment - recent) : current?.changes;
         const now = (isLit && all?.filter((c) => c.at <= moment)) || [];
-        return new Map(now.map((c): [string, News] => [c.host, { kind: kindOf[c.kind], at: c.at, stays: true }]));
+        return new Map(now.flatMap((c): [string, News][] => {
+            const kind = kindOf[c.kind];
+            return kind ? [[c.host, { kind, at: c.at, stays: true }]] : [];
+        }));
     }, [current, changes, large, isLit, recent, moment]);
     const seen = { state, nameOf, lit, chosen, onChoose };
     if (large) return <Sized>{(room) => <PastParts {...seen} links={links} window={window} room={room} netOf={netOf} />}</Sized>;

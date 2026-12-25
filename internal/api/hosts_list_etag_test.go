@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sort"
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -189,6 +191,39 @@ func TestHostLatencyTick(t *testing.T) {
 	later := []storage.HostSeen{{ID: "b", LastSeenAt: now.Add(hostLatencyMaxAge), HasLatency: true}}
 	if next := hostLatencyTick(later, now.Add(hostLatencyMaxAge)); first == 0 || next != first+1 {
 		t.Errorf("ticks %d, %d; want the second one more", first, next)
+	}
+}
+
+// The ETag of the places changes with the alerts there, which the host list
+// does not show.
+func TestHosts_PlacesETag(t *testing.T) {
+	r, db := hostsTestSetup(t)
+	ctx, now := context.Background(), time.Now().UTC()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: proj.ID, MachineID: "m1", Fingerprint: "fp1", AgentID: "agent-1", SeenAt: now, InitialApproval: storage.HostApprovalApproved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Alerts().EnsureBuiltinRules(ctx, "", alerts.BuiltinRules(), now); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := db.Alerts().EnabledRules(ctx)
+	if err != nil || len(rules) == 0 {
+		t.Fatalf("rules %v, %v", rules, err)
+	}
+	p := &hostListProbe{t: t, r: r, tok: mintBearerForUserID(t, db, admin.ID, user.RoleAdmin), path: "/api/v1/projects/" + proj.ID + "/hosts/places"}
+	got := []int{p.get(), p.get()}
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", time.Now().UTC(), nil); err != nil {
+		t.Fatal(err)
+	}
+	got = append(got, p.get())
+	if err := db.Alerts().Apply(ctx, storage.AlertChanges{Raise: []storage.AlertRaise{{Rule: rules[0], HostID: host.ID, Subject: "s", Severity: "high", Title: "t"}}}, now); err != nil {
+		t.Fatal(err)
+	}
+	got = append(got, p.get(), p.get())
+	if want := []int{200, 304, 304, 200, 304}; !slices.Equal(got, want) {
+		t.Errorf("answers %v, want %v: first, again, after a heartbeat, after an alert, again", got, want)
 	}
 }
 

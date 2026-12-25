@@ -169,10 +169,11 @@ export function useHostFilters(projectID: string, refetchInterval?: number) {
 }
 
 /** Where the hosts are, for the map. */
-export function useHostPlaces(projectID: string, refetchInterval?: number) {
+export function useHostPlaces(projectID: string, refetchInterval?: number, enabled = true) {
     return useQuery({
         queryKey: qk.hostPlaces(projectID),
         queryFn: () => listHostPlaces(projectID),
+        enabled,
         refetchInterval,
     });
 }

@@ -253,6 +253,9 @@ func (r *RoleRepo) Edit(ctx context.Context, e RoleEdit) error {
 	if err := e.askHeld(ctx, tx, &before, role); err != nil {
 		return err
 	}
+	if err := endDisplays(ctx, tx); err != nil {
+		return err
+	}
 	if e.DryRun {
 		return nil
 	}

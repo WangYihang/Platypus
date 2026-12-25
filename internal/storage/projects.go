@@ -267,6 +267,9 @@ func (r *ProjectRepo) InsertMember(ctx context.Context, userID string, m Members
 		m.ProjectID, userID, endsNow()); err != nil {
 		return err
 	}
+	if err := endDisplays(ctx, tx); err != nil {
+		return err
+	}
 	if err := insertMember(ctx, tx, userID, m); err != nil {
 		return err
 	}
@@ -319,13 +322,24 @@ func (r *ProjectRepo) Memberships(ctx context.Context) ([]*UserProject, error) {
 }
 
 func (r *ProjectRepo) RemoveMember(ctx context.Context, projectID, userID string) error {
-	res, err := r.db.ExecContext(ctx,
+	tx, err := checkedTx(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
 		`DELETE FROM project_members WHERE project_id = ? AND user_id = ?`,
 		projectID, userID)
 	if err != nil {
 		return err
 	}
-	return expectOneRow(res)
+	if err := expectOneRow(res); err != nil {
+		return err
+	}
+	if err := endDisplays(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // IDsUsingRole are the projects with a member whose role is slug.

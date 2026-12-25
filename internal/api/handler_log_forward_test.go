@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net"
 	"net/http"
 	"testing"
@@ -122,6 +123,9 @@ func TestHostLogs_RecentWindow(t *testing.T) {
 	}
 
 	body = getHostLogs(t, r, tok, "/api/v1/projects/"+proj.ID+"/hosts/"+host.ID+"/logs?plugin=com.example.p")
+	if !maps.Equal(body.Counts, map[string]int{"agent": 1, "com.example.p": 1}) || body.Since.IsZero() {
+		t.Errorf("counts %v since %v", body.Counts, body.Since)
+	}
 	if !body.Forwarding.Supported || !body.Forwarding.Streaming || len(body.Entries) != 1 || body.Entries[0].Message != "plugin error" {
 		t.Fatalf("plugin filter: %+v", body)
 	}

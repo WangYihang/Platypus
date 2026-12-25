@@ -33,7 +33,8 @@
         "countryOnly": "只能确定国家",
         "cityUnknown": "城市未知",
         "hosts_other": "{{count}} 台主机，{{online}} 台在线",
-        "andMore_other": "{{place}}和另外 {{count}} 个地点"
+        "andMore_other": "{{place}}和另外 {{count}} 个地点",
+        "alerts_other": "{{count}} 条未确认告警，最高级别为{{worst}}"
     },
     "graph": {
         "server": "服务端",
@@ -145,6 +146,7 @@
             "slow": "原路径的延迟变高",
             "shorter": "有经过更少主机的路径",
             "lighter": "有承载更少连接的主机",
+            "server": "服务端停止运行",
             "follow": "经由的主机更换了路径",
             "direct": "可以直接连接服务端",
             "unknown": "未知"
@@ -153,6 +155,7 @@
         "slower": "延迟从{{a}} 升到{{b}}",
         "faster": "延迟从{{a}} 降到{{b}}",
         "sameLatency": "延迟不变",
+        "waiting_other": "{{n}} 台等待重连",
         "parts": {
             "online": "{{online}} 台在线",
             "offline": "离线 {{offline}} / {{all}}",

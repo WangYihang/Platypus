@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { written } from "@/lib/nouns";
 
 import { scaleOf, type Size } from "../arrange";
+import { onlineText } from "../HostCard";
 import { SERVER } from "../hostTree";
 import type { Links } from "./model";
 import { NO_NET, type Part, type Parts, partsOf, type PartState, stateOfPart, TOP } from "./parts";
@@ -40,7 +41,7 @@ export default function PastParts({ links, window, room, netOf, ...seen }: Props
                     className="absolute flex-col justify-center rounded-lg border border-border-strong bg-surface px-3"
                     style={{ ...TOP, left: (all.width - TOP.width) / 2 }}
                 />
-                {facts.map(({ part, to, offline }) => (
+                {facts.map(({ part, to, offline, waiting }) => (
                     <section
                         key={part.net}
                         style={{ width: part.width, height: part.height, left: part.x, top: part.y }}
@@ -49,7 +50,7 @@ export default function PastParts({ links, window, room, netOf, ...seen }: Props
                         <h3 className="flex items-baseline justify-between gap-2 text-sm font-medium text-text-primary">
                             <span className="truncate">{nameOf(part.net)}</span>
                             <span className={cn("shrink-0 text-xs font-normal tabular-nums", offline > 0 ? "text-danger" : "text-text-secondary")}>
-                                {offline > 0 ? t("topology:past.parts.offline", { offline: written(offline), all: written(part.hosts.length) }) : t("topology:past.parts.online", { online: written(part.hosts.length) })}
+                                {offline > 0 ? t("topology:past.parts.offline", { offline: written(offline), all: written(part.hosts.length) }) : waiting > 0 ? onlineText(t, 0, waiting, 0) : t("topology:past.parts.online", { online: written(part.hosts.length) })}
                             </span>
                         </h3>
                         <span className="flex flex-wrap content-start gap-0.5">

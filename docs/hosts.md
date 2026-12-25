@@ -8,6 +8,25 @@ hosts, find them, see what they use, and run something on many of them at once.
 Who may do what is in [permissions](permissions.md). Scripts can do the same with the
 [REST API](api.md).
 
+## A new host
+
+When the agent of a new host connects, the server installs its plugins: about 30 on Linux and
+half as many on Windows and macOS. On a fast network this takes a few seconds. Until then the
+host says *Preparing* in the list, and its page has a bar with the parts that are ready: first
+terminal and commands, then files, then the others. The time left is shown once it can be
+estimated. What you open before its part is ready waits and goes on by itself.
+
+**View log** opens the log in the panel at the bottom, with each plugin, its version and how
+long it took. The last 5 times are kept. If a plugin cannot be installed, the page says why, and
+**Retry** installs what is missing; the server also tries again when the agent connects the next
+time. The [timeline](host-timeline.md) has an entry for the whole and one for each failure.
+
+After an upgrade of the server the plugins of all hosts are upgraded in the same way. The pages
+of the hosts work meanwhile.
+
+Everybody who sees the host sees the bar. The log and the names of the plugins need
+`plugins:read`, *Retry* needs `plugins:manage`.
+
 ## Notes and tags
 
 ![Host page: the sidebar with its views in groups, and Info with the tags, the current load, the note and the system details](screenshots/host-info.webp)
@@ -173,8 +192,9 @@ In the API: `POST /api/v1/projects/{pid}/logs/search`.
 ## The host map
 
 *Hosts → Map* shows where the hosts are, on a flat map or a **globe**. Each marker has
-the number of hosts at that place; the green part of its ring is the share that is online. Click it to
-open these hosts.
+the number of hosts at that place; the grey part of its ring is the share that is offline. With
+open [alerts](alerts.md) it has their number too, and is amber or red if one is medium or higher. Click it to
+open these hosts. Close up, the flat map has the names of large cities, to show where one is.
 
 ![The hosts on a map, with the number of hosts at each place, and the list of the places beside it](screenshots/hosts-map.webp)
 
@@ -201,8 +221,19 @@ problem, and what to do about it:
 
 After 7 days a host is no longer in the *Offline* row. Archive a host that is gone for good, or [remove](agent-link.md#stopping-an-agent-or-removing-a-host) it with its agent. Archived hosts are never counted.
 
-Below it, **Hosts** shows the [map](#the-host-map) or the **topology**: a card for each host
-with a line to the server.
+Below it, **Hosts** shows the [map](#the-host-map) or the **topology**. It is the flat map of the area where
+the hosts are, or the topology if they are all in one place, or if more than half of them are connected
+[through other hosts](hosts-behind-hosts.md). Another view that you choose stays, in this browser; choosing
+the first one again leaves it to the hosts again.
+
+Beside the map is each place with its number of hosts, how many are offline, and the open alerts, those
+with a problem first. Click a place to move the map there and list its hosts. **Unknown location** has the hosts
+without a known place. The alerts are the open ones that you may read, as on the *Alerts* page:
+muted ones count, acknowledged ones do not.
+
+**Big screen** shows the project in large numbers, also [on a wall without a sign-in](big-screen.md).
+
+The topology has a card for each host with a line to the server.
 
 | Line | Meaning |
 |---|---|
@@ -237,6 +268,9 @@ Home and End go to the start and to now, Space plays, Esc goes back to now.
   that one was lost is not known.
 - Times are those of the server. The agent says how long it had heard nothing, which
   corrects when a host was lost once it is back. Until then the time has "about" and can be 40 seconds late.
+- A stop of the server, as for an upgrade, is a grey line on the bar and one entry with how long the
+  hosts were without a connection. They are not shown as offline but as *Reconnecting*, and as offline only if they are not back
+  a minute after the first one. Stops from before the upgrade to v2.4.0 look as if all hosts had gone offline.
 - With more than 60 hosts there is one box for each network, and one square for each host.
 - Who may see only [some hosts](permissions.md#only-some-hosts-of-a-project) sees the
   changes of these. Any other host between is "another host". The tags of now decide.
@@ -371,7 +405,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 |---|---|
 | `queued`, `running` | Not started yet; started |
 | `succeeded` | The command ended with 0; the connection works; the agent has the new version and restarts; the plugin is installed |
-| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates) a task for [SSH keys](inventory/access.md#adding-and-removing-keys) or [a file](transfers.md#one-file-to-many-hosts) |
+| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates), a task for [SSH keys](inventory/access.md#adding-and-removing-keys) or [a file](transfers.md#one-file-to-many-hosts) |
 | `offline` | The agent was not connected. Nothing was sent |
 | `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`) |
 | `unknown` | The server stopped (`server_stopped`), or no answer came (`no_reply`). **The command may have run**, and an upgrade or installation may still finish. Look at the host first |

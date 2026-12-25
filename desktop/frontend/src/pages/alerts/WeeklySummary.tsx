@@ -1,9 +1,9 @@
 import CheckboxLabel from "@/components/CheckboxLabel";
-import { ScheduleTime, ownZone } from "@/components/ScheduleFields";
-import type { Schedule } from "@/lib/api";
+import { ScheduleTime } from "@/components/ScheduleFields";
+import type { ChannelSchedule } from "@/lib/api";
 import { useT } from "@/i18n";
 
-const suggested = (): Schedule => ({ every: "week", weekday: "monday", at: "09:00", time_zone: ownZone() });
+const SUGGESTED: ChannelSchedule = { every: "week", weekday: "monday", at: "09:00" };
 
 /** WeeklySummary has a channel told once a week what the project needs. */
 export default function WeeklySummary({
@@ -13,8 +13,8 @@ export default function WeeklySummary({
     onReport,
     canReport,
 }: {
-    schedule?: Schedule;
-    onChange: (s?: Schedule) => void;
+    schedule?: ChannelSchedule;
+    onChange: (s?: ChannelSchedule) => void;
     report: boolean;
     onReport: (on: boolean) => void;
     /** The kind sends files. */
@@ -23,7 +23,7 @@ export default function WeeklySummary({
     const t = useT();
     // The report is suggested together with the summary.
     const turn = (on: boolean) => {
-        onChange(on ? suggested() : undefined);
+        onChange(on ? SUGGESTED : undefined);
         onReport(on);
     };
     return (
@@ -32,7 +32,7 @@ export default function WeeklySummary({
                 {t("alerts:channel.weeklySummary")}
             </CheckboxLabel>
             {schedule && (
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2">
                     <ScheduleTime schedule={schedule} onChange={onChange} />
                 </div>
             )}

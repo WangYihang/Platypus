@@ -186,13 +186,13 @@ test("A container has a terminal, and says why when it has no shell", async ({ p
 
     await page.getByRole("button", { name: "Terminal in api" }).click();
     const dock = page.getByTestId("terminal-dock");
-    await expect(dock.getByRole("tab", { name: "api · web-fra-01" })).toBeVisible();
+    await expect(dock.getByRole("tablist", { name: "Terminals" }).getByRole("tab", { name: "api · web-fra-01" })).toBeVisible();
     await expect(page.locator(".xterm-rows")).toContainText("root@api:/app#");
 
     await page.getByRole("button", { name: "Terminal in traefik" }).click();
     await expect(page.getByText("No terminal in traefik")).toBeVisible();
     await expect(page.getByText(/neither bash nor sh/)).toBeVisible();
-    await expect(dock.getByRole("tab")).toHaveCount(1);
+    await expect(dock.getByRole("tablist", { name: "Terminals" }).getByRole("tab")).toHaveCount(1);
     expect([...opened]).toEqual(["a".repeat(64), "b".repeat(64)]);
 });
 

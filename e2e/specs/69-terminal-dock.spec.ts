@@ -110,7 +110,7 @@ test("tabs, height and maximize", async ({ page }) => {
     await openButton(page).click();
     await expect(page.getByTestId("terminal-started-shell")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "New terminal", exact: true }).click();
-    const tabs = dock(page).getByRole("tab");
+    const tabs = dock(page).getByRole("tablist", { name: "Terminals" }).getByRole("tab");
     await expect(tabs).toHaveCount(2);
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
     await tabs.nth(1).focus();
@@ -129,9 +129,9 @@ test("tabs, height and maximize", async ({ page }) => {
     const after = await height();
     expect(after).toBeGreaterThan(before + 80);
 
-    await page.getByRole("button", { name: "Maximize terminal" }).click();
+    await page.getByRole("button", { name: "Maximize the panel" }).click();
     await expect(page.getByRole("main")).toBeHidden();
-    await page.getByRole("button", { name: "Restore terminal height" }).click();
+    await page.getByRole("button", { name: "Restore panel height" }).click();
     await expect(page.getByRole("main")).toBeVisible();
     expect(Math.abs((await height()) - after)).toBeLessThanOrEqual(1);
 
@@ -148,7 +148,7 @@ test("tabs, height and maximize", async ({ page }) => {
 });
 
 test("a terminal opened from a menu has the keyboard, and Escape gives it back", async ({ page }) => {
-    const terminals = dock(page).getByRole("tab");
+    const terminals = dock(page).getByRole("tablist", { name: "Terminals" }).getByRole("tab");
     const typing = page.locator(".xterm-helper-textarea:visible");
     const arrow = page.getByRole("button", { name: "Open terminal with a shell" });
     await arrow.click();

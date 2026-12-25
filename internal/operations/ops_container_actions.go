@@ -76,10 +76,12 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 				return nil, Errorf(apierror.CodeWouldDelete, "the container was made with --rm: stopping it deletes it")
 			}
 		}
+		var told toldWorkers
 		if act := containerAct(verb, req.Delete); act != "" {
-			s.tellWorkers(ctx, c, act, ct.Name)
+			told = s.tellWorkers(ctx, c, act, ct.Name)
 		}
 		_, err = s.runContainer(ctx, c, ct, verb)
+		told.ended(c.Host.ID, endOf(err))
 		// Collected also after a failure, which may have changed the state,
 		// and when who asked has left.
 		state := s.collectContainerState(context.WithoutCancel(ctx), c, ct.ID)

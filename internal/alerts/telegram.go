@@ -52,10 +52,11 @@ func checkTelegram(_ context.Context, _ *Channels, changed storage.ChannelSettin
 
 // telegramMessage is the request of sendMessage.
 type telegramMessage struct {
-	ChatID    string `json:"chat_id"`
-	TopicID   int    `json:"message_thread_id,omitempty"`
-	Text      string `json:"text"`
-	ParseMode string `json:"parse_mode"`
+	ChatID    string            `json:"chat_id"`
+	TopicID   int               `json:"message_thread_id,omitempty"`
+	Text      string            `json:"text"`
+	ParseMode string            `json:"parse_mode"`
+	Buttons   *telegramKeyboard `json:"reply_markup,omitempty"`
 	Preview   struct {
 		Disabled bool `json:"is_disabled"`
 	} `json:"link_preview_options"`
@@ -65,17 +66,32 @@ func sendTelegram(ctx context.Context, w *Channels, settings storage.ChannelSett
 	req := telegramMessage{ChatID: settings[settingChatID], Text: m.telegram(), ParseMode: "HTML"}
 	req.TopicID, _ = strconv.Atoi(settings[settingTopicID]) // 0 for none
 	req.Preview.Disabled = true
-	body, err := json.Marshal(req)
-	if err != nil {
-		return errUnwritten
+	if m.hostsAbout != nil {
+		req.Text, req.Buttons = m.aboutTelegram(), m.telegramButtons()
 	}
 	client, api := w.clientFor(ChannelTelegram), DefaultTelegramAPI
 	if w.TelegramAPI != "" {
 		client, api = client.Trusting(), w.TelegramAPI
 	}
-	answer, err := client.Post(ctx, strings.TrimRight(api, "/")+"/bot"+settings[settingBotToken]+"/sendMessage", nil, body)
-	return telegramError(answer, err)
+	post := func() error {
+		body, err := json.Marshal(req)
+		if err != nil {
+			return errUnwritten
+		}
+		answer, err := client.Post(ctx, strings.TrimRight(api, "/")+"/bot"+settings[settingBotToken]+"/sendMessage", nil, body)
+		return telegramError(answer, err)
+	}
+	err := post()
+	if errors.Is(err, errTelegramButton) { // it may not take a private address
+		href, _ := m.link()
+		req.Text, req.Buttons = req.Text+"\n\n"+html.EscapeString(href), nil
+		err = post()
+	}
+	return err
 }
+
+// errTelegramButton is only for sendTelegram.
+var errTelegramButton = &notify.SendError{Reason: "Telegram refused the link of a button"}
 
 // telegram is m in Telegram's HTML. What hosts are named stays within
 // <pre>, where Telegram makes no links or mentions of it.
@@ -110,6 +126,8 @@ func telegramError(answer []byte, err error) error {
 	var a telegramAnswer
 	_ = json.Unmarshal(answer, &a)
 	switch {
+	case a.Code == http.StatusBadRequest && strings.Contains(a.Description, "BUTTON_"):
+		return errTelegramButton
 	case a.Code != 0:
 		return a.refusal()
 	case err != nil:

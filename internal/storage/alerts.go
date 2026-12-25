@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -619,6 +620,66 @@ func (r *AlertsRepo) OpenBySeverity(ctx context.Context, reach HostReach, projec
 			return nil, err
 		}
 		out[severity] = n
+	}
+	return out, rows.Err()
+}
+
+// HostAlerts are the open alerts of a host of one severity.
+type HostAlerts struct {
+	HostID   string
+	Severity string
+	Open     int
+}
+
+// OpenByHost counts the project's open alerts of these kinds that are about a
+// host in reach, by host and severity.
+func (r *AlertsRepo) OpenByHost(ctx context.Context, reach HostReach, projectID string, kinds []string) ([]HostAlerts, error) {
+	if len(kinds) == 0 {
+		return nil, nil
+	}
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where(reach)
+	rows, err := r.db.QueryContext(ctx, `SELECT host_id, severity, COUNT(*) FROM alerts WHERE `+where+` AND host_id <> '' GROUP BY host_id, severity`, args...) //nolint:gosec // G202: constant fragments, values bound
+	if err != nil {
+		return nil, fmt.Errorf("alerts: count by host: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []HostAlerts
+	for rows.Next() {
+		var a HostAlerts
+		if err := rows.Scan(&a.HostID, &a.Severity, &a.Open); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// Worst are the n most severe open alerts of these kinds about hosts in reach,
+// severities[0] first, and of one severity the last opened first.
+func (r *AlertsRepo) Worst(ctx context.Context, reach HostReach, projectID string, kinds, severities []string, n int) ([]*Alert, error) {
+	if len(kinds) == 0 {
+		return nil, nil
+	}
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where(reach)
+	rank := `CASE severity`
+	for i, severity := range severities {
+		rank += ` WHEN ? THEN ` + strconv.Itoa(i)
+		args = append(args, severity)
+	}
+	rank += ` ELSE ` + strconv.Itoa(len(severities)) + ` END`
+	rows, err := r.db.QueryContext(ctx, `SELECT `+alertCols+` FROM alerts WHERE `+where+` ORDER BY `+rank+`, opened_at DESC, id DESC LIMIT `+strconv.Itoa(n), args...) //nolint:gosec // G202: constant fragments, values bound
+	if err != nil {
+		return nil, fmt.Errorf("alerts: worst: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*Alert
+	for rows.Next() {
+		a, err := scanAlertRow(rows)
+		if err != nil {
+			return nil, fmt.Errorf("alerts: worst: %w", err)
+		}
+		a.HideOtherHosts(reach)
+		out = append(out, a)
 	}
 	return out, rows.Err()
 }

@@ -71,7 +71,10 @@ function backTitle(s: Speaker, who: string, before: Link | undefined, after: Lin
 function reason(s: Speaker, c: Change): string {
     const { t } = s;
     const lost = c.after?.why === "silent" ? lostWith(s.items, c) : undefined;
-    const why = lost ? t("topology:past.lostVia", { host: between(s.nameOf(lost)) }).trim() : t(`topology:past.why.${c.after?.why ?? "unknown"}`);
+    const said = c.after?.why ?? "unknown";
+    // The host only knows that its connection ended.
+    const stopped = c.before?.waits !== undefined && ["ended", "silent", "unknown"].includes(said);
+    const why = lost ? t("topology:past.lostVia", { host: between(s.nameOf(lost)) }).trim() : t(`topology:past.why.${stopped ? "server" : said}`);
     return t("topology:past.reason", { why });
 }
 
@@ -111,10 +114,9 @@ function comeback(s: Speaker, changes: readonly Change[]): string[] {
     ].filter((x) => x !== false);
 }
 
-function lostWords(s: Speaker, { changes, head, server }: Item): Told {
+function lostWords(s: Speaker, { changes, head }: Item): Told {
     const { t } = s;
     const n = hosts(changes);
-    if (server) return { title: t("topology:past.server", { who: between(counted(t, "host", n)) }), more: comeback(s, changes) };
     const first = changes[0]!;
     if (changes.length === 1) {
         return { title: t("topology:past.lost", { who: between(s.nameOf(first.host)) }), more: [first.away < Infinity ? t("topology:past.lasted", { time: lasting(t, first.away) }) : t("topology:past.notBack")] };
@@ -141,6 +143,7 @@ function told(s: Speaker, item: Item): Told {
     if (net !== undefined) return tellNet(s, item, net);
     const who = between(changes.length === 1 ? s.nameOf(first.host) : counted(t, "host", hosts(changes)));
     if (kind === "lost") return lostWords(s, item);
+    if (kind === "stop") return { title: t("topology:past.server", { who }), more: comeback(s, changes) };
     if (kind === "new") return { title: t("topology:past.new", { who }), more: [] };
     const outage = changes.filter((c) => c.away > 0).map((c) => c.away);
     const lead = changes.find((c) => c.host === head);
@@ -157,7 +160,7 @@ function tellNet(s: Speaker, item: Item, net: string): Told {
     const { t } = s;
     const { kind, changes } = item;
     const who = between(counted(t, "host", hosts(changes)));
-    const what = { lost: () => t("topology:past.lost", { who }), back: () => t("topology:past.back", { who }), moved: () => t("topology:past.moved", { who }), new: () => t("topology:past.new", { who }) }[kind]();
+    const what = { lost: () => t("topology:past.lost", { who }), back: () => t("topology:past.back", { who }), moved: () => t("topology:past.moved", { who }), new: () => t("topology:past.new", { who }), stop: () => "" }[kind]();
     const vias = new Set(changes.map((c) => c.after?.via).filter((v) => v !== undefined && v !== SERVER));
     const why = kind === "moved" && common(changes, (c) => reason(s, c));
     const more = kind === "lost" ? comeback(s, changes) : [said(t, why, vias.size > 0 && t("topology:past.nowBehind", { who: between(counted(t, "host", vias.size)) }))].filter(Boolean);
@@ -167,7 +170,7 @@ function tellNet(s: Speaker, item: Item, net: string): Told {
 /** One host of an entry that already says the way: only what differs. */
 export function tellOne(s: Speaker, c: Change, item: Item): string {
     const { t } = s;
-    if (c.kind === "lost") return c.away < Infinity ? t("topology:past.lasted", { time: lasting(t, c.away) }) : t("topology:past.notBack");
+    if (c.kind === "lost" || c.kind === "stop") return c.away < Infinity ? t(c.kind === "stop" ? "topology:past.broken" : "topology:past.lasted", { time: lasting(t, c.away) }) : t("topology:past.notBack");
     if (c.kind === "new") return "";
     const { name } = ways(s);
     const via = c.after!.via;

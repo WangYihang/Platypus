@@ -514,6 +514,7 @@ func TestForward_WorthRetry(t *testing.T) {
 type endingConn struct {
 	net.Conn
 	closed chan struct{}
+	once   *sync.Once // the session closes it when a write fails, and the test too
 }
 
 func (c endingConn) Write([]byte) (int, error) { return 0, net.ErrClosed }
@@ -528,13 +529,13 @@ func (c endingConn) Read([]byte) (int, error) {
 }
 
 func (c endingConn) Close() error {
-	close(c.closed)
+	c.once.Do(func() { close(c.closed) })
 	return nil
 }
 
 // Else the CLI would open a new tunnel after an admin ended one.
 func TestForward_AFailedWriteKeepsTheReason(t *testing.T) {
-	l := &tunnelLink{Conn: endingConn{closed: make(chan struct{})}, failed: make(chan struct{})}
+	l := &tunnelLink{Conn: endingConn{closed: make(chan struct{}), once: new(sync.Once)}, failed: make(chan struct{})}
 	sess, err := link.NewClientSession(l)
 	if err != nil {
 		t.Fatal(err)

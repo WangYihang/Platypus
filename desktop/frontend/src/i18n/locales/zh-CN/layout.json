@@ -48,6 +48,7 @@
         "dataCollection": "数据采集",
         "portForwarding": "端口转发",
         "remoteDesktop": "远程桌面",
+        "displays": "大屏",
         "projects": "项目",
         "servers": "服务端",
         "marketplace": "插件市场",
@@ -55,6 +56,7 @@
         "users": "用户",
         "accessControl": "访问控制",
         "serverSettings": "服务端设置",
+        "serverChannels": "服务端渠道",
         "pluginPublishers": "插件发布者",
         "serverStatus": "服务端状态",
         "scripts": "脚本"
@@ -214,6 +216,12 @@
         "history": {
             "windows": "只有 PowerShell 会保存历史，而且没有时间。含有 password、token 等词的命令不会保存。"
         }
+    },
+    "dock": {
+        "parts": "面板",
+        "log": "日志",
+        "collapse": "收起面板",
+        "expand": "展开面板"
     },
     "terminal": {
         "title": "终端",

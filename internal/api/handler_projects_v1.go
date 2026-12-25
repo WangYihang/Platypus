@@ -455,6 +455,8 @@ type roleChoice struct {
 	Description string `json:"description"`
 	// Assignable says whether the caller may give the role.
 	Assignable bool `json:"assignable"`
+	// Displays says whether a member with the role may have links for displays.
+	Displays bool `json:"displays"`
 }
 
 func writeRoleChoices(c *gin.Context, res *operations.AssignableRoles, err error) {
@@ -464,7 +466,7 @@ func writeRoleChoices(c *gin.Context, res *operations.AssignableRoles, err error
 	}
 	out := make([]roleChoice, 0, len(res.Roles))
 	for _, r := range res.Roles {
-		out = append(out, roleChoice{Slug: r.Role.Slug, Name: r.Role.Name, Description: r.Role.Description, Assignable: r.Assignable})
+		out = append(out, roleChoice{Slug: r.Role.Slug, Name: r.Role.Name, Description: r.Role.Description, Assignable: r.Assignable, Displays: r.Role.GivesDisplays()})
 	}
 	c.JSON(http.StatusOK, gin.H{"roles": out})
 }

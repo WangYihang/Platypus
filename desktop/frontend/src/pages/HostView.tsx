@@ -1,4 +1,4 @@
-import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -13,13 +13,18 @@ import Redirect, { Goto } from "@/layout/Redirect";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostName } from "@/lib/hostName";
 import { hostHref } from "@/layout/nav";
-import { type Host, getHost, getHostSysInfo, listHostSessions, listProjectActivities } from "@/lib/api";
+import { type Host, type Preparation, getHost, getHostSysInfo, listHostSessions, listProjectActivities } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs, usePluginReports } from "@/lib/installedPlugins";
 import type { Access } from "@/lib/permissions";
+import PrepareBar from "@/preparation/PrepareBar";
+import { installedSoFar, isNew } from "@/preparation/state";
+import { useGoOn, usePhase } from "@/preparation/usePhase";
+import { usePreparation } from "@/preparation/usePreparation";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, hostOnline, hostPending } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
+import { logHost, useTerminals } from "@/terminal/terminals";
 
 import { ApproveButton, PendingConflict, Reinstalled, RejectButton } from "./fleet/HostConflict";
 import { useApprovalMutations } from "./fleet/useApprovalMutations";
@@ -59,7 +64,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
     const live = !!host?.agent_id && hostOnline(host);
-    const { installed, reports } = useHostPlugins(projectID, live ? host.agent_id : "", access);
+    const { installed, reports, preparation } = useHostPlugins(projectID, live ? host : undefined, access);
     const { view, moved, source } = findView(segment);
     const scroll = useScrollPerView(segment);
     useEffect(() => prepareView(segment), [segment]);
@@ -94,6 +99,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                 access,
                 live,
                 installed,
+                preparing: isNew(preparation),
                 sysInfo: sysInfo.data ?? null,
                 sysInfoError: sysInfo.error,
                 sysInfoAt: sysInfo.dataUpdatedAt,
@@ -126,6 +132,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                         </div>
                         <Banner host={host} live={live} canDecide={access.can("hosts:manage")} />
                         <HostHeader host={host} access={access} live={live} view={shown} />
+                        {preparation && <Prepared host={host} p={preparation} access={access} />}
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (
@@ -166,13 +173,26 @@ function useScrollPerView(view: string) {
     };
 }
 
-// useHostPlugins are the plugins of the agent, as far as the caller may see them. Without
+// Prepared is how far a host is that gets its plugins.
+function Prepared({ host, p, access }: { host: Host; p: Preparation; access: Access }) {
+    const phase = usePhase(p);
+    const showLog = useTerminals((s) => s.showLog);
+    useGoOn(p, host);
+    if (!phase) return null;
+    return <PrepareBar projectID={host.project_id} hostID={host.id} p={p} phase={phase} access={access} onLog={() => showLog({ host: logHost(host) })} />;
+}
+
+// useHostPlugins are the plugins of an online host, as far as the caller may see them. Without
 // the permission to list them nothing is marked, and a view that lacks one says so when it
-// asks the host.
-function useHostPlugins(projectID: string, agentID = "", { can }: Access) {
-    const { ids: installed } = useInstalledPluginIDs(projectID, can("plugins:read") ? agentID : "");
+// asks the host. While they are being installed, those that came since are among them.
+function useHostPlugins(projectID: string, host: Host | undefined, { can }: Access) {
+    const agentID = host?.agent_id ?? "";
+    const { data } = usePreparation(host);
+    const preparation = host && data;
+    const { ids } = useInstalledPluginIDs(projectID, can("plugins:read") ? agentID : "");
     const { data: reports = [] } = usePluginReports(projectID, can("rpc:invoke") ? agentID : "");
-    return { installed, reports };
+    const installed = useMemo(() => ids && new Set([...ids, ...(preparation ? installedSoFar(preparation) : [])]), [ids, preparation]);
+    return { installed, reports, preparation };
 }
 
 // useHostData is what the views share.

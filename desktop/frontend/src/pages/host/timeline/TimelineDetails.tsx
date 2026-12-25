@@ -15,8 +15,11 @@ import { useShowMore } from "@/lib/queries/showMore";
 import { formatSeconds } from "@/lib/time";
 import ActivityDetail from "@/pages/activities/ActivityDetail";
 import { kindOf } from "@/pages/alerts/kinds";
+import { failedPlugin, roundOf } from "@/preparation/event";
+import { logHost, useTerminals } from "@/terminal/terminals";
 
 import ChangeDetails from "../changes/ChangeDetails";
+import { useHostContext } from "../HostContext";
 import { text } from "../plugins/shared/details";
 import HiddenValue from "../plugins/shared/HiddenValue";
 import { NAME_HIDDEN, loginFrom } from "../plugins/sys-logins/authEventColumns";
@@ -39,9 +42,24 @@ export default function TimelineDetails({ entry, slug, hostID }: Props) {
             {entry.events.length > 1 ? <Several entry={entry} /> : <One event={newest} slug={slug} />}
             <div className="flex flex-wrap gap-2">
                 <AroundLink slug={slug} hostID={hostID} at={newest.at_us / 1e6} failed={newest.source === "failed_logins"} />
+                <LogButton event={newest} />
                 <SourceLink event={newest} slug={slug} hostID={hostID} />
             </div>
         </div>
+    );
+}
+
+/** Opens the log of the preparation that the entry is of. */
+function LogButton({ event: { activity } }: { event: TimelineEvent }) {
+    const t = useT();
+    const { host, access } = useHostContext();
+    const showLog = useTerminals((s) => s.showLog);
+    const round = activity && roundOf(activity);
+    if (!round || !access.can("plugins:read")) return null;
+    return (
+        <Button size="sm" variant="outline" onClick={() => showLog({ host: logHost(host), channel: failedPlugin(activity), round })}>
+            {t("prepare:log")}
+        </Button>
     );
 }
 

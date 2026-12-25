@@ -79,6 +79,18 @@ func (w *window) tail(q Query) []Entry {
 	return out
 }
 
+// counts returns how many lines each source has: a plugin by its ID, the
+// agent itself as "".
+func (w *window) counts() map[string]int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := map[string]int{}
+	for i := range w.entries {
+		out[w.entries[i].Plugin]++
+	}
+	return out
+}
+
 func (q Query) matches(e *Entry) bool {
 	return (q.Plugin == "" || e.Plugin == q.Plugin) && (q.Source == "" || e.Source == q.Source)
 }

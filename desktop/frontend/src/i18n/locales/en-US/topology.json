@@ -37,7 +37,9 @@
         "hosts_one": "{{count}} host, {{online}} online",
         "hosts_other": "{{count}} hosts, {{online}} online",
         "andMore_one": "{{place}} and {{count}} more place",
-        "andMore_other": "{{place}} and {{count}} more places"
+        "andMore_other": "{{place}} and {{count}} more places",
+        "alerts_one": "{{count}} open alert, {{worst}}",
+        "alerts_other": "{{count}} open alerts, the worst {{worst}}"
     },
     "graph": {
         "server": "Server",
@@ -153,6 +155,7 @@
             "slow": "the old way had become slow",
             "shorter": "a way through fewer hosts",
             "lighter": "a way through a host that carries fewer others",
+            "server": "the server stopped",
             "follow": "the host between took another way",
             "direct": "the server can be reached directly",
             "unknown": "not known"
@@ -161,6 +164,8 @@
         "slower": "latency up from {{a}} to {{b}}",
         "faster": "latency down from {{a}} to {{b}}",
         "sameLatency": "same latency",
+        "waiting_one": "{{n}} host reconnecting",
+        "waiting_other": "{{n}} hosts reconnecting",
         "parts": {
             "online": "{{online}} online",
             "offline": "{{offline}} of {{all}} offline",

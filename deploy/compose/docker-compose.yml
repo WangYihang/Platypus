@@ -24,7 +24,7 @@ x-logging: &logging
 
 services:
   platypus-server:
-    image: ${PLATYPUS_IMAGE:-ghcr.io/wangyihang/platypus-server}:${PLATYPUS_VERSION:-v2.1.0}
+    image: ${PLATYPUS_IMAGE:-ghcr.io/wangyihang/platypus-server}:${PLATYPUS_VERSION:-v2.2.0}
     restart: unless-stopped
     # Same uid as the image's distroless `nonroot` user.
     user: "65532:65532"
@@ -104,11 +104,10 @@ services:
       PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL: ${PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL:-0s}
       PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES: ${PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_MAX_USES:-0}
       PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE: ${PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE:-false}
-      # Optional Feishu/Lark custom-bot notifications for host online/offline.
+      # Removed in v2.3.0: passed on only so that the server says so when one
+      # is still set. See docs/notifications.md.
       PLATYPUS_FEISHU_WEBHOOK: ${PLATYPUS_FEISHU_WEBHOOK:-}
       PLATYPUS_FEISHU_WEBHOOK_FILE: ${PLATYPUS_FEISHU_WEBHOOK_FILE:-}
-      PLATYPUS_FEISHU_WEBHOOK_SECRET: ${PLATYPUS_FEISHU_WEBHOOK_SECRET:-}
-      PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE: ${PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE:-}
       PLATYPUS_WEB_URL: ${PLATYPUS_WEB_URL:-}
       PLATYPUS_ALLOW_INTERNAL_ADDRESS: ${PLATYPUS_ALLOW_INTERNAL_ADDRESS:-}
       PLATYPUS_MAX_REQUEST_SIZE: ${PLATYPUS_MAX_REQUEST_SIZE:-1}
@@ -121,9 +120,6 @@ services:
       PLATYPUS_SMTP_PASSWORD: ${PLATYPUS_SMTP_PASSWORD:-}
       PLATYPUS_SMTP_FROM: ${PLATYPUS_SMTP_FROM:-}
       PLATYPUS_SMTP_HOURLY_LIMIT: ${PLATYPUS_SMTP_HOURLY_LIMIT:-200}
-      PLATYPUS_NOTIFY_LANGUAGE: ${PLATYPUS_NOTIFY_LANGUAGE:-zh-CN}
-      PLATYPUS_NOTIFY_TITLE_TEMPLATE: ${PLATYPUS_NOTIFY_TITLE_TEMPLATE:-}
-      PLATYPUS_NOTIFY_BODY_TEMPLATE: ${PLATYPUS_NOTIFY_BODY_TEMPLATE:-}
     healthcheck:
       # Probes /readyz on the ops listener (database, migrations, data dir).
       test: ["CMD", "/usr/local/bin/platypus-server", "healthcheck"]

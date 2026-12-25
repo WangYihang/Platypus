@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
     listUsers: vi.fn(),
     newPasswordLink: vi.fn(),
     removeProjectMember: vi.fn(),
+    listDisplays: vi.fn(),
     removeSecondFactorOf: vi.fn(),
     updateUser: vi.fn(),
 }));
@@ -69,6 +70,7 @@ describe("<AdminUsers>", () => {
         api.listAccountLinks.mockResolvedValue([]);
         api.addProjectMember.mockResolvedValue(undefined);
         api.removeProjectMember.mockResolvedValue(undefined);
+        api.listDisplays.mockResolvedValue([]);
     });
 
     it("says who joined by whose link", async () => {

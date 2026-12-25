@@ -222,7 +222,7 @@ func TestInstallDoesNotDeadlock(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			progress, err := InstallOverStream(ctx, stream, b.Manifest, b.Wasm, b.Signature)
+			progress, err := InstallOverStream(ctx, stream, b.Manifest, b.Wasm, b.Signature, nil)
 			if err != nil || len(progress) != 65 || progress[64].GetPhase() != tc.last {
 				t.Fatalf("%d frames, %v", len(progress), err)
 			}
@@ -272,7 +272,7 @@ func TestInstallWriteFails(t *testing.T) {
 				}
 				_ = agent.Close()
 			}()
-			progress, err := InstallOverStream(context.Background(), &failingStream{Conn: server, ok: tc.ok}, []byte("m"), []byte("w"), []byte("s"))
+			progress, err := InstallOverStream(context.Background(), &failingStream{Conn: server, ok: tc.ok}, []byte("m"), []byte("w"), []byte("s"), nil)
 			if tc.reason {
 				if err != nil || installStatus(progress) != BulkInstallFailed || progress[0].GetErrorMessage() != "disk full" {
 					t.Errorf("= %v, %v, want the agent's reason", progress, err)
@@ -282,7 +282,7 @@ func TestInstallWriteFails(t *testing.T) {
 			if !errors.Is(err, errLinkCut) && !errors.Is(err, io.EOF) {
 				t.Errorf("err = %v", err)
 			}
-			if errors.Is(err, errBuildCutShort) != tc.cut {
+			if errors.Is(err, ErrBuildCutShort) != tc.cut {
 				t.Errorf("err = %v, certainly not installed: want %v", err, tc.cut)
 			}
 		})
@@ -331,7 +331,7 @@ func TestInstallEndsWithItsContext(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := InstallOverStream(ctx, stream, []byte("m"), []byte("w"), []byte("s"))
+		_, err := InstallOverStream(ctx, stream, []byte("m"), []byte("w"), []byte("s"), nil)
 		done <- err
 	}()
 	select {

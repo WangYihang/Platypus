@@ -75,7 +75,7 @@ func TestCollectOnConnect_SecondLinkCollectsNothing(t *testing.T) {
 		recordAttempt(db, host, kind, storage.InventoryTriggerConnect, nil, nil)
 	}
 	turns := 0
-	CollectOnConnect(db, nil, twoIntervals{24 * time.Hour, time.Hour}, "agent-a", host.ProjectID, func(do func()) bool {
+	CollectOnConnect(t.Context(), db, nil, twoIntervals{24 * time.Hour, time.Hour}, "agent-a", host.ProjectID, func(do func()) bool {
 		turns++
 		do()
 		return true

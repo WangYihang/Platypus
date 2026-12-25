@@ -45,7 +45,7 @@ const TABLE = [
     { key: "timeline", group: "overview", plugins: [] },
     { key: "usage", group: "overview", plugins: [] },
     { key: "reports", group: "overview", plugins: [] },
-    { key: "desktop", group: "overview", plugins: [], live: true, needs: "desktops:open" },
+    { key: "desktop", group: "overview", plugins: [], needs: "desktops:open" },
 
     {
         key: "files",
@@ -199,8 +199,6 @@ const TABLE = [
         key: "logs",
         group: "logs",
         plugins: { linux: sys("journald-linux"), darwin: sys("log-darwin"), windows: sys("log-windows") },
-        // The agent's own log is there without the plugin.
-        explainsMissing: true,
     },
     {
         key: "history",

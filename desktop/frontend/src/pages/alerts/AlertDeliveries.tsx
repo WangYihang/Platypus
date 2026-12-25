@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import InlineError from "@/components/InlineError";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { getAlert } from "@/lib/api";
+import { ALL_PROJECTS, getAlert } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 
 import DeliveryRow from "./DeliveryRow";
@@ -20,7 +20,7 @@ export default function AlertDeliveries({ alertID }: { alertID: string }) {
     return (
         <ul className="grid gap-1.5 text-sm" aria-label={t("alerts:deliveries.title")}>
             {data.deliveries.map((d) => (
-                <DeliveryRow key={`${d.id} ${d.channel_id} ${d.event}`} delivery={d}>
+                <DeliveryRow key={`${d.id} ${d.channel_id} ${d.event}`} projectID={d.of_server ? ALL_PROJECTS : project.id} delivery={d}>
                     {t(`alerts:deliveries.${d.event}`, { channel: d.channel_name })}
                 </DeliveryRow>
             ))}

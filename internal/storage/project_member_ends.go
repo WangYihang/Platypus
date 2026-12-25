@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/user"
@@ -43,7 +44,26 @@ type EndedMember struct {
 // DeleteEnded removes the memberships that have ended. Each is returned once,
 // also when two servers do this at the same time.
 func (r *ProjectRepo) DeleteEnded(ctx context.Context) ([]EndedMember, error) {
-	rows, err := r.db.QueryContext(ctx,
+	tx, err := checkedTx(ctx, r.db)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	out, err := deleteEnded(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	if err := endDisplays(ctx, tx); err != nil {
+		return nil, err
+	}
+	return out, tx.Commit()
+}
+
+func deleteEnded(ctx context.Context, tx *sql.Tx) ([]EndedMember, error) {
+	rows, err := tx.QueryContext(ctx,
 		`DELETE FROM project_members WHERE ends_at <> 0 AND ends_at <= ? RETURNING user_id, project_id, role, ends_at`, endsNow())
 	if err != nil {
 		return nil, err

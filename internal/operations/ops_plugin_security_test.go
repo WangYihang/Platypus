@@ -143,7 +143,7 @@ func TestPluginScanOperationsCustomRolePerPermission(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
-	for _, perm := range []authz.Action{authz.HostsRead, authz.HostsScan, authz.PluginsRead, authz.PluginsManage} {
+	for _, perm := range []authz.Action{authz.HostsRead, authz.HostsLogs, authz.HostsScan, authz.PluginsRead, authz.PluginsManage} {
 		slug := "only-" + strings.ReplaceAll(string(perm), ":", "-")
 		if err := f.db.Roles().Create(ctx, &storage.Role{Slug: slug, Name: slug, IsProject: true, CreatedAt: now, UpdatedAt: now},
 			[]string{string(perm)}); err != nil {

@@ -39,7 +39,7 @@ interface Props {
 const HALF = 17;
 
 /** The time with what changed in it: up is back or another way, down is
- *  offline. A mouse, a finger or the arrow keys choose a time. */
+ *  offline, a grey line a stop of the server. A mouse, a finger or the arrow keys choose a time. */
 export default function TimeBar({ window, t: chosen, span, changes, counts, hosts, playing, skips, narrow, quiet, onTime, onSpan, onPlay, onStep, children }: Props) {
     const t = useT();
     const track = useRef<HTMLDivElement>(null);
@@ -146,19 +146,20 @@ interface MarksProps extends Pick<Props, "window" | "changes" | "counts" | "host
 function Marks({ window: { from, to }, changes, counts, hosts, t: chosen, bins: most }: MarksProps) {
     const bins = counts?.length ?? most;
     const marks = useMemo(() => {
-        if (counts) return counts.map((n) => ({ moved: n, back: 0, lost: 0 }));
-        const all = Array.from({ length: bins }, () => ({ moved: 0, back: 0, lost: 0 }));
+        if (counts) return counts.map((n) => ({ moved: n, back: 0, lost: 0, stop: 0 }));
+        const all = Array.from({ length: bins }, () => ({ moved: 0, back: 0, lost: 0, stop: 0 }));
         for (const { at, kind } of changes) if (at >= from && at < to) all[Math.floor(((at - from) / (to - from)) * bins)]![kind === "new" ? "back" : kind]++;
         return all;
     }, [counts, changes, bins, from, to]);
     const high = (n: number) => (n === 0 ? 0 : 3 + (HALF - 3) * Math.sqrt(Math.min(1, n / hosts)));
-    return marks.map(({ moved, back, lost }, i) =>
-        moved + back + lost === 0 ? null : (
+    return marks.map(({ moved, back, lost, stop }, i) =>
+        moved + back + lost + stop === 0 ? null : (
             <span
                 key={i}
                 className={cn("absolute top-0 -ml-0.5 w-1.5", chosen !== undefined && from + (i / bins) * (to - from) > chosen && "opacity-50")}
                 style={{ left: `${(i / bins) * 100}%`, height: 2 * HALF + 1 }}
             >
+                {stop > 0 && <span className="absolute inset-y-0 left-1/2 -ml-px w-0.5 bg-text-muted" />}
                 <span className="absolute inset-x-0 flex flex-col justify-end" style={{ bottom: HALF + 1, height: HALF }}>
                     <span className="bg-text-primary" style={{ height: high(moved) }} />
                     <span className="bg-success" style={{ height: high(back) }} />

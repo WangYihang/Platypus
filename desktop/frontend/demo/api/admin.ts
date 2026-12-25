@@ -14,7 +14,7 @@ import { STARTED } from "./project";
 import { P, type Routes } from "./server";
 
 const role = ({ slug, name, description }: (typeof ROLES)[number]): api.RoleDTO => ({ slug, name, description, is_builtin: true, is_global: true, is_project: true, created_at: iso(STARTED), updated_at: iso(STARTED) });
-const choices = (): { roles: api.RoleChoice[] } => ({ roles: ROLES.map(({ slug, name, description }) => ({ slug, name, description, assignable: true })) });
+const choices = (): { roles: api.RoleChoice[] } => ({ roles: ROLES.map(({ slug, name, description, permissions }) => ({ slug, name, description, assignable: true, displays: ["projects:settings", "hosts:read"].every((p) => permissions.includes(p)) })) });
 /** Somebody is an administrator of the server, the others only have a role in the project. */
 const everywhere = (r: string) => (r === "admin" ? r : "viewer");
 

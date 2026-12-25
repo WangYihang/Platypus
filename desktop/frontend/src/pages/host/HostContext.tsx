@@ -16,6 +16,8 @@ export interface HostContextValue {
     live: boolean;
     // The plugins enabled on the host; null while that is not known.
     installed: ReadonlySet<string> | null;
+    // It is new, and its plugins are being installed.
+    preparing?: boolean;
     sysInfo: HostSysInfo | null;
     sysInfoError: unknown;
     // When sysInfo was read, in ms; 0 before the first answer.

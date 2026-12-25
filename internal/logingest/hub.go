@@ -73,8 +73,9 @@ type Emitter func(ctx context.Context, l Labels, rec *v2pb.LogRecord)
 
 // Hub is the process-wide log ingest.
 type Hub struct {
-	opts Options
-	emit Emitter
+	opts  Options
+	emit  Emitter
+	since time.Time
 
 	mu     sync.Mutex
 	agents map[string]*agentState
@@ -99,7 +100,8 @@ func New(opts Options, emit Emitter) *Hub {
 	if emit == nil {
 		emit = Emit
 	}
-	return &Hub{opts: opts.withDefaults(), emit: emit, agents: map[string]*agentState{}}
+	opts = opts.withDefaults()
+	return &Hub{opts: opts, emit: emit, since: opts.Now(), agents: map[string]*agentState{}}
 }
 
 // Serve runs one agent's log stream: it sends the forwarding level,
@@ -212,3 +214,18 @@ func (h *Hub) Recent(agentID string, q Query) []Entry {
 	}
 	return st.window.tail(q)
 }
+
+// Counts returns how many of agentID's lines are kept from each plugin, by its
+// ID, and from the agent itself, as "".
+func (h *Hub) Counts(agentID string) map[string]int {
+	h.mu.Lock()
+	st := h.agents[agentID]
+	h.mu.Unlock()
+	if st == nil {
+		return map[string]int{}
+	}
+	return st.window.counts()
+}
+
+// Since is when the hub began: it has no line from before.
+func (h *Hub) Since() time.Time { return h.since }

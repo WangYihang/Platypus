@@ -52,7 +52,7 @@ func TestLinesOfTheSame(t *testing.T) {
 		{"told late", []storage.NoticedAlert{late(alert("a", opened, "Key", "high", key, nil)), late(alert("b", opened, "Key", "high", key, nil)), late(alert("c", opened, "Key", "high", key, nil))}, nil,
 			"[high] 3 hosts (a, b, c): New SSH key for root. It is over by now."},
 		{"hosts", nil, []storage.NoticedHost{{ID: "1", Name: "a"}, {ID: "2", Name: "b"}, {ID: "3", Name: "c"}, {ID: "4", Name: "d"}, {ID: "5", Name: "e", Online: true}},
-			"[offline] 4 hosts: a, b, c and 1 more\n[online] e: since 1970-01-01 00:00 UTC"},
+			"[offline] 4 hosts: a, b, c and 1 more\n[online] e: since Jan 1, 1970, 00:00 (UTC)"},
 		{"hosts, late", nil, []storage.NoticedHost{{ID: "1", Name: "a", ChangedAt: 1}, {ID: "2", Name: "b", ChangedAt: 1}, {ID: "3", Name: "c", ChangedAt: 1}},
 			"[offline] 3 hosts: a, b, c. They are online by now."},
 	} {

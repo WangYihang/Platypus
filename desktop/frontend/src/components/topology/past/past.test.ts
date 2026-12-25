@@ -106,15 +106,31 @@ it("a gateway without power was lost when those behind it last heard of it, not 
     ]);
 });
 
-it("a stop of the server is one entry, not a failure of each host", () => {
-    const links = read(["a", "b", "c"].flatMap((host_id) => [
-        { host_id, way: "direct" as const, start: iso(-9999), end: iso(0), ended_by: "server" as const },
-        { host_id, way: "direct" as const, start: iso(4), why: "ended" as const },
-    ]));
-    expect(said(links)).toEqual([
-        "03:00:00 | The server stopped, which ended the connections of 3 hosts | 3 hosts came back within 4s",
-        "03:00:04 | 3 hosts came back, connected directly | Reason: the old connection ended, interrupted for 4s",
+describe("a stop of the server", () => {
+    const stopped = { start: iso(-9999), end: iso(0), ended_by: "server" as const };
+    const again = (s: number) => ({ start: iso(s), why: "ended" as const });
+    const links = read([
+        ...["gw", "b"].flatMap((host_id, i) => [{ host_id, way: "direct" as const, ...stopped }, { host_id, way: "direct" as const, ...again(2 + i) }]),
+        { host_id: "behind", way: "host", via: "gw", ...stopped }, { host_id: "behind", way: "direct", ...again(4) },
+        { host_id: "late", way: "direct", ...stopped }, { host_id: "late", way: "direct", ...again(300) },
+        { host_id: "gone", way: "direct", ...stopped },
     ]);
+
+    it("is one entry, besides who takes another way or is long away", () => {
+        expect(said(links)).toEqual([
+            "03:00:00 – 03:00:04 | The server stopped, which ended the connections of 5 hosts | 3 hosts came back within 4s | 1 host came back later, the last at 03:05:00 | 1 host did not come back in this time",
+            "03:00:04 | behind changed to a direct connection (before: through gw) | Reason: the server stopped, interrupted for 4s",
+            "03:05:00 | late came back, connected directly | Reason: the server stopped, interrupted for 5m",
+        ]);
+    });
+
+    it("leaves the hosts waiting, and offline only those that are not back a minute after the first", () => {
+        const see = (s: number) => treeAt(stateAt(links, at(s)), machinesOf({ links: [...links.keys()].map((host_id) => ({ host_id, way: "direct", start: "" })) }), String).hosts.map((h) => h.state);
+        // b, behind, gone, gw, late
+        expect(see(1)).toEqual(["waiting", "waiting", "waiting", "waiting", "waiting"]);
+        expect(see(2)).toEqual(["waiting", "waiting", "waiting", "online", "waiting"]);
+        expect(see(62)).toEqual(["online", "online", "offline", "online", "offline"]);
+    });
 });
 
 describe("the lab run with 272 hosts", () => {

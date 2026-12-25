@@ -1,6 +1,6 @@
 import Section from "@/components/Section";
 
-import { SystemLog } from "../../logs/LogsTab";
+import SystemLog from "../../logs/SystemLog";
 import type { PluginUIProps } from "../registry";
 import { useT } from "@/i18n";
 
