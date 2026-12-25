@@ -538,6 +538,10 @@ func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, st
 	returnEnvelope(p, stack, okData(e))
 }
 
+// errNotTheirFile refuses a file in a user's directory that belongs to another
+// and is not for everybody. Collectors show the text as it is.
+var errNotTheirFile = errors.New("not read: belongs to another user")
+
 // openFSRead checks path against the fs.read allowlist and opens it.
 func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
 	t, err := pctx.findFSRead(path)
@@ -547,6 +551,9 @@ func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
 	defer t.close()
 	f, err := t.open(pctx.fsReadAllowed)
 	if err != nil {
+		if errors.Is(err, errNotTheirFile) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("open: %w", err)
 	}
 	return f, nil

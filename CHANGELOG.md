@@ -54,6 +54,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
   [the guide](docs/alerts.md#weekly-summary). Migration 000138.
 
+### Changed (v2.3.0)
+
+- (agent, plugins) What collectors read on their own in a user's directory is a file of that user, or one that everybody
+  may read. Any other gets the note *not read: belongs to another user*, and the collection goes on. Files that you open
+  in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
+
 ### Added (v2.2.0)
 
 - (ui) **A browser no longer offers to add a second server**, which its page may not

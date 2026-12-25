@@ -161,9 +161,18 @@ user leads only to what its owner has too, or what everybody may read:
   that belongs to such a user, or where others may write.
 - Otherwise the error is `capability_denied: link_to_file_of_another_user`. So a
   link to a file that its owner reads only through a group is not followed.
-- Without such a link nothing changes: files of root in a home are read.
 - A plugin with `/` in `fs.read.paths`, such as the file manager's, may read
-  everything anyway, so it is not asked.
+  everything anyway, so neither this nor the next rule is for it.
+
+A file below a directory of such a user is read only if it is of that user too,
+or if everybody may read it: whoever has a directory decides on the names in it.
+
+- This counts at any depth, so also in a directory of root in a home. What is
+  below the directories of two users is read only if everybody may.
+- Otherwise the error is `not read: belongs to another user`. A collector notes
+  that and goes on.
+- `host_fs_stat` and listing are not affected: owner, mode and size stay known.
+- `/proc` and `/sys` are left out, as users give no names there.
 
 The file that is opened, listed or changed is the one that was checked:
 the path is walked one directory at a time, and what the walk holds open is

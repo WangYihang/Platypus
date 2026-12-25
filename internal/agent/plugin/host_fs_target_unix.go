@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -24,12 +25,23 @@ const nobody = -1
 // So a link that is not of root or of the agent leads only to what its owner
 // has too, or everybody may read. The same holds for a second name of a file in
 // a directory where a user may give it one.
+//
+// What is in a user's directory can get any name there, also if it is of root.
+// So a file below one is read only if it is of that user, or everybody may read it.
 type fsTarget struct {
 	path   string // without links
 	name   string // in walk.dir
 	walk   pathWalk
 	owners []int64 // of such links on the way
+	homes  []home  // directories of users on the way
 	any    bool    // whoever has it
+}
+
+// home is a directory of an ordinary user.
+type home struct {
+	uid uint32
+	// open: everybody who is in it, as its user can be, may go on to the file.
+	open bool
 }
 
 // targetOf follows path. The caller closes what it returns.
@@ -55,12 +67,46 @@ func trustedUser(uid uint32) bool { return uid == 0 || int(uid) == os.Geteuid() 
 // passes notes whose link st is.
 func (t *fsTarget) passes(dir int, st *unix.Stat_t) error {
 	if uint32(st.Mode)&unix.S_IFMT != unix.S_IFLNK { //nolint:unconvert // see lstatAt
+		t.enters(st)
 		return nil
 	}
 	if !trustedUser(st.Uid) {
 		t.owners = append(t.owners, int64(st.Uid))
 	}
 	return t.otherName(dir, st)
+}
+
+// enters notes whose directory st is.
+func (t *fsTarget) enters(st *unix.Stat_t) {
+	at := t.walk.at
+	for i := range t.homes {
+		h := &t.homes[i]
+		// A walk that begins again at / may have left it.
+		if len(at) == 0 || st.Uid != h.uid && st.Mode&unix.S_IXOTH == 0 {
+			h.open = false
+		}
+	}
+	// The kernel gives a process's directory to its user, who can put nothing there.
+	if trustedUser(st.Uid) || len(at) > 0 && (at[0] == "proc" || at[0] == "sys") {
+		return
+	}
+	if !slices.ContainsFunc(t.homes, func(h home) bool { return h.uid == st.Uid && h.open }) {
+		t.homes = append(t.homes, home{uid: st.Uid, open: true})
+	}
+}
+
+// placed says whether st, a file to read, may be where it is.
+func (t *fsTarget) placed(st *unix.Stat_t) error {
+	if t.any {
+		return nil
+	}
+	forAll := st.Mode&unix.S_IROTH != 0
+	for _, h := range t.homes {
+		if h.uid != st.Uid && (!forAll || !h.open && !t.walk.public) {
+			return errNotTheirFile
+		}
+	}
+	return nil
 }
 
 // otherName notes who may have given st, which is in dir, another name.
@@ -107,7 +153,7 @@ func (t *fsTarget) anyOwner() { t.any = true }
 
 // failed does not say where a refused link leads.
 func (t *fsTarget) failed(op string, err error) error {
-	if errors.Is(err, errOthersFile) {
+	if errors.Is(err, errOthersFile) || errors.Is(err, errNotTheirFile) {
 		return err
 	}
 	return &fs.PathError{Op: op, Path: t.path, Err: err}
@@ -118,7 +164,10 @@ func (t *fsTarget) check(f *os.File, need uint32) error {
 	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
 		return err
 	}
-	return t.allows(&st, need)
+	if err := t.allows(&st, need); err != nil || uint32(st.Mode)&unix.S_IFMT == unix.S_IFDIR { //nolint:unconvert // see lstatAt
+		return err
+	}
+	return t.placed(&st)
 }
 
 // open opens it for reading. A directory opens too; the caller tells it apart
