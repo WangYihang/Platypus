@@ -10,7 +10,7 @@
 #   $7  how many bytes of files
 #
 # What it prints about the search begins with the byte 1, a letter and the
-# value: E an entry follows, F a file with the entries after it, G a file that
+# value: E an entry follows (cut, or its middle cut), F a file with the entries after it, G a file that
 # cannot be read here, A and Z the first and last line with a time of what was
 # read, M there are older entries, B not all was read, T time is over, R what
 # reads failed, D a runtime of containers with the entries after it, O the time
@@ -67,12 +67,14 @@ function begins(line) {
 }
 function show(e,   long, p) {
     if (length(e) > 8000) {
-        long = 1
         p = index(tolower(e), text) + length(text)
-        e = p <= 8000 ? substr(e, 1, 8000) : substr(e, 1, 300) " ... " substr(e, p - length(text) - 200, 7600)
+        long = p <= 8000 ? "cut" : "middle"
+        # The server masks a secret by its name, so it gets more of what is
+        # before the text than it shows.
+        e = p <= 8000 ? substr(e, 1, 8000) : substr(e, 1, 300) " ... " substr(e, p - length(text) - 4000, 7600)
     }
     gsub(/\001/, "", e)
-    printf "\001E%s\n%s\n", long ? "cut" : "", e
+    printf "\001E%s\n%s\n", long, e
     fflush()
 }
 function finish() {

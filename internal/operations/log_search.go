@@ -82,7 +82,7 @@ type logFinds struct {
 
 	line  []byte
 	entry *strings.Builder // the entry being read
-	cut   bool
+	cut   string           // "", cut or middle
 	bytes int
 	// source is the file or the runtime being read, notes what was said of it.
 	source string
@@ -120,7 +120,7 @@ func (r *logFinds) take(line string) {
 	kind, value := line[1], line[2:]
 	switch kind {
 	case 'E':
-		r.entry, r.cut = &strings.Builder{}, value != ""
+		r.entry, r.cut = &strings.Builder{}, value
 	case 'O':
 		if t, err := time.Parse("-0700", value); err == nil {
 			r.zone = t.Location()
@@ -229,7 +229,7 @@ func (r *logFinds) endEntry() {
 	}
 	text := strings.TrimRight(r.entry.String(), "\n")
 	r.entry = nil
-	e := LogEntry{at: r.at(text), Cut: r.cut, Source: path.Base(r.source)}
+	e := LogEntry{at: r.at(text), Cut: r.cut != "", Source: path.Base(r.source)}
 	if !e.at.IsZero() {
 		r.oldest = e.at
 		if e.at.Before(r.req.Since) || e.at.After(r.req.Until) {
@@ -257,6 +257,9 @@ func (r *logFinds) endEntry() {
 	if !strings.Contains(strings.ToLower(e.Text), strings.ToLower(r.req.Text)) {
 		return
 	}
+	if r.cut == "middle" {
+		e.Text = aroundText(e.Text, r.req.Text)
+	}
 	size := len(e.Text) + logLineCost
 	switch {
 	case len(r.host.Entries) >= r.most:
@@ -272,6 +275,17 @@ func (r *logFinds) endEntry() {
 	// Also for containers, where stop goes on with the next runtime.
 	r.over = true
 	r.enough()
+}
+
+// aroundText leaves out what the host sent before the text only for the masking.
+func aroundText(entry, text string) string {
+	const before, gap = 200, " ... "
+	head := strings.Index(entry, gap) + len(gap)
+	from := strings.Index(strings.ToLower(entry), strings.ToLower(text)) - before
+	if from <= head || from > len(entry) {
+		return entry
+	}
+	return entry[:head] + strings.ToValidUTF8(entry[from:], "")
 }
 
 // finish says how the search of the host ended: err is that of the stream, and

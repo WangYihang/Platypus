@@ -1,11 +1,17 @@
 package operations
 
 import (
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 func TestLogTime(t *testing.T) {
@@ -26,6 +32,43 @@ func TestLogTime(t *testing.T) {
 	} {
 		if got := rfc3339(logTime(line, zone, now)); got != want {
 			t.Errorf("%q: %q, want %q", line, got, want)
+		}
+	}
+}
+
+// A long entry is cut on the host and masked here, which takes the name of a
+// secret, wherever the text is.
+func TestLogFinds_LongEntry(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "app.log")
+	var line strings.Builder
+	line.WriteString("2026-01-02 10:00:00 " + strings.Repeat("a=b ", 2200) + `DB_PASSWORD="hunter2 hunter2" `)
+	for i := range 60 {
+		fmt.Fprintf(&line, "next%02d=x ", i)
+	}
+	if err := os.WriteFile(log, []byte(line.String()+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	red := inventory.NewRedactor(&storage.InventoryPolicy{Mode: storage.InventoryModeMasked}, true)
+	for i := range 60 {
+		req := &LogSearchRequest{Text: fmt.Sprintf("next%02d", i), Source: LogSourceFile, Name: log, Until: time.Now()}
+		cmd := exec.Command("sh", "-c", `script=$1; shift; eval "$script"`, "platypus-logs", logSearchScript, "file", log, "0", "1", "5", "30", "1000000")
+		stdin, _ := cmd.StdinPipe() // open until the search has ended
+		stdout, _ := cmd.StdoutPipe()
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.WriteString(stdin, req.Text+"\n")
+		said, _ := io.ReadAll(stdout)
+		_ = cmd.Wait()
+		r := &logFinds{host: &LogSearchHost{}, req: req, red: red, most: 5, now: time.Now(), zone: time.UTC, enough: func() {}}
+		r.write(said)
+		r.finish(nil, "")
+		if len(r.host.Entries) != 1 {
+			t.Fatalf("%s: %+v", req.Text, r.host)
+		}
+		e := r.host.Entries[0]
+		if at := strings.Index(e.Text, req.Text); strings.Contains(e.Text, "nter2") || !e.Cut || at < 300 || at > 600 {
+			t.Errorf("%s at %d: %.700q", req.Text, at, e.Text)
 		}
 	}
 }
