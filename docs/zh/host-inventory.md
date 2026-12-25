@@ -57,7 +57,8 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 - **`masked`**：采集，但对所有人脱敏机密信息。变量名符合策略里的模式（不区分大小写；留空则使用内置列表：
   `*TOKEN*`、`*SECRET*`、`*PASSWORD*`、`*_KEY` 等），或者值看起来像机密信息，就算机密信息：
   私钥，AWS、GitHub、GitLab、Slack 和 Platypus 的令牌，JWT，URL 里的密码。
-  命令里的 `NAME=value`、`--flag=value` 和 `--flag value` 按同样的规则脱敏。
+  命令里的 `NAME=value`、`--flag=value` 和 `--flag value` 按同样的规则脱敏，日志里 JSON 形式的 `"name": "value"` 也一样。
+  JSON 里 `accessKey` 这类驼峰式名称需要单独添加模式。
 - **`disabled`**：不采集，*立即采集* 也不行，也不记录[用量](hosts.md#用量)。已经保存的数据仍然可以查看。
 
 读取时才脱敏，所以修改策略对已经保存的数据也有效。

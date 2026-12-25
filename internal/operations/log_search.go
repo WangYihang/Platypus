@@ -139,14 +139,18 @@ func (r *logFinds) take(line string) {
 	case '!':
 		r.host.Code, r.over = value, true
 	case 'X':
-		r.ended = true
-		if _, late := r.notes['T']; late && !r.between {
-			r.stop("time", r.back, time.Time{})
-		} else if r.reading {
-			r.stop("error", r.back, time.Time{}) // a program there failed
-		}
+		r.endAll()
 	default:
 		r.note(kind, value)
+	}
+}
+
+func (r *logFinds) endAll() {
+	r.ended = true
+	if _, late := r.notes['T']; late && !r.between {
+		r.stop("time", r.back, time.Time{})
+	} else if r.reading {
+		r.stop("error", r.back, time.Time{}) // a program there failed
 	}
 }
 

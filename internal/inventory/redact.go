@@ -130,10 +130,6 @@ const (
 	formQuote = 7 // name: "value", found with the quote
 )
 
-// closers end a value that may have spaces: in parentheses as PowerShell has
-// it, or a list of JSON. closingQuote is for those in quotes.
-var closers = map[byte]string{'(': `)`, '[': `]`}
-
 // closingQuote is the length of the value in quotes that s starts with, 0 when
 // it is in none. A quote within it has more backslashes than the first: \" in
 // "…", and \\\" in \"…\", a string of JSON within another. A value that is cut
@@ -186,25 +182,41 @@ func (a *arguments) end(s string, form int) int {
 		return n + until(s[n:], stop)
 	}
 	if form == formJSON {
-		stop += `,}]"'\`
-		if noSecret.MatchString(s) {
-			return 0
-		}
+		return a.endJSON(s, stop+`,}]"'\`)
 	}
-	if c := closers[s[0]]; c != "" && !a.gone[c] && (s[0] == '[') == (form == formJSON) && form != formCall {
-		if n := strings.Index(s[1:], c); n >= 0 {
-			return n + 2 + until(s[n+2:], stop)
+	if s[0] == '(' && form != formCall {
+		if n := a.closed(s, ")"); n > 0 {
+			return n + until(s[n:], stop)
 		}
-		if form == formJSON {
-			return len(s)
-		}
-		a.gone[c] = true
 	}
 	// What follows a space is no value if it is a flag itself.
-	if form == formSpace && strings.IndexByte(`"'-`, s[0]) >= 0 {
+	if form == formSpace && s[0] == '-' {
 		return 0
 	}
 	return until(s, stop)
+}
+
+func (a *arguments) endJSON(s, stop string) int {
+	if noSecret.MatchString(s) {
+		return 0
+	}
+	if s[0] == '[' {
+		if n := a.closed(s, "]"); n > 0 {
+			return n
+		}
+		return len(s) // a list that is cut
+	}
+	return until(s, stop)
+}
+
+// closed is the length of s up to its first closer, 0 when there is none.
+func (a *arguments) closed(s, closer string) int {
+	if a.gone[closer] {
+		return 0
+	}
+	n := strings.Index(s, closer)
+	a.gone[closer] = n < 0
+	return n + 1
 }
 
 // until is the length of what s has before one of the bytes of stop.
@@ -368,10 +380,7 @@ func (r *Redactor) Command(cmd string) string {
 			break
 		}
 		// Only the group of one form is set: a name.
-		form := 1
-		for m[2*form] < 0 {
-			form++
-		}
+		form := (slices.IndexFunc(m[2:], func(at int) bool { return at >= 0 }) + 2) / 2
 		// A value that stays may have a name of its own: -e DB_PASSWORD=x.
 		name, next := cmd[m[2*form]:m[2*form+1]], m[2*form+1]
 		if form == formQuote {

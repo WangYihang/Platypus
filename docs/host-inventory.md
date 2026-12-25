@@ -72,7 +72,7 @@ own, set with the [API](api.md)
   and others), and a value that looks like one: a private key, a token of AWS,
   GitHub, GitLab, Slack or Platypus, a JWT, a password in a URL. In commands,
   `NAME=value`, `--flag=value` and `--flag value` are masked by the same
-  rules.
+  rules, in logs also `"name": "value"` of JSON. What JSON names in camel case, such as `accessKey`, needs a pattern of its own.
 - **`disabled`**: do not collect, also not with *Collect now*, and do not
   record [usage](hosts.md#usage). What is stored stays readable.
 
