@@ -22,7 +22,7 @@ test("the sidebar lists the views in groups that fold, with their marks", async 
     ]);
     await expect(nav.getByRole("link", { name: /^Findings/ }).getByRole("img", { name: "3 open findings" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "2 live sessions" })).toHaveText("2");
-    await expect(nav.getByRole("link")).toHaveCount(40); // with that of the sessions
+    await expect(nav.getByRole("link")).toHaveCount(41); // with that of the sessions
     await expect(nav.getByRole("link", { name: /^Config audit/ })).toHaveText("Config auditNeeds plugin");
 
     const system = nav.getByRole("button", { name: "System" });
@@ -33,7 +33,7 @@ test("the sidebar lists the views in groups that fold, with their marks", async 
     await page.keyboard.press("Enter");
     await expect(nav.getByRole("link", { name: "Packages" })).toBeVisible();
 
-    await nav.getByRole("link", { name: "SSH" }).focus();
+    await nav.getByRole("link", { name: "SSH", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${H}/host-web/ssh`);
     await expect(nav.locator("[aria-current=page]")).toHaveText("SSH");
@@ -48,7 +48,7 @@ test("a host of another OS has only the views that apply", async ({ page }) => {
     for (const name of [/^Environment/, /^Command history/]) {
         await expect(nav.getByRole("link", { name })).toBeVisible();
     }
-    for (const name of ["SSH", "Logins", "File capabilities"]) {
+    for (const name of [/^SSH$/, "Logins", "File capabilities"]) {
         await expect(nav.getByRole("link", { name })).toHaveCount(0);
     }
     await page.goto(`${H}/host-ad/ssh`);

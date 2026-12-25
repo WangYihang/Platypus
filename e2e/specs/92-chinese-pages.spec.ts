@@ -36,6 +36,7 @@ const TERMS = `
     default staging operator viewer vm node home data platypus keys password permission denied Example Internal Rocky clean oncall runner plt backup postgres
     Asia Shanghai osv vulnerabilities storage googleapis com security metadata canonical raid sql gz
     api ipify org ident me stun example
+    ssh scp rsync file folder Remote
 `;
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -47,11 +48,12 @@ function strings(value: unknown, into: Set<string>) {
 }
 
 /** The last parts of the keys of all texts: among them the codes of the
- *  server that the UI has words for. */
+ *  server that the UI has words for. Those with a dot are the actions, which
+ *  the events page shows as they are. */
 function lastParts(texts: object, into: Set<string>) {
     for (const [key, text] of Object.entries(texts)) {
-        if (typeof text === "string") into.add(key.replace(/_other$/, ""));
-        else lastParts(text as object, into);
+        if (typeof text !== "string") lastParts(text as object, into);
+        else if (!key.includes(".")) into.add(key.replace(/_other$/, ""));
     }
 }
 

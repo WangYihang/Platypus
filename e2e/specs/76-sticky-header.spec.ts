@@ -54,7 +54,7 @@ test("on a host's view, which keeps its scroll position", async ({ page }) => {
 
     const nav = page.getByRole("navigation", { name: "Host views" });
     const scrolled = () => page.getByTestId("services-table").evaluate((el) => el.closest(".overflow-auto")!.scrollTop);
-    await nav.getByRole("link", { name: "SSH" }).click();
+    await nav.getByRole("link", { name: "SSH", exact: true }).click();
     await expect(page.getByTestId("host-view-body-services")).toBeHidden();
     await nav.getByRole("link", { name: "Services" }).click();
     await expect.poll(scrolled).toBe(611);
