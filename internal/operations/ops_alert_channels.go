@@ -551,6 +551,17 @@ func (s *Service) stillMayTell(ctx context.Context, c *Call, f *AlertChannelFiel
 			}
 		}
 	}
+	// A message of an event switched off but not yet sent still carries it to
+	// the new address, so it counts for what the channel still tells.
+	undelivered, err := s.db.Alerts().UndeliveredEvents(ctx, w.ID)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "read undelivered events", Err: err}
+	}
+	for _, event := range undelivered {
+		if err := need(eventNeeds(event), "a message not yet sent of the event "+event); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

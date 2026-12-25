@@ -322,6 +322,22 @@ func noteInspection(ctx context.Context, tx *sql.Tx, runID string, at time.Time)
 	})
 }
 
+// UndeliveredEvents are the kinds of event whose message for the channel has
+// not been sent: it sits in a delivery that is pending or failed and so would
+// reach a new address if the channel's changed. Waiting notices (not yet in a
+// delivery) are left out: dropEvents clears those of events a channel no
+// longer wants, and those of events it still wants are covered by its events.
+func (r *AlertsRepo) UndeliveredEvents(ctx context.Context, channelID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT e.event FROM event_notices e
+		JOIN alert_deliveries d ON d.id = e.delivery_id
+		WHERE e.channel_id = ? AND d.state <> '`+DeliverySent+`'`, channelID)
+	if err != nil {
+		return nil, fmt.Errorf("event_notices: undelivered: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	return scanStrings(rows)
+}
+
 // DeliveryEvents returns the events of a message, the oldest first.
 func (r *AlertsRepo) DeliveryEvents(ctx context.Context, deliveryID string) ([]ChannelEvent, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT id, event, at, data FROM event_notices WHERE delivery_id = ? ORDER BY at, id`, deliveryID)

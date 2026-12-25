@@ -84,3 +84,71 @@ func TestUpdateAlertChannelRepointReauthorizes(t *testing.T) {
 		t.Errorf("custom role rename without an address change: %v", err)
 	}
 }
+
+// Switching an event off clears only the notices still waiting, not one
+// already in a message that failed and can be retried. So changing the
+// address must also re-check the events of messages that have not been sent,
+// or a caller could switch the event off, repoint, and retry the old message
+// to the new address.
+func TestUpdateAlertChannelRepointCountsUndeliveredEvents(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx := context.Background()
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+
+	admin := f.callers["admin"]
+	ch, err := f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{
+		Project: "A", Kind: "slack",
+		AlertChannelFields: AlertChannelFields{
+			Name:     new("Ops"),
+			Events:   &[]string{storage.EventTerminalOpened}, // needs activity:read
+			Settings: map[string]string{"url": "https://hooks.example/known"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A message of that event that failed and still waits to be retried.
+	ms := f.svc.now().UnixMilli()
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO alert_deliveries (id, channel_id, state, attempts, next_attempt_at, error, created_at, finished_at)
+		VALUES (?, ?, 'failed', 3, 0, 'boom', ?, ?)`, "del-1", ch.ID, ms, ms); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO event_notices (id, channel_id, event, at, data, due_at, delivery_id)
+		VALUES (?, ?, ?, ?, '{}', ?, ?)`, "en-1", ch.ID, storage.EventTerminalOpened, ms, ms, "del-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	// A custom role with only alerts:manage, a member of A.
+	now := time.Now().UTC()
+	slug := "alerts-only-undelivered"
+	if err := f.db.Roles().Create(ctx, &storage.Role{Slug: slug, Name: slug, IsGlobal: true, IsProject: true, CreatedAt: now, UpdatedAt: now}, []string{string(authz.AlertsManage)}); err != nil {
+		t.Fatal(err)
+	}
+	u := &user.User{ID: "u-" + slug, Username: slug, PasswordHash: "x", Role: user.Role(slug), CreatedAt: now}
+	if err := f.db.Users().Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Projects().AddMember(ctx, "A", u.ID, user.Role(slug)); err != nil {
+		t.Fatal(err)
+	}
+	role := &Caller{UserID: u.ID, Username: slug, Role: user.Role(slug), Origin: OriginREST}
+
+	// Switching the event off is allowed, and leaves the failed message.
+	if _, err := f.svc.UpdateAlertChannel.Do(ctx, role, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Events: &[]string{}}}); err != nil {
+		t.Fatalf("switch the event off: %v", err)
+	}
+
+	// Repointing is now refused all the same: the failed message still carries the event.
+	_, err = f.svc.UpdateAlertChannel.Do(ctx, role, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: map[string]string{"url": "https://elsewhere.example/new"}}})
+	if KindOf(err) != apierror.CodeForbidden {
+		t.Errorf("repoint with a failed message of the event: got %v, want forbidden", err)
+	} else if msg := err.Error(); !strings.Contains(msg, "address cannot be changed") || !strings.Contains(msg, string(authz.ActivityRead)) {
+		t.Errorf("refusal should name the missing right: %q", msg)
+	}
+
+	// The admin, who may read the event, may still repoint.
+	if _, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: map[string]string{"url": "https://elsewhere.example/ok"}}}); err != nil {
+		t.Errorf("admin repoint: %v", err)
+	}
+}

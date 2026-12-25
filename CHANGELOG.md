@@ -227,9 +227,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) A host that only connects again, such as by another way, is no longer collected from anew. It is
   when the data is older than its interval, after a restart of the host, a failure, or an update of the plugin.
 - (alerts) Changing where an existing alert channel sends now re-checks that the editor may read everything the
-  channel is told of — its events, host details and weekly summary — not only when a switch is first turned on. An
-  editor with `alerts:manage` but without the matching read, or a token scoped that way, is refused, and the message
-  names the missing permission. Renaming, turning a channel on or off, and its language are unaffected.
+  channel is told of — its events, host details and weekly summary, and the events of any message not yet sent — not
+  only when a switch is first turned on. An editor with `alerts:manage` but without the matching read, or a token
+  scoped that way, is refused, and the message names the missing permission. Renaming, turning a channel on or off,
+  and its language are unaffected.
 
 ### Removed (v2.2.0)
 
