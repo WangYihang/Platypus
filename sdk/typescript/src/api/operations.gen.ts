@@ -520,6 +520,16 @@ export class Operations {
     }
 
     /**
+     * Create an alert channel of the server
+     * Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
+     * rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
+     * What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+     */
+    createServerChannel(body: t.AlertChannelCreateRequest): Promise<t.AlertChannelView> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels`, { body });
+    }
+
+    /**
      * Create a user
      * role is the role on the server. projects gives roles in projects in the same
      * step, and needs projects:settings in each. The caller must hold every
@@ -630,6 +640,14 @@ export class Operations {
      */
     deleteRole(slug: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/admin/roles/${encodeURIComponent(slug)}`);
+    }
+
+    /**
+     * Delete an alert channel of the server
+     * Needs admin:settings. Its messages are deleted too, also those not sent yet.
+     */
+    deleteServerChannel(id: string): Promise<t.DeletedAlertChannel> {
+        return this.#http.json("DELETE", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -2244,6 +2262,23 @@ export class Operations {
     }
 
     /**
+     * List the messages to an alert channel of the server
+     * Needs admin:settings. The latest first.
+     */
+    listServerChannelDeliveries(id: string, query?: ListServerChannelDeliveriesQuery): Promise<t.AlertChannelDeliveriesPage> {
+        return this.#http.json("GET", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}/deliveries`, { query });
+    }
+
+    /**
+     * List the alert channels of the server
+     * Needs admin:settings. These channels are told of all projects. The oldest first, without the values
+     * of the settings.
+     */
+    listServerChannels(query?: ListServerChannelsQuery): Promise<t.AlertChannelsPage> {
+        return this.#http.json("GET", `/api/v1/admin/alert_channels`, { query });
+    }
+
+    /**
      * List the connections of the hosts of a project
      * Newest first unless sort says otherwise. next_cursor is "" on the last
      * page. Needs hosts:read.
@@ -2871,6 +2906,14 @@ export class Operations {
     }
 
     /**
+     * Send a failed message of the server again
+     * Needs admin:settings. The message goes out within seconds, with all its attempts.
+     */
+    retryServerDelivery(id: string): Promise<t.RetriedAlertDelivery> {
+        return this.#http.json("POST", `/api/v1/admin/alert_deliveries/${encodeURIComponent(id)}/retry`);
+    }
+
+    /**
      * Revoke an enrollment token
      * Revoking it again changes nothing. Needs hosts:enroll.
      */
@@ -3286,6 +3329,14 @@ export class Operations {
     }
 
     /**
+     * Send a test message to an alert channel of the server
+     * Needs admin:settings. It waits for the answer of the receiver.
+     */
+    testServerChannel(id: string): Promise<t.AlertChannelTest> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}/test`);
+    }
+
+    /**
      * Get a project's topology
      * The hosts of the project and how they are connected, live and as last
      * stored. Needs hosts:read.
@@ -3419,6 +3470,14 @@ export class Operations {
      */
     updateRole(slug: string, body: t.UpdateRoleRequest): Promise<t.RoleDetail> {
         return this.#http.json("PATCH", `/api/v1/admin/roles/${encodeURIComponent(slug)}`, { body });
+    }
+
+    /**
+     * Change an alert channel of the server
+     * Needs admin:settings. Absent fields stay.
+     */
+    updateServerChannel(id: string, body: t.AlertChannelFields): Promise<t.AlertChannelView> {
+        return this.#http.json("PATCH", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}`, { body });
     }
 
     /**
@@ -4644,6 +4703,22 @@ export interface ListSecurityFindingsQuery {
 export interface ListSecurityScansQuery {
     /** At most this many (default 10, max 50) */
     limit?: number;
+}
+
+/** What listServerChannelDeliveries can be asked for. */
+export interface ListServerChannelDeliveriesQuery {
+    /** page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
+}
+
+/** What listServerChannels can be asked for. */
+export interface ListServerChannelsQuery {
+    /** page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
 }
 
 /** What listSessions can be asked for. */

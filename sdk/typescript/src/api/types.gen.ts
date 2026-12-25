@@ -306,6 +306,11 @@ export interface AlertChannelCreateRequest {
      * none. json has no other: it is for programs.
      */
     language?: "en-US" | "zh-CN" | (string & {});
+    /**
+     * LeastSeverity is only for channels of the server, which no rule names:
+     * they get all alerts from this severity on, "" for none.
+     */
+    least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
@@ -386,6 +391,11 @@ export interface AlertChannelFields {
      * none. json has no other: it is for programs.
      */
     language?: "en-US" | "zh-CN" | (string & {});
+    /**
+     * LeastSeverity is only for channels of the server, which no rule names:
+     * they get all alerts from this severity on, "" for none.
+     */
+    least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
@@ -442,8 +452,19 @@ export interface AlertChannelView {
     last_error?: string;
     last_error_at_ms?: number;
     last_ok_at_ms?: number;
+    /**
+     * LeastSeverity is from which severity on a channel of the server gets
+     * alerts, absent for none.
+     */
+    least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     name: string;
-    project_id: string;
+    /** ProjectID is absent for a channel of the server. */
+    project_id?: string;
+    /**
+     * SameAddress are channels that send to the same address, in the answer to
+     * a change only: of the server for one of a project, else all others.
+     */
+    same_address?: SameAddress[];
     /**
      * Settings are the names of the settings that are stored. Their values
      * are never returned.
@@ -477,6 +498,11 @@ export interface AlertChannelsPage {
      * of all projects.
      */
     server_bot: boolean;
+    /**
+     * ServerChannels are those of the server that also tell of the project;
+     * absent in the list of the server's.
+     */
+    server_channels?: ServerChannelView[];
     /**
      * TimeZone is that of a new channel that names none, absent when nobody
      * chose one for the server; then it is UTC.
@@ -512,6 +538,11 @@ export interface AlertDeliveryView {
     id?: string;
     /** NextAttemptAtMs is when a pending one is sent, at the earliest. */
     next_attempt_at_ms?: number;
+    /**
+     * OfServer is whether the channel is one of the server. Its error is left
+     * out, as it may say where it sends to.
+     */
+    of_server?: boolean;
     state: "pending" | "sent" | "failed" | (string & {});
 }
 
@@ -6942,6 +6973,12 @@ export interface SSHKeysRemove {
     selector?: string;
 }
 
+export interface SameAddress {
+    name: string;
+    /** Project is the name of its project, absent for one of the server. */
+    project?: string;
+}
+
 export interface SaveBackupCheckRequest {
     age_only?: boolean;
     max_age_sec: number;
@@ -7226,6 +7263,14 @@ export interface ServerBackupJSON {
     last_at: string | null;
     overdue: boolean;
     warn_days: number;
+}
+
+export interface ServerChannelView {
+    events: string[];
+    host_events: boolean;
+    kind: string;
+    least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    name: string;
 }
 
 export interface ServerInfoResponse {

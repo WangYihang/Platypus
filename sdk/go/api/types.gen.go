@@ -266,7 +266,11 @@ type AlertChannelCreateRequest struct {
 	// none. json has no other: it is for programs.
 	// One of: en-US, zh-CN
 	Language *string `json:"language,omitzero"`
-	Name     *string `json:"name,omitzero"`
+	// LeastSeverity is only for channels of the server, which no rule names:
+	// they get all alerts from this severity on, "" for none.
+	// One of: critical, high, medium, low, info
+	LeastSeverity *string `json:"least_severity,omitzero"`
+	Name          *string `json:"name,omitzero"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
@@ -336,7 +340,11 @@ type AlertChannelFields struct {
 	// none. json has no other: it is for programs.
 	// One of: en-US, zh-CN
 	Language *string `json:"language,omitzero"`
-	Name     *string `json:"name,omitzero"`
+	// LeastSeverity is only for channels of the server, which no rule names:
+	// they get all alerts from this severity on, "" for none.
+	// One of: critical, high, medium, low, info
+	LeastSeverity *string `json:"least_severity,omitzero"`
+	Name          *string `json:"name,omitzero"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
@@ -386,8 +394,16 @@ type AlertChannelView struct {
 	LastError     string `json:"last_error,omitzero"`
 	LastErrorAtMs int64  `json:"last_error_at_ms,omitzero"`
 	LastOkAtMs    int64  `json:"last_ok_at_ms,omitzero"`
+	// LeastSeverity is from which severity on a channel of the server gets
+	// alerts, absent for none.
+	// One of: critical, high, medium, low, info
+	LeastSeverity string `json:"least_severity,omitzero"`
 	Name          string `json:"name"`
-	ProjectID     string `json:"project_id"`
+	// ProjectID is absent for a channel of the server.
+	ProjectID string `json:"project_id,omitzero"`
+	// SameAddress are channels that send to the same address, in the answer to
+	// a change only: of the server for one of a project, else all others.
+	SameAddress []SameAddress `json:"same_address,omitzero"`
 	// Settings are the names of the settings that are stored. Their values
 	// are never returned.
 	Settings []string `json:"settings"`
@@ -411,6 +427,9 @@ type AlertChannelsPage struct {
 	// ServerBot: the server has a bot of its own that is told of the hosts
 	// of all projects.
 	ServerBot bool `json:"server_bot"`
+	// ServerChannels are those of the server that also tell of the project;
+	// absent in the list of the server's.
+	ServerChannels []ServerChannelView `json:"server_channels,omitzero"`
 	// TimeZone is that of a new channel that names none, absent when nobody
 	// chose one for the server; then it is UTC.
 	TimeZone string `json:"time_zone,omitzero"`
@@ -447,6 +466,9 @@ type AlertDeliveryView struct {
 	ID string `json:"id,omitzero"`
 	// NextAttemptAtMs is when a pending one is sent, at the earliest.
 	NextAttemptAtMs int64 `json:"next_attempt_at_ms,omitzero"`
+	// OfServer is whether the channel is one of the server. Its error is left
+	// out, as it may say where it sends to.
+	OfServer bool `json:"of_server,omitzero"`
 	// One of: pending, sent, failed
 	State string `json:"state"`
 }
@@ -6593,6 +6615,12 @@ type SSHKeysRemove struct {
 	Selector  *string `json:"selector,omitzero"`
 }
 
+type SameAddress struct {
+	Name string `json:"name"`
+	// Project is the name of its project, absent for one of the server.
+	Project string `json:"project,omitzero"`
+}
+
 type SaveBackupCheckRequest struct {
 	AgeOnly   *bool  `json:"age_only,omitzero"`
 	MaxAgeSec int64  `json:"max_age_sec"`
@@ -6842,6 +6870,15 @@ type ServerBackupJSON struct {
 	LastAt   *string `json:"last_at"`
 	Overdue  bool    `json:"overdue"`
 	WarnDays int64   `json:"warn_days"`
+}
+
+type ServerChannelView struct {
+	Events     []string `json:"events"`
+	HostEvents bool     `json:"host_events"`
+	Kind       string   `json:"kind"`
+	// One of: critical, high, medium, low, info
+	LeastSeverity string `json:"least_severity,omitzero"`
+	Name          string `json:"name"`
 }
 
 type ServerInfoResponse struct {

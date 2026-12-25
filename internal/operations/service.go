@@ -626,6 +626,14 @@ type Service struct {
 	TestAlertChannel           *Op[AlertChannelRequest, AlertChannelTest]
 	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
 
+	ListServerChannels          *Op[ServerWide[ListAlertChannelsRequest], AlertChannelsPage]
+	CreateServerChannel         *Op[ServerWide[CreateAlertChannelRequest], AlertChannelView]
+	ListServerChannelDeliveries *Op[ServerWide[ListAlertChannelDeliveriesRequest], AlertChannelDeliveriesPage]
+	UpdateServerChannel         *Op[ServerWide[UpdateAlertChannelRequest], AlertChannelView]
+	DeleteServerChannel         *Op[ServerWide[AlertChannelRequest], DeletedAlertChannel]
+	TestServerChannel           *Op[ServerWide[AlertChannelRequest], AlertChannelTest]
+	RetryServerDelivery         *Op[ServerWide[RetryAlertDeliveryRequest], RetriedAlertDelivery]
+
 	ListScripts  *Op[ListScriptsRequest, ScriptsPage]
 	ReadyScripts *Op[ReadyScriptsRequest, ReadyScripts]
 	NewHostRuns  *Op[NewHostRunsRequest, NewHostRuns]
@@ -741,6 +749,7 @@ func New(d Deps) *Service {
 	s.registerAlertMutes()
 	s.registerAlertPeople()
 	s.registerAlertChannels()
+	s.registerServerChannels()
 	s.registerInspections()
 	s.registerScripts()
 	s.registerNewHostRuns()

@@ -138,8 +138,8 @@ type NoticedHost struct {
 	ID string
 	// ProjectID is "" once the host is deleted.
 	ProjectID string
-	Name   string
-	Online bool
+	Name      string
+	Online    bool
 	// At is since when, in Unix milliseconds: the last contact of a host
 	// that is offline.
 	At int64

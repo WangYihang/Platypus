@@ -136,6 +136,13 @@ admin:settings
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key
 	PUT /api/v1/admin/settings/:key
+	GET /api/v1/admin/alert_channels
+	POST /api/v1/admin/alert_channels
+	DELETE /api/v1/admin/alert_channels/:id
+	PATCH /api/v1/admin/alert_channels/:id
+	GET /api/v1/admin/alert_channels/:id/deliveries
+	POST /api/v1/admin/alert_channels/:id/test
+	POST /api/v1/admin/alert_deliveries/:id/retry
 	GET /api/v1/plugins/publishers
 	DELETE /api/v1/plugins/publishers/:key_id
 	PUT /api/v1/plugins/publishers/:key_id

@@ -50,6 +50,7 @@ func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectI
 	deps := rbac.deps(nil)
 	deps.Channels, deps.Hooks.AlertsChanged = channels, changed
 	ops := operations.New(deps)
+	registerServerChannels(engine, rbac, ops)
 	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	g.GET("/alerts", listAlerts(ops))
 	g.GET("/alerts/summary", alertsSummary(ops))

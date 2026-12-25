@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -107,4 +108,48 @@ func (m message) jsonProjectOf(id string) *jsonProject {
 		return &jsonProject{p.ID, p.Name}
 	}
 	return nil
+}
+
+// SameAddress returns the channels that send to where ch does
+// (storage.AlertsRepo.ChannelsLike), for mails to one of its recipients.
+func (w *Channels) SameAddress(ctx context.Context, ch *storage.AlertChannel) ([]*storage.AlertChannel, error) {
+	like, err := w.db.Alerts().ChannelsLike(ctx, ch)
+	if err != nil {
+		return nil, err
+	}
+	if ch.Kind == ChannelEmail {
+		to := Recipients(ch.Target)
+		return slices.DeleteFunc(like, func(o *storage.AlertChannel) bool {
+			return !slices.ContainsFunc(Recipients(o.Target), func(r string) bool { return slices.Contains(to, r) })
+		}), nil
+	}
+	var same []*storage.AlertChannel
+	address, err := w.address(ctx, ch)
+	for _, o := range like {
+		if err != nil || address == "" {
+			break
+		}
+		if o.Target != ch.Target {
+			continue
+		}
+		var other string
+		if other, err = w.address(ctx, o); other == address {
+			same = append(same, o)
+		}
+	}
+	return same, err
+}
+
+// address is where ch sends to, with its secrets: only to be compared. It is
+// "" when the settings cannot be read.
+func (w *Channels) address(ctx context.Context, ch *storage.AlertChannel) (string, error) {
+	settings, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
+	if errors.Is(err, storage.ErrChannelSettings) || errors.Is(err, storage.ErrNotFound) {
+		return "", nil
+	}
+	parts := []string{strings.TrimRight(settings[settingURL], "/")}
+	for _, name := range []string{settingTopic, settingToken, settingBotToken, settingChatID, settingTopicID, settingDeviceKey} {
+		parts = append(parts, settings[name])
+	}
+	return strings.Join(parts, "\n"), err
 }

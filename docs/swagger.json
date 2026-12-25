@@ -1440,6 +1440,445 @@
                 ]
             }
         },
+        "/api/v1/admin/alert_channels": {
+            "get": {
+                "description": "Needs admin:settings. These channels are told of all projects. The oldest first, without the values\nof the settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List the alert channels of the server",
+                "operationId": "list_server_channels",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            },
+            "post": {
+                "description": "Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but\nrules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.\nWhat it tells needs the permission in all projects. It has no weekly summary. There may be 20.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Create an alert channel of the server",
+                "operationId": "create_server_channel",
+                "parameters": [
+                    {
+                        "description": "The channel",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AlertChannelCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there are as many channels as there may be",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "host_events": true,
+                    "kind": "json",
+                    "least_severity": "high",
+                    "name": "On call",
+                    "settings": {
+                        "url": "https://hooks.example.com/platypus"
+                    }
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}": {
+            "delete": {
+                "description": "Needs admin:settings. Its messages are deleted too, also those not sent yet.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Delete an alert channel of the server",
+                "operationId": "delete_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            },
+            "patch": {
+                "description": "Needs admin:settings. Absent fields stay.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Change an alert channel of the server",
+                "operationId": "update_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the stored settings cannot be read: send all of them",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "least_severity": "critical"
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}/deliveries": {
+            "get": {
+                "description": "Needs admin:settings. The latest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List the messages to an alert channel of the server",
+                "operationId": "list_server_channel_deliveries",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}/test": {
+            "post": {
+                "description": "Needs admin:settings. It waits for the answer of the receiver.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Send a test message to an alert channel of the server",
+                "operationId": "test_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_deliveries/{id}/retry": {
+            "post": {
+                "description": "Needs admin:settings. The message goes out within seconds, with all its attempts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Send a failed message of the server again",
+                "operationId": "retry_server_delivery",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Delivery ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such delivery",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "it has not failed, or its channel is off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
         "/api/v1/admin/backup": {
             "get": {
                 "description": "When platypus-server backup last wrote an encrypted backup, and whether\nthat is longer ago than the setting backup.warn_days. Needs admin:settings.",
@@ -32846,6 +33285,17 @@
                         "zh-CN"
                     ]
                 },
+                "least_severity": {
+                    "description": "LeastSeverity is only for channels of the server, which no rule names:\nthey get all alerts from this severity on, \"\" for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
@@ -32896,7 +33346,6 @@
                 "kind",
                 "language",
                 "name",
-                "project_id",
                 "settings",
                 "target",
                 "time_zone",
@@ -32967,11 +33416,30 @@
                 "last_ok_at_ms": {
                     "type": "integer"
                 },
+                "least_severity": {
+                    "description": "LeastSeverity is from which severity on a channel of the server gets\nalerts, absent for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
                 "project_id": {
+                    "description": "ProjectID is absent for a channel of the server.",
                     "type": "string"
+                },
+                "same_address": {
+                    "description": "SameAddress are channels that send to the same address, in the answer to\na change only: of the server for one of a project, else all others.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SameAddress"
+                    }
                 },
                 "settings": {
                     "description": "Settings are the names of the settings that are stored. Their values\nare never returned.",
@@ -33027,6 +33495,13 @@
                 "server_bot": {
                     "description": "ServerBot: the server has a bot of its own that is told of the hosts\nof all projects.",
                     "type": "boolean"
+                },
+                "server_channels": {
+                    "description": "ServerChannels are those of the server that also tell of the project;\nabsent in the list of the server's.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerChannelView"
+                    }
                 },
                 "time_zone": {
                     "description": "TimeZone is that of a new channel that names none, absent when nobody\nchose one for the server; then it is UTC.",
@@ -33147,6 +33622,10 @@
                 "next_attempt_at_ms": {
                     "description": "NextAttemptAtMs is when a pending one is sent, at the earliest.",
                     "type": "integer"
+                },
+                "of_server": {
+                    "description": "OfServer is whether the channel is one of the server. Its error is left\nout, as it may say where it sends to.",
+                    "type": "boolean"
                 },
                 "state": {
                     "type": "string",
@@ -42350,6 +42829,21 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SameAddress": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "project": {
+                    "description": "Project is the name of its project, absent for one of the server.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest": {
             "type": "object",
             "required": [
@@ -42716,6 +43210,42 @@
                 "required": {
                     "description": "Required: the server asks for one, so it cannot be turned off.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerChannelView": {
+            "type": "object",
+            "required": [
+                "events",
+                "host_events",
+                "kind",
+                "name"
+            ],
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "host_events": {
+                    "type": "boolean"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "least_severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -45098,6 +45628,17 @@
                     "enum": [
                         "en-US",
                         "zh-CN"
+                    ]
+                },
+                "least_severity": {
+                    "description": "LeastSeverity is only for channels of the server, which no rule names:\nthey get all alerts from this severity on, \"\" for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
                     ]
                 },
                 "name": {

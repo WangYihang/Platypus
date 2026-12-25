@@ -570,6 +570,14 @@ func (c *Client) CreateRole(ctx context.Context, body *CreateRoleRequest) (*Role
 	return call[RoleDetail](ctx, c, request{method: "POST", path: "/api/v1/admin/roles", body: body})
 }
 
+// CreateServerChannel: Create an alert channel of the server
+// Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
+// rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
+// What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+func (c *Client) CreateServerChannel(ctx context.Context, body *AlertChannelCreateRequest) (*AlertChannelView, error) {
+	return call[AlertChannelView](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_channels", body: body})
+}
+
 // CreateUser: Create a user
 // role is the role on the server. projects gives roles in projects in the same
 // step, and needs projects:settings in each. The caller must hold every
@@ -655,6 +663,12 @@ func (c *Client) DeleteResumableSchedule(ctx context.Context, pid string, sid st
 // Needs admin:roles.
 func (c *Client) DeleteRole(ctx context.Context, slug string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/admin/roles/" + url.PathEscape(slug)})
+}
+
+// DeleteServerChannel: Delete an alert channel of the server
+// Needs admin:settings. Its messages are deleted too, also those not sent yet.
+func (c *Client) DeleteServerChannel(ctx context.Context, id string) (*DeletedAlertChannel, error) {
+	return call[DeletedAlertChannel](ctx, c, request{method: "DELETE", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id)})
 }
 
 // DeleteUser: Delete a user
@@ -3247,6 +3261,35 @@ func (c *Client) ListSecurityScans(ctx context.Context, pid string, hid string, 
 	return call[ListSecurityScansAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/security-scans", query: query(q)})
 }
 
+// ListServerChannelDeliveriesQuery is what ListServerChannelDeliveries can be asked for.
+type ListServerChannelDeliveriesQuery struct {
+	// page size (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ListServerChannelDeliveries: List the messages to an alert channel of the server
+// Needs admin:settings. The latest first.
+func (c *Client) ListServerChannelDeliveries(ctx context.Context, id string, q *ListServerChannelDeliveriesQuery) (*AlertChannelDeliveriesPage, error) {
+	return call[AlertChannelDeliveriesPage](ctx, c, request{method: "GET", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id) + "/deliveries", query: query(q)})
+}
+
+// ListServerChannelsQuery is what ListServerChannels can be asked for.
+type ListServerChannelsQuery struct {
+	// page size (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ListServerChannels: List the alert channels of the server
+// Needs admin:settings. These channels are told of all projects. The oldest first, without the values
+// of the settings.
+func (c *Client) ListServerChannels(ctx context.Context, q *ListServerChannelsQuery) (*AlertChannelsPage, error) {
+	return call[AlertChannelsPage](ctx, c, request{method: "GET", path: "/api/v1/admin/alert_channels", query: query(q)})
+}
+
 // ListSessionsQuery is what ListSessions can be asked for.
 type ListSessionsQuery struct {
 	// Only open (true) or closed (false) ones
@@ -3928,6 +3971,12 @@ func (c *Client) RetryAlertDelivery(ctx context.Context, pid string, id string) 
 	return call[RetriedAlertDelivery](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_deliveries/" + url.PathEscape(id) + "/retry"})
 }
 
+// RetryServerDelivery: Send a failed message of the server again
+// Needs admin:settings. The message goes out within seconds, with all its attempts.
+func (c *Client) RetryServerDelivery(ctx context.Context, id string) (*RetriedAlertDelivery, error) {
+	return call[RetriedAlertDelivery](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_deliveries/" + url.PathEscape(id) + "/retry"})
+}
+
 // RevokeEnrollmentTokenQuery is what RevokeEnrollmentToken can be asked for.
 type RevokeEnrollmentTokenQuery struct {
 	// Why, for the activity log
@@ -4399,6 +4448,12 @@ func (c *Client) TestAlertChannel(ctx context.Context, pid string, id string) (*
 	return call[AlertChannelTest](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_channels/" + url.PathEscape(id) + "/test"})
 }
 
+// TestServerChannel: Send a test message to an alert channel of the server
+// Needs admin:settings. It waits for the answer of the receiver.
+func (c *Client) TestServerChannel(ctx context.Context, id string) (*AlertChannelTest, error) {
+	return call[AlertChannelTest](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id) + "/test"})
+}
+
 // Topology: Get a project's topology
 // The hosts of the project and how they are connected, live and as last
 // stored. Needs hosts:read.
@@ -4526,6 +4581,12 @@ func (c *Client) UpdateRecording(ctx context.Context, pid string, id string, bod
 // (and code). Needs admin:roles.
 func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRequest) (*RoleDetail, error) {
 	return call[RoleDetail](ctx, c, request{method: "PATCH", path: "/api/v1/admin/roles/" + url.PathEscape(slug), body: body})
+}
+
+// UpdateServerChannel: Change an alert channel of the server
+// Needs admin:settings. Absent fields stay.
+func (c *Client) UpdateServerChannel(ctx context.Context, id string, body *AlertChannelFields) (*AlertChannelView, error) {
+	return call[AlertChannelView](ctx, c, request{method: "PATCH", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id), body: body})
 }
 
 // UpdateUser: Change the role or password of a user

@@ -147,9 +147,11 @@ type AlertDelivery struct {
 	ID          string
 	ChannelID   string
 	ChannelName string
-	Event       string
-	State       string
-	Attempts    int
+	// OfServer is whether the channel is one of the server.
+	OfServer bool
+	Event    string
+	State    string
+	Attempts int
 	// NextAttemptAt is when it is sent, at the earliest, while it is
 	// pending.
 	NextAttemptAt int64
@@ -200,6 +202,20 @@ func (r *AlertsRepo) ChannelsPage(ctx context.Context, projectID string, page Pa
 		return nil, "", fmt.Errorf("alert_channels: list: %w", err)
 	}
 	return channels, next, nil
+}
+
+// ChannelsLike returns the other channels of w's kind that may send to where w
+// does: for one of a project those of the server, for one of the server all.
+func (r *AlertsRepo) ChannelsLike(ctx context.Context, w *AlertChannel) ([]*AlertChannel, error) {
+	q := `SELECT ` + alertChannelCols + ` FROM alert_channels WHERE kind = ? AND id <> ?`
+	if w.ProjectID != "" {
+		q += ` AND project_id IS NULL`
+	}
+	out, err := queryRows(ctx, r.db, q+` ORDER BY created_at, id`, []any{w.Kind, w.ID}, 0, scanAlertChannel)
+	if err != nil {
+		return nil, fmt.Errorf("alert_channels: like: %w", err)
+	}
+	return out, nil
 }
 
 // Channel returns a channel, or ErrNotFound.
@@ -744,7 +760,7 @@ func (r *AlertsRepo) RetryDelivery(ctx context.Context, id string, now time.Time
 // AlertDeliveries returns the last limit things the channels were told, or
 // will be, about an alert, the latest first, and counts all of them.
 func (r *AlertsRepo) AlertDeliveries(ctx context.Context, alertID string, limit int) (out []AlertDelivery, total int, err error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT COALESCE(d.id, ''), w.id, w.name, n.event, COALESCE(d.state, '`+DeliveryPending+`'),
+	rows, err := r.db.QueryContext(ctx, `SELECT COALESCE(d.id, ''), w.id, w.name, w.project_id IS NULL, n.event, COALESCE(d.state, '`+DeliveryPending+`'),
 			COALESCE(d.attempts, 0), COALESCE(d.next_attempt_at, n.due_at), COALESCE(d.error, ''), COALESCE(d.finished_at, 0), COUNT(*) OVER ()
 		FROM alert_notices n JOIN alert_channels w ON w.id = n.channel_id LEFT JOIN alert_deliveries d ON d.id = n.delivery_id
 		WHERE n.alert_id = ? ORDER BY n.due_at DESC, n.round DESC, n.event DESC, w.created_at, w.id LIMIT ?`, alertID, limit)
@@ -754,7 +770,7 @@ func (r *AlertsRepo) AlertDeliveries(ctx context.Context, alertID string, limit 
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var d AlertDelivery
-		if err := rows.Scan(&d.ID, &d.ChannelID, &d.ChannelName, &d.Event, &d.State, &d.Attempts, &d.NextAttemptAt, &d.Error, &d.FinishedAt, &total); err != nil {
+		if err := rows.Scan(&d.ID, &d.ChannelID, &d.ChannelName, &d.OfServer, &d.Event, &d.State, &d.Attempts, &d.NextAttemptAt, &d.Error, &d.FinishedAt, &total); err != nil {
 			return nil, 0, err
 		}
 		out = append(out, d)

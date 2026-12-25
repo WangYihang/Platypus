@@ -32,8 +32,9 @@ const maxAlertChannelName = 100
 // AlertChannelView is a channel as the API shows it. Times are Unix
 // milliseconds, absent when unset.
 type AlertChannelView struct {
-	ID        string `json:"id"`
-	ProjectID string `json:"project_id"`
+	ID string `json:"id"`
+	// ProjectID is absent for a channel of the server.
+	ProjectID string `json:"project_id,omitempty"`
 	Name      string `json:"name"`
 	Kind      string `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email,ntfy,gotify,bark,discord"`
 	// Target says where it sends to: the host of a URL, a chat id,
@@ -64,12 +65,21 @@ type AlertChannelView struct {
 	UpdatedAtMs   int64  `json:"updated_at_ms"`
 	UpdatedBy     string `json:"updated_by,omitempty"`
 	UpdatedByName string `json:"updated_by_name,omitempty"`
+	// LeastSeverity is from which severity on a channel of the server gets
+	// alerts, absent for none.
+	LeastSeverity string `json:"least_severity,omitempty" enums:"critical,high,medium,low,info"`
+	// SameAddress are channels that send to the same address, in the answer to
+	// a change only: of the server for one of a project, else all others.
+	SameAddress []SameAddress `json:"same_address,omitempty"`
 }
 
 // AlertChannelsPage is one page of channels.
 type AlertChannelsPage struct {
 	Channels   []AlertChannelView `json:"channels"`
 	NextCursor string             `json:"next_cursor,omitempty"`
+	// ServerChannels are those of the server that also tell of the project;
+	// absent in the list of the server's.
+	ServerChannels []ServerChannelView `json:"server_channels,omitempty"`
 	// ServerBot: the server has a bot of its own that is told of the hosts
 	// of all projects.
 	ServerBot bool `json:"server_bot"`
@@ -128,9 +138,12 @@ type AlertDeliveryView struct {
 	ID          string `json:"id,omitempty"`
 	ChannelID   string `json:"channel_id"`
 	ChannelName string `json:"channel_name"`
-	Event       string `json:"event" enums:"opened,resolved,taken,released"`
-	State       string `json:"state" enums:"pending,sent,failed"`
-	Attempts    int    `json:"attempts"`
+	// OfServer is whether the channel is one of the server. Its error is left
+	// out, as it may say where it sends to.
+	OfServer bool   `json:"of_server,omitempty"`
+	Event    string `json:"event" enums:"opened,resolved,taken,released"`
+	State    string `json:"state" enums:"pending,sent,failed"`
+	Attempts int    `json:"attempts"`
 	// NextAttemptAtMs is when a pending one is sent, at the earliest.
 	NextAttemptAtMs int64  `json:"next_attempt_at_ms,omitempty"`
 	Error           string `json:"error,omitempty"`
@@ -157,6 +170,9 @@ type AlertChannelFields struct {
 	// a name of the IANA database such as Europe/Berlin. A new channel that
 	// names none has that of the server.
 	TimeZone *string `json:"time_zone,omitempty"`
+	// LeastSeverity is only for channels of the server, which no rule names:
+	// they get all alerts from this severity on, "" for none.
+	LeastSeverity *string `json:"least_severity,omitempty" enums:"critical,high,medium,low,info"`
 	// HostEvents has the channel told of hosts that go online or offline, with
 	// what is known of them. To turn it on also needs hosts:read and
 	// inventory:read.
@@ -267,24 +283,32 @@ func (s *Service) registerAlertChannels() {
 	}, s.retryAlertDelivery)
 }
 
+func (f *AlertChannelFields) empty() bool {
+	return f.Name == nil && f.Enabled == nil && f.Language == nil && f.TimeZone == nil && f.LeastSeverity == nil && f.HostEvents == nil && f.Events == nil &&
+		f.WeeklySummary == nil && len(f.Settings) == 0
+}
+
 func unknownChannel() error {
 	return Errorf(apierror.CodeInvalidArgument, "channel_ids: the project has no such channel")
 }
 
 func alertDeliveryView(d storage.AlertDelivery) AlertDeliveryView {
 	v := AlertDeliveryView{
-		ID: d.ID, ChannelID: d.ChannelID, ChannelName: d.ChannelName, Event: d.Event, State: d.State, Attempts: d.Attempts,
+		ID: d.ID, ChannelID: d.ChannelID, ChannelName: d.ChannelName, OfServer: d.OfServer, Event: d.Event, State: d.State, Attempts: d.Attempts,
 		Error: d.Error, FinishedAtMs: d.FinishedAt,
 	}
 	if d.State == storage.DeliveryPending {
 		v.NextAttemptAtMs = d.NextAttemptAt
+	}
+	if d.OfServer {
+		v.Error = ""
 	}
 	return v
 }
 
 func (s *Service) alertChannelView(ctx context.Context, w *storage.AlertChannel, names map[string]string) AlertChannelView {
 	v := AlertChannelView{
-		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, Language: string(w.Language), TimeZone: w.TimeZone, HostEvents: w.HostEvents,
+		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, Language: string(w.Language), TimeZone: w.TimeZone, HostEvents: w.HostEvents, LeastSeverity: w.LeastSeverity,
 		Settings: append([]string{}, w.Settings...), Events: append([]string{}, w.Events...),
 		LastOKMs: w.LastOKAt, LastError: w.LastError, LastErrorAtMs: w.LastErrorAt, CreatedAtMs: w.CreatedAt,
 		UpdatedAtMs: w.UpdatedAt, UpdatedBy: w.UpdatedBy, UpdatedByName: s.username(ctx, w.UpdatedBy, names),
@@ -314,7 +338,10 @@ func (s *Service) listAlertChannels(ctx context.Context, c *Call, req *ListAlert
 	for i, w := range rows {
 		out.Channels[i] = s.alertChannelView(ctx, w, names)
 	}
-	return out, nil
+	if c.Resource.ProjectID != "" {
+		out.ServerChannels, err = s.serverChannels(ctx)
+	}
+	return out, err
 }
 
 func (s *Service) listAlertChannelDeliveries(ctx context.Context, c *Call, req *ListAlertChannelDeliveriesRequest) (*AlertChannelDeliveriesPage, error) {
@@ -417,6 +444,9 @@ func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChann
 	c.setMeta("enabled", w.Enabled)
 	c.setMeta("language", string(w.Language))
 	c.setMeta("time_zone", w.TimeZone)
+	if w.ProjectID == "" {
+		c.setMeta("least_severity", w.LeastSeverity)
+	}
 	c.setMeta("host_events", w.HostEvents)
 	c.setMeta("events", w.Events)
 	c.setMeta("weekly_summary", w.Summary.Every != "")
@@ -435,7 +465,7 @@ func without(list, other []string) []string {
 
 // mayTell refuses a caller who may not read what a channel is to be told.
 func (s *Service) mayTell(ctx context.Context, c *Call, needs authz.Action, what string) error {
-	_, err := s.authz.Authorize(ctx, &c.Caller.Principal, needs, c.Resource)
+	_, err := s.authz.Authorize(ctx, &c.Caller.Principal, needs, tellsOf(c))
 	if _, ok := errors.AsType[*authz.Denied](err); err != nil && !ok {
 		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
@@ -536,6 +566,9 @@ func (s *Service) applySummary(ctx context.Context, c *Call, f *AlertChannelFiel
 
 // applyTold sets what w is told of besides alerts.
 func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	if err := s.applyServerOnly(ctx, c, f, w); err != nil {
+		return err
+	}
 	if f.HostEvents != nil {
 		if *f.HostEvents && !w.HostEvents {
 			if err := s.mayTellHosts(ctx, c, "host_events"); err != nil {
@@ -556,7 +589,7 @@ func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields,
 func channelStoreError(err error, msg string) error {
 	switch {
 	case errors.Is(err, storage.ErrTooManyAlertChannels):
-		return Errorf(apierror.CodeConflict, "the project has %d channels, which is the most it may have: delete one first", MaxAlertChannels)
+		return Errorf(apierror.CodeConflict, "there are %d channels, which is the most there may be: delete one first", MaxAlertChannels)
 	case errors.Is(err, storage.ErrChannelSettings):
 		return Errorf(apierror.CodeConflict, "the stored settings cannot be read with this server's key: enter all of them again")
 	case errors.Is(err, cryptobox.ErrKEKMissing):
@@ -588,13 +621,14 @@ func (s *Service) changedAlertChannel(ctx context.Context, c *Call, id string) (
 		return nil, lookupError(err, ObjectAlertChannel, "read channel")
 	}
 	v := s.alertChannelView(ctx, w, map[string]string{})
-	return &v, nil
+	v.SameAddress, err = s.sameAddress(ctx, w)
+	return &v, err
 }
 
 func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAlertChannelRequest) (*AlertChannelView, error) {
 	w := c.Object.(*storage.AlertChannel)
 	c.setTarget("alert_channel", w.ID, w.Name)
-	if req.Name == nil && req.Enabled == nil && req.Language == nil && req.TimeZone == nil && req.HostEvents == nil && req.Events == nil && req.WeeklySummary == nil && len(req.Settings) == 0 {
+	if req.empty() {
 		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
 	before := w.Target

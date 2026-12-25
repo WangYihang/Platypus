@@ -2562,6 +2562,17 @@ definitions:
         - en-US
         - zh-CN
         type: string
+      least_severity:
+        description: |-
+          LeastSeverity is only for channels of the server, which no rule names:
+          they get all alerts from this severity on, "" for none.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
       name:
         type: string
       settings:
@@ -2662,10 +2673,29 @@ definitions:
         type: integer
       last_ok_at_ms:
         type: integer
+      least_severity:
+        description: |-
+          LeastSeverity is from which severity on a channel of the server gets
+          alerts, absent for none.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
       name:
         type: string
       project_id:
+        description: ProjectID is absent for a channel of the server.
         type: string
+      same_address:
+        description: |-
+          SameAddress are channels that send to the same address, in the answer to
+          a change only: of the server for one of a project, else all others.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SameAddress'
+        type: array
       settings:
         description: |-
           Settings are the names of the settings that are stored. Their values
@@ -2704,7 +2734,6 @@ definitions:
     - kind
     - language
     - name
-    - project_id
     - settings
     - target
     - time_zone
@@ -2723,6 +2752,13 @@ definitions:
           ServerBot: the server has a bot of its own that is told of the hosts
           of all projects.
         type: boolean
+      server_channels:
+        description: |-
+          ServerChannels are those of the server that also tell of the project;
+          absent in the list of the server's.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerChannelView'
+        type: array
       time_zone:
         description: |-
           TimeZone is that of a new channel that names none, absent when nobody
@@ -2814,6 +2850,11 @@ definitions:
       next_attempt_at_ms:
         description: NextAttemptAtMs is when a pending one is sent, at the earliest.
         type: integer
+      of_server:
+        description: |-
+          OfServer is whether the channel is one of the server. Its error is left
+          out, as it may say where it sends to.
+        type: boolean
       state:
         enum:
         - pending
@@ -9795,6 +9836,16 @@ definitions:
     - kind
     - path
     type: object
+  github_com_WangYihang_Platypus_internal_operations.SameAddress:
+    properties:
+      name:
+        type: string
+      project:
+        description: Project is the name of its project, absent for one of the server.
+        type: string
+    required:
+    - name
+    type: object
   github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest:
     properties:
       age_only:
@@ -10088,6 +10139,32 @@ definitions:
     - enabled
     - recovery_codes_left
     - required
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ServerChannelView:
+    properties:
+      events:
+        items:
+          type: string
+        type: array
+      host_events:
+        type: boolean
+      kind:
+        type: string
+      least_severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+      name:
+        type: string
+    required:
+    - events
+    - host_events
+    - kind
+    - name
     type: object
   github_com_WangYihang_Platypus_internal_operations.ServiceUsage:
     properties:
@@ -11892,6 +11969,17 @@ definitions:
         enum:
         - en-US
         - zh-CN
+        type: string
+      least_severity:
+        description: |-
+          LeastSeverity is only for channels of the server, which no rule names:
+          they get all alerts from this severity on, "" for none.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
         type: string
       name:
         type: string
@@ -18458,6 +18546,299 @@ paths:
       x-administrator: true
       x-permissions:
       - activity:export
+  /api/v1/admin/alert_channels:
+    get:
+      description: |-
+        Needs admin:settings. These channels are told of all projects. The oldest first, without the values
+        of the settings.
+      operationId: list_server_channels
+      parameters:
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: List the alert channels of the server
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
+        rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
+        What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+      operationId: create_server_channel
+      parameters:
+      - description: The channel
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AlertChannelCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: there are as many channels as there may be
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: no key to encrypt with
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Create an alert channel of the server
+      tags:
+      - alerts
+      x-example:
+        host_events: true
+        kind: json
+        least_severity: high
+        name: On call
+        settings:
+          url: https://hooks.example.com/platypus
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_channels/{id}:
+    delete:
+      description: Needs admin:settings. Its messages are deleted too, also those
+        not sent yet.
+      operationId: delete_server_channel
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete an alert channel of the server
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
+    patch:
+      consumes:
+      - application/json
+      description: Needs admin:settings. Absent fields stay.
+      operationId: update_server_channel
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: What to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: 'the stored settings cannot be read: send all of them'
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: no key to encrypt with
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change an alert channel of the server
+      tags:
+      - alerts
+      x-example:
+        least_severity: critical
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_channels/{id}/deliveries:
+    get:
+      description: Needs admin:settings. The latest first.
+      operationId: list_server_channel_deliveries
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the messages to an alert channel of the server
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_channels/{id}/test:
+    post:
+      description: Needs admin:settings. It waits for the answer of the receiver.
+      operationId: test_server_channel
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Send a test message to an alert channel of the server
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_deliveries/{id}/retry:
+    post:
+      description: Needs admin:settings. The message goes out within seconds, with
+        all its attempts.
+      operationId: retry_server_delivery
+      parameters:
+      - description: Delivery ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such delivery
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: it has not failed, or its channel is off
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Send a failed message of the server again
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
   /api/v1/admin/backup:
     get:
       description: |-
