@@ -68,7 +68,8 @@ $ ssh web-01
 `win-01:C:/logs/app.log`；在 `sftp` 里要写 `/C:/logs`。除非自己安装，否则没有 `rsync`。
 指定了主机用户的角色会被拒绝，与终端相同。
 
-不带终端的命令用 UTF-8 读取和输出。如果在命令里再启动一个 PowerShell，例如
+不带终端的命令用 UTF-8 读取和输出；从输入读取命令的 shell（`ssh win-01 powershell < file`）会原样返回收到的文本。
+如果在命令里再启动一个 PowerShell，例如
 `ssh win-01 'powershell -File x.ps1'`，而脚本会用管道把文本传给程序，请在脚本开头加上
 `[Console]::InputEncoding = New-Object Text.UTF8Encoding $false`，否则 Windows PowerShell 会在文本前加上字节顺序标记（BOM）。有的程序总是用别的编码输出，这种内容不会转换；文件和其他字节会原样传输。
 出错后（例如用了 `Write-Error`），PowerShell 可能会显示你没有写过的行，例如 `$platypus_ok = $?`：

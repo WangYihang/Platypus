@@ -59,8 +59,10 @@ const beforeCommand = "try { $OutputEncoding = [Console]::InputEncoding = New-Ob
 // needsBegin is a command that PowerShell takes only at the begin of the text.
 var needsBegin = regexp.MustCompile(`(?i)^\s*(#|<#|(using|param|begin|process|end|dynamicparam)\b|\[\s*(System\.Management\.Automation\.)?CmdletBinding)`)
 
-// readsCommands is a shell that reads its commands, as the script of VS Code.
-var readsCommands = regexp.MustCompile(`(?i)^\s*((powershell|pwsh|cmd)(\.exe)?\s*)?$`)
+// readsCommands is a shell that reads its commands, as the script of VS Code:
+// one with no command, file or option that is not known here.
+var readsCommands = regexp.MustCompile(`(?i)^\s*((powershell|pwsh|cmd)(\.exe)?` +
+	`(\s+-(nologo|nol|noprofile|nop|noninteractive|noni|(executionpolicy|ep|ex)\s+\w+|(command|c|file|f)\s+-))*\s*)?$`)
 
 // shellCommand is the shell that a terminal of Platypus opens on Windows,
 // PowerShell or else cmd.exe, with a command or without.
@@ -79,7 +81,7 @@ func shellFor(command string) (*exec.Cmd, error) {
 		if command == "" {
 			return exec.Command(ps), nil //nolint:gosec // G204: PowerShell of the system
 		}
-		if !needsBegin.MatchString(command) {
+		if !needsBegin.MatchString(command) && !readsCommands.MatchString(command) {
 			command = beforeCommand + command
 		}
 		return exec.Command(ps, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command+afterCommand), nil //nolint:gosec // G204: what the person may do is asked before

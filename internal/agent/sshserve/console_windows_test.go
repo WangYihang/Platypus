@@ -64,7 +64,7 @@ func TestUTF8(t *testing.T) {
 		"a program":  {command: `cmd /c "echo ` + text + `& exit 5"`, out: text + "\r\n", code: 5},
 		"bytes":      {command: `cmd /c "type ` + file + `"`, out: raw},
 		"a pipe":     {command: `"x" | findstr /r "^x"`, out: "x\r\n"},
-		"pipe bytes": {command: `$env:` + consoleTest + `="bytes"; "你ä" | & "` + self + `" -test.run "^TestUTF8$"`, out: "e4bda0c3a40d0a", code: 3},
+		"pipe bytes": {command: `$env:` + consoleTest + `="bytes"; "你ä" | & "` + self + `" "-test.run" "^TestUTF8$"`, out: "e4bda0c3a40d0a", code: 3},
 		"param":      {command: `param($x) "<$x>"`, out: "<>\r\n"},
 		"no value":   {command: `$LASTEXITCODE; $Error.Count; 1 / 0`, out: "0\r\n", code: 1, begins: true},
 	} {
@@ -80,7 +80,7 @@ func TestUTF8(t *testing.T) {
 	if out, _ := run(cmd, nil); !strings.Contains(out, text) {
 		t.Errorf("cmd: %q", out)
 	}
-	for _, shell := range []string{"", "powershell"} {
+	for _, shell := range []string{"", "powershell", "powershell -NoProfile -Command -", "powershell.exe -NoLogo"} {
 		cmd, err := shellCommand(shell)
 		if err != nil {
 			t.Fatal(err)

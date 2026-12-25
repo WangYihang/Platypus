@@ -13,7 +13,8 @@ func TestNoFailureLooksLikeSuccess(t *testing.T) {
 func TestWhatACommandIs(t *testing.T) {
 	for command, want := range map[string][2]bool{ // needsBegin, readsCommands
 		"": {false, true}, "powershell": {false, true}, " PowerShell.exe ": {false, true}, "cmd": {false, true},
-		"powershell -Command x": {}, "cmd /c dir": {}, "whoami": {}, "[int]1": {}, "params": {}, "end-it": {true, false},
+		"powershell -NoProfile -ExecutionPolicy Bypass -Command -": {false, true}, "powershell.exe -nologo": {false, true}, "powershell -File -": {false, true},
+		"powershell -NoProfile x.ps1": {}, "powershell -NoProfile -File x.ps1": {}, "powershell -": {}, "powershell -Command - x": {}, "powershell\nwhoami": {}, "powershell -Command x": {}, "cmd /c dir": {}, "whoami": {}, "[int]1": {}, "params": {}, "end-it": {true, false},
 		"param($x) $x": {true, false}, "using namespace System": {true, false}, "\n[CmdletBinding()]param()": {true, false}, "# x": {true, false},
 	} {
 		if got := [2]bool{needsBegin.MatchString(command), readsCommands.MatchString(command)}; got != want {
