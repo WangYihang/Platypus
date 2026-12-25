@@ -85,7 +85,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy and [which files are watched](inventory/changes.md#file-integrity), and the [backup checks](inventory/health.md#backups) | | | ✓ |
 | `projects:settings` | Change the project's settings and members, also its [displays](big-screen.md#a-display-on-a-wall) and the switches of remote desktop, port forwarding and [SSH tools](ssh-tools.md#turn-it-off-for-a-project), with their ports and targets (every member may see them); see and end the tunnels of others; [look on at and end](terminal.md#sharing-a-terminal) the terminals and desktops of others | | | ✓ |
-| `projects:secrets` | The project's secrets | | | ✓ |
+| `projects:secrets` | The project's secrets; choose one for a plugin (with `plugins:manage`) | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |
 | `projects:delete` | Delete projects (server permission) | | | ✓ |

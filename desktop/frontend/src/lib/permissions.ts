@@ -32,6 +32,7 @@ export type Permission =
     | "plugins:read"
     | "projects:create"
     | "projects:delete"
+    | "projects:secrets"
     | "projects:settings"
     | "recordings:read"
     | "recordings:read-input"

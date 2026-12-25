@@ -84,7 +84,7 @@ func (i *instance) call(ctx context.Context, method string, input []byte) ([]byt
 	ctx = context.WithValue(ctx, instanceCtxKey{}, i.pctx)
 	return callWasm(ctx, i.pctx, func(ctx context.Context) ([]byte, error) {
 		_, out, err := i.plugin.CallWithContext(ctx, method, input)
-		return out, err
+		return out, i.pctx.secrets.cutError(err)
 	})
 }
 

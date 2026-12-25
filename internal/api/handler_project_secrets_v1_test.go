@@ -33,7 +33,7 @@ func projectSecretsTestSetup(t *testing.T) (*gin.Engine, *storage.DB) {
 	cache := optoken.NewCache(64, 30*time.Second)
 	verifier := NewTokenVerifier(db, cache)
 	rbac := NewRBAC(db, verifier)
-	h := NewProjectSecretsHandler(db)
+	h := NewProjectSecretsHandler(db, nil)
 
 	r := gin.New()
 	RegisterV1ProjectSecretRoutes(r, h, rbac)

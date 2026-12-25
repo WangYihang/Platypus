@@ -22,6 +22,9 @@ type BundleInfo struct {
 	PublisherKeyID   string            `json:"publisher_key_id,omitempty"`
 	Capabilities     []CapabilityScope `json:"capabilities"`
 	RequiresFeatures []string          `json:"requires_features,omitempty"`
+	// SecretFields are JSON pointers of the settings that take a secret of the
+	// project: the plugin can read the value of each that it is given.
+	SecretFields []string `json:"secret_fields,omitempty"`
 }
 
 // CapabilityScope is one requested capability family with the
@@ -51,7 +54,7 @@ func InspectBundle(manifest, pubkey []byte) (*BundleInfo, error) {
 		ID: m.ID, Name: m.Name, Version: m.Version, Author: m.Author.Name,
 		Description: m.Description, Entry: m.Runtime.Entry, SigFile: m.Signature.SigFile,
 		ManifestKeyID: m.Signature.KeyID, Capabilities: m.CapabilityScopes(),
-		RequiresFeatures: m.RequiresFeatures,
+		RequiresFeatures: m.RequiresFeatures, SecretFields: m.Config.SecretFields,
 	}
 	if len(pubkey) == 0 {
 		return info, nil

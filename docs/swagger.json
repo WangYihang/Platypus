@@ -8345,6 +8345,183 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings": {
+            "get": {
+                "description": "The settings of this plugin on this host, and their JSON Schema. A secret shows as\n{\"$secret\": \"sec_...\"}, never with its value. need says why the plugin does not get them:\nsecret_gone, a secret was revoked; plugin_changed, the plugin may do more than when the\nsecret was chosen, or its publisher or schema is another. Send digest back to save: it is of\nthe version, the publisher and the permissions answered here. Needs plugins:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Read the settings of a plugin",
+                "operationId": "get_plugin_settings",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "com.example.disk-monitor",
+                        "description": "Plugin ID",
+                        "name": "plugin_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginSettings"
+                        }
+                    },
+                    "403": {
+                        "description": "missing plugins:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, no such plugin on it, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "plugins:read"
+                ]
+            },
+            "put": {
+                "description": "Replaces all settings of this plugin on this host and sends them to it; {} takes them away.\nThe plugin, and whoever controls the host, can read the value of each secret named here.\nnot_sent says why the host does not have them yet: it gets them when it connects.\nNeeds plugins:manage; to name a secret, also projects:secrets.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Save the settings of a plugin",
+                "operationId": "save_plugin_settings",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "com.example.disk-monitor",
+                        "description": "Plugin ID",
+                        "name": "plugin_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Digest and settings",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.pluginSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginSettings"
+                        }
+                    },
+                    "400": {
+                        "description": "settings that do not fit the schema, a value in a field that takes a secret, or no such secret",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing plugins:manage, or projects:secrets to name a secret",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, no such plugin on it, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the plugin has changed, look again: another version, publisher or permissions",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "digest": "5f2b9c0d1e3a47586970a1b2c3d4e5f6",
+                    "settings": {
+                        "password": {
+                            "$secret": "sec_01"
+                        },
+                        "url": "https://hooks.example.com"
+                    }
+                },
+                "x-permissions": [
+                    "plugins:manage"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade": {
             "post": {
                 "description": "Installs another marketplace version of a plugin the agent has, keeping\nits grant: granted families the new version still requests, plus\ngranted_capabilities. The publisher key is vetted as for an install. A\nversion that widens what the plugin may do (a family granted, a path,\ncommand or host added, another publisher key, or a change the agent cannot\ndescribe) is refused with 409 scope_change_needs_approval unless\nconfirm_scope_change is true (and scope_digest, when sent, matches);\nthe system publisher's builds need no approval.",
@@ -41706,8 +41883,20 @@
                         "unknown"
                     ]
                 },
+                "settings_need": {
+                    "description": "SettingsNeed is why the plugin does not get the settings that are saved.",
+                    "type": "string",
+                    "enum": [
+                        "secret_gone",
+                        "plugin_changed"
+                    ]
+                },
                 "source_url": {
                     "type": "string"
+                },
+                "takes_settings": {
+                    "description": "TakesSettings: the plugin has settings that can be saved for the host.",
+                    "type": "boolean"
                 },
                 "version": {
                     "type": "string"
@@ -42794,6 +42983,80 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportingPlugin"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PluginSettings": {
+            "type": "object",
+            "required": [
+                "declared_scopes",
+                "digest",
+                "granted_capabilities",
+                "plugin_id",
+                "publisher_key_id",
+                "schema_version",
+                "secret_fields",
+                "settings",
+                "version"
+            ],
+            "properties": {
+                "declared_scopes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
+                    }
+                },
+                "digest": {
+                    "type": "string"
+                },
+                "granted_capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "need": {
+                    "description": "Need is why the plugin does not get these settings.",
+                    "type": "string",
+                    "enum": [
+                        "secret_gone",
+                        "plugin_changed"
+                    ]
+                },
+                "not_sent": {
+                    "description": "NotSent is why the host does not have them yet, after saving.",
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_key_id": {
+                    "type": "string"
+                },
+                "saved_at": {
+                    "type": "string"
+                },
+                "schema": {
+                    "description": "Schema is a JSON Schema from the host; absent if the plugin takes no\nsettings, or its agent is too old to say so.",
+                    "type": "object"
+                },
+                "schema_version": {
+                    "type": "integer"
+                },
+                "secret_fields": {
+                    "description": "SecretFields are JSON pointers of the settings that take a secret.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "settings": {
+                    "description": "Settings have {\"$secret\": \"sec_...\"} for a secret, never its value.",
+                    "type": "object"
+                },
+                "version": {
+                    "description": "Version, PublisherKeyID, GrantedCapabilities and DeclaredScopes are what\nthe plugin is and may do with a secret. Digest is of these: saving names\nit, so that nobody chooses a secret for a plugin other than they saw.",
+                    "type": "string"
                 }
             }
         },
@@ -51183,6 +51446,13 @@
                         "type": "string"
                     }
                 },
+                "secret_fields": {
+                    "description": "SecretFields are JSON pointers of the settings that take a secret of the\nproject: the plugin can read the value of each that it is given.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "sig_file": {
                     "type": "string"
                 },
@@ -52378,6 +52648,13 @@
                         "type": "string"
                     }
                 },
+                "secret_fields": {
+                    "description": "SecretFields are JSON pointers of the settings that take a secret of the\nproject: the plugin can read the value of each that it is given.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "sig_file": {
                     "type": "string"
                 },
@@ -52952,6 +53229,25 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginPublisherView"
                     }
+                }
+            }
+        },
+        "internal_api.pluginSettingsRequest": {
+            "type": "object",
+            "required": [
+                "digest",
+                "settings"
+            ],
+            "properties": {
+                "digest": {
+                    "description": "Digest is that of the GET: of the version, the publisher and the\npermissions of the plugin which the settings are for.",
+                    "type": "string",
+                    "example": "5f2b9c0d1e3a47586970a1b2c3d4e5f6"
+                },
+                "settings": {
+                    "description": "Settings are a value for each setting. A field of secret_fields takes\n{\"$secret\": \"sec_...\"}, a secret of the project.",
+                    "type": "object",
+                    "additionalProperties": {}
                 }
             }
         },

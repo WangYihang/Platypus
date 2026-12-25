@@ -193,7 +193,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	enrollSvc := enrollment.New(db).WithPKI(pkiSvc).WithSettings(settingsReg).WithFirstRefusal(api.FirstRefusal())
 	enrollTokensH := api.NewEnrollmentTokensHandler(db, enrollSvc)
 	enrollPresetsH := api.NewEnrollmentPresetsHandler(db, dist)
-	projectSecretsH := api.NewProjectSecretsHandler(db)
+	projectSecretsH := api.NewProjectSecretsHandler(db, agentLinkSvc)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
 	accessDocumentsH := api.NewAccessDocumentsHandler(db)
 	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole).WithPasswords(authH.PasswordThrottle())

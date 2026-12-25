@@ -97,7 +97,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1ProjectSessionsRoutes(r, NewSessionsV2Handler(links), rbac)
 	RegisterV1EnrollmentTokenRoutes(r, NewEnrollmentTokensHandler(db, enroll), rbac)
 	RegisterV1EnrollmentPresetRoutes(r, NewEnrollmentPresetsHandler(db, nil), rbac)
-	RegisterV1ProjectSecretRoutes(r, NewProjectSecretsHandler(db), rbac)
+	RegisterV1ProjectSecretRoutes(r, NewProjectSecretsHandler(db, nil), rbac)
 	RegisterV1AccountPATRoutes(r, NewAccountPATHandler(db, rbac.verifier), rbac)
 	RegisterV1AccessDocumentRoutes(r, NewAccessDocumentsHandler(db), rbac)
 	RegisterV1AdminRolesRoutes(r, NewAdminRolesHandler(db), rbac)

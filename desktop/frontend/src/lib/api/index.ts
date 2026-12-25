@@ -50,6 +50,7 @@ export * from "./log_search";
 export * from "./network_machines";
 export * from "./hostWork";
 export * from "./problems";
+export * from "./project_secrets";
 export * from "./vulnerabilities";
 export * from "./containers";
 export * from "./auth_events";

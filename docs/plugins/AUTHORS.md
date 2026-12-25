@@ -5,8 +5,7 @@ extension that will be installed onto a Platypus agent. Operator-side
 documentation (browse the marketplace, install on a fleet, audit
 capability grants) lives in [USERS.md](USERS.md). The trust model
 + sandbox guarantees live in [SECURITY.md](SECURITY.md). A plugin can
-declare settings in a `config:` block, but so far only system plugins
-get any — see [CONFIG_AUTHORING.md](CONFIG_AUTHORING.md).
+declare settings in a `config:` block, also with secrets — see [CONFIG_AUTHORING.md](CONFIG_AUTHORING.md).
 
 ## Quick start
 

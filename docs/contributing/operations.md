@@ -26,7 +26,8 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 (`get_host_disk_space`, `search_host_disk_space`), the logs of many hosts (`search_logs`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
 plugins (`list_plugins`, `plugin_logs`, `plugin_compat`, `plugin_reports`,
-`install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
+`install_plugin`, `uninstall_plugin`, `enable_plugin`, `get_plugin_settings`,
+`save_plugin_settings`), the plugin
 marketplace (`search_marketplace`, `marketplace_versions`,
 `marketplace_status`, `refresh_marketplace`), security scans
 (`security_scan`, `get_security_scan`, `list_security_scans`,

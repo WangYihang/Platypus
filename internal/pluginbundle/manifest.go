@@ -142,10 +142,10 @@ type Manifest struct {
 //   - Schema: a JSON Schema (draft 2020-12), passed on as it is.
 //   - Defaults: values for the reader; they are not merged into what the
 //     plugin receives.
-//   - SecretFields: JSON pointers of sensitive fields. The web UI masks their
-//     input, but the values are stored in clear.
-//   - SchemaVersion: bumped on breaking changes. Stored and sent with
-//     the configuration, not compared.
+//   - SecretFields: JSON pointers of the settings that take a secret of the
+//     project (docs/design/plugin-secrets.md).
+//   - SchemaVersion: bumped on breaking changes. Settings that were saved on a
+//     host for another version are not sent.
 type ManifestConfig struct {
 	Schema        yaml.Node `yaml:"schema,omitempty"`
 	Defaults      yaml.Node `yaml:"defaults,omitempty"`

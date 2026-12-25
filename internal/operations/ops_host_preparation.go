@@ -399,4 +399,5 @@ func (s *Service) installPlugins(ctx context.Context, sess *link.Session, host *
 	ctx, cancel := context.WithTimeout(ctx, pluginSyncTimeout)
 	defer cancel()
 	s.agentLinks.SystemPlugins(ctx, core.Streams(sess, authz.AsAgent()), host)
+	s.givePluginSettings(ctx, host)
 }

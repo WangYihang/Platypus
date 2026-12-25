@@ -80,7 +80,9 @@
         "what": "what the plugin asks for",
         "asksFor": "what the plugin asks for",
         "orCollection": "Or tick a collection",
-        "anything": "* (anything, without limit)"
+        "anything": "* (anything, without limit)",
+        "secrets": "This plugin can be given secrets of the project",
+        "secretsWhy": "Somebody can choose passwords or tokens for it in its settings. The plugin can read their values and pass them on with all that is ticked above, such as to an address on the network. Whoever controls the host can read them too."
     },
     "spec": {
         "configuration": "Configuration",
@@ -125,7 +127,9 @@
     "form": {
         "required": "required",
         "removeItem": "Remove item {{n}}",
-        "storedInClear": "Stored and shown in clear: do not enter a password or token."
+        "storedInClear": "Stored and shown in clear: do not enter a password or token.",
+        "raw": "Settings as JSON",
+        "notJSON": "This is no JSON object."
     },
     "market": {
         "synced_one": "Marketplace synced: {{count}} plugin version",
@@ -378,5 +382,32 @@
         "sys-tasks": "Scheduled tasks",
         "sys-users": "Local accounts",
         "sys-web-servers": "Web servers"
+    },
+    "settings": {
+        "title": "Settings of {{plugin}}",
+        "description": "For this plugin on this host only. Saving sends them to the plugin at once.",
+        "what": "settings",
+        "none": "This plugin has no settings",
+        "noneWhy": "Or the agent is too old to report them.",
+        "whoReads": "Who can read the secrets chosen here",
+        "whoReadsWhy": "The plugin gets their values, and could store them or pass them on. Whoever controls the host, such as its root user, can read them too. The agent keeps them in memory only.",
+        "reaches": "The plugin can reach:",
+        "reachesNothing": "The plugin has no permission to reach files, commands or the network.",
+        "madeBy": "Version {{version}}, publisher key {{key}}",
+        "changed": "The plugin has changed, look again: its version, its publisher or what it may do is another now.",
+        "saved": "Settings of {{plugin}} saved",
+        "notSent": "Saved, but the host does not have them yet: {{why}}. It gets them when it connects again."
+    },
+    "secret": {
+        "choose": "Choose a secret",
+        "none": "None",
+        "chosen": "A secret of the project",
+        "gone": "{{name}} (revoked)",
+        "unknown": "A secret that is gone",
+        "add": "New secret",
+        "name": "Name",
+        "value": "Value",
+        "valueHint": "Nobody can read it here again.",
+        "create": "Create secret"
     }
 }

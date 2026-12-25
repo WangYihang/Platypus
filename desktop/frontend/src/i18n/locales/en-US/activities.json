@@ -156,6 +156,7 @@
         "plugin.enable": "Turn plugin on or off",
         "plugin.install": "Install plugin",
         "plugin.system.scope_widened": "Plugin with more permissions after upgrade",
+        "plugin.settings": "Save plugin settings",
         "plugin.uninstall": "Uninstall plugin",
         "plugin.upgrade": "Upgrade plugin",
         "recording.delete": "Delete recording",

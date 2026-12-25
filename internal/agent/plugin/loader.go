@@ -28,6 +28,9 @@ type loaded struct {
 	stateDir string
 	dir      string // where the package is, never changes
 	logs     *logBuffer
+	// given are the settings of PluginConfigureRequest (settings.go), nil
+	// without. They stand in for entry.ConfigJSON and are never written.
+	given []byte
 
 	// pctx is the plugin-wide host context the compiled host
 	// functions are bound to; each instance gets its own copy
@@ -48,6 +51,7 @@ func (l *loaded) initRuntime(granted map[pluginbundle.CapabilityID]bool, opts Lo
 		granted:         granted,
 		stateDir:        l.stateDir,
 		logSink:         l.logs,
+		secrets:         secretsIn(l.manifest, l.config()),
 		now:             opts.Now,
 		maxFileReadSize: opts.MaxFileReadBytes,
 		maxKVValueSize:  opts.MaxKVValueBytes,
@@ -108,10 +112,8 @@ func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (com
 	}
 	// The plugin reads its config as "platypus_config" (GetConfig of the SDK),
 	// which returns "" when there is none.
-	if len(l.entry.ConfigJSON) > 0 {
-		emanifest.Config = map[string]string{
-			"platypus_config": string(l.entry.ConfigJSON),
-		}
+	if config := l.config(); len(config) > 0 {
+		emanifest.Config = map[string]string{"platypus_config": string(config)}
 	}
 
 	// EnableWasi=true gives us extism's stdlib (printf via WASI is
@@ -150,13 +152,13 @@ func (l *loaded) instantiate(ctx context.Context, compiled *extism.CompiledPlugi
 	defer cancel()
 	p, err := compiled.Instance(ctx, extism.PluginInstanceConfig{})
 	if err != nil {
-		return nil, fmt.Errorf("plugin: instantiate: %w", err)
+		return nil, fmt.Errorf("plugin: instantiate: %w", l.pctx.secrets.cutError(err))
 	}
 	p.SetLogger(func(level extism.LogLevel, msg string) {
 		// Anything extism's own runtime emits (panic recovery, OOM,
 		// etc.) lands in the host log under the plugin id so an
 		// operator can grep for it.
-		log.L.Info("plugin.runtime", "plugin_id", l.id, "level", level.String(), "msg", msg)
+		log.L.Info("plugin.runtime", "plugin_id", l.id, "level", level.String(), "msg", l.pctx.secrets.cut(msg))
 	})
 	return &instance{plugin: p, pctx: l.pctx.forInstance()}, nil
 }
@@ -282,6 +284,11 @@ func FilesystemPublisherResolver(paths Paths) PublisherResolver {
 }
 
 func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve PublisherResolver, opts LoadOptions) (*loaded, error) {
+	return loadGiven(ctx, paths, e, nil, resolve, opts)
+}
+
+// loadGiven is loadOne with settings of PluginConfigureRequest.
+func loadGiven(_ context.Context, paths Paths, e CatalogEntry, given []byte, resolve PublisherResolver, opts LoadOptions) (*loaded, error) {
 	opts.fillDefaults()
 
 	pk, err := resolve(e.PublisherKeyID)
@@ -317,6 +324,7 @@ func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve Publisher
 		stateDir: stateDir,
 		dir:      dir,
 		logs:     newLogBuffer(opts.LogBufferLines),
+		given:    given,
 	}
 	l.initRuntime(granted, opts)
 	return l, nil

@@ -4487,6 +4487,11 @@ export interface InspectResponse {
      */
     publisher_status?: "system" | "trusted" | "marketplace" | "unknown" | (string & {});
     requires_features?: string[];
+    /**
+     * SecretFields are JSON pointers of the settings that take a secret of the
+     * project: the plugin can read the value of each that it is given.
+     */
+    secret_fields?: string[];
     sig_file: string;
     version: string;
     /** WithdrawnReason is set if the plugin index withdrew the version. */
@@ -4855,7 +4860,11 @@ export interface InstalledPlugin {
      * the plugin with this key) or unknown.
      */
     publisher_status: "system" | "trusted" | "marketplace" | "unknown" | (string & {});
+    /** SettingsNeed is why the plugin does not get the settings that are saved. */
+    settings_need?: "secret_gone" | "plugin_changed" | (string & {});
     source_url?: string;
+    /** TakesSettings: the plugin has settings that can be saved for the host. */
+    takes_settings?: boolean;
     version: string;
     /** WithdrawnReason is set if the plugin index withdrew the version. */
     withdrawn_reason?: string;
@@ -5481,6 +5490,11 @@ export interface MarketplaceBuildInfo {
     plugin_id: string;
     publisher_key_id?: string;
     requires_features?: string[];
+    /**
+     * SecretFields are JSON pointers of the settings that take a secret of the
+     * project: the plugin can read the value of each that it is given.
+     */
+    secret_fields?: string[];
     sig_file: string;
     version: string;
 }
@@ -6205,6 +6219,48 @@ export interface PluginRow {
     version: string;
     wasm_sha256_hex: string;
     wasm_url: string;
+}
+
+export interface PluginSettings {
+    declared_scopes: CapabilityScope[];
+    digest: string;
+    granted_capabilities: string[];
+    /** Need is why the plugin does not get these settings. */
+    need?: "secret_gone" | "plugin_changed" | (string & {});
+    /** NotSent is why the host does not have them yet, after saving. */
+    not_sent?: string;
+    plugin_id: string;
+    publisher_key_id: string;
+    saved_at?: string;
+    /**
+     * Schema is a JSON Schema from the host; absent if the plugin takes no
+     * settings, or its agent is too old to say so.
+     */
+    schema?: Record<string, unknown>;
+    schema_version: number;
+    /** SecretFields are JSON pointers of the settings that take a secret. */
+    secret_fields: string[];
+    /** Settings have {"$secret": "sec_..."} for a secret, never its value. */
+    settings: Record<string, unknown>;
+    /**
+     * Version, PublisherKeyID, GrantedCapabilities and DeclaredScopes are what
+     * the plugin is and may do with a secret. Digest is of these: saving names
+     * it, so that nobody chooses a secret for a plugin other than they saw.
+     */
+    version: string;
+}
+
+export interface PluginSettingsRequest {
+    /**
+     * Digest is that of the GET: of the version, the publisher and the
+     * permissions of the plugin which the settings are for.
+     */
+    digest: string;
+    /**
+     * Settings are a value for each setting. A field of secret_fields takes
+     * {"$secret": "sec_..."}, a secret of the project.
+     */
+    settings: Record<string, unknown>;
 }
 
 export interface PluginSpec {

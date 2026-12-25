@@ -470,7 +470,10 @@ type Service struct {
 	PluginReports   *Op[PluginsRequest, PluginReports]
 	UninstallPlugin *Op[UninstallPluginRequest, Done]
 	EnablePlugin    *Op[EnablePluginRequest, Done]
-	InstallPlugin   *Op[InstallPluginRequest, PluginInstallOutcome]
+
+	GetPluginSettings  *Op[PluginSettingsRequest, PluginSettings]
+	SavePluginSettings *Op[SavePluginSettingsRequest, PluginSettings]
+	InstallPlugin      *Op[InstallPluginRequest, PluginInstallOutcome]
 
 	BulkInstallPlugin *Op[BulkInstallPluginRequest, BulkInstallResult]
 

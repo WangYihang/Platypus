@@ -268,6 +268,9 @@ func TestHostRepo_ReplaceWithConflicting(t *testing.T) {
 	seedCert(t, f.db, f.proj.ID, "agent-victim", 1)
 	seedCert(t, f.db, f.proj.ID, "agent-new", 2)
 	h := f.enroll(t, "agent-new", "m-victim", "m-victim", storage.HostApprovalPending)
+	if err := f.db.HostPluginSettings().Save(f.ctx, &storage.HostPluginSettings{HostID: f.victim.ID, PluginID: "p", Settings: []byte(`{}`), UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, storage.HostReplace{ConflictingID: h.ID, TargetID: f.victim.ID, ByUser: f.admin.ID, Reason: "reinstalled", At: time.Now()})
 	if err != nil {
@@ -297,6 +300,9 @@ func TestHostRepo_ReplaceWithConflicting(t *testing.T) {
 	}
 	if nw, err := f.db.IssuedCerts().Get(f.ctx, f.proj.ID, 2); err != nil || nw.RevokedAt != nil {
 		t.Fatalf("new agent's cert touched: %+v, %v", nw, err)
+	}
+	if left, err := f.db.HostPluginSettings().OfHost(f.ctx, f.victim.ID); err != nil || len(left) != 0 {
+		t.Fatalf("the new machine has settings of the old one: %+v, %v", left, err)
 	}
 }
 

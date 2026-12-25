@@ -63,7 +63,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `plugins:manage` | **安装**（单台主机、从文件或批量）、升级、删除、启用和停用插件；查看项目里所有的批量安装和升级（不管是谁启动的），并取消和重试；刷新插件市场的索引 | | | ✓ |
 | `inventory:policy` | 修改主机资产的策略，以及[监控哪些文件](inventory/changes.md#文件完整性)和[备份检查](inventory/health.md#备份) | | | ✓ |
 | `projects:settings` | 修改项目的设置和成员，也包括[大屏](big-screen.md#墙上的大屏)、远程桌面、端口转发和 [SSH 工具](ssh-tools.md#在项目里关闭)的开关，以及允许的端口和目标（所有成员都能查看）；查看和结束其他人的隧道；[查看和结束](terminal.md#共享终端)其他人的终端和桌面 | | | ✓ |
-| `projects:secrets` | 项目的机密信息 | | | ✓ |
+| `projects:secrets` | 项目的机密信息；为插件选择密钥（还需要 `plugins:manage`） | | | ✓ |
 | `projects:pki` | 项目 CA、已签发的证书（可吊销）、CRL | | | ✓ |
 | `projects:create` | 创建项目（服务端权限） | | | ✓ |
 | `projects:delete` | 删除项目（服务端权限） | | | ✓ |

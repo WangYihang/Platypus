@@ -1,13 +1,9 @@
 package plugin
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-
-	"github.com/santhosh-tekuri/jsonschema/v5"
-	"gopkg.in/yaml.v3"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
@@ -15,8 +11,8 @@ import (
 // ValidateConfig checks a configuration against the schema of the manifest.
 // The error names the JSON pointer of the field and the broken rule. A
 // configuration for another schema_version is refused: a new version may
-// need a field that the old one does not have. The server does not call it
-// yet, only the test of the template that `plugin new` writes.
+// need a field that the old one does not have. For the test of the template that
+// `plugin new` writes; the server uses CheckSettings.
 func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVersion int) error {
 	if manifest == nil {
 		return errors.New("plugin: manifest is nil")
@@ -35,15 +31,11 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 			manifest.ID, schemaVersion, manifest.Config.SchemaVersion,
 		)
 	}
-	schemaJSON, err := yamlNodeToJSON(&manifest.Config.Schema)
+	schemaJSON, err := manifest.Config.SchemaJSON()
 	if err != nil {
 		return fmt.Errorf("plugin %q: serialise config schema: %w", manifest.ID, err)
 	}
-	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("plugin-config-schema.json", bytes.NewReader(schemaJSON)); err != nil {
-		return fmt.Errorf("plugin %q: compile config schema: %w", manifest.ID, err)
-	}
-	schema, err := compiler.Compile("plugin-config-schema.json")
+	schema, err := compileSchema(schemaJSON)
 	if err != nil {
 		return fmt.Errorf("plugin %q: compile config schema: %w", manifest.ID, err)
 	}
@@ -65,45 +57,4 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 		return fmt.Errorf("plugin %q: config validation failed: %w", manifest.ID, err)
 	}
 	return nil
-}
-
-// yamlNodeToJSON serialises a YAML node tree into JSON bytes. JSON
-// Schema is conventionally JSON, but plugin manifests are YAML — we
-// take the YAML path through and convert at the boundary so plugin
-// authors don't have to switch encodings mid-file.
-func yamlNodeToJSON(n *yaml.Node) ([]byte, error) {
-	var v any
-	if err := n.Decode(&v); err != nil {
-		return nil, err
-	}
-	v = normaliseYAMLValue(v)
-	return json.Marshal(v)
-}
-
-// normaliseYAMLValue turns map[interface{}]interface{}, as YAML can give, into
-// map[string]interface{} for encoding/json. Keys that are no strings are
-// formatted.
-func normaliseYAMLValue(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(t))
-		for k, vv := range t {
-			out[k] = normaliseYAMLValue(vv)
-		}
-		return out
-	case map[any]any:
-		out := make(map[string]any, len(t))
-		for k, vv := range t {
-			out[fmt.Sprintf("%v", k)] = normaliseYAMLValue(vv)
-		}
-		return out
-	case []any:
-		out := make([]any, len(t))
-		for i, vv := range t {
-			out[i] = normaliseYAMLValue(vv)
-		}
-		return out
-	default:
-		return v
-	}
 }

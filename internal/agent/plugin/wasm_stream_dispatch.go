@@ -64,6 +64,9 @@ func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWrite
 	// (extism instances are not goroutine-safe); other calls and
 	// streams on this plugin use the pool's other instances.
 	inst, err := l.pool.acquireStream(ctx)
+	if r.replaced(l, err) {
+		return r.DispatchPluginStream(ctx, stream, metadata)
+	}
 	if err != nil {
 		return wireError(stream, "instantiate", err.Error())
 	}

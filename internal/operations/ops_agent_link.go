@@ -252,7 +252,10 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	}
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
-	if !collect(func() { l.reconcile(ctx, sess, host, fn) }) {
+	// First, as plugins may be called already, and again after those of the
+	// server: a new version starts without settings.
+	if !collect(func() { l.s.giveAgentSettings(ctx, agentID) }) || !collect(func() { l.reconcile(ctx, sess, host, fn) }) ||
+		!collect(func() { l.s.giveAgentSettings(ctx, agentID) }) {
 		return
 	}
 	if ctx.Err() != nil {

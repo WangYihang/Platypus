@@ -83,6 +83,11 @@ function isRefusedBackupCheck(m: Capture): boolean {
     return /status of 400/.test(m.text) && !!m.location?.endsWith("/inventory/backup-checks");
 }
 
+// The server checks the settings of a plugin; the form shows what does not fit.
+function isRefusedSettings(m: Capture): boolean {
+    return /status of 400/.test(m.text) && /\/plugins\/[^/]+\/settings$/.test(m.location ?? "");
+}
+
 // Whether an upload would replace a file; asking is how the page finds out.
 function isUploadQuestion(m: Capture): boolean {
     return (
@@ -129,7 +134,7 @@ function isDeletedHost(m: Capture): boolean {
 }
 
 function isIgnored(m: Capture): boolean {
-    return isRecordingOnDisk(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRecordingOnDisk(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedSettings(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

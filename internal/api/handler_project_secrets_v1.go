@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -18,8 +19,10 @@ type ProjectSecretsHandler struct {
 	ops *operations.Service
 }
 
-func NewProjectSecretsHandler(db *storage.DB) *ProjectSecretsHandler {
-	return &ProjectSecretsHandler{ops: operations.New(operations.Deps{DB: db})}
+// NewProjectSecretsHandler takes the links to the agents: a plugin that has a
+// secret in its settings gets what became of it.
+func NewProjectSecretsHandler(db *storage.DB, links *core.AgentLinkService) *ProjectSecretsHandler {
+	return &ProjectSecretsHandler{ops: operations.New(operations.Deps{DB: db, Links: links})}
 }
 
 // --- Request / Response shapes -------------------------------------------

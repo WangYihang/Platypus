@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -71,6 +72,9 @@ func (r *Registry) invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2p
 		out, err = inst.call(cctx, req.GetMethod(), req.GetPayload())
 		return err
 	})
+	if r.replaced(l, err) {
+		return r.invoke(ctx, req)
+	}
 	if err != nil {
 		resp.Error = callError(err)
 		r.audit(req, resp, start, corr)
@@ -80,6 +84,19 @@ func (r *Registry) invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2p
 	compressPayload(req, resp)
 	r.audit(req, resp, start, corr)
 	return resp
+}
+
+// replaced reports whether a call did not begin because l gave way to another
+// copy of the plugin, with new settings or of another version: the caller
+// starts again with that one.
+func (r *Registry) replaced(l *loaded, err error) bool {
+	if !errors.Is(err, errPoolClosed) {
+		return false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	now := r.plugins[l.entry.ID]
+	return now != nil && now != l
 }
 
 // audit composes the per-call AuditRecord and hands it to the

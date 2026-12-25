@@ -1626,6 +1626,16 @@ func (c *Client) GetPAT(ctx context.Context, tid string) (*AccountPATDetail, err
 	return call[AccountPATDetail](ctx, c, request{method: "GET", path: "/api/v1/account/pat/" + url.PathEscape(tid)})
 }
 
+// GetPluginSettings: Read the settings of a plugin
+// The settings of this plugin on this host, and their JSON Schema. A secret shows as
+// {"$secret": "sec_..."}, never with its value. need says why the plugin does not get them:
+// secret_gone, a secret was revoked; plugin_changed, the plugin may do more than when the
+// secret was chosen, or its publisher or schema is another. Send digest back to save: it is of
+// the version, the publisher and the permissions answered here. Needs plugins:read.
+func (c *Client) GetPluginSettings(ctx context.Context, pid string, agentID string, pluginID string) (*PluginSettings, error) {
+	return call[PluginSettings](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/settings"})
+}
+
 // GetProject: Get a project
 // Needs projects:read.
 func (c *Client) GetProject(ctx context.Context, pid string) (*ProjectResponse, error) {
@@ -4211,6 +4221,15 @@ func (c *Client) RotateControlProof(ctx context.Context, pid string, hid string)
 // Needs hosts:scan.
 func (c *Client) RunInspection(ctx context.Context, pid string, id string) (*InspectionRunView, error) {
 	return call[InspectionRunView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inspections/" + url.PathEscape(id) + "/run"})
+}
+
+// SavePluginSettings: Save the settings of a plugin
+// Replaces all settings of this plugin on this host and sends them to it; {} takes them away.
+// The plugin, and whoever controls the host, can read the value of each secret named here.
+// not_sent says why the host does not have them yet: it gets them when it connects.
+// Needs plugins:manage; to name a secret, also projects:secrets.
+func (c *Client) SavePluginSettings(ctx context.Context, pid string, agentID string, pluginID string, body *PluginSettingsRequest) (*PluginSettings, error) {
+	return call[PluginSettings](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/settings", body: body})
 }
 
 // ScriptCreate: Create a script

@@ -12,6 +12,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   that is opened gets a tab. A tab keeps its page, its filters and its remote desktop, and shows whether the host is offline and its open alerts.
   *Show side by side* needs a window of 1280 pixels; both hosts show the same page, and charts have the same scale and mark the same moment.
   `Alt+PageUp`, `Alt+PageDown` and `Alt+W` go to other tabs and close one. The tabs belong to one browser window. Only the web UI changed. See [the guide](docs/hosts.md#several-hosts-at-once).
+- (plugins) **Settings for plugins on a host, with secrets of the project** (#602). *Settings…* in the menu of a plugin, on the page *Plugins* of a host, asks for what its schema describes;
+  a setting that the plugin calls secret takes a secret of the project by its name, and never a typed value. The server sends the value to that plugin
+  on that host, and the agent keeps it in memory only. Saving needs `plugins:manage`, and `projects:secrets` if a secret is named. A revoked secret is
+  taken from the plugins at once, and one created with the same name goes to them. A plugin that gets another publisher or may do more than before
+  gets no secrets until somebody saves the settings again. **A plugin with a secret can send it to every address it may reach, and whoever controls the host can read it.**
+  Needs a new agent. The activity log has `plugin.settings`. API: `GET` and `PUT /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings`,
+  and `takes_settings` and `settings_need` of a plugin. Migration 000152. See [the guide](docs/plugins/USERS.md#settings-and-secrets).
+
+### Changed (v2.7.0)
+
+- (plugins) `plugin_specs` that name a secret are refused in presets and install links (#602): whoever has the link would get the secret. Until now
+  such a reference was sent to the agent as text and never replaced.
 
 ## v2.5.0 (Unreleased)
 
@@ -40,6 +52,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `upload.file` in the activity log has `host_user` and `origin`. API: `POST /api/v1/projects/{pid}/shared/{id}/drop`, and `folder`, `name`,
   `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade all servers, then the agents: with an older agent the page asks for
   the folder. If a typed folder does not exist, the page says so before the upload creates it. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
+
+### Added (after v2.6.0)
+
+- (plugins) **Settings of a plugin, with secrets of the project** (#602): *Settings…* in the menu of a plugin on a host's *Plugins*
+  page, if the plugin declares any. A password or a token is chosen by its name or created there, never saved as a setting. The agent keeps
+  it in memory only. **The plugin, and whoever controls the host, can read it**: the dialogs show what the plugin may reach. Needs
+  `plugins:manage`, and `projects:secrets` to choose a secret. Create a secret anew under the same name to change it everywhere; a
+  revoked one is taken away. API: `GET` and `PUT /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings`;
+  `plugin_specs` with a reference to a secret are refused, which did not work before either. Needs a new agent. Migration 000152.
+  See [the design](docs/design/plugin-secrets.md) and, for authors, [configuration](docs/plugins/CONFIG_AUTHORING.md).
 
 ### Changed (v2.5.0)
 

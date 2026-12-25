@@ -92,6 +92,10 @@ func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, req HostReplace) 
 		at, req.ByUser, nullIfEmpty(req.Reason), target.ID); err != nil {
 		return nil, err
 	}
+	// Its plugins get no secrets that were chosen for the old machine.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM host_plugin_settings WHERE host_id = ?`, target.ID); err != nil {
+		return nil, err
+	}
 	// A machine that was installed again is not a new host (#649).
 	if err := notNewHosts(ctx, tx, `h.id = ?`, target.ID); err != nil {
 		return nil, err

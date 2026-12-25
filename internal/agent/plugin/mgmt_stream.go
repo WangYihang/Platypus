@@ -29,6 +29,8 @@ func (r *Registry) HandleMgmt(ctx context.Context, stream io.ReadWriteCloser, re
 		return r.replyEnable(stream, op.Enable)
 	case *v2pb.PluginMgmtRequest_GetLogs:
 		return r.replyGetLogs(stream, op.GetLogs)
+	case *v2pb.PluginMgmtRequest_Configure:
+		return r.replyConfigure(ctx, stream, op.Configure)
 	default:
 		return writeMgmtErr(stream, "malformed_metadata: PluginMgmtRequest.op is empty")
 	}

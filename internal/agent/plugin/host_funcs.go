@@ -30,6 +30,7 @@ type pluginCtx struct {
 	granted         map[pluginbundle.CapabilityID]bool
 	stateDir        string
 	logSink         *logBuffer
+	secrets         secretValues
 	now             func() time.Time
 	maxFileReadSize int64
 	maxKVValueSize  int64
@@ -212,6 +213,7 @@ func (pctx *pluginCtx) forInstance() *pluginCtx {
 		granted:         pctx.granted,
 		stateDir:        pctx.stateDir,
 		logSink:         pctx.logSink,
+		secrets:         pctx.secrets,
 		now:             pctx.now,
 		maxFileReadSize: pctx.maxFileReadSize,
 		maxKVValueSize:  pctx.maxKVValueSize,

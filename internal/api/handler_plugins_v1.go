@@ -112,6 +112,8 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.DELETE("/:agent_id/plugins/:plugin_id", h.Uninstall)
 		admin.PATCH("/:agent_id/plugins/:plugin_id", h.Enable)
 		admin.GET("/:agent_id/plugins/:plugin_id/logs", h.Logs)
+		admin.GET("/:agent_id/plugins/:plugin_id/settings", h.Settings)
+		admin.PUT("/:agent_id/plugins/:plugin_id/settings", h.SaveSettings)
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade_preview", h.UpgradePreview)
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade", h.Upgrade)
 		admin.GET("/:agent_id/plugin_compat", h.Compat)

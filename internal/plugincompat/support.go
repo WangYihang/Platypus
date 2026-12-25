@@ -132,6 +132,9 @@ const (
 	// belong that are dropped on a terminal or a desktop (#674), and on Windows
 	// takes an upload as who is signed in there.
 	FeatureDropPlace = "drop_place"
+	// FeaturePluginSettings: the agent serves PluginConfigureRequest and says
+	// which settings a plugin takes (docs/design/plugin-secrets.md).
+	FeaturePluginSettings = "plugin_settings"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the
