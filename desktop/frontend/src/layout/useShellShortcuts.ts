@@ -1,6 +1,6 @@
 import { type Dispatch, type SetStateAction } from "react";
 
-import { listServers, setActiveServerId } from "@/lib/servers";
+import { listServers, setActiveServerId, severalServers } from "@/lib/servers";
 import { usePreference } from "@/lib/preferences";
 import { focusSearch, useShortcuts } from "@/lib/shortcuts";
 
@@ -13,10 +13,10 @@ export function useShellShortcuts(setPalette: Toggle, setOverview: Toggle) {
         "general.overview": singleKeys && (() => setOverview(true)),
         "general.palette": () => setPalette((open) => !open),
         "general.search": singleKeys && focusSearch,
-        "general.server": (e) => {
+        "general.server": severalServers() && ((e) => {
             const server = listServers()[Number(e.code.at(-1)) - 1];
             if (!server) return false;
             setActiveServerId(server.id);
-        },
+        }),
     });
 }

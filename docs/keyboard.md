@@ -19,12 +19,12 @@ dialog, an editor or a terminal. To turn off `/` and `?`, for example because yo
 | Go to the search field of the page | `/` |
 | Open or close the terminal | `` Ctrl+` `` |
 | Close the list of transfers | `Esc` |
-| Switch to the server with this number | `Alt+1–9` |
+| Switch to the server with this number (desktop app) | `Alt+1–9` |
 
 - `Tab` and `Shift+Tab` go from one control to the next. The first `Tab` on a page offers
   **Skip to content**.
-- `Ctrl+K` finds pages, hosts and their views, projects and actions. From two letters on it
-  also finds sections of these guides, below the rest.
+- `Ctrl+K` finds pages, projects and actions, and inside a project its hosts and their
+  views. From two letters on it also finds sections of these guides, below the rest.
 - In a terminal every key goes to the shell, except `` Ctrl+` ``. It closes the panel and
   leads back to where you were. The shell goes on.
 
@@ -83,6 +83,6 @@ files of a host, `Ctrl+F` leads to its search field.
 
 ## Servers
 
-`Alt` and a number switches to the server in that place of the list of servers. In the
-desktop app `Ctrl` and the number does too. In a browser `Ctrl` and a number is for its
-tabs.
+In the desktop app, `Alt` or `Ctrl` and a number switches to the server in that place of the
+list of servers. A browser shows one server: to use another one, open its address, for
+example in a tab of its own.

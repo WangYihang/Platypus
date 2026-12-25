@@ -19,6 +19,7 @@ import { switchServer } from "../lib/auth";
 import {
     ServerProfile,
     reorderServers,
+    severalServers,
 } from "../lib/servers";
 import { useSortSensors } from "../lib/dnd";
 
@@ -36,6 +37,7 @@ export default function Servers() {
     const activeId = useActiveServerId();
     const sensors = useSortSensors();
     const [addOpen, setAddOpen] = useState(false);
+    const several = severalServers();
 
     const handleDragEnd = (e: DragEndEvent) => {
         const { active: from, over } = e;
@@ -57,10 +59,12 @@ export default function Servers() {
             title={t("layout:nav.servers")}
             subtitle={t("layout:servers.subtitle")}
             actions={
-                <Button size="sm" onClick={() => setAddOpen(true)}>
-                    <Plus className="size-3.5" />
-                    {t("layout:servers.addShort")}
-                </Button>
+                several && (
+                    <Button size="sm" onClick={() => setAddOpen(true)}>
+                        <Plus className="size-3.5" />
+                        {t("layout:servers.addShort")}
+                    </Button>
+                )
             }
         >
             {profiles.length === 0 ? (
@@ -91,6 +95,7 @@ export default function Servers() {
                     </div>
                 </Card>
             )}
+            {!several && <p className="text-sm text-text-secondary">{t("layout:servers.oneInBrowser")}</p>}
             <AddServerDialog open={addOpen} onOpenChange={setAddOpen} />
         </PageShell>
     );
