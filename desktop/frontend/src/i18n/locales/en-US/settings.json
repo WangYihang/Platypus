@@ -101,6 +101,17 @@
         "refuses": "Its agent refuses, as it was started with --no-relay",
         "allowNamed": "Allow {{host}} to connect others"
     },
+    "join": {
+        "title": "Join keys",
+        "switch": "Let hosts join with a key",
+        "what": "A new host that has a join key joins this project by itself, without approval. It finds the other hosts of this project in its network, or uses the server's address.",
+        "on": "Hosts can now join with a key",
+        "off": "Hosts can no longer join with a key",
+        "keys": "Join keys",
+        "turnOff": "No longer let hosts join with a key?",
+        "turnOffText": "All join keys of this project stop working until you turn this on again. Hosts that have joined stay.",
+        "turnOffButton": "Turn off"
+    },
     "displays": {
         "title": "the displays",
         "what": "A display on a wall shows this project with a link of its own. Nobody is signed in there.",

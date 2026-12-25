@@ -62,6 +62,7 @@ export const PROJECT_NAV = named([
                 children: [
                     { path: "hosts/enrollment/approvals", label: "layout:nav.approvals", keywords: "pending approve reject", count: "pending" },
                     { path: "hosts/enrollment/install", label: "layout:nav.installCommands", needs: ["hosts:enroll"], keywords: "artifacts curl" },
+                    { path: "hosts/enrollment/join-keys", label: "layout:nav.joinKeys", needs: ["hosts:enroll"], keywords: "image clone template" },
                     { path: "hosts/enrollment/tokens", label: "layout:nav.enrollmentTokens", needs: ["hosts:enroll"], keywords: "pat" },
                 ],
             },
@@ -123,7 +124,7 @@ export const PROJECT_NAV = named([
         label: "layout:nav.settings",
         keywords: "project",
         children: [
-            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete relay gateway through other hosts" },
+            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete relay gateway through other hosts join key" },
             { path: "settings/members", label: "layout:nav.members", keywords: "team roles users" },
             { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
             { path: "settings/port-forwarding", label: "layout:nav.portForwarding", keywords: "tunnels socks proxy targets" },

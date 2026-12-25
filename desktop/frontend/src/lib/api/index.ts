@@ -55,6 +55,7 @@ export * from "./auth_events";
 export * from "./listeners";
 export * from "./desktops";
 export * from "./tunnels";
+export * from "./joinKeys";
 export * from "./relay";
 export * from "./alerts";
 export * from "./inspections";

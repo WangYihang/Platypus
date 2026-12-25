@@ -67,6 +67,7 @@ const TransfersPage = page(() => import("./pages/TransfersPage"), "transfers");
 const EnrollmentPage = page(() => import("./pages/enrollment/EnrollmentPage"));
 const ApprovalsPage = page(() => import("./pages/ApprovalsPage"), "enrollment", "hosts");
 const InstallPanel = page(() => import("./pages/enrollment/install/InstallPanel"), "enrollment");
+const JoinKeysPanel = page(() => import("./pages/enrollment/joinkeys/JoinKeysPanel"), "enrollment");
 const PATPanel = page(() => import("./pages/enrollment/tokens/PATPanel"), "enrollment");
 const Shared = page(() => import("./pages/Shared"), "share");
 const SettingsShell = page(() => import("./pages/settings/SettingsShell"));
@@ -223,6 +224,7 @@ export const routeTree: RouteObject[] = [
                                             },
                                             { path: "approvals", ...ApprovalsPage },
                                             { path: "install", ...InstallPanel },
+                                            { path: "join-keys", ...JoinKeysPanel },
                                             { path: "tokens", ...PATPanel },
                                         ],
                                     },

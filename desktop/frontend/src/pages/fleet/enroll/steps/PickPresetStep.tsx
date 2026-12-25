@@ -1,5 +1,6 @@
 import { Pencil, Plus, Trash2, AlertTriangle } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 import { font, palette, radius, space } from "../../../../layout/theme";
@@ -16,6 +17,8 @@ import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { useT, word } from "@/i18n";
+import Trans from "@/i18n/Trans";
+import { useCurrentProject } from "@/layout/ProjectShell";
 
 export type PresetsState =
     | { status: "loading" }
@@ -44,6 +47,7 @@ export default function PickPresetStep({
     onDeleted,
 }: Props) {
     const t = useT();
+    const { slug } = useCurrentProject();
     if (state.status === "loading") {
         return (
             <div data-testid="enroll-wizard-pick-preset">
@@ -110,6 +114,9 @@ export default function PickPresetStep({
                     ))}
                 </div>
             )}
+            <p className="text-xs text-text-muted">
+                <Trans k="enrollment:wizard.image" parts={{ to: <Link to={`/projects/${slug}/hosts/enrollment/join-keys`} className="underline underline-offset-2" /> }} />
+            </p>
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
                 <Button
                     variant="ghost"

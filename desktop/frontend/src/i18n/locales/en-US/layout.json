@@ -18,6 +18,7 @@
         "enrollment": "Enrollment",
         "approvals": "Approvals",
         "installCommands": "Install commands",
+        "joinKeys": "Join keys",
         "enrollmentTokens": "Enrollment tokens",
         "archived": "Archived",
         "alerts": "Alerts",

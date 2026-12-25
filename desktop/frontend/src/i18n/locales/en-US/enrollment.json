@@ -22,7 +22,8 @@
         "done": "Done — show me Fleet",
         "next": "Next",
         "failed": "Couldn't generate install command: {{error}}",
-        "hint": "Generate an install command for a new host. The link is one-shot by default, or reusable up to max uses for fleet installs. The agent appears in Fleet once it dials back."
+        "hint": "Generate an install command for a new host. The link is one-shot by default, or reusable up to max uses for fleet installs. The agent appears in Fleet once it dials back.",
+        "image": "Hosts from an image, or many at once? <to>Use a join key</to>: they join by themselves."
     },
     "wait": {
         "one": "Agent {{host}} enrolled",
@@ -142,6 +143,47 @@
         "id": "Token ID",
         "unlimited": "Unlimited",
         "never": "Never"
+    },
+    "joinKey": {
+        "new": "New join key",
+        "newHint": "A new host that has this key joins the project by itself, without approval. Keep it like a password.",
+        "create": "Create key",
+        "noteExample": "Image of the web servers",
+        "hosts": "Hosts",
+        "hostsHint": "How many hosts can join with it.",
+        "days": "Valid for (days)",
+        "daysHint": "At most 365.",
+        "serverHint": "host:port. New hosts connect there once they have joined.",
+        "include": "Put the address into the key",
+        "includeHint": "Hosts that can reach the server join directly. Without it, a new host only looks for hosts of this project in its network.",
+        "noSearch": "The key contains the server's address, so new hosts must be able to reach it. To let them join through other hosts, turn on “Connect them through other hosts” in the project settings.",
+        "more": "Networks, tags and hosts to ask",
+        "list": {
+            "networks": "Allowed networks (optional)",
+            "tags": "Tags for new hosts (optional)",
+            "hosts": "Hosts to ask (optional)"
+        },
+        "listHint": {
+            "networks": "Compared with the address that the server sees: that of the new host, or of the host it came through. Empty: any.",
+            "tags": "As key or key=value, separated by spaces.",
+            "hosts": "Addresses of hosts of this project, 8 at most. Needed where a network does not pass on multicast, as in most clouds."
+        },
+        "made": "Join key created",
+        "madeHint": "The server keeps only a hash of the key and cannot show it again.",
+        "onHost": "On a host that has the agent",
+        "inImage": "In an image",
+        "inImageHint": "Save the key to a file and start the agent with <code>--join-key-file</code>. <guide>Guide with examples</guide>",
+        "revoked": "Join key revoked",
+        "none": "No join keys yet",
+        "noneActive": "No valid join keys",
+        "noneHint": "For images and hosts that should join by themselves.",
+        "revokeTitle": "Revoke this join key?",
+        "revokeWhy": "No more hosts can join with it. Hosts that have joined stay.",
+        "off": "Joining with a key is off in this project. No host can join with one, and no key can be created.",
+        "toSettings": "Project settings",
+        "id": "Key ID",
+        "joined": "Hosts joined",
+        "limits": "Networks and tags"
     },
     "step": {
         "pick_preset": "Preset",

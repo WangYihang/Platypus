@@ -238,6 +238,8 @@ export const qk = {
     desktopPolicy: (projectId: string) => ["desktopPolicy", projectId] as const,
     tunnels: (projectId: string) => ["tunnels", projectId] as const,
     tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,
+    joinPolicy: (projectId: string) => ["joinPolicy", projectId] as const,
+    joinKeys: (projectId: string, filter?: "active" | "all") => ["joinKeys", projectId, ...(filter ? [filter] : [])] as const,
     relayPolicy: (projectId: string) => ["relayPolicy", projectId] as const,
 
     // --- Server / project lookups --------------------------------
