@@ -30,7 +30,8 @@ const (
 	mostSay  = 4 * time.Second
 	silentAt = 10 * time.Second // the link is given up, whatever else there is
 	proofAge = 3 * time.Second
-	lookTime = 2 * time.Minute // between looks for a better way
+	lookTime = 2 * time.Minute  // between looks for a better way
+	needTime = 15 * time.Second // the same, for others that this way is too long for
 	longHeld = time.Hour
 	slowOnes = 3           // slow answers in a row until it looks for another way
 	poor     = time.Second // a round trip that is slow, whatever was said of it
@@ -58,6 +59,7 @@ type watcher struct {
 	found   chan *Way
 
 	looking bool
+	looked  time.Time
 	saw     chan seen
 	better  int // looks in a row that found a better way
 }
@@ -141,11 +143,20 @@ func (h *watcher) run(ctx context.Context) error {
 		case <-look.C:
 			look.Reset(lookIn(lookTime))
 			h.look(ctx)
+		case <-h.r.needed:
+			h.hurry(look)
 		case s := <-h.saw:
 			if h.change(s) {
 				return ErrBetter
 			}
 		}
+	}
+}
+
+// hurry looks at once, unless it just did: the neighbours that wait ask often.
+func (h *watcher) hurry(look *time.Timer) {
+	if time.Since(h.looked) > needTime {
+		look.Reset(0)
 	}
 }
 
@@ -252,7 +263,7 @@ func (h *watcher) look(ctx context.Context) {
 	if h.way.addr == "" || h.looking {
 		return
 	}
-	h.looking = true
+	h.looking, h.looked = true, time.Now()
 	v := view{way: h.way, rtt: h.rtt, slow: h.slow >= slowOnes || h.rtt >= poor}
 	h.r.measured(func(w *Way) { v.way.Load = w.Load })
 	idle := h.link.Idle()
@@ -289,8 +300,10 @@ type view struct {
 	behind int // connections that this host carries
 }
 
-// alike is the longest time of a way that is about as good as the present one.
-func (v view) alike() time.Duration { return v.rtt*13/10 + 2*hopCost }
+func (v view) cost() time.Duration { return cost(v.rtt, v.way.Path) }
+
+// alike is the cost of a way that is just about as good as the present one.
+func (v view) alike() time.Duration { return cost(v.rtt*13/10, v.way.Path) + 2*hopCost }
 
 // seen is what a look found: a way that is worth a change at once, or only one
 // that is if the next look finds one too.
@@ -312,6 +325,7 @@ func (r *Relay) reload(ctx context.Context, v *view) *offer {
 		return &o
 	}
 	v.way.Load = o.Load
+	v.rtt = max(v.rtt, o.RTT+o.took/3) // measured as the others are
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	v.behind = len(r.pipes)
@@ -328,11 +342,11 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 	}
 	// The next host left the old way for a reason.
 	if follow != nil && r.usable(*follow) && follow.cost() <= v.alike() {
-		if w, err := r.prove(ctx, follow.Way, pipeTimeout); err == nil && w.RTT <= v.alike() {
+		if w, err := r.prove(ctx, follow.Way, pipeTimeout); err == nil && cost(w.RTT, w.Path) <= v.alike() {
 			return seen{now: &w}
 		}
 	}
-	for _, o := range r.offers(ctx) {
+	for _, o := range r.offers(ctx, askTimeout) {
 		if o.next() == v.way.next() || !r.trusted(o.next()) {
 			continue
 		}
@@ -345,7 +359,7 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 
 // compare proves o if it promises to be better than the present way.
 func (r *Relay) compare(ctx context.Context, v view, o offer) seen {
-	faster, shorter := o.cost() < v.rtt*7/10-hopCost, v.shorter(o)
+	faster, shorter := o.cost() < v.cost()*7/10-hopCost, v.shorter(o)
 	if !faster && !shorter && !v.freer(o) {
 		return seen{}
 	}
@@ -354,23 +368,25 @@ func (r *Relay) compare(ctx context.Context, v view, o offer) seen {
 	case errors.Is(err, errBusy):
 	case err != nil || w.RTT > late(o.cost()):
 		r.strike(o.next(), "not as good as it said")
-	case shorter && !faster:
+	case w.RTT < v.rtt && v.slow && faster:
+		r.strike(v.way.next(), "it became slow")
+		return seen{now: &w}
+	case cost(w.RTT, w.Path) > v.alike(): // its hosts and load are only a word, this is measured
+	case shorter:
 		return seen{twice: &w}
 	case !faster:
 		return seen{now: &w}
-	case w.RTT < v.rtt && v.slow:
-		r.strike(v.way.next(), "it became slow")
-		return seen{now: &w}
-	case w.RTT < v.rtt:
+	case cost(w.RTT, w.Path) < v.cost():
 		return seen{twice: &w}
 	}
 	return seen{}
 }
 
-// shorter tells whether o has fewer hosts that can fail and carries no more.
-// Those behind this host get more ways to choose from, too.
+// shorter tells whether o has fewer hosts that can fail. It may carry more:
+// else a long way could be kept for good, and those behind it have none. Who is
+// full says so, and freer spreads the hosts among ways of the same length.
 func (v view) shorter(o offer) bool {
-	return len(o.Path) < len(v.way.Path) && o.Load <= v.way.Load && o.cost() <= v.alike()
+	return len(o.Path) < len(v.way.Path) && o.cost() <= v.alike()
 }
 
 // freer tells whether to leave a way that carries many for one with few that

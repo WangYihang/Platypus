@@ -6,7 +6,6 @@ import (
 	"math/rand/v2"
 	"net"
 	"os"
-	"slices"
 	"time"
 )
 
@@ -31,8 +30,11 @@ type List struct {
 
 type peer struct {
 	name   string // "" until it is known
+	listed bool   // by the server or the install command, not found by a search
 	seen   time.Time
-	listed bool // by the server or the install command, not found by a search
+	asked  time.Time
+	hops   int  // on its way when it last had one, mostHops before; 0 if it never answered
+	failed bool // the last question brought no way
 }
 
 // A mark is what a neighbour has against it.
@@ -139,7 +141,7 @@ func (r *Relay) take(l List) {
 		for _, a := range h.Addrs {
 			p := &peer{name: h.Name, listed: true}
 			if o := old[a]; o != nil {
-				p.seen = o.seen
+				p.seen, p.asked, p.hops, p.failed = o.seen, o.asked, o.hops, o.failed
 			}
 			r.peers[a] = p
 		}
@@ -159,51 +161,6 @@ func (r *Relay) Add(addr string) {
 	defer r.mu.Unlock()
 	if r.peers[addr] == nil && len(r.peers) < 10_000 {
 		r.peers[addr] = &peer{}
-	}
-}
-
-// known returns whom to ask, those that answered last first, and then those
-// that are listed: anybody in the network can answer a search. One address in
-// four is another by chance, as those may all be gone, and half of these are of
-// the search: a host that was moved knows only hosts that are far away.
-func (r *Relay) known() []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	all := make([]string, 0, len(r.peers))
-	for a := range r.peers { // in random order
-		all = append(all, a)
-	}
-	if len(all) <= mostAsked {
-		return all
-	}
-	slices.SortStableFunc(all, func(a, b string) int {
-		p, q := r.peers[a], r.peers[b]
-		if c := q.seen.Compare(p.seen); c != 0 || p.listed == q.listed {
-			return c
-		}
-		if p.listed {
-			return -1
-		}
-		return 1
-	})
-	const best = mostAsked * 3 / 4
-	rest := all[best:]
-	rand.Shuffle(len(rest), func(i, j int) { rest[i], rest[j] = rest[j], rest[i] })
-	found := 0
-	for i, a := range rest {
-		if found < (mostAsked-best)/2 && !r.peers[a].listed {
-			rest[found], rest[i] = rest[i], rest[found]
-			found++
-		}
-	}
-	return all[:mostAsked]
-}
-
-func (r *Relay) saw(addr, name string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if p := r.peers[addr]; p != nil {
-		p.name, p.seen = name, time.Now()
 	}
 }
 

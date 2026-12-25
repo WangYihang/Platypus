@@ -141,7 +141,8 @@ func TestTheDrainWaitsForTheWorkOfALink(t *testing.T) {
 	f, dr := newFixture(t), drain.New()
 	begun, release := make(chan struct{}), make(chan struct{})
 	var ended atomic.Bool
-	l := &AgentLink{agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}, s: New(Deps{DB: f.db, Links: core.NewAgentLinkService(), AgentLinks: AgentLinkDeps{
+	links := newLinks()
+	l := &AgentLink{agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}, s: New(Deps{DB: f.db, Links: links, AgentLinks: AgentLinkDeps{
 		SystemPlugins: func(context.Context, *core.AgentStreams, *storage.Host) {
 			close(begun)
 			<-release
@@ -164,11 +165,15 @@ func TestTheDrainWaitsForTheWorkOfALink(t *testing.T) {
 		}
 	}()
 	<-begun
+	sess, _ := links.Get(f.hostA.AgentID)
+	if !sess.Preparing() {
+		t.Error("while its plugins are installed, calls do not wait for them")
+	}
 	dr.Shutdown(t.Context(), drain.Plan{Handover: func(context.Context, time.Time) {
 		_ = agent.Close()
 		time.AfterFunc(50*time.Millisecond, func() { close(release) })
 	}})
-	if !ended.Load() {
+	if !ended.Load() || sess.Preparing() {
 		t.Error("Shutdown did not wait")
 	}
 }

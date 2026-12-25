@@ -143,9 +143,13 @@ type terminalBridge struct {
 	output <-chan []byte
 	toWS   func(op byte, payload []byte) error
 	rec    *recording.Session
-	deps   *FileArchiveDeps
-	caller *operations.Caller
-	host   operations.HostTarget
+	// shared gives the output to guests too, in the same order: showing is held
+	// for each piece. Nil in tests of the transfers.
+	shared  *sharedTerminal
+	showing sync.Mutex
+	deps    *FileArchiveDeps
+	caller  *operations.Caller
+	host    operations.HostTarget
 
 	writeMu sync.Mutex  // one frame at a time to stream
 	reading atomic.Bool // the input pump waits for the browser
@@ -227,7 +231,12 @@ func (b *terminalBridge) show(p []byte) error {
 	if len(p) == 0 {
 		return nil
 	}
+	b.showing.Lock()
+	defer b.showing.Unlock()
 	b.rec.WriteOutput(p)
+	if b.shared != nil {
+		b.shared.guests.Output(p)
+	}
 	return b.toWS(termOpcodeInput, p)
 }
 
@@ -337,8 +346,8 @@ func readProcessOutput(stream io.Reader, output chan<- []byte, done <-chan struc
 
 // input takes what the user typed. During a transfer it goes nowhere:
 // Ctrl+C ends the transfer. Until sz or rz has answered it is kept, for
-// whatever program is there.
-func (b *terminalBridge) input(p []byte) error {
+// whatever program is there. name is who typed it.
+func (b *terminalBridge) input(name string, p []byte) error {
 	b.mu.Lock()
 	if t := b.active; t != nil {
 		defer b.mu.Unlock()
@@ -355,8 +364,14 @@ func (b *terminalBridge) input(p []byte) error {
 	}
 	b.line.add(p)
 	b.mu.Unlock()
-	b.rec.WriteInput(p)
+	b.rec.WriteInput(name, p)
 	return b.typeIn(p)
+}
+
+func (b *terminalBridge) transferring() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.active != nil
 }
 
 // fromBrowser takes a transfer frame. Without a transfer it is ignored.
@@ -444,7 +459,7 @@ func (t *terminalTransfer) passOn(cleared bool) {
 		if len(p) == 0 {
 			return
 		}
-		t.rec.WriteInput(p)
+		t.rec.WriteInput(t.caller.Username, p) // only the owner types into a transfer
 		_, _ = t.Write(p)
 	}
 }

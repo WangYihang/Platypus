@@ -1,6 +1,6 @@
 # Terminals, commands and files as a chosen user of the host (#618)
 
-**Status: accepted, for v2.3.0.** The decisions are at the end. Built: steps 1 to 4. "Tried" means: as root on Linux.
+**Status: accepted, for v2.2.0.** The decisions are at the end. Built: steps 1 to 4. "Tried" means: as root on Linux.
 
 **In one sentence: a role can name a user of the host, such as `deploy`, and whatever people with this role run or open on a host happens as that
 user, or not at all.**

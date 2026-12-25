@@ -23,10 +23,17 @@ type Session struct {
 	clipboard atomic.Bool
 	// extendedMouse and qemuKeys: the desktop said that it understands them.
 	extendedMouse, qemuKeys atomic.Bool
+	// unicode: it knows the extended form of the clipboard.
+	unicode atomic.Bool
+	// guestCut is what a guest pasted, until the owner announces another text.
+	guestCut  atomic.Pointer[[]byte]
+	providing atomic.Bool
 
 	toDesktop sync.Mutex
 	recorder  Recorder // may be nil
 	watch     watch
+	turns     Turns
+	guest     Input // under the lock of turns
 }
 
 // NewSession is a session that carries the clipboard if it may.

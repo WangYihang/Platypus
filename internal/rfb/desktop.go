@@ -101,7 +101,7 @@ func (s *Session) fromDesktop(from io.Reader) error {
 		if err != nil {
 			return err
 		}
-		d.hidden = kind[0] == fromCutText && !s.clipboard.Load()
+		d.hidden = kind[0] == fromCutText && s.desktopCut(d)
 		d.tape.start(kind[0])
 		if _, err := d.u8(); err != nil {
 			return err

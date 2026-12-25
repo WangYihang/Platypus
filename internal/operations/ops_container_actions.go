@@ -76,6 +76,9 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 				return nil, Errorf(apierror.CodeWouldDelete, "the container was made with --rm: stopping it deletes it")
 			}
 		}
+		if act := containerAct(verb, req.Delete); act != "" {
+			s.tellWorkers(ctx, c, act, ct.Name)
+		}
 		_, err = s.runContainer(ctx, c, ct, verb)
 		// Collected also after a failure, which may have changed the state,
 		// and when who asked has left.
@@ -104,9 +107,9 @@ func (s *Service) runContainer(ctx context.Context, c *Call, ct *storage.Contain
 		}
 		return "", err
 	}
-	e := resp.GetExec()
-	if e.GetError() != "" {
-		return "", AgentError(e.GetError())
+	e, err := execAnswerOf(resp)
+	if err != nil {
+		return "", err
 	}
 	if what[0] != "inspect" { // The row is about the action.
 		c.setMeta("exit_code", e.GetExitCode())

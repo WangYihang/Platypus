@@ -180,6 +180,9 @@ func callFailed(agentID string, err error) bulkOutcome {
 	if refused, ok := errors.AsType[*core.HostUserError](err); ok {
 		return bulkOutcome{state: storage.BulkFailed, code: hostUserCode(refused), err: err.Error()}
 	}
+	if _, missing := errors.AsType[*core.PluginMissingError](err); missing {
+		return notSent(err.Error())
+	}
 	switch {
 	case errors.As(err, &offline):
 		return bulkOutcome{state: storage.BulkOffline, err: offlineReplyPrefix + agentID}

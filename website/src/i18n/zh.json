@@ -144,11 +144,11 @@
     "date": "2026-12-25"
   },
   "docs/zh/alerts.md": {
-    "hash": "ed1f5325607c4574",
+    "hash": "18b0e58204e49a37",
     "date": "2026-12-25"
   },
   "docs/zh/api.md": {
-    "hash": "941936586125e3d7",
+    "hash": "ac16ca80f9723add",
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
@@ -156,7 +156,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/big-screen.md": {
-    "hash": "f0f9069f997297d9",
+    "hash": "c44e1ad81b7df7f0",
     "date": "2026-12-25"
   },
   "docs/zh/command-line.md": {
@@ -184,7 +184,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/host-inventory.md": {
-    "hash": "d203181a566b9dc4",
+    "hash": "a45683c91669d28e",
     "date": "2026-12-25"
   },
   "docs/zh/host-report.md": {
@@ -196,11 +196,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/hosts-behind-hosts.md": {
-    "hash": "16fc27133d797e11",
-    "date": "2026-12-24"
+    "hash": "d6bb93c157630321",
+    "date": "2026-12-25"
   },
   "docs/zh/hosts.md": {
-    "hash": "426f0a4e6d3c55c0",
+    "hash": "fadab895df7b4978",
     "date": "2026-12-25"
   },
   "docs/zh/inspections.md": {
@@ -228,7 +228,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
-    "hash": "81fcc5c22cd05f31",
+    "hash": "68288b23de6ebc1e",
     "date": "2026-12-25"
   },
   "docs/zh/keyboard.md": {
@@ -256,7 +256,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/permissions.md": {
-    "hash": "28fb5ce2b82f60c6",
+    "hash": "95ab759a9a986d5c",
     "date": "2026-12-25"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -280,7 +280,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/remote-desktop.md": {
-    "hash": "04afe2a61f180b0f",
+    "hash": "7afba54194231868",
     "date": "2026-12-25"
   },
   "docs/zh/scripts.md": {
@@ -292,8 +292,8 @@
     "date": "2026-12-24"
   },
   "docs/zh/terminal.md": {
-    "hash": "27433a00f4df6f06",
-    "date": "2026-12-24"
+    "hash": "7332141a058eaf24",
+    "date": "2026-12-25"
   },
   "docs/zh/transfers.md": {
     "hash": "5a91e7a94b904d4d",
@@ -304,7 +304,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
-    "hash": "784ad1ab4451c1b8",
+    "hash": "8e803d4c30f8ac81",
     "date": "2026-12-25"
   }
 }

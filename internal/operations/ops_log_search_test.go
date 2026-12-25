@@ -164,6 +164,21 @@ func TestSearchLogs(t *testing.T) {
 
 // Whoever loses the right while a host is read gets nothing of it.
 func TestSearchLogs_AccessEnds(t *testing.T) {
+	t.Run("the project", func(t *testing.T) {
+		searchLosesAccess(t, func(f *fixture, userID string) error {
+			return f.db.Projects().RemoveMember(t.Context(), "A", userID)
+		})
+	})
+	t.Run("the host", func(t *testing.T) {
+		searchLosesAccess(t, func(f *fixture, userID string) error {
+			_, err := f.db.Exec(`UPDATE project_members SET host_tags = '["role=web"]' WHERE user_id = ?`, userID)
+			return err
+		})
+	})
+}
+
+func searchLosesAccess(t *testing.T, end func(f *fixture, userID string) error) {
+	t.Helper()
 	f := newFixture(t)
 	links := newLinks()
 	operator, now := *f.callers["operator"], time.Now()
@@ -175,7 +190,7 @@ func TestSearchLogs_AccessEnds(t *testing.T) {
 	}
 	links.Register(f.dbA.AgentID, fakeStreamSession(t, func(_ *v2pb.StreamHeader, stream io.ReadWriteCloser) {
 		_ = link.WriteFrame(stream, &v2pb.ProcessOpenResponse{Pid: 1})
-		if err := f.db.Projects().RemoveMember(t.Context(), "A", operator.UserID); err != nil {
+		if err := end(f, operator.UserID); err != nil {
 			t.Error(err)
 		}
 		_ = link.WriteFrame(stream, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdout{Stdout: []byte("\x01Fa\n\x01E\nhit\n\x01X\n")}})

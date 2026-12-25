@@ -1,6 +1,6 @@
 # Access to chosen hosts of a project, by tag (#612)
 
-**Status: accepted and built**, for v2.3.0. For users: [only some hosts of a project](../permissions.md#only-some-hosts-of-a-project). It builds on [roles and tokens](access-policies.md). The decisions are at the end.
+**Status: accepted and built**, for v2.2.0. For users: [only some hosts of a project](../permissions.md#only-some-hosts-of-a-project). It builds on [roles and tokens](access-policies.md). The decisions are at the end.
 
 **In one sentence: when you add a person to a project you can say "only hosts with these tags", and for that person the
 other hosts of the project do not exist.**
@@ -112,7 +112,10 @@ marker. Counts for limited people cost one more lookup for each host, measured a
 
 | | |
 |---|---|
-| Adding a member with a limit | ![](access-by-tag/1-member-1440.webp) |
+| Adding a member with a limit (as built) | ![](access-by-tag/1-member-1440.webp) |
+| The same on a phone (as built) | ![](access-by-tag/1-member-390.webp) |
+| Changing the hosts of a member (as built) | ![](access-by-tag/4-change-1440.webp) |
+| The same on a phone (as built) | ![](access-by-tag/4-change-390.webp) |
 | The hosts, as Li sees them | ![](access-by-tag/2-hosts-1440.webp) |
 | Changing a tag that gives access | ![](access-by-tag/3-tag-1440.webp) |
 

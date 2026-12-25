@@ -111,16 +111,13 @@ type execResponse struct {
 	// 100 KiB of stderr.
 	StdoutTruncated bool `json:"stdout_truncated,omitempty"`
 	StderrTruncated bool `json:"stderr_truncated,omitempty"`
-	// Error says why the command could not be started, else "".
-	Error string `json:"error"`
 }
 
 // v2RPCExec adapts POST /exec to the exec operation.
 //
 // @Summary     Run a command on a host
-// @Description Runs one command and waits for it. Answers 200 when the agent answered:
-// @Description exit_code is that of the command, and error says why one could not be
-// @Description started. The output is text: a byte that is none is lost, unless raw asks for
+// @Description Runs one command and waits for it. Answers 200 when it ran, with its
+// @Description exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for
 // @Description all of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;
 // @Description more is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is
 // @Description 30000 by default and at most 300000. Needs hosts:exec.
@@ -135,9 +132,11 @@ type execResponse struct {
 // @Failure     400 {object} errorJSON "invalid body"
 // @Failure     403 {object} deniedJSON "missing hosts:exec"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     409 {object} errorJSON "the host could not run the command"
 // @Failure     429 {object} errorJSON "rate limited"
 // @Failure     501 {object} errorJSON "raw, and the agent is too old for it"
 // @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     503 {object} errorJSON "the host has just connected and its plugins are still being installed"
 // @Failure     504 {object} errorJSON "no answer in time"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/exec [post]
@@ -167,7 +166,7 @@ func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 			return
 		}
 		out := execResponse{
-			ExitCode: res.ExitCode, Error: res.Error,
+			ExitCode:        res.ExitCode,
 			StdoutTruncated: res.StdoutTruncated, StderrTruncated: res.StderrTruncated,
 		}
 		if in.Raw {

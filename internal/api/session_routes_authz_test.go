@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -29,7 +30,7 @@ func setupSessionAuthzEnv(t *testing.T) (e *hostAuthzEnv, done, running, other s
 	r := gin.New()
 	RegisterV1ProjectSessionsRoutes(r, NewSessionsV2Handler(svc), e.fixture.RBAC)
 	RegisterV1RecordingRoutes(r, NewRecordingsHandler(nil), e.fixture.RBAC)
-	RegisterV2TerminalRoute(r, svc, e.fixture.RBAC, nil)
+	RegisterV2TerminalRoute(r, svc, e.fixture.RBAC, nil, share.NewHub())
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 

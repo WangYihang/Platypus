@@ -23,11 +23,6 @@ export class FilterError extends PlatypusError {
     override name = "FilterError";
 }
 
-/** The host could not run the command. */
-export class NotRun extends PlatypusError {
-    override name = "NotRun";
-}
-
 /** A terminal ended, and not because its shell did. */
 export class TerminalError extends PlatypusError {
     override name = "TerminalError";
@@ -70,6 +65,11 @@ export class ApiError extends PlatypusError {
     }
 }
 
+/** The host could not run the command. */
+export class NotRun extends ApiError {
+    override name = "NotRun";
+}
+
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
 
 /** Reports whether error is a refusal of the server with this code. */
@@ -91,5 +91,5 @@ export function fromAnswer(status: number, body: string, retryAfter: string | un
         // from a proxy in front of the server
     }
     const seconds = retryAfter !== undefined && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined;
-    return new ApiError(status, details, text(details.error) ?? body.slice(0, 200), seconds);
+    return new (details.code === "not_run" ? NotRun : ApiError)(status, details, text(details.error) ?? body.slice(0, 200), seconds);
 }

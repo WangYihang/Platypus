@@ -391,7 +391,7 @@
             "checkedNone": "Files checked, none changed",
             "search": "Search path",
             "none": "No changed files found",
-            "notChecked": "Not checked yet. The package manager compares every installed file with its checksum, which can take over a minute.",
+            "notChecked": "Not checked yet. The package manager compares every installed file with its checksum, which can take a few minutes. You can leave this page.",
             "changed": "{{n}} changed",
             "noneFound": "None found",
             "checked": "Checked {{when}}",

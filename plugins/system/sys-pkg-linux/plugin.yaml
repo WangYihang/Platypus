@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-pkg-linux
 name: Package management (linux)
-version: 1.4.0
+version: 1.4.1
 author:
   name: Platypus
   email: dev@example.com
@@ -17,8 +17,8 @@ description: |
       database, and apt's settings for automatic updates and for repositories
       without a signature.
     - changed_files(): programs and libraries whose content is not what their
-      package installed. It reads every installed file, which can take a
-      minute, so it is only done when asked for.
+      package installed. It reads every installed file, which can take
+      minutes, so it is only done when asked for.
     - config_checksums(paths): what the package of each of these configuration
       files delivers: its checksum, or that the file is as delivered.
 
@@ -74,7 +74,7 @@ capabilities:
 
 resources:
   max_memory_mb: 64
-  max_invocation_ms: 90000
+  max_invocation_ms: 270000
 
 signature:
   algo: minisign-ed25519

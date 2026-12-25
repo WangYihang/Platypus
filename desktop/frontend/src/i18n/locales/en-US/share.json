@@ -1,0 +1,143 @@
+{
+    "button": {
+        "share": "Share",
+        "shared": "Shared",
+        "sharedWith_one": "Shared · {{count}} person",
+        "sharedWith_other": "Shared · {{count}} people"
+    },
+    "popover": {
+        "title": {
+            "terminal": "Share this terminal",
+            "desktop": "Share this desktop"
+        },
+        "what": {
+            "terminal": "Whoever opens the link sees the current screen and all output from then on, but nothing earlier. They have to sign in, and need permission to see this host and its recordings.",
+            "desktop": "Whoever opens the link sees the whole screen: every window, notification and program that appears while you share. They have to sign in, and need permission to see this host and its recordings."
+        },
+        "typing": {
+            "terminal": "They type only if you allow it. Somebody whose role names a user of the host can type only in terminals that run as that user.",
+            "desktop": "They use the keyboard and mouse only if you allow it, and only with permission to open desktops themselves."
+        },
+        "link": "Link to share",
+        "start": "Start sharing",
+        "stop": "Stop sharing"
+    },
+    "owner": {
+        "asks": {
+            "terminal": "<name/> asks to type in this terminal",
+            "desktop": "<name/> asks to use the keyboard and mouse"
+        },
+        "types": {
+            "terminal": "<name/> may type in this terminal",
+            "desktop": "<name/> may use the keyboard and mouse, as the account that is signed in here. Your keys and clicks come first."
+        },
+        "allow": {
+            "terminal": "Allow typing",
+            "desktop": "Allow control"
+        },
+        "takeBack": {
+            "terminal": "Take back",
+            "desktop": "Take back"
+        },
+        "looksOn": "Looking on: {{names}}",
+        "refuse": "Refuse",
+        "asksHidden": "{{name}} asks to type in the terminal on {{terminal}}",
+        "show": "Show"
+    },
+    "act": {
+        "restart_service": "<name/> is restarting the service <target/> ({{time}})",
+        "stop_service": "<name/> is stopping the service <target/> ({{time}})",
+        "restart_container": "<name/> is restarting the container <target/> ({{time}})",
+        "stop_container": "<name/> is stopping the container <target/> ({{time}})",
+        "delete_container": "<name/> is deleting the container <target/> ({{time}})",
+        "install_updates": "<name/> is installing updates ({{time}})",
+        "restart_host": "<name/> is restarting this host ({{time}})",
+        "upgrade_agent": "<name/> is upgrading the agent, which may cut this connection ({{time}})",
+        "stop_agent": "<name/> is stopping the agent, which cuts this connection ({{time}})",
+        "remove_host": "<name/> is removing this host, which cuts this connection ({{time}})",
+        "archive_host": "<name/> is archiving this host, which cuts this connection ({{time}})"
+    },
+    "actClose": "Close this message",
+    "actHidden": "Somebody is changing {{host}}",
+    "guest": {
+        "title": {
+            "terminal": "{{owner}}'s terminal on <host/>",
+            "desktop": "{{owner}}'s remote desktop on <host/>"
+        },
+        "barred": {
+            "terminal": "you are looking on; you cannot type, as your role names a user of the host and this terminal runs as another",
+            "desktop": "you are looking on; you cannot take control, as your role names a user of the host"
+        },
+        "asks": {
+            "terminal": "waiting for {{owner}} to allow typing",
+            "desktop": "waiting for {{owner}} to allow control"
+        },
+        "types": {
+            "terminal": "you may type",
+            "desktop": "you may use the keyboard and mouse; {{owner}} comes first"
+        },
+        "otherTypes": {
+            "terminal": "{{name}} is typing",
+            "desktop": "{{name}} is in control"
+        },
+        "ask": {
+            "terminal": "Ask to type",
+            "desktop": "Ask for control"
+        },
+        "stop": {
+            "terminal": "Stop typing",
+            "desktop": "Give back control"
+        },
+        "last": {
+            "terminal": {
+                "refused": "{{owner}} refused your request to type",
+                "taken_back": "{{owner}} took back your right to type",
+                "replaced": "{{owner}} lets somebody else type",
+                "no_access": "you may not type on this host",
+                "owner_away": "{{owner}}'s page is disconnected, so nobody else can type"
+            },
+            "desktop": {
+                "refused": "{{owner}} refused your request for control",
+                "taken_back": "{{owner}} took back control",
+                "replaced": "{{owner}} gave control to somebody else",
+                "no_access": "you may not control desktops on this host",
+                "owner_away": "{{owner}}'s page is disconnected, so nobody else can take control"
+            }
+        },
+        "recorded": {
+            "terminal": "The session is recorded, and so is everything you type once you may.",
+            "desktop": "The desktop is recorded, and so is everything you type and click once you may."
+        },
+        "notRecorded": {
+            "terminal": "The session is not recorded.",
+            "desktop": "The desktop is not recorded."
+        },
+        "containerTitle": "{{owner}}'s terminal in the container {{container}} on <host/>",
+        "untitled": "Shared session",
+        "connecting": "connecting…",
+        "looks": "you are looking on",
+        "askLater": "You can ask again 30 seconds after a refusal",
+        "withdraw": "Withdraw request",
+        "leave": "Leave",
+        "size": "{{owner}}'s window decides the size of the terminal ({{columns}} × {{rows}})."
+    },
+    "over": {
+        "ended": {
+            "terminal": "The terminal has ended",
+            "desktop": "The desktop has ended"
+        },
+        "no_access": {
+            "terminal": "You may no longer see this terminal",
+            "desktop": "You may no longer see this desktop"
+        },
+        "unshared": "{{owner}} stopped sharing",
+        "unseen": "{{owner}}'s page is disconnected and cannot show who is looking on",
+        "accessWhy": "You signed out, or your permissions changed.",
+        "none": "Nothing is open here, or it is not shared",
+        "noneWhy": "It may have ended, or sharing was stopped. Ask who sent you the link.",
+        "refused": "You cannot look on right now",
+        "full": "10 people are looking on already.",
+        "fullOrUnseen": "10 people are looking on already, or it was not opened in the web UI and cannot show who is looking on.",
+        "hosts": "Show hosts"
+    }
+}

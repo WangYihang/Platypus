@@ -115,6 +115,9 @@ login's user is not logged. Calls of [AI clients](mcp.md) have `origin: mcp`.
 | `inventory.services_interval_minutes` | 5 | services; `0` turns only them off |
 
 - The hosts are spread over the interval. Hosts that are offline are left out.
+- A host that connects again is collected from only for what is older than its interval, or
+  than the default with `0`. After a restart of the host, a failure or an update of
+  the plugin that collects, it is collected at once.
 - After a failure the server tries again after 5 minutes, then waits longer each
   time, up to the interval.
 - When many hosts connect at once, their collections wait in a queue: one to

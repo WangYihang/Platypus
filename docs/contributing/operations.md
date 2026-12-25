@@ -234,7 +234,10 @@ only stream is the agent's PTY (`OpenShell`); `Moving` tells the
 handler whether a cut stream was a drain moving the link, and `Closed`
 writes the `shell.close` activity row (the operation writes
 `shell.open`, refused attempts included). The WebSocket bridge, the
-recording and the drain handling stay in the handler. A recording's
+recording and the drain handling stay in the handler.
+Who looks on at it or types into it comes through `look_on_terminal`; its
+`Viewer` checks the access of that person for as long as they are there
+([design](../design/share-terminal.md)). A recording's
 cast is read the same way: `open_recording_cast` returns a handle that
 reads that one object of the store.
 

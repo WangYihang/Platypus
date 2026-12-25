@@ -46,12 +46,18 @@ export function shellFailure(reason?: string): string | null {
     return why;
 }
 
+/** Who ended the terminal, if somebody else did. */
+export const endedBy = (reason?: string): string | undefined => /^ended_by:(.*)$/s.exec(reason ?? "")?.[1];
+
 const line = (text: string) => `\r\n[${text}]\r\n`;
 
 // terminalClosedMessage is the line the terminal prints when its
 // connection closes. The browser passes the bare close reason; the
 // desktop app passes the Go client's error text, which quotes it.
 export function terminalClosedMessage(reason?: string): string {
+    // First: a name can have any of the words below in it.
+    const name = endedBy(reason);
+    if (name !== undefined) return line(t("common:terminalClosed.endedBy", { name }));
     if (reason?.includes(CONNECTION_MOVED)) {
         return line(t("common:terminalClosed.moved"));
     }

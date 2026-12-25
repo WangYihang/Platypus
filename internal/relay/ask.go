@@ -34,6 +34,13 @@ type offer struct {
 
 // ask asks the neighbour at addr for its way, and lets it wait for one.
 func (r *Relay) ask(ctx context.Context, addr string, wait time.Duration) (offer, error) {
+	r.asking(addr)
+	o, err := r.askWay(ctx, addr, wait)
+	r.heard(addr, o.Path, err)
+	return o, err
+}
+
+func (r *Relay) askWay(ctx context.Context, addr string, wait time.Duration) (offer, error) {
 	begin := time.Now()
 	c, name, resp, err := r.request(ctx, addr, &http.Request{
 		Method: http.MethodGet, URL: &url.URL{Path: "/way", RawQuery: "wait=" + wait.String()}, Host: r.cfg.Server,
@@ -43,7 +50,6 @@ func (r *Relay) ask(ctx context.Context, addr string, wait time.Duration) (offer
 	}
 	defer func() { _ = c.Close() }()
 	defer context.AfterFunc(ctx, func() { _ = c.Close() })()
-	r.saw(addr, name)
 	if err := verdict(resp); err != nil {
 		return offer{}, err
 	}
@@ -106,6 +112,9 @@ func (r *Relay) request(ctx context.Context, addr string, req *http.Request) (ne
 	var name string
 	c := tls.Client(raw, r.client(&name))
 	resp, err := exchange(ctx, c, req)
+	if name != "" { // it is there, also if it kept the question until now
+		r.saw(addr, name)
+	}
 	if !stop() && err == nil {
 		err = ctx.Err()
 	}

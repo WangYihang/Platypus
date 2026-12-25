@@ -2058,7 +2058,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | "display_ended" | (string & {});
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "host_preparing" | "not_run" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | "display_ended" | (string & {});
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2914,8 +2914,6 @@ export interface ExchangeCLICodeResponse {
 }
 
 export interface ExecResponse {
-    /** Error says why the command could not be started, else "". */
-    error: string;
     exit_code: number;
     stderr: string;
     stderr_base64?: string;
@@ -4166,7 +4164,7 @@ export interface HostWorkItem {
     host_user?: string;
     /** ID tells the entries apart. */
     id: string;
-    kind: "terminal" | "desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
+    kind: "terminal" | "shared_terminal" | "desktop" | "shared_desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
     mine: boolean;
     started_at_ms: number;
     /** TaskID is there only for who may open the task. */

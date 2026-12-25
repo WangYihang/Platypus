@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -93,7 +96,7 @@ func TestForwardedAgentStream(t *testing.T) {
 	db := openDB(t)
 	a := startReplica(t, db, "a", nil)
 	b := startReplica(t, db, "b", nil)
-	fakeAgent(t, a.links, "agent-1")
+	fakeAgent(t, a.links, "agent-1").SetPreparing(true)
 
 	sess, lsid, ok := b.links.GetWithSessionID("agent-1")
 	if !ok || !sess.Remote() || lsid == "" {
@@ -105,6 +108,9 @@ func TestForwardedAgentStream(t *testing.T) {
 	st, err := sess.OpenContext(context.Background(), v2pb.StreamType_STREAM_TYPE_RPC, nil, "corr")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !sess.Preparing() {
+		t.Error("b does not know that the plugins of the agent are still being installed")
 	}
 	if _, err := st.Write([]byte("hello")); err != nil {
 		t.Fatal(err)
@@ -169,6 +175,55 @@ func TestForwardHTTP(t *testing.T) {
 	b.node.ForwardHTTP(rec, httptest.NewRequest(http.MethodGet, "/x/y", nil), addr)
 	if rec.Code != 200 || rec.Body.String() != "from a /x/y" {
 		t.Fatalf("forwarded = %d %q", rec.Code, rec.Body.String())
+	}
+}
+
+// A guest of a shared terminal may be on another replica than the terminal.
+func TestForwardWebSocket(t *testing.T) {
+	db := openDB(t)
+	a := startReplica(t, db, "a", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"terminal"}})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		kind, msg, err := ws.Read(r.Context())
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		_ = ws.Write(r.Context(), kind, append([]byte(r.Header.Get("Authorization")+" "), msg...))
+		_ = ws.Close(4001, "ended")
+	}))
+	b := startReplica(t, db, "b", nil)
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b.node.ForwardHTTP(w, r, a.node.ListenAddr())
+	}))
+	t.Cleanup(front.Close)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ws, _, err := websocket.Dial(ctx, front.URL, &websocket.DialOptions{
+		Subprotocols: []string{"terminal"}, HTTPHeader: http.Header{"Authorization": {"Bearer x"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ws.CloseNow() }()
+	if ws.Subprotocol() != "terminal" {
+		t.Errorf("subprotocol = %q", ws.Subprotocol())
+	}
+	if err := ws.Write(ctx, websocket.MessageBinary, []byte{0, 'l', 's'}); err != nil {
+		t.Fatal(err)
+	}
+	kind, msg, err := ws.Read(ctx)
+	if err != nil || kind != websocket.MessageBinary || string(msg) != "Bearer x \x00ls" {
+		t.Fatalf("read = %v %q, %v", kind, msg, err)
+	}
+	_, _, err = ws.Read(ctx)
+	var end websocket.CloseError
+	if !errors.As(err, &end) || end.Code != 4001 || end.Reason != "ended" {
+		t.Fatalf("close = %v", err)
 	}
 }
 

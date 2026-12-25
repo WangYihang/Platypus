@@ -268,7 +268,9 @@ definitions of the antivirus.
 
 **Check files** compares each installed file with the checksums of the package
 manager. It runs only when you ask, as it reads all these files: 26 seconds on
-a host with 838 packages. After 80 seconds it stops and stores nothing.
+a host with 838 packages, 83 on a desktop. After 4 minutes it stops and stores
+nothing. A proxy in front of the server may end the request sooner;
+the check goes on, and its result is there when you open the page again.
 
 - Only the **content** of files in `bin`, `sbin`, `lib*`, `opt` and `boot`
   counts, not configuration, permissions, times or missing files.

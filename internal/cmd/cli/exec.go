@@ -140,10 +140,7 @@ func (c *execCmd) raw(client *platypus.Client, host *platypus.Host) func(context
 			Command: command, Args: args, TimeoutMs: new(int64(execTimeout)), Raw: new(true),
 		})
 		if err != nil {
-			return nil, err
-		}
-		if r.Error != "" {
-			return nil, fmt.Errorf("%s: %w: %s", host.Name, platypus.ErrNotRun, r.Error)
+			return nil, fmt.Errorf("%s: %w", host.Name, err)
 		}
 		return &platypus.Result{
 			ExitCode: int(r.ExitCode), Stdout: string(r.StdoutBase64), Stderr: string(r.StderrBase64),

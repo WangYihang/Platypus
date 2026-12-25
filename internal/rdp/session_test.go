@@ -293,7 +293,11 @@ func TestInput(t *testing.T) {
 		body := slices.Concat(p...)
 		f, err := readFrame(bufReader(append([]byte{byte(events << 2), byte(2 + len(body))}, body...)), browserSide)
 		must(t, err)
-		return s.input(f)
+		read, err := readInput(f)
+		for _, e := range read {
+			s.owner.do(e)
+		}
+		return err
 	}
 	must(t, fast(5, []byte{0, 0x2a, 0, 0x03, 0, 0x1e}, []byte{1, 0x2a, 0, 0x1e}))                              // Shift: @ A, then a
 	must(t, fast(4, []byte{0, 0x3a, 0, 0x1e, 0, 0x02}, []byte{1, 0x3a}))                                       // CapsLock is for letters

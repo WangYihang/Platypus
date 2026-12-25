@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/share"
 )
 
 // desktopEndedCloseCode closes a desktop that ended by itself or never showed. The
@@ -37,7 +39,10 @@ type desktopPolicyResponse struct {
 	Ports    []string `json:"ports"`
 }
 
-type desktopsHandler struct{ ops *operations.Service }
+type desktopsHandler struct {
+	ops *operations.Service
+	hub *share.Hub
+}
 
 // open handles GET /projects/:pid/agents/:agent_id/desktop/ws.
 //
@@ -58,6 +63,7 @@ type desktopsHandler struct{ ops *operations.Service }
 // @Param       protocol query string true "The protocol" Enums(vnc, rdp)
 // @Param       port query int true "The port on the host" example(5900)
 // @Param       recorded query bool false "What the user was told about the recording: another value than it is ends the desktop"
+// @Param       tell_id query bool false "Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal"
 // @Param       certificate query string false "For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>"
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
 // @Failure     400 {object} errorJSON "not a WebSocket, or no such protocol"
@@ -87,11 +93,11 @@ func (h *desktopsHandler) open(c *gin.Context) {
 		return
 	}
 	defer func() { _ = ws.CloseNow() }()
-	d.Closed(serveDesktop(c.Request.Context(), ws, d))
+	d.Closed(serveDesktop(c.Request.Context(), ws, d, h.hub, c.Query("tell_id") == "true"))
 }
 
 // serveDesktop shows d on ws, closes it with the reason, and returns that.
-func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop) (reason string, failed bool) {
+func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop, hub *share.Hub, tellID bool) (reason string, failed bool) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	dr := drain.FromContext(ctx)
@@ -99,7 +105,9 @@ func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop
 	go closeOnDrainExpiry(ctx, ws, dr)
 	// As for a terminal, only the connection to the host ends with the access:
 	// ending a read of ws drops the connection without a close frame.
-	watched, stop := d.WatchAccess(ctx)
+	endable, end := context.WithCancelCause(ctx)
+	defer end(nil)
+	watched, stop := d.WatchAccess(endable)
 	defer stop()
 	browser := &desktopSocket{Conn: websocket.NetConn(context.Background(), ws, websocket.MessageBinary)}
 	go keepSocketAlive(ctx, ws, socketPing, socketGone, &browser.reading)
@@ -109,24 +117,32 @@ func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop
 		}
 	})()
 
-	err := d.Serve(watched, browser)
+	err := d.Serve(watched, browser, operations.Guests{
+		Hub: hub,
+		End: func(by string) { end(operations.EndedBy(by)) },
+		Tell: func(id string) {
+			if tellID {
+				_ = writePage(ctx, ws, share.Message{Text: true, Data: fmt.Appendf(nil, `{"id":%q}`, id)}) // what follows fails too
+			}
+		},
+	})
 	if operations.AccessEnded(watched) {
 		reason = operations.AccessEndReason(watched)
 		closeAccessEnded(ws, reason)
 		return reason, false
 	}
 	closeIfMoved(ws, dr, d)
-	var end *operations.DesktopEnd
+	var over *operations.DesktopEnd
 	switch {
-	case !errors.As(err, &end):
+	case !errors.As(err, &over):
 		_ = ws.Close(websocket.StatusNormalClosure, "")
 		return operations.TunnelClosed, false
-	case end.Reason == operations.TunnelLinkLost:
+	case over.Reason == operations.TunnelLinkLost:
 		closeLinkLost(ctx, ws, d)
 	default:
-		_ = ws.Close(desktopEndedCloseCode, truncateCloseReason(end.Error()))
+		_ = ws.Close(desktopEndedCloseCode, truncateCloseReason(over.Error()))
 	}
-	return end.Error(), end.Reason != operations.DesktopClosed
+	return over.Error(), over.Reason != operations.DesktopClosed
 }
 
 // desktopSocket notes when the browser is read, for keepSocketAlive.
@@ -198,11 +214,11 @@ func (h *desktopsHandler) setPolicy(c *gin.Context) {
 }
 
 // RegisterV1DesktopRoutes mounts remote desktops. Every open desktop of this
-// server is in ds.
-func RegisterV1DesktopRoutes(engine *gin.Engine, rbac *RBAC, ds *operations.Desktops) {
+// server is in ds, and in hub for guests.
+func RegisterV1DesktopRoutes(engine *gin.Engine, rbac *RBAC, ds *operations.Desktops, hub *share.Hub) {
 	deps := rbac.deps(nil)
 	deps.Desktops = ds
-	h := &desktopsHandler{ops: operations.New(deps)}
+	h := &desktopsHandler{ops: operations.New(deps), hub: hub}
 	grp := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	grp.GET("/desktop_policy", h.policy)
 	grp.PUT("/desktop_policy", h.setPolicy)

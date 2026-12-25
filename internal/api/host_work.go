@@ -34,3 +34,12 @@ func (h *HostsHandler) ListHostWork(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, res)
 }
+
+// HostActNotifyEvent is the /notify event of something that a colleague does to
+// a host where somebody else has a terminal. Its data is an operations.HostAct.
+const HostActNotifyEvent = "host.act"
+
+// HostActNotifier publishes them, to those who may see the host.
+func HostActNotifier(hub NotifyPublisher) func(operations.HostAct) {
+	return func(a operations.HostAct) { hub.Publish(HostScope(a.ProjectID, a.HostID), HostActNotifyEvent, a) }
+}

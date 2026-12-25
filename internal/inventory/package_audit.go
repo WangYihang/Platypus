@@ -70,6 +70,13 @@ var (
 	ErrNoFileCheck  = errors.New("the check needs the plugin sys-pkg-linux 1.2.0 or newer on the host")
 )
 
+// The check reads every installed file. FileCheckTimeout bounds all of it, and
+// fileCheckCall the call, which ends after the command in the plugin.
+const (
+	FileCheckTimeout = 5 * time.Minute
+	fileCheckCall    = 275 * time.Second
+)
+
 // CheckPackageFiles compares the installed programs and libraries with their
 // packages and stores the result with the package audit. One that failed
 // changes nothing there: not known is not the same as unchanged.
@@ -77,7 +84,7 @@ func CheckPackageFiles(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host,
 ) (*packageaudit.FileCheck, error) {
 	var got packageaudit.Changed
-	cctx, cancel, timeout := completeTimeout(ctx)
+	cctx, cancel, timeout := callTimeout(ctx, fileCheckCall)
 	defer cancel()
 	err := callPluginJSON(cctx, svc, host.AgentID, packagesPluginID, "changed_files", timeout, struct{}{}, &got)
 	switch {
@@ -87,6 +94,9 @@ func CheckPackageFiles(
 		return nil, err
 	case got.Unknown != "":
 		return nil, fmt.Errorf("the files could not be checked: %s", hostaudit.OneLine(got.Unknown))
+	}
+	if err := storage.AskWriteCheck(ctx, db); err != nil { // minutes have passed
+		return nil, err
 	}
 	check, items := got.Items(time.Now())
 	others := slices.DeleteFunc(slices.Clone(packageaudit.Types), func(t string) bool { return slices.Contains(packageaudit.OnDemand, t) })

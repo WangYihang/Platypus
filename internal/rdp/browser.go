@@ -36,13 +36,10 @@ func (s *Session) fromBrowser() error {
 		}
 		if f.fast {
 			err = s.fastInput(f)
-		} else {
-			err = check.message(f.body)
+		} else if err = check.message(f.body); err == nil {
+			err = s.send(f.raw)
 		}
 		if err != nil {
-			return err
-		}
-		if _, err := s.inside.Write(f.raw); err != nil {
 			return err
 		}
 	}
@@ -54,7 +51,18 @@ func (s *Session) fastInput(f frame) error {
 			return err
 		}
 	}
-	return s.input(f)
+	events, err := readInput(f)
+	if err != nil {
+		return err
+	}
+	return s.turns.Owner(s.act(f.raw, events, &s.owner))
+}
+
+func (s *Session) send(raw []byte) error {
+	s.sending.Lock()
+	defer s.sending.Unlock()
+	_, err := s.inside.Write(raw)
+	return err
 }
 
 func (c *browserCheck) message(body []byte) error {

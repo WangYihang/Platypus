@@ -141,6 +141,6 @@ def _error(answer: Any) -> errors.ApiError:
 
 
 def _again(method: str, error: errors.ApiError) -> bool:
-    if isinstance(error, errors.RateLimited | errors.RequestTimeout | errors.Unavailable):
+    if isinstance(error, errors.RateLimited | errors.RequestTimeout | errors.Unavailable | errors.HostPreparing):
         return True  # the server did nothing
     return method == "GET" and error.code is None  # a proxy, while the server restarts

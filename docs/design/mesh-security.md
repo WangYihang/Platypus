@@ -46,8 +46,8 @@ before it asks for one: agent id and project id.
 | Delay all | A leaves B after three slow answers, or some seconds after the start if it was slow at once, if another way is better | The same |
 | Slow down only large transfers | **Not noticed** while the small questions stay quick | Nothing |
 | Choose moments: cut a link each time a terminal opens, by its size and times | Seen as a failing neighbour; asked last for up to an hour | Strikes, by the name in the certificate |
-| Attract hosts by a false time or load | A false time is noticed by the proof. **A false load is not**: idle hosts move to B, and B sees their sizes and times | Hosts that work are not moved; after a strike hosts come ever more seldom |
-| Lie about the path | Only the next hop is proven, by its certificate. The other names in `Path` and `Via` are what hosts say, so the UI must not show them as proven | |
+| Attract hosts by a false time, load or number of hosts between | A false time is noticed by the proof. **A false load or number is not**: if B is about as fast as the way they have, idle hosts move to B and stay, and B sees their sizes and times, not the contents. This risk is accepted | Hosts with a terminal or transfer open are not moved, nor any host to a way that is measured to be clearly slower; after a strike hosts come ever more seldom |
+| Lie about the path | Only the next hop is proven, by its certificate. The other names in `Path` and `Via` are what hosts say, so the UI must not show them as proven. How many they are decides which way a host takes, see the row above | Its measured time |
 | Be the only way | It can cut A off for as long as it likes | Nothing, as if somebody pulled the cable |
 
 An attacker with certificates of several hosts has as many names, and strikes count for

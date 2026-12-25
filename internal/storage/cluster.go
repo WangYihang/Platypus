@@ -373,67 +373,6 @@ func (r *WSTicketsRepo) DeleteExpired(ctx context.Context, now time.Time) error 
 	return err
 }
 
-// UpgradeBatch is a batch of agent upgrades of a replica from before bulk
-// tasks. Nothing writes these rows any more; they are read for one release, so
-// that a rolling upgrade finds the batches that still run. The release after
-// it drops the table and what uses this type (#533 step 6).
-type UpgradeBatch struct {
-	ProjectID string
-	State     string
-	UpdatedAt time.Time
-	// Running: the process that started the batch still runs it.
-	Running bool
-}
-
-// UpgradeBatchesRepo reads agent_upgrade_batches.
-type UpgradeBatchesRepo struct{ db *sql.DB }
-
-// UpgradeBatches returns the repository of old agent upgrade batches.
-func (db *DB) UpgradeBatches() *UpgradeBatchesRepo { return &UpgradeBatchesRepo{db: db.DB} }
-
-// Get returns one batch, or ErrNotFound. liveSince is the oldest
-// heartbeat of a live replica.
-func (r *UpgradeBatchesRepo) Get(ctx context.Context, id string, liveSince time.Time) (*UpgradeBatch, error) {
-	rows, err := r.list(ctx, liveSince, `WHERE id = ?`, id)
-	if err != nil {
-		return nil, err
-	}
-	if len(rows) == 0 {
-		return nil, ErrNotFound
-	}
-	return &rows[0], nil
-}
-
-// Unfinished lists the batches that did not end, those whose process is
-// gone included.
-func (r *UpgradeBatchesRepo) Unfinished(ctx context.Context, liveSince time.Time) ([]UpgradeBatch, error) {
-	return r.list(ctx, liveSince, `WHERE status <> 'done'`)
-}
-
-func (r *UpgradeBatchesRepo) list(ctx context.Context, liveSince time.Time, where string, args ...any) ([]UpgradeBatch, error) {
-	// A replica restarted under the same id is another process: it
-	// started after the batch.
-	//nolint:gosec // G202: where is a literal clause from this file
-	q := `SELECT project_id, state, updated_at, CASE WHEN status <> 'done' AND EXISTS (
-			SELECT 1 FROM server_replicas s WHERE s.id = owner_replica AND s.heartbeat_at > ? AND s.started_at <= b.created_at
-		) THEN 1 ELSE 0 END
-		FROM agent_upgrade_batches b ` + where
-	rows, err := r.db.QueryContext(ctx, q, append([]any{liveSince.UTC()}, args...)...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []UpgradeBatch
-	for rows.Next() {
-		var b UpgradeBatch
-		if err := rows.Scan(&b.ProjectID, &b.State, &b.UpdatedAt, &b.Running); err != nil {
-			return nil, err
-		}
-		out = append(out, b)
-	}
-	return out, rows.Err()
-}
-
 // deadOwnerClause is the predicate "this row's replica_id names a
 // replica without a recent heartbeat". Rows without an owner are left
 // alone: during a rolling upgrade from a single-replica build they may

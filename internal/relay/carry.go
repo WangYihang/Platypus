@@ -132,6 +132,12 @@ func (r *Relay) answer(in net.Conn, who string, req *http.Request) {
 		return
 	}
 	w.Path = append([]string{r.cfg.Name}, w.Path...)
+	if wait > 0 && len(w.Path) >= mostHops { // who waits has no way at all
+		select {
+		case r.needed <- struct{}{}:
+		default:
+		}
+	}
 	b, err := json.Marshal(w)
 	if err == nil {
 		_, _ = fmt.Fprintf(in, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(b), b)

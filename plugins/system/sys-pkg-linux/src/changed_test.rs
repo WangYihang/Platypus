@@ -56,6 +56,33 @@ fn only_the_content_of_programs_counts() {
     }
 }
 
+/// A package manager that needs so many ms.
+struct Slow(u32);
+
+impl Runner for Slow {
+    fn run(&self, command: &Command) -> Result<ExecOutput, String> {
+        let exit_code = if command.timeout_ms < self.0 { -1 } else { 0 };
+        Ok(ExecOutput {
+            exit_code,
+            ..Default::default()
+        })
+    }
+    fn shell(&self, _: &str) -> Option<String> {
+        None
+    }
+}
+
+#[test]
+fn a_slow_package_manager_has_minutes_and_ends_before_the_call() {
+    let unknown = |ms| changed(&Slow(ms), Backend::Apt).unknown;
+    assert_eq!(unknown(230_000), "");
+    assert_eq!(unknown(250_000), "the check took too long");
+    let manifest = include_str!("../plugin.yaml");
+    let (_, limit) = manifest.split_once("max_invocation_ms: ").unwrap();
+    let limit: u32 = limit.lines().next().unwrap().parse().unwrap();
+    assert!(limit >= TIMEOUT_MS + 20_000, "{limit}");
+}
+
 #[test]
 fn a_failure_is_not_known_and_not_unchanged() {
     let broken = said(

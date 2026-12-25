@@ -40,7 +40,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 
 如果服务端使用自己的证书颁发机构，还需要 `--cacert`。不要用 `curl -k`：那样中间人就能读到令牌。
 
-命令以错误退出时，返回的状态码仍是 200：请看 `exit_code`；命令没能启动时看 `error`（这时 `exit_code` 是 0）。
+命令以错误退出时，返回的状态码仍是 200：请看 `exit_code`。主机无法运行命令时，返回错误 `not_run`。
 这里的输出是文本，批量命令的结果里则是 base64。
 
 ## 令牌
@@ -164,6 +164,7 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `already_running` | 409 | 已经有一个这样的任务在运行：`active_job_id`。 | 那个任务结束后 |
 | `needs_agent_upgrade` | 409 | agent 的版本太旧，不支持这个插件或任务：`missing`；或者不支持以角色指定的用户运行。 | 升级 agent 后 |
 | `host_user_unavailable` | 409 | 主机无法以你的角色指定的用户运行，例如没有这个用户。命令没有运行。 | 修改主机或角色后 |
+| `not_run` | 409 | 主机无法运行这条命令，例如没有这个程序。 | 修改命令后 |
 | `unsupported_plugin` | 409 | 没有任何 agent 能运行这个插件：`missing`。 | 否 |
 | `publisher_not_trusted` | 409 | 服务端不信任这个插件的发布者：`key_id`。 | 信任这个密钥后 |
 | `publisher_key_conflict` | 409 | 服务端已经有这个 key id，但对应的是另一个密钥：`key_id`。 | 否 |
@@ -180,6 +181,7 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `upstream` | 502 | agent 或其他服务出错，或返回了错误。 | 只有读取可以：修改可能已经生效 |
 | `plugin_not_installed` | 502 | 主机上没有安装做这件事的插件：`plugin_id`。 | 安装插件后 |
 | `unavailable` | 503 | 服务端太忙，或者正在停止。 | 是，稍等一会儿 |
+| `host_preparing` | 503 | 主机刚刚连接，它的插件还在安装，没有执行任何操作。返回这个错误之前，服务端最多会等待 8 秒。 | 是，等待几秒后 |
 | `not_configured` | 503 | 服务端没有配置这个功能。 | 否，请联系服务端的运维人员 |
 | `timeout` | 504 | 没有在规定时间内得到响应。 | 只有读取可以：修改可能已经生效 |
 | `no_space` | 507 | 主机的磁盘空间不够。 | 腾出空间后 |

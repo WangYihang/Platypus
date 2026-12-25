@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import PointerMark from "@/desktop/PointerMark";
+import { type Place, placeOf } from "@/desktop/place";
 import { DesktopPlayer as Player, type PlayerState } from "@/desktop/player";
 import { DesktopRecording, type Input, inputOf } from "@/desktop/recording";
 import { useT } from "@/i18n";
@@ -44,20 +45,20 @@ export default function DesktopPlayer({ projectId, recordingId }: Props) {
     return <Screen {...loaded.data} withKeys={withKeys} />;
 }
 
-function Screen({ recording, input, withKeys }: { recording: DesktopRecording; input: Input; withKeys: boolean }) {
+function Screen({ recording, input, withKeys }: { recording: DesktopRecording; input: Input[]; withKeys: boolean }) {
     const t = useT();
     const whole = useRef<HTMLDivElement>(null);
     const at = useRef<HTMLDivElement>(null);
     const player = useRef<Player | null>(null);
     const [state, setState] = useState<PlayerState>({ ms: 0, playing: false, loading: true });
-    const [place, setPlace] = useState({ scale: 1, left: 0, top: 0 });
+    const [place, setPlace] = useState<Place>({ scale: 1, left: 0, top: 0 });
     const [length, setLength] = useState(1);
     const [error, setError] = useState<unknown>(null);
     const [speed, setSpeed] = useState(1);
     const [skipPauses, setSkipPauses] = useState(true);
     const [showKeys, setShowKeys] = useState(true);
     const incomplete = useMemo(() => recording.stretches(), [recording]);
-    const captions = useMemo(() => captionsOf(input.keys), [input]);
+    const people = useMemo(() => input.map((person) => ({ ...person, captions: captionsOf(person.keys) })), [input]);
     // The player reads these for each frame, so a new one has them too.
     const options = useRef({ speed, skipPauses });
     useEffect(() => {
@@ -68,7 +69,7 @@ function Screen({ recording, input, withKeys }: { recording: DesktopRecording; i
         const element = at.current;
         if (!element) return;
         let gone = false;
-        const times = [...input.keys, ...input.pointer].map((e) => e.ms).sort((a, b) => a - b);
+        const times = input.flatMap(({ keys, pointer }) => [...keys, ...pointer]).map((e) => e.ms).sort((a, b) => a - b);
         const change = (next: PlayerState) => {
             setState(next);
             setPlace(placeOf(element));
@@ -93,12 +94,14 @@ function Screen({ recording, input, withKeys }: { recording: DesktopRecording; i
     if (error) return <StateView state="error" what={t("recordings:recording")} error={error} />;
     const { ms } = state;
     const here = incomplete.find(({ first, last }) => first <= ms && ms < last);
+    // One acts at a time.
+    const typed = showKeys ? people.map(({ name, captions }) => ({ name, shown: captionsAt(captions, ms, speed) })).findLast(({ shown }) => shown.length > 0) : undefined;
     return (
         <div ref={whole} className="grid gap-3 [&:fullscreen]:grid-rows-[1fr_auto] [&:fullscreen]:bg-background [&:fullscreen]:p-3">
             <div className="relative h-[60vh] min-h-60 overflow-hidden rounded-lg bg-surface in-[:fullscreen]:h-full">
                 <div ref={at} role="img" aria-label={t("recordings:playback.screen")} className="size-full" />
-                <PointerMark events={input.pointer} ms={ms} speed={speed} {...place} />
-                {showKeys && <KeyStrip shown={captionsAt(captions, ms, speed)} />}
+                {people.map(({ name, from, until, pointer }) => from <= ms && ms <= until && <PointerMark key={from} events={pointer} ms={ms} speed={speed} name={name} {...place} />)}
+                {typed && <KeyStrip shown={typed.shown} by={typed.name} />}
                 {here && (
                     <div className="absolute top-2 left-2 rounded-md bg-popover">
                         <Badge tone="warning">{t(here.why === "gap" ? "recordings:playback.gap" : "recordings:playback.thinned")}</Badge>
@@ -129,13 +132,4 @@ function Screen({ recording, input, withKeys }: { recording: DesktopRecording; i
             {!withKeys && <p className="text-xs text-text-secondary">{t("recordings:playback.keysHidden")}</p>}
         </div>
     );
-}
-
-/** Where noVNC put the picture in its element. */
-function placeOf(element: HTMLElement) {
-    const canvas = element.querySelector("canvas");
-    if (!canvas?.width) return { scale: 1, left: 0, top: 0 };
-    const outer = element.getBoundingClientRect();
-    const inner = canvas.getBoundingClientRect();
-    return { scale: inner.width / canvas.width, left: inner.left - outer.left, top: inner.top - outer.top };
 }

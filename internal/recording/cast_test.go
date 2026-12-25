@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -31,7 +32,7 @@ func TestWriter_HeaderAndEvents(t *testing.T) {
 	if err := w.WriteOutput([]byte("hello")); err != nil {
 		t.Fatalf("WriteOutput: %v", err)
 	}
-	if err := w.WriteInput([]byte("ls\n")); err != nil {
+	if err := w.WriteInput("", []byte("ls\n")); err != nil {
 		t.Fatalf("WriteInput: %v", err)
 	}
 	if err := w.WriteResize(80, 24); err != nil {
@@ -139,7 +140,7 @@ func TestWriter_SplitCharacters(t *testing.T) {
 		if err := w.WriteOutput([]byte(text)[i : i+1]); err != nil {
 			t.Fatal(err)
 		}
-		if err := w.WriteInput([]byte(text)[i : i+1]); err != nil { // interleaved, kept apart
+		if err := w.WriteInput("", []byte(text)[i:i+1]); err != nil { // interleaved, kept apart
 			t.Fatal(err)
 		}
 	}
@@ -170,5 +171,37 @@ func TestWriter_SplitCharacters(t *testing.T) {
 	}
 	if rest := strings.TrimPrefix(got["o"], text); rest != "\ufffd\ufffdx\ufffd\ufffd" {
 		t.Errorf("invalid bytes = %q", rest)
+	}
+}
+
+// Who types is named when it is somebody else than before, and half a character
+// of one is not joined to that of another.
+func TestWriter_SaysWhoTypes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.cast")
+	w, err := NewWriter(path, Header{Typist: "wanglei"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, typed := range [][2]string{{"wanglei", "a"}, {"lina", "b"}, {"lina", "\xe4"}, {"wanglei", "c"}} {
+		if err := w.WriteInput(typed[0], []byte(typed[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for line := range strings.Lines(string(b)) {
+		var e []any
+		if json.Unmarshal([]byte(line), &e) == nil {
+			got = append(got, e[1].(string)+" "+e[2].(string))
+		}
+	}
+	if want := []string{"i a", "m typing: lina", "i b", "i \ufffd", "m typing: wanglei", "i c"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
 	}
 }

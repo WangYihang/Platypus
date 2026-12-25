@@ -29,6 +29,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
+	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -136,7 +137,7 @@ func setupTerminalV2TestExit(t *testing.T, agentID, ackErr string, code int32) *
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil)
+	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil, share.NewHub())
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return &terminalTestEnv{srv: srv, fixture: fixture, svc: svc}
@@ -243,7 +244,7 @@ func TestTerminalV2_BrowserCloseTearsDownAgentStream(t *testing.T) {
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil)
+	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil, share.NewHub())
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 
@@ -287,7 +288,7 @@ func TestTerminalV2_UnknownAgent404(t *testing.T) {
 	svc := core.NewAgentLinkService()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil)
+	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil, share.NewHub())
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
@@ -457,14 +458,14 @@ func TestTerminalV2_SaysAsWhomItRuns(t *testing.T) {
 	env.fixture.Token = mintSessionForTest(t, db, li)
 	c := dialTerminalV2(t, ctx, env, "")
 	var frames []string
-	for range 4 {
+	for range 5 {
 		_, data, err := c.Read(ctx)
 		if err != nil {
 			t.Fatalf("after %q: %v", frames, err)
 		}
 		frames = append(frames, string(data))
 	}
-	if frames[2] != "6deploy" || frames[3] != "0hello from v2\n" {
+	if frames[2] != "6deploy" || frames[4] != "0hello from v2\n" {
 		t.Errorf("frames %q", frames)
 	}
 }
@@ -492,7 +493,7 @@ func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
 		env := setupTerminalV2Test(t, agent)
 		db := env.fixture.DB
 		r := gin.New()
-		RegisterV2TerminalRoute(r, env.svc, env.fixture.RBAC, manager(db))
+		RegisterV2TerminalRoute(r, env.svc, env.fixture.RBAC, manager(db), share.NewHub())
 		srv := httptest.NewServer(r)
 		t.Cleanup(srv.Close)
 		env.srv = srv
@@ -510,7 +511,7 @@ func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
 			}
 			frames = append(frames, string(data))
 		}
-		if len(frames) < 3 || frames[0][0] != '4' || frames[1] != want || frames[2] != "0hello from v2\n" {
+		if len(frames) < 4 || frames[0][0] != '4' || frames[1] != want || !strings.HasPrefix(frames[2], `7{"id":"`) || frames[3] != "0hello from v2\n" {
 			t.Errorf("%s: %q", want, frames)
 		}
 		var rows []*storage.Activity
@@ -667,7 +668,7 @@ func newTerminalOnLink(t *testing.T, agentID string, recheck time.Duration) *ter
 	}()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil)
+	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil, share.NewHub())
 	dr := drain.New()
 	srv := httptest.NewServer(dr.Handler(r))
 	t.Cleanup(srv.Close)
@@ -676,7 +677,7 @@ func newTerminalOnLink(t *testing.T, agentID string, recheck time.Duration) *ter
 	t.Cleanup(cancel)
 	env := &terminalTestEnv{srv: srv, fixture: fixture}
 	c := dialTerminalV2(t, ctx, env, "")
-	for range 2 { // which shell started, and whether it is recorded
+	for range 3 { // which shell started, whether it is recorded, and its ID
 		if _, _, err := c.Read(ctx); err != nil {
 			t.Fatal(err)
 		}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -76,6 +77,9 @@ type Deps struct {
 	// Channels checks the addresses of alert channels and sends tests.
 	// Nil disables changing and testing them.
 	Channels *alerts.Channels
+	// HostActs is told of what somebody does to a host while others have a
+	// terminal there (api.HostActNotifier in production). Nil tells nobody.
+	HostActs func(HostAct)
 	// Hooks are told about changes other parts of the server must
 	// follow at once.
 	Hooks Hooks
@@ -201,7 +205,9 @@ type Service struct {
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
 	refreshing, collecting turns
-	relays                 relayProjects
+	// fileChecks has the hosts whose installed files are being checked.
+	fileChecks sync.Map
+	relays     relayProjects
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -528,6 +534,9 @@ type Service struct {
 	ListHostSessions *Op[ListHostSessionsRequest, Sessions]
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]
+	LookOn           *Op[SharedRequest, Viewer]
+	ShareTerminal    *Op[SharedOwnerRequest, Done]
+	EndTerminal      *Op[SharedRequest, Done]
 
 	OpenDesktop      *Op[DesktopRequest, Desktop]
 	GetDesktopPolicy *Op[ProjectRequest, DesktopPolicyView]
@@ -693,12 +702,13 @@ type Service struct {
 	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
 	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]
 	RenewAgentCert  *Op[RenewAgentCertRequest, RenewedCert]
+	hostActs        func(HostAct)
 }
 
 // New registers every operation.
 func New(d Deps) *Service {
 	s := &Service{
-		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
+		db: d.DB, links: d.Links, authz: authz.New(d.DB), hostActs: d.HostActs, limiter: d.Limiter, nameLimiter: d.NameLimiter,
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
@@ -774,6 +784,7 @@ func New(d Deps) *Service {
 	s.registerServerBackups()
 	s.registerRestore()
 	s.registerTerminal()
+	s.registerShared()
 	s.registerDesktops()
 	s.registerTunnels()
 	s.registerRelay()
@@ -809,7 +820,7 @@ func (s *Service) callAgent(ctx context.Context, c *Call, agentID string, req *v
 	}
 	resp, err := core.CallAgentRPC(ctx, s.links, c.hostAs(), agentID, req)
 	if err != nil {
-		if refused := hostUserRefusal(err); refused != nil {
+		if refused := refusal(err); refused != nil {
 			return nil, refused
 		}
 		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {
@@ -826,9 +837,15 @@ func (s *Service) callAgent(ctx context.Context, c *Call, agentID string, req *v
 	return resp, nil
 }
 
-// hostUserRefusal is the error of an agent that could not become the user of
-// the host that the caller's role names, or nil. Nothing ran there.
-func hostUserRefusal(err error) *Error {
+// refusal is the error of an agent that could not become the user of the host
+// that the caller's role names, or lacks the plugin, or nil. Nothing ran there.
+func refusal(err error) *Error {
+	if missing, ok := errors.AsType[*core.PluginMissingError](err); ok {
+		if !missing.Coming {
+			return AgentError(missing.Message)
+		}
+		return &Error{Kind: apierror.CodeHostPreparing, Msg: missing.Error(), Err: err}
+	}
 	refused, ok := errors.AsType[*core.HostUserError](err)
 	switch {
 	case !ok:

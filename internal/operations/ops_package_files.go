@@ -18,7 +18,12 @@ func (s *Service) checkHostPackageFiles(ctx context.Context, c *Call, _ *Refresh
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
+	if _, busy := s.fileChecks.LoadOrStore(c.Host.ID, true); busy {
+		return nil, Errorf(apierror.CodeConflict, "the files of this host are being checked already; the result will be here when it is done")
+	}
+	defer s.fileChecks.Delete(c.Host.ID)
+	// The result is stored also when who asked has left, or a proxy gave up.
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), inventory.FileCheckTimeout)
 	defer cancel()
 	check, err := inventory.CheckPackageFiles(cctx, s.links, s.db, c.Host)
 	switch {
