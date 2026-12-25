@@ -150,3 +150,22 @@ func TestWhoSeesWhatTellsTheMachine(t *testing.T) {
 		t.Errorf("an old agent: missing %q", got)
 	}
 }
+
+// What the page of a host says when nothing tells its machine: only an agent
+// that reports no hardware at all is too old.
+func TestWhyNothingTellsTheMachine(t *testing.T) {
+	for name, c := range map[string]struct {
+		reported *v2pb.MachineHardware
+		want     string
+	}{
+		"old agent":              {nil, ""},
+		"values that no one set": {&v2pb.MachineHardware{Uuid: "00000000-0000-0000-0000-000000000000", Serial: "Default string"}, "none"},
+		"the serial of a VM":     {&v2pb.MachineHardware{Serial: "ec2-1234", Virtual: true}, "none"},
+		"the agent's own reason": {&v2pb.MachineHardware{Missing: "container"}, "container"},
+		"an ID":                  {&v2pb.MachineHardware{Uuid: uuidA}, ""},
+	} {
+		if _, got := reportedHardware(c.reported); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}

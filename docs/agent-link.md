@@ -220,7 +220,7 @@ about the approval, the agent is not told of it, and only a person can replace a
   copy, or a value that a vendor gives to all its machines.
 - **No values**: from an agent on Linux that does not run as root, in a container (it
   would be the ID of the machine below), and on VMs whose hypervisor gives none, such as QEMU without
-  `-uuid`. The page of the host says why.
+  `-uuid`. Values that vendors leave unset, such as `Default string`, count as none. The page of the host says why.
 - **The agent reports them when it enrolls**, so that whoever approves sees the hint.
   *Reject* deletes them.
 - To see them, or search for them, you need `inventory:secrets`.
