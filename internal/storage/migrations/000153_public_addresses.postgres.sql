@@ -1,4 +1,4 @@
--- PostgreSQL body of 000152_public_addresses.sql (the trigger syntax differs).
+-- PostgreSQL body of 000153_public_addresses.sql (the trigger syntax differs).
 ALTER TABLE hosts ADD COLUMN public_addresses TEXT;
 
 DROP TRIGGER IF EXISTS host_list_rev_host_update ON hosts;

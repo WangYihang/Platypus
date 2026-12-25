@@ -161,3 +161,16 @@ func TestKeepsOldAddress(t *testing.T) {
 		t.Error("not asked again soon after a failure")
 	}
 }
+
+func TestPublic(t *testing.T) {
+	for ip, want := range map[string]bool{
+		"8.8.8.8": true, "2606:4700::1": true,
+		"10.0.0.5": false, "100.64.3.4": false, "169.254.1.1": false, "127.0.0.1": false, "0.1.2.3": false,
+		"192.0.0.8": false, "198.19.0.1": false, "240.0.0.1": false, "255.255.255.255": false,
+		"fd00::1": false, "fe80::1": false, "64:ff9b::808:808": false, "::1": false,
+	} {
+		if got := public(netip.MustParseAddr(ip)); got != want {
+			t.Errorf("public(%s) = %v", ip, got)
+		}
+	}
+}

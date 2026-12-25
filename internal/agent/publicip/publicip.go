@@ -209,10 +209,19 @@ func outgoing(v6 bool) string {
 	return conn.LocalAddr().(*net.UDPAddr).IP.String()
 }
 
-var carrierNAT = netip.MustParsePrefix("100.64.0.0/10")
+// reserved are ranges that nobody has on the internet, beside the private
+// ones: this network, carrier NAT, protocols, benchmarks and the future.
+var reserved = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"), netip.MustParsePrefix("240.0.0.0/4"),
+}
+
+// internetV6 is all of IPv6 that is given out.
+var internetV6 = netip.MustParsePrefix("2000::/3")
 
 func public(a netip.Addr) bool {
-	return a.IsGlobalUnicast() && !a.IsPrivate() && !carrierNAT.Contains(a)
+	return a.IsGlobalUnicast() && !a.IsPrivate() && (a.Is4() || internetV6.Contains(a)) &&
+		!slices.ContainsFunc(reserved, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
 func isV6(ip string) bool {

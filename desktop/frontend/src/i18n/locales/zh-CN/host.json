@@ -267,11 +267,10 @@
         "uptime": "运行时间",
         "booted": "{{day}}启动",
         "foundBy": {
-            "link": "服务端从 agent 的连接中看到",
-            "server": "服务端通过 STUN 返回",
-            "stun": "由 STUN 服务器 {{by}} 返回",
-            "website": "由网站 {{by}} 返回",
-            "several": "各来源返回的地址不同，主机可能有多个网络出口。"
+            "link": "服务端看到的地址",
+            "server": "STUN（本服务端）",
+            "stun": "STUN {{by}}",
+            "website": "网站 {{by}}"
         },
         "label": {
             "platform": "平台",

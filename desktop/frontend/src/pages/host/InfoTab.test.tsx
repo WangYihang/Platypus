@@ -73,7 +73,6 @@ it("says how each public address was found, as the agent says now", async () => 
         { public_ipv4: "198.51.100.7", public_addresses: [{ ip: "198.51.100.7", source: "link", info }] },
         { public_addresses: [{ ip: "198.51.100.7", source: "link" }, { ip: "2001:db8::7", source: "website", by: "api6.ipify.org" }] },
     );
-    expect(await screen.findByText("Seen by the server on the connection of the agent")).toBeInTheDocument();
-    expect(screen.getByText("Told by the website api6.ipify.org")).toBeInTheDocument();
-    expect(screen.queryByText(/several ways to the internet/)).not.toBeInTheDocument();
+    expect(await screen.findByText("Seen by the server")).toBeInTheDocument();
+    expect(screen.getByText("Website api6.ipify.org")).toBeInTheDocument();
 });

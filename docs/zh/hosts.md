@@ -163,7 +163,7 @@ API：`POST /api/v1/projects/{pid}/logs/search`。
 | 管理员添加的 STUN 服务器 | 主机的地址 | 默认不询问任何其他 STUN 服务器 |
 | `api.ipify.org`、`v4.ident.me` 以及对应的 IPv6 网站 | 主机的地址，以及询问来自 Platypus agent | *管理 → 服务端设置 → 主机的公网地址 → 向网站查询* |
 
-agent 在连接时询问；有人查看主机时，最多每 5 分钟询问一次。v2.3 之前的 agent 始终询问网站。
+agent 在连接时询问；有人查看主机时，最多每 5 分钟询问一次。v2.5 之前的 agent 始终询问网站。
 
 ## 主机地图
 

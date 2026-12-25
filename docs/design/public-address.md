@@ -1,6 +1,6 @@
 # The public address of a host
 
-Issue #679, for v2.3.0. Today the agent asks two websites, api.ipify.org and
+Issue #679, for v2.5.0. Today the agent asks two websites, api.ipify.org and
 then ident.me, at most every 5 minutes. Both are outside of anybody's control
 here, and one address per family is all the host page can show.
 
@@ -14,7 +14,9 @@ Per family, IPv4 and IPv6 each for itself, in this order:
 | 2 | STUN: this server, and servers that an admin adds | one or two UDP packets to each | it answers |
 | 3 | api.ipify.org, then ident.me | HTTPS, as today | 1 and 2 gave nothing for the family, and an admin has not switched it off |
 
-The first hit is the public address, as every list, alert and map uses it.
+The first hit is the public address: lists, search, alerts and the map go by it,
+so where the server and STUN differ, the one the server sees counts. It is the
+way that the link takes, and it cannot be forged by an answer over UDP.
 STUN is asked even if 1 is known: it costs a packet, and it is how several
 exits show. All different addresses are kept, each with its source.
 
@@ -33,10 +35,9 @@ its front; the agent decides about its own side.
 ## Decisions
 
 **Port: UDP, the number of `--listen`; on by default.** One number to open, and
-the agent knows it: it asks the host and port that it dials. Direct connections
-(#646) can share it, as QUIC and STUN are told apart by the first byte (RFC
-9443). `--stun-listen` chooses another address or `off`. A port in use is a
-warning, not a failed start.
+the agent knows it: it asks the host and port that it dials. #646 can share it:
+the first byte tells QUIC and STUN apart (RFC 9443). `--stun-listen` chooses
+another address or `off`. A port in use is a warning, not a failed start.
 
 **An old Compose file or firewall loses nothing.** The question gets no answer
 within 0.7 s, and that server is not asked again for an hour, or until there is
@@ -45,9 +46,8 @@ the address while it collects the rest, where today it does so afterwards.
 
 **The server tells the agent what to ask,** in the request for the system
 information that it sends on each link: the address it sees, whether it answers
-STUN, the other servers, whether websites are allowed. An old agent ignores it
-and an old server does not send it; both do as today. No new stream, and
-a changed setting counts from the next question.
+STUN, the other servers, whether websites are allowed. With an old agent or an
+old server all is as today. A changed setting counts from the next question.
 
 **No answer larger than its question.** A question shorter than the answer
 (32 bytes for IPv4, 44 for IPv6) is dropped, so our agents fill theirs up. Only
@@ -56,15 +56,18 @@ Each address (a /64 for IPv6) gets 50 answers a second, and 4096 addresses are
 counted at most; more are dropped. So a false sender gains nothing, and an office
 of hosts behind one address still fits after a restart.
 
+**The answer must belong to the question:** a random transaction ID, and only
+from the address asked. Private and reserved addresses, also of CGNAT, are
+dropped, whoever names them.
+
 **An own codec,** about 100 lines in `internal/stun`. One question and one
 attribute are needed; `pion/stun` brings TLS, DTLS and authentication.
 
 **When it is asked.** At every new link, at once: a new network nearly always
 means a new link. Else when somebody asks for live system information. Never
 twice in 5 minutes, unless the address that the server sees, the settings or the
-host's own outgoing address changed.
-No timer. No longer while enrolling: the server cannot say then that the
-websites are off, and the first link follows at once.
+host's own outgoing address changed. No timer. No longer while enrolling: the
+server cannot say then that the websites are off, and the link follows at once.
 
 **A host behind another host** asks STUN and the websites by itself, never
 through the carrier, whose address would be the answer. Without a way out it
@@ -79,16 +82,15 @@ where a STUN server does listen.
 - Admin settings `public_address.websites` (on) and
   `public_address.stun_servers` (none; `host:port`, at most 5). None by default:
   no more third parties than today. They count for all hosts, without a restart.
-- `hosts.public_addresses` (migration 000152), a JSON list of address, source
+- `hosts.public_addresses` (migration 000153), a JSON list of address, source
   and who said it. `public_ipv4` and `public_ipv6` stay, with the first hit.
 - API: `public_addresses` of a host, beside the fields of today.
-- `egress_ip` becomes the client's address behind a trusted proxy. Today it is
-  the proxy's.
+- `egress_ip` behind a trusted proxy becomes the client's address, not the proxy's.
 
 ## Host page
 
 Each family has its address, where it is, and under it how it was found:
-"Seen by the server", "STUN: this server", "Website: api.ipify.org". Other
+"Seen by the server", "STUN (this server)", "Website api.ipify.org". Other
 addresses follow in the same way: [wide](public-address/host-1440.webp),
 [narrow](public-address/host-390.webp), [settings](public-address/settings-1440.webp).
 

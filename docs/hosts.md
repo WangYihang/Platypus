@@ -201,7 +201,7 @@ Who gets to know what:
 | `api.ipify.org`, `v4.ident.me` and the same for IPv6 | the address of the host, and that a Platypus agent asks | *Admin → Server settings → Public address of hosts → Ask websites* |
 
 Agents ask when they connect, and while somebody looks at the host at most every 5 minutes.
-Agents from before v2.3 always ask the websites.
+Agents from before v2.5 always ask the websites.
 
 ## The host map
 
