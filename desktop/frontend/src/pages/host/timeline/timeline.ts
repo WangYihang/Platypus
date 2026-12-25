@@ -34,7 +34,7 @@ function objectOf(a: ActivityItem): string | undefined {
     if (/^(download|upload|tunnel\.target)/.test(a.action)) return a.target_label;
     const meta = typeof a.meta === "object" ? a.meta : {};
     if (typeof meta.plugin_id === "string" && a.action.startsWith("plugin.")) return pluginName({ id: meta.plugin_id, name: meta.plugin_id });
-    return shortCommand(a) ?? [meta.path, meta.from, meta.name, meta.key].find((v) => typeof v === "string");
+    return shortCommand(a) ?? [meta.path, meta.from, meta.name, meta.key, meta.container].find((v) => typeof v === "string");
 }
 
 function activityTitle(a: ActivityItem): string {

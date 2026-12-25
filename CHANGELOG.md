@@ -80,6 +80,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   each link closed its own session. Now a server that stops leaves this work to the next one, and closes all
   sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
   [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
+- (hosts) The timeline of a host says in words what was done with Platypus, such as *Open terminal* or *Approve host* instead of
+  `shell.open` and `host.approve`, and *system* for what the server did itself. The names of the actions are in the details.
+- (terminal) When somebody stops the agent, restarts or removes the host of an open terminal, the message about its end says who it was.
+- (hosts) The list of pages of a new host says *Preparing* beside those whose plugin is being installed, not *Needs plugin*.
 - (hosts) The dialog of *Upgrade* on the page of a host stays open when the answer of the agent arrives. It closed by itself.
 
 ## v2.2.0 (2026-12-25)

@@ -3,8 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const toastError = vi.fn();
 vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a) } }));
-vi.mock("@/lib/servers", () => ({ getActiveServerId: () => "srv1" }));
+const ended = new Set<(data: unknown) => void>();
+vi.mock("@/lib/notify", async (original) => ({
+    ...(await original<object>()),
+    onNotify: (_: string, to: (data: unknown) => void) => {
+        ended.add(to);
+        return () => ended.delete(to);
+    },
+}));
+vi.mock("@/lib/servers", async (original) => ({ ...(await original<object>()), getActiveServerId: () => "srv1" }));
 
+import { act, render, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { reportTerminalEnd } from "./reportTerminalEnd";
 
@@ -66,6 +76,16 @@ describe("a terminal that lost its link", () => {
             "Terminal closed: the connection to web-1 was lost",
             expect.objectContaining({ duration: 20_000 }),
         );
+    });
+
+    it("says who stopped the agent, also if the end of that is told later", async () => {
+        const stop = { project_id: "p", host_id: "h1", user_id: "lina", username: "lina", action: "stop_agent", target: "", at: 1 };
+        reportTerminalEnd("link_lost", { ...entry, acts: [{ ...stop, until: Date.now() + 60_000 }] });
+        const { description } = toastError.mock.calls[0]![1] as { description: ReactElement };
+        const { container } = render(description);
+        await waitFor(() => expect(container).toHaveTextContent(/^lina is stopping the agent.*online again/));
+        act(() => ended.forEach((to) => to({ ...stop, end: "done" })));
+        expect(container).toHaveTextContent(/^lina stopped the agent/);
     });
 
     it("says that the project was deleted, and does not ask to wait for it", () => {
