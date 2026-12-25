@@ -99,6 +99,9 @@ const (
 	KeyPublicAddressWebsites    = "public_address.websites"
 	KeyPublicAddressSTUNServers = "public_address.stun_servers"
 
+	// KeyServerAddresses: see Registry.Addresses.
+	KeyServerAddresses = "server.addresses"
+
 	// Known vulnerabilities of installed packages.
 	KeyVulnerabilitiesEnabled  = "vulnerabilities.enabled"
 	KeyVulnerabilitiesDownload = "vulnerabilities.download"

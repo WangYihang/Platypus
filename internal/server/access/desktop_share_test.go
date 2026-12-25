@@ -214,9 +214,7 @@ func (s *desktopScene) wantRows(t *testing.T, actions ...string) {
 	for _, a := range actions {
 		n := 0
 		for end := time.Now().Add(patience); n == 0 && time.Now().Before(end); {
-			rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{a}, Limit: 5})
-			must(t, err)
-			if n = len(rows); n == 0 {
+			if n = len(s.rows(t, a)); n == 0 {
 				time.Sleep(20 * time.Millisecond)
 			}
 		}

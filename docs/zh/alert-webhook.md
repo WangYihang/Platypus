@@ -442,6 +442,7 @@ webhook 用 `POST` 发送每条消息：
 | `plugin`（`id`、`version`、`from_version`） | `plugin.*` |
 | `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token` 或 `install_command` |
 | `inspection`（`id`、`run_id`、`name`、`result`、`hosts`、`hosts_failed`、`newly_failed`、`fixed`） | `inspection.ended`。`result` 是 `finished`；如果没等到最后一台主机完成就放弃了，则是 `failed`。`newly_failed` 和 `fixed` 是和上一次运行相比，新失败和已修复的检查数，每台主机上的每个检查项算一个 |
+| `disk`（`path`、`level`、`free_bytes`、`total_bytes`） | `server.disk_low`。`path` 是服务端的一个目录，`level` 是 `low` 或 `critical`。这个事件没有 `project` |
 
 ### 每周摘要
 

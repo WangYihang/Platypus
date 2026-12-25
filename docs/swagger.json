@@ -3007,6 +3007,47 @@
                 ]
             }
         },
+        "/api/v1/admin/storage": {
+            "get": {
+                "description": "The disks that the server writes to, with their free space, and the sizes of what is in\nits data directory, which can be a minute old. With several servers they are of the one that\nanswers. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the disks of the server and what takes the space",
+                "operationId": "get_server_storage",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerStorage"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
         "/api/v1/auth/bootstrap": {
             "post": {
                 "description": "Works once, on a server without users, with the secret from its data\ndirectory. Signs the new administrator in.",
@@ -3590,7 +3631,7 @@
         },
         "/api/v1/info": {
             "get": {
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -22314,7 +22355,7 @@
                 ]
             },
             "post": {
-                "description": "Answers commands to paste on a host: they download the agent, install it\nand enroll it. The link is shown only this once. Needs hosts:enroll.",
+                "description": "Answers commands to paste on a host: they download the agent, install it\nand enroll it. The link is shown only this once. Needs hosts:enroll,\nand admin:settings for a server_endpoint that is new to the server, which then remembers it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -22353,7 +22394,7 @@
                         }
                     },
                     "400": {
-                        "description": "invalid body, or a server_endpoint this server does not answer agents on",
+                        "description": "invalid body, or a server_endpoint this server does not know",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -31230,6 +31271,7 @@
                 "would_delete",
                 "upload_position",
                 "no_space",
+                "cannot_save",
                 "host_user_unavailable",
                 "second_factor_required",
                 "second_factor_setup_required",
@@ -31240,6 +31282,7 @@
                 "CodeAlreadyRunning": "Such a job is running already (active_job_id).",
                 "CodeBuildChanged": "The marketplace now gives other files than those approved (build_sha256).",
                 "CodeCanceled": "Somebody canceled the transfer.",
+                "CodeCannotSave": "The server cannot store anything: its disk is full, or its database cannot be written.",
                 "CodeChangedMeanwhile": "Somebody saved it after it was read (If-Match).",
                 "CodeConfirmationRequired": "The password of the account, or a code of its second factor, is missing or wrong (reason).",
                 "CodeConflict": "The current state does not allow this.",
@@ -31314,6 +31357,7 @@
                 "A stop would delete this container. Send it again with delete.",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it.",
+                "The server cannot store anything: its disk is full, or its database cannot be written.",
                 "The host cannot run it as the user that the role names. It did not run.",
                 "The password is right; a code of the second factor is needed too (methods, reason).",
                 "The user must set up a second factor before anything else.",
@@ -31356,6 +31400,7 @@
                 "CodeWouldDelete",
                 "CodeUploadPosition",
                 "CodeNoSpace",
+                "CodeCannotSave",
                 "CodeHostUser",
                 "CodeSecondFactorRequired",
                 "CodeSecondFactorSetup",
@@ -34501,7 +34546,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -34611,7 +34657,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -36969,6 +37016,33 @@
                 "title": {
                     "description": "Title says in one line what the task does.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CannotSave": {
+            "type": "object",
+            "required": [
+                "problem",
+                "since"
+            ],
+            "properties": {
+                "free_bytes": {
+                    "description": "FreeBytes and TotalBytes are of the disk of the database, for who has\nadmin:settings; absent if the database is PostgreSQL.",
+                    "type": "integer"
+                },
+                "problem": {
+                    "type": "string",
+                    "enum": [
+                        "disk_full",
+                        "read_only",
+                        "io_error"
+                    ]
+                },
+                "since": {
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
                 }
             }
         },
@@ -45133,7 +45207,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -45168,6 +45243,75 @@
                 },
                 "name": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerDisk": {
+            "type": "object",
+            "required": [
+                "free_bytes",
+                "holds",
+                "level",
+                "path",
+                "total_bytes",
+                "warn_below_bytes"
+            ],
+            "properties": {
+                "free_bytes": {
+                    "type": "integer"
+                },
+                "holds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "data",
+                            "database",
+                            "recordings"
+                        ]
+                    }
+                },
+                "level": {
+                    "description": "Level is empty while there is enough room.",
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "low",
+                        "critical"
+                    ]
+                },
+                "path": {
+                    "description": "Path is a directory of the server on it.",
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "warn_below_bytes": {
+                    "description": "WarnBelowBytes is the free space below which level is low.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerStorage": {
+            "type": "object",
+            "required": [
+                "disks",
+                "parts"
+            ],
+            "properties": {
+                "disks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerDisk"
+                    }
+                },
+                "parts": {
+                    "description": "Parts are what is in the data directory, the largest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.StoragePart"
+                    }
                 }
             }
         },
@@ -45373,6 +45517,31 @@
                 "start_command": {
                     "description": "StartCommand is run on the host, by the user RunAs.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.StoragePart": {
+            "type": "object",
+            "required": [
+                "bytes",
+                "name"
+            ],
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "Name: files are those of bulk tasks, agents the downloads for hosts.",
+                    "type": "string",
+                    "enum": [
+                        "database",
+                        "recordings",
+                        "backups",
+                        "agents",
+                        "plugins",
+                        "files",
+                        "other"
+                    ]
                 }
             }
         },
@@ -47123,6 +47292,11 @@
                 "tag"
             ],
             "properties": {
+                "last_address": {
+                    "description": "LastAddress is the address of the server that the host which connected\nlast had used, while none is online.",
+                    "type": "string",
+                    "example": "platypus.example.com:443"
+                },
                 "machine_type": {
                     "type": "array",
                     "items": {
@@ -47153,6 +47327,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
                     }
+                },
+                "windows": {
+                    "description": "Windows is how many hosts run Windows, while none is online: they need\nanother install command. OS has names like \"Microsoft Windows 11 Pro\".",
+                    "type": "integer"
                 }
             }
         },
@@ -47535,7 +47713,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -53591,6 +53770,14 @@
                 "version"
             ],
             "properties": {
+                "cannot_save": {
+                    "description": "CannotSave is absent while all is well.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CannotSave"
+                        }
+                    ]
+                },
                 "commit": {
                     "type": "string"
                 },

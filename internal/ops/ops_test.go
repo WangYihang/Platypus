@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -184,6 +185,28 @@ func TestServePprofOverListener(t *testing.T) {
 		_ = resp.Body.Close()
 		if resp.StatusCode != want {
 			t.Errorf("GET %s = %d; want %d", path, resp.StatusCode, want)
+		}
+	}
+}
+
+// A check that is degraded leaves the server ready once it passed; one that
+// fails does not, whatever else there is.
+func TestDegraded(t *testing.T) {
+	var full, down error
+	p := NewProbes(Check{"full", func(context.Context) error { return full }}, Check{"down", func(context.Context) error { return down }})
+	for _, step := range []struct {
+		full, down error
+		want       string
+	}{
+		{notWritable(syscall.ENOSPC), nil, StatusFail}, // it just started
+		{nil, nil, StatusOK},
+		{notWritable(syscall.ENOSPC), nil, StatusDegraded},
+		{notWritable(syscall.ENOSPC), errors.New("down"), StatusFail},
+		{notWritable(syscall.EACCES), nil, StatusFail},
+	} {
+		full, down = step.full, step.down
+		if rep := p.Ready(t.Context()); rep.Status != step.want {
+			t.Errorf("%v, %v: %+v, want %s", step.full, step.down, rep, step.want)
 		}
 	}
 }

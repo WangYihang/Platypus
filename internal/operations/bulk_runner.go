@@ -154,6 +154,8 @@ type BulkTasks struct {
 	// accepted holds the builds of tasks just created here, by task id,
 	// until the task's first run takes them.
 	accepted sync.Map
+	// installs is how many hosts a plugin task runs on at once; tests change it.
+	installs int
 
 	mu sync.Mutex
 	// pumps are the tasks being run here; the channel closes when the
@@ -184,7 +186,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
 		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links},
 		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, arriving: map[string]int64{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
-		probe: func(string) error { return nil },
+		probe: func(string) error { return nil }, installs: BulkInstallConcurrency,
 	}
 	b.hosts.bulk = b
 	b.packages, b.sshKeysNow = b.collectPackages, b.collectSSHKeys

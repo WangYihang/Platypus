@@ -41,6 +41,9 @@ desktop does the same without a mouse, but takes no folders.
 - the desktop does not run as a person. The page then lists who is signed in on the host;
 - the agent is older than v2.5.0.
 
+If the folder that you type does not exist, the page says so before the upload creates it. To find out, it needs `files:read`; without, it says that
+it could not check.
+
 What to know:
 
 - **It starts at once** when the place is sure. If names exist already, the page asks before it replaces anything, once for all

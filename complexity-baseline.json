@@ -173,16 +173,9 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/settings/registry.go",
-      "func": "validate",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/storage/hosts.go",
       "func": "mergeHost",
-      "score": 33
+      "score": 31
     },
     {
       "lang": "go",
@@ -294,7 +287,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/HostView.tsx",
       "func": "HostView",
-      "score": 21
+      "score": 20
     },
     {
       "lang": "ts",
@@ -308,7 +301,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
       "func": "FileBrowser",
-      "score": 19
+      "score": 18
     },
     {
       "lang": "ts",

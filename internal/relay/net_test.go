@@ -394,7 +394,7 @@ func (h *host) start() {
 func (h *host) startWith(cert tls.Certificate, l List) {
 	w := h.w
 	h.relay = New(Config{
-		Name: h.name, Server: serverAddr, Roots: w.ca.pool, NameOf: commonName, Probe: simProbe,
+		Name: h.name, Server: atServer, Roots: w.ca.pool, NameOf: commonName, Probe: simProbe,
 		Certificate: func() (*tls.Certificate, error) { return &cert, nil },
 		Log:         slog.New(slog.NewTextHandler(w.t.Output(), nil)).With("on", h.name),
 		Dial:        w.dialFrom(h),
@@ -568,3 +568,5 @@ func (p *project) cert(name string) tls.Certificate {
 }
 
 func commonName(c *x509.Certificate) (string, error) { return c.Subject.CommonName, nil }
+
+func atServer() string { return serverAddr }

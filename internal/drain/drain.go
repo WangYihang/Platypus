@@ -173,15 +173,22 @@ const expireWait = 2 * time.Second
 // linkWait is how long the work of the links may take to end after them.
 const linkWait = 2 * time.Second
 
-// endWait is the time of ctx that Shutdown keeps for Ended and its caller: links
+// endWait is the time of ctx that Shutdown keeps for Ended: links
 // that do not end must not cost the rows of all others.
-const endWait = 7 * time.Second
+const endWait = 3 * time.Second
+
+// beginWait is how long Begin may hold up the drain, closeWait how long the
+// connections may take to close.
+const (
+	beginWait = 2 * time.Second
+	closeWait = time.Second
+)
 
 // Shutdown drains the server: not ready at once, in-flight requests
 // and long-lived streams finish within the grace (agent links are
 // handed over meanwhile), then the rest is closed with CloseReason. It
 // returns once the HTTP server and the hand-over are done, or ctx
-// ends.
+// ends, also if a step of p hangs.
 func (s *State) Shutdown(ctx context.Context, p Plan) {
 	log := p.Logger
 	if log == nil {
@@ -191,7 +198,9 @@ func (s *State) Shutdown(ctx context.Context, p Plan) {
 	deadline := start.Add(p.Grace)
 	s.Begin()
 	if p.Begin != nil {
-		p.Begin(ctx)
+		beginCtx, cancelBegin := context.WithTimeout(ctx, beginWait)
+		Within(beginCtx, p.Begin)
+		cancelBegin()
 	}
 	handed := make(chan struct{})
 	go func() {
@@ -204,7 +213,8 @@ func (s *State) Shutdown(ctx context.Context, p Plan) {
 	graceCtx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 	if p.HTTP != nil {
-		_ = p.HTTP.Shutdown(graceCtx) // regular requests; hijacked streams are tracked below
+		// Regular requests; hijacked streams are tracked below.
+		Within(graceCtx, func(ctx context.Context) { _ = p.HTTP.Shutdown(ctx) })
 	}
 	waitNone(graceCtx, &s.long)
 	left := s.long.Load()
@@ -215,7 +225,10 @@ func (s *State) Shutdown(ctx context.Context, p Plan) {
 		cancelExp()
 	}
 	if p.HTTP != nil {
-		_ = p.HTTP.Close() // whatever outlived the grace
+		// Whatever outlived the grace. One after the other, and each may wait.
+		closeCtx, cancelClose := context.WithTimeout(ctx, closeWait)
+		Within(closeCtx, func(context.Context) { _ = p.HTTP.Close() })
+		cancelClose()
 	}
 	linksCtx, cancelLinks := ctx, context.CancelFunc(func() {})
 	if end, ok := ctx.Deadline(); ok {
@@ -233,10 +246,23 @@ func (s *State) Shutdown(ctx context.Context, p Plan) {
 		log.Warn("drain_link_work_left", "count", n)
 	}
 	if p.Ended != nil {
-		p.Ended(ctx)
+		Within(ctx, p.Ended)
 	}
 	log.Info("drain_done", "elapsed", time.Since(start).Round(time.Millisecond).String(),
 		"streams_cut", left, "grace", p.Grace.String())
+}
+
+// Within runs do, and returns when it is done or ctx ends, even if do goes on.
+func Within(ctx context.Context, do func(context.Context)) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		do(ctx)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
 }
 
 // waitNone waits until n, a count of tracked work, is 0 or ctx ends.

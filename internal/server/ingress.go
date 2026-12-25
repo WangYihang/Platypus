@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/ingress"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
@@ -30,7 +31,7 @@ type ingressListener struct {
 // certificate by default, or plain HTTP with --listen-plain for a
 // trusted TLS-terminating proxy in front. Exits the process on a
 // failure that leaves nothing to serve.
-func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, db *storage.DB) ingressListener {
+func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, db *storage.DB, settingsReg *settings.Registry) ingressListener {
 	raw, err := ingress.Listen(ctx, cfg.Listen)
 	if err != nil {
 		log.Error("ingress: listen %s: %v", cfg.Listen, err)
@@ -43,7 +44,7 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 		)
 		return ingressListener{Listener: raw}
 	}
-	cert := &ingressCert{cfg: cfg, pki: pkiSvc}
+	cert := &ingressCert{cfg: cfg, pki: pkiSvc, addresses: settingsReg.Addresses}
 	if err := cert.load(ctx); err != nil {
 		log.Error("ingress: %v", err)
 		os.Exit(1)
@@ -56,7 +57,16 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 				"hint", "restart the server so that new install commands name the CA of the new certificate")
 		}
 	}
-	go keepCert(ctx, "ingress", cert.check)
+	addressesChanged := make(chan struct{}, 1)
+	settingsReg.OnChange(func(key string) {
+		if key == settings.KeyServerAddresses {
+			select {
+			case addressesChanged <- struct{}{}:
+			default:
+			}
+		}
+	})
+	go keepCert(ctx, "ingress", addressesChanged, cert.check)
 	return ingressListener{
 		Listener:     tls.NewListener(raw, cert.tlsConfig()),
 		installTLSCA: anchor,

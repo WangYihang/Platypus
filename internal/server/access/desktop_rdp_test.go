@@ -17,8 +17,6 @@ import (
 	"testing"
 
 	"github.com/coder/websocket"
-
-	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // The first messages of RDP: the browser's inside RDCleanPath, and the answer of
@@ -87,11 +85,9 @@ func TestDesktopCertificate(t *testing.T) {
 			t.Errorf("%s: %v, want %s", c.what, err, c.reason)
 		}
 	}
-	s.logged(t)
-	rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"desktop.close"}, Limit: 50})
-	must(t, err)
+	s.ended(t, 9) // the first one, and one of each case
 	replaced := 0
-	for _, r := range rows {
+	for _, r := range s.rows(t, "desktop.close") {
 		if strings.Contains(r.Meta, `"certificate_accepted":true`) && strings.Contains(r.Meta, `"certificate_before":"`+first+`"`) {
 			replaced++
 		}

@@ -67,6 +67,11 @@ type AgentLink struct {
 	seen string
 	// endedBy is who said that the link ended, once it did.
 	endedBy string
+	// unsure are sessions whose insert was cut off: they may be stored.
+	unsure []string
+	// addresses: the agent takes the addresses of the server, and has told.
+	addresses bool
+	told      []string
 }
 
 // AgentLinkPeer is the connection an agent link arrived on.
@@ -114,6 +119,11 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 		log.L.Info("link.unregistered", "agent_id", agentID, "project_id", projectID,
 			"link_session_id", linkSessionID, "elapsed_ms", time.Since(peer.Start).Milliseconds())
 	}()
+	// The handshake began before the drain, and the hand-over may have made its
+	// list already: nobody would end this link.
+	if drain.FromContext(ctx).Draining() {
+		return
+	}
 	log.L.Info("link.connected", "agent_id", agentID, "project_id", projectID, "link_session_id", linkSessionID,
 		"remote_addr", peer.RemoteAddr, "client_ip", peer.ClientIP)
 
@@ -186,7 +196,7 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	}()
 	// Keep hosts.last_seen_at and the latency fresh for the whole of a
 	// quiet link.
-	live := &liveSession{id: l.startLiveSession(ctx, peer)}
+	live := &liveSession{id: l.startLiveSession(workCtx, peer)} // none after the drain has closed all
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -197,9 +207,7 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 		// A ping that waits for its answer ends with the session.
 		_ = sess.Close()
 		<-stopped
-		if live.id != "" {
-			l.endLiveSession(ctx, live)
-		}
+		l.endLiveSession(ctx, live)
 	}
 }
 
@@ -218,10 +226,11 @@ func (l *AgentLink) measured(ctx context.Context, live *liveSession, ms *int64) 
 	if live.told || live.id == "" || live.rtt == nil {
 		return
 	}
-	live.told = true
 	if err := l.s.db.Sessions().SetRTT(ctx, live.id, *live.rtt); err != nil {
 		log.Debug("agent link: round trip of session %s: %v", live.id, err)
+		return
 	}
+	live.told = true
 }
 
 // afterConnect refreshes what is known about the host, the host row first: it
@@ -454,6 +463,8 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 	t := time.NewTimer(rand.N(hostHeartbeatInterval)) //nolint:gosec // G404: only spreads the writes, nothing secret
 	defer t.Stop()
 	var pings recentPings
+	beats := l.s.db.Heartbeat(l.agent.AgentID)
+	defer beats.End()
 	for {
 		var latency *int64
 		// A failed ping says nothing: the link's keepalive ends a dead one.
@@ -464,12 +475,14 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 		if ctx.Err() != nil {
 			return
 		}
-		l.measured(ctx, live, latency)
-		err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, time.Now(), latency)
+		l.tellAddresses(ctx, sess)
+		err := beats.Beat(ctx, time.Now(), latency)
 		// Not found: the re-check of live links ends this one.
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			log.Debug("agent link: heartbeat last_seen for %s: %v", l.agent.AgentID, err)
 		}
+		// After the heartbeat, which a slow write must not hold up.
+		l.measured(ctx, live, latency)
 		select {
 		case <-ctx.Done():
 			return
@@ -480,6 +493,23 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 			}
 		}
 	}
+}
+
+// tellAddresses sends the agent the addresses of the server if they are others
+// than the last ones. Only heartbeat calls it.
+func (l *AgentLink) tellAddresses(ctx context.Context, sess *link.Session) {
+	if !l.addresses || l.s.settings == nil {
+		return
+	}
+	addrs := l.s.settings.AddressesForAgents(ctx)
+	if len(addrs) == 0 || slices.Equal(addrs, l.told) {
+		return
+	}
+	if err := sendFrame(sess, v2pb.StreamType_STREAM_TYPE_SERVER_ADDRESSES, &v2pb.ServerAddresses{Addresses: addrs}); err != nil {
+		log.L.Warn("agent not told of the addresses of the server", "agent_id", l.agent.AgentID, "error", err.Error())
+		return
+	}
+	l.told = addrs
 }
 
 // dispatchStream serves a stream the agent opened: log forwarding, usage
@@ -641,6 +671,7 @@ func sysInfoIdentity(agentID, projectID string, s *v2pb.SysInfoResponse) *storag
 	} else if strings.HasPrefix(fingerprint, "fp-") {
 		machineID = ""
 	}
+	hardware, missing := reportedHardware(s.GetHardware())
 	return &storage.HostIdentity{
 		ProjectID: projectID, MachineID: machineID, Fingerprint: fingerprint, Hostname: s.Hostname,
 		// The runtime OS drives OS-targeted plugin matching; the
@@ -656,7 +687,7 @@ func sysInfoIdentity(agentID, projectID string, s *v2pb.SysInfoResponse) *storag
 		ProtocolVersion: s.ProtocolVersion, MachineType: s.MachineType, ChassisType: s.ChassisType,
 		ProductVendor: s.ProductVendor, ProductName: s.ProductName, BIOSVendor: s.BiosVendor, BIOSVersion: s.BiosVersion,
 		GPUSummary: summarizeGPUs(s.Gpus),
-		Hardware:   reportedHardware(s.GetHardware()), HardwareMissing: s.GetHardware().GetMissing(),
+		Hardware:   hardware, HardwareMissing: missing,
 	}
 }
 

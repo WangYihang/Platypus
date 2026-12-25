@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"encoding/pem"
 	"strconv"
@@ -155,9 +156,15 @@ func UpsertEnrolledHost(ctx context.Context, db *storage.DB, red *enrollment.Red
 	return nil
 }
 
-// reportedHardware is what counts of m, which can be nil.
-func reportedHardware(m *v2pb.MachineHardware) hardwareid.Values {
-	return hardwareid.Clean(m.GetUuid(), m.GetSerial(), m.GetVendor(), m.GetModel(), m.GetVirtual())
+// reportedHardware is what counts of m, and why nothing does. An older agent
+// reports no m: then both are empty.
+func reportedHardware(m *v2pb.MachineHardware) (values hardwareid.Values, missing string) {
+	values = hardwareid.Clean(m.GetUuid(), m.GetSerial(), m.GetVendor(), m.GetModel(), m.GetVirtual())
+	if m != nil && values.UUID == "" && values.Serial == "" {
+		// The agent gives no reason for values that do not count, such as "Default string".
+		missing = cmp.Or(m.GetMissing(), "none")
+	}
+	return values, missing
 }
 
 func enrolledHostIdentity(red *enrollment.RedeemResult, req *v2pb.EnrollRequest, approval storage.HostApprovalStatus) *storage.HostIdentity {
@@ -169,6 +176,7 @@ func enrolledHostIdentity(red *enrollment.RedeemResult, req *v2pb.EnrollRequest,
 	if fingerprint == "" {
 		fingerprint = "fp-agent-" + red.AgentID
 	}
+	hardware, missing := reportedHardware(req.GetHardware())
 	return &storage.HostIdentity{
 		ProjectID: red.ProjectID, MachineID: machineID, Fingerprint: fingerprint,
 		Hostname: req.GetHostname(), OS: coalesce(req.GetOs(), req.GetPlatform()),
@@ -183,7 +191,7 @@ func enrolledHostIdentity(red *enrollment.RedeemResult, req *v2pb.EnrollRequest,
 		ProductVendor: req.GetProductVendor(), ProductName: req.GetProductName(),
 		BIOSVendor: req.GetBiosVendor(), BIOSVersion: req.GetBiosVersion(),
 		InitialApproval: approval,
-		Hardware:        reportedHardware(req.GetHardware()), HardwareMissing: req.GetHardware().GetMissing(),
+		Hardware:        hardware, HardwareMissing: missing,
 	}
 }
 
@@ -214,6 +222,8 @@ type AcceptAgentLinkRequest struct {
 	Cert []byte
 	// Relay is what the agent said in the handshake, nil if it says nothing.
 	Relay *link.HelloRelay
+	// Addresses: the agent takes the addresses of the server.
+	Addresses bool
 }
 
 func (r *AcceptAgentLinkRequest) scope() Scope {
@@ -228,7 +238,7 @@ func (r *AcceptAgentLinkRequest) scope() Scope {
 func (s *Service) acceptAgentLink(ctx context.Context, c *Call, req *AcceptAgentLinkRequest) (*AgentLink, error) {
 	l := &AgentLink{
 		s: s, agent: authz.Agent{AgentID: req.AgentID, ProjectID: req.Project},
-		caller: c.Caller, cert: req.Cert, relay: req.Relay, Welcome: link.Welcome{Status: link.WelcomeOK},
+		caller: c.Caller, cert: req.Cert, relay: req.Relay, addresses: req.Addresses, Welcome: link.Welcome{Status: link.WelcomeOK},
 	}
 	if s.db == nil {
 		return l, nil

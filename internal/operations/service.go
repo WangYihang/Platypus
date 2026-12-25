@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/datadisk"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/hostuser"
 	"github.com/WangYihang/Platypus/internal/logfwd"
@@ -146,6 +147,9 @@ type Deps struct {
 	// Backups makes backups of the server from the web UI. Nil makes those
 	// operations unavailable.
 	Backups *ServerBackups
+	// Disks are those the server writes to. Nil makes asking for them
+	// unavailable.
+	Disks *datadisk.Disks
 	// Restores takes a backup that a new server restores. Nil refuses those
 	// operations.
 	Restores *backup.Incoming
@@ -245,6 +249,7 @@ type Service struct {
 	settings         *settings.Registry
 	agentLinks       AgentLinkDeps
 	backups          *ServerBackups
+	disks            *datadisk.Disks
 	restores         *backup.Incoming
 	chain            []Interceptor
 	specs            []Spec
@@ -721,6 +726,8 @@ type Service struct {
 	UnlockRestore     *Op[UnlockRestoreRequest, backup.IncomingStatus]
 	ConfirmRestore    *Op[RestoreRequest, backup.IncomingStatus]
 	CancelRestore     *Op[RestoreRequest, Done]
+	// ops_server_storage.go.
+	GetServerStorage *Op[SettingsRequest, ServerStorage]
 	// ops_new_version.go.
 	GetNewVersion  *Op[SettingsRequest, NewVersion]
 	HideNewVersion *Op[HideNewVersionRequest, Done]
@@ -745,7 +752,7 @@ func New(d Deps) *Service {
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now, started: time.Now(),
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}

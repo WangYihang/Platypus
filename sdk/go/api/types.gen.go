@@ -1814,6 +1814,16 @@ type CaResponse struct {
 	SerialCounter int64  `json:"serial_counter"`
 }
 
+type CannotSave struct {
+	// FreeBytes and TotalBytes are of the disk of the database, for who has
+	// admin:settings; absent if the database is PostgreSQL.
+	FreeBytes int64 `json:"free_bytes,omitzero"`
+	// One of: disk_full, read_only, io_error
+	Problem    string `json:"problem"`
+	Since      string `json:"since"`
+	TotalBytes int64  `json:"total_bytes,omitzero"`
+}
+
 type CapabilityID string
 
 // The values of CapabilityID. A newer server may send others.
@@ -1980,6 +1990,7 @@ const (
 	CodeWouldDelete               Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
 	CodeUploadPosition            Code = "upload_position"              // The upload is at another place (upload).
 	CodeNoSpace                   Code = "no_space"                     // The host's disk has no room for it.
+	CodeCannotSave                Code = "cannot_save"                  // The server cannot store anything: its disk is full, or its database cannot be written.
 	CodeHostUserUnavailable       Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired      Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetupRequired Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
@@ -3528,6 +3539,9 @@ type HostFacet struct {
 }
 
 type HostFacets struct {
+	// LastAddress is the address of the server that the host which connected
+	// last had used, while none is online.
+	LastAddress string      `json:"last_address,omitzero"`
 	MachineType []HostFacet `json:"machine_type"`
 	// Machines is how many machines the hosts run on, as far as they are known
 	// by their hardware; a container counts for none. SharedMachine is how many
@@ -3537,6 +3551,9 @@ type HostFacets struct {
 	SharedMachine int64       `json:"shared_machine"`
 	Status        []HostFacet `json:"status"`
 	Tag           []HostFacet `json:"tag"`
+	// Windows is how many hosts run Windows, while none is online: they need
+	// another install command. OS has names like "Microsoft Windows 11 Pro".
+	Windows int64 `json:"windows,omitzero"`
 }
 
 type HostFact struct {
@@ -7271,8 +7288,23 @@ type ServerChannelView struct {
 	Name          string `json:"name"`
 }
 
+type ServerDisk struct {
+	FreeBytes int64    `json:"free_bytes"`
+	Holds     []string `json:"holds"`
+	// Level is empty while there is enough room.
+	// One of: , low, critical
+	Level string `json:"level"`
+	// Path is a directory of the server on it.
+	Path       string `json:"path"`
+	TotalBytes int64  `json:"total_bytes"`
+	// WarnBelowBytes is the free space below which level is low.
+	WarnBelowBytes int64 `json:"warn_below_bytes"`
+}
+
 type ServerInfoResponse struct {
-	Commit string `json:"commit"`
+	// CannotSave is absent while all is well.
+	CannotSave *CannotSave `json:"cannot_save,omitzero"`
+	Commit     string      `json:"commit"`
 	// Of one core: above 100 several are busy.
 	CPUPercent float64 `json:"cpu_percent"`
 	Date       string  `json:"date"`
@@ -7299,6 +7331,12 @@ type ServerInfoResponse struct {
 	TotalSessionCount int64  `json:"total_session_count,omitzero"`
 	// Build metadata.
 	Version string `json:"version"`
+}
+
+type ServerStorage struct {
+	Disks []ServerDisk `json:"disks"`
+	// Parts are what is in the data directory, the largest first.
+	Parts []StoragePart `json:"parts"`
 }
 
 type Service struct {
@@ -7542,6 +7580,13 @@ type StorageHostRef struct {
 	Hostname   string `json:"hostname"`
 	ID         string `json:"id"`
 	LastSeenAt string `json:"last_seen_at"`
+}
+
+type StoragePart struct {
+	Bytes int64 `json:"bytes"`
+	// Name: files are those of bulk tasks, agents the downloads for hosts.
+	// One of: database, recordings, backups, agents, plugins, files, other
+	Name string `json:"name"`
 }
 
 type SupervisedJSON struct {

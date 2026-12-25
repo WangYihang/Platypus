@@ -154,9 +154,13 @@ once:
    `async`).
 6. It closes the sessions of all its links in the database at once,
    waits for recording summaries, leaves the cluster and exits. If it
-   is killed before that, the next start closes them.
+   is killed before that, or has no time for it, the next start closes
+   them.
 
-Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
+Drain and clean-up take at most `--shutdown-grace` plus about 15 s, also
+when the database is slow or something hangs: each step has its share of
+the time. If the server still runs 2 s later, it logs `shutdown_forced`
+and exits with code 1.
 Give the process manager at least that much before it kills the server:
 Compose's `stop_grace_period` is 40 s, the chart's
 `terminationGracePeriodSeconds` is 45 s, and systemd's default
@@ -250,6 +254,11 @@ The [usual steps](#upgrading-the-server) are enough with one server, and [one co
 **The Feishu bot of the server is gone.** If you set `--feishu-webhook`, that group gets no message about hosts after the upgrade until you
 [add a channel for all projects](notifications.md#move-to-a-channel) with the same address. This is done once, by hand, in the web UI. The other old
 settings of the bot do nothing either. The server starts with them, and its log and *Admin → Server channels* name them until you remove them.
+
+**Did the address of the server change**, such as the name of a Cloudflare quick tunnel, and are all hosts offline? Upgrade the server first, then
+[give the hosts the new address](agent-link.md#the-server-gets-a-new-address): one install command on each host replaces an agent of v2.2.0 or older that such a
+command started on Linux. One that a service or container starts needs the new address in `PLATYPUS_SERVER` once, by hand; the command says so. With v2.3.0 agents this
+is not needed again if the server has a second address.
 
 **Several replicas: this is not a rolling upgrade.** The migrations [remove what v2.2.0 uses](#the-two-release-rule), so its replicas are not ready
 any more once the first new one has started. Make a dump, stop all replicas, then upgrade as usual:

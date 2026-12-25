@@ -30,14 +30,15 @@ var errWriterBusy = errors.New("sqlite: another write did not end in time")
 type sqliteConnector struct {
 	driver.Connector
 	writer chan struct{}
+	saves  *saving
 }
 
-func newSQLiteConnector(dsn string) (driver.Connector, error) {
+func newSQLiteConnector(dsn string, saves *saving) (driver.Connector, error) {
 	inner, err := sqlite.NewConnector(dsn)
 	if err != nil {
 		return nil, err
 	}
-	return &sqliteConnector{Connector: inner, writer: make(chan struct{}, 1)}, nil
+	return &sqliteConnector{Connector: inner, writer: make(chan struct{}, 1), saves: saves}, nil
 }
 
 func (c *sqliteConnector) Connect(ctx context.Context) (driver.Conn, error) {
@@ -45,7 +46,7 @@ func (c *sqliteConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &sqliteConn{sqliteDriverConn: conn.(sqliteDriverConn), writer: c.writer}, nil
+	return &sqliteConn{sqliteDriverConn: conn.(sqliteDriverConn), writer: c.writer, saves: c.saves}, nil
 }
 
 // sqliteDriverConn is what a connection of the driver offers database/sql.
@@ -65,6 +66,7 @@ type sqliteDriverConn interface {
 type sqliteConn struct {
 	sqliteDriverConn
 	writer chan struct{}
+	saves  *saving
 	// writing is set in a write transaction, which has the place already.
 	writing bool
 }
@@ -98,10 +100,10 @@ func (c *sqliteConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver
 	tx, err := c.sqliteDriverConn.BeginTx(ctx, opts)
 	if err != nil {
 		done()
-		return nil, err
+		return nil, c.saves.noted(err)
 	}
 	c.writing = true
-	return &sqliteTx{Tx: tx, end: func() { c.writing = false; done() }}, nil
+	return &sqliteTx{Tx: tx, saves: c.saves, end: func() { c.writing = false; done() }}, nil
 }
 
 func (c *sqliteConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
@@ -110,7 +112,8 @@ func (c *sqliteConn) ExecContext(ctx context.Context, query string, args []drive
 		return nil, err
 	}
 	defer done()
-	return c.sqliteDriverConn.ExecContext(ctx, query, args)
+	res, err := c.sqliteDriverConn.ExecContext(ctx, query, args)
+	return res, c.saves.noted(err)
 }
 
 // QueryContext queues only for a write that returns rows; it ends when they
@@ -126,19 +129,20 @@ func (c *sqliteConn) QueryContext(ctx context.Context, query string, args []driv
 	rows, err := c.sqliteDriverConn.QueryContext(ctx, query, args)
 	if err != nil {
 		done()
-		return nil, err
+		return nil, c.saves.noted(err)
 	}
 	return &sqliteWriteRows{Rows: rows, end: done}, nil
 }
 
 type sqliteTx struct {
 	driver.Tx
-	end func()
+	saves *saving
+	end   func()
 }
 
 func (t *sqliteTx) Commit() error {
 	defer t.end()
-	return t.Tx.Commit()
+	return t.saves.noted(t.Tx.Commit())
 }
 
 func (t *sqliteTx) Rollback() error {

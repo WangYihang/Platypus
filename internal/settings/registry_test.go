@@ -9,19 +9,10 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/website"
 )
-
-func newTestDB(t *testing.T) *storage.DB {
-	t.Helper()
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	return db
-}
 
 func seedAdminUser(t *testing.T, db *storage.DB, id string) {
 	t.Helper()
@@ -40,7 +31,7 @@ func seedAdminUser(t *testing.T, db *storage.DB, id string) {
 // ------------------- resolution chain tests -------------------
 
 func TestRegistry_DefaultWhenNoConfigOrDB(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	reg := settings.New(db, nil)
 
 	if got := reg.PATDefaultTTL(); got != settings.DefaultPATDefaultTTL {
@@ -55,7 +46,7 @@ func TestRegistry_DefaultWhenNoConfigOrDB(t *testing.T) {
 }
 
 func TestRegistry_DBOverrideWinsOverDefault(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	reg := settings.New(db, nil)
 
@@ -69,7 +60,7 @@ func TestRegistry_DBOverrideWinsOverDefault(t *testing.T) {
 }
 
 func TestRegistry_ResetRevertsToDefault(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	reg := settings.New(db, nil)
 
@@ -91,7 +82,7 @@ func TestRegistry_ResetRevertsToDefault(t *testing.T) {
 // ------------------- cache tests -------------------
 
 func TestRegistry_SetInvalidatesCache(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	reg := settings.New(db, nil)
 
@@ -112,7 +103,7 @@ func TestRegistry_SetInvalidatesCache(t *testing.T) {
 // ------------------- write validation -------------------
 
 func TestRegistry_SetRejectsUnknownKey(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	reg := settings.New(db, nil)
 	err := reg.Set(context.Background(), "not.a.real.key", "1", "admin")
 	if !errors.Is(err, settings.ErrUnknownKey) {
@@ -121,7 +112,7 @@ func TestRegistry_SetRejectsUnknownKey(t *testing.T) {
 }
 
 func TestRegistry_SetRejectsWrongType(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	reg := settings.New(db, nil)
 
 	cases := []struct {
@@ -141,7 +132,7 @@ func TestRegistry_SetRejectsWrongType(t *testing.T) {
 }
 
 func TestRegistry_SetRejectsNegativeDuration(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	reg := settings.New(db, nil)
 	err := reg.Set(context.Background(), settings.KeyAuthPATDefaultTTL, "-10", "admin")
 	if !errors.Is(err, settings.ErrBadValue) {
@@ -152,7 +143,7 @@ func TestRegistry_SetRejectsNegativeDuration(t *testing.T) {
 // ------------------- describe tests -------------------
 
 func TestRegistry_DescribeAll(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	reg := settings.New(db, nil)
 
@@ -206,7 +197,7 @@ func TestRegistry_DescribeAll(t *testing.T) {
 }
 
 func TestRegistry_PluginsAllowUnknownPublishers(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	reg := settings.New(db, nil)
 	if reg.PluginsAllowUnknownPublishers() {
@@ -221,7 +212,7 @@ func TestRegistry_PluginsAllowUnknownPublishers(t *testing.T) {
 }
 
 func TestRegistry_RecordingSettings(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	reg := settings.New(db, nil)
 	// Defaults: record, keep forever (#519: nothing is deleted unless
@@ -242,7 +233,7 @@ func TestRegistry_RecordingSettings(t *testing.T) {
 }
 
 func TestRegistry_InventoryLifecycleSettings(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	reg := settings.New(db, nil)
 	if got := reg.InventoryHistoryRetentionDays(); got != settings.DefaultInventoryHistoryRetentionDays {
@@ -281,7 +272,7 @@ func TestRegistry_PluginsOfficialIndex(t *testing.T) {
 	defer func(was string) { website.Address = was }(website.Address)
 	for address, want := range map[string]bool{"": false, "https://example.org": true} {
 		website.Address = address
-		db := newTestDB(t)
+		db := storagetest.OpenDB(t)
 		seedAdminUser(t, db, "admin")
 		reg := settings.New(db, nil)
 		descs, err := reg.DescribeAll(t.Context())
@@ -302,7 +293,7 @@ func TestRegistry_PluginsOfficialIndex(t *testing.T) {
 
 // What an older version stored under a key that is gone does no harm.
 func TestRegistry_StoredKeyThatIsGone(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	if err := db.AdminSettings().Upsert(context.Background(), "mesh.enabled", "true", "admin", time.Now()); err != nil {
 		t.Fatal(err)
@@ -324,7 +315,7 @@ func TestRegistry_StoredKeyThatIsGone(t *testing.T) {
 
 // A server of v2.3.0 may have stored values for settings that are gone.
 func TestRegistry_RemoveOld(t *testing.T) {
-	ctx, db := context.Background(), newTestDB(t)
+	ctx, db := context.Background(), storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	for key, value := range map[string]string{"auth.access_token_ttl": "60", "auth.refresh_token_ttl": `"?"`, settings.KeyAuthPATDefaultTTL: "30"} {
 		if err := db.AdminSettings().Upsert(ctx, key, value, "admin", time.Now()); err != nil {

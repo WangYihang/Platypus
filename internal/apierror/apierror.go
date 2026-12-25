@@ -55,6 +55,7 @@ const (
 	CodeWouldDelete              Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
 	CodeUploadPosition           Code = "upload_position"              // The upload is at another place (upload).
 	CodeNoSpace                  Code = "no_space"                     // The host's disk has no room for it.
+	CodeCannotSave               Code = "cannot_save"                  // The server cannot store anything: its disk is full, or its database cannot be written.
 	CodeHostUser                 Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired     Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetup        Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
@@ -111,6 +112,7 @@ var Codes = []Info{
 	{CodeNotConfigured, http.StatusServiceUnavailable, "no: ask whoever runs the server"},
 	{CodeTimeout, http.StatusGatewayTimeout, "reads only: a change may have happened"},
 	{CodeNoSpace, http.StatusInsufficientStorage, "after making room"},
+	{CodeCannotSave, http.StatusInsufficientStorage, "once the server can save again"},
 }
 
 var statuses = func() map[Code]int {
@@ -135,6 +137,10 @@ func (c Code) String() string { return string(c) }
 // could hold a path or a query. The cause belongs in the log.
 const InternalText = "internal server error; the server's log has the details"
 
+// CannotSaveText is all a client learns about a server that cannot store
+// anything: the error is one of the database.
+const CannotSaveText = "the server cannot save anything now: its disk is full, or its database cannot be written"
+
 // Body is the answer to every failed request. Some codes add fields
 // beside these two, in a type that embeds Body.
 type Body struct {
@@ -150,15 +156,19 @@ func (b Body) base() Body { return b }
 type Answer interface{ base() Body }
 
 // Write ends the request with an error. The text of an internal error is
-// always InternalText, whatever text is: log the cause before.
+// always InternalText, whatever text is: log the cause before. That of
+// CodeCannotSave is CannotSaveText.
 func Write(c *gin.Context, code Code, text string) {
 	WriteBody(c, New(code, text))
 }
 
 // New is the Body for code.
 func New(code Code, text string) Body {
-	if code == CodeInternal {
+	switch code {
+	case CodeInternal:
 		text = InternalText
+	case CodeCannotSave:
+		text = CannotSaveText
 	}
 	return Body{Error: text, Code: code}
 }

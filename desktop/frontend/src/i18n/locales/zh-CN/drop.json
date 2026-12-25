@@ -15,6 +15,9 @@
     "elsewhere": "其他文件夹",
     "owner": "文件将归 {{user}} 所有。",
     "upload_other": "上传 {{count}} 个文件",
+    "newFolder": "{{host}} 上没有文件夹 <path>{{folder}}</path>，上传时会新建。",
+    "maybeNewFolder": "Platypus 无法确认这个文件夹是否存在。如果不存在，上传时会新建。",
+    "createAndUpload": "新建文件夹并上传",
     "why": {
         "program": "终端里正在运行 {{program}}，Platypus 无法确定当前文件夹。文件只能上传到 {{host}}，不会到它所连接的主机或容器里。",
         "unknown": "Platypus 无法确定当前文件夹。文件会上传到 {{host}}。",

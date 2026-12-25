@@ -86,3 +86,13 @@ func IsRefused(err error) bool {
 	// database/sql has no names for these.
 	return err != nil && (err.Error() == "sql: database is closed" || strings.Contains(err.Error(), "sql: Scan error"))
 }
+
+// NotStored reports whether the database itself answered a write with an error.
+// After a timeout or a lost connection nobody knows whether it is stored.
+func NotStored(err error) bool {
+	if _, ok := errors.AsType[*pgconn.PgError](err); ok {
+		return true
+	}
+	e, ok := errors.AsType[*sqlite.Error](err)
+	return ok && e.Code()&0xff != sqlite3lib.SQLITE_INTERRUPT
+}

@@ -11,6 +11,9 @@ import (
 // sessions, stamped when it ends or by the sweep. The window is for an agent
 // that goes silent, and for the time until the sweep.
 //
+// Whom the database could not take a heartbeat of is online as well, see
+// heardAgents.
+//
 // Notifications and alerts go by last_seen_at alone, so that an agent that
 // reconnects at once is not news. operations.HostOnline is the same rule for a
 // row that was read.
@@ -46,7 +49,7 @@ func (r *HostRepo) CountByProject(ctx context.Context, reach HostReach, projectI
 	in, ids := inList(projectIDs)
 	reached, reachArgs := reach.where("h.project_id", "h.id")
 	//nolint:gosec // G202: placeholders only
-	rows, err := r.db.QueryContext(ctx, `SELECT p.id, COUNT(h.id), COALESCE(SUM(CASE WHEN `+hostOnlineSQL("h")+` THEN 1 ELSE 0 END), 0)
+	rows, err := r.db.QueryContext(ctx, `SELECT p.id, COUNT(h.id), COALESCE(SUM(CASE WHEN `+r.of.heard(ctx).onlineSQL("h")+` THEN 1 ELSE 0 END), 0)
 		FROM projects p LEFT JOIN hosts h ON h.project_id = p.id AND h.archived_at IS NULL AND h.approval_status = 'approved'`+reached+`
 		WHERE p.id IN (`+in+`) GROUP BY p.id`, append(append([]any{onlineAfter.UTC()}, reachArgs...), ids...)...)
 	if err != nil {

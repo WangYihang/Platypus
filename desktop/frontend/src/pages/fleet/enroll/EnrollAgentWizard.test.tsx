@@ -333,6 +333,7 @@ describe("<EnrollAgentWizard>", () => {
             preset_id: "epr_linux",
             project_id: "p1",
             name: "linux-prod",
+            server_endpoint: "old.test:443",
             target_os: "linux",
             target_arch: "amd64",
             ttl_seconds: 600,
@@ -378,6 +379,8 @@ describe("<EnrollAgentWizard>", () => {
         expect(body.ttl_seconds).toBe(600);
         expect(body.max_uses).toBe(10);
         expect(body.pat_max_uses).toBe(1);
+        // But the address is the current one: the saved one may lead nowhere.
+        expect(body.server_endpoint).toBe("203.0.113.5:13337");
         // Wizard sends plugin_specs (rich shape) lifted directly
         // from preset.plugin_specs.
         expect(

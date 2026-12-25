@@ -84,6 +84,7 @@ export default function DropPanel({ drop, projectId, host, account, lastRef, onU
             )}
             {step.at === "asking" && (
                 <AskPlace
+                    projectId={projectId}
                     places={step.places}
                     host={host}
                     account={account}

@@ -50,6 +50,8 @@ test("files dropped on a terminal go to its folder, or the page asks for one", a
     await expect(folder).toHaveValue(there);
     await folder.fill(join(there, "new"));
     await panel.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(panel).toContainText(`There is no folder ${join(there, "new")}`);
+    await panel.getByRole("button", { name: "Create folder and upload" }).click();
     await expect(panel).toContainText("Uploaded to");
     expect(readFileSync(join(there, "new", "a.txt"), "utf8")).toBe("new");
 

@@ -10,6 +10,10 @@ const askReplace = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/lib/file-upload", () => ({ uploadFile: upload }));
 vi.mock("@/lib/transfers", () => ({ cancelTransfer }));
 vi.mock("@/lib/uploadQuestions", () => ({ askReplace }));
+const stat = vi.hoisted(() => vi.fn<(url: string) => Promise<Response>>());
+vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), authFetch: stat }));
+
+import { ApiError } from "@/lib/apiError";
 
 import DropZone from "./DropZone";
 import type { DropPlaces } from "./place";
@@ -39,6 +43,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     find.mockResolvedValue(sure);
     upload.mockResolvedValue(true);
+    stat.mockResolvedValue(new Response("{}"));
 });
 
 describe("DropZone", () => {
@@ -65,6 +70,42 @@ describe("DropZone", () => {
             fireEvent.click(await screen.findByRole("button", { name: "Close" }));
         }
         expect(sent()).toEqual([["C:\\data\\a", "T"], ["C:\\data\\a", "T"]]);
+    });
+
+    it.each([
+        ["not_found", /There is no folder C:\\typo on web-01/, "Create folder and upload"],
+        ["forbidden", /could not check whether this folder exists/, "Upload 1 file"],
+    ])("says before the upload that a folder is new: %s", async (code, says, button) => {
+        find.mockResolvedValue({ ...sure, os: "windows", folder: "C:\\typo", sure: false, why: "windows" });
+        stat.mockRejectedValue(new ApiError(404, JSON.stringify({ error: "no", code })));
+        show();
+        drop("a");
+        const first = await screen.findByRole("button", { name: "Upload 1 file" });
+        fireEvent.click(first);
+        expect(await screen.findByRole("alert")).toHaveTextContent(says);
+        expect(stat.mock.lastCall![0]).toBe("/api/v1/projects/p1/agents/a1/fs/stat?path=C%3A%5Ctypo");
+        expect(upload).not.toHaveBeenCalled();
+
+        // Another folder is looked at again.
+        fireEvent.change(screen.getByLabelText("Folder on web-01"), { target: { value: "C:\\typed" } });
+        expect(screen.queryByRole("alert")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+        await screen.findByRole("alert");
+        expect(stat).toHaveBeenCalledTimes(2);
+        fireEvent.click(screen.getByRole("button", { name: button }));
+        await waitFor(() => expect(sent()).toEqual([["C:\\typed\\a", "T"]]));
+    });
+
+    it("uploads nothing when it is closed while it looks for the folder", async () => {
+        find.mockResolvedValue({ ...sure, sure: false, why: "unknown" });
+        let found: (r: Response) => void = () => {};
+        stat.mockReturnValue(new Promise((yes) => (found = yes)));
+        show();
+        drop("a");
+        fireEvent.click(await screen.findByRole("button", { name: "Upload 1 file" }));
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        await act(async () => found(new Response("{}")));
+        expect(upload).not.toHaveBeenCalled();
     });
 
     it("asks whose desktop it is, and proposes the account that signed in", async () => {

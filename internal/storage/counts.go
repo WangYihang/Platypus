@@ -31,7 +31,7 @@ func (db *DB) Counts(ctx context.Context, onlineWindow time.Duration) (Counts, e
 	rows, err := db.QueryContext(ctx, `
 		SELECT 'hosts',         COUNT(*) FROM hosts
 		UNION ALL
-		SELECT 'live_hosts',    COUNT(*) FROM hosts WHERE `+hostOnlineSQL("hosts")+`
+		SELECT 'live_hosts',    COUNT(*) FROM hosts WHERE `+db.heard(ctx).onlineSQL("hosts")+`
 		UNION ALL
 		SELECT 'sessions',      COUNT(*) FROM sessions
 		UNION ALL

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent"
@@ -42,6 +43,19 @@ func keepRefusals(had, now []string) (args, kept []string) {
 		}
 	}
 	return args, kept
+}
+
+// withOldService adds to err that the service from before was started again,
+// and the first of its servers, the one it uses.
+func withOldService(err error, servers []string) error {
+	end := ". "
+	if strings.HasSuffix(err.Error(), ".") { // as in what Windows says
+		end = " "
+	}
+	if len(servers) == 0 {
+		return fmt.Errorf("%w%sThe service that was there was started again", err, end)
+	}
+	return fmt.Errorf("%w%sThe service that was there was started again and uses the address %s", err, end, servers[0])
 }
 
 // retry calls f until it succeeds, for as long as within, and returns its last

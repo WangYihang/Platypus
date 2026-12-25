@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -53,11 +54,11 @@ func (r *HostPluginRepo) ReplaceReported(ctx context.Context, hostID string, plu
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := upsertReported(ctx, tx, hostID, plugins, now); err != nil {
+		return err
+	}
 	ids := make([]string, 0, len(plugins))
 	for _, p := range plugins {
-		if err := upsertReported(ctx, tx, hostID, p, now); err != nil {
-			return err
-		}
 		ids = append(ids, p.PluginID)
 	}
 	q := `UPDATE host_plugins SET state = 'removed', updated_at = ?, last_error = NULL
@@ -85,25 +86,73 @@ func (r *HostPluginRepo) RecordReported(ctx context.Context, hostID string, p Re
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := upsertReported(ctx, tx, hostID, p, now); err != nil {
+	if err := upsertReported(ctx, tx, hostID, []ReportedPlugin{p}, now); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-func upsertReported(ctx context.Context, tx *sql.Tx, hostID string, p ReportedPlugin, now time.Time) error {
+// reportedAtOnce is how many plugins go in one statement.
+const reportedAtOnce = 1000
+
+// upsertReported stores plugins, of one that is there twice the last. With a
+// statement for each, a busy server would hold the write lock for minutes.
+func upsertReported(ctx context.Context, tx *sql.Tx, hostID string, plugins []ReportedPlugin, now time.Time) error {
+	last := make(map[string]int, len(plugins))
+	for i, p := range plugins {
+		last[p.PluginID] = i
+	}
+	var args []any
+	for i, p := range plugins {
+		if last[p.PluginID] != i {
+			continue
+		}
+		row, err := reportedValues(hostID, p, now)
+		if err != nil {
+			return err
+		}
+		args = append(args, row...)
+	}
+	const row = `, (?, ?, ?, ?, 'installed', ?, ?, ?, ?, ?, ?)`
+	const values = 10
+	for some := range slices.Chunk(args, reportedAtOnce*values) {
+		//nolint:gosec // G202: placeholders only
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO host_plugins (
+				host_id, plugin_id, version, granted_capabilities, state,
+				installed_at, updated_at, publisher_key_id, declared_scopes,
+				enabled, reported_at_unix
+			) VALUES `+strings.Repeat(row, len(some)/values)[2:]+`
+			ON CONFLICT(host_id, plugin_id) DO UPDATE SET
+				version              = excluded.version,
+				granted_capabilities = excluded.granted_capabilities,
+				state                = 'installed',
+				installed_at         = excluded.installed_at,
+				updated_at           = excluded.updated_at,
+				last_error           = NULL,
+				publisher_key_id     = excluded.publisher_key_id,
+				declared_scopes      = excluded.declared_scopes,
+				enabled              = excluded.enabled,
+				reported_at_unix     = excluded.reported_at_unix`, some...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func reportedValues(hostID string, p ReportedPlugin, now time.Time) ([]any, error) {
 	if p.PluginID == "" {
-		return errors.New("host_plugins: plugin_id required")
+		return nil, errors.New("host_plugins: plugin_id required")
 	}
 	caps, err := encodeStringSlice(p.Granted)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	scopes := ""
 	if len(p.Scopes) > 0 {
 		b, err := json.Marshal(p.Scopes)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		scopes = string(b)
 	}
@@ -117,28 +166,11 @@ func upsertReported(ctx context.Context, tx *sql.Tx, hostID string, p ReportedPl
 	if p.Enabled {
 		enabled = 1
 	}
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO host_plugins (
-			host_id, plugin_id, version, granted_capabilities, state,
-			installed_at, updated_at, publisher_key_id, declared_scopes,
-			enabled, reported_at_unix
-		) VALUES (?, ?, ?, ?, 'installed', ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(host_id, plugin_id) DO UPDATE SET
-			version              = excluded.version,
-			granted_capabilities = excluded.granted_capabilities,
-			state                = 'installed',
-			installed_at         = excluded.installed_at,
-			updated_at           = excluded.updated_at,
-			last_error           = NULL,
-			publisher_key_id     = excluded.publisher_key_id,
-			declared_scopes      = excluded.declared_scopes,
-			enabled              = excluded.enabled,
-			reported_at_unix     = excluded.reported_at_unix`,
+	return []any{
 		hostID, p.PluginID, p.Version, caps,
 		installedAt, now.UTC(), strings.ToLower(p.PublisherKeyID), scopes,
 		enabled, now.Unix(),
-	)
-	return err
+	}, nil
 }
 
 // SetEnabled records that a plugin of hostID was enabled or disabled.
@@ -234,10 +266,11 @@ func (r *HostPluginRepo) ProjectPluginIDs(ctx context.Context, reach HostReach, 
 		func(id string) []string { return []string{id} })
 }
 
-var (
+// projectPluginVersionsSelect has whether host h is online for %s.
+const (
 	projectPluginVersionsSelect = `
 		SELECT hp.plugin_id, hp.publisher_key_id, hp.version, COUNT(*),
-		       COUNT(CASE WHEN ` + hostOnlineSQL("h") + ` THEN 1 END)
+		       COUNT(CASE WHEN %s THEN 1 END)
 		  FROM host_plugins hp JOIN hosts h ON h.id = hp.host_id
 		 WHERE h.project_id = ? AND h.archived_at IS NULL AND hp.state = 'installed'
 		   AND hp.plugin_id IN (`
@@ -256,7 +289,7 @@ func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, reach HostRe
 	}
 	ph, in := inList(pluginIDs)
 	reached, reachArgs := reach.where("h.project_id", "h.id")
-	q := projectPluginVersionsSelect + ph + ")" + reached + projectPluginVersionsGroup //nolint:gosec // G202: placeholders only
+	q := fmt.Sprintf(projectPluginVersionsSelect, r.of.heard(ctx).onlineSQL("h")) + ph + ")" + reached + projectPluginVersionsGroup //nolint:gosec // G202: placeholders only
 	rows, err := r.db.QueryContext(ctx, q,
 		slices.Concat([]any{onlineAfter.UTC(), projectID}, in, reachArgs)...)
 	if err != nil {

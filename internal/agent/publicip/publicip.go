@@ -35,7 +35,7 @@ const (
 
 // Finder finds the addresses and remembers them for a while.
 type Finder struct {
-	server string // host:port that the agent dials
+	server func() string // host:port that the agent dials, which can change
 	// direct: the link is neither through another host nor an HTTP proxy.
 	direct func() bool
 
@@ -55,8 +55,8 @@ type Finder struct {
 	silent   map[string]time.Time // by network and server
 }
 
-// New returns the finder of an agent that dials server, host:port.
-func New(server string, direct func() bool) *Finder {
+// New returns the finder of an agent that dials what server returns, host:port.
+func New(server func() string, direct func() bool) *Finder {
 	return &Finder{
 		server: server, direct: direct, stun: stun.Ask, website: askWebsite, local: outgoing, now: time.Now,
 		silent: map[string]time.Time{},
@@ -79,7 +79,8 @@ func (f *Finder) Find(ctx context.Context, from *v2pb.PublicAddressSources) []*v
 		clear(f.silent) // a new link: perhaps the port is open now
 	}
 	locals := [2]string{f.local(false), f.local(true)}
-	key := fmt.Sprint(f.seen, locals, from.Stun, from.StunPort, from.StunServers, from.NoWebsites)
+	own := f.server()
+	key := fmt.Sprint(own, f.seen, locals, from.Stun, from.StunPort, from.StunServers, from.NoWebsites)
 	old := f.found
 	if key != f.key {
 		old = nil
@@ -90,7 +91,7 @@ func (f *Finder) Find(ctx context.Context, from *v2pb.PublicAddressSources) []*v
 
 	var families [2][]*v2pb.PublicAddress
 	var wg sync.WaitGroup
-	servers := f.servers(from)
+	servers := serversToAsk(own, from)
 	for i, network := range [2]string{"udp4", "udp6"} {
 		if locals[i] == "" {
 			continue // no way out
@@ -125,9 +126,10 @@ func (f *Finder) remember(ctx context.Context, key string, old []*v2pb.PublicAdd
 
 type server struct{ addr, by string }
 
-func (f *Finder) servers(from *v2pb.PublicAddressSources) []server {
+// serversToAsk are that of the link, at own, and those of the settings.
+func serversToAsk(own string, from *v2pb.PublicAddressSources) []server {
 	var out []server
-	if host, port, err := net.SplitHostPort(f.server); err == nil && from.GetStun() {
+	if host, port, err := net.SplitHostPort(own); err == nil && from.GetStun() {
 		if p := from.GetStunPort(); p != 0 {
 			port = fmt.Sprint(p)
 		}

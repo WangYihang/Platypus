@@ -219,10 +219,11 @@ type HostIdentity struct {
 	InitialApproval HostApprovalStatus
 }
 
-func (db *DB) Hosts() *HostRepo { return &HostRepo{db: db.DB} }
+func (db *DB) Hosts() *HostRepo { return &HostRepo{db: db.DB, of: db} }
 
 type HostRepo struct {
 	db *sql.DB
+	of *DB // knows which agents are connected
 }
 
 // hostAllCols are the columns that scanHostRow reads, in its order.
@@ -740,6 +741,7 @@ func (r *HostRepo) ByIDs(ctx context.Context, ids []string) ([]*Host, error) {
 }
 
 func (r *HostRepo) query(ctx context.Context, q string, args ...any) ([]*Host, error) {
+	heard := r.of.heard(ctx)
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -748,7 +750,7 @@ func (r *HostRepo) query(ctx context.Context, q string, args ...any) ([]*Host, e
 
 	out := []*Host{}
 	for rows.Next() {
-		h, err := scanHostRow(rows)
+		h, err := heard.scan(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -758,7 +760,7 @@ func (r *HostRepo) query(ctx context.Context, q string, args ...any) ([]*Host, e
 }
 
 func (r *HostRepo) GetByID(ctx context.Context, id string) (*Host, error) {
-	h, err := scanHostSingle(r.db.QueryRowContext(ctx, `
+	h, err := r.of.heard(ctx).scan(r.db.QueryRowContext(ctx, `
 		SELECT `+hostAllCols+` FROM hosts WHERE id = ?`, id))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -773,7 +775,7 @@ func (r *HostRepo) GetByID(ctx context.Context, id string) (*Host, error) {
 // ErrNotFound when no row has claimed that agent (yet) — callers
 // typically fall back to the Upsert path.
 func (r *HostRepo) GetByAgentID(ctx context.Context, agentID string) (*Host, error) {
-	h, err := scanHostSingle(r.db.QueryRowContext(ctx, `
+	h, err := r.of.heard(ctx).scan(r.db.QueryRowContext(ctx, `
 		SELECT `+hostAllCols+` FROM hosts WHERE agent_id = ?`, agentID))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

@@ -361,7 +361,7 @@
             "missing": {
                 "container": "None: a container does not report the ID of the machine below",
                 "no_permission": "Not known: the agent does not run as root. If the system is installed again, it will not be recognised.",
-                "none": "The firmware gives none",
+                "none": "None: the firmware gives none that can be used",
                 "not_reported": "Not reported. A newer agent does."
             }
         }

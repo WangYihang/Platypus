@@ -10,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/hostuser"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // Error is the typed error every operation returns. Msg is for the
@@ -68,10 +69,18 @@ func Upstream(what string, err error) *Error {
 }
 
 // KindOf returns err's code: that of the *Error it wraps,
-// apierror.CodeTimeout for a deadline, apierror.CodeInternal otherwise.
+// apierror.CodeTimeout for a deadline, apierror.CodeInternal otherwise. An
+// internal error is apierror.CodeCannotSave if the server could not store
+// something.
 func KindOf(err error) apierror.Code {
 	var e *Error
-	if errors.As(err, &e) && e.Kind != "" {
+	if errors.As(err, &e) && e.Kind != "" && e.Kind != apierror.CodeInternal {
+		return e.Kind
+	}
+	if storage.SaveProblemOf(err) != "" {
+		return apierror.CodeCannotSave
+	}
+	if e != nil && e.Kind != "" {
 		return e.Kind
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -103,8 +112,11 @@ func typed(err error) error {
 		return err
 	}
 	k, msg := KindOf(err), "internal error"
-	if k == apierror.CodeTimeout {
+	switch k {
+	case apierror.CodeTimeout:
 		msg = "timed out"
+	case apierror.CodeCannotSave:
+		msg = apierror.CannotSaveText
 	}
 	return &Error{Kind: k, Msg: msg, Err: err}
 }

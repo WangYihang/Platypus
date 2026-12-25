@@ -426,9 +426,19 @@
         "connecting": "Connecting to {{server}}",
         "connected": "Connected<to> to {{server}}</to>",
         "answerTime": "The server's answer time",
+        "diskLow": "Disk of the server: {{free}} free",
         "backupDue": "Time for a server backup",
         "newVersion": "{{version}} is out",
         "securityFix": "{{version}}: security update"
+    },
+    "cannotSave": {
+        "diskFull": "The server's disk is full. New data cannot be saved for now",
+        "notWritable": "The server's database cannot be written. New data cannot be saved for now",
+        "forOthers": "Hosts stay connected, but settings cannot be changed, and signing in and uploading files do not work. Tell an administrator.",
+        "free": "{{free}} of {{total}} are free on the disk of the database.",
+        "effect": "Hosts stay connected; terminals, commands and downloads go on. Settings cannot be changed, signing in and uploading files do not work, and recordings and usage are not saved. Entries of the activity log wait in memory and are written later.",
+        "makeRoom": "Make room on the disk of the server. It goes on by itself after that. Do not delete platypus.db or platypus.db-wal: they are the database.",
+        "checkDatabase": "Check the database and its disk; the cause is in the server's log. The server goes on by itself once it can write again."
     },
     "missingPart": {
         "title": "Part of the page could not be loaded",
@@ -566,6 +576,7 @@
         "manifest_not_signed": "The plugin's signature does not cover plugin.yaml.",
         "needs_agent_upgrade": "The agent is too old for this. Upgrade it first.",
         "no_space": "The host's disk has no room for it.",
+        "cannot_save": "The server cannot save new data now: its disk is full, or its database cannot be written.",
         "request_timeout": "The request did not arrive in time. Try again.",
         "too_large": "The request is larger than the server accepts.",
         "unsupported_plugin": "No agent can run this plugin.",

@@ -161,9 +161,10 @@ only Noise ciphertext. One hostname, one ordinary Ingress and one
 certificate are enough: no TLS passthrough and no second port.
 
 Agents dial `externalAddr`, which defaults to `<hostname>:443`. The
-server refuses link handshakes and install tokens for any other name;
-add aliases to `agentHostnames`. If you change the address later, you
-have to reinstall the agents enrolled against the old one.
+server refuses link handshakes for any name it does not know; add
+aliases to `agentHostnames` or in the settings of the server. If you
+change the address later, see
+[The server gets a new address](agent-link.md#the-server-gets-a-new-address).
 
 ### TLS termination
 

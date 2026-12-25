@@ -28,14 +28,17 @@ import (
 const pgWriteLockKey int64 = 0x706c6174
 
 // pgConnector produces wrapped pgx connections.
-type pgConnector struct{ inner driver.Connector }
+type pgConnector struct {
+	inner driver.Connector
+	saves *saving
+}
 
-func newPGConnector(url string) (driver.Connector, error) {
+func newPGConnector(url string, saves *saving) (driver.Connector, error) {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
 		return nil, err
 	}
-	return pgConnector{inner: stdlib.GetConnector(*cfg)}, nil
+	return pgConnector{inner: stdlib.GetConnector(*cfg), saves: saves}, nil
 }
 
 func (c pgConnector) Connect(ctx context.Context) (driver.Conn, error) {
@@ -43,13 +46,16 @@ func (c pgConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &pgConn{Conn: conn.(*stdlib.Conn)}, nil
+	return &pgConn{Conn: conn.(*stdlib.Conn), saves: c.saves}, nil
 }
 
 func (c pgConnector) Driver() driver.Driver { return c.inner.Driver() }
 
 // pgConn forwards to *stdlib.Conn, rewriting queries and arguments.
-type pgConn struct{ *stdlib.Conn }
+type pgConn struct {
+	*stdlib.Conn
+	saves *saving
+}
 
 func (c *pgConn) Prepare(query string) (driver.Stmt, error) {
 	return c.PrepareContext(context.Background(), query)
@@ -64,11 +70,13 @@ func (c *pgConn) PrepareContext(ctx context.Context, query string) (driver.Stmt,
 }
 
 func (c *pgConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
-	return c.Conn.ExecContext(ctx, pgQuery(query, args), pgArgs(args))
+	res, err := c.Conn.ExecContext(ctx, pgQuery(query, args), pgArgs(args))
+	return res, c.saves.noted(err)
 }
 
 func (c *pgConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
-	return c.Conn.QueryContext(ctx, pgQuery(query, args), pgArgs(args))
+	rows, err := c.Conn.QueryContext(ctx, pgQuery(query, args), pgArgs(args))
+	return rows, c.saves.noted(err)
 }
 
 func (c *pgConn) Begin() (driver.Tx, error) {
@@ -87,8 +95,15 @@ func (c *pgConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx,
 		_ = tx.Rollback()
 		return nil, err
 	}
-	return tx, nil
+	return &pgTx{Tx: tx, saves: c.saves}, nil
 }
+
+type pgTx struct {
+	driver.Tx
+	saves *saving
+}
+
+func (t *pgTx) Commit() error { return t.saves.noted(t.Tx.Commit()) }
 
 // pgStmt converts arguments of prepared statements the same way.
 type pgStmt struct{ *stdlib.Stmt }

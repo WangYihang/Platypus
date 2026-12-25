@@ -89,7 +89,8 @@ func (r *SessionRepo) CountWays(ctx context.Context, reach HostReach, projectID 
 
 // WaitingSince returns the hosts in reach whose last link was ended by the
 // server as it stopped, and when the first host in reach was back after that:
-// nil if none is.
+// nil if none is. A host whose agent is connected does not wait, though a
+// database without room could not take its new link.
 func (r *SessionRepo) WaitingSince(ctx context.Context, reach HostReach, projectID string) (map[string]*time.Time, error) {
 	first, args := reach.ofRows("b")
 	reached, more := reach.ofRows("s")
@@ -105,7 +106,8 @@ func (r *SessionRepo) WaitingSince(ctx context.Context, reach HostReach, project
 		        WHERE b.project_id = s.project_id AND b.connected_at >= s.disconnected_at`+first+` ORDER BY b.connected_at LIMIT 1)
 		  FROM hosts h JOIN sessions s ON s.id = (
 		       SELECT l.id FROM sessions l WHERE l.host_id = h.id AND l.project_id = h.project_id ORDER BY l.connected_at DESC, l.id DESC LIMIT 1)
-		 WHERE h.project_id = ? AND h.archived_at IS NULL AND s.disconnected_at IS NOT NULL AND s.ended_by = '`+EndedByServer+`'`+reached,
+		 WHERE h.project_id = ? AND h.archived_at IS NULL AND s.disconnected_at IS NOT NULL AND s.ended_by = '`+EndedByServer+`'
+		   AND NOT `+r.of.heard(ctx).sql("h")+reached,
 		append(append(args, projectID), more...)...)
 	if err != nil {
 		return nil, err

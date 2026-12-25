@@ -65,13 +65,13 @@ func (m message) link() (href, label string) {
 		return m.web + "/overview", openOverview.In(m.language)
 	case len(m.hostsAbout) == 1:
 		return m.hostsAbout[0].href, openHost.In(m.language)
+	case m.count() == 1 && len(m.events) == 1:
+		return m.eventURL(m.events[0]), openDetails.In(m.language)
 	case m.server && len(m.projects) != 1:
 		return m.root, openProjects.In(m.language)
 	case m.alerts() > 0:
 	case m.onOff() > 0:
 		return m.web + "/hosts", openHosts.In(m.language)
-	case len(m.events) == 1:
-		return m.web + eventPath(m.events[0]), openDetails.In(m.language)
 	case len(m.events) > 0:
 		return m.web + "/activity", openActivity.In(m.language)
 	}
@@ -275,7 +275,7 @@ func (m message) json() jsonBody {
 		b.Event = "events"
 	}
 	for _, e := range m.events {
-		v := jsonEvent{ID: e.ID, Event: e.Event, At: time.UnixMilli(e.At).UTC(), URL: m.webOf(e.ProjectID) + eventPath(e), Project: m.jsonProjectOf(e.ProjectID), EventData: e.EventData}
+		v := jsonEvent{ID: e.ID, Event: e.Event, At: time.UnixMilli(e.At).UTC(), URL: m.eventURL(e), Project: m.jsonProjectOf(e.ProjectID), EventData: e.EventData}
 		if e.Host != nil {
 			v.Host = &jsonEventHost{EventHost: *e.Host}
 			if aboutNewHost(e) {
