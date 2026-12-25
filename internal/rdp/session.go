@@ -20,7 +20,7 @@ const recordEvery = 200 * time.Millisecond
 
 // Session is one browser at one desktop. Call Handshake, then Run.
 type Session struct {
-	browser   io.ReadWriter
+	browser   *rfb.Viewer
 	fromB     *bufio.Reader
 	desktop   io.ReadWriteCloser
 	inside    net.Conn // what is inside TLS with the desktop, which ends here
@@ -38,7 +38,7 @@ type Session struct {
 // NewSession is a session with a desktop whose certificate check accepts. Its
 // error ends the session as it is.
 func NewSession(browser io.ReadWriter, desktop io.ReadWriteCloser, check func(context.Context, *x509.Certificate) error) *Session {
-	return &Session{browser: browser, fromB: bufio.NewReader(browser), desktop: desktop, checkCert: check, keys: keyboard{numLock: true}}
+	return &Session{browser: rfb.NewViewer(browser), fromB: bufio.NewReader(browser), desktop: desktop, checkCert: check, keys: keyboard{numLock: true}}
 }
 
 // streamConn is a stream for package tls, which asks for no more than this if it

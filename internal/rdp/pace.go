@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	// workEachSecond, in pixels, is a screen of 1920 x 1080 30 times. A few bytes
-	// can fill many pixels, so without it one desktop could keep a processor busy.
-	workEachSecond = 64 << 20
+	// workEachSecond, in pixels, is a screen of 1920 x 1080 77 times. A few bytes
+	// can fill many pixels: with it, the worst desktop took 0.8 of a processor.
+	workEachSecond = 192 << 20
 	// leastWork is what a message or a bitmap costs, however small.
 	leastWork = 1 << 10
 )

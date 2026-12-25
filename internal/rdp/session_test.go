@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/rfb"
@@ -421,5 +422,21 @@ func FuzzFromBrowser(f *testing.F) {
 			_, _, _ = negotiation(p, x224Request)
 		}
 		_, _, _ = readSignIn(bytes.NewReader(p), "test")
+	})
+}
+
+// Input does not pass a browser that takes no pictures.
+func TestInputWaitsForTheBrowser(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		browser, page := net.Pipe()
+		s := NewSession(browser, nil, nil)
+		s.Record(&typist{watcher: &watcher{t: t}})
+		s.fromB = bufReader([]byte{4, 4, 0, 0x1e}) // the key A
+		go func() { _, _ = s.browser.Write([]byte("a picture")) }()
+		time.Sleep(10 * time.Second)
+		if err := s.fromBrowser(); err == nil || !strings.Contains(err.Error(), "takes no pictures") {
+			t.Error(err)
+		}
+		_ = page.Close()
 	})
 }

@@ -362,8 +362,13 @@ done, before it writes Client Info. The server refuses a Client Info that has on
 - **The recording** is that of VNC: the decoder writes what it reads as messages of RFB, and
   the player knows no difference. The shape of the pointer is not recorded. The server
   holds one picture of each desktop, so a screen larger than 4K is refused.
-- **Work** is limited too, as 21 bytes can fill 65,536 pixels: a desktop may draw 64 million
-  pixels a second (1920 x 1080 at 30 pictures), then it is read slower, and not ended.
+- **Work** is limited too, as 21 bytes can fill 65,536 pixels: a desktop may draw 200 million
+  pixels a second (1920 x 1080 at 77 pictures), then it is read slower, and not ended. Windows
+  leaves no pictures out then, so the picture lags. Desktops made to cost the most took up to
+  0.8 of a processor, with the recording.
+- **Pictures as new as the input** (VNC too), also with a changed browser: with VNC every request
+  is for the whole screen, and the server asks itself when input had no picture for 5
+  seconds. When the browser has taken nothing for 5 seconds, input waits; after 30 more the desktop ends.
 - **What the server does not understand ends the desktop**: input of an unknown kind, a
   message in parts, a channel, a program to start. Otherwise it would be missing in the
   recording.

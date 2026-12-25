@@ -90,6 +90,7 @@ again when it changes. The activity log has who accepted one, and which one it r
   of the session. The box for input methods sends the characters themselves.
 - **There is no clipboard, no sound and no choice of quality** with RDP yet, and the desktop
   keeps the size that it had when it was opened.
+- **The picture can lag by some seconds** when very much moves, such as a film on a large screen.
 
 ## What to know before
 

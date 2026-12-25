@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/klauspost/compress/zlib"
 )
@@ -245,6 +246,7 @@ func (s *Session) record(t *tape) error {
 		return nil
 	}
 	t.give()
+	s.watch.seen.Store(time.Now().UnixNano())
 	s.recorder.EndUpdate(t.area >= s.screen.Width*s.screen.Height)
 	if !s.recorder.WantsFull() {
 		return nil
