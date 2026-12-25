@@ -195,6 +195,9 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID
+	comment := &storage.AlertComment{AlertID: raised[0].ID, UserID: s.root.ID, Body: "own comment"}
+	must(t, s.db.Alerts().AddComment(ctx, comment, 100, now))
+	o["comments/:cid"] = comment.ID
 	tunnel := &storage.Tunnel{ID: id("tunnels/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: member.ID, Mode: "ports", CodeHash: "x", CodeExpiresAtMs: future.UnixMilli(), CreatedAtMs: ms}
 	must(t, s.db.Tunnels().Create(ctx, tunnel))
 	_, err = s.db.Tunnels().Connect(ctx, tunnel.ID, "x", now)

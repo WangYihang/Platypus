@@ -603,19 +603,23 @@ type Service struct {
 	RevokeCert *Op[RevokeCertRequest, Done]
 	BuildCRL   *Op[ProjectRequest, CRL]
 
-	ListAlerts        *Op[ListAlertsRequest, AlertsPage]
-	GetAlert          *Op[AlertRequest, AlertView]
-	AlertsSummary     *Op[ProjectRequest, AlertsSummary]
-	AcknowledgeAlerts *Op[AcknowledgeAlertsRequest, AcknowledgedAlerts]
-	ListAlertRules    *Op[ListAlertRulesRequest, AlertRulesPage]
-	UpdateAlertRule   *Op[UpdateAlertRuleRequest, AlertRuleView]
-	CreateAlertRule   *Op[CreateAlertRuleRequest, AlertRuleView]
-	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
-	ListAlertMutes    *Op[ListAlertMutesRequest, AlertMutesPage]
-	CreateAlertMute   *Op[CreateAlertMuteRequest, AlertMuteView]
-	MoveAlertMuteEnd  *Op[MoveAlertMuteEndRequest, AlertMuteView]
-	EndAlertMute      *Op[AlertMuteRequest, Done]
-	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
+	ListAlerts         *Op[ListAlertsRequest, AlertsPage]
+	GetAlert           *Op[AlertRequest, AlertView]
+	AlertsSummary      *Op[ProjectRequest, AlertsSummary]
+	AcknowledgeAlerts  *Op[AcknowledgeAlertsRequest, AcknowledgedAlerts]
+	TakeAlerts         *Op[TakeAlertsRequest, TakenAlerts]
+	ReleaseAlerts      *Op[ReleaseAlertsRequest, ReleasedAlerts]
+	CommentAlert       *Op[CommentAlertRequest, AlertCommentView]
+	DeleteAlertComment *Op[DeleteAlertCommentRequest, Done]
+	ListAlertRules     *Op[ListAlertRulesRequest, AlertRulesPage]
+	UpdateAlertRule    *Op[UpdateAlertRuleRequest, AlertRuleView]
+	CreateAlertRule    *Op[CreateAlertRuleRequest, AlertRuleView]
+	DeleteAlertRule    *Op[AlertRuleRequest, DeletedAlertRule]
+	ListAlertMutes     *Op[ListAlertMutesRequest, AlertMutesPage]
+	CreateAlertMute    *Op[CreateAlertMuteRequest, AlertMuteView]
+	MoveAlertMuteEnd   *Op[MoveAlertMuteEndRequest, AlertMuteView]
+	EndAlertMute       *Op[AlertMuteRequest, Done]
+	PreviewAlertRule   *Op[PreviewAlertRuleRequest, alerts.Preview]
 
 	ListAlertChannels          *Op[ListAlertChannelsRequest, AlertChannelsPage]
 	CreateAlertChannel         *Op[CreateAlertChannelRequest, AlertChannelView]
@@ -735,6 +739,7 @@ func New(d Deps) *Service {
 	s.registerConfigAudit()
 	s.registerAlerts()
 	s.registerAlertMutes()
+	s.registerAlertPeople()
 	s.registerAlertChannels()
 	s.registerInspections()
 	s.registerScripts()

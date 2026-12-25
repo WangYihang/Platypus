@@ -416,5 +416,101 @@
         }
       }
     ]
+  },
+  "weekly_summary": {
+    "version": 1,
+    "event": "weekly_summary",
+    "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+    "sent_at": "2026-12-22T05:12:09Z",
+    "text": "Production: weekly summary, Dec 15 to Dec 22",
+    "project": {
+      "id": "0197a1b0-7e61-7f0a-b2c3-d4e5f6071829",
+      "name": "Production"
+    },
+    "url": "https://platypus.example.com/projects/production/overview",
+    "total": 0,
+    "opened": 0,
+    "resolved": 0,
+    "alerts": [],
+    "weekly_summary": {
+      "from": "2026-12-15T05:12:09Z",
+      "to": "2026-12-22T05:12:09Z",
+      "time_zone": "Asia/Shanghai",
+      "hosts": 18,
+      "disks_nearly_full": {
+        "count": 2,
+        "first": [
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "db-fra-01",
+            "disk": "/var",
+            "percent": 96
+          },
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "web-fra-01",
+            "disk": "/",
+            "percent": 91
+          }
+        ]
+      },
+      "security_updates": {
+        "count": 5,
+        "first": [
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "web-ams-01",
+            "updates": 23
+          },
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "db-sjc-01",
+            "updates": 18
+          },
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "mail-fra-01",
+            "updates": 1
+          }
+        ]
+      },
+      "alerts": {
+        "opened": 14,
+        "active": 3,
+        "by_severity": {
+          "critical": 1,
+          "high": 5,
+          "medium": 8
+        },
+        "most_frequent": {
+          "name": "High usage",
+          "kind": "usage_high",
+          "count": 6
+        }
+      },
+      "offline": {
+        "count": 1,
+        "first": [
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "files-ams-01",
+            "last_seen_at": "2026-12-20T07:12:09Z"
+          }
+        ]
+      },
+      "without_data": {
+        "count": 2,
+        "first": [
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "build-mac-01"
+          },
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "ci-ams-03"
+          }
+        ]
+      }
+    }
   }
 }

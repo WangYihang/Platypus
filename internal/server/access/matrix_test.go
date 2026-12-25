@@ -133,6 +133,8 @@ func TestRoutesNeedTheirPermission(t *testing.T) {
 	s := newAccessServer(t)
 	rules := parseRules(t, routeRules)
 	callersFor := s.callers(t)
+	// That of somebody else would need alerts:manage.
+	s.here.objects["comments/:cid"] = "gone"
 	for _, name := range routeOrder(rules) {
 		need := rules[name]
 		if code, body := s.call(t, name, s.here.id, s.here.objects, ""); (code == http.StatusUnauthorized) == (need == needNothing) {

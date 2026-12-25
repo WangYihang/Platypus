@@ -27,7 +27,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.type(screen.getByLabelText(/Name/), " 2");
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Pager 2", host_events: true, events: [], settings: {} });
+        expect(sentBody()).toEqual({ name: "Pager 2", host_events: true, events: [], weekly_summary: {}, settings: {} });
     });
 
     it("removes the signing key when asked to", async () => {
@@ -35,7 +35,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("checkbox", { name: "Remove the signing key" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Pager", host_events: true, events: [], settings: { signing_key: "" } });
+        expect(sentBody()).toEqual({ name: "Pager", host_events: true, events: [], weekly_summary: {}, settings: { signing_key: "" } });
     });
 
     it("keeps the details of hosts on, and turns them off", async () => {
@@ -61,6 +61,27 @@ describe("<AlertChannelDialog>", () => {
         expect(example().event).toBe("alerts");
     });
 
+    it("turns the weekly summary on, and off again", async () => {
+        const { unmount } = renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={stored} onClose={vi.fn()} onSaved={vi.fn()} />);
+        expect(screen.queryByLabelText(/Time zone/)).toBeNull();
+        await userEvent.click(screen.getByRole("checkbox", { name: "Send a weekly summary" }));
+        const zone = screen.getByLabelText(/Time zone/);
+        await userEvent.clear(zone);
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+        await userEvent.type(zone, "Asia/Shanghai");
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(send).toHaveBeenCalled());
+        const weekly_summary = { every: "week", weekday: "monday", at: "09:00", time_zone: "Asia/Shanghai" } as const;
+        expect(sentBody()).toMatchObject({ weekly_summary });
+        unmount();
+        send.mockClear();
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={{ ...stored, weekly_summary }} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await userEvent.click(screen.getByRole("checkbox", { name: "Send a weekly summary" }));
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(send).toHaveBeenCalled());
+        expect(sentBody()).toMatchObject({ weekly_summary: {} });
+    });
+
     it("adds and removes other events", async () => {
         const channel: AlertChannel = { ...stored, events: ["host.pending", "host.approved"] };
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={channel} onClose={vi.fn()} onSaved={vi.fn()} />);
@@ -84,7 +105,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.type(screen.getByLabelText(/Chat id/), "@ops");
         await userEvent.click(add);
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Ops", host_events: false, events: [], settings: { bot_token: "1:a", chat_id: "@ops" }, language: "en-US", kind: "telegram" });
+        expect(sentBody()).toEqual({ name: "Ops", host_events: false, events: [], weekly_summary: {}, settings: { bot_token: "1:a", chat_id: "@ops" }, language: "en-US", kind: "telegram" });
     });
 
     it("changes the language of the messages, which JSON does not have", async () => {
@@ -154,6 +175,6 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("checkbox", { name: "Tell when a host goes online or offline" }));
         await userEvent.click(add);
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Chat", host_events: true, events: [], settings: { url: "https://hooks.example/x" }, language: "en-US", kind: "slack" });
+        expect(sentBody()).toEqual({ name: "Chat", host_events: true, events: [], weekly_summary: {}, settings: { url: "https://hooks.example/x" }, language: "en-US", kind: "slack" });
     });
 });

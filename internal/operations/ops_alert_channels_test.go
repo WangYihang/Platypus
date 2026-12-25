@@ -13,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -247,6 +248,48 @@ func TestAlertChannelLanguage(t *testing.T) {
 	}
 	if stored, err := f.db.Alerts().Channel(ctx, ch.ID); err != nil || stored.Language != "zh-CN" {
 		t.Errorf("stored %+v, %v", stored, err)
+	}
+}
+
+func TestAlertChannelWeeklySummary(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	ch, err := f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{Project: "A", Kind: "slack", AlertChannelFields: AlertChannelFields{
+		Name: new("x"), Settings: map[string]string{"url": "https://hooks.example/x"},
+	}})
+	if err != nil || ch.WeeklySummary != nil {
+		t.Fatalf("off at first: %+v, %v", ch, err)
+	}
+	update := func(c *Caller, fields AlertChannelFields) (*AlertChannelView, error) {
+		return f.svc.UpdateAlertChannel.Do(ctx, c, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: fields})
+	}
+	next := func() int64 {
+		t.Helper()
+		w, err := f.db.Alerts().Channel(ctx, ch.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w.SummaryNextAt
+	}
+	monday := storage.Schedule{Every: storage.EveryWeek, Weekday: "monday", At: "09:00", TimeZone: "Europe/Berlin"}
+	if v, err := update(f.roleCaller(t, "alerter", authz.AlertsManage, authz.HostsRead), AlertChannelFields{WeeklySummary: &monday}); KindOf(err) != apierror.CodeForbidden {
+		t.Errorf("without inventory:read: %+v, %v", v, err)
+	}
+	if v, err := update(admin, AlertChannelFields{WeeklySummary: &storage.Schedule{Every: storage.EveryDay, At: "09:00"}}); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Errorf("every day: %+v, %v", v, err)
+	}
+	if v, err := update(admin, AlertChannelFields{WeeklySummary: &monday}); err != nil || v.WeeklySummary == nil || *v.WeeklySummary != monday || next() == 0 {
+		t.Fatalf("on: %+v, %v", v, err)
+	}
+	if v, err := update(admin, AlertChannelFields{Enabled: new(false)}); err != nil || v.WeeklySummary == nil || next() != 0 {
+		t.Errorf("a channel that is off: %+v, %v", v, err)
+	}
+	if v, err := update(admin, AlertChannelFields{Enabled: new(true)}); err != nil || v.WeeklySummary == nil || next() == 0 {
+		t.Errorf("on again: %+v, %v", v, err)
+	}
+	if v, err := update(admin, AlertChannelFields{WeeklySummary: &storage.Schedule{}}); err != nil || v.WeeklySummary != nil || next() != 0 {
+		t.Errorf("off: %+v, %v", v, err)
 	}
 }
 

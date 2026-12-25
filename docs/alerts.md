@@ -119,7 +119,7 @@ more, [use a webhook](alert-webhook.md).
 
 | State | Meaning |
 |---|---|
-| `open` | Nobody has dealt with it |
+| `open` | Nobody has acknowledged it. [Somebody may work on it](#who-works-on-an-alert) |
 | `acknowledged` | Somebody has seen it. It stays quiet unless the finding gets more severe |
 | `resolved` | It is over, or its rule was switched off, or the host was archived or deleted |
 
@@ -132,6 +132,25 @@ more, [use a webhook](alert-webhook.md).
 
 Alerts are kept for ever. To delete finished ones after some days, set `alerts.retention_days` under
 *Admin → Settings*.
+
+## Who works on an alert
+
+When five people get the same message, one chooses *Take*. The list then shows their name in place of the state,
+so the others need not look.
+
+- **Taking is not acknowledging.** *Take* says "I am working on it" and the alert stays open. *Acknowledge* says "seen,
+  nothing more to do".
+- Only an open alert that nobody has can be taken. In the details of one that somebody else has, *Take over* makes it
+  yours. *Give back* is only for whoever has it. There is no time limit.
+- The name stays when the alert is over, and counts again if it comes back within an hour. An alert that was
+  acknowledged and then got more severe has nobody.
+
+**Comments** are in the details: write what the cause was and what you did. The next time the same happens on the
+same host, they are shown there as *Comments from last time*. Everyone who may see the alert can read them, so enter no
+passwords. A comment is plain text of up to 2,000 characters, and an alert has up to 100. It cannot be
+changed; you can delete your own, and an admin every one.
+
+On the command line: `platypus-cli alert take`, with `--take-over` or `--release`.
 
 ## Mutes
 
@@ -181,8 +200,10 @@ stay as they are. Webhook (JSON) is for programs and always in English.
 
 ### What is sent
 
-- One message when an alert opens, and one when it has been over for 10 minutes. Nothing when somebody
-  acknowledges it.
+- One message when an alert opens, and one when it has been over for 10 minutes.
+- One when somebody [takes it](#who-works-on-an-alert), after about 30 seconds and without a sound where the channel can
+  do that, and one when they give it back, as urgent as the alert. Only channels that were told of the alert get
+  them. Nothing when somebody takes it over, acknowledges it or comments.
 - At most one message in 30 seconds, with everything since the last one, the most severe first. It has
   up to 50 lines and says how many alerts there are.
 - The same on three or more hosts is one line: `12 hosts offline: web-01, web-02, web-03 and 9 more`. The same means one
@@ -224,6 +245,23 @@ Under *Tell also when* you can choose more:
 - A plugin installed on many hosts at once is one `bulk_task.ended`.
 - To choose an event you also need `activity:read`; for `enrollment_token.created` `hosts:enroll`, and
   for `inspection.ended` `inventory:read`.
+
+### Weekly summary
+
+Switch on *Send a weekly summary* in a channel and choose the weekday, the time and the time zone. Once a week one message
+says what the project needs, each with a link:
+
+- **Disks nearly full**: hosts with a disk that is at least 90% full, the fullest first.
+- **Security updates not installed**: from the daily [package check](inventory/software.md#updates-and-package-trust), most first.
+- **Alerts of the week**: how many opened in the last 7 days, how many of them are still active, and the most frequent rule.
+- **Offline for more than a day**: these hosts are in none of the other lists.
+
+It names three hosts of each and counts the rest. What there is nothing to tell of is left out, and when all is well one
+line says so. Hosts whose disks or updates are not known are named, so that nobody takes them for healthy.
+
+- ntfy, Gotify and Bark get only the counts, without a sound where the app can do that.
+- If the server is off at that time, the summary comes later, up to a day. After that it is left out until the next week.
+- It is off at first. To switch it on you also need `hosts:read` and `inventory:read`.
 
 ### Details of hosts
 
@@ -358,11 +396,11 @@ again later and never sends directly. Without a proxy, a host name in that setti
 | Permission | Allows | Held by |
 |---|---|---|
 | `hosts:read` | read alerts and rules | viewer, operator, admin |
-| `alerts:ack` | acknowledge and mute alerts | operator, admin |
-| `alerts:manage` | change rules and channels, send a test, send a failed message again | admin |
+| `alerts:ack` | acknowledge, take and mute alerts, comment on them | operator, admin |
+| `alerts:manage` | change rules and channels, send a test, send a failed message again, delete comments of others | admin |
 
 You see only alerts about data that you may read: keys, health, services, backups, vulnerabilities, new things and
 watched files need `inventory:read`, the two login rules `inventory:history`. The activity log has who
-acknowledged or muted an alert or changed a rule or channel.
+acknowledged, took, gave back or muted an alert, commented on it, or changed a rule or channel.
 
 Scripts can use the [REST API](api.md), and AI agents can read alerts and rules ([MCP](mcp.md#tools)).

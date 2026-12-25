@@ -56,7 +56,8 @@ func (r *AlertsRepo) DueSince(ctx context.Context, deliveryID string) (time.Time
 	var ms sql.NullInt64
 	err := r.db.QueryRowContext(ctx, `SELECT MIN(due_at) FROM (SELECT due_at FROM alert_notices WHERE delivery_id = ?
 		UNION ALL SELECT due_at FROM host_notices WHERE delivery_id = ?
-		UNION ALL SELECT due_at FROM event_notices WHERE delivery_id = ?) n`, deliveryID, deliveryID, deliveryID).Scan(&ms)
+		UNION ALL SELECT due_at FROM event_notices WHERE delivery_id = ?
+		UNION ALL SELECT created_at FROM alert_deliveries WHERE id = ? AND summary <> '') n`, deliveryID, deliveryID, deliveryID, deliveryID).Scan(&ms)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("alert_deliveries: due since: %w", err)
 	}
@@ -64,12 +65,12 @@ func (r *AlertsRepo) DueSince(ctx context.Context, deliveryID string) (time.Time
 }
 
 // ToldIn returns the latest messages, up to limit, in which the same
-// channel told of the alerts that a message says are over, the oldest
+// channel told of the alerts that a message has more news of, the oldest
 // first.
 func (r *AlertsRepo) ToldIn(ctx context.Context, deliveryID string, limit int) ([]string, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT id FROM alert_deliveries WHERE state = '`+DeliverySent+`' AND id IN (
 			SELECT o.delivery_id FROM alert_notices n JOIN alert_notices o ON o.alert_id = n.alert_id AND o.channel_id = n.channel_id
-			WHERE n.delivery_id = ? AND n.event = '`+AlertEventResolved+`' AND o.event = '`+AlertEventOpened+`')
+			WHERE n.delivery_id = ? AND n.event <> '`+AlertEventOpened+`' AND o.event = '`+AlertEventOpened+`')
 		ORDER BY created_at DESC, id DESC LIMIT ?`, deliveryID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("alert_deliveries: told in: %w", err)

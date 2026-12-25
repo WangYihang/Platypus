@@ -21,7 +21,8 @@ import (
 // Every one of them covers only the kinds whose source the caller may
 // read (alerts.Kind.Reads): an alert about a login says who logged in.
 
-// MaxAcknowledge is how many alerts one request may acknowledge.
+// MaxAcknowledge is how many alerts one request may acknowledge, take or give
+// back.
 const MaxAcknowledge = 200
 
 // ListAlertsRequest lists a project's alerts, the last seen first.
@@ -73,8 +74,13 @@ type AlertView struct {
 	AcknowledgedAtMs   int64  `json:"acknowledged_at_ms,omitempty"`
 	AcknowledgedBy     string `json:"acknowledged_by,omitempty"`
 	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
-	ResolvedAtMs       int64  `json:"resolved_at_ms,omitempty"`
-	ResolvedReason     string `json:"resolved_reason,omitempty"`
+	// TakenBy works on it since TakenAtMs, absent for nobody. Both stay when
+	// the alert ends.
+	TakenBy        string `json:"taken_by,omitempty"`
+	TakenByName    string `json:"taken_by_name,omitempty"`
+	TakenAtMs      int64  `json:"taken_at_ms,omitempty"`
+	ResolvedAtMs   int64  `json:"resolved_at_ms,omitempty"`
+	ResolvedReason string `json:"resolved_reason,omitempty"`
 	// MutedUntilMs is set while messages about the alert are held back.
 	MutedUntilMs int64 `json:"muted_until_ms,omitempty"`
 	// Collecting is set while the alert has its host collected every hour.
@@ -85,6 +91,13 @@ type AlertView struct {
 	Deliveries []AlertDeliveryView `json:"deliveries,omitempty"`
 	// Of these, deliveries has the last 50.
 	DeliveriesTotal int `json:"deliveries_total,omitempty"`
+	// Comments are what people wrote about it, the oldest first. A list of
+	// alerts has only their number.
+	Comments      []AlertCommentView `json:"comments,omitempty"`
+	CommentsTotal int                `json:"comments_total,omitempty"`
+	// LastTime is the newest earlier alert of the same rule about the same thing
+	// that has comments. A list of alerts leaves it out.
+	LastTime *AlertLastTime `json:"last_time,omitempty"`
 }
 
 // AlertCollecting says what is collected every hour on the host of an open
@@ -110,9 +123,7 @@ type AlertRequest struct {
 	ID      string `json:"id" jsonschema:"Alert id."`
 }
 
-func (r *AlertRequest) scope() Scope {
-	return Scope{Project: r.Project, Object: &ObjectRef{Kind: ObjectAlert, ID: r.ID}}
-}
+func (r *AlertRequest) scope() Scope { return alertScope(r.Project, r.ID) }
 
 // AlertsSummary counts a project's open alerts.
 type AlertsSummary struct {
@@ -466,6 +477,9 @@ func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsReques
 	if err := s.addMuted(ctx, out.Alerts); err != nil {
 		return nil, err
 	}
+	if err := s.addCommentCounts(ctx, out.Alerts); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -477,6 +491,7 @@ func (s *Service) alertView(ctx context.Context, a *storage.Alert, names map[str
 		Count: a.Count, OpenedAtMs: a.OpenedAt, LastSeenAtMs: a.LastSeenAt,
 		AcknowledgedAtMs: a.AcknowledgedAt, AcknowledgedBy: a.AcknowledgedBy, ResolvedReason: a.ResolvedReason,
 		AcknowledgedByName: s.username(ctx, a.AcknowledgedBy, names), DefaultName: alerts.DefaultName(a.Kind, a.RuleName),
+		TakenBy: a.TakenBy, TakenByName: s.username(ctx, a.TakenBy, names), TakenAtMs: a.TakenAt,
 	}
 	if a.Texts.Title != nil {
 		v.Texts = &a.Texts
@@ -514,7 +529,7 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 		v.Deliveries = append(v.Deliveries, alertDeliveryView(d))
 	}
 	v.DeliveriesTotal = total
-	return v, nil
+	return v, s.addComments(ctx, a, v)
 }
 
 // addCollecting says for which of the alerts the host is collected every
@@ -577,25 +592,16 @@ func (s *Service) alertsChanged(c *Call) {
 }
 
 func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *AcknowledgeAlertsRequest) (*AcknowledgedAlerts, error) {
-	ids := distinct(req.IDs, func(id string) string { return id })
-	if len(ids) == 0 || len(ids) > MaxAcknowledge {
-		return nil, Errorf(apierror.CodeInvalidArgument, "ids must name 1 to %d alerts", MaxAcknowledge)
-	}
-	c.setMeta("alert_ids", ids)
-	kinds, err := s.visibleAlertKinds(ctx, c)
+	out := &AcknowledgedAlerts{}
+	err := s.changeAlerts(ctx, c, req.IDs, "acknowledge alerts", func(kinds, ids []string) (err error) {
+		out.Acknowledged, err = s.db.Alerts().Acknowledge(ctx, c.Resource.ProjectID, kinds, ids, c.Caller.UserID, s.now())
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	n, err := s.db.Alerts().Acknowledge(ctx, c.Resource.ProjectID, kinds, ids, c.Caller.UserID, s.now())
-	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(apierror.CodeNotFound, "alert not found: nothing was acknowledged, because an id names no alert of this project")
-	}
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "acknowledge alerts", Err: err}
-	}
-	c.setMeta("acknowledged", n)
-	s.alertsChanged(c)
-	return &AcknowledgedAlerts{Acknowledged: n}, nil
+	c.setMeta("acknowledged", out.Acknowledged)
+	return out, nil
 }
 
 func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRulesRequest) (*AlertRulesPage, error) {

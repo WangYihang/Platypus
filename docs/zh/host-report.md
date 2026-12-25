@@ -38,7 +38,7 @@ HTML 和 JSON 文件里有完整内容。agent 没能查到的系统信息也只
 | 章节 | 内容 | 需要的权限 |
 |---|---|---|
 | 安全问题 | 目前的安全问题，最严重的在前，附证据和修复建议 | `hosts:read` |
-| 告警 | 未处理和已确认的[告警](alerts.md) | `hosts:read`，以及[每类告警](alerts.md#权限)的数据所需的权限 |
+| 告警 | 未确认和已确认的[告警](alerts.md) | `hosts:read`，以及[每类告警](alerts.md#权限)的数据所需的权限 |
 | 配置文件里的密钥 | 最近一次配置审计发现了什么、在哪里，不包括机密信息本身 | `hosts:read` |
 | SSH | 可以登录的账号、authorized keys 和主机密钥、sshd 设置 | `inventory:read` |
 | 登录 | 最近 30 天：次数、采集时谁登录着、最近的登录、失败最多的 | `inventory:history` |

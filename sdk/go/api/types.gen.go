@@ -274,6 +274,11 @@ type AlertChannelCreateRequest struct {
 	// bark device_key, and email recipients, separated by commas. In a
 	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// WeeklySummary has the channel told once a week of disks that are
+	// nearly full, security updates, alerts and hosts that are gone; every is
+	// week, {} for never. To turn it on also needs hosts:read and
+	// inventory:read.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelDeliveriesPage struct {
@@ -294,11 +299,16 @@ type AlertChannelDelivery struct {
 	ID           string `json:"id"`
 	// NextAttemptAtMs is when a pending one is sent, at the earliest.
 	NextAttemptAtMs int64 `json:"next_attempt_at_ms,omitzero"`
-	// Opened and Resolved count alerts, without those deleted since.
+	// Opened, Resolved, Taken and Released count alerts, without those deleted
+	// since. Released ones were given back.
 	Opened   int64 `json:"opened"`
+	Released int64 `json:"released"`
 	Resolved int64 `json:"resolved"`
 	// One of: pending, sent, failed
 	State string `json:"state"`
+	Taken int64  `json:"taken"`
+	// WeeklySummary: it is the weekly summary, which counts none of these.
+	WeeklySummary bool `json:"weekly_summary"`
 }
 
 type AlertChannelFields struct {
@@ -323,6 +333,11 @@ type AlertChannelFields struct {
 	// bark device_key, and email recipients, separated by commas. In a
 	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// WeeklySummary has the channel told once a week of disks that are
+	// nearly full, security updates, alerts and hosts that are gone; every is
+	// week, {} for never. To turn it on also needs hosts:read and
+	// inventory:read.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelTest struct {
@@ -360,6 +375,9 @@ type AlertChannelView struct {
 	UpdatedAtMs   int64  `json:"updated_at_ms"`
 	UpdatedBy     string `json:"updated_by,omitzero"`
 	UpdatedByName string `json:"updated_by_name,omitzero"`
+	// WeeklySummary is when it is told what the project needs, absent for
+	// never.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelsPage struct {
@@ -380,12 +398,21 @@ type AlertCollecting struct {
 	UntilMs int64    `json:"until_ms"`
 }
 
+type AlertCommentView struct {
+	Body        string `json:"body"`
+	CreatedAtMs int64  `json:"created_at_ms"`
+	ID          string `json:"id"`
+	UserID      string `json:"user_id"`
+	// UserName is absent when the user is deleted.
+	UserName string `json:"user_name,omitzero"`
+}
+
 type AlertDeliveryView struct {
 	Attempts    int64  `json:"attempts"`
 	ChannelID   string `json:"channel_id"`
 	ChannelName string `json:"channel_name"`
 	Error       string `json:"error,omitzero"`
-	// One of: opened, resolved
+	// One of: opened, resolved, taken, released
 	Event        string `json:"event"`
 	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
 	// ID is absent while it waits to join a message.
@@ -394,6 +421,24 @@ type AlertDeliveryView struct {
 	NextAttemptAtMs int64 `json:"next_attempt_at_ms,omitzero"`
 	// One of: pending, sent, failed
 	State string `json:"state"`
+}
+
+type AlertHolder struct {
+	ID      string `json:"id"`
+	TakenBy string `json:"taken_by"`
+	// TakenByName is absent when the user is deleted.
+	TakenByName string `json:"taken_by_name,omitzero"`
+}
+
+type AlertLastTime struct {
+	Comments []AlertCommentView `json:"comments"`
+	// FinishedAtMs is absent while it is not over.
+	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
+	ID           string `json:"id"`
+	LastSeenAtMs int64  `json:"last_seen_at_ms"`
+	OpenedAtMs   int64  `json:"opened_at_ms"`
+	TakenBy      string `json:"taken_by,omitzero"`
+	TakenByName  string `json:"taken_by_name,omitzero"`
 }
 
 type AlertMuteView struct {
@@ -536,6 +581,10 @@ type AlertView struct {
 	AcknowledgedByName string `json:"acknowledged_by_name,omitzero"`
 	// Collecting is set while the alert has its host collected every hour.
 	Collecting *AlertCollecting `json:"collecting,omitzero"`
+	// Comments are what people wrote about it, the oldest first. A list of
+	// alerts has only their number.
+	Comments      []AlertCommentView `json:"comments,omitzero"`
+	CommentsTotal int64              `json:"comments_total,omitzero"`
 	// Count is how often it happened.
 	Count int64 `json:"count"`
 	// DefaultName: the rule had the name that its kind gives it.
@@ -555,6 +604,9 @@ type AlertView struct {
 	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind         string `json:"kind"`
 	LastSeenAtMs int64  `json:"last_seen_at_ms"`
+	// LastTime is the newest earlier alert of the same rule about the same thing
+	// that has comments. A list of alerts leaves it out.
+	LastTime *AlertLastTime `json:"last_time,omitzero"`
 	// MutedUntilMs is set while messages about the alert are held back.
 	MutedUntilMs   int64  `json:"muted_until_ms,omitzero"`
 	OpenedAtMs     int64  `json:"opened_at_ms"`
@@ -571,7 +623,12 @@ type AlertView struct {
 	// State is open until someone acknowledges the alert or what it is
 	// about ends (resolved).
 	// One of: open, acknowledged, resolved
-	State string `json:"state"`
+	State     string `json:"state"`
+	TakenAtMs int64  `json:"taken_at_ms,omitzero"`
+	// TakenBy works on it since TakenAtMs, absent for nobody. Both stay when
+	// the alert ends.
+	TakenBy     string `json:"taken_by,omitzero"`
+	TakenByName string `json:"taken_by_name,omitzero"`
 	// Texts are title, detail and resolved_reason by code, for the web UI in
 	// other languages; absent for an alert that an older server stored.
 	Texts *AlertTexts `json:"texts,omitzero"`
@@ -1869,6 +1926,11 @@ type CommandHistoryUse struct {
 	LastUnix int64  `json:"last_unix,omitzero"`
 	Shell    string `json:"shell"`
 	Username string `json:"username"`
+}
+
+type CommentAlertRequest struct {
+	// Body is plain text of at most 2,000 characters.
+	Body string `json:"body"`
 }
 
 type CompareState string
@@ -5761,6 +5823,15 @@ type RelayPolicyRequest struct {
 	Enabled bool `json:"enabled"`
 }
 
+type ReleaseAlertsRequest struct {
+	// IDs are 1 to 200 alert ids.
+	IDs []string `json:"ids"`
+}
+
+type ReleasedAlerts struct {
+	Released int64 `json:"released"`
+}
+
 type Remote struct {
 	Credential bool   `json:"credential"`
 	Name       string `json:"name"`
@@ -7063,6 +7134,19 @@ type SystemPluginInfo struct {
 
 type SystemPluginsResponse struct {
 	Plugins []SystemPluginInfo `json:"plugins"`
+}
+
+type TakeAlertsRequest struct {
+	// IDs are 1 to 200 alert ids.
+	IDs []string `json:"ids"`
+	// TakeOver takes also those that somebody else has.
+	TakeOver *bool `json:"take_over,omitzero"`
+}
+
+type TakenAlerts struct {
+	// Others are those that somebody else has. They stayed as they are.
+	Others []AlertHolder `json:"others"`
+	Taken  int64         `json:"taken"`
 }
 
 type TargetExistsJSON struct {

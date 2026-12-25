@@ -49,7 +49,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `inventory:history` | 查看和搜索命令历史和登录时间线；查看 SSH 密钥最近一次使用的时间；查看活动日志里的[完整命令](#活动日志里的命令) | | ✓ | ✓ |
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
 | `inventory:accept` | 接受[受监控的文件](inventory/changes.md#文件完整性)的变化，之后的扫描以接受后的内容为准；把[故障](inventory/health.md#故障)和[漏洞](inventory/software.md#已知漏洞)标记为预期内 | | ✓ | ✓ |
-| `alerts:ack` | 确认告警 | | ✓ | ✓ |
+| `alerts:ack` | 确认、处理和静音告警，发表评论 | | ✓ | ✓ |
 | `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌的权限范围里必须明确写有它（[旧令牌](#旧令牌)除外） | | ✓ | ✓ |
 | `recordings:read-input` | 和 `recordings:read` 一起，查看录像里[输入的内容](terminal.md#输入的内容)，其中可能有密码；升级时，你自己创建的角色不会得到它；令牌的权限范围里必须明确写有它（[旧令牌](#旧令牌)除外） | | | ✓ |
 | `desktops:open` | 打开项目里任何主机的[远程桌面](remote-desktop.md)，并用鼠标和键盘操作；升级时，你自己创建的角色只有在拥有 Admin 的其他所有权限时才会得到它；令牌必须写明这个权限范围，[旧令牌](#旧令牌)除外 | | | ✓ |

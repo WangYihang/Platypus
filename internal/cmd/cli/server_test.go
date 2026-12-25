@@ -227,7 +227,7 @@ func TestServerAlertsAndProblems(t *testing.T) {
 	}
 	ok(t, "alert", "list")
 	ok(t, "problem", "list")
-	for _, args := range [][]string{{"alert", "show", "nothing"}, {"alert", "ack", "nothing"}} {
+	for _, args := range [][]string{{"alert", "show", "nothing"}, {"alert", "ack", "nothing"}, {"alert", "take", "nothing"}, {"alert", "take", "--release", "nothing"}} {
 		if r := cli(t, "", args...); r.code != exitNotFound {
 			t.Errorf("%v: %+v", args, r)
 		}

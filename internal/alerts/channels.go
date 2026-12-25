@@ -104,6 +104,9 @@ func (w *Channels) Run(ctx context.Context) {
 
 // Send sends at most one message to every channel that has something due.
 func (w *Channels) Send(ctx context.Context) error {
+	if err := w.addSummaries(ctx); err != nil {
+		return err
+	}
 	due, err := w.db.Alerts().DueChannels(ctx, w.now())
 	if err != nil {
 		return err
@@ -152,7 +155,11 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		return err
 	}
-	err = w.post(ctx, ch, message{delivery: delivery, listed: listed, total: total, hosts: hosts, hostsAll: hostsAll, events: events})
+	summary, err := repo.DeliverySummary(ctx, delivery)
+	if err != nil {
+		return err
+	}
+	err = w.post(ctx, ch, message{delivery: delivery, summary: summary, listed: listed, total: total, hosts: hosts, hostsAll: hostsAll, events: events})
 	if ctx.Err() != nil {
 		return nil // the server stops: the next leader tries again
 	}

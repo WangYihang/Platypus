@@ -15,12 +15,13 @@ import Trans from "@/i18n/Trans";
 
 // MessageExample shows a webhook's message about each thing that the
 // channel is told of.
-export default function MessageExample({ hostEvents, events, details }: { hostEvents: boolean; events: readonly ChannelEvent[]; details: boolean }) {
+export default function MessageExample({ hostEvents, events, weekly, details }: { hostEvents: boolean; events: readonly ChannelEvent[]; weekly: boolean; details: boolean }) {
     const t = useT();
     const [chosen, setChosen] = useState("");
     const about = [
         ...(hostEvents ? [{ value: "host_events", label: t("alerts:example.host_events") }] : []),
         ...events.filter((e) => e in messages).map((e) => ({ value: e, label: eventLabel(e) })),
+        ...(weekly ? [{ value: "weekly_summary", label: t("alerts:message.weeklySummary") }] : []),
         { value: "alerts", label: t("alerts:example.alerts") },
     ];
     const { value } = about.find((o) => o.value === chosen) ?? about[0]!;
