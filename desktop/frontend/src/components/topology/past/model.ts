@@ -117,7 +117,8 @@ function between(before: Link | undefined, after: Link | undefined): Change[] {
     if (isElsewhere(back)) back.kind = "moved";
     // That it is there again soon after a stop, by the same way, goes without saying.
     if (lost === "stop") return [{ ...back, at, kind: lost }, ...(back.kind === "moved" || after.from > before.waits! ? [back] : [])];
-    if (away > 0) return [{ ...back, at, kind: lost }, back];
+    // The moment that a host needs to go over to another way is no outage.
+    if (away >= 1000 || (away > 0 && back.kind !== "moved")) return [{ ...back, at, kind: lost }, back];
     // A link that replaces another one at once is no outage. Of two links that
     // are not known nothing can be said.
     return before.via === UNKNOWN || after.via === UNKNOWN ? [] : [{ ...back, kind: "moved" }];

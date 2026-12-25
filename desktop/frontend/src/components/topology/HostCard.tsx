@@ -128,7 +128,7 @@ export const HostCard = memo(function HostCard({ data: { host, through, news, fa
     const { tone, label } = state === "waiting" ? { tone: "info" as const, label: t("common:host.waiting") } : hostState(machine);
     const rtt = state === "online" ? link?.rtt_ns : undefined;
     const offline = state === "offline";
-    const more = offline || state === "waiting" ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);
+    const more = offline ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);
     const rate = trafficText(traffic);
     const roomy = height > LOW;
     const usage = roomy ? usageOf(t, host) : [];

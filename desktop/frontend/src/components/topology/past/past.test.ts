@@ -80,6 +80,7 @@ const iso = (s: number) => new Date(at(s)).toISOString();
 describe("a single host", () => {
     it.each([
         ["took another way at once", [{ start: iso(-9999), end: iso(10) }, { start: iso(10), way: "another", why: "shorter" }], ["03:00:10 | a changed to a connection through another host (before: direct) | Reason: a way through fewer hosts"]],
+        ["was away for less than a second to take another way", [{ start: iso(-9999), end: iso(10) }, { start: iso(10.4), way: "another", why: "lighter" }], ["03:00:10 | a changed to a connection through another host (before: direct) | Reason: a way through a host that carries fewer others, interrupted for less than 1s"]],
         ["was replaced at once by a link of the same way", [{ way: "another", start: iso(-9999), end: iso(10) }, { start: iso(10), way: "another", why: "slow" }], ["03:00:10 | a took another way, still through another host | Reason: the old way had become slow"]],
         ["started again", [{ start: iso(-9999), end: iso(10) }, { start: iso(48), why: "started" }], ["03:00:10 | a went offline | for 38s", "03:00:48 | a came back, connected directly | Reason: the agent started again, interrupted for 38s"]],
         ["is still away, which the server noticed late", [{ start: iso(-9999), end: iso(10), ended_by: "notice" }], ["about 03:00:10 | a went offline | did not come back in this time"]],
@@ -114,18 +115,21 @@ describe("a stop of the server", () => {
         { host_id: "behind", way: "host", via: "gw", ...stopped }, { host_id: "behind", way: "direct", ...again(4) },
         { host_id: "late", way: "direct", ...stopped }, { host_id: "late", way: "direct", ...again(300) },
         { host_id: "gone", way: "direct", ...stopped },
+        // Later, and not because of the stop.
+        { host_id: "own", way: "host", via: "gw", start: iso(-9999), end: iso(60) }, { host_id: "own", way: "direct", start: iso(60), why: "direct" },
     ]);
 
     it("is one entry, besides who takes another way or is long away", () => {
         expect(said(links)).toEqual([
             "03:00:00 – 03:00:04 | The server stopped, which ended the connections of 5 hosts | 3 hosts came back within 4s | 1 host came back later, the last at 03:05:00 | 1 host did not come back in this time",
             "03:00:04 | behind changed to a direct connection (before: through gw) | Reason: the server stopped, interrupted for 4s",
+            "03:01:00 | own changed to a direct connection (before: through gw) | Reason: the server can be reached directly",
             "03:05:00 | late came back, connected directly | Reason: the server stopped, interrupted for 5m",
         ]);
     });
 
     it("leaves the hosts waiting, and offline only those that are not back a minute after the first", () => {
-        const see = (s: number) => treeAt(stateAt(links, at(s)), machinesOf({ links: [...links.keys()].map((host_id) => ({ host_id, way: "direct", start: "" })) }), String).hosts.map((h) => h.state);
+        const see = (s: number) => treeAt(stateAt(links, at(s)), machinesOf({ links: [...links.keys()].map((host_id) => ({ host_id, way: "direct", start: "" })) }), String).hosts.filter((h) => h.id !== "own").map((h) => h.state);
         // b, behind, gone, gw, late
         expect(see(1)).toEqual(["waiting", "waiting", "waiting", "waiting", "waiting"]);
         expect(see(2)).toEqual(["waiting", "waiting", "waiting", "online", "waiting"]);

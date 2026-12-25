@@ -19,7 +19,7 @@ const TOGETHER: Record<Kind, number> = { lost: 3_000, back: 5_000, moved: 90_000
 /** The same in a large network, where all takes longer. */
 const TOGETHER_LARGE = 60_000;
 
-const wayOf = ({ kind, before, after }: Change) => (kind === "moved" ? `${before?.via} ${after?.via}` : "");
+const wayOf = ({ kind, before, after }: Change) => (kind === "moved" ? `${before?.via} ${after?.via} ${before?.waits !== undefined}` : "");
 
 /** A stop lasts until the host is back, if that is soon. */
 const endOf = ({ kind, at, before, after }: Change) => (kind === "stop" && after && after.from <= before!.waits! ? after.from : at);
