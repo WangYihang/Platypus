@@ -180,6 +180,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.2.0)
 
+- (api, cli, sdk, mcp) A command that the host could not run is an error in every case, never a result with
+  `exit_code` 0: `POST …/exec` answers `not_run` (409), or `plugin_not_installed`, in place of a 200 with
+  `error`, and that field is gone. The SDKs still have `NotRun`, now with the code and the status. A session
+  dispatch says it too, where it gave an empty output.
 - (agent, plugins) What collectors read on their own in a user's directory is a file of that user, or one that everybody
   may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
   *not read: belongs to another user*, and the collection goes on. Files that you open
