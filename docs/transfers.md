@@ -83,7 +83,7 @@ hosts and leaves them out.
   there was no file before, the new one stays.
 - A host that has the same file already, with the owner and mode you ask for, is not changed.
 - The folder must exist. A path that ends in `/` gets the name of your file. If the path is a symbolic link, the link stays
-  and the file behind it is replaced.
+  and the file behind it is replaced. The link of an ordinary user is followed only to a folder of that user.
 - **Owner and mode** stay as they were, unless you give others; a new file belongs to root and gets 0644. They are set just
   after the file is in place, and only in a folder that nobody but root can write to.
 - **The server keeps the file**, unlike that of any other upload: at most 64 MiB, encrypted with the
@@ -98,7 +98,7 @@ hosts and leaves them out.
 
 | Code | What to do |
 |---|---|
-| `no_folder`, `not_a_file` | The folder is not there, or the path is a folder, a device or a link that leads nowhere. Nothing was changed |
+| `no_folder`, `not_a_file` | The folder is not there, or the path is a folder, a device, a link that leads nowhere, or one of an ordinary user that leads to a folder of somebody else. Nothing was changed |
 | `no_owner`, `open_folder` | The host has no such user or group, or others than root can write to the folder. Leave owner and mode empty there |
 | `no_copy` | The old file could not be kept, so it was not replaced. `.platypus` may be a link or belong to somebody else |
 | `target_changed`, `copy_lost` | Somebody changed the file, or its copy, meanwhile. Look at it first |

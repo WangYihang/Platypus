@@ -37,6 +37,9 @@ type Document struct {
 	Description string
 	IsGlobal    bool // roles
 	IsProject   bool // roles
+	// HostUser is the user of the hosts that a role works as; empty for the
+	// agent's own.
+	HostUser string
 	// Permissions are sorted, without patterns.
 	Permissions []string
 	// AllProjects and Projects, their slugs, are where a token works.
@@ -66,8 +69,9 @@ func (d Document) MarshalJSON() ([]byte, error) {
 		return join(head, struct {
 			IsGlobal    bool     `json:"is_global"`
 			IsProject   bool     `json:"is_project"`
+			HostUser    string   `json:"host_user,omitempty"`
 			Permissions []string `json:"permissions"`
-		}{d.IsGlobal, d.IsProject, perms})
+		}{d.IsGlobal, d.IsProject, d.HostUser, perms})
 	}
 	var projects any = "all"
 	if !d.AllProjects {

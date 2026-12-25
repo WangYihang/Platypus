@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -522,7 +523,7 @@ func uploadsTo(links *core.AgentLinkService, host *storage.Host) *HostFiles {
 	if !ok {
 		return nil
 	}
-	return &HostFiles{Host: host, sess: sess, allowed: map[v2pb.StreamType]bool{v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD: true}}
+	return &HostFiles{Host: host, sess: sess, as: authz.AsAgent(), allowed: map[v2pb.StreamType]bool{v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD: true}}
 }
 
 // Run ends uploads that are not kept any longer, every hour until ctx

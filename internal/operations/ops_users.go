@@ -325,11 +325,11 @@ func (s *Service) newMemberships(ctx context.Context, c *Call, roles []ProjectRo
 		if err := s.checkEnd(ctx, m); err != nil {
 			return nil, err
 		}
-		perms, err := s.rolePermissions(ctx, string(role))
+		given, err := s.givenByRoles(ctx, string(role))
 		if err != nil {
 			return nil, err
 		}
-		c.alsoNeeds = append(c.alsoNeeds, need{s.AddMember.Spec().Action, authz.Resource{ProjectID: pr.Project, Grants: perms, GrantEnds: []time.Time{m.EndsAt}}})
+		c.alsoNeeds = append(c.alsoNeeds, need{s.AddMember.Spec().Action, authz.Resource{ProjectID: pr.Project, Grants: given, GrantEnds: []time.Time{m.EndsAt}}})
 		out = append(out, m)
 	}
 	return out, nil

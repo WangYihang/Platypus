@@ -114,7 +114,7 @@ func (b *BulkTasks) fileKind() bulkKind {
 			}
 			return &bulkWork{
 				timeout: sendFileLimit + 2*sendUndoLimit,
-				run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+				run: func(ctx context.Context, h *storage.Host, _ authz.HostUser, _ func(string)) bulkOutcome {
 					return b.sendTo(ctx, &hostSend{b: b, task: &task, key: t.BuildKey, host: h, id: uuid.NewString()})
 				},
 			}, nil
@@ -133,7 +133,7 @@ func (b *BulkTasks) restoreWork(ctx context.Context, task *sentFile) (*bulkWork,
 	}
 	return &bulkWork{
 		timeout: sendScriptLimit + time.Minute,
-		run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+		run: func(ctx context.Context, h *storage.Host, _ authz.HostUser, _ func(string)) bulkOutcome {
 			c := of[h.ID]
 			if c == nil || c.Copy == "" {
 				return updateFailed(bulkCodeCopyLost, "there is no copy to go back to")
@@ -166,7 +166,8 @@ var sendFailures = map[int32]bulkOutcome{
 // sendScript runs a step of send_file.sh and returns the fields it answered;
 // an outcome when it refused, an error when there was no answer.
 func (b *BulkTasks) sendScript(ctx context.Context, h *storage.Host, args ...string) ([]string, *bulkOutcome, error) {
-	ex, err := b.shell(ctx, h.AgentID, sendScriptLimit, append([]string{sendFileScript, "platypus-file"}, args...)...)
+	// The kind refuses whom a role gives a user of the hosts.
+	ex, err := b.shell(ctx, authz.AsAgent(), h.AgentID, sendScriptLimit, append([]string{sendFileScript, "platypus-file"}, args...)...)
 	if refused, ok := errors.AsType[*agentRefusal](err); ok {
 		out := updateFailed(bulkCodeAgentError, refused.Error())
 		return nil, &out, nil
@@ -285,7 +286,7 @@ func (s *hostSend) upload(ctx context.Context) ([]byte, error) {
 	defer func() { _ = file.Close() }()
 	mode, _ := strconv.ParseUint(s.task.Mode, 8, 32)
 	if _, err := uploadStep(ctx, s.files, &v2pb.FileUploadRequest{UploadId: s.id, Step: &v2pb.FileUploadRequest_Open{Open: &v2pb.FileUploadOpen{
-		Path: s.at.path, Size: s.task.Size, PartSize: UploadPartSize, Mode: uint32(mode), Replace: true, KeepSeconds: sendKeepSeconds,
+		Path: s.at.path, Size: s.task.Size, PartSize: UploadPartSize, Mode: uint32(mode), Replace: s.at.sum != "", KeepSeconds: sendKeepSeconds,
 	}}}); err != nil {
 		return nil, err
 	}
@@ -377,6 +378,8 @@ func (s *hostSend) notChanged(err error) bulkOutcome {
 	case "":
 	case "unsupported_type":
 		return updateFailed(bulkCodeNeedsUpgrade, uploadNeedsUpgrade().Error())
+	case "target_exists": // made since look
+		return updateFailed(bulkCodeTargetChanged, err.Error())
 	case "target_unsupported", "broken_link":
 		return updateFailed(bulkCodeNotAFile, err.Error())
 	default:

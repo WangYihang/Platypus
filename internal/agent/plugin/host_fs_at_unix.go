@@ -13,7 +13,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// resolvesByFinalPath: see checkFSReadPath. On unix a path that did not
+// resolvesByFinalPath: see findFSRead. On unix a path that did not
 // resolve is never opened.
 const resolvesByFinalPath = false
 
@@ -171,16 +171,6 @@ func openPlainAt(dirfd int, name, path string, flags int, perm uint32) (*os.File
 	return f, nil
 }
 
-// openFileChecked opens the checked path for reading. A directory opens
-// too; the caller tells it apart by its Stat.
-func openFileChecked(path string, _ allowFunc) (f *os.File, err error) {
-	err = atParent("open", path, nil, func(dirfd int, name string) (err error) {
-		f, err = openPlainAt(dirfd, name, path, unix.O_RDONLY, 0)
-		return err
-	})
-	return f, err
-}
-
 // createFileChecked opens the checked path for writing, creating it with
 // perm when missing. It is truncated only once it is known to be the
 // file that was checked.
@@ -199,17 +189,6 @@ func createFileChecked(path string, truncate bool, perm os.FileMode, _ allowFunc
 // it, not by path.
 type fsDir struct {
 	f *os.File
-}
-
-func openDirChecked(path string, _ allowFunc) (d *fsDir, err error) {
-	err = atParent("open", path, nil, func(dirfd int, name string) error {
-		fd, err := openatRetry(dirfd, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
-		if err == nil {
-			d = &fsDir{f: os.NewFile(uintptr(fd), path)}
-		}
-		return err
-	})
-	return d, err
 }
 
 func (d *fsDir) Close() error { return d.f.Close() }

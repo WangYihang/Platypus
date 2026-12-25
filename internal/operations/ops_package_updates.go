@@ -46,10 +46,10 @@ func (s *Service) registerPackageUpdates() {
 		return &AuditSpec{Category: storage.CategoryCommand, Action: action, Target: TargetProject}
 	}
 	s.CheckPackages = define(s, Spec{
-		Name: "package_updates_check", Action: authz.HostsExec, SideEffect: Additive, RateLimited: true, Audit: audit("package_updates.check"),
+		Name: "package_updates_check", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Additive, RateLimited: true, Audit: audit("package_updates.check"),
 	}, s.checkPackages)
 	s.InstallPackages = define(s, Spec{
-		Name: "package_updates_install", Action: authz.HostsExec, SideEffect: Destructive, RateLimited: true, Audit: audit("package_updates.install"),
+		Name: "package_updates_install", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true, Audit: audit("package_updates.install"),
 	}, s.installPackages)
 }
 

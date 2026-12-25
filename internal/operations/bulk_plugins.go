@@ -241,7 +241,7 @@ func (b *BulkTasks) pluginKind(upgrade bool) bulkKind {
 			}
 			return &bulkWork{
 				timeout: PluginMgmtTimeout + PluginInstallTimeout,
-				run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+				run: func(ctx context.Context, h *storage.Host, _ authz.HostUser, _ func(string)) bulkOutcome {
 					return pluginOutcome(b.pushToHost(ctx, t, h, plan, req.Source))
 				},
 			}, nil

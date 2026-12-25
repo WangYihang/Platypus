@@ -69,15 +69,18 @@ type UpdateRecordingRequest struct {
 // RecordingView is a recording as clients see it, with the host's
 // alias and hostname and the user's name resolved.
 type RecordingView struct {
-	ID           string     `json:"id"`
-	Kind         string     `json:"kind" enums:"terminal,desktop"`
-	ProjectID    string     `json:"project_id"`
-	HostID       string     `json:"host_id"`
-	HostAlias    string     `json:"host_alias,omitempty"`
-	HostHostname string     `json:"host_hostname,omitempty"`
-	AgentID      string     `json:"agent_id,omitempty"`
-	UserID       string     `json:"user_id,omitempty"`
-	Username     string     `json:"username,omitempty"`
+	ID           string `json:"id"`
+	Kind         string `json:"kind" enums:"terminal,desktop"`
+	ProjectID    string `json:"project_id"`
+	HostID       string `json:"host_id"`
+	HostAlias    string `json:"host_alias,omitempty"`
+	HostHostname string `json:"host_hostname,omitempty"`
+	AgentID      string `json:"agent_id,omitempty"`
+	UserID       string `json:"user_id,omitempty"`
+	Username     string `json:"username,omitempty"`
+	// HostUser is the user of the host that the shell ran as, because of the
+	// role; absent for that of the agent.
+	HostUser     string     `json:"host_user,omitempty"`
 	Cols         int        `json:"cols"`
 	Rows         int        `json:"rows"`
 	Shell        string     `json:"shell,omitempty"`
@@ -263,7 +266,7 @@ func (s *Service) openRecordingCast(ctx context.Context, c *Call, _ *RecordingRe
 func (s *Service) recordingWithInput(ctx context.Context, c *Call, kind string) (*storage.TerminalRecording, error) {
 	rec := recordingOf(c)
 	c.setTarget("recording", rec.ID, "")
-	if err := s.authz.Authorize(ctx, &c.Caller.Principal, authz.RecordingsReadInput, c.Resource); err != nil {
+	if _, err := s.authz.Authorize(ctx, &c.Caller.Principal, authz.RecordingsReadInput, c.Resource); err != nil {
 		return nil, refuse(fromAuthz(err))
 	}
 	return rec, s.readable(rec, kind)
@@ -407,7 +410,7 @@ func (n *recordingNames) user(ctx context.Context, id string) string {
 
 func (n *recordingNames) view(ctx context.Context, r *storage.TerminalRecording) RecordingView {
 	v := RecordingView{
-		ID: r.ID, Kind: r.Kind, ProjectID: r.ProjectID, HostID: r.HostID, AgentID: r.AgentID, UserID: r.UserID,
+		ID: r.ID, Kind: r.Kind, ProjectID: r.ProjectID, HostID: r.HostID, AgentID: r.AgentID, UserID: r.UserID, HostUser: r.HostUser,
 		Cols: r.Cols, Rows: r.Rows, Shell: r.Shell, Title: r.Title,
 		SizeBytes: r.SizeBytes, DurationMs: r.DurationMs, FrameCount: r.FrameCount,
 		Status: r.Status, ErrorMessage: r.ErrorMessage, StartedAt: r.StartedAt, EndedAt: r.EndedAt,

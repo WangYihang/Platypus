@@ -45,6 +45,7 @@ func (s *Service) registerContainerActions() {
 	s.ContainerLogs = define(s, Spec{
 		Name:        "container_logs",
 		Action:      authz.FilesRead,
+		HostUser:    HostUserRuns,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryFile, Action: "container.logs", Target: TargetHost},
 	}, s.containerLogs)
@@ -54,6 +55,7 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 	return define(s, Spec{
 		Name:        verb + "_container",
 		Action:      authz.HostsExec,
+		HostUser:    HostUserRuns,
 		SideEffect:  Destructive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryCommand, Action: "container." + verb, Target: TargetHost},
@@ -91,7 +93,7 @@ func (s *Service) runContainer(ctx context.Context, c *Call, ct *storage.Contain
 	}
 	ctx, cancel := context.WithTimeout(ctx, containerActionTimeout+execReplyGrace)
 	defer cancel()
-	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
+	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
 		Command: containerProgram, Args: containerArgs(ct, what...), TimeoutMs: uint32(containerActionTimeout.Milliseconds()),
 	}}}, true)
 	if err != nil {

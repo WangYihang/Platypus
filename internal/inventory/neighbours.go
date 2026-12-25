@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/hostfacts/neighbours"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -36,7 +37,7 @@ func fetchNeighbours(ctx context.Context, svc *core.AgentLinkService, _ *storage
 	if !plugincompat.Resolve(host.AgentSupport).HasFeature(plugincompat.FeatureNeighbours) {
 		return ErrNeedsAgentUpgrade
 	}
-	resp, err := core.CallAgentRPC(ctx, svc, host.AgentID, &v2pb.RpcRequest{
+	resp, err := core.CallAgentRPC(ctx, svc, authz.AsAgent(), host.AgentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_Neighbours{Neighbours: &v2pb.NeighboursRequest{}},
 	})
 	if err != nil {

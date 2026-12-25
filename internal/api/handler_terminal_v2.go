@@ -15,7 +15,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
-	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -183,6 +182,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 			HostID:    term.Host.ID,
 			ProjectID: term.Host.ProjectID,
 			UserID:    caller.UserID,
+			HostUser:  term.HostUser(),
 			Title:     term.RecordingTitle(),
 			// Shell is filled in once runV2Terminal knows which shell
 			// of term.Shells the agent actually started.
@@ -312,9 +312,12 @@ func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, row
 // awaitProcess reads the agent's answer to the open of a process: its error,
 // if the process did not start. If the link broke, st is closed.
 func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
-	var ack v2pb.ProcessOpenResponse
-	if err := link.ReadFrame(st, &ack); err != nil {
+	ack, err := core.ReadProcessOpen(st)
+	if err != nil {
 		_ = st.Close()
+		if _, refused := errors.AsType[*core.HostUserError](err); refused {
+			return nil, "", &shellOpenError{msg: err.Error()} // no other shell helps
+		}
 		return nil, "", &linkLostError{err}
 	}
 	return st, ack.Error, nil

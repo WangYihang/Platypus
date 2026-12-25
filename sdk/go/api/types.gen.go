@@ -1620,6 +1620,9 @@ type BulkTaskView struct {
 	// be sent again; then the server deletes it.
 	FileUntilMs  int64 `json:"file_until_ms,omitzero"`
 	FinishedAtMs int64 `json:"finished_at_ms,omitzero"`
+	// HostUser is the user of the hosts that it runs as, because of the role of
+	// who started it; absent for that of the agent.
+	HostUser string `json:"host_user,omitzero"`
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
@@ -1848,6 +1851,7 @@ const (
 	CodeWouldDelete               Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
 	CodeUploadPosition            Code = "upload_position"              // The upload is at another place (upload).
 	CodeNoSpace                   Code = "no_space"                     // The host's disk has no room for it.
+	CodeHostUserUnavailable       Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired      Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetupRequired Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
 )
@@ -2169,12 +2173,20 @@ type CreateResumableScheduleRequest struct {
 }
 
 type CreateRoleRequest struct {
-	Description *string  `json:"description,omitzero"`
+	Description *string `json:"description,omitzero"`
+	// HostUser is the user of the hosts that people with the role work as,
+	// without it that of the agent; only for a role in projects. It needs
+	// version 1 and kind role: a server before 2.3.0 then refuses it, where it
+	// would leave a field out that it does not know.
+	HostUser    *string  `json:"host_user,omitzero"`
 	IsGlobal    *bool    `json:"is_global,omitzero"`
 	IsProject   *bool    `json:"is_project,omitzero"`
+	Kind        *string  `json:"kind,omitzero"`
 	Name        string   `json:"name"`
 	Permissions []string `json:"permissions,omitzero"`
 	Slug        string   `json:"slug"`
+	// Version and Kind make the body a document.
+	Version *int64 `json:"version,omitzero"`
 }
 
 type CreateUserRequest struct {
@@ -3743,6 +3755,8 @@ type HostWorkItem struct {
 	// is then the one who set it up.
 	Automatic bool   `json:"automatic"`
 	HostID    string `json:"host_id"`
+	// HostUser is as whom it is done on the host; absent for the agent's user.
+	HostUser string `json:"host_user,omitzero"`
 	// ID tells the entries apart.
 	ID string `json:"id"`
 	// One of: terminal, desktop, download, upload, command, tunnel, task
@@ -5743,7 +5757,10 @@ type RecordingView struct {
 	HostAlias    string `json:"host_alias,omitzero"`
 	HostHostname string `json:"host_hostname,omitzero"`
 	HostID       string `json:"host_id"`
-	ID           string `json:"id"`
+	// HostUser is the user of the host that the shell ran as, because of the
+	// role; absent for that of the agent.
+	HostUser string `json:"host_user,omitzero"`
+	ID       string `json:"id"`
 	// One of: terminal, desktop
 	Kind      string `json:"kind"`
 	ProjectID string `json:"project_id"`
@@ -6246,8 +6263,11 @@ type RoleChoice struct {
 }
 
 type RoleDTO struct {
-	CreatedAt   string   `json:"created_at"`
-	Description string   `json:"description,omitzero"`
+	CreatedAt   string `json:"created_at"`
+	Description string `json:"description,omitzero"`
+	// HostUser is the user of the hosts that people with the role work as;
+	// absent for the agent's own, often root.
+	HostUser    string   `json:"host_user,omitzero"`
 	IsBuiltin   bool     `json:"is_builtin"`
 	IsGlobal    bool     `json:"is_global"`
 	IsProject   bool     `json:"is_project"`
@@ -6261,13 +6281,16 @@ type RoleDetail struct {
 	CreatedAt   string         `json:"created_at"`
 	Description string         `json:"description,omitzero"`
 	Document    map[string]any `json:"document"`
-	IsBuiltin   bool           `json:"is_builtin"`
-	IsGlobal    bool           `json:"is_global"`
-	IsProject   bool           `json:"is_project"`
-	Name        string         `json:"name"`
-	Permissions []string       `json:"permissions,omitzero"`
-	Slug        string         `json:"slug"`
-	UpdatedAt   string         `json:"updated_at"`
+	// HostUser is the user of the hosts that people with the role work as;
+	// absent for the agent's own, often root.
+	HostUser    string   `json:"host_user,omitzero"`
+	IsBuiltin   bool     `json:"is_builtin"`
+	IsGlobal    bool     `json:"is_global"`
+	IsProject   bool     `json:"is_project"`
+	Name        string   `json:"name"`
+	Permissions []string `json:"permissions,omitzero"`
+	Slug        string   `json:"slug"`
+	UpdatedAt   string   `json:"updated_at"`
 }
 
 type Runtime struct {

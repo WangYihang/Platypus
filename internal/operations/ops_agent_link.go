@@ -49,7 +49,7 @@ type AgentLinkDeps struct {
 	// against its host's baseline after each connect; the control
 	// proof, the @reboot job and the inventory are refreshed after it.
 	// Nil skips all of that.
-	SystemPlugins func(ctx context.Context, sess *link.Session, host *storage.Host)
+	SystemPlugins func(ctx context.Context, agent *core.AgentStreams, host *storage.Host)
 }
 
 // AgentLink is an accepted agent link: Welcome is the answer the agent
@@ -232,7 +232,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 const pluginSyncTimeout = 5 * time.Minute
 
 // reconcile runs the system plugin reconciler for the agent's host.
-func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(context.Context, *link.Session, *storage.Host)) {
+func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(context.Context, *core.AgentStreams, *storage.Host)) {
 	ctx, cancel := context.WithTimeout(context.Background(), pluginSyncTimeout)
 	defer cancel()
 	if host == nil {
@@ -245,7 +245,7 @@ func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(co
 		}
 		host = h
 	}
-	fn(ctx, sess, host)
+	fn(ctx, core.Streams(sess, authz.AsAgent()), host)
 }
 
 const (
@@ -521,7 +521,7 @@ func (l *AgentLink) refreshHost() *storage.Host {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
-	resp, err := core.CallAgentRPC(ctx, l.s.links, agentID, &v2pb.RpcRequest{
+	resp, err := core.CallAgentRPC(ctx, l.s.links, authz.AsAgent(), agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_SysInfo{SysInfo: &v2pb.SysInfoRequest{}},
 	})
 	if err != nil {

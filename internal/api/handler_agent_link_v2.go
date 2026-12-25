@@ -293,7 +293,7 @@ func RegisterV2AgentLinkRoute(engine *gin.Engine, h *AgentLinkHandler) {
 // connect, bounded by its own timeout). Failures are logged only: the
 // link keeps serving, and missing plugins surface in the UI as
 // "feature needs plugin X".
-func (h *AgentLinkHandler) reconcilePlugins(ctx context.Context, sess *link.Session, host *storage.Host) {
+func (h *AgentLinkHandler) reconcilePlugins(ctx context.Context, sess *core.AgentStreams, host *storage.Host) {
 	gate := newPluginGate(ctx, h.db, host.AgentID)
 	cat, err := h.systemCatalog()
 	if err != nil {

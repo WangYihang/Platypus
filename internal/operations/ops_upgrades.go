@@ -540,7 +540,7 @@ func (u *AgentUpgrades) bulkKind() bulkKind {
 			record := u.recorder(by, map[string]string{"batch_id": t.ID})
 			return &bulkWork{
 				timeout: upgradeStreamTimeout,
-				run: func(ctx context.Context, h *storage.Host, progress func(string)) bulkOutcome {
+				run: func(ctx context.Context, h *storage.Host, _ authz.HostUser, progress func(string)) bulkOutcome {
 					out, err := u.run(ctx, t.ProjectID, h.AgentID, target, by, record, saveUpgradeProgress(progress))
 					return out.bulkOutcome(err)
 				},
@@ -651,7 +651,7 @@ func (u *AgentUpgrades) run(
 
 	ctx, cancel := context.WithTimeout(ctx, upgradeStreamTimeout)
 	defer cancel()
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
+	stream, err := core.Streams(sess, authz.AsAgent()).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.upgrade: open stream agent=%s err=%v", agentID, err)
 		end.write("failed", "stream_open_failed", err.Error())

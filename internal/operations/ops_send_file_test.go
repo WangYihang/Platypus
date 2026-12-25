@@ -120,6 +120,9 @@ func (f *fileHosts) upload(agent string, meta []byte, stream io.ReadWriteCloser)
 	case *v2pb.FileUploadRequest_Open:
 		if r = answer("open"); r.GetError() == "" {
 			f.paths[id], f.parts[id] = step.Open.GetPath(), []byte{}
+			if _, err := os.Lstat(f.paths[id]); err == nil && !step.Open.GetReplace() {
+				r.Error = "target_exists"
+			}
 		}
 	case *v2pb.FileUploadRequest_Part:
 		for {
@@ -426,5 +429,68 @@ func TestHeldFiles(t *testing.T) {
 			}
 			sweep(time.Now().Add(2*time.Hour), 0)
 		})
+	}
+}
+
+// A file that somebody makes after the look is not replaced.
+func TestSendFileMadeMeanwhile(t *testing.T) {
+	f := newFileHosts(t)
+	h := f.hosts[0]
+	f.before = func(_, step string) string {
+		if step == "open" {
+			f.write(t, h.AgentID, "f", "theirs")
+		}
+		return ""
+	}
+	if _, hosts := f.send(t, f.hold(t, "operator", "new"), "f", h); hosts[0].Code != "target_changed" {
+		t.Errorf("%+v", hosts[0])
+	}
+	f.want(t, f.on(h.AgentID, "f"), "theirs")
+}
+
+// A link of a user leads to a folder of that user, or the file is not sent.
+func TestSendFileLinksOfUsers(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root, to make links of others")
+	}
+	f := newFileHosts(t)
+	h := f.hosts[0]
+	link := func(target, name string, uid int) {
+		t.Helper()
+		if err := errors.Join(os.Symlink(target, f.on(h.AgentID, name)), os.Lchown(f.on(h.AgentID, name), uid, uid)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{"roots", "users", "users/1"} {
+		uid := 4201
+		if dir == "roots" {
+			uid = 0
+		}
+		if err := errors.Join(os.Mkdir(f.on(h.AgentID, dir), 0o755), os.Chown(f.on(h.AgentID, dir), uid, uid)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.write(t, h.AgentID, "roots/f", "old")
+	link("1", "users/current", 4201)
+	link("../roots", "users/folder", 4201)
+	link("../roots/f", "users/file", 4201)
+	link("../roots/new", "users/none", 4201)
+	link("roots", "by-root", 0)
+	link("../by-root/f", "users/twice", 4201)
+	link("users/folder", "by-root-too", 0)
+
+	held := f.hold(t, "operator", "new")
+	for name, state := range map[string]string{
+		"users/current/f": "new", "by-root/f": "replaced",
+		"users/folder/f": "", "users/folder/g": "", "users/file": "", "users/none": "", "users/twice": "", "by-root-too/f": "",
+	} {
+		f.write(t, h.AgentID, "roots/f", "old")
+		_, hosts := f.send(t, held, name, h)
+		if got := hosts[0].File; state != "" && (got == nil || got.State != state) || state == "" && hosts[0].Code != "not_a_file" {
+			t.Errorf("%s: %+v, want %q", name, hosts[0], state)
+		}
+		if state == "" {
+			f.want(t, f.on(h.AgentID, "roots/f"), "old")
+		}
 	}
 }

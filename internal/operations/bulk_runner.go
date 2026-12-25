@@ -69,6 +69,9 @@ type bulkKind struct {
 	// action is what the creator needs on a host when its turn comes,
 	// and what a user needs to read, cancel or retry the task.
 	action authz.Action
+	// hostUser is what it does when the creator's role names a user of the
+	// hosts, as in Spec.
+	hostUser HostUserRule
 	// category is the activity category of the task's rows.
 	category string
 	// prepare turns a stored task into the work to do on each host. An
@@ -83,8 +86,8 @@ type bulkWork struct {
 	// run does the work on h. It is called at most once per host and
 	// task, and must report BulkUnknown when it cannot tell whether the
 	// agent acted. progress stores how far it got, as the host's result
-	// so far.
-	run func(ctx context.Context, h *storage.Host, progress func(result string)) bulkOutcome
+	// so far. as is as whom to call the agent.
+	run func(ctx context.Context, h *storage.Host, as authz.HostUser, progress func(result string)) bulkOutcome
 }
 
 // bulkOutcome is what became of one host (storage.BulkTaskHost).
@@ -407,7 +410,7 @@ func (b *BulkTasks) execute(ctx context.Context, t *storage.BulkTask, work *bulk
 	// A third of the grace is kept for storing the outcome.
 	ctx, cancel := context.WithDeadline(ctx, time.UnixMilli(h.DeadlineAt).Add(-bulkSettleGrace/3))
 	defer cancel()
-	host, refused := b.admit(ctx, t, h)
+	host, as, refused := b.admit(ctx, t, h)
 	if refused != nil {
 		return *refused
 	}
@@ -416,7 +419,7 @@ func (b *BulkTasks) execute(ctx context.Context, t *storage.BulkTask, work *bulk
 	}
 	ctx, cancelRun := context.WithTimeout(ctx, work.timeout)
 	defer cancelRun()
-	return work.run(ctx, host, func(result string) {
+	return work.run(ctx, host, as, func(result string) {
 		if err := b.db.BulkTasks().SaveProgress(ctx, h, result); err != nil {
 			log.L.WarnContext(ctx, "bulk_task.progress_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
 			return
@@ -434,29 +437,51 @@ func bulkCancelled(code, why string) *bulkOutcome {
 }
 
 // admit checks, just before h's turn, what may have changed since the
-// task was created: that its creator may still do this in the project,
-// and that the host is still there. A creator who may not is refused
-// for every host left.
-func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, *bulkOutcome) {
-	action := b.kinds[t.Kind].action
-	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
-	if err == nil {
-		err = b.authz.CheckScope(&caller.Principal, action)
-	}
-	if err == nil {
-		err = b.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: t.ProjectID})
-	}
+// task was created: that its creator may still do this in the project, as the
+// same user of the hosts, and that the host is still there. A creator who may
+// not is refused for every host left.
+func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, authz.HostUser, *bulkOutcome) {
+	as, err := b.creatorAs(ctx, t)
 	if err != nil {
 		var no *authz.Denied
 		if !errors.As(err, &no) {
 			log.L.WarnContext(ctx, "bulk_task.authorize_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
 			out := notSent("the creator's permission could not be checked")
-			return nil, &out
+			return nil, as, &out
 		}
 		why := "the user who started this may no longer do it: " + no.Msg
 		_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeForbidden, why, "")
-		return nil, bulkCancelled(bulkCodeForbidden, why)
+		return nil, as, bulkCancelled(bulkCodeForbidden, why)
 	}
+	host, refused := b.hostNow(ctx, t, h)
+	return host, as, refused
+}
+
+// creatorAs asks whether t's creator may still do it, and as whom.
+func (b *BulkTasks) creatorAs(ctx context.Context, t *storage.BulkTask) (authz.HostUser, error) {
+	kind := b.kinds[t.Kind]
+	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
+	if err != nil {
+		return authz.HostUser{}, err
+	}
+	if err := b.authz.CheckScope(&caller.Principal, kind.action); err != nil {
+		return authz.HostUser{}, err
+	}
+	as, err := b.authz.Authorize(ctx, &caller.Principal, kind.action, authz.Resource{ProjectID: t.ProjectID})
+	switch now := kind.hostUser.on(as); {
+	case err != nil:
+		return authz.HostUser{}, err
+	case now.Name() != "" && kind.hostUser != HostUserRuns:
+		return authz.HostUser{}, authz.NotAsHostUser(now)
+	case now.Name() != t.HostUser:
+		return authz.HostUser{}, authz.OtherHostUser(now)
+	default:
+		return now, nil
+	}
+}
+
+// hostNow is h's host as it is now, if t may still go there.
+func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, *bulkOutcome) {
 	host, err := b.db.Hosts().GetByID(ctx, h.HostID)
 	switch {
 	case err != nil && !errors.Is(err, storage.ErrNotFound):
