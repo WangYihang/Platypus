@@ -22,6 +22,7 @@ versions:
         - "The guides and an [API reference](https://platypus.overflow.host/docs/api-reference/) are in the web UI under Help, in English and Chinese, also without internet access."
         - "[Keyboard shortcuts](docs/keyboard.md) for every page: `?` shows those that work there."
       upgrade:
+        - "Upgrade soon if roles or access tokens of your own manage alert channels: this release repairs a security problem with them."
         - "Back up first. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
         - "The agents go on working as they are. Only a file to many hosts, a role that names a user of the hosts, and shorter ways between hosts behind other hosts need upgraded ones."
         - "With several replicas, upgrade all of them before you use shared terminals or the new limits of access: [older ones do not know them](docs/upgrading.md#from-v210-to-v220)."
@@ -45,6 +46,7 @@ versions:
         - "网页界面的“帮助”里有使用指南和 [API 参考](https://platypus.overflow.host/zh/docs/api-reference/)，提供中文和英文，没有互联网时也能查看。"
         - "每个页面都有[键盘快捷键](docs/keyboard.md)：按 `?` 查看当前页面可用的快捷键。"
       upgrade:
+        - "如果你自定义的角色或访问令牌可以管理告警渠道，请尽快升级：此版本修复了与之相关的一个安全问题。"
         - "请先备份。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自己导出数据库。"
         - "已有的 agent 可以继续使用。只有向多台主机发送文件、指定了主机用户的角色，以及经由其他主机连接时选择较短的路径，需要升级 agent。"
         - "有多个副本时，请先升级所有副本，再使用共享终端和新的访问限制：[旧副本不认识它们](docs/upgrading.md#from-v210-to-v220)。"

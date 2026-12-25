@@ -240,6 +240,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Needs updated agents.
 - (inventory) A host that only connects again, such as by another way, is no longer collected from anew. It is
   when the data is older than its interval, after a restart of the host, a failure, or an update of the plugin.
+- (alerts) A new address of an alert channel asks for the rights to all that the channel tells. A new name, language or
+  *off* does not. Servers with roles or tokens of their own that manage alert channels should upgrade soon.
 
 ### Removed (v2.2.0)
 
