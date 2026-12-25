@@ -5,8 +5,9 @@ recommended. All four steps are built. How to use it: [Transfers](../transfers.m
 
 An upload is one request today. This design sends a file in parts of
 8 MiB, straight to a temporary file on the target host. The server keeps
-no file contents, only how far the upload is. The file gets its name
-when all parts are there and the checksum is right.
+no contents of such an upload, only how far it is; it does keep a file for
+[many hosts](#later-one-file-to-many-hosts), for 7 days. The file gets its
+name when all parts are there and the checksum is right.
 
 * [What exists](#what-exists)
 * [Where the parts are kept](#where-the-parts-are-kept)
@@ -278,10 +279,11 @@ is a separate, smaller issue.
 
 ## Later: one file to many hosts
 
-Then the server must hold the file, once, in the object store, as it does
-for plugin builds in bulk tasks. That needs its own decision. The agent's
-side stays as designed here: it does not know who sends the parts. The
-position is per transfer row, so per host. Nothing here blocks it.
+Built in v2.3.0 (#651, [design](many-hosts.md#3-files)). The server holds the
+file, once and encrypted, in the object store until 7 days after the task
+ended: the owner decided so. The agent's side is as designed here: it does not
+know who sends the parts. There is no transfer row; the bulk task has the
+result of each host.
 
 ## Database and routes
 

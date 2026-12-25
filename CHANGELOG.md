@@ -13,6 +13,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   hosts, and *Restore…* puts them back. For Linux hosts; needs `hosts:exec`. API: `POST ssh_keys/add`,
   `ssh_keys/remove` and `bulk_tasks/{id}/restore` of a project. See
   [the guide](docs/inventory/access.md#adding-and-removing-keys).
+- (hosts, files) **One file to many hosts** (#651): *Hosts → Send file…* writes a file of up to 64 MiB
+  to the same path on many Linux hosts, five at a time and none after a failure. The old file stays beside it, in
+  `.platypus`, and *Restore old file…* puts it back. **The server now keeps such a file**, encrypted, until
+  7 days after the task ended (`bulk-files/` in the object store; not in a backup). Needs `files:write` and an
+  agent with uploads in parts. API: `POST files/held` and `files/send` of a project; hosts have `takes_files`. See
+  [the guide](docs/transfers.md#one-file-to-many-hosts).
 - (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
   and staged.
 
