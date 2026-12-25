@@ -43,8 +43,8 @@ func TestRegistry_DefaultWhenNoConfigOrDB(t *testing.T) {
 	db := newTestDB(t)
 	reg := settings.New(db, nil)
 
-	if got := reg.AccessTokenTTL(); got != settings.DefaultAccessTokenTTL {
-		t.Errorf("AccessTokenTTL default = %v, want %v", got, settings.DefaultAccessTokenTTL)
+	if got := reg.PATDefaultTTL(); got != settings.DefaultPATDefaultTTL {
+		t.Errorf("PATDefaultTTL default = %v, want %v", got, settings.DefaultPATDefaultTTL)
 	}
 	if got := reg.DistributorChannel(); got != settings.DefaultDistributorChannel {
 		t.Errorf("DistributorChannel default = %q, want %q", got, settings.DefaultDistributorChannel)
@@ -60,11 +60,11 @@ func TestRegistry_DBOverrideWinsOverDefault(t *testing.T) {
 	reg := settings.New(db, nil)
 
 	ctx := context.Background()
-	if err := reg.Set(ctx, settings.KeyAuthAccessTokenTTL, "60", "admin"); err != nil {
+	if err := reg.Set(ctx, settings.KeyAuthPATDefaultTTL, "60", "admin"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if got := reg.AccessTokenTTL(); got != 60*time.Second {
-		t.Errorf("AccessTokenTTL after Set = %v, want 60s", got)
+	if got := reg.PATDefaultTTL(); got != 60*time.Second {
+		t.Errorf("PATDefaultTTL after Set = %v, want 60s", got)
 	}
 }
 
@@ -74,17 +74,17 @@ func TestRegistry_ResetRevertsToDefault(t *testing.T) {
 	reg := settings.New(db, nil)
 
 	ctx := context.Background()
-	if err := reg.Set(ctx, settings.KeyAuthAccessTokenTTL, "60", "admin"); err != nil {
+	if err := reg.Set(ctx, settings.KeyAuthPATDefaultTTL, "60", "admin"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if reg.AccessTokenTTL() != 60*time.Second {
+	if reg.PATDefaultTTL() != 60*time.Second {
 		t.Fatal("precondition: override not applied")
 	}
-	if err := reg.Reset(ctx, settings.KeyAuthAccessTokenTTL, "admin"); err != nil {
+	if err := reg.Reset(ctx, settings.KeyAuthPATDefaultTTL, "admin"); err != nil {
 		t.Fatalf("Reset: %v", err)
 	}
-	if got := reg.AccessTokenTTL(); got != settings.DefaultAccessTokenTTL {
-		t.Errorf("AccessTokenTTL after Reset = %v, want default", got)
+	if got := reg.PATDefaultTTL(); got != settings.DefaultPATDefaultTTL {
+		t.Errorf("PATDefaultTTL after Reset = %v, want default", got)
 	}
 }
 
@@ -96,15 +96,15 @@ func TestRegistry_SetInvalidatesCache(t *testing.T) {
 	reg := settings.New(db, nil)
 
 	// First read populates cache with default.
-	before := reg.AccessTokenTTL()
-	if before != settings.DefaultAccessTokenTTL {
+	before := reg.PATDefaultTTL()
+	if before != settings.DefaultPATDefaultTTL {
 		t.Fatalf("precondition: %v", before)
 	}
 	// Set should invalidate; next read sees DB value.
-	if err := reg.Set(context.Background(), settings.KeyAuthAccessTokenTTL, "30", "admin"); err != nil {
+	if err := reg.Set(context.Background(), settings.KeyAuthPATDefaultTTL, "30", "admin"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if got := reg.AccessTokenTTL(); got != 30*time.Second {
+	if got := reg.PATDefaultTTL(); got != 30*time.Second {
 		t.Errorf("post-Set = %v, want 32s (cache not invalidated?)", got)
 	}
 }
@@ -128,9 +128,9 @@ func TestRegistry_SetRejectsWrongType(t *testing.T) {
 		key string
 		raw string
 	}{
-		{settings.KeyAuthAccessTokenTTL, "\"fifteen\""}, // string where duration expected
-		{settings.KeyEnrollmentRequireApproval, "42"},   // number where bool expected
-		{settings.KeyDistributorChannel, "true"},        // bool where string expected
+		{settings.KeyAuthPATDefaultTTL, "\"fifteen\""}, // string where duration expected
+		{settings.KeyEnrollmentRequireApproval, "42"},  // number where bool expected
+		{settings.KeyDistributorChannel, "true"},       // bool where string expected
 	}
 	for _, c := range cases {
 		err := reg.Set(context.Background(), c.key, c.raw, "admin")
@@ -143,7 +143,7 @@ func TestRegistry_SetRejectsWrongType(t *testing.T) {
 func TestRegistry_SetRejectsNegativeDuration(t *testing.T) {
 	db := newTestDB(t)
 	reg := settings.New(db, nil)
-	err := reg.Set(context.Background(), settings.KeyAuthAccessTokenTTL, "-10", "admin")
+	err := reg.Set(context.Background(), settings.KeyAuthPATDefaultTTL, "-10", "admin")
 	if !errors.Is(err, settings.ErrBadValue) {
 		t.Fatalf("err = %v, want ErrBadValue", err)
 	}
@@ -179,12 +179,6 @@ func TestRegistry_DescribeAll(t *testing.T) {
 		byKey[d.Key] = d
 	}
 
-	// Auth TTLs no longer take YAML overrides — see registry.go.
-	access := byKey[settings.KeyAuthAccessTokenTTL]
-	if access.Source != "default" {
-		t.Errorf("access source = %q, want default", access.Source)
-	}
-
 	channel := byKey[settings.KeyDistributorChannel]
 	if channel.Source != "db" {
 		t.Errorf("channel source = %q, want db", channel.Source)
@@ -197,9 +191,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	}
 
 	// A key with no YAML and no DB should report source="default".
-	refresh := byKey[settings.KeyAuthRefreshTokenTTL]
-	if refresh.Source != "default" {
-		t.Errorf("refresh source = %q, want default", refresh.Source)
+	if ttl := byKey[settings.KeyAuthPATDefaultTTL]; ttl.Source != "default" {
+		t.Errorf("source = %q, want default", ttl.Source)
 	}
 
 	// Boolean settings are described from their registered default.
@@ -326,5 +319,32 @@ func TestRegistry_StoredKeyThatIsGone(t *testing.T) {
 	}
 	if err := reg.Set(context.Background(), "mesh.enabled", "true", "admin"); !errors.Is(err, settings.ErrUnknownKey) {
 		t.Errorf("Set = %v, want ErrUnknownKey", err)
+	}
+}
+
+// A server of v2.3.0 may have stored values for settings that are gone.
+func TestRegistry_RemoveOld(t *testing.T) {
+	ctx, db := context.Background(), newTestDB(t)
+	seedAdminUser(t, db, "admin")
+	for key, value := range map[string]string{"auth.access_token_ttl": "60", "auth.refresh_token_ttl": `"?"`, settings.KeyAuthPATDefaultTTL: "30"} {
+		if err := db.AdminSettings().Upsert(ctx, key, value, "admin", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reg := settings.New(db, nil)
+	if _, err := reg.DescribeAll(ctx); err != nil {
+		t.Fatalf("beside an old value: %v", err)
+	}
+	if got, err := reg.RemoveOld(ctx); err != nil || len(got) != 2 {
+		t.Fatalf("removed %v, %v", got, err)
+	}
+	if got, err := reg.RemoveOld(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("the second time %v, %v", got, err)
+	}
+	if rows, err := db.AdminSettings().All(ctx); err != nil || len(rows) != 1 || reg.PATDefaultTTL() != 30*time.Second {
+		t.Fatalf("left: %v, %v", rows, err)
+	}
+	if err := reg.Set(ctx, "auth.access_token_ttl", "60", "admin"); !errors.Is(err, settings.ErrUnknownKey) {
+		t.Fatalf("err = %v", err)
 	}
 }

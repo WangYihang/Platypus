@@ -22,6 +22,9 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   v2.0.0; only what an agent of v2.0.0-rc.1 had installed went on running. The server sends the plugins that belong to it again by itself, within the
   first minutes after the upgrade of the agent. A plugin of somebody else has to be signed again by its author, and installed again;
   the log of the agent names it.
+- (settings) **The settings *Access token TTL* and *Refresh token TTL*** (`auth.access_token_ttl`, `auth.refresh_token_ttl`) had no
+  effect since v2.0.0: a sign-in ends after 24 hours without use, and after 30 days at the latest. A stored value is deleted at the first start, with one
+  line in the log of the server.
 - (docs) **The guides for v2.0.0 and its release candidates**: the ways from them, backing up v2.0.0 by hand, and agents of v2.0.0-rc.1, with
   the note about these in the upgrade dialogs. From such a version, upgrade to v2.2.0 first, with
   [the guide of that version](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/upgrading.md).
