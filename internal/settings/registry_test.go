@@ -315,7 +315,7 @@ func TestRegistry_StoredKeyThatIsGone(t *testing.T) {
 
 // A server of v2.3.0 may have stored values for settings that are gone.
 func TestRegistry_RemoveOld(t *testing.T) {
-	ctx, db := context.Background(), newTestDB(t)
+	ctx, db := context.Background(), storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")
 	for key, value := range map[string]string{"auth.access_token_ttl": "60", "auth.refresh_token_ttl": `"?"`, settings.KeyAuthPATDefaultTTL: "30"} {
 		if err := db.AdminSettings().Upsert(ctx, key, value, "admin", time.Now()); err != nil {
