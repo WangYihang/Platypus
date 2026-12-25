@@ -44,6 +44,15 @@ func keepRefusals(had, now []string) (args, kept []string) {
 	return args, kept
 }
 
+// withOldService adds to err that the service from before was started again,
+// and the first of its servers, the one it uses.
+func withOldService(err error, servers []string) error {
+	if len(servers) == 0 {
+		return fmt.Errorf("%w. The service that was there was started again", err)
+	}
+	return fmt.Errorf("%w. The service that was there was started again and uses the address %s", err, servers[0])
+}
+
 // retry calls f until it succeeds, for as long as within, and returns its last
 // error.
 func retry(within time.Duration, f func() error) error {

@@ -85,6 +85,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 		printUsage(err)
 		os.Exit(1)
 	}
+	warnWindowOnly(opts)
 
 	limitHeapGrowth()
 

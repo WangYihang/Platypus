@@ -40,6 +40,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (hosts) *Hardware ID* no longer says that a newer agent is needed when the firmware only gives a value that counts for nothing, such as
   `Default string` or the serial number of a virtual machine. It says that there is none, once the agent has connected again.
+- (agent) On Windows, the install command without administrator rights no longer says that the agent runs in the window when it refuses
+  to start. If a new address does not work, the command says that the service was started again and which address it uses.
 
 ## v2.4.0 (Unreleased)
 
