@@ -135,26 +135,28 @@ func (r *ActivityRepo) RecordAll(ctx context.Context, es []*Activity) error {
 	if !slices.ContainsFunc(es, notPlain) {
 		return insertActivities(ctx, r.db, es)
 	}
-	return inTx(ctx, r.db, func(tx *sql.Tx) error {
-		for len(es) > 0 {
-			n := slices.IndexFunc(es, notPlain)
-			if n < 0 {
-				n = len(es)
-			}
-			if n > 0 {
-				if err := insertActivities(ctx, tx, es[:n]); err != nil {
-					return err
-				}
-				es = es[n:]
-				continue
-			}
-			if err := recordOther(ctx, tx, es[0]); err != nil {
+	return inTx(ctx, r.db, func(tx *sql.Tx) error { return recordMixed(ctx, tx, es) })
+}
+
+func recordMixed(ctx context.Context, tx *sql.Tx, es []*Activity) error {
+	for len(es) > 0 {
+		n := slices.IndexFunc(es, notPlain)
+		if n < 0 {
+			n = len(es)
+		}
+		if n > 0 {
+			if err := insertActivities(ctx, tx, es[:n]); err != nil {
 				return err
 			}
-			es = es[1:]
+			es = es[n:]
+			continue
 		}
-		return nil
-	})
+		if err := recordOther(ctx, tx, es[0]); err != nil {
+			return err
+		}
+		es = es[1:]
+	}
+	return nil
 }
 
 // notPlain reports whether e takes more than its row.

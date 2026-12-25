@@ -104,9 +104,20 @@ func (c *calls) done(st *yamux.Stream, err, instead error) error {
 	return err
 }
 
+func (c *calls) ended() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.over
+}
+
 func (s *stream) Read(p []byte) (int, error) {
 	s.calls.begin(s.Stream)
 	n, err := s.Stream.Read(p)
+	if errors.Is(err, yamux.ErrTimeout) && s.calls.ended() {
+		// The deadline of end can win against data that arrived just before it.
+		// Another Read looks at the data first.
+		n, err = s.Stream.Read(p)
+	}
 	return n, s.calls.done(s.Stream, err, io.EOF)
 }
 
