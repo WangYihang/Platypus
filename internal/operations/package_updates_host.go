@@ -259,22 +259,25 @@ func (u *hostUpdate) finish(ctx context.Context) *bulkOutcome {
 		return failed
 	}
 	u.in("restarting")
-	u.b.tellWorkers(ctx, u.task, ActRestartHost, u.host)
+	told := u.b.tellWorkers(ctx, u.task, ActRestartHost, u.host)
 	// Not again: the second one could reach the host after its restart.
 	ex, err := u.call(ctx, "restart")
 	if err == nil && ex.ExitCode != 0 {
+		told.ended(u.host.ID, ActFailed)
 		out := updateFailed(bulkCodeExitNonzero, "the updates are installed, but the host did not restart: "+TruncateForAudit(string(ex.Stderr), 300))
 		return &out
 	}
 	for u.pause(ctx, limit) {
 		now, err := u.call(ctx, "booted")
 		if err == nil && now.ExitCode == 0 && string(now.Stdout) != string(boot.Stdout) {
+			told.ended(u.host.ID, ActDone)
 			u.in("collecting")
 			u.b.packages(ctx, u.host)
 			u.Restart = "done"
 			return nil
 		}
 	}
+	told.ended(u.host.ID, ActUnknown)
 	out := updateFailed(bulkCodeNotBack, "the updates are installed, but the host was not back 10 minutes after its restart")
 	return &out
 }

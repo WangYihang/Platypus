@@ -51,6 +51,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.3.0)
 
+- (terminal) The line above a terminal or a desktop that says what a colleague does to the host now says how it ended, and
+  goes after ten seconds. It stayed before, as if a restart never ended. A new event of `/notify`, `host.act_ended`, tells it.
 - (plugins) The log of a plugin, `GET .../plugins/{plugin_id}/logs` and the operation
   `plugin_logs`, needs `hosts:logs` as the log of the host does; `plugins:read` no longer
   gives it. Of the built-in roles, those that had one have the other.

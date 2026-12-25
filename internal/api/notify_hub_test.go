@@ -316,6 +316,9 @@ func notifyProducers(db *storage.DB, hub *NotifyHub) map[string]func(pid string)
 		AlertsNotifyEvent:      func(pid string) { AlertsNotifier(hub)(pid) },
 		InspectionsNotifyEvent: func(pid string) { InspectionsNotifier(hub)(pid) },
 		HostActNotifyEvent:     func(pid string) { HostActNotifier(hub)(operations.HostAct{ProjectID: pid, HostID: "h-" + pid}) },
+		HostActEndedNotifyEvent: func(pid string) {
+			HostActNotifier(hub)(operations.HostAct{ProjectID: pid, HostID: "h-" + pid, End: operations.ActDone})
+		},
 	}
 }
 

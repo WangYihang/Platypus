@@ -80,7 +80,9 @@ activity log has `shell.share`, `shell.unshare`, `shell.join`, `shell.leave`,
 ### When somebody restarts what you work on
 
 A line above your terminal says when a colleague restarts or stops a service, a container or
-the host, installs updates, or upgrades, stops or removes the agent. It comes as they begin.
+the host, installs updates, or upgrades, stops or removes the agent. It comes as they
+begin, says for ten seconds how it ended, and then goes. When the server does not learn how it
+ended, it goes without that.
 
 ## Recordings
 

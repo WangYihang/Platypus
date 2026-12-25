@@ -57,6 +57,32 @@
         "remove_host": "<name/> is removing this host, which cuts this connection ({{time}})",
         "archive_host": "<name/> is archiving this host, which cuts this connection ({{time}})"
     },
+    "actDone": {
+        "restart_service": "<name/> restarted the service <target/> ({{time}})",
+        "stop_service": "<name/> stopped the service <target/> ({{time}})",
+        "restart_container": "<name/> restarted the container <target/> ({{time}})",
+        "stop_container": "<name/> stopped the container <target/> ({{time}})",
+        "delete_container": "<name/> deleted the container <target/> ({{time}})",
+        "install_updates": "<name/> installed updates ({{time}})",
+        "restart_host": "<name/> restarted this host ({{time}})",
+        "upgrade_agent": "<name/> upgraded the agent ({{time}})",
+        "stop_agent": "<name/> stopped the agent ({{time}})",
+        "remove_host": "<name/> removed this host ({{time}})",
+        "archive_host": "<name/> archived this host ({{time}})"
+    },
+    "actFailed": {
+        "restart_service": "<name/> tried to restart the service <target/>, but it failed ({{time}})",
+        "stop_service": "<name/> tried to stop the service <target/>, but it failed ({{time}})",
+        "restart_container": "<name/> tried to restart the container <target/>, but it failed ({{time}})",
+        "stop_container": "<name/> tried to stop the container <target/>, but it failed ({{time}})",
+        "delete_container": "<name/> tried to delete the container <target/>, but it failed ({{time}})",
+        "install_updates": "<name/> tried to install updates, but it failed ({{time}})",
+        "restart_host": "<name/> tried to restart this host, but it failed ({{time}})",
+        "upgrade_agent": "<name/> tried to upgrade the agent, but it failed ({{time}})",
+        "stop_agent": "<name/> tried to stop the agent, but it failed ({{time}})",
+        "remove_host": "<name/> tried to remove this host, but it failed ({{time}})",
+        "archive_host": "<name/> tried to archive this host, but it failed ({{time}})"
+    },
     "actClose": "Close this message",
     "actHidden": "Somebody is changing {{host}}",
     "guest": {

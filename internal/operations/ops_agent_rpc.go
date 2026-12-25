@@ -192,8 +192,10 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 		return nil, Errorf(apierror.CodeInvalidArgument, "method is required")
 	}
 	c.setMeta("agents", len(req.Agents))
-	if act, name := serviceAct(req); act != "" {
-		s.tellWorkers(ctx, c, act, name)
+	var told toldWorkers
+	act, name := serviceAct(req)
+	if act != "" {
+		told = s.tellWorkers(ctx, c, act, name)
 	}
 	res, err := s.fanOut(ctx, c, &req.BulkRequest, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
@@ -202,6 +204,13 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 	})
 	if err != nil {
 		return nil, err
+	}
+	for _, h := range c.Hosts {
+		for i := range res.Replies {
+			if act != "" && res.Replies[i].AgentID == h.AgentID {
+				told.ended(h.ID, endOfService(&res.Replies[i]))
+			}
+		}
 	}
 	if err := s.maskPluginReplies(ctx, c, req.pluginRef(), res.Replies); err != nil {
 		return nil, err

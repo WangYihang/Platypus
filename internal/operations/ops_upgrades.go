@@ -226,10 +226,11 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
-	s.tellWorkers(ctx, c, ActUpgradeAgent, "")
+	told := s.tellWorkers(ctx, c, ActUpgradeAgent, "")
 	// Detached from the request: the upgrade must not abort because the
 	// caller went away.
 	out, err := s.upg.run(context.WithoutCancel(ctx), c.Resource.ProjectID, agentID, req.UpgradeTarget, c.Caller, s.upg.recorder(c.Caller, nil), nil)
+	told.ended(c.Host.ID, endOfTask(out.bulkOutcome(err).state))
 	switch {
 	case errors.Is(err, errUpgradeOffline):
 		return nil, Errorf(apierror.CodeOffline, "agent not connected")

@@ -8,7 +8,7 @@ import type { Access } from "@/lib/permissions";
 import { DEFAULT_SHELL, rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { hostOnline } from "@/lib/time";
 import { isPhone } from "@/lib/useMediaQuery";
-import { withAct } from "@/share/acts";
+import { type ShownAct, withAct, withEnd } from "@/share/acts";
 import type { OwnShare } from "@/share/owner";
 import { t } from "@/i18n";
 
@@ -40,7 +40,7 @@ export interface ShellEntry {
     // Who looks on. Nothing while the server cannot be asked.
     share?: OwnShare;
     // What others did to the host meanwhile, until it is closed.
-    acts?: HostActPayload[];
+    acts?: ShownAct[];
     /** The user of the host that it runs as, if the role names one. */
     hostUser?: string;
 }
@@ -109,6 +109,7 @@ interface TerminalsState {
     setRecording: (id: string, recording: string) => void;
     setShare: (id: string, share: OwnShare | undefined) => void;
     addAct: (act: HostActPayload) => void;
+    endAct: (act: HostActPayload) => void;
     closeActs: (id: string) => void;
     setHostUser: (id: string, hostUser: string) => void;
 }
@@ -186,6 +187,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
         set(({ shells }) => ({
             shells: shells.map((s) => (s.host.id === act.host_id ? { ...s, acts: withAct(s.acts, act) } : s)),
         })),
+    endAct: (act) => set(({ shells }) => ({ shells: shells.map((s) => (s.acts ? { ...s, acts: withEnd(s.acts, act) } : s)) })),
     closeActs: (id) => patch(set, id, { acts: undefined }),
     setHostUser: (id, hostUser) => patch(set, id, { hostUser }),
 }));
