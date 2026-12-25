@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -350,10 +351,11 @@ func ObjectMissing(err error, kind string) bool {
 // resolveGrants turns g into what the caller must hold and sets it on res,
 // the resource the call is authorized on.
 func (s *Service) resolveGrants(ctx context.Context, res *authz.Resource, g *GrantRef) error {
-	roles, err := s.grantRoles(ctx, res.ProjectID, g)
+	roles, ends, err := s.grantRoles(ctx, res.ProjectID, g)
 	if err != nil {
 		return err
 	}
+	res.GrantEnds = ends
 	res.Grants, err = s.givenByRoles(ctx, roles...)
 	if err != nil {
 		return err
@@ -397,26 +399,28 @@ func (s *Service) addGiven(ctx context.Context, given *authz.Given, g *GrantRef)
 // projectGrants is what a server-wide change acts over in single projects: that
 // of a user's role in each of their projects, and that of an edited role
 // (given) wherever a member has it.
-func (s *Service) projectGrants(ctx context.Context, given authz.Given, g *GrantRef) (map[string]authz.Given, error) {
-	out := map[string]authz.Given{}
+func (s *Service) projectGrants(ctx context.Context, given authz.Given, g *GrantRef) (map[string]authz.ProjectGrant, error) {
+	out := map[string]authz.ProjectGrant{}
 	if g.EditedRole != "" {
 		ids, err := s.db.Projects().IDsUsingRole(ctx, g.EditedRole)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
 		}
 		for _, pid := range ids {
-			out[pid] = given
+			out[pid] = authz.ProjectGrant{Given: given} // the change has no end
 		}
 	}
 	if g.UserProjects != "" {
-		roles, err := s.db.Projects().RolesOfUser(ctx, g.UserProjects)
+		memberships, err := s.db.Projects().MembershipsOf(ctx, g.UserProjects)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
 		}
-		for pid, role := range roles {
-			if out[pid], err = s.givenByRoles(ctx, string(role)); err != nil {
+		for _, m := range memberships {
+			given, err := s.givenByRoles(ctx, string(m.Role))
+			if err != nil {
 				return nil, err
 			}
+			out[m.ProjectID] = authz.ProjectGrant{Given: given, EndsAt: m.EndsAt}
 		}
 	}
 	return out, nil
@@ -467,26 +471,36 @@ func (s *Service) assignableRole(ctx context.Context, name string, project bool)
 
 // grantRoles lists the role slugs g names: the role handed out, the
 // role edited, a user's global role and a member's role in projectID.
-// A user or member that does not exist names none.
-func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef) ([]string, error) {
-	roles := []string{roleSlug(g.Role), g.EditedRole}
+// A user or member that does not exist names none. ends are those of the role
+// handed out, first, and of the member.
+func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef) (roles []string, ends []time.Time, err error) {
+	roles = []string{roleSlug(g.Role), g.EditedRole}
+	var given time.Time
 	if g.UserRole != "" {
 		u, err := s.db.Users().GetByID(ctx, g.UserRole)
 		switch {
 		case err == nil:
 			roles = append(roles, string(u.Role))
 		case !errors.Is(err, storage.ErrNotFound):
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "user lookup", Err: err}
+			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "user lookup", Err: err}
 		}
 	}
 	if g.MemberRole != "" && projectID != "" {
-		r, err := s.db.Projects().MemberRole(ctx, projectID, g.MemberRole)
+		m, err := s.db.Projects().Member(ctx, projectID, g.MemberRole)
 		switch {
 		case err == nil:
-			roles = append(roles, string(r))
+			roles = append(roles, string(m.Role))
+			ends = append(ends, m.EndsAt)
+			given = m.EndsAt
 		case !errors.Is(err, storage.ErrNotFound):
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
+			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
 		}
 	}
-	return slices.DeleteFunc(roles, func(r string) bool { return r == "" }), nil
+	if g.Ends != nil {
+		given = *g.Ends
+	}
+	if g.Role != "" {
+		ends = slices.Insert(ends, 0, given)
+	}
+	return slices.DeleteFunc(roles, func(r string) bool { return r == "" }), ends, nil
 }

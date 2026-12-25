@@ -219,15 +219,17 @@ type Service struct {
 
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
 	accessRecheck        time.Duration
-	enrollment           *enrollment.Service
-	pki                  *pki.Service
-	agentHostAllowed     func(string) bool
-	settings             *settings.Registry
-	agentLinks           AgentLinkDeps
-	backups              *ServerBackups
-	restores             *backup.Incoming
-	chain                []Interceptor
-	specs                []Spec
+	// workAfter is workShownAfter, but in tests.
+	workAfter        time.Duration
+	enrollment       *enrollment.Service
+	pki              *pki.Service
+	agentHostAllowed func(string) bool
+	settings         *settings.Registry
+	agentLinks       AgentLinkDeps
+	backups          *ServerBackups
+	restores         *backup.Incoming
+	chain            []Interceptor
+	specs            []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 
@@ -279,6 +281,7 @@ type Service struct {
 	ListPendingHosts  *Op[ProjectRequest, HostRows]
 	CountPendingHosts *Op[ProjectRequest, Count]
 	HostSummary       *Op[ProjectRequest, HostSummary]
+	ListHostWork      *Op[HostWorkRequest, HostWorkList]
 	ListArchivedHosts *Op[ListArchivedHostsRequest, HostRows]
 	ApproveHost       *Op[HostDecisionRequest, Done]
 	RejectHost        *Op[HostDecisionRequest, Done]
@@ -551,6 +554,14 @@ type Service struct {
 	NewRecoveryCodes    *Op[ChangeSecondFactorRequest, RecoveryCodes]
 	TurnOffSecondFactor *Op[ChangeSecondFactorRequest, Done]
 
+	ListAccountLinks   *Op[ListUsersRequest, AccountLinks]
+	CreateInvitation   *Op[CreateInvitationRequest, NewAccountLink]
+	CreatePasswordLink *Op[CreatePasswordLinkRequest, NewAccountLink]
+	DeleteAccountLink  *Op[AccountLinkRequest, Done]
+	LookAtLink         *Op[LookAtLinkRequest, AccountLinkView]
+	UseInvitation      *Op[UseInvitationRequest, UserRow]
+	UsePasswordLink    *Op[UsePasswordLinkRequest, UserRow]
+
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
 	IssueCLICode      *Op[IssuePATRequest, NewCLICode]
 	ExchangeCLICode   *Op[ExchangeCLICodeRequest, CLISignIn]
@@ -620,6 +631,10 @@ type Service struct {
 	CheckPackages   *Op[CheckPackagesRequest, BulkTaskView]
 	InstallPackages *Op[InstallPackagesRequest, BulkTaskView]
 
+	AddSSHKeys     *Op[AddSSHKeysRequest, BulkTaskView]
+	RemoveSSHKeys  *Op[RemoveSSHKeysRequest, BulkTaskView]
+	RestoreSSHKeys *Op[RestoreSSHKeysRequest, BulkTaskView]
+
 	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
 	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
 	UpdateInspection        *Op[UpdateInspectionRequest, InspectionView]
@@ -668,7 +683,7 @@ func New(d Deps) *Service {
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck,
+		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
@@ -693,6 +708,7 @@ func New(d Deps) *Service {
 	s.registerHostLifecycle()
 	s.registerHostEnd()
 	s.registerHostSummary()
+	s.registerHostWork()
 	s.registerHostConflicts()
 	s.registerControlProof()
 	s.registerTopology()
@@ -716,6 +732,7 @@ func New(d Deps) *Service {
 	s.registerScripts()
 	s.registerNewHostRuns()
 	s.registerPackageUpdates()
+	s.registerSSHKeys()
 
 	s.registerResumable()
 	s.registerActivities()
@@ -738,6 +755,7 @@ func New(d Deps) *Service {
 	s.registerSecondFactor()
 	s.registerAccountTokens()
 	s.registerCLICodes()
+	s.registerAccountLinks()
 	s.registerAccessDocuments()
 	s.registerEnrollment()
 	s.registerPKI()

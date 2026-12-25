@@ -4161,6 +4161,10 @@ definitions:
       seq:
         description: Its place in the task.
         type: integer
+      ssh_keys:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges'
+        description: SSHKeys is what an SSH key task changed on the host.
       started_at_ms:
         type: integer
       state:
@@ -4226,6 +4230,9 @@ definitions:
         - plugin_upgrade
         - package_check
         - package_install
+        - ssh_key_add
+        - ssh_key_remove
+        - ssh_key_restore
         type: string
       max_concurrency:
         type: integer
@@ -4245,7 +4252,9 @@ definitions:
           upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
           granted_capabilities (for an upgrade: beyond each host's own),
           confirm_scope_change and scope_digest. For package updates:
-          security_only, and for an install check_id and restart.
+          security_only, and for an install check_id and restart. For SSH keys:
+          fingerprints and names (their comments), to add them user and keys, to
+          remove them last_way_in, to restore files of (a task) and of_kind.
         type: object
       retry_of:
         description: RetryOf is the task this one repeats for some of its hosts.
@@ -6802,6 +6811,77 @@ definitions:
     - state
     - unknown
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostWorkItem:
+    properties:
+      automatic:
+        description: |-
+          Automatic: a schedule or a new host began the task, not a person. The user
+          is then the one who set it up.
+        type: boolean
+      host_id:
+        type: string
+      id:
+        description: ID tells the entries apart.
+        type: string
+      kind:
+        enum:
+        - terminal
+        - desktop
+        - download
+        - upload
+        - command
+        - tunnel
+        - task
+        type: string
+      mine:
+        type: boolean
+      started_at_ms:
+        type: integer
+      task_id:
+        description: TaskID is there only for who may open the task.
+        type: string
+      task_kind:
+        description: TaskKind is what a task does.
+        enum:
+        - exec
+        - connect_check
+        - agent_upgrade
+        - plugin_install
+        - plugin_upgrade
+        - package_check
+        - package_install
+        - ssh_key_add
+        - ssh_key_remove
+        - ssh_key_restore
+        type: string
+      user_id:
+        type: string
+      username:
+        description: Username is empty for a user that was deleted.
+        type: string
+    required:
+    - automatic
+    - host_id
+    - id
+    - kind
+    - mine
+    - started_at_ms
+    - user_id
+    - username
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostWorkList:
+    properties:
+      truncated:
+        description: 'Truncated: there is more than the list has.'
+        type: boolean
+      work:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkItem'
+        type: array
+    required:
+    - truncated
+    - work
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostsByTagResult:
     properties:
       host_ids:
@@ -9244,6 +9324,70 @@ definitions:
     - host_id
     - host_keys
     - incomplete
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges:
+    properties:
+      files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyFile'
+        type: array
+      last_key:
+        description: LastKey are the users who have no key left.
+        items:
+          type: string
+        type: array
+      unchecked:
+        description: |-
+          Unchecked says that the keys were not collected again after removing, so
+          that only the change itself says that they are gone.
+        type: boolean
+      unseen:
+        description: |-
+          Unseen are the settings by which sshd may take keys that nobody looked at:
+          authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
+          does not say what it is.
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHKeyFile:
+    properties:
+      code:
+        description: |-
+          Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+          or of one that waits no_admin: only accounts that cannot become root could
+          sign in afterwards.
+        type: string
+      copy:
+        description: Copy is the old file, beside the new one.
+        type: string
+      error:
+        type: string
+      keys:
+        description: Keys is how many copies were added or removed.
+        type: integer
+      path:
+        type: string
+      sha256:
+        description: 'SHA256 is of the new file: only that one is replaced by the
+          copy again.'
+        type: string
+      state:
+        description: |-
+          State is changed, there (the key was there already), waiting (for an
+          approval), left (the key is there after all) or failed.
+        enum:
+        - changed
+        - there
+        - waiting
+        - left
+        - failed
+        type: string
+      user:
+        type: string
+    required:
+    - state
+    - user
     type: object
   github_com_WangYihang_Platypus_internal_operations.SSHKeyLastLogin:
     properties:
@@ -11755,6 +11899,10 @@ definitions:
       seq:
         description: Its place in the task.
         type: integer
+      ssh_keys:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges'
+        description: SSHKeys is what an SSH key task changed on the host.
       started_at_ms:
         type: integer
       state:
@@ -12043,6 +12191,61 @@ definitions:
     - plugin_id
     - project_id
     - request
+    type: object
+  internal_api.SSHKeysAdd:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      keys:
+        description: Keys are lines of .pub files, without options. At most 20.
+        example:
+        - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHIZCySbVkvz7WepTJAUSURwAQWdltwis1Rns+UyYG4
+          wei@thinkpad
+        items:
+          type: string
+        type: array
+      selector:
+        description: |-
+          Selector is how the hosts were chosen, such as "tag:env=prod". It is
+          recorded only.
+        type: string
+      user:
+        description: User is the account that the keys let in. It must exist on each
+          host.
+        example: deploy
+        type: string
+    required:
+    - agent_ids
+    - keys
+    - user
+    type: object
+  internal_api.SSHKeysRemove:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      fingerprints:
+        description: Fingerprints are the SHA256 fingerprints of the keys. At most
+          20.
+        example:
+        - SHA256:dWKmZXx5DJBFBIxeiK1/BrW2E4wfewN5EqOvoJDb0X0
+        items:
+          type: string
+        type: array
+      last_way_in:
+        description: |-
+          LastWayIn removes the keys also where nobody can sign in by SSH
+          afterwards. Without it such a host stays as it is, with the code
+          needs_approval.
+        type: boolean
+      selector:
+        type: string
+    required:
+    - agent_ids
+    - fingerprints
     type: object
   internal_api.ScriptChange:
     properties:
@@ -12384,6 +12587,14 @@ definitions:
     type: object
   internal_api.addMemberRequest:
     properties:
+      ends_at:
+        description: |-
+          EndsAt is when the access ends by itself. Without it, a member keeps the
+          end they have, and a new one has none.
+        type: string
+      no_end:
+        description: NoEnd takes the end away.
+        type: boolean
       role:
         example: operator
         type: string
@@ -12829,6 +13040,24 @@ definitions:
     required:
     - new_password
     - old_password
+    type: object
+  internal_api.createInvitationRequest:
+    properties:
+      projects:
+        items:
+          $ref: '#/definitions/internal_api.userProjectRole'
+        type: array
+      recipient:
+        description: Recipient says whom it is for. Only the list and the activity
+          log show it.
+        example: Alice
+        type: string
+      role:
+        example: operator
+        type: string
+    required:
+    - recipient
+    - role
     type: object
   internal_api.createProjectRequest:
     properties:
@@ -14253,6 +14482,14 @@ definitions:
     - pubkey_pem
     - serial
     type: object
+  internal_api.joinedByLink:
+    properties:
+      made_by:
+        description: MadeBy is empty when that user was deleted.
+        type: string
+    required:
+    - made_by
+    type: object
   internal_api.leakResponse:
     properties:
       auditor_id:
@@ -14305,6 +14542,23 @@ definitions:
     - risk
     - title
     type: object
+  internal_api.linkAccountRequest:
+    properties:
+      password:
+        example: correct-horse-battery-staple
+        minLength: 8
+        type: string
+      secret:
+        example: the-part-of-the-link-after-the-hash
+        type: string
+      username:
+        example: alice
+        type: string
+    required:
+    - password
+    - secret
+    - username
+    type: object
   internal_api.linkBackupRequest:
     properties:
       account_password:
@@ -14314,6 +14568,54 @@ definitions:
         description: Code of the caller's second factor, or a recovery code, if they
           have one.
         type: string
+    type: object
+  internal_api.linkPasswordRequest:
+    properties:
+      password:
+        example: correct-horse-battery-staple
+        minLength: 8
+        type: string
+      secret:
+        example: the-part-of-the-link-after-the-hash
+        type: string
+    required:
+    - password
+    - secret
+    type: object
+  internal_api.linkPurpose:
+    properties:
+      expires_at:
+        type: string
+      kind:
+        enum:
+        - invitation
+        - password
+        type: string
+      made_by:
+        description: MadeBy is empty when that user was deleted.
+        type: string
+      projects:
+        items:
+          $ref: '#/definitions/internal_api.userProject'
+        type: array
+      role:
+        type: string
+      username:
+        description: Username is the user who gets a new password.
+        type: string
+    required:
+    - expires_at
+    - kind
+    - made_by
+    - projects
+    type: object
+  internal_api.linkRequest:
+    properties:
+      secret:
+        example: the-part-of-the-link-after-the-hash
+        type: string
+    required:
+    - secret
     type: object
   internal_api.listActivitiesResponse:
     properties:
@@ -14543,6 +14845,9 @@ definitions:
     type: object
   internal_api.memberResponse:
     properties:
+      ends_at:
+        description: EndsAt is when the access ends by itself, if it does.
+        type: string
       role:
         type: string
       user_id:
@@ -14553,6 +14858,22 @@ definitions:
     - role
     - user_id
     - username
+    type: object
+  internal_api.newLinkJSON:
+    properties:
+      expires_at:
+        type: string
+      id:
+        type: string
+      secret:
+        description: |-
+          Secret is shown only here. The link is the address of the server with
+          /link# and the secret.
+        type: string
+    required:
+    - expires_at
+    - id
+    - secret
     type: object
   internal_api.newSecretRequest:
     properties:
@@ -14589,6 +14910,53 @@ definitions:
         type: string
     required:
     - until
+    type: object
+  internal_api.openLinkJSON:
+    properties:
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      kind:
+        enum:
+        - invitation
+        - password
+        type: string
+      made_by:
+        description: MadeBy is empty when that user was deleted.
+        type: string
+      other_projects:
+        description: that the caller cannot see
+        type: integer
+      projects:
+        items:
+          $ref: '#/definitions/internal_api.userProject'
+        type: array
+      recipient:
+        type: string
+      refused:
+        description: |-
+          Refused says why the link would not work now: maker, who made it may not
+          give this any more; changed, a role, project or user in it is not what it was.
+        enum:
+        - maker
+        - changed
+        type: string
+      role:
+        type: string
+      username:
+        description: Username is the user who gets a new password.
+        type: string
+    required:
+    - created_at
+    - expires_at
+    - id
+    - kind
+    - made_by
+    - other_projects
+    - projects
     type: object
   internal_api.openTunnelRequest:
     properties:
@@ -16145,6 +16513,11 @@ definitions:
     properties:
       id:
         type: string
+      joined_by_link:
+        allOf:
+        - $ref: '#/definitions/internal_api.joinedByLink'
+        description: JoinedByLink is there for a user who joined with an invitation
+          link.
       other_projects:
         description: OtherProjects counts the user's projects the caller cannot see.
         type: integer
@@ -16170,6 +16543,9 @@ definitions:
     type: object
   internal_api.userProject:
     properties:
+      ends_at:
+        description: EndsAt is when the access ends by itself, if it does.
+        type: string
       id:
         type: string
       name:
@@ -16183,6 +16559,10 @@ definitions:
     type: object
   internal_api.userProjectRole:
     properties:
+      ends_at:
+        description: EndsAt is when the access ends by itself. Without it, it has
+          no end.
+        type: string
       project_id:
         type: string
       role:
@@ -16703,6 +17083,106 @@ paths:
       summary: JSON Schema of the documents
       tags:
       - account
+  /api/v1/account-links:
+    get:
+      description: Who used a link, and when, is in the activity log. Needs admin:users.
+      operationId: list_account_links
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              links:
+                items:
+                  $ref: '#/definitions/internal_api.openLinkJSON'
+                type: array
+            type: object
+        "403":
+          description: missing admin:users
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: List the open links for new users and new passwords
+      tags:
+      - users
+      x-permissions:
+      - admin:users
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Whoever opens the link chooses a user name and a password. It works once, for
+        seven days, and only while the caller may still give what is in it. The rights
+        needed are those of create_user. It cannot make an administrator.
+      operationId: create_invitation
+      parameters:
+      - description: Whom it is for, and what they get
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.createInvitationRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.newLinkJSON'
+        "400":
+          description: invalid body or role, or the role of an administrator
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:users
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: too many open links
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Invite somebody with a link
+      tags:
+      - users
+      x-example:
+        recipient: Alice
+        role: operator
+      x-permissions:
+      - admin:users
+  /api/v1/account-links/{id}:
+    delete:
+      description: Needs admin:users.
+      operationId: delete_account_link
+      parameters:
+      - description: Link ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: missing admin:users
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no open link has this ID
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Take back a link
+      tags:
+      - users
+      x-permissions:
+      - admin:users
   /api/v1/account/access:
     get:
       description: |-
@@ -18336,6 +18816,128 @@ paths:
       tags:
       - auth
       x-web-ui: true
+  /api/v1/auth/link:
+    post:
+      consumes:
+      - application/json
+      description: That does not use it up. The secret is the credential.
+      operationId: look_at_account_link
+      parameters:
+      - description: The secret of the link
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.linkRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.linkPurpose'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: 'the link does not work: wrong, used, taken back, too old or
+            refused'
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong links; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: See what a link is for
+      tags:
+      - auth
+      x-example:
+        secret: the-part-of-the-link-after-the-hash
+  /api/v1/auth/link/account:
+    post:
+      consumes:
+      - application/json
+      description: 'Uses the link up, and gives no session: sign in afterwards.'
+      operationId: use_invitation
+      parameters:
+      - description: The secret of the link, and the name and password you choose
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.linkAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.userBody'
+        "400":
+          description: invalid body, name or password; the link still works
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: the link does not work
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the user name is taken; the link still works
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong links or taken names; Retry-After says how long
+            to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Create your account with an invitation
+      tags:
+      - auth
+      x-example:
+        password: correct-horse-battery-staple
+        secret: the-part-of-the-link-after-the-hash
+        username: alice
+  /api/v1/auth/link/password:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Uses the link up, signs you out everywhere and revokes your tokens. It gives no
+        session: sign in afterwards, with the code if you have a second factor.
+      operationId: use_password_link
+      parameters:
+      - description: The secret of the link and the new password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.linkPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.userBody'
+        "400":
+          description: invalid body or password; the link still works
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: the link does not work
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong links; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Set your new password with a link
+      tags:
+      - auth
+      x-example:
+        password: correct-horse-battery-staple
+        secret: the-part-of-the-link-after-the-hash
   /api/v1/auth/login:
     post:
       consumes:
@@ -23253,7 +23855,7 @@ paths:
     get:
       description: |-
         Newest first. Lists only the kinds of task the caller may run
-        (exec, package_check and package_install need hosts:exec, agent_upgrade
+        (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
         hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
       operationId: bulk_task_list
       parameters:
@@ -23264,7 +23866,8 @@ paths:
         type: string
         x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
       - description: 'only these kinds, separated by commas: exec, connect_check,
-          agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install'
+          agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install,
+          ssh_key_add, ssh_key_remove, ssh_key_restore'
         in: query
         name: kind
         type: string
@@ -23569,6 +24172,60 @@ paths:
       summary: Get one host of a bulk task
       tags:
       - bulk-tasks
+      x-permissions:
+      - hosts:exec
+  /api/v1/projects/{pid}/bulk_tasks/{id}/restore:
+    post:
+      description: |-
+        Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
+        changed since stays as it is, with the code changed_since. The answer is a bulk task of
+        kind ssh_key_restore. Needs hosts:exec.
+      operationId: ssh_keys_restore
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the bulk task to undo
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: the task did not change SSH keys
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such task
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the task still runs, or replaced no file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Restore SSH keys
+      tags:
+      - ssh-keys
       x-permissions:
       - hosts:exec
   /api/v1/projects/{pid}/bulk_tasks/{id}/retry:
@@ -24270,6 +24927,46 @@ paths:
       x-permissions:
       - hosts:enroll
       x-web-ui: true
+  /api/v1/projects/{pid}/host_work:
+    get:
+      description: |-
+        Open terminals, desktops and tunnels, running transfers and tasks, and commands
+        that run for more than 2 seconds, the longest first, at most 500. Look before you
+        restart something. It never says which command, file or port. Needs activity:read.
+      operationId: list_host_work
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Only on this host
+        in: query
+        name: host_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkList'
+        "403":
+          description: missing activity:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Who works on the hosts now
+      tags:
+      - hosts
+      x-permissions:
+      - activity:read
   /api/v1/projects/{pid}/hosts:
     get:
       description: |-
@@ -32534,7 +33231,8 @@ paths:
       description: |-
         Name the user by user_id or by username; by username only somebody who is
         not a member yet. The caller must hold every permission of the role, and
-        of the role the member has. Needs projects:settings.
+        of the role the member has; one whose own access ends gives and changes nothing
+        that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
       operationId: add_project_member
       parameters:
       - description: Project ID
@@ -32555,7 +33253,8 @@ paths:
         "204":
           description: No Content
         "400":
-          description: invalid body or role, or no user has the username
+          description: invalid body or role, an end that has passed, or no user has
+            the username
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
@@ -32567,7 +33266,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: a member already, or the last admin of the project
+          description: a member already, or the last admin whose access has no end
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":
@@ -32576,7 +33275,7 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Add a member, or change their role
+      summary: Add a member, or change their role or the end of their access
       tags:
       - projects
       x-example:
@@ -35067,6 +35766,117 @@ paths:
       x-permissions:
       - hosts:read
       x-web-ui: true
+  /api/v1/projects/{pid}/ssh_keys/add:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Adds public keys to the first authorized keys file of one user on each host. A key that
+        is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
+        bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
+      operationId: ssh_keys_add
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: the keys, the user and the hosts
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SSHKeysAdd'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, a private, weak or unreadable key, no host or
+            more than 500
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Add SSH keys on hosts
+      tags:
+      - ssh-keys
+      x-example:
+        agent_ids:
+        - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        keys:
+        - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHIZCySbVkvz7WepTJAUSURwAQWdltwis1Rns+UyYG4
+          wei@thinkpad
+        user: deploy
+      x-permissions:
+      - hosts:exec
+  /api/v1/projects/{pid}/ssh_keys/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Removes every copy of the keys from the authorized keys files that sshd reads, for all
+        accounts of each host. The old file stays beside the new one. A host where nobody could
+        sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
+        removes them there too. Open sessions are not ended. The answer is a bulk task of kind
+        ssh_key_remove. Needs hosts:exec.
+      operationId: ssh_keys_remove
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: the keys and the hosts
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SSHKeysRemove'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, not a fingerprint, no host or more than 500
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove SSH keys from hosts
+      tags:
+      - ssh-keys
+      x-example:
+        agent_ids:
+        - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        fingerprints:
+        - SHA256:dWKmZXx5DJBFBIxeiK1/BrW2E4wfewN5EqOvoJDb0X0
+      x-permissions:
+      - hosts:exec
   /api/v1/projects/{pid}/topology:
     get:
       description: |-
@@ -36161,6 +36971,54 @@ paths:
         role: operator
       x-permissions:
       - admin:users
+  /api/v1/users/{id}/password-link:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
+        is used; then the user is signed out everywhere and their tokens are revoked. A
+        second factor stays. The rights needed are those of a new password by update_user;
+        for an administrator it takes a signed-in session, with account_password (and code).
+      operationId: create_password_link
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: For an administrator
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.newLinkJSON'
+        "403":
+          description: confirmation_required, session_required, or missing admin:users
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the caller, or too many open links
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Let a user set a new password with a link
+      tags:
+      - users
+      x-permissions:
+      - admin:users
   /api/v1/users/{id}/second-factor/remove:
     post:
       consumes:
@@ -36314,6 +37172,9 @@ tags:
 - description: Look for updates of the packages on hosts, and install them.
   name: package-updates
   x-title: Package updates
+- description: Add SSH keys on hosts, remove them, and undo that.
+  name: ssh-keys
+  x-title: SSH keys
 - description: List, read, write and copy the files of a host.
   name: files
   x-title: Files

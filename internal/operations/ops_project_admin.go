@@ -14,7 +14,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // Creates and deletes projects, reads them, and changes their settings and
@@ -75,13 +74,16 @@ type AddMemberRequest struct {
 	UserID   string `json:"user_id"`
 	Username string `json:"username"`
 	Role     string `json:"role"`
+	// EndsAt is when the access ends by itself, the zero time for never. Nil
+	// leaves a member the end they have.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
 }
 
 // The caller must hold every permission of the role it hands out and
 // of the member's current role, so it cannot demote or replace a
 // member who holds more than it does.
 func (r *AddMemberRequest) scope() Scope {
-	return Scope{Project: r.Project, Grants: &GrantRef{Role: r.Role, MemberRole: r.UserID}}
+	return Scope{Project: r.Project, Grants: &GrantRef{Role: r.Role, Ends: r.EndsAt, MemberRole: r.UserID}}
 }
 
 // RemoveMemberRequest removes a member.
@@ -261,8 +263,12 @@ func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (
 // answer AddMember would give the caller.
 func (s *Service) listProjectRoles(ctx context.Context, c *Call, req *ProjectRequest) (*AssignableRoles, error) {
 	yes := true
+	var until time.Time // somebody whose own access ends can give the role until then
+	if own, err := s.db.Projects().Member(ctx, req.Project, c.Caller.UserID); err == nil {
+		until = own.EndsAt
+	}
 	return s.assignableRoles(ctx, storage.RoleFilter{IsProject: &yes}, func(slug string) error {
-		return s.AddMember.Check(ctx, c.Caller.asking(), &AddMemberRequest{Project: req.Project, Role: slug})
+		return s.AddMember.Check(ctx, c.Caller.asking(), &AddMemberRequest{Project: req.Project, Role: slug, EndsAt: &until})
 	})
 }
 
@@ -274,9 +280,15 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 	if err != nil {
 		return nil, err
 	}
-	c.setMeta("role", string(role))
+	// The end that the caller was allowed to give, also where the request names
+	// none: the member's own may have passed since.
+	m := storage.Membership{ProjectID: c.Resource.ProjectID, Role: role, EndsAt: c.Resource.GrantEnds[0]}
+	if err := s.checkEnd(ctx, m); err != nil {
+		return nil, err
+	}
+	setMembershipMeta(c, m)
 	if req.Username != "" {
-		return s.addMemberByName(ctx, c, strings.TrimSpace(req.Username), role)
+		return s.addMemberByName(ctx, c, strings.TrimSpace(req.Username), m)
 	}
 	c.setTarget("user", req.UserID, req.UserID)
 	u, err := s.db.Users().GetByID(ctx, req.UserID)
@@ -287,7 +299,7 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 		return nil, userLookup(err, "add member")
 	}
 	c.setTarget("user", u.ID, u.Username)
-	err = s.db.Projects().SetMemberRoleKeepAdmin(ctx, c.Resource.ProjectID, u.ID, role, string(authz.ProjectsSettings))
+	err = s.db.Projects().SetMemberKeepAdmin(ctx, u.ID, m, string(authz.ProjectsSettings))
 	if err != nil {
 		return nil, memberChanged(err, "add member")
 	}
@@ -300,7 +312,7 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 // answer that says no more than that nobody was added, every try is in
 // the activity log, and tries are limited whether they find someone or
 // not.
-func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, role user.Role) (*Done, error) {
+func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, m storage.Membership) (*Done, error) {
 	c.setTarget("user", "", name)
 	if s.nameLimiter != nil && !s.nameLimiter.Allow(c.Caller.rateKey()) {
 		err := Errorf(apierror.CodeRateLimited, "too many users added by name: wait a minute, then try again")
@@ -315,7 +327,7 @@ func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, rol
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "add member", Err: err}
 	}
 	c.setTarget("user", u.ID, u.Username)
-	err = s.db.Projects().InsertMember(ctx, c.Resource.ProjectID, u.ID, role)
+	err = s.db.Projects().InsertMember(ctx, u.ID, m)
 	if storage.IsUniqueViolation(err) {
 		return nil, Errorf(apierror.CodeAlreadyExists, "%s is already a member", u.Username)
 	}
@@ -323,6 +335,13 @@ func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, rol
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "add member", Err: err}
 	}
 	return &Done{}, nil
+}
+
+func setMembershipMeta(c *Call, m storage.Membership) {
+	c.setMeta("role", string(m.Role))
+	if !m.EndsAt.IsZero() {
+		c.setMeta("ends_at", m.EndsAt.UTC().Format(time.RFC3339))
+	}
 }
 
 func (s *Service) removeMember(ctx context.Context, c *Call, req *RemoveMemberRequest) (*Done, error) {
@@ -343,7 +362,7 @@ func memberChanged(err error, msg string) error {
 	case errors.Is(err, storage.ErrNotFound):
 		return Errorf(apierror.CodeNotFound, "member not found")
 	case errors.Is(err, storage.ErrLastProjectAdmin):
-		return Errorf(apierror.CodeConflict, "a project must keep at least one admin")
+		return errNoLastingAdmin()
 	}
 	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }

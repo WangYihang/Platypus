@@ -195,6 +195,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	logHub := logingest.New(logingest.Options{}, nil)
 	tunnels := operations.NewTunnels(db, cl.links, settingsReg)
 	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel)).WithTunnels(tunnels)
+	cl.elector.Add("member-ends", projectsH.RunMemberEnds)
 
 	// The agent binaries and the installer; for where the binaries come from
 	// see agent_releases.go.

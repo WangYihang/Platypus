@@ -64,6 +64,7 @@ func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rba
 	base.POST("/connect", v2BulkConnect(ops))
 	base.POST("/sys_info", v2BulkSysInfo(ops))
 	registerV1BulkTaskRoutes(engine, ops, rbac)
+	registerV1SSHKeyRoutes(engine, ops, rbac)
 	return tasks
 }
 

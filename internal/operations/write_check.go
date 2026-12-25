@@ -26,16 +26,17 @@ func (r *refusedWrite) Unwrap() error { return r.err }
 // still has the right, as the same user of the hosts: this may have ended since
 // authorize.
 func (s *Service) checkWrites(ctx context.Context, c *Call) context.Context {
+	if c.Caller.TokenID == "" {
+		return ctx // the server itself, or somebody who signs in
+	}
+	return s.checkRights(ctx, c)
+}
+
+// checkRights is checkWrites also for a caller without a session: who made an
+// account link, when somebody uses it.
+func (s *Service) checkRights(ctx context.Context, c *Call) context.Context {
 	return storage.WithWriteCheck(ctx, func(ctx context.Context, w *storage.WriteReader) error {
-		p := c.Caller.Principal
-		if p.TokenID == "" {
-			return nil // the server itself, or somebody who signs in
-		}
-		err := w.HoldToken(ctx, p.TokenID)
-		if errors.Is(err, storage.ErrSignedOut) {
-			return &refusedWrite{&Error{Kind: apierror.CodeUnauthenticated, Msg: "you were signed out", Err: err}}
-		}
-		if err != nil || c.rightsUsed {
+		if err := holdToken(ctx, w, c.Caller.TokenID); err != nil || c.rightsUsed {
 			return err
 		}
 		return s.stillAllowed(ctx, w, c)
@@ -78,6 +79,17 @@ func (s *Service) mayAct(ctx context.Context) error {
 		return nil
 	}
 	return storage.AskWriteCheck(ctx, s.db)
+}
+
+func holdToken(ctx context.Context, w *storage.WriteReader, id string) error {
+	if id == "" {
+		return nil
+	}
+	err := w.HoldToken(ctx, id)
+	if errors.Is(err, storage.ErrSignedOut) {
+		return &refusedWrite{&Error{Kind: apierror.CodeUnauthenticated, Msg: "you were signed out", Err: err}}
+	}
+	return err
 }
 
 // neededAction is what authorize asked for: that of the bulk task, if the call

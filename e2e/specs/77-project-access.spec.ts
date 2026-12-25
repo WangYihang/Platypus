@@ -31,6 +31,7 @@ test("a user created for one project sees that project and no other", async ({ p
     await loginAsAdmin(page);
     await page.goto(`${baseURL}/admin/users`);
     await page.getByRole("button", { name: "New user" }).click();
+    await page.getByRole("radio", { name: "Set a password myself" }).click();
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Initial password").fill(PASSWORD);
     await expect(page.getByText("This user will see no project until you add one.")).toBeVisible();

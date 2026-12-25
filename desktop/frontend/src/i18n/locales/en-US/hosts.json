@@ -307,6 +307,18 @@
             "securityHint": "Only what the repositories mark as a security fix.",
             "all": "All updates",
             "allHint": "Everything that has a newer version."
+        },
+        "addKey": {
+            "menu": "Add SSH keys…",
+            "title_one": "Add SSH keys on {{count}} host",
+            "title_other": "Add SSH keys on {{count}} hosts",
+            "submit_one": "Add on {{count}} host",
+            "submit_other": "Add on {{count}} hosts",
+            "description": "The keys are added to the authorized_keys file of the user. A host that has a key already keeps it as it is. For Linux hosts.",
+            "keys": "Public keys",
+            "keysHint": "The content of .pub files, one key per line.",
+            "user": "User",
+            "userHint": "The user must exist on each host."
         }
     },
     "machines": {

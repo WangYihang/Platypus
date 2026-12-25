@@ -9,6 +9,7 @@ vi.mock("@/lib/api", async (orig) => ({
     ...(await orig<typeof import("@/lib/api")>()),
     startBulkExec: vi.fn(),
     startBulkAgentUpgrade: vi.fn(),
+    addSSHKeys: vi.fn(),
     checkPackageUpdates: vi.fn(),
     getAgentUpgradeSummary: vi.fn(),
 }));
@@ -28,6 +29,7 @@ import {
     type AgentUpgradeSummary,
     type BulkTask,
     type Host,
+    addSSHKeys,
     checkPackageUpdates,
     getAgentUpgradeSummary,
     startBulkAgentUpgrade,
@@ -43,6 +45,7 @@ import { type MarketplaceBuild, type MarketplacePlugin, inspectMarketplacePlugin
 import { confirmWith } from "@/testing/dialogs";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
+import BulkAddKeyDialog from "./BulkAddKeyDialog";
 import BulkExecDialog from "./BulkExecDialog";
 import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
 import BulkPluginUpgradeDialog from "./BulkPluginUpgradeDialog";
@@ -232,4 +235,20 @@ it("checks for updates at once, for security only unless told otherwise", async 
     await user.click(screen.getByRole("button", { name: "Check 3 hosts" }));
     await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
     expect(checkPackageUpdates).toHaveBeenCalledWith("p1", { agent_ids: ["a1", "a2", "a3"], security_only: false, selector: "tag:env=prod" });
+});
+
+it("adds keys, one per line, for a user", async () => {
+    vi.mocked(addSSHKeys).mockResolvedValue(task);
+    const user = userEvent.setup();
+    renderWithQueryClient(<BulkAddKeyDialog {...props()} />);
+    fireEvent.change(screen.getByLabelText("Public keys"), { target: { value: " ssh-ed25519 AAAA a \n\nssh-ed25519 BBBB b" } });
+    await user.type(screen.getByLabelText(/to confirm/), "3");
+    const add = screen.getByRole("button", { name: "Add on 3 hosts" });
+    expect(add).toBeDisabled();
+    await user.type(screen.getByLabelText("User"), "deploy");
+    await user.click(add);
+    await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
+    expect(addSSHKeys).toHaveBeenCalledWith("p1", {
+        agent_ids: ["a1", "a2", "a3"], user: "deploy", keys: ["ssh-ed25519 AAAA a", "ssh-ed25519 BBBB b"], selector: "tag:env=prod",
+    });
 });

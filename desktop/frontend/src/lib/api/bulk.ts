@@ -42,6 +42,12 @@ export type BulkTaskRequest = {
     security_only?: boolean;
     restart?: boolean;
     check_id?: string;
+    /** Of SSH keys; a name is a key's comment, or empty. */
+    fingerprints?: string[];
+    names?: string[];
+    user?: string;
+    last_way_in?: boolean;
+    of?: string;
 };
 
 /** One host of a task. Mirrors operations.BulkTaskHostView. */

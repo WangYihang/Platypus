@@ -206,6 +206,45 @@ test.describe("on many hosts", () => {
     });
 });
 
+test("an SSH key is added on two hosts, and removed also where it was the last way in", async ({ page }) => {
+    const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDXqV5bPpP0mBYJ0e8rG4mT1hUoWc7nQx2sKf9LdZaE3 ada@laptop";
+    await fakeFleet(page);
+    const { keyChanges } = await fakeTasks(page);
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/hosts");
+    for (const host of ["web-fra-01", "cache-fra-01"]) await page.getByRole("checkbox", { name: `Select ${host}` }).click();
+    await page.getByTestId("selection-bar").getByRole("button", { name: "Add SSH keys…" }).click();
+    const add = page.getByTestId("bulk-add-key-dialog");
+    await add.getByLabel("Public keys").fill(KEY);
+    await add.getByLabel("User").fill("ada");
+    await add.getByLabel(/to confirm/).fill("2");
+    await add.getByRole("button", { name: "Add on 2 hosts" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Add SSH key: ada@laptop" })).toBeVisible();
+    await expect(counts(page)).toHaveText("2 succeeded");
+    expect(keyChanges[0]).toMatchObject({ user: "ada", keys: [KEY], agent_ids: { length: 2 } });
+
+    // The inventory knows the key on one host; the other Linux hosts are looked at too.
+    await page.goto("/projects/default/inventory?kind=ssh-keys");
+    await page.getByTestId("ssh-key-matches-table").locator("tbody tr", { hasText: "ada@laptop" }).getByRole("checkbox").click();
+    await page.getByRole("button", { name: "Remove keys…" }).click();
+    const remove = page.getByTestId("remove-keys-dialog");
+    await expect(remove.getByRole("checkbox", { name: /Also look on the \d+ other Linux/ })).toBeChecked();
+    const go = remove.getByRole("button", { name: /^Remove from \d+ hosts$/ });
+    await expect(go).toBeDisabled();
+    const n = (await go.textContent())!.match(/\d+/)![0];
+    await remove.getByLabel(/to confirm/).fill(n);
+    await go.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Remove SSH key: ada@laptop" })).toBeVisible();
+    await expect(page.getByText("1 host needs your approval")).toBeVisible();
+    expect(keyChanges[1]!.agent_ids).toHaveLength(Number(n));
+
+    await page.getByRole("button", { name: "Remove there too…" }).click();
+    await page.getByRole("button", { name: "Remove on 1 host" }).click();
+    await expect(counts(page)).toHaveText("1 succeeded");
+    const { agent_ids, fingerprints } = keyChanges[1]!;
+    expect(keyChanges[2]).toEqual({ agent_ids: agent_ids.slice(0, 1), fingerprints, last_way_in: true });
+});
+
 test.describe("roles", () => {
     test("a viewer is offered no task and no bulk action", async ({ page }) => {
         const asked: string[] = [];
@@ -233,6 +272,7 @@ test.describe("roles", () => {
         await page.getByRole("checkbox", { name: "Select web-fra-01" }).click();
         const bar = page.getByTestId("selection-bar");
         await expect(bar.getByRole("button", { name: "Run command…" })).toBeVisible();
+        await expect(bar.getByRole("button", { name: "Add SSH keys…" })).toBeVisible();
         await expect(bar.getByRole("button", { name: /Upgrade|Install plugin|Tag/ })).toHaveCount(0);
         await page.goto(TASKS);
         await expect(page.getByTestId("tasks-table").or(page.getByText("No tasks yet")).first()).toBeVisible();

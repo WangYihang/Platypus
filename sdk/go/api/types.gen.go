@@ -195,6 +195,11 @@ type ActivityView struct {
 }
 
 type AddMemberRequest struct {
+	// EndsAt is when the access ends by itself. Without it, a member keeps the
+	// end they have, and a new one has none.
+	EndsAt *string `json:"ends_at,omitzero"`
+	// NoEnd takes the end away.
+	NoEnd    *bool   `json:"no_end,omitzero"`
 	Role     string  `json:"role"`
 	UserID   *string `json:"user_id,omitzero"`
 	Username *string `json:"username,omitzero"`
@@ -1523,8 +1528,10 @@ type BulkTaskHostResponse struct {
 	// command.
 	Result *BulkExecResult `json:"result,omitzero"`
 	// Its place in the task.
-	Seq         int64 `json:"seq"`
-	StartedAtMs int64 `json:"started_at_ms,omitzero"`
+	Seq int64 `json:"seq"`
+	// SSHKeys is what an SSH key task changed on the host.
+	SSHKeys     *SSHKeyChanges `json:"ssh_keys,omitzero"`
+	StartedAtMs int64          `json:"started_at_ms,omitzero"`
 	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
 	State string `json:"state"`
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
@@ -1560,8 +1567,10 @@ type BulkTaskHostView struct {
 	// before, and for a host the task did not get to.
 	Plugin *BulkInstallReply `json:"plugin,omitzero"`
 	// Its place in the task.
-	Seq         int64 `json:"seq"`
-	StartedAtMs int64 `json:"started_at_ms,omitzero"`
+	Seq int64 `json:"seq"`
+	// SSHKeys is what an SSH key task changed on the host.
+	SSHKeys     *SSHKeyChanges `json:"ssh_keys,omitzero"`
+	StartedAtMs int64          `json:"started_at_ms,omitzero"`
 	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
 	State string `json:"state"`
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
@@ -1607,7 +1616,7 @@ type BulkTaskView struct {
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	// NewHosts: it runs the script on hosts because they are new.
@@ -1622,7 +1631,9 @@ type BulkTaskView struct {
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
 	// confirm_scope_change and scope_digest. For package updates:
-	// security_only, and for an install check_id and restart.
+	// security_only, and for an install check_id and restart. For SSH keys:
+	// fingerprints and names (their comments), to add them user and keys, to
+	// remove them last_way_in, to restore files of (a task) and of_kind.
 	Request map[string]any `json:"request,omitzero"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string `json:"retry_of,omitzero"`
@@ -2115,6 +2126,13 @@ type CreateHostReportRequest struct {
 	// Values: include the values of environment variables. Needs
 	// inventory:secrets.
 	Values *bool `json:"values,omitzero"`
+}
+
+type CreateInvitationRequest struct {
+	Projects []UserProjectRole `json:"projects,omitzero"`
+	// Recipient says whom it is for. Only the list and the activity log show it.
+	Recipient string `json:"recipient"`
+	Role      string `json:"role"`
 }
 
 type CreateProjectRequest struct {
@@ -3672,6 +3690,33 @@ type HostVulnerabilityCheck struct {
 	Unknown int64  `json:"unknown"`
 }
 
+type HostWorkItem struct {
+	// Automatic: a schedule or a new host began the task, not a person. The user
+	// is then the one who set it up.
+	Automatic bool   `json:"automatic"`
+	HostID    string `json:"host_id"`
+	// ID tells the entries apart.
+	ID string `json:"id"`
+	// One of: terminal, desktop, download, upload, command, tunnel, task
+	Kind        string `json:"kind"`
+	Mine        bool   `json:"mine"`
+	StartedAtMs int64  `json:"started_at_ms"`
+	// TaskID is there only for who may open the task.
+	TaskID string `json:"task_id,omitzero"`
+	// TaskKind is what a task does.
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
+	TaskKind string `json:"task_kind,omitzero"`
+	UserID   string `json:"user_id"`
+	// Username is empty for a user that was deleted.
+	Username string `json:"username"`
+}
+
+type HostWorkList struct {
+	// Truncated: there is more than the list has.
+	Truncated bool           `json:"truncated"`
+	Work      []HostWorkItem `json:"work"`
+}
+
 type HostauditWarning struct {
 	Code    string `json:"code"`
 	Line    int64  `json:"line,omitzero"`
@@ -4404,6 +4449,11 @@ type IssuedCertItem struct {
 	Serial        int64  `json:"serial"`
 }
 
+type JoinedByLink struct {
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
+}
+
 type Key struct {
 	AllRepositories bool  `json:"all_repositories"`
 	CreatedUnix     int64 `json:"created_unix,omitzero"`
@@ -4464,11 +4514,38 @@ type Line struct {
 	Text string `json:"text"`
 }
 
+type LinkAccountRequest struct {
+	Password string `json:"password"`
+	Secret   string `json:"secret"`
+	Username string `json:"username"`
+}
+
 type LinkBackupRequest struct {
 	// AccountPassword is that of the caller.
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
+}
+
+type LinkPasswordRequest struct {
+	Password string `json:"password"`
+	Secret   string `json:"secret"`
+}
+
+type LinkPurpose struct {
+	ExpiresAt string `json:"expires_at"`
+	// One of: invitation, password
+	Kind string `json:"kind"`
+	// MadeBy is empty when that user was deleted.
+	MadeBy   string        `json:"made_by"`
+	Projects []UserProject `json:"projects"`
+	Role     string        `json:"role,omitzero"`
+	// Username is the user who gets a new password.
+	Username string `json:"username,omitzero"`
+}
+
+type LinkRequest struct {
+	Secret string `json:"secret"`
 }
 
 type ListActivitiesResponse struct {
@@ -4624,6 +4701,8 @@ type McpSettings struct {
 }
 
 type MemberResponse struct {
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt   string `json:"ends_at,omitzero"`
 	Role     string `json:"role"`
 	UserID   string `json:"user_id"`
 	Username string `json:"username"`
@@ -4791,6 +4870,14 @@ type NewHostRuns struct {
 	Runs []NewHostRunView `json:"runs"`
 }
 
+type NewLinkJSON struct {
+	ExpiresAt string `json:"expires_at"`
+	ID        string `json:"id"`
+	// Secret is shown only here. The link is the address of the server with
+	// /link# and the secret.
+	Secret string `json:"secret"`
+}
+
 type NewSecondFactor struct {
 	Secret string `json:"secret"`
 	// URI is what the QR code holds.
@@ -4842,6 +4929,27 @@ type OomKill struct {
 	Service     string `json:"service,omitzero"`
 	// ServiceLimit: the service reached its own limit.
 	ServiceLimit bool `json:"service_limit,omitzero"`
+}
+
+type OpenLinkJSON struct {
+	CreatedAt string `json:"created_at"`
+	ExpiresAt string `json:"expires_at"`
+	ID        string `json:"id"`
+	// One of: invitation, password
+	Kind string `json:"kind"`
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
+	// that the caller cannot see
+	OtherProjects int64         `json:"other_projects"`
+	Projects      []UserProject `json:"projects"`
+	Recipient     string        `json:"recipient,omitzero"`
+	// Refused says why the link would not work now: maker, who made it may not
+	// give this any more; changed, a role, project or user in it is not what it was.
+	// One of: maker, changed
+	Refused string `json:"refused,omitzero"`
+	Role    string `json:"role,omitzero"`
+	// Username is the user who gets a new password.
+	Username string `json:"username,omitzero"`
 }
 
 type OpenTunnelRequest struct {
@@ -6159,6 +6267,39 @@ type SSHD struct {
 	Version       *string `json:"version"`
 }
 
+type SSHKeyChanges struct {
+	Files []SSHKeyFile `json:"files,omitzero"`
+	// LastKey are the users who have no key left.
+	LastKey []string `json:"last_key,omitzero"`
+	// Unchecked says that the keys were not collected again after removing, so
+	// that only the change itself says that they are gone.
+	Unchecked bool `json:"unchecked,omitzero"`
+	// Unseen are the settings by which sshd may take keys that nobody looked at:
+	// authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
+	// does not say what it is.
+	Unseen []string `json:"unseen,omitzero"`
+}
+
+type SSHKeyFile struct {
+	// Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+	// or of one that waits no_admin: only accounts that cannot become root could
+	// sign in afterwards.
+	Code string `json:"code,omitzero"`
+	// Copy is the old file, beside the new one.
+	Copy  string `json:"copy,omitzero"`
+	Error string `json:"error,omitzero"`
+	// Keys is how many copies were added or removed.
+	Keys int64  `json:"keys,omitzero"`
+	Path string `json:"path,omitzero"`
+	// SHA256 is of the new file: only that one is replaced by the copy again.
+	SHA256 string `json:"sha256,omitzero"`
+	// State is changed, there (the key was there already), waiting (for an
+	// approval), left (the key is there after all) or failed.
+	// One of: changed, there, waiting, left, failed
+	State string `json:"state"`
+	User  string `json:"user"`
+}
+
 type SSHKeyLastLogin struct {
 	HostUs    int64 `json:"host_us,omitzero"`
 	ProjectUs int64 `json:"project_us,omitzero"`
@@ -6199,6 +6340,28 @@ type SSHKeyView struct {
 	// Truncated: the options or the comment were cut.
 	Truncated bool   `json:"truncated,omitzero"`
 	User      string `json:"user,omitzero"`
+}
+
+type SSHKeysAdd struct {
+	AgentIDs []string `json:"agent_ids"`
+	// Keys are lines of .pub files, without options. At most 20.
+	Keys []string `json:"keys"`
+	// Selector is how the hosts were chosen, such as "tag:env=prod". It is
+	// recorded only.
+	Selector *string `json:"selector,omitzero"`
+	// User is the account that the keys let in. It must exist on each host.
+	User string `json:"user"`
+}
+
+type SSHKeysRemove struct {
+	AgentIDs []string `json:"agent_ids"`
+	// Fingerprints are the SHA256 fingerprints of the keys. At most 20.
+	Fingerprints []string `json:"fingerprints"`
+	// LastWayIn removes the keys also where nobody can sign in by SSH
+	// afterwards. Without it such a host stays as it is, with the code
+	// needs_approval.
+	LastWayIn *bool   `json:"last_way_in,omitzero"`
+	Selector  *string `json:"selector,omitzero"`
 }
 
 type SaveBackupCheckRequest struct {
@@ -7388,6 +7551,8 @@ type UserBody struct {
 
 type UserListing struct {
 	ID string `json:"id"`
+	// JoinedByLink is there for a user who joined with an invitation link.
+	JoinedByLink *JoinedByLink `json:"joined_by_link,omitzero"`
 	// OtherProjects counts the user's projects the caller cannot see.
 	OtherProjects int64 `json:"other_projects"`
 	// Those the caller can see.
@@ -7399,14 +7564,18 @@ type UserListing struct {
 }
 
 type UserProject struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt string `json:"ends_at,omitzero"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
 }
 
 type UserProjectRole struct {
-	ProjectID string `json:"project_id"`
-	Role      string `json:"role"`
+	// EndsAt is when the access ends by itself. Without it, it has no end.
+	EndsAt    *string `json:"ends_at,omitzero"`
+	ProjectID string  `json:"project_id"`
+	Role      string  `json:"role"`
 }
 
 type UserSession struct {

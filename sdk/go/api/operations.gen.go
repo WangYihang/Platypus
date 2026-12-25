@@ -35,10 +35,11 @@ func (c *Client) AcknowledgeAlerts(ctx context.Context, pid string, body *AlertA
 	return call[AcknowledgedAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/acknowledge", body: body})
 }
 
-// AddProjectMember: Add a member, or change their role
+// AddProjectMember: Add a member, or change their role or the end of their access
 // Name the user by user_id or by username; by username only somebody who is
 // not a member yet. The caller must hold every permission of the role, and
-// of the role the member has. Needs projects:settings.
+// of the role the member has; one whose own access ends gives and changes nothing
+// that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
 func (c *Client) AddProjectMember(ctx context.Context, pid string, body *AddMemberRequest) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/members", body: body})
 }
@@ -277,7 +278,7 @@ func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *Bu
 
 // BulkTaskListQuery is what BulkTaskList can be asked for.
 type BulkTaskListQuery struct {
-	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
+	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
 	Kind string `url:"kind"`
 	// unfinished tasks only
 	Active *bool `url:"active"`
@@ -291,7 +292,7 @@ type BulkTaskListQuery struct {
 
 // BulkTaskList: List bulk tasks
 // Newest first. Lists only the kinds of task the caller may run
-// (exec, package_check and package_install need hosts:exec, agent_upgrade
+// (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
 // hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
 func (c *Client) BulkTaskList(ctx context.Context, pid string, q *BulkTaskListQuery) (*BulkTasksResponse, error) {
 	return call[BulkTasksResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks", query: query(q)})
@@ -505,6 +506,23 @@ func (c *Client) CreateInspection(ctx context.Context, pid string, body *Inspect
 	return call[InspectionView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inspections", body: body})
 }
 
+// CreateInvitation: Invite somebody with a link
+// Whoever opens the link chooses a user name and a password. It works once, for
+// seven days, and only while the caller may still give what is in it. The rights
+// needed are those of create_user. It cannot make an administrator.
+func (c *Client) CreateInvitation(ctx context.Context, body *CreateInvitationRequest) (*NewLinkJSON, error) {
+	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/account-links", body: body})
+}
+
+// CreatePasswordLink: Let a user set a new password with a link
+// It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
+// is used; then the user is signed out everywhere and their tokens are revoked. A
+// second factor stays. The rights needed are those of a new password by update_user;
+// for an administrator it takes a signed-in session, with account_password (and code).
+func (c *Client) CreatePasswordLink(ctx context.Context, id string, body *ProofBody) (*NewLinkJSON, error) {
+	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/password-link", body: body})
+}
+
 // CreateProject: Create a project
 // The caller becomes its admin. Needs projects:create on the server.
 func (c *Client) CreateProject(ctx context.Context, body *CreateProjectRequest) (*ProjectResponse, error) {
@@ -542,6 +560,12 @@ func (c *Client) CreateRole(ctx context.Context, body *CreateRoleRequest) (*Role
 // account_password (and code). Needs admin:users.
 func (c *Client) CreateUser(ctx context.Context, body *CreateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/users", body: body})
+}
+
+// DeleteAccountLink: Take back a link
+// Needs admin:users.
+func (c *Client) DeleteAccountLink(ctx context.Context, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/account-links/" + url.PathEscape(id)})
 }
 
 // DeleteAlertChannel: Delete an alert channel
@@ -1743,6 +1767,17 @@ func (c *Client) IssuePAT(ctx context.Context, body *IssueAccountPATRequest) (*I
 	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat", body: body})
 }
 
+// ListAccountLinksAnswer is the answer of ListAccountLinks.
+type ListAccountLinksAnswer struct {
+	Links []OpenLinkJSON `json:"links,omitzero"`
+}
+
+// ListAccountLinks: List the open links for new users and new passwords
+// Who used a link, and when, is in the activity log. Needs admin:users.
+func (c *Client) ListAccountLinks(ctx context.Context) (*ListAccountLinksAnswer, error) {
+	return call[ListAccountLinksAnswer](ctx, c, request{method: "GET", path: "/api/v1/account-links"})
+}
+
 // ListActivitiesQuery is what ListActivities can be asked for.
 type ListActivitiesQuery struct {
 	// RFC3339 lower bound (inclusive)
@@ -2602,6 +2637,20 @@ func (c *Client) ListHostTransfers(ctx context.Context, pid string, hid string, 
 	return call[TransferListResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/transfers", query: query(q)})
 }
 
+// ListHostWorkQuery is what ListHostWork can be asked for.
+type ListHostWorkQuery struct {
+	// Only on this host
+	HostID string `url:"host_id"`
+}
+
+// ListHostWork: Who works on the hosts now
+// Open terminals, desktops and tunnels, running transfers and tasks, and commands
+// that run for more than 2 seconds, the longest first, at most 500. Look before you
+// restart something. It never says which command, file or port. Needs activity:read.
+func (c *Client) ListHostWork(ctx context.Context, pid string, q *ListHostWorkQuery) (*HostWorkList, error) {
+	return call[HostWorkList](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/host_work", query: query(q)})
+}
+
 // ListHostsQuery is what ListHosts can be asked for.
 type ListHostsQuery struct {
 	// Tag filter, key or key=value (repeatable; all must match)
@@ -3341,6 +3390,12 @@ func (c *Client) Login(ctx context.Context, body *LoginRequest) (*LoginResponse,
 // nothing else.
 func (c *Client) Logout(ctx context.Context) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/auth/logout"})
+}
+
+// LookAtAccountLink: See what a link is for
+// That does not use it up. The secret is the credential.
+func (c *Client) LookAtAccountLink(ctx context.Context, body *LinkRequest) (*LinkPurpose, error) {
+	return call[LinkPurpose](ctx, c, request{method: "POST", path: "/api/v1/auth/link", body: body})
 }
 
 // MarkNetworkMachine: Say that a machine is expected
@@ -4184,6 +4239,32 @@ func (c *Client) SetTunnelPolicy(ctx context.Context, pid string, body *TunnelPo
 	return call[TunnelPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/tunnel_policy", body: body})
 }
 
+// SSHKeysAdd: Add SSH keys on hosts
+// Adds public keys to the first authorized keys file of one user on each host. A key that
+// is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
+// bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
+func (c *Client) SSHKeysAdd(ctx context.Context, pid string, body *SSHKeysAdd) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_keys/add", body: body})
+}
+
+// SSHKeysRemove: Remove SSH keys from hosts
+// Removes every copy of the keys from the authorized keys files that sshd reads, for all
+// accounts of each host. The old file stays beside the new one. A host where nobody could
+// sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
+// removes them there too. Open sessions are not ended. The answer is a bulk task of kind
+// ssh_key_remove. Needs hosts:exec.
+func (c *Client) SSHKeysRemove(ctx context.Context, pid string, body *SSHKeysRemove) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_keys/remove", body: body})
+}
+
+// SSHKeysRestore: Restore SSH keys
+// Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
+// changed since stays as it is, with the code changed_since. The answer is a bulk task of
+// kind ssh_key_restore. Needs hosts:exec.
+func (c *Client) SSHKeysRestore(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/restore"})
+}
+
 // StartContainer: Start a container
 // Starts a container of Docker or Podman and collects the host's containers again. Needs
 // hosts:exec. Rate limited.
@@ -4402,4 +4483,17 @@ func (c *Client) UpgradeAgent(ctx context.Context, pid string, agentID string, b
 // the system publisher's builds need no approval.
 func (c *Client) UpgradePlugin(ctx context.Context, pid string, agentID string, pluginID string, body *PluginUpgradeRequest) (*PluginUpgradeResponse, error) {
 	return call[PluginUpgradeResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade", body: body})
+}
+
+// UseInvitation: Create your account with an invitation
+// Uses the link up, and gives no session: sign in afterwards.
+func (c *Client) UseInvitation(ctx context.Context, body *LinkAccountRequest) (*UserBody, error) {
+	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/auth/link/account", body: body})
+}
+
+// UsePasswordLink: Set your new password with a link
+// Uses the link up, signs you out everywhere and revokes your tokens. It gives no
+// session: sign in afterwards, with the code if you have a second factor.
+func (c *Client) UsePasswordLink(ctx context.Context, body *LinkPasswordRequest) (*UserBody, error) {
+	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/auth/link/password", body: body})
 }

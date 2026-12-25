@@ -22,7 +22,7 @@ type Permission struct {
 // Presets of access, from least to most; each includes the one before.
 const (
 	PresetLook = "look" // projects, hosts, processes, alerts
-	PresetRead = "read" // every tool that needs no server flag
+	PresetRead = "read" // every tool that needs no server flag, but list_host_work
 	PresetRun  = "run"  // and commands
 )
 
@@ -59,7 +59,8 @@ func Presets(ops *operations.Service) []Preset {
 	look := []string{string(authz.HostsRead)}
 	var read []string
 	for _, p := range Permissions(ops, Options{}) {
-		if p.Setting == "" {
+		// activity:read opens the whole activity log: somebody has to choose it.
+		if p.Setting == "" && p.Slug != string(authz.ActivityRead) {
 			read = append(read, p.Slug)
 		}
 	}

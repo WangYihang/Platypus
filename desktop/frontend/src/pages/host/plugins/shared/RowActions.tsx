@@ -12,6 +12,8 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { humanizeError } from "@/lib/humanizeError";
+import { useHostContext } from "@/pages/host/HostContext";
+import { OthersAtWork } from "@/pages/host/work/later";
 import { useT } from "@/i18n";
 
 /** Something a plugin can do to a row of its list. */
@@ -33,6 +35,11 @@ interface Props<Row> {
     /** Why the caller may not do any of it. */
     why?: string;
     run: (action: RowAction<Row>, row: Row) => Promise<void>;
+}
+
+function OthersHere() {
+    const { host } = useHostContext();
+    return <OthersAtWork projectID={host.project_id} hostIDs={[host.id]} />;
 }
 
 // RowActions is the menu at the end of a row.
@@ -82,7 +89,9 @@ export default function RowActions<Row>({ row, name, actions, why, run }: Props<
                     confirmLabel={asking.label}
                     destructive={asking.danger}
                     onConfirm={() => start(asking)}
-                />
+                >
+                    <OthersHere />
+                </ConfirmDialog>
             )}
         </>
     );

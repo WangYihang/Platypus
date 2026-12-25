@@ -29,6 +29,7 @@ export default function BulkUpgradeDialog(props: BulkDialogProps) {
                 )
             }
             confirm={{
+                disturbs: true,
                 title: (count) => t("hosts:bulk.upgrade.question", { count }),
                 label: t("hosts:upgrades.do"),
                 description: (

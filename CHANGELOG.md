@@ -5,6 +5,37 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.3.0)
+
+- (users) **Invite somebody with a link** (#657): *New user* makes a link, and
+  whoever opens it chooses their user name and password. *Reset password* makes one
+  for a forgotten password. A link works once, for 7 days or 24 hours, and gives only
+  what its maker may still give when it is used. *Admin → Users* lists the open ones.
+  Routes `/api/v1/account-links`, `/api/v1/users/{id}/password-link` and
+  `/api/v1/auth/link`. Migrations 000132 and 000134.
+- (users) A new user name cannot have characters that nobody sees, such as a
+  zero-width space, or differ from another one only in upper and lower case: it
+  would look like the name of somebody else. Names that exist stay as they are.
+- (projects) **Access that ends by itself** (#653): a member of a project can have an
+  end, set in *New user*, in an invitation, in *Add member* and with *Change end*. From
+  then on they and their tokens are refused in this project, and what they have
+  open there closes. Whoever has an end gives nobody more time than that, and a
+  project keeps an admin without one. In the API `ends_at` and `no_end`. During a
+  rolling update no end can be set until every server is upgraded. Migration 000133.
+- (inventory, hosts) **SSH keys on many hosts** (#650): *Inventory → SSH keys → Remove keys…* removes
+  keys from every account of every host, *Hosts → Add SSH keys…* adds them for one user. A host
+  where nobody who can become root could sign in by SSH afterwards waits for an approval. The old files stay on the
+  hosts, and *Restore…* puts them back. For Linux hosts; needs `hosts:exec`. API: `POST ssh_keys/add`,
+  `ssh_keys/remove` and `bulk_tasks/{id}/restore` of a project. See
+  [the guide](docs/inventory/access.md#adding-and-removing-keys).
+- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
+  and staged.
+- (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
+  tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
+  a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
+  `GET /api/v1/projects/{pid}/host_work`; MCP: `list_host_work`. See
+  [the guide](docs/hosts.md#who-works-on-a-host). Migration 000135.
+
 ### Added (v2.2.0)
 
 - (alerts) **Alert channels in English or Chinese**: each channel has a language

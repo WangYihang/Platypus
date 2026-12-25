@@ -250,5 +250,21 @@
         "manyAddresses": "Many addresses",
         "answersForOthers": "So many IPv4 addresses behind one MAC mean that it probably answers for other machines, as a router with proxy ARP does. Those cannot be told apart.",
         "addressesKept": "Only the last {{n}} addresses are kept."
+    },
+    "removeKeys": {
+        "open": "Remove keys…",
+        "title_one": "Remove {{count}} SSH key",
+        "title_other": "Remove {{count}} SSH keys",
+        "description": "A copy of each changed file stays beside it. Open SSH sessions are not ended.",
+        "submit_one": "Remove from {{count}} host",
+        "submit_other": "Remove from {{count}} hosts",
+        "loading": "where the keys are",
+        "known_one": "Known places ({{count}} host, {{places}} in all)",
+        "known_other": "Known places ({{count}} hosts, {{places}} in all)",
+        "others_one": "Also look on the {{count}} other Linux host of the project",
+        "others_other": "Also look on the {{count}} other Linux hosts of the project",
+        "othersHint": "This also removes keys that were added since the last collection.",
+        "lastWayIn": "A host where nobody could sign in by SSH afterwards stays as it is and waits for your approval on the page of the task.",
+        "tooMany": "These are {{n}} hosts; at most {{max}} can be changed at once."
     }
 }

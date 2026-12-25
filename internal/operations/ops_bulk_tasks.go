@@ -40,7 +40,7 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install"`
+	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
@@ -79,7 +79,9 @@ type BulkTaskView struct {
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
 	// confirm_scope_change and scope_digest. For package updates:
-	// security_only, and for an install check_id and restart.
+	// security_only, and for an install check_id and restart. For SSH keys:
+	// fingerprints and names (their comments), to add them user and keys, to
+	// remove them last_way_in, to restore files of (a task) and of_kind.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -158,6 +160,8 @@ type BulkTaskHostView struct {
 	// Packages is what a check for package updates found on the host, or an
 	// install did. The packages themselves and the log are on a single host only.
 	Packages *PackageUpdates `json:"packages,omitempty"`
+	// SSHKeys is what an SSH key task changed on the host.
+	SSHKeys *SSHKeyChanges `json:"ssh_keys,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -374,6 +378,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		v.Plugin = pluginResultOf(h)
 	case bulkKindPackageCheck, bulkKindPackageInstall:
 		v.Packages = packageUpdatesOf(h)
+	case bulkKindSSHKeyAdd, bulkKindSSHKeyRemove, bulkKindSSHKeyRestore:
+		v.SSHKeys = sshKeyChangesOf(h)
 	}
 	return v
 }
@@ -476,6 +482,8 @@ func (s *Service) retryOnAgents(ctx context.Context, caller *Caller, t *storage.
 		return s.retryPluginTask(ctx, caller, t, agents, approval)
 	case bulkKindPackageCheck, bulkKindPackageInstall:
 		return s.retryPackageTask(ctx, caller, t, agents)
+	case bulkKindSSHKeyAdd, bulkKindSSHKeyRemove, bulkKindSSHKeyRestore:
+		return s.retrySSHKeyTask(ctx, caller, t, agents)
 	case bulkKindAgentUpgrade:
 		return s.retryUpgradeBatch(ctx, caller, t, agents)
 	case bulkKindConnect:

@@ -45,6 +45,10 @@ var needProof = map[string]func(t *testing.T, s *accessServer, name string) (met
 		s.session(t, name, "admin", "", "")
 		return http.MethodPatch, "/api/v1/users/u-" + name, `{"role":"viewer","password":"long enough"`
 	},
+	"a link for the password of an administrator": func(t *testing.T, s *accessServer, name string) (string, string, string) {
+		s.session(t, name, "helpdesk", "", "")
+		return http.MethodPost, "/api/v1/users/u-" + name + "/password-link", `{`
+	},
 	"the second factor of an administrator": func(t *testing.T, s *accessServer, name string) (string, string, string) {
 		s.session(t, name, "admin", "", "")
 		s.giveSecondFactor(t, "u-"+name)

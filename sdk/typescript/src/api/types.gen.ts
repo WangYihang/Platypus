@@ -223,6 +223,13 @@ export interface ActivityView {
 }
 
 export interface AddMemberRequest {
+    /**
+     * EndsAt is when the access ends by itself. Without it, a member keeps the
+     * end they have, and a new one has none.
+     */
+    ends_at?: string;
+    /** NoEnd takes the end away. */
+    no_end?: boolean;
     role: string;
     user_id?: string;
     username?: string;
@@ -1670,6 +1677,8 @@ export interface BulkTaskHostResponse {
     result?: BulkExecResult;
     /** Its place in the task. */
     seq: number;
+    /** SSHKeys is what an SSH key task changed on the host. */
+    ssh_keys?: SSHKeyChanges;
     started_at_ms?: number;
     state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown" | (string & {});
     /**
@@ -1716,6 +1725,8 @@ export interface BulkTaskHostView {
     plugin?: BulkInstallReply;
     /** Its place in the task. */
     seq: number;
+    /** SSHKeys is what an SSH key task changed on the host. */
+    ssh_keys?: SSHKeyChanges;
     started_at_ms?: number;
     state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown" | (string & {});
     /**
@@ -1769,7 +1780,7 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | (string & {});
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | (string & {});
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
     new_hosts?: boolean;
@@ -1784,7 +1795,9 @@ export interface BulkTaskView {
      * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
      * granted_capabilities (for an upgrade: beyond each host's own),
      * confirm_scope_change and scope_digest. For package updates:
-     * security_only, and for an install check_id and restart.
+     * security_only, and for an install check_id and restart. For SSH keys:
+     * fingerprints and names (their comments), to add them user and keys, to
+     * remove them last_way_in, to restore files of (a task) and of_kind.
      */
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
@@ -2233,6 +2246,13 @@ export interface CreateHostReportRequest {
      * inventory:secrets.
      */
     values?: boolean;
+}
+
+export interface CreateInvitationRequest {
+    projects?: UserProjectRole[];
+    /** Recipient says whom it is for. Only the list and the activity log show it. */
+    recipient: string;
+    role: string;
 }
 
 export interface CreateProjectRequest {
@@ -3852,6 +3872,33 @@ export interface HostVulnerabilityCheck {
     unknown: number;
 }
 
+export interface HostWorkItem {
+    /**
+     * Automatic: a schedule or a new host began the task, not a person. The user
+     * is then the one who set it up.
+     */
+    automatic: boolean;
+    host_id: string;
+    /** ID tells the entries apart. */
+    id: string;
+    kind: "terminal" | "desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
+    mine: boolean;
+    started_at_ms: number;
+    /** TaskID is there only for who may open the task. */
+    task_id?: string;
+    /** TaskKind is what a task does. */
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | (string & {});
+    user_id: string;
+    /** Username is empty for a user that was deleted. */
+    username: string;
+}
+
+export interface HostWorkList {
+    /** Truncated: there is more than the list has. */
+    truncated: boolean;
+    work: HostWorkItem[];
+}
+
 export interface HostauditWarning {
     code: string;
     line?: number;
@@ -4635,6 +4682,11 @@ export interface IssuedCertItem {
     serial: number;
 }
 
+export interface JoinedByLink {
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+}
+
 export interface Key {
     all_repositories: boolean;
     created_unix?: number;
@@ -4695,11 +4747,37 @@ export interface Line {
     text: string;
 }
 
+export interface LinkAccountRequest {
+    password: string;
+    secret: string;
+    username: string;
+}
+
 export interface LinkBackupRequest {
     /** AccountPassword is that of the caller. */
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+}
+
+export interface LinkPasswordRequest {
+    password: string;
+    secret: string;
+}
+
+export interface LinkPurpose {
+    expires_at: string;
+    kind: "invitation" | "password" | (string & {});
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+    projects: UserProject[];
+    role?: string;
+    /** Username is the user who gets a new password. */
+    username?: string;
+}
+
+export interface LinkRequest {
+    secret: string;
 }
 
 export interface ListActivitiesResponse {
@@ -4866,6 +4944,8 @@ export interface McpSettings {
 }
 
 export interface MemberResponse {
+    /** EndsAt is when the access ends by itself, if it does. */
+    ends_at?: string;
     role: string;
     user_id: string;
     username: string;
@@ -5048,6 +5128,16 @@ export interface NewHostRuns {
     runs: NewHostRunView[];
 }
 
+export interface NewLinkJSON {
+    expires_at: string;
+    id: string;
+    /**
+     * Secret is shown only here. The link is the address of the server with
+     * /link# and the secret.
+     */
+    secret: string;
+}
+
 export interface NewSecondFactor {
     secret: string;
     /** URI is what the QR code holds. */
@@ -5103,6 +5193,27 @@ export interface OomKill {
     service?: string;
     /** ServiceLimit: the service reached its own limit. */
     service_limit?: boolean;
+}
+
+export interface OpenLinkJSON {
+    created_at: string;
+    expires_at: string;
+    id: string;
+    kind: "invitation" | "password" | (string & {});
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+    /** that the caller cannot see */
+    other_projects: number;
+    projects: UserProject[];
+    recipient?: string;
+    /**
+     * Refused says why the link would not work now: maker, who made it may not
+     * give this any more; changed, a role, project or user in it is not what it was.
+     */
+    refused?: "maker" | "changed" | (string & {});
+    role?: string;
+    /** Username is the user who gets a new password. */
+    username?: string;
 }
 
 export interface OpenTunnelRequest {
@@ -6452,6 +6563,46 @@ export interface SSHD {
     version: string | null;
 }
 
+export interface SSHKeyChanges {
+    files?: SSHKeyFile[];
+    /** LastKey are the users who have no key left. */
+    last_key?: string[];
+    /**
+     * Unchecked says that the keys were not collected again after removing, so
+     * that only the change itself says that they are gone.
+     */
+    unchecked?: boolean;
+    /**
+     * Unseen are the settings by which sshd may take keys that nobody looked at:
+     * authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
+     * does not say what it is.
+     */
+    unseen?: string[];
+}
+
+export interface SSHKeyFile {
+    /**
+     * Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+     * or of one that waits no_admin: only accounts that cannot become root could
+     * sign in afterwards.
+     */
+    code?: string;
+    /** Copy is the old file, beside the new one. */
+    copy?: string;
+    error?: string;
+    /** Keys is how many copies were added or removed. */
+    keys?: number;
+    path?: string;
+    /** SHA256 is of the new file: only that one is replaced by the copy again. */
+    sha256?: string;
+    /**
+     * State is changed, there (the key was there already), waiting (for an
+     * approval), left (the key is there after all) or failed.
+     */
+    state: "changed" | "there" | "waiting" | "left" | "failed" | (string & {});
+    user: string;
+}
+
 export interface SSHKeyLastLogin {
     host_us?: number;
     project_us?: number;
@@ -6491,6 +6642,32 @@ export interface SSHKeyView {
     /** Truncated: the options or the comment were cut. */
     truncated?: boolean;
     user?: string;
+}
+
+export interface SSHKeysAdd {
+    agent_ids: string[];
+    /** Keys are lines of .pub files, without options. At most 20. */
+    keys: string[];
+    /**
+     * Selector is how the hosts were chosen, such as "tag:env=prod". It is
+     * recorded only.
+     */
+    selector?: string;
+    /** User is the account that the keys let in. It must exist on each host. */
+    user: string;
+}
+
+export interface SSHKeysRemove {
+    agent_ids: string[];
+    /** Fingerprints are the SHA256 fingerprints of the keys. At most 20. */
+    fingerprints: string[];
+    /**
+     * LastWayIn removes the keys also where nobody can sign in by SSH
+     * afterwards. Without it such a host stays as it is, with the code
+     * needs_approval.
+     */
+    last_way_in?: boolean;
+    selector?: string;
 }
 
 export interface SaveBackupCheckRequest {
@@ -7766,6 +7943,8 @@ export interface UserBody {
 
 export interface UserListing {
     id: string;
+    /** JoinedByLink is there for a user who joined with an invitation link. */
+    joined_by_link?: JoinedByLink;
     /** OtherProjects counts the user's projects the caller cannot see. */
     other_projects: number;
     /** Those the caller can see. */
@@ -7777,12 +7956,16 @@ export interface UserListing {
 }
 
 export interface UserProject {
+    /** EndsAt is when the access ends by itself, if it does. */
+    ends_at?: string;
     id: string;
     name: string;
     role: string;
 }
 
 export interface UserProjectRole {
+    /** EndsAt is when the access ends by itself. Without it, it has no end. */
+    ends_at?: string;
     project_id: string;
     role: string;
 }

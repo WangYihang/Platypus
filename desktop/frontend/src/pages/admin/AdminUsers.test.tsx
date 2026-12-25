@@ -9,11 +9,15 @@ import { ROLE_CHOICES } from "@/testing/roles";
 const api = vi.hoisted(() => ({
     addProjectMember: vi.fn(),
     createUser: vi.fn(),
+    deleteAccountLink: vi.fn(),
     deleteUser: vi.fn(),
+    inviteUser: vi.fn(),
+    listAccountLinks: vi.fn(),
     listGlobalRoles: vi.fn(),
     listProjectRoles: vi.fn(),
     listProjects: vi.fn(),
     listUsers: vi.fn(),
+    newPasswordLink: vi.fn(),
     removeProjectMember: vi.fn(),
     removeSecondFactorOf: vi.fn(),
     updateUser: vi.fn(),
@@ -61,15 +65,27 @@ describe("<AdminUsers>", () => {
             row("bob", "viewer"),
         ]);
         api.createUser.mockResolvedValue(undefined);
+        api.listAccountLinks.mockResolvedValue([]);
         api.addProjectMember.mockResolvedValue(undefined);
         api.removeProjectMember.mockResolvedValue(undefined);
+    });
+
+    it("says who joined by whose link", async () => {
+        api.listUsers.mockResolvedValue([
+            { ...row("ann", "viewer"), joined_by_link: { made_by: "lee" } },
+            { ...row("bob", "viewer"), joined_by_link: { made_by: "" } },
+        ]);
+        open();
+        expect(await screen.findByText("By a link of lee")).toBeInTheDocument();
+        expect(screen.getByText("By a link of a deleted user")).toBeInTheDocument();
     });
 
     it("creates a user with a role in a project", async () => {
         const user = open();
         await user.click(await screen.findByRole("button", { name: "New user" }));
-        expect(screen.getByText("This user will see no project until you add one.")).toBeInTheDocument();
+        expect(await screen.findByText("This user will see no project until you add one.")).toBeInTheDocument();
         expect(screen.getByText(/^Sees only the projects added below/)).toBeInTheDocument();
+        await user.click(screen.getByRole("radio", { name: "Set a password myself" }));
         await user.type(screen.getByLabelText("Username"), "eve");
         await user.type(screen.getByLabelText("Initial password"), "correct-horse");
         await waitFor(() => expect(screen.getByRole("button", { name: "Add project" })).toBeEnabled());
@@ -94,6 +110,7 @@ describe("<AdminUsers>", () => {
     it("asks for no projects for a global admin", async () => {
         const user = open();
         await user.click(await screen.findByRole("button", { name: "New user" }));
+        await user.click(await screen.findByRole("radio", { name: "Set a password myself" }));
         await choose(user, "Global role", "Admin");
         expect(screen.getByText("Sees and controls every project and the server.")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Add project" })).toBeNull();
@@ -104,12 +121,12 @@ describe("<AdminUsers>", () => {
         expect(await screen.findByRole("button", { name: "Projects of root: All" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Projects of bob: None" })).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Projects of ada: Web, 1 you cannot see" }));
-        const dialog = screen.getByRole("dialog", { name: "Projects of ada" });
+        const dialog = await screen.findByRole("dialog", { name: "Projects of ada" });
         await choose(user, "Role in Web", "Viewer");
-        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "ada" }, "viewer"));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "ada" }, "viewer", undefined));
         await choose(user, "Project", "Database");
         await user.click(within(dialog).getByRole("button", { name: "Add" }));
-        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p2", { user_id: "ada" }, "viewer"));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p2", { user_id: "ada" }, "viewer", undefined));
         await waitFor(() => expect(within(dialog).getByRole("button", { name: "Remove from Web" })).toBeEnabled());
         await user.click(within(dialog).getByRole("button", { name: "Remove from Web" }));
         await waitFor(() => expect(api.removeProjectMember).toHaveBeenCalledWith("p1", "ada"));
@@ -130,5 +147,47 @@ describe("<AdminUsers>", () => {
         expect(screen.getByText("First make sure that it is really ada who asks, for example by calling them.")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Remove" }));
         await waitFor(() => expect(api.removeSecondFactorOf).toHaveBeenCalledWith("ada"));
+    });
+
+    it("invites somebody, and shows the link once", async () => {
+        api.inviteUser.mockResolvedValue({ id: "l", secret: "pli_a.b", expires_at: "2030-01-02T03:04:00Z" });
+        const user = open();
+        await user.click(await screen.findByRole("button", { name: "New user" }));
+        await user.click(await screen.findByRole("combobox", { name: "Global role" }));
+        expect(screen.queryByRole("option", { name: "Admin" })).toBeNull();
+        await user.click(screen.getByRole("option", { name: "Operator" }));
+        await user.click(screen.getByRole("button", { name: "Create link" }));
+        expect(await screen.findByText("Say whom it is for")).toBeInTheDocument();
+        await user.type(screen.getByLabelText("For"), "Ann, contractor");
+        await user.click(screen.getByRole("button", { name: "Create link" }));
+        const dialog = await screen.findByRole("dialog", { name: "The invitation is ready" });
+        expect(api.inviteUser).toHaveBeenCalledWith({ recipient: "Ann, contractor", role: "operator", projects: [] });
+        expect(within(dialog).getByText(/\/link#pli_a\.b$/)).toBeInTheDocument();
+        await user.click(within(dialog).getByRole("button", { name: "I have saved this" }));
+        expect(screen.queryByText(/\/link#pli_a\.b$/)).toBeNull();
+    });
+
+    it("sends a link for a forgotten password", async () => {
+        api.newPasswordLink.mockResolvedValue({ id: "l", secret: "pli_c.d", expires_at: "2030-01-02T03:04:00Z" });
+        const user = open();
+        const bob = await screen.findByRole("row", { name: /bob/ });
+        await user.click(within(bob).getByRole("button", { name: "Reset password" }));
+        await user.click(await screen.findByRole("button", { name: "Create link" }));
+        expect(await screen.findByText(/\/link#pli_c\.d$/)).toBeInTheDocument();
+        expect(api.newPasswordLink).toHaveBeenCalledWith("bob");
+        expect(api.updateUser).not.toHaveBeenCalled();
+    });
+
+    it("lists open links, says why one does not work and takes one back", async () => {
+        const link = { kind: "invitation", recipient: "Ann", role: "viewer", projects: [{ id: "p1", name: "Web", role: "ops" }], other_projects: 0, created_at: "2029-12-26T03:04:00Z", expires_at: "2030-01-02T03:04:00Z" };
+        api.listAccountLinks.mockResolvedValue([{ ...link, id: "l1", made_by: "root" }, { ...link, id: "l2", made_by: "bob", recipient: "Cy", refused: "maker" }]);
+        api.deleteAccountLink.mockResolvedValue(undefined);
+        const user = open();
+        const ann = await screen.findByRole("row", { name: /Ann/ });
+        expect(within(ann).getByText("Web: On call")).toBeInTheDocument();
+        expect(within(screen.getByRole("row", { name: /Cy/ })).getByText("Does not work: bob may no longer give this")).toBeInTheDocument();
+        await user.click(within(ann).getByRole("button", { name: "Take back" }));
+        await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Take back" }));
+        await waitFor(() => expect(api.deleteAccountLink).toHaveBeenCalledWith("l1"));
     });
 });

@@ -101,7 +101,7 @@ func TestEveryRouteLimitsItsBody(t *testing.T) {
 			t.Errorf("%s takes a body of %d bytes; limit it, or name it in bodyRules (internal/api) and here", route, size)
 		}
 	}
-	for _, public := range []string{"login", "bootstrap", "token", "refresh", "cli-codes/exchange"} {
+	for _, public := range []string{"login", "bootstrap", "token", "refresh", "cli-codes/exchange", "link", "link/account", "link/password"} {
 		if !refused("POST /api/v1/auth/"+public, 16<<10+1) {
 			t.Errorf("auth/%s takes more than 16 KiB", public)
 		}

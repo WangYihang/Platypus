@@ -79,7 +79,10 @@ func checkedExec(ctx context.Context, db *sql.DB, q string, args ...any) (sql.Re
 
 // WriteReader reads what a WriteCheck needs, in its transaction if there is one.
 type WriteReader struct {
-	db queryRower
+	db interface {
+		queryer
+		queryRower
+	}
 	tx *sql.Tx
 }
 
@@ -108,9 +111,9 @@ func (w *WriteReader) UserRole(ctx context.Context, userID string) (user.Role, e
 	return queryRole(ctx, w.db, `SELECT role FROM users WHERE id = ?`, userID)
 }
 
-// MemberRole is ProjectRepo.MemberRole.
-func (w *WriteReader) MemberRole(ctx context.Context, projectID, userID string) (user.Role, error) {
-	return memberRole(ctx, w.db, projectID, userID)
+// Member is ProjectRepo.Member: access that has ended is none here either.
+func (w *WriteReader) Member(ctx context.Context, projectID, userID string) (*Membership, error) {
+	return memberOf(ctx, w.db, projectID, userID)
 }
 
 // HasPermission is RoleRepo.HasPermission.
@@ -126,10 +129,6 @@ func (w *WriteReader) PermissionAs(ctx context.Context, roleSlug, permSlug strin
 // HostUser is RoleRepo.HostUser.
 func (w *WriteReader) HostUser(ctx context.Context, slug string) (string, error) {
 	return roleHostUser(ctx, w.db, slug)
-}
-
-func memberRole(ctx context.Context, db queryRower, projectID, userID string) (user.Role, error) {
-	return queryRole(ctx, db, `SELECT role FROM project_members WHERE project_id = ? AND user_id = ?`, projectID, userID)
 }
 
 func queryRole(ctx context.Context, db queryRower, q string, args ...any) (user.Role, error) {

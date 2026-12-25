@@ -44,10 +44,11 @@ export class Operations {
     }
 
     /**
-     * Add a member, or change their role
+     * Add a member, or change their role or the end of their access
      * Name the user by user_id or by username; by username only somebody who is
      * not a member yet. The caller must hold every permission of the role, and
-     * of the role the member has. Needs projects:settings.
+     * of the role the member has; one whose own access ends gives and changes nothing
+     * that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
      */
     addProjectMember(pid: string, body: t.AddMemberRequest): Promise<void> {
         return this.#http.none("POST", `/api/v1/projects/${encodeURIComponent(pid)}/members`, { body });
@@ -249,7 +250,7 @@ export class Operations {
     /**
      * List bulk tasks
      * Newest first. Lists only the kinds of task the caller may run
-     * (exec, package_check and package_install need hosts:exec, agent_upgrade
+     * (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
      * hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
      */
     bulkTaskList(pid: string, query?: BulkTaskListQuery): Promise<t.BulkTasksResponse> {
@@ -439,6 +440,27 @@ export class Operations {
     }
 
     /**
+     * Invite somebody with a link
+     * Whoever opens the link chooses a user name and a password. It works once, for
+     * seven days, and only while the caller may still give what is in it. The rights
+     * needed are those of create_user. It cannot make an administrator.
+     */
+    createInvitation(body: t.CreateInvitationRequest): Promise<t.NewLinkJSON> {
+        return this.#http.json("POST", `/api/v1/account-links`, { body });
+    }
+
+    /**
+     * Let a user set a new password with a link
+     * It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
+     * is used; then the user is signed out everywhere and their tokens are revoked. A
+     * second factor stays. The rights needed are those of a new password by update_user;
+     * for an administrator it takes a signed-in session, with account_password (and code).
+     */
+    createPasswordLink(id: string, body?: t.ProofBody): Promise<t.NewLinkJSON> {
+        return this.#http.json("POST", `/api/v1/users/${encodeURIComponent(id)}/password-link`, { body });
+    }
+
+    /**
      * Create a project
      * The caller becomes its admin. Needs projects:create on the server.
      */
@@ -485,6 +507,14 @@ export class Operations {
      */
     createUser(body: t.CreateUserRequest): Promise<t.UserBody> {
         return this.#http.json("POST", `/api/v1/users`, { body });
+    }
+
+    /**
+     * Take back a link
+     * Needs admin:users.
+     */
+    deleteAccountLink(id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/account-links/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -1510,6 +1540,14 @@ export class Operations {
     }
 
     /**
+     * List the open links for new users and new passwords
+     * Who used a link, and when, is in the activity log. Needs admin:users.
+     */
+    listAccountLinks(): Promise<{ links?: t.OpenLinkJSON[] }> {
+        return this.#http.json("GET", `/api/v1/account-links`);
+    }
+
+    /**
      * List a project's activity
      * Newest first. Repeated reads may be coalesced into one row with
      * count, first_at and last_at. A long command is shortened in meta;
@@ -1884,6 +1922,16 @@ export class Operations {
     }
 
     /**
+     * Who works on the hosts now
+     * Open terminals, desktops and tunnels, running transfers and tasks, and commands
+     * that run for more than 2 seconds, the longest first, at most 500. Look before you
+     * restart something. It never says which command, file or port. Needs activity:read.
+     */
+    listHostWork(pid: string, query?: ListHostWorkQuery): Promise<t.HostWorkList> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/host_work`, { query });
+    }
+
+    /**
      * List a project's hosts
      * One page of the project's live (unarchived) hosts, with their tags
      * and latest security-scan summary, in hostname order unless sort says
@@ -2240,6 +2288,14 @@ export class Operations {
      */
     logout(): Promise<void> {
         return this.#http.none("POST", `/api/v1/auth/logout`);
+    }
+
+    /**
+     * See what a link is for
+     * That does not use it up. The secret is the credential.
+     */
+    lookAtAccountLink(body: t.LinkRequest): Promise<t.LinkPurpose> {
+        return this.#http.json("POST", `/api/v1/auth/link`, { body });
     }
 
     /**
@@ -3049,6 +3105,38 @@ export class Operations {
     }
 
     /**
+     * Add SSH keys on hosts
+     * Adds public keys to the first authorized keys file of one user on each host. A key that
+     * is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
+     * bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
+     */
+    sshKeysAdd(pid: string, body: t.SSHKeysAdd): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/add`, { body });
+    }
+
+    /**
+     * Remove SSH keys from hosts
+     * Removes every copy of the keys from the authorized keys files that sshd reads, for all
+     * accounts of each host. The old file stays beside the new one. A host where nobody could
+     * sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
+     * removes them there too. Open sessions are not ended. The answer is a bulk task of kind
+     * ssh_key_remove. Needs hosts:exec.
+     */
+    sshKeysRemove(pid: string, body: t.SSHKeysRemove): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/remove`, { body });
+    }
+
+    /**
+     * Restore SSH keys
+     * Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
+     * changed since stays as it is, with the code changed_since. The answer is a bulk task of
+     * kind ssh_key_restore. Needs hosts:exec.
+     */
+    sshKeysRestore(pid: string, id: string): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/restore`);
+    }
+
+    /**
      * Start a container
      * Starts a container of Docker or Podman and collects the host's containers again. Needs
      * hosts:exec. Rate limited.
@@ -3286,6 +3374,23 @@ export class Operations {
     upgradePlugin(pid: string, agentId: string, pluginId: string, body: t.PluginUpgradeRequest): Promise<t.PluginUpgradeResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/upgrade`, { body });
     }
+
+    /**
+     * Create your account with an invitation
+     * Uses the link up, and gives no session: sign in afterwards.
+     */
+    useInvitation(body: t.LinkAccountRequest): Promise<t.UserBody> {
+        return this.#http.json("POST", `/api/v1/auth/link/account`, { body });
+    }
+
+    /**
+     * Set your new password with a link
+     * Uses the link up, signs you out everywhere and revokes your tokens. It gives no
+     * session: sign in afterwards, with the code if you have a second factor.
+     */
+    usePasswordLink(body: t.LinkPasswordRequest): Promise<t.UserBody> {
+        return this.#http.json("POST", `/api/v1/auth/link/password`, { body });
+    }
 }
 
 /** What buildCrl can be asked for. */
@@ -3308,7 +3413,7 @@ export interface BulkTaskHostsQuery {
 
 /** What bulkTaskList can be asked for. */
 export interface BulkTaskListQuery {
-    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install */
+    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore */
     kind?: string;
     /** unfinished tasks only */
     active?: boolean;
@@ -4196,6 +4301,12 @@ export interface ListHostTransfersQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What listHostWork can be asked for. */
+export interface ListHostWorkQuery {
+    /** Only on this host */
+    host_id?: string;
 }
 
 /** What listHosts can be asked for. */

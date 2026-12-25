@@ -213,7 +213,7 @@ func TestAChangedHostUserEndsTheAccess(t *testing.T) {
 			if err := l.svc.authorize(ctx, c); err != nil || c.As.Name() != change[0] {
 				t.Fatalf("%v: as %+v, %v", change, c.As, err)
 			}
-			access, writes := l.svc.newHostAccess(c), l.svc.checkWrites(ctx, c)
+			access, writes := l.svc.newHostAccess(c, ""), l.svc.checkWrites(ctx, c)
 			if err := errors.Join(access.check(ctx), l.svc.mayAct(writes)); err != nil {
 				t.Errorf("%v: before the change: %v", change, err)
 			}

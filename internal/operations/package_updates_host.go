@@ -328,11 +328,16 @@ type agentRefusal struct{ why string }
 func (e *agentRefusal) Error() string { return e.why }
 
 func (u *hostUpdate) call(ctx context.Context, args ...string) (*v2pb.ExecResponse, error) {
-	cctx, cancel := context.WithTimeout(ctx, updateCallTimeout+execReplyGrace)
+	return u.b.shell(ctx, u.host.AgentID, updateCallTimeout, append([]string{packageUpdatesScript, "platypus-update"}, args...)...)
+}
+
+// shell runs sh -c with args on a host. An answer that the agent did not run it
+// is an *agentRefusal.
+func (b *BulkTasks) shell(ctx context.Context, agentID string, timeout time.Duration, args ...string) (*v2pb.ExecResponse, error) {
+	cctx, cancel := context.WithTimeout(ctx, timeout+execReplyGrace)
 	defer cancel()
-	resp, err := core.CallAgentRPC(cctx, u.b.links, u.host.AgentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
-		Command: "sh", Args: append([]string{"-c", packageUpdatesScript, "platypus-update"}, args...),
-		TimeoutMs: uint32(updateCallTimeout.Milliseconds()),
+	resp, err := core.CallAgentRPC(cctx, b.links, agentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
+		Command: "sh", Args: append([]string{"-c"}, args...), TimeoutMs: uint32(timeout.Milliseconds()),
 	}}})
 	switch {
 	case err != nil:
