@@ -122,7 +122,7 @@ func (in *input) endVulnerable(base, next *vulnerabilitiesBaseline, out *storage
 func previewVulnerabilities(ctx context.Context, db *storage.DB, r rule, out *Preview) (err error) {
 	f := storage.VulnerabilityFilter{ProjectID: r.ProjectID, Scope: r.Scope, Severities: r.severities(), Repaired: true}
 	var found []storage.HostVulnerablePackage
-	found, out.Found, out.Hosts, err = db.Vulnerabilities().OnHosts(ctx, f, previewExamples)
+	found, out.Found, out.Hosts, err = db.Vulnerabilities().OnHosts(ctx, storage.AllHosts(), f, previewExamples)
 	for _, v := range found {
 		out.Examples = append(out.Examples, example(v.HostID, v.Hostname, sentence.Of("vulnerabilities_in", "Vulnerabilities in %s", "package", v.Package),
 			sentence.Of("severity", "%s", "severity", v.Severity)))

@@ -98,8 +98,8 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	cl := server.NewCluster(cfg, db)
 	cl.StartBus(ctx)
 	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg))
-	rec := activity.GetRecorder()
 	t.Cleanup(func() {
+		rec := activity.GetRecorder()
 		activity.SetRecorder(nil)
 		rec.Close() // it writes to the database, which closes after this
 	})
@@ -199,7 +199,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	mute := &storage.AlertMute{ProjectID: p.id, HostID: p.host.ID, RuleID: rule.ID, StartsAt: now.UnixMilli(), EndsAt: future.Add(time.Hour).UnixMilli(), CreatedBy: s.root.ID}
 	must(t, s.db.Alerts().CreateMute(ctx, mute, 100, now))
 	o["alert_mutes/:id"] = mute.ID
-	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
+	raised, _, err := s.db.Alerts().List(ctx, storage.AllHosts(), storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID
 	comment := &storage.AlertComment{AlertID: raised[0].ID, UserID: s.root.ID, Body: own + "comment"}
@@ -209,15 +209,13 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	must(t, s.db.Tunnels().Create(ctx, tunnel))
 	_, err = s.db.Tunnels().Connect(ctx, tunnel.ID, "x", now)
 	must(t, err)
-	inspection := &storage.Inspection{ProjectID: p.id, Name: own + "inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
-	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
-	o["inspections/:id"] = inspection.ID
-	script := &storage.Script{ProjectID: p.id, Name: own + "script", Text: "true", Interpreter: "sh", TimeoutSec: 60, UpdatedBy: s.root.ID}
-	must(t, s.db.Scripts().Create(ctx, script, 100, now))
-	o["scripts/:id"] = script.ID
-	check := &storage.BackupCheck{ProjectID: p.id, Name: own + "check", Path: "/backup/*", MaxAgeSec: 3600}
-	must(t, s.db.Backups().Save(ctx, check))
-	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID
+	if p.mark == p.id {
+		s.addProjectObjects(t, p, now)
+	} else { // the project has them already
+		for _, route := range projectObjects {
+			o[route] = s.here.objects[route]
+		}
+	}
 	container := &storage.Container{Runtime: "docker", ID: fmt.Sprintf("%x", sha256.Sum256([]byte(p.mark))), Name: own + "container", State: "running"}
 	must(t, s.db.Containers().Save(ctx, &storage.HostSnapshot{HostID: p.host.ID, ProjectID: p.id, CollectedAtUnix: 1, Payload: []byte(`{"states":{},"runtimes":[]}`), ContentHash: "h"},
 		[]*storage.Container{container}, nil, nil))
@@ -231,10 +229,6 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 		return &storage.FileScan{Head: head, Versions: []*storage.FileVersion{changed}}, nil
 	}))
 	o["changes/:id"] = changed.ID
-	run, err := s.db.Inspections().StartRun(ctx, inspection, s.root.ID, now)
-	must(t, err)
-	must(t, s.db.Inspections().FinishRun(ctx, run, "", now))
-	o["inspection_runs/:id"] = run.ID
 
 	sum := sha256.Sum256([]byte("secret"))
 	must(t, s.db.EnrollmentTokens().Create(ctx, &storage.EnrollmentToken{
@@ -273,6 +267,8 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	mac := "00:00:5e:00:53:01"
 	if p == s.there {
 		mac = "00:00:5e:00:53:02" // a project knows its own only
+	} else if p.mark != p.id {
+		mac = "00:00:5e:00:53:03"
 	}
 	_, err = s.db.NetworkMachines().Record(ctx, p.id, p.host.ID, []storage.SeenMachine{{MAC: mac, SeenUnix: now.Unix()}})
 	must(t, err)
@@ -285,6 +281,27 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 		t.Fatalf("report: %d %s", w.Code, w.Body)
 	}
 	o["reports/:rid"] = report.ID
+}
+
+// projectObjects are those of a project that are about no host.
+var projectObjects = []string{"inspections/:id", "inspection_runs/:id", "scripts/:id", "backups/:cid", "backup-checks/:cid"}
+
+func (s *accessServer) addProjectObjects(t *testing.T, p *accessProject, now time.Time) {
+	t.Helper()
+	ctx, o := t.Context(), p.objects
+	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
+	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
+	o["inspections/:id"] = inspection.ID
+	script := &storage.Script{ProjectID: p.id, Name: "own script", Text: "true", Interpreter: "sh", TimeoutSec: 60, UpdatedBy: s.root.ID}
+	must(t, s.db.Scripts().Create(ctx, script, 100, now))
+	o["scripts/:id"] = script.ID
+	check := &storage.BackupCheck{ProjectID: p.id, Name: "own check", Path: "/backup/*", MaxAgeSec: 3600}
+	must(t, s.db.Backups().Save(ctx, check))
+	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID
+	run, err := s.db.Inspections().StartRun(ctx, inspection, s.root.ID, now)
+	must(t, err)
+	must(t, s.db.Inspections().FinishRun(ctx, run, "", now))
+	o["inspection_runs/:id"] = run.ID
 }
 
 // role makes a role that may be given anywhere.

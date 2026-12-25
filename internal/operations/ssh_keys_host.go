@@ -266,7 +266,7 @@ func (b *BulkTasks) collectSSHKeys(ctx context.Context, h *storage.Host, fingerp
 	}
 	var files []SSHKeyFile
 	for _, fp := range fingerprints {
-		keys, _, err := b.db.SSHAudits().Keys(ctx, storage.SSHKeyFilter{
+		keys, _, err := b.db.SSHAudits().Keys(ctx, storage.AllHosts(), storage.SSHKeyFilter{
 			ProjectID: h.ProjectID, HostID: h.ID, Kind: storage.SSHKeyAuthorized, Fingerprint: fp,
 		}, storage.PageOpts{Limit: 100})
 		if err != nil {

@@ -136,21 +136,19 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 // hostsNamed lists the hosts in projects that the caller sees and whose hostname or primary
 // alias is ref, case-insensitively.
 func (s *Service) hostsNamed(ctx context.Context, c *Call, ref string, projects []string) ([]*storage.Host, error) {
+	reach, err := s.authz.Reach(ctx, &c.Caller.Principal)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup host", Err: err}
+	}
 	var matches []*storage.Host
 	for _, pid := range projects {
-		hosts, err := s.db.Hosts().ListByProject(ctx, pid)
+		hosts, err := s.db.Hosts().ListByProject(ctx, reach, pid)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 		}
 		for _, h := range hosts {
-			if !namedAs(h, ref) {
-				continue
-			}
-			switch _, err := s.reachable(ctx, c, h, nil); {
-			case err == nil:
+			if namedAs(h, ref) {
 				matches = append(matches, h)
-			case !errors.Is(err, storage.ErrNotFound):
-				return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup host", Err: err}
 			}
 		}
 	}

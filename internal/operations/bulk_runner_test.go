@@ -273,7 +273,7 @@ func recordActivities(t *testing.T, db *storage.DB) func(action string, want int
 		// end is stored.
 		within(t, fmt.Sprintf("%d %s rows", want, action), func() bool {
 			var err error
-			rows, _, err = db.Activities().List(context.Background(), storage.ActivityFilter{Actions: []string{action}})
+			rows, _, err = db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{action}})
 			if err != nil {
 				t.Fatal(err)
 			}

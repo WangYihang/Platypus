@@ -126,26 +126,26 @@ func (s *Service) registerInventorySearch() {
 	s.SearchEnvironment = define(s, Spec{
 		Name:   "search_environment",
 		Action: authz.InventoryRead,
-		Reach:  ReachRefused,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.env.search"},
 	}, s.searchEnvironment(false))
 	s.ExportEnvironment = define(s, Spec{
 		Name:        "export_environment",
 		Action:      authz.InventoryRead,
-		Reach:       ReachRefused,
+		Reach:       ReachFiltered,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.env.export"},
 	}, s.searchEnvironment(true))
 	s.SearchCommandHistory = define(s, Spec{
 		Name:   "search_command_history",
 		Action: authz.InventoryHistory,
-		Reach:  ReachRefused,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.history.search"},
 	}, s.searchCommandHistory(false))
 	s.ExportCommandHistory = define(s, Spec{
 		Name:        "export_command_history",
 		Action:      authz.InventoryHistory,
-		Reach:       ReachRefused,
+		Reach:       ReachFiltered,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.history.export"},
 	}, s.searchCommandHistory(true))
@@ -175,8 +175,8 @@ func validLimit(limit int) error {
 
 // projectHosts returns the project's live hosts, narrowed to ids when
 // given.
-func (s *Service) projectHosts(ctx context.Context, project string, ids []string) ([]*storage.Host, error) {
-	hosts, err := s.db.Hosts().ListByProject(ctx, project)
+func (s *Service) projectHosts(ctx context.Context, c *Call, project string, ids []string) ([]*storage.Host, error) {
+	hosts, err := s.db.Hosts().ListByProject(ctx, c.visible(), project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
@@ -303,7 +303,7 @@ func (s *Service) searchEnvironment(export bool) func(context.Context, *Call, *E
 		if err != nil {
 			return nil, err
 		}
-		hosts, err := s.projectHosts(ctx, req.Project, req.HostIDs)
+		hosts, err := s.projectHosts(ctx, c, req.Project, req.HostIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -528,7 +528,7 @@ func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call,
 			return nil, err
 		}
 		setSearchMeta(c, map[string]string{"user": req.User, "shell": req.Shell, "query": req.Query})
-		hosts, err := s.projectHosts(ctx, req.Project, nil)
+		hosts, err := s.projectHosts(ctx, c, req.Project, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -602,11 +602,11 @@ func (s *Service) readHistory(
 	var page *storage.CommandHistoryPage
 	var err error
 	if each == nil {
-		if page, err = s.db.CommandHistory().Search(ctx, f); err == nil {
+		if page, err = s.db.CommandHistory().Search(ctx, c.visible(), f); err == nil {
 			out.Entries, err = m.apply(ctx, page.Entries)
 		}
 	} else {
-		page, err = s.db.CommandHistory().SearchEach(ctx, f, func(entries []storage.CommandHistoryEntry) error {
+		page, err = s.db.CommandHistory().SearchEach(ctx, c.visible(), f, func(entries []storage.CommandHistoryEntry) error {
 			shown, err := m.apply(ctx, entries)
 			if err != nil {
 				return err

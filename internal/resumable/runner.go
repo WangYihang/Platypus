@@ -710,7 +710,7 @@ func (r *Runner) scheduleTargets(ctx context.Context, sc *storage.ResumableJobSc
 		}
 		return []target{{h.ID, h.AgentID}}, nil
 	}
-	list, err := hosts.ListByProject(ctx, sc.ProjectID)
+	list, err := hosts.ListByProject(ctx, storage.AllHosts(), sc.ProjectID)
 	if err != nil {
 		return nil, err
 	}

@@ -96,7 +96,7 @@ func (s *Service) registerInventoryChanges() {
 	view := reads("view")
 	view.Target = TargetHost
 	s.ListHostChanges = define(s, Spec{Name: "list_host_changes", Action: authz.InventoryRead, Reach: ReachHost, Audit: view}, s.listHostChanges)
-	s.ListInventoryChanges = define(s, Spec{Name: "list_inventory_changes", Action: authz.InventoryRead, Reach: ReachRefused, Audit: reads("list")}, s.listInventoryChanges)
+	s.ListInventoryChanges = define(s, Spec{Name: "list_inventory_changes", Action: authz.InventoryRead, Reach: ReachFiltered, Audit: reads("list")}, s.listInventoryChanges)
 }
 
 func (s *Service) listHostChanges(ctx context.Context, c *Call, req *HostChangesRequest) (*HostInventoryChanges, error) {
@@ -173,7 +173,7 @@ func (s *Service) inventoryChanges(
 		"kinds": strings.Join(req.Kinds, ","), "changes": strings.Join(req.Changes, ","), "severities": strings.Join(req.Severities, ","),
 		"user": req.User, "query": req.Query,
 	})
-	rows, next, err := s.db.InventoryChanges().List(ctx, f)
+	rows, next, err := s.db.InventoryChanges().List(ctx, c.visible(), f)
 	if err != nil {
 		return nil, listError("list changes", err)
 	}

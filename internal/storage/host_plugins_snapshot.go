@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -209,11 +210,12 @@ func scanReported(row rowScanner) (ReportedPlugin, error) {
 
 // ProjectPluginIDs pages the ids of the plugins installed on a project's
 // hosts (archived hosts left out), in id order.
-func (r *HostPluginRepo) ProjectPluginIDs(ctx context.Context, projectID string, opts PageOpts) ([]string, string, error) {
+func (r *HostPluginRepo) ProjectPluginIDs(ctx context.Context, reach HostReach, projectID string, opts PageOpts) ([]string, string, error) {
+	reached, reachArgs := reach.where("h.project_id", "h.id")
 	q := `SELECT DISTINCT hp.plugin_id
 	        FROM host_plugins hp JOIN hosts h ON h.id = hp.host_id
-	       WHERE h.project_id = ? AND h.archived_at IS NULL AND hp.state = 'installed'`
-	args := []any{projectID}
+	       WHERE h.project_id = ? AND h.archived_at IS NULL AND hp.state = 'installed'` + reached
+	args := append([]any{projectID}, reachArgs...)
 	if opts.Cursor != "" {
 		key, err := decodeCursor(opts.Cursor, 1)
 		if err != nil {
@@ -239,7 +241,7 @@ var (
 		  FROM host_plugins hp JOIN hosts h ON h.id = hp.host_id
 		 WHERE h.project_id = ? AND h.archived_at IS NULL AND hp.state = 'installed'
 		   AND hp.plugin_id IN (`
-	projectPluginVersionsGroup = `)
+	projectPluginVersionsGroup = `
 		 GROUP BY hp.plugin_id, hp.publisher_key_id, hp.version
 		 ORDER BY hp.plugin_id, hp.publisher_key_id, hp.version`
 )
@@ -248,14 +250,15 @@ var (
 // out) by the version and publisher key of each of pluginIDs they run.
 // Those online, with a window from onlineAfter, are also counted alone. Ordered by plugin
 // id, key id, version.
-func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, projectID string, pluginIDs []string, onlineAfter time.Time) ([]PluginVersionCount, error) {
+func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, reach HostReach, projectID string, pluginIDs []string, onlineAfter time.Time) ([]PluginVersionCount, error) {
 	if len(pluginIDs) == 0 {
 		return []PluginVersionCount{}, nil
 	}
 	ph, in := inList(pluginIDs)
-	q := projectPluginVersionsSelect + ph + projectPluginVersionsGroup //nolint:gosec // G202: placeholders only
+	reached, reachArgs := reach.where("h.project_id", "h.id")
+	q := projectPluginVersionsSelect + ph + ")" + reached + projectPluginVersionsGroup //nolint:gosec // G202: placeholders only
 	rows, err := r.db.QueryContext(ctx, q,
-		append([]any{onlineAfter.UTC(), projectID}, in...)...)
+		slices.Concat([]any{onlineAfter.UTC(), projectID}, in, reachArgs)...)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +280,7 @@ type PluginHost struct{ ID, AgentID, Name string }
 // ProjectPluginHosts are at most limit hosts of a project, by agent id
 // (archived hosts and hosts without an agent left out), that run pluginID
 // signed by keyID at one of versions.
-func (r *HostPluginRepo) ProjectPluginHosts(ctx context.Context, projectID, pluginID, keyID string, versions []string, limit int) ([]PluginHost, error) {
+func (r *HostPluginRepo) ProjectPluginHosts(ctx context.Context, reach HostReach, projectID, pluginID, keyID string, versions []string, limit int) ([]PluginHost, error) {
 	if len(versions) == 0 || limit <= 0 {
 		return []PluginHost{}, nil
 	}
@@ -287,8 +290,9 @@ func (r *HostPluginRepo) ProjectPluginHosts(ctx context.Context, projectID, plug
 	       WHERE h.project_id = ? AND h.archived_at IS NULL AND h.agent_id IS NOT NULL AND h.agent_id <> ''
 	         AND hp.state = 'installed' AND hp.plugin_id = ? AND hp.publisher_key_id = ?
 	         AND hp.version IN (`
-	q := sel + ph + `) ORDER BY h.agent_id LIMIT ?` //nolint:gosec // G202: placeholders only, values bound via args
-	args := append(append([]any{projectID, pluginID, keyID}, in...), limit)
+	reached, reachArgs := reach.where("h.project_id", "h.id")
+	q := sel + ph + `)` + reached + ` ORDER BY h.agent_id LIMIT ?` //nolint:gosec // G202: placeholders only, values bound via args
+	args := slices.Concat([]any{projectID, pluginID, keyID}, in, reachArgs, []any{limit})
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

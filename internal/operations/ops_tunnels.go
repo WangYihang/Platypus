@@ -113,7 +113,7 @@ func (s *Service) registerTunnels() {
 	}, s.connectTunnel)
 	// Whoever is in the project sees and ends their own tunnels, with a token
 	// that has tunnels:open; those of others take projects:settings.
-	s.ListTunnels = define(s, Spec{Name: "list_tunnels", Action: authz.ProjectsRead, Reach: ReachRefused}, s.listTunnels)
+	s.ListTunnels = define(s, Spec{Name: "list_tunnels", Action: authz.ProjectsRead, Reach: ReachFiltered}, s.listTunnels)
 	s.EndTunnel = define(s, Spec{
 		Name: "end_tunnel", Action: authz.ProjectsRead, Reach: ReachHost, SideEffect: Destructive, Audit: tunnelAudit("tunnel.end", TargetProject),
 	}, s.endTunnel)
@@ -306,7 +306,7 @@ func (s *Service) listTunnels(ctx context.Context, c *Call, _ *ProjectRequest) (
 	if all {
 		of = ""
 	}
-	list, err := s.db.Tunnels().List(ctx, c.Resource.ProjectID, of)
+	list, err := s.db.Tunnels().List(ctx, c.visible(), c.Resource.ProjectID, of)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list tunnels", Err: err}
 	}

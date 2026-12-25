@@ -19,7 +19,7 @@ func TestHostRepo_Archive_HidesFromFleetList(t *testing.T) {
 	keep := seedHost(t, db, proj.ID, "keep")
 	drop := seedHost(t, db, proj.ID, "drop")
 
-	before, err := db.Hosts().ListByProject(ctx, proj.ID)
+	before, err := db.Hosts().ListByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
 		t.Fatalf("ListByProject: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestHostRepo_Archive_HidesFromFleetList(t *testing.T) {
 		t.Fatalf("Archive: %v", err)
 	}
 
-	after, err := db.Hosts().ListByProject(ctx, proj.ID)
+	after, err := db.Hosts().ListByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
 		t.Fatalf("ListByProject after archive: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestHostRepo_Archive_DropsOutOfApprovalQueue(t *testing.T) {
 		t.Fatalf("precondition: want a pending host, got %q", h.ApprovalStatus)
 	}
 
-	n, err := db.Hosts().CountPendingByProject(ctx, proj.ID)
+	n, err := db.Hosts().CountPendingByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
 		t.Fatalf("CountPendingByProject: %v", err)
 	}
@@ -82,14 +82,14 @@ func TestHostRepo_Archive_DropsOutOfApprovalQueue(t *testing.T) {
 
 	// An archived host must not keep nagging the operator through the
 	// approval badge — that was half the reason to archive it.
-	n, err = db.Hosts().CountPendingByProject(ctx, proj.ID)
+	n, err = db.Hosts().CountPendingByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
 		t.Fatalf("CountPendingByProject after archive: %v", err)
 	}
 	if n != 0 {
 		t.Errorf("pending count = %d after archiving the only pending host, want 0", n)
 	}
-	pending, err := db.Hosts().ListPendingByProject(ctx, proj.ID)
+	pending, err := db.Hosts().ListPendingByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
 		t.Fatalf("ListPendingByProject: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestHostRepo_Restore(t *testing.T) {
 		t.Fatalf("Restore: %v", err)
 	}
 
-	live, err := db.Hosts().ListByProject(ctx, proj.ID)
+	live, err := db.Hosts().ListByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
 		t.Fatalf("ListByProject: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestHostRepo_Upsert_ReenrolmentUnarchives(t *testing.T) {
 		t.Error("re-enrolled host is still archived; a live agent would stay invisible")
 	}
 
-	live, err := db.Hosts().ListByProject(ctx, proj.ID)
+	live, err := db.Hosts().ListByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
 		t.Fatalf("ListByProject: %v", err)
 	}
@@ -212,7 +212,7 @@ func TestHostRepo_ListArchivedByProject(t *testing.T) {
 		t.Fatalf("Archive: %v", err)
 	}
 
-	archived, _, err := db.Hosts().ListArchivedByProject(ctx, proj.ID, storage.PageOpts{})
+	archived, _, err := db.Hosts().ListArchivedByProject(ctx, storage.AllHosts(), proj.ID, storage.PageOpts{})
 	if err != nil {
 		t.Fatalf("ListArchivedByProject: %v", err)
 	}

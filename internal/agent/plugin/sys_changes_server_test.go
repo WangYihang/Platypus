@@ -55,7 +55,7 @@ func TestInventoryChanges_RealCollectors(t *testing.T) {
 		if err := engine.Poll(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		rows, _, err := db.InventoryChanges().List(t.Context(), storage.InventoryChangeFilter{
+		rows, _, err := db.InventoryChanges().List(t.Context(), storage.AllHosts(), storage.InventoryChangeFilter{
 			ProjectID: host.ProjectID, HostID: host.ID, Since: since, Limit: 200,
 		})
 		if err != nil {

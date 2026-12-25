@@ -26,12 +26,12 @@ type HostSummary struct {
 }
 
 func (s *Service) registerHostSummary() {
-	s.HostSummary = define(s, Spec{Name: "host_summary", Action: authz.HostsRead, Reach: ReachRefused}, s.hostSummary)
+	s.HostSummary = define(s, Spec{Name: "host_summary", Action: authz.HostsRead, Reach: ReachFiltered}, s.hostSummary)
 }
 
-func (s *Service) hostSummary(ctx context.Context, _ *Call, req *ProjectRequest) (*HostSummary, error) {
+func (s *Service) hostSummary(ctx context.Context, c *Call, req *ProjectRequest) (*HostSummary, error) {
 	now := time.Now()
-	sum, err := s.db.Hosts().Summary(ctx, req.Project, storage.HostSummaryOpts{
+	sum, err := s.db.Hosts().Summary(ctx, c.visible(), req.Project, storage.HostSummaryOpts{
 		OnlineAfter: now.Add(-HostOnlineWindow),
 		RecentAfter: now.AddDate(0, 0, -HostRecentlyOfflineDays),
 		Names:       hostSummaryNames,

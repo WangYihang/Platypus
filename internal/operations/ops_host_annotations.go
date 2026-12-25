@@ -162,7 +162,7 @@ func (s *Service) registerHostAnnotations() {
 	s.ListHostsByTag = define(s, Spec{
 		Name:   "list_hosts_by_tag",
 		Action: authz.HostsRead,
-		Reach:  ReachRefused,
+		Reach:  ReachFiltered,
 	}, s.listHostsByTag)
 }
 
@@ -303,12 +303,12 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 	return &BulkTagHostsResult{Hosts: len(ids), Changed: int(changed)}, nil
 }
 
-func (s *Service) listHostsByTag(ctx context.Context, _ *Call, req *HostsByTagRequest) (*HostsByTagResult, error) {
+func (s *Service) listHostsByTag(ctx context.Context, c *Call, req *HostsByTagRequest) (*HostsByTagResult, error) {
 	key := strings.TrimSpace(req.Key)
 	if key == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "tag key required")
 	}
-	ids, err := s.db.HostAnnotations().HostIDsByTag(ctx, req.Project, key, req.Value)
+	ids, err := s.db.HostAnnotations().HostIDsByTag(ctx, c.visible(), req.Project, key, req.Value)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts by tag", Err: err}
 	}

@@ -48,7 +48,7 @@ func TestAlertRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := func(kind string) string {
-		found, _, err := db.Alerts().List(t.Context(), storage.AlertFilter{ProjectID: e.fixture.ProjectID, Kinds: []string{kind}})
+		found, _, err := db.Alerts().List(t.Context(), storage.AllHosts(), storage.AlertFilter{ProjectID: e.fixture.ProjectID, Kinds: []string{kind}})
 		if err != nil || len(found) != 1 {
 			t.Fatalf("%s: %d alerts, %v", kind, len(found), err)
 		}

@@ -156,7 +156,7 @@ func (s *Service) registerSSHAudit() {
 	s.SearchSSHKeys = define(s, Spec{
 		Name:   "search_ssh_keys",
 		Action: authz.InventoryRead,
-		Reach:  ReachRefused,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.ssh.search"},
 	}, s.searchSSHKeys)
 	s.RefreshHostSSHAudit = define(s, Spec{
@@ -223,7 +223,7 @@ func (s *Service) getHostSSHAudit(ctx context.Context, c *Call, req *HostSSHAudi
 		out.UpdatedAtUnix, out.UsersTotal, out.AuthorizedKeys = snap.UpdatedAtUnix, audit.UsersTotal, audit.AuthorizedKeys
 		out.Accounts, out.NextCursor = accountPage(audit.Accounts, after, page.Size())
 		if req.Cursor == "" {
-			if err := s.sshAuditFirstPage(ctx, out, audit); err != nil {
+			if err := s.sshAuditFirstPage(ctx, c.visible(), out, audit); err != nil {
 				return nil, err
 			}
 			maskSSHConfig(red, out.Config)
@@ -237,8 +237,8 @@ func (s *Service) getHostSSHAudit(ctx context.Context, c *Call, req *HostSSHAudi
 	return out, nil
 }
 
-func (s *Service) sshAuditFirstPage(ctx context.Context, out *HostSSHAudit, audit *sshaudit.Audit) error {
-	findings, _, err := s.db.SSHAudits().Findings(ctx, out.HostID)
+func (s *Service) sshAuditFirstPage(ctx context.Context, reach storage.HostReach, out *HostSSHAudit, audit *sshaudit.Audit) error {
+	findings, _, err := s.db.SSHAudits().Findings(ctx, reach, out.HostID)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "load SSH findings", Err: err}
 	}
@@ -379,7 +379,7 @@ func (s *Service) sshKeyPage(ctx context.Context, c *Call, f storage.SSHKeyFilte
 	if err != nil {
 		return nil, "", none, err
 	}
-	keys, next, err := s.db.SSHAudits().Keys(ctx, f, page)
+	keys, next, err := s.db.SSHAudits().Keys(ctx, c.visible(), f, page)
 	if err != nil {
 		return nil, "", none, listError("list SSH keys", err)
 	}
@@ -488,7 +488,7 @@ func (s *Service) refreshHostSSHAudit(ctx context.Context, c *Call, _ *RefreshRe
 	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindSSHAudit, err)
 	}
-	findings, _, err := s.db.SSHAudits().Findings(ctx, c.Host.ID)
+	findings, _, err := s.db.SSHAudits().Findings(ctx, c.visible(), c.Host.ID)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load SSH findings", Err: err}
 	}

@@ -61,7 +61,7 @@ func TestFileRead_Range_Audited(t *testing.T) {
 	read(resp, http.StatusPartialContent)
 	rec.Close()
 
-	rows, _, err := a.fixture.DB.Activities().List(context.Background(), storage.ActivityFilter{
+	rows, _, err := a.fixture.DB.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{
 		ProjectID: &a.fixture.ProjectID, Categories: []string{storage.CategoryFile},
 	})
 	if err != nil {

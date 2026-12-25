@@ -374,8 +374,8 @@ const latestSummariesSQL = `
 // fleet view always shows current posture, never historical noise.
 // Rows come in (severity rank, scanned_at DESC, id) order, one keyset
 // page at a time; nextCursor is "" on the last page.
-func (r *SecurityScansRepo) ListFindings(ctx context.Context, projectID string, filter ListFindingsFilter) ([]*SecurityFinding, string, error) {
-	query, args, err := listFindingsQuery(projectID, filter)
+func (r *SecurityScansRepo) ListFindings(ctx context.Context, reach HostReach, projectID string, filter ListFindingsFilter) ([]*SecurityFinding, string, error) {
+	query, args, err := listFindingsQuery(reach, projectID, filter)
 	if err != nil {
 		return nil, "", err
 	}
@@ -389,6 +389,9 @@ func (r *SecurityScansRepo) ListFindings(ctx context.Context, projectID string, 
 		f, err := scanFindingRow(rows)
 		if err != nil {
 			return nil, "", err
+		}
+		if reach.LimitIn(projectID) != nil {
+			f.Evidence = withoutOtherHosts(f.CheckID, f.Evidence)
 		}
 		out = append(out, f)
 	}
@@ -406,9 +409,9 @@ func (r *SecurityScansRepo) ListFindings(ctx context.Context, projectID string, 
 // CountFindings returns how many findings match filter (ignoring
 // Cursor and Limit), counting at most FindingsCountCap rows; capped
 // is true when more match and n is then FindingsCountCap.
-func (r *SecurityScansRepo) CountFindings(ctx context.Context, projectID string, filter ListFindingsFilter) (n int, capped bool, err error) {
+func (r *SecurityScansRepo) CountFindings(ctx context.Context, reach HostReach, projectID string, filter ListFindingsFilter) (n int, capped bool, err error) {
 	filter.Cursor = ""
-	where, args := findingsWhere(projectID, filter)
+	where, args := findingsWhere(reach, projectID, filter)
 	args = append(slices.Repeat(args, currentFindingsArgs), FindingsCountCap+1)
 	if err := r.db.QueryRowContext(ctx, countFindingsQuery(where), args...).Scan(&n); err != nil {
 		return 0, false, err
@@ -439,8 +442,8 @@ type FindingsCategory struct {
 }
 
 // Summary counts the project's critical and high findings in SQL.
-func (r *SecurityScansRepo) Summary(ctx context.Context, projectID string) (*FindingsSummary, error) {
-	where, args := findingsWhere(projectID, ListFindingsFilter{Severity: []string{SeverityCritical, SeverityHigh}})
+func (r *SecurityScansRepo) Summary(ctx context.Context, reach HostReach, projectID string) (*FindingsSummary, error) {
+	where, args := findingsWhere(reach, projectID, ListFindingsFilter{Severity: []string{SeverityCritical, SeverityHigh}})
 	cols := `SELECT f.host_id, f.severity, f.category`
 	found := currentFindings(cols, cols, where) + ` cur`
 	args = slices.Repeat(args, currentFindingsArgs)
@@ -457,10 +460,11 @@ func (r *SecurityScansRepo) Summary(ctx context.Context, projectID string) (*Fin
 			return nil, err
 		}
 	}
+	reached, reachArgs := reach.ofRows("l")
 	return out, r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM host_security_latest_scans l
 		  JOIN hosts h ON h.id = l.host_id AND h.archived_at IS NULL AND h.approval_status = 'approved'
-		 WHERE l.project_id = ?`, projectID).Scan(&out.ScannedHosts)
+		 WHERE l.project_id = ?`+reached, append([]any{projectID}, reachArgs...)...).Scan(&out.ScannedHosts)
 }
 
 func (r *SecurityScansRepo) countCategories(ctx context.Context, out *FindingsSummary, found string, args []any) error {
@@ -566,8 +570,8 @@ func currentFindings(scanCols, auditCols, where string) string {
 
 // listFindingsQuery builds the page query: the filter, the keyset
 // predicate after the cursor, and one extra row to detect a next page.
-func listFindingsQuery(projectID string, filter ListFindingsFilter) (string, []any, error) {
-	where, args := findingsWhere(projectID, filter)
+func listFindingsQuery(reach HostReach, projectID string, filter ListFindingsFilter) (string, []any, error) {
+	where, args := findingsWhere(reach, projectID, filter)
 	if filter.Cursor != "" {
 		c, err := decodeFindingCursor(filter.Cursor)
 		if err != nil {
@@ -592,12 +596,12 @@ func countFindingsQuery(where string) string {
 
 // findingsWhere renders the filter (without the keyset predicate). The
 // findings of archived hosts are left out: nobody can act on them.
-func findingsWhere(projectID string, filter ListFindingsFilter) (string, []any) {
+func findingsWhere(reach HostReach, projectID string, filter ListFindingsFilter) (string, []any) {
 	conds := []string{
 		"l.project_id = ?",
 		"EXISTS (SELECT 1 FROM hosts h WHERE h.id = l.host_id AND h.archived_at IS NULL)",
 	}
-	args := []any{projectID}
+	conds, args := reach.among("l", conds, []any{projectID})
 	if filter.HostID != "" {
 		conds = append(conds, "l.host_id = ?")
 		args = append(args, filter.HostID)
@@ -619,6 +623,9 @@ func findingsWhere(projectID string, filter ListFindingsFilter) (string, []any) 
 		args = append(args, needle, needle)
 		var match strings.Builder
 		match.WriteString("LOWER(f.title) LIKE ? OR LOWER(f.evidence) LIKE ?")
+		if reach.LimitIn(projectID) != nil {
+			match.WriteString(" AND f.check_id NOT IN (" + namesOtherHosts + ")")
+		}
 		for _, id := range filter.OrFindingIDs {
 			match.WriteString(" OR " + scanFindingID + " LIKE ? ESCAPE '!'")
 			args = append(args, strings.ReplaceAll(escapeLike(id), "*", "%"))
@@ -741,8 +748,9 @@ type InventorySecurity struct {
 }
 
 // InventoryForHost returns the host's InventorySecurity: the findings of
-// the kinds that the policy in effect collects.
-func (r *SecurityScansRepo) InventoryForHost(ctx context.Context, hostID string) (*InventorySecurity, error) {
+// the kinds that the policy in effect collects. They name another host only for
+// somebody who sees all.
+func (r *SecurityScansRepo) InventoryForHost(ctx context.Context, reach HostReach, hostID string) (*InventorySecurity, error) {
 	out := &InventorySecurity{}
 	for _, from := range []string{sshFindingsFrom, kindFindingsFrom} {
 		found, err := queryAuditFindings(ctx, r.db, from+` WHERE f.host_id = ?`, hostID)
@@ -751,6 +759,7 @@ func (r *SecurityScansRepo) InventoryForHost(ctx context.Context, hostID string)
 		}
 		out.Findings = append(out.Findings, found...)
 	}
+	hideOtherHosts(reach, out.Findings)
 	var n int
 	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM host_security_latest_scans l`+policyJoin+`
 		  JOIN host_ssh_audits a ON `+sshAuditReplaces+` WHERE l.host_id = ?`, hostID).Scan(&n)

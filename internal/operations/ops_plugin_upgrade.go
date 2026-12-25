@@ -128,7 +128,7 @@ func (s *Service) registerPluginUpgrades() {
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.upgrade.bulk", Target: TargetProject},
 	}, s.bulkUpgradePlugin)
 	s.PluginUpdates = define(s, Spec{
-		Name: "plugin_updates", Action: authz.PluginsRead, Reach: ReachRefused,
+		Name: "plugin_updates", Action: authz.PluginsRead, Reach: ReachFiltered,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.updates.list", Reads: true, Target: TargetProject},
 	}, s.pluginUpdates)
 }

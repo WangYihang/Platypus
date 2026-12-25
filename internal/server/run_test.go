@@ -22,7 +22,7 @@ func serverEvents(t *testing.T, cfg *config.Options) (actions []string) {
 		return nil // not there yet
 	}
 	defer func() { _ = db.Close() }()
-	rows, _, _ := db.Activities().List(t.Context(), storage.ActivityFilter{Limit: 50})
+	rows, _, _ := db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Limit: 50})
 	for _, r := range rows {
 		actions = append(actions, r.Action)
 	}

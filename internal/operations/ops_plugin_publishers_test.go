@@ -565,7 +565,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 	}
 
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"plugin.publisher.trust", "plugin.publisher.untrust"}})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"plugin.publisher.trust", "plugin.publisher.untrust"}})
 	if err != nil {
 		t.Fatal(err)
 	}

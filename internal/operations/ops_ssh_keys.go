@@ -142,7 +142,7 @@ func (s *Service) removeSSHKeys(ctx context.Context, c *Call, req *RemoveSSHKeys
 		if slices.Contains(task.Fingerprints, fp) {
 			continue
 		}
-		known, _, err := s.db.SSHAudits().Keys(ctx, storage.SSHKeyFilter{ProjectID: c.Resource.ProjectID, Fingerprint: fp}, storage.PageOpts{Limit: 1})
+		known, _, err := s.db.SSHAudits().Keys(ctx, c.visible(), storage.SSHKeyFilter{ProjectID: c.Resource.ProjectID, Fingerprint: fp}, storage.PageOpts{Limit: 1})
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "look up SSH key", Err: err}
 		}

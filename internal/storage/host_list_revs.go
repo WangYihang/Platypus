@@ -22,17 +22,19 @@ type HostSeen struct {
 // HostListRevision returns the revision of a project's host list, 0 if none
 // was written, and when each approved host was last seen. Triggers raise the
 // revision with any change of a host but a heartbeat, and with one of its
-// latest security scan.
-func (r *HostRepo) HostListRevision(ctx context.Context, projectID string) (int64, []HostSeen, error) {
+// latest security scan. The revision is that of all hosts, whatever reach has:
+// it says that something changed, as the live event does.
+func (r *HostRepo) HostListRevision(ctx context.Context, reach HostReach, projectID string) (int64, []HostSeen, error) {
 	var rev int64
 	err := r.db.QueryRowContext(ctx,
 		`SELECT rev FROM host_list_revs WHERE project_id = ?`, projectID).Scan(&rev)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, nil, err
 	}
+	reached, args := reach.ofHosts()
 	seen, err := r.hostSeen(ctx,
-		`SELECT `+hostSeenCols+` FROM hosts WHERE project_id = ? AND archived_at IS NULL AND approval_status = ?`,
-		projectID, string(HostApprovalApproved))
+		`SELECT `+hostSeenCols+` FROM hosts WHERE project_id = ? AND archived_at IS NULL AND approval_status = ?`+reached,
+		append([]any{projectID, string(HostApprovalApproved)}, args...)...)
 	return rev, seen, err
 }
 

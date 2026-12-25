@@ -221,9 +221,9 @@ func (s *Service) registerFileIntegrity() {
 	s.DiffFileChange = define(s, host("diff_file_change", "diff", authz.FilesRead, ReadOnly, ReachHost), s.diffFileChange)
 	s.RefreshHostFileIntegrity = define(s, auditRefreshSpec(kind), s.refreshHostFileIntegrity)
 	s.AcceptFileChanges = define(s, host("accept_file_changes", "accept", authz.InventoryAccept, Destructive, ReachHost), s.acceptFileChanges)
-	s.ListFileGroups = define(s, project("list_file_groups", "groups", authz.InventoryRead, ReadOnly, ReachRefused), s.listFileGroups)
-	s.AcceptFileGroup = define(s, project("accept_file_group", "accept_group", authz.InventoryAccept, Destructive, ReachRefused), s.acceptFileGroup)
-	s.GetFileWatch = define(s, project("get_file_watch", "watch", authz.InventoryRead, ReadOnly, ReachRefused), s.getFileWatch)
+	s.ListFileGroups = define(s, project("list_file_groups", "groups", authz.InventoryRead, ReadOnly, ReachFiltered), s.listFileGroups)
+	s.AcceptFileGroup = define(s, project("accept_file_group", "accept_group", authz.InventoryAccept, Destructive, ReachFiltered), s.acceptFileGroup)
+	s.GetFileWatch = define(s, project("get_file_watch", "watch", authz.InventoryRead, ReadOnly, ReachNoHosts), s.getFileWatch)
 	s.PutFileWatch = define(s, project("put_file_watch", "watch_update", authz.InventoryPolicy, Destructive, ReachRefused), s.putFileWatch)
 }
 
@@ -464,7 +464,7 @@ func (s *Service) acceptFileChanges(ctx context.Context, c *Call, req *AcceptFil
 
 func (s *Service) acceptFileGroup(ctx context.Context, c *Call, req *AcceptFileGroupRequest) (*FileChangesAccepted, error) {
 	c.setMeta("path", req.Path)
-	list, err := s.db.FileIntegrity().InGroup(ctx, c.Resource.ProjectID, req.Path, req.StateHash, maxAccept)
+	list, err := s.db.FileIntegrity().InGroup(ctx, c.visible(), c.Resource.ProjectID, req.Path, req.StateHash, maxAccept)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the changes", Err: err}
 	}
@@ -506,13 +506,13 @@ func (s *Service) acceptVersions(ctx context.Context, c *Call, projectID, hostID
 func (s *Service) listFileGroups(ctx context.Context, c *Call, req *FileGroupsRequest) (*FileGroups, error) {
 	const named = 5
 	repo := s.db.FileIntegrity()
-	groups, total, err := repo.Groups(ctx, c.Resource.ProjectID, req.Query, maxFileGroups)
+	groups, total, err := repo.Groups(ctx, c.visible(), c.Resource.ProjectID, req.Query, maxFileGroups)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the changes", Err: err}
 	}
 	out := &FileGroups{Groups: make([]FileGroup, len(groups)), Total: total}
 	for i, g := range groups {
-		hosts, err := repo.InGroup(ctx, c.Resource.ProjectID, g.Path, g.StateHash, named)
+		hosts, err := repo.InGroup(ctx, c.visible(), c.Resource.ProjectID, g.Path, g.StateHash, named)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the hosts", Err: err}
 		}

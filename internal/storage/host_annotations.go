@@ -185,7 +185,7 @@ func (r *HostAnnotationRepo) onHosts(ctx context.Context, projectID string, host
 // key is required; an empty value matches any value for that key, a
 // non-empty value matches it exactly. Archived hosts are left out, as
 // in every other host listing. Ids come back sorted.
-func (r *HostAnnotationRepo) HostIDsByTag(ctx context.Context, projectID, key, value string) ([]string, error) {
+func (r *HostAnnotationRepo) HostIDsByTag(ctx context.Context, reach HostReach, projectID, key, value string) ([]string, error) {
 	if projectID == "" || key == "" {
 		return nil, errors.New("host_tags: project_id and key required")
 	}
@@ -197,7 +197,10 @@ func (r *HostAnnotationRepo) HostIDsByTag(ctx context.Context, projectID, key, v
 		q += ` AND t.value = ?`
 		args = append(args, value)
 	}
-	q += ` ORDER BY t.host_id`
+	reached, reachArgs := reach.where("h.project_id", "h.id")
+	//nolint:gosec // G202: constant fragments, values bound
+	q += reached + ` ORDER BY t.host_id`
+	args = append(args, reachArgs...)
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("host_tags: by tag: %w", err)
@@ -244,15 +247,9 @@ func tagsOfHostSQL(host string, tags []TagFilter) (string, []any) {
 	return b.String(), args
 }
 
-// TagsByProject returns the tags of every host of the project, keyed
-// by host id, each host's tags ordered by key. Hosts without tags are
-// absent. One query, for host lists.
-func (r *HostAnnotationRepo) TagsByProject(ctx context.Context, projectID string) (map[string][]HostTag, error) {
-	return r.tagsWhere(ctx, `project_id = ?`, projectID)
-}
-
-// TagsByHosts is TagsByProject for the given hosts only: one query for
-// a page of a host list.
+// TagsByHosts returns the tags of the given hosts, keyed by host id, each
+// host's tags ordered by key. Hosts without tags are absent. One query for a
+// page of a host list.
 func (r *HostAnnotationRepo) TagsByHosts(ctx context.Context, hostIDs []string) (map[string][]HostTag, error) {
 	if len(hostIDs) == 0 {
 		return map[string][]HostTag{}, nil

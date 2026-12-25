@@ -515,7 +515,7 @@ func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
 		}
 		var rows []*storage.Activity
 		for range 100 { // the handler writes the last one after the close
-			rows, _, _ = db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"shell.close", "shell.unrecorded"}})
+			rows, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"shell.close", "shell.unrecorded"}})
 			rows = slices.DeleteFunc(rows, func(a *storage.Activity) bool { return a.TargetID != agent })
 			if len(rows) > 0 && rows[0].Action == "shell.close" {
 				break
@@ -563,7 +563,7 @@ func TestTerminalV2_ExitCode(t *testing.T) {
 		var rows []*storage.Activity
 		var err error
 		for range 100 { // the handler writes it after the close
-			if rows, _, err = env.fixture.DB.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"shell.close"}}); len(rows) > 0 {
+			if rows, _, err = env.fixture.DB.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"shell.close"}}); len(rows) > 0 {
 				break
 			}
 			time.Sleep(20 * time.Millisecond)

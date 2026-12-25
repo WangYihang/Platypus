@@ -74,10 +74,10 @@ func (r *CancelTransferRequest) scope() Scope {
 func (s *Service) registerTransfers() {
 	listAudit := &AuditSpec{Category: storage.CategoryFile, Action: "transfer.list", Reads: true}
 	s.ListTransfers = define(s, Spec{
-		Name: "list_transfers", Action: authz.FilesRead, Reach: ReachRefused, HostUser: HostUserNoHost, Audit: listAudit,
+		Name: "list_transfers", Action: authz.FilesRead, Reach: ReachFiltered, HostUser: HostUserNoHost, Audit: listAudit,
 	}, s.listTransfers)
 	s.ListAllTransfers = define(s, Spec{
-		Name: "list_all_transfers", Action: authz.FilesRead, Reach: ReachRefused, HostUser: HostUserNoHost, Audit: listAudit,
+		Name: "list_all_transfers", Action: authz.FilesRead, Reach: ReachFiltered, HostUser: HostUserNoHost, Audit: listAudit,
 	}, s.listAllTransfers)
 	s.CancelTransfer = define(s, Spec{
 		Name: "cancel_transfer", Action: authz.FilesWrite, Reach: ReachHost, HostUser: HostUserNoHost, SideEffect: Destructive,
@@ -85,20 +85,20 @@ func (s *Service) registerTransfers() {
 	}, s.cancelTransfer)
 }
 
-func (s *Service) listTransfers(ctx context.Context, _ *Call, req *ListTransfersRequest) (*ListTransfersResult, error) {
-	return s.transfers(ctx, req.Project, req.TransferFilter)
+func (s *Service) listTransfers(ctx context.Context, c *Call, req *ListTransfersRequest) (*ListTransfersResult, error) {
+	return s.transfers(ctx, c, req.Project, req.TransferFilter)
 }
 
-func (s *Service) listAllTransfers(ctx context.Context, _ *Call, req *ListAllTransfersRequest) (*ListTransfersResult, error) {
-	return s.transfers(ctx, "", req.TransferFilter)
+func (s *Service) listAllTransfers(ctx context.Context, c *Call, req *ListAllTransfersRequest) (*ListTransfersResult, error) {
+	return s.transfers(ctx, c, "", req.TransferFilter)
 }
 
-func (s *Service) transfers(ctx context.Context, project string, f TransferFilter) (*ListTransfersResult, error) {
+func (s *Service) transfers(ctx context.Context, c *Call, project string, f TransferFilter) (*ListTransfersResult, error) {
 	page, err := f.page()
 	if err != nil {
 		return nil, err
 	}
-	rows, next, err := s.db.FileTransfers().List(ctx, storage.FileTransferFilter{
+	rows, next, err := s.db.FileTransfers().List(ctx, c.visible(), storage.FileTransferFilter{
 		ProjectID: project, HostID: f.HostID, Status: f.Status, Direction: f.Direction, Query: strings.TrimSpace(f.Query), PageOpts: page,
 	})
 	if err != nil {

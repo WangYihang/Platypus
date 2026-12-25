@@ -84,7 +84,7 @@ func TestCompleteCommandsNeedHistory(t *testing.T) {
 	}
 	rows("command.exec", 1)
 	rows("resumable_schedule.create", 1)
-	all, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{FullCommands: true})
+	all, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{FullCommands: true})
 	if err != nil {
 		t.Fatal(err)
 	}

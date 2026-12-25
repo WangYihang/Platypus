@@ -115,8 +115,11 @@ func (r HostReach) Key() string {
 // where is the condition, "" or starting with " AND", that keeps the rows about
 // a host that r reaches. project and host are the SQL for the ids in a row. A
 // row of a project with a limit that names no host, or one that is gone, is
-// left out.
+// left out. Both name their table: a bare host_id would be that of the tag.
 func (r HostReach) where(project, host string) (string, []any) {
+	if !strings.Contains(project, ".") || !strings.Contains(host, ".") {
+		panic("storage: name the table of " + project + " and " + host)
+	}
 	if !r.known {
 		return " AND 1 = 0", nil
 	}
@@ -130,6 +133,24 @@ func (r HostReach) where(project, host string) (string, []any) {
 		args = append(append(args, id), tagArgs...)
 	}
 	return b.String(), args
+}
+
+// ofHosts is where for rows of the table hosts.
+func (r HostReach) ofHosts() (string, []any) { return r.where("hosts.project_id", "hosts.id") }
+
+// ofRows is where for the rows of a table that has the columns project_id and
+// host_id.
+func (r HostReach) ofRows(table string) (string, []any) {
+	return r.where(table+".project_id", table+".host_id")
+}
+
+// among is ofRows added to a list of conditions.
+func (r HostReach) among(table string, conds []string, args []any) ([]string, []any) {
+	reached, reachArgs := r.ofRows(table)
+	if reached == "" {
+		return conds, args
+	}
+	return append(conds, "1 = 1"+reached), append(args, reachArgs...)
 }
 
 // Reached are those of hostIDs that r reaches.

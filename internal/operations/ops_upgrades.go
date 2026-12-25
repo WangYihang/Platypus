@@ -210,7 +210,7 @@ func (s *Service) registerUpgrades() {
 		// row records only what stopped it before or at the start.
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "agent.upgrade", FailuresOnly: true},
 	}, s.upgradeAgent)
-	s.UpgradeSummary = define(s, Spec{Name: "upgrade_summary", Action: authz.HostsRead, Reach: ReachRefused}, s.upgradeSummary)
+	s.UpgradeSummary = define(s, Spec{Name: "upgrade_summary", Action: authz.HostsRead, Reach: ReachFiltered}, s.upgradeSummary)
 	s.StartUpgradeBatch = define(s, Spec{
 		Name: "start_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachRefused, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "agent.upgrade.bulk", Target: TargetProject},
@@ -238,8 +238,8 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 	return &out, nil
 }
 
-func (s *Service) upgradeSummary(ctx context.Context, _ *Call, req *ProjectRequest) (*UpgradeSummary, error) {
-	out, err := s.upg.summary(ctx, req.Project, s.upg.cache.get(ctx, s.upg.Latest))
+func (s *Service) upgradeSummary(ctx context.Context, c *Call, req *ProjectRequest) (*UpgradeSummary, error) {
+	out, err := s.upg.summary(ctx, c.visible(), req.Project, s.upg.cache.get(ctx, s.upg.Latest))
 	if err != nil {
 		log.Warn("agent upgrades: summary for %s: %v", req.Project, err)
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
@@ -331,7 +331,7 @@ func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgr
 		}
 		return taskHosts(c.Hosts), nil
 	}
-	sum, err := s.upg.summary(ctx, req.Project, s.upg.Latest(ctx))
+	sum, err := s.upg.summary(ctx, c.visible(), req.Project, s.upg.Latest(ctx))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
 	}

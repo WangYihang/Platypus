@@ -17,14 +17,14 @@ const takenDelay = 30 * time.Second
 // AlertHolder is an alert that somebody has.
 type AlertHolder struct{ ID, TakenBy string }
 
-// checkAlerts is ErrNotFound unless every id is an alert of the project and of
-// one of these kinds.
-func checkAlerts(ctx context.Context, tx *sql.Tx, projectID string, kinds, ids []string) error {
+// checkAlerts is ErrNotFound unless every id is an alert of the project, about a
+// host in reach and of one of these kinds.
+func checkAlerts(ctx context.Context, tx *sql.Tx, reach HostReach, projectID string, kinds, ids []string) error {
 	if len(ids) == 0 || len(kinds) == 0 {
 		return ErrNotFound
 	}
 	in, idArgs := inList(ids)
-	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds}.where()
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds}.where(reach)
 	var found int
 	//nolint:gosec // G202: constant fragments, values bound
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM alerts WHERE `+where+` AND id IN (`+in+`)`,
@@ -40,12 +40,12 @@ func checkAlerts(ctx context.Context, tx *sql.Tx, projectID string, kinds, ids [
 // Take gives the open ones of ids that nobody has to user, and with over those
 // that somebody else has. It returns how many that were, and which of ids
 // somebody else still has. ErrNotFound is as in Acknowledge.
-func (r *AlertsRepo) Take(ctx context.Context, projectID string, kinds, ids []string, user string, over bool, now time.Time) (n int, others []AlertHolder, err error) {
+func (r *AlertsRepo) Take(ctx context.Context, reach HostReach, projectID string, kinds, ids []string, user string, over bool, now time.Time) (n int, others []AlertHolder, err error) {
 	err = r.inTx(ctx, "take", func(tx *sql.Tx) error {
 		if err := mayWrite(ctx, tx); err != nil {
 			return err
 		}
-		if err := checkAlerts(ctx, tx, projectID, kinds, ids); err != nil {
+		if err := checkAlerts(ctx, tx, reach, projectID, kinds, ids); err != nil {
 			return err
 		}
 		ms := now.UnixMilli()
@@ -88,12 +88,12 @@ func giveTo(ctx context.Context, tx *sql.Tx, user string, ms int64, ids []string
 
 // Release takes the open ones of ids that user has from them and returns how
 // many that were. ErrNotFound is as in Acknowledge.
-func (r *AlertsRepo) Release(ctx context.Context, projectID string, kinds, ids []string, user string, now time.Time) (n int, err error) {
+func (r *AlertsRepo) Release(ctx context.Context, reach HostReach, projectID string, kinds, ids []string, user string, now time.Time) (n int, err error) {
 	err = r.inTx(ctx, "release", func(tx *sql.Tx) error {
 		if err := mayWrite(ctx, tx); err != nil {
 			return err
 		}
-		if err := checkAlerts(ctx, tx, projectID, kinds, ids); err != nil {
+		if err := checkAlerts(ctx, tx, reach, projectID, kinds, ids); err != nil {
 			return err
 		}
 		in, args := inList(ids)

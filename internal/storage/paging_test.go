@@ -131,7 +131,7 @@ func TestPaging_Hosts(t *testing.T) {
 	}
 	host(other.ID, "host-0000", "m-other") // another project's host never shows
 	list := func(page storage.PageOpts) ([]string, string, error) {
-		pg, err := db.Hosts().ListPage(ctx, storage.HostListOpts{ProjectIDs: []string{proj.ID}, PageOpts: page})
+		pg, err := db.Hosts().ListPage(ctx, storage.AllHosts(), storage.HostListOpts{ProjectIDs: []string{proj.ID}, PageOpts: page})
 		if err != nil {
 			return nil, "", err
 		}
@@ -209,7 +209,7 @@ func TestPaging_HostFilters(t *testing.T) {
 	names := func(o storage.HostListOpts) []string {
 		t.Helper()
 		o.ProjectIDs = []string{proj.ID}
-		pg, err := db.Hosts().ListPage(ctx, o)
+		pg, err := db.Hosts().ListPage(ctx, storage.AllHosts(), o)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -296,7 +296,7 @@ func TestPaging_HostSorts(t *testing.T) {
 				}
 				var walked []*storage.Host
 				for {
-					pg, err := db.Hosts().ListPage(ctx, o)
+					pg, err := db.Hosts().ListPage(ctx, storage.AllHosts(), o)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -328,12 +328,12 @@ func TestPaging_HostSorts(t *testing.T) {
 				}
 				o.Desc = !desc
 				o.Cursor = ""
-				first, err := db.Hosts().ListPage(ctx, o)
+				first, err := db.Hosts().ListPage(ctx, storage.AllHosts(), o)
 				if err != nil {
 					t.Fatal(err)
 				}
 				o.Desc, o.Cursor = desc, first.NextCursor
-				if _, err := db.Hosts().ListPage(ctx, o); !errors.Is(err, storage.ErrInvalidCursor) {
+				if _, err := db.Hosts().ListPage(ctx, storage.AllHosts(), o); !errors.Is(err, storage.ErrInvalidCursor) {
 					t.Fatalf("a cursor of the other order: %v, want ErrInvalidCursor", err)
 				}
 			})
@@ -367,7 +367,7 @@ func TestHostFacets(t *testing.T) {
 			}
 		}
 	}
-	got, err := db.Hosts().Facets(ctx, proj.ID, now.Add(-time.Minute))
+	got, err := db.Hosts().Facets(ctx, storage.AllHosts(), proj.ID, now.Add(-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +409,7 @@ func TestPaging_ArchivedHosts(t *testing.T) {
 		archive(h, base.Add(-time.Duration(i/3)*time.Second))
 	}
 	list := func(page storage.PageOpts) ([]string, string, error) {
-		rows, next, err := db.Hosts().ListArchivedByProject(ctx, proj.ID, page)
+		rows, next, err := db.Hosts().ListArchivedByProject(ctx, storage.AllHosts(), proj.ID, page)
 		ids := make([]string, len(rows))
 		for i, h := range rows {
 			ids[i] = h.ID
@@ -457,7 +457,7 @@ func TestPaging_Transfers(t *testing.T) {
 		}
 	}
 	list := func(page storage.PageOpts) ([]string, string, error) {
-		rows, next, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{ProjectID: proj.ID, PageOpts: page})
+		rows, next, err := db.FileTransfers().List(ctx, storage.AllHosts(), storage.FileTransferFilter{ProjectID: proj.ID, PageOpts: page})
 		ids := make([]string, len(rows))
 		for i, ft := range rows {
 			ids[i] = ft.ID

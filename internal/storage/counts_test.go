@@ -113,7 +113,7 @@ func mustUpsertHost(t *testing.T, db *storage.DB, ident *storage.HostIdentity) *
 
 func hostIDByMachine(t *testing.T, db *storage.DB, machineID, projectID string) string {
 	t.Helper()
-	hs, err := db.Hosts().ListByProject(context.Background(), projectID)
+	hs, err := db.Hosts().ListByProject(context.Background(), storage.AllHosts(), projectID)
 	if err != nil {
 		t.Fatalf("list hosts: %v", err)
 	}

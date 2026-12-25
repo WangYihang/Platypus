@@ -32,9 +32,9 @@ func (s *Service) registerProblems() {
 			Category: storage.CategoryProject, Action: "problems." + action, Target: TargetProject, Reads: effect == ReadOnly,
 		}}
 	}
-	s.ListProblems = define(s, spec("list_problems", "list", authz.InventoryRead, ReadOnly, ReachRefused), s.listProblems)
-	s.ExpectProblem = define(s, spec("expect_problem", "expect", authz.InventoryAccept, Destructive, ReachRefused), s.expectProblem)
-	s.UnexpectProblem = define(s, spec("unexpect_problem", "unexpect", authz.InventoryAccept, Destructive, ReachRefused), s.unexpectProblem)
+	s.ListProblems = define(s, spec("list_problems", "list", authz.InventoryRead, ReadOnly, ReachFiltered), s.listProblems)
+	s.ExpectProblem = define(s, spec("expect_problem", "expect", authz.InventoryAccept, Destructive, ReachFiltered), s.expectProblem)
+	s.UnexpectProblem = define(s, spec("unexpect_problem", "unexpect", authz.InventoryAccept, Destructive, ReachFiltered), s.unexpectProblem)
 }
 
 // ProblemsRequest pages the problems of a project.
@@ -124,8 +124,8 @@ func (s *Service) listProblems(ctx context.Context, c *Call, req *ProblemsReques
 		return nil, Errorf(apierror.CodeInvalidArgument, "at most %d problems besides the text", maxOrProblems)
 	}
 	out := &Problems{}
-	repo, project := s.db.Problems(), c.Resource.ProjectID
-	coverage, err := repo.Coverage(ctx, project)
+	repo, project, reach := s.db.Problems(), c.Resource.ProjectID, c.visible()
+	coverage, err := repo.Coverage(ctx, reach, project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count the hosts that were checked", Err: err}
 	}
@@ -143,11 +143,11 @@ func (s *Service) listProblems(ctx context.Context, c *Call, req *ProblemsReques
 		ProjectID: project, HostID: req.HostID, Kinds: req.Kinds, Severities: req.Severities,
 		Scope: storage.AlertScope{Tag: req.Tag}, Query: req.Query, OrProblems: req.OrProblems, SortOpts: req.opts(),
 	}
-	found, next, err := repo.List(ctx, f, req.Expected, page)
+	found, next, err := repo.List(ctx, reach, f, req.Expected, page)
 	if err != nil {
 		return nil, listError("list problems", err)
 	}
-	counts, err := repo.Count(ctx, f)
+	counts, err := repo.Count(ctx, reach, f)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count problems", Err: err}
 	}
@@ -210,8 +210,9 @@ type UnexpectProblemRequest struct {
 
 func (r *UnexpectProblemRequest) scope() Scope { return Scope{Project: r.Project} }
 
-// ref is the problem in the call's project, noted for the activity log.
-func (k ProblemKey) ref(c *Call) (storage.ProblemRef, error) {
+// problemRef is the problem k in the call's project, noted for the activity log.
+// A caller with a limit names a host, one that it sees.
+func (s *Service) problemRef(ctx context.Context, c *Call, k ProblemKey) (storage.ProblemRef, error) {
 	if slices.Contains([]string{k.Kind, k.Item, k.Problem}, "") {
 		return storage.ProblemRef{}, Errorf(apierror.CodeInvalidArgument, "kind, item and problem are required")
 	}
@@ -221,6 +222,18 @@ func (k ProblemKey) ref(c *Call) (storage.ProblemRef, error) {
 	if k.HostID != "" {
 		c.setMeta("host_id", k.HostID)
 	}
+	if reach := c.visible(); reach.Limited() {
+		if k.HostID == "" {
+			return storage.ProblemRef{}, fromAuthz(authz.NotForChosenHosts())
+		}
+		seen, err := s.db.Hosts().Reached(ctx, reach, k.HostID)
+		if err != nil {
+			return storage.ProblemRef{}, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
+		}
+		if !seen[k.HostID] {
+			k.HostID = noHost
+		}
+	}
 	return storage.ProblemRef{ProjectID: c.Resource.ProjectID, HostID: k.HostID, Kind: k.Kind, Item: k.Item, Problem: k.Problem}, nil
 }
 
@@ -229,7 +242,7 @@ func (s *Service) expectProblem(ctx context.Context, c *Call, req *ExpectProblem
 	if len(note) > maxProblemNoteLen {
 		return nil, Errorf(apierror.CodeInvalidArgument, "note too long (max %d bytes)", maxProblemNoteLen)
 	}
-	ref, err := req.ref(c)
+	ref, err := s.problemRef(ctx, c, req.ProblemKey)
 	if err != nil {
 		return nil, err
 	}
@@ -238,12 +251,15 @@ func (s *Service) expectProblem(ctx context.Context, c *Call, req *ExpectProblem
 }
 
 func (s *Service) unexpectProblem(ctx context.Context, c *Call, req *UnexpectProblemRequest) (*Done, error) {
-	ref, err := req.ref(c)
+	ref, err := s.problemRef(ctx, c, req.ProblemKey)
 	if err != nil {
 		return nil, err
 	}
 	return marked(s.db.Problems().Unexpect(ctx, ref), "it is not marked as expected")
 }
+
+// noHost is the id of no host: what names it finds nothing.
+const noHost = "-"
 
 func marked(err error, notFound string) (*Done, error) {
 	if errors.Is(err, storage.ErrNotFound) {

@@ -75,6 +75,7 @@ func (r *ExportAllActivitiesRequest) scope() Scope { return Scope{Global: true} 
 type ActivityExport struct {
 	Format string
 	db     *storage.DB
+	reach  storage.HostReach
 	filter storage.ActivityFilter
 	done   bool
 }
@@ -84,7 +85,7 @@ func (e *ActivityExport) Next(ctx context.Context) ([]*storage.Activity, error) 
 	if e.done {
 		return nil, nil
 	}
-	page, cursor, err := e.db.Activities().List(ctx, e.filter)
+	page, cursor, err := e.db.Activities().List(ctx, e.reach, e.filter)
 	if err != nil {
 		e.done = true
 		log.L.WarnContext(ctx, "activity export broke off", "error", err.Error())
@@ -104,13 +105,13 @@ func exportAudit() *AuditSpec {
 }
 
 func (s *Service) registerActivities() {
-	s.ListActivities = define(s, Spec{Name: "list_activities", Action: authz.ActivityRead, Reach: ReachRefused}, s.listActivities)
-	s.ListAllActivities = define(s, Spec{Name: "list_all_activities", Action: authz.ActivityRead, Reach: ReachRefused}, s.listAllActivities)
+	s.ListActivities = define(s, Spec{Name: "list_activities", Action: authz.ActivityRead, Reach: ReachFiltered}, s.listActivities)
+	s.ListAllActivities = define(s, Spec{Name: "list_all_activities", Action: authz.ActivityRead, Reach: ReachFiltered}, s.listAllActivities)
 	s.ExportActivities = define(s, Spec{
-		Name: "export_activities", Action: authz.ActivityExport, Reach: ReachRefused, Audit: exportAudit(),
+		Name: "export_activities", Action: authz.ActivityExport, Reach: ReachFiltered, Audit: exportAudit(),
 	}, s.exportActivities)
 	s.ExportAllActivities = define(s, Spec{
-		Name: "export_all_activities", Action: authz.ActivityExport, Reach: ReachRefused, Audit: exportAudit(),
+		Name: "export_all_activities", Action: authz.ActivityExport, Reach: ReachFiltered, Audit: exportAudit(),
 	}, s.exportAllActivities)
 }
 
@@ -140,7 +141,7 @@ func (s *Service) listActivities(ctx context.Context, c *Call, req *ListActiviti
 	if err != nil {
 		return nil, err
 	}
-	return s.activityPage(ctx, f, req.IncludeTotal)
+	return s.activityPage(ctx, c, f, req.IncludeTotal)
 }
 
 func (s *Service) listAllActivities(ctx context.Context, c *Call, req *ListAllActivitiesRequest) (*ActivityPage, error) {
@@ -149,7 +150,7 @@ func (s *Service) listAllActivities(ctx context.Context, c *Call, req *ListAllAc
 	if f.FullCommands, err = s.seesCommands(ctx, c); err != nil {
 		return nil, err
 	}
-	return s.activityPage(ctx, f, req.IncludeTotal)
+	return s.activityPage(ctx, c, f, req.IncludeTotal)
 }
 
 // nameActors sets the ActorName of rows: the username of a user and of the
@@ -202,11 +203,12 @@ func (s *Service) findActor(ctx context.Context, f *storage.ActivityFilter) erro
 	return nil
 }
 
-func (s *Service) activityPage(ctx context.Context, f storage.ActivityFilter, withTotal bool) (*ActivityPage, error) {
+func (s *Service) activityPage(ctx context.Context, c *Call, f storage.ActivityFilter, withTotal bool) (*ActivityPage, error) {
+	f.Viewer = c.Caller.UserID
 	if err := s.findActor(ctx, &f); err != nil {
 		return nil, err
 	}
-	items, cursor, err := s.db.Activities().List(ctx, f)
+	items, cursor, err := s.db.Activities().List(ctx, c.visible(), f)
 	if err != nil {
 		return nil, listError("list activities", err)
 	}
@@ -215,7 +217,7 @@ func (s *Service) activityPage(ctx context.Context, f storage.ActivityFilter, wi
 	}
 	page := &ActivityPage{Items: items, NextCursor: cursor}
 	if withTotal {
-		if total, capped, err := s.db.Activities().Count(ctx, f); err == nil {
+		if total, capped, err := s.db.Activities().Count(ctx, c.visible(), f); err == nil {
 			page.Total, page.TotalCapped = &total, capped
 		}
 	}
@@ -272,8 +274,8 @@ func (s *Service) export(ctx context.Context, c *Call, f storage.ActivityFilter,
 	if err := s.findActor(ctx, &f); err != nil {
 		return nil, err
 	}
-	f.Limit = storage.MaxActivityListLimit
-	return &ActivityExport{Format: format, db: s.db, filter: f}, nil
+	f.Limit, f.Viewer = storage.MaxActivityListLimit, c.Caller.UserID
+	return &ActivityExport{Format: format, db: s.db, reach: c.visible(), filter: f}, nil
 }
 
 func nullableTime(t time.Time) any {

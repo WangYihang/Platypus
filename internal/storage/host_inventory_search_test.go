@@ -38,7 +38,7 @@ func TestCommandHistory_SearchProject(t *testing.T) {
 	search := func(f storage.CommandHistorySearch) *storage.CommandHistoryPage {
 		t.Helper()
 		f.ProjectID = proj.ID
-		page, err := db.CommandHistory().Search(ctx, f)
+		page, err := db.CommandHistory().Search(ctx, storage.AllHosts(), f)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +69,7 @@ func TestCommandHistory_SearchProject(t *testing.T) {
 	if p := search(storage.CommandHistorySearch{Limit: storage.MaxSearchLimit + 5}); p.Limit != storage.MaxSearchLimit {
 		t.Fatalf("limit cap: %d", p.Limit)
 	}
-	if _, err := db.CommandHistory().Search(ctx, storage.CommandHistorySearch{}); err == nil {
+	if _, err := db.CommandHistory().Search(ctx, storage.AllHosts(), storage.CommandHistorySearch{}); err == nil {
 		t.Fatal("search without a project")
 	}
 }
@@ -83,7 +83,7 @@ func TestCommandHistory_SearchBothWays(t *testing.T) {
 	admin := seedUser(t, db, "admin", user.RoleAdmin)
 	large := seedProject(t, db, "large", "Large", admin)
 	small := seedProject(t, db, "small", "Small", admin)
-	if p, err := db.CommandHistory().Search(ctx, storage.CommandHistorySearch{ProjectID: small.ID, Query: "x"}); err != nil || p.Total != 0 {
+	if p, err := db.CommandHistory().Search(ctx, storage.AllHosts(), storage.CommandHistorySearch{ProjectID: small.ID, Query: "x"}); err != nil || p.Total != 0 {
 		t.Fatalf("without any history: %+v, %v", p, err)
 	}
 	for _, p := range []struct {

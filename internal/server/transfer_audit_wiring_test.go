@@ -31,7 +31,7 @@ func TestTransferAuditWiringRecordsCompletion(t *testing.T) {
 	}, "upload.file", "/srv/x", nil)
 	rec.Close()
 
-	rows, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{Actions: []string{"upload.file"}})
+	rows, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"upload.file"}})
 	if err != nil {
 		t.Fatal(err)
 	}

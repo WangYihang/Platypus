@@ -245,7 +245,7 @@ func TestCreateUserWithProjects(t *testing.T) {
 		}
 
 		rec.Close()
-		rows, _, err := e.db.Activities().List(ctx, storage.ActivityFilter{Limit: 100})
+		rows, _, err := e.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Limit: 100})
 		if err != nil {
 			t.Fatal(err)
 		}

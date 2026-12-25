@@ -115,7 +115,7 @@ func TestREST_SSHAudit(t *testing.T) {
 	}
 
 	// The finding is in the project's security findings.
-	found, _, err := db.SecurityScans().ListFindings(ctx, proj.ID, storage.ListFindingsFilter{})
+	found, _, err := db.SecurityScans().ListFindings(ctx, storage.AllHosts(), proj.ID, storage.ListFindingsFilter{})
 	if err != nil || len(found) == 0 || found[0].CheckID != "ssh_audit.permit_empty_passwords" {
 		t.Fatalf("project findings: %v, %v", found, err)
 	}

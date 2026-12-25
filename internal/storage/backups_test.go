@@ -60,14 +60,14 @@ func TestBackupChecks(t *testing.T) {
 
 	lookedAt(t, db, hosts[0], now, map[string]string{all.ID: "problem", tagged.ID: "problem"})
 	lookedAt(t, db, hosts[1], now-2*86400, map[string]string{all.ID: "good"})
-	counts, err := repo.Counts(ctx, project)
+	counts, err := repo.Counts(ctx, storage.AllHosts(), project)
 	if err != nil || fmt.Sprint(counts[all.ID]) != "map[:1 problem:1 stale:1]" || fmt.Sprint(counts[tagged.ID]) != "map[problem:1]" {
 		t.Errorf("counts = %v, %v", counts, err)
 	}
 	of := func(only *string) (out []string) {
 		t.Helper()
 		for cursor := ""; ; {
-			page, next, err := repo.OfCheck(ctx, all.ID, []string{"problem", "stale", "", "good"}, only, storage.PageOpts{Limit: 1, Cursor: cursor})
+			page, next, err := repo.OfCheck(ctx, storage.AllHosts(), all.ID, []string{"problem", "stale", "", "good"}, only, storage.PageOpts{Limit: 1, Cursor: cursor})
 			must(err)
 			for _, r := range page {
 				out = append(out, r.State+" "+r.HostID)

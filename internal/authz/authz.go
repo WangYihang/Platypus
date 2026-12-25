@@ -640,14 +640,19 @@ func (a *Authorizer) serverWideAllows(ctx context.Context, p *Principal, action 
 	if err != nil {
 		return Access{}, err
 	}
-	if p.IsGlobalAdmin() || !onHost(string(action)) {
+	if p.IsGlobalAdmin() {
 		return whole(AsAgent()), nil
+	}
+	reach, err := a.Reach(ctx, p) // of a project that they are also in
+	if err != nil || !onHost(string(action)) {
+		return Access{As: AsAgent(), Hosts: reach}, err
 	}
 	name, err := a.roles.HostUser(ctx, string(p.Role))
 	if err != nil {
 		return Access{}, fmt.Errorf("role lookup: %w", err)
 	}
-	return wholeAs(hostUserFor(action, name))
+	as, err := hostUserFor(action, name)
+	return Access{As: as, Hosts: reach}, err
 }
 
 // serverResourceAllows is the rule of a resource with Server set.

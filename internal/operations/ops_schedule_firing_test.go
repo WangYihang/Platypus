@@ -69,7 +69,7 @@ func (f *scheduleFixture) tick(t *testing.T) {
 
 func (f *scheduleFixture) jobsOf(t *testing.T, scheduleID string) []*storage.ResumableJob {
 	t.Helper()
-	jobs, err := f.db.ResumableJobs().List(context.Background(), storage.ResumableJobFilter{ProjectID: "A", PluginID: "p-" + scheduleID})
+	jobs, err := f.db.ResumableJobs().List(context.Background(), storage.AllHosts(), storage.ResumableJobFilter{ProjectID: "A", PluginID: "p-" + scheduleID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestScheduleFiringReauthorizesCreator(t *testing.T) {
 func startRow(t *testing.T, db *storage.DB, outcome string) *storage.Activity {
 	t.Helper()
 	pid := "A"
-	rows, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{ProjectID: &pid, Actions: []string{"resumable_job.start"}})
+	rows, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid, Actions: []string{"resumable_job.start"}})
 	if err != nil {
 		t.Fatal(err)
 	}

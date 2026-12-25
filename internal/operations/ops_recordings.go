@@ -142,7 +142,7 @@ func castFilename(rec *storage.TerminalRecording) string {
 
 func (s *Service) registerRecordings() {
 	s.ListRecordings = define(s, Spec{
-		Name: "list_recordings", Action: authz.RecordingsRead, Reach: ReachRefused,
+		Name: "list_recordings", Action: authz.RecordingsRead, Reach: ReachFiltered,
 	}, s.listRecordings)
 	s.GetRecording = define(s, Spec{
 		Name: "get_recording", Action: authz.RecordingsRead, Reach: ReachHost,
@@ -202,7 +202,7 @@ func recordingFilter(pid string, req *ListRecordingsRequest) storage.RecordingFi
 
 func (s *Service) listRecordings(ctx context.Context, c *Call, req *ListRecordingsRequest) (*RecordingPage, error) {
 	f := recordingFilter(c.Resource.ProjectID, req)
-	rows, next, err := s.db.TerminalRecordings().List(ctx, f)
+	rows, next, err := s.db.TerminalRecordings().List(ctx, c.visible(), f)
 	if err != nil {
 		return nil, listError("list recordings", err)
 	}
@@ -217,7 +217,7 @@ func (s *Service) listRecordings(ctx context.Context, c *Call, req *ListRecordin
 	}
 	// Total ignores the cursor, so the UI can show "X recordings"
 	// without paging through. A failed count reads as 0.
-	page.Total, _ = s.db.TerminalRecordings().Count(ctx, f)
+	page.Total, _ = s.db.TerminalRecordings().Count(ctx, c.visible(), f)
 	return page, nil
 }
 

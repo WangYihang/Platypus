@@ -3,6 +3,7 @@ package access
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -12,8 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -37,6 +40,7 @@ type limitScene struct {
 func newLimitScene(t *testing.T, withHidden bool) *limitScene {
 	t.Helper()
 	s := &limitScene{accessServer: newAccessServer(t)}
+	must(t, s.db.AdminSettings().Upsert(t.Context(), settings.KeyVulnerabilitiesEnabled, "true", s.root.ID, time.Now()))
 	must(t, s.db.HostAnnotations().SetTag(t.Context(), s.here.host.ID, s.here.id, "role", "web", "root", 1))
 	s.fillTables(t, s.here)
 	if withHidden {
@@ -60,9 +64,78 @@ func newLimitScene(t *testing.T, withHidden bool) *limitScene {
 		must(t, s.db.Users().Create(t.Context(), &user.User{ID: "members-of-second", Username: "member-second", Role: user.RoleViewer, PasswordHash: "x", CreatedAt: time.Now().UTC()}))
 		must(t, s.db.Projects().AddMember(t.Context(), s.here.id, "members-of-second", user.RoleViewer))
 	}
+	s.nameTheOther(t)
+	_, err := s.db.ExecContext(t.Context(), `UPDATE hosts SET approval_status = 'approved' WHERE project_id = ?`, s.here.id)
+	must(t, err)
+	if withHidden {
+		s.hideMore(t)
+	}
 	s.li = s.session(t, "li", "viewer", "", "")
 	must(t, s.db.Projects().InsertMember(t.Context(), "u-li", storage.Membership{ProjectID: s.here.id, Role: "admin", Hosts: storage.HostLimit{"role=web"}}))
 	return s
+}
+
+// hideMore adds a hidden host that waits for approval and an archived one.
+func (s *limitScene) hideMore(t *testing.T) {
+	t.Helper()
+	for _, state := range []string{"pending", "archived"} {
+		h, err := s.db.Hosts().Upsert(t.Context(), &storage.HostIdentity{
+			ProjectID: s.here.id, MachineID: "m-" + hidden + state, Hostname: "host-" + hidden + state, OS: "linux", AgentID: "agent-" + hidden + state,
+			SeenAt: time.Now().UTC(),
+		})
+		must(t, err)
+		s.marks = append(s.marks, h.ID)
+		if state == "archived" {
+			must(t, s.db.Hosts().Archive(t.Context(), h.ID, s.root.ID, "", time.Now()))
+		}
+	}
+	must(t, s.db.HostAnnotations().SetTag(t.Context(), s.hidden.host.ID, s.here.id, "role", "db", "root", 1))
+}
+
+// nameTheOther writes what the server stores of the hidden host in the rows of
+// the one that Li sees. Without a hidden host it is about nothing.
+func (s *limitScene) nameTheOther(t *testing.T) {
+	t.Helper()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, err := s.db.ExecContext(t.Context(), q, args...)
+		must(t, err)
+	}
+	var other any
+	name := "another"
+	if s.hidden != nil {
+		other, name = s.hidden.host.ID, s.hidden.host.Hostname
+		// The neighbour that this host saw is the hidden one.
+		exec(`INSERT INTO host_addresses (host_id, address) SELECT ?, mac FROM network_machines WHERE last_host_id = ?`, other, s.here.host.ID)
+	}
+	exec(`UPDATE hosts SET machine_id = NULL, conflict_host_id = ?, conflict_kept_host_id = ? WHERE id = ?`, other, other, s.here.host.ID)
+	if other != nil {
+		exec(`UPDATE inspection_runs SET hosts = 2`)
+		exec(`UPDATE hosts SET conflict_field = 'fingerprint', conflict_kept_field = 'hardware' WHERE id = ?`, s.here.host.ID)
+	}
+	// The order of findings is by their time, in seconds.
+	exec(`UPDATE host_security_findings SET scanned_at_unix = ?`, time.Now().Unix())
+	exec(`UPDATE host_ssh_findings SET scanned_at_unix = (SELECT MAX(scanned_at_unix) FROM host_security_findings)`)
+	exec(`UPDATE host_ssh_findings SET check_id = 'ssh_audit.shared_host_key', evidence = ? WHERE host_id = ?`,
+		"/etc/ssh/key: SHA256:x is also on 1 other host(s), such as "+name, s.here.host.ID)
+}
+
+// routeQueries are what a route shows nothing without.
+var routeQueries = map[string]string{
+	"hosts/by-tag":          "?key=role",
+	"script_hosts":          "?interpreter=sh",
+	"vulnerabilities/hosts": "?vulnerability=CVE-2026-1&package=" + hidden + "-openssl",
+}
+
+func (s *limitScene) call(t *testing.T, name, project string, objects map[string]string, token string) (int, string) {
+	t.Helper()
+	route, get := strings.CutPrefix(name, "GET ")
+	query := routeQueries[strings.TrimPrefix(route, "/api/v1/projects/:pid/")]
+	if !get || query == "" {
+		return s.accessServer.call(t, name, project, objects, token)
+	}
+	w := s.do(http.MethodGet, pathOf(t, route, project, objects)+query, token, "")
+	return w.Code, w.Body.String()
 }
 
 // noHostRow are the tables that name a host and have no row for each: why.
@@ -217,14 +290,19 @@ var gone = []*regexp.Regexp{
 	regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`),
 	regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+(Z|\+00:00)`),
 	regexp.MustCompile(`\d{4}-\d\d-\d\d \d\d:\d\d[0-9:.]*`),
-	regexp.MustCompile(`\b\d{10}(\d{3}){0,2}\b`),
 	regexp.MustCompile(`"(goroutines|duration_ms|mem_alloc_bytes|cpu_percent|size_bytes)":[0-9.]+`),
+	regexp.MustCompile(`\b\d{10}(\d{3}){0,2}\b`),
 	regexp.MustCompile(`"(token|token_id|ticket|secret)":"[^"]*"`),
 	regexp.MustCompile(`"id":\d+`),
 	regexp.MustCompile(`secret=\w+`),
 }
 
+// ownExport is the row of an export: it is stored while the export runs, so it
+// may be in it.
+var ownExport = regexp.MustCompile(`\{[^\n]*"action":"activities\.export"[^\n]*\n`)
+
 func sameEverywhere(body string) string {
+	body = ownExport.ReplaceAllString(body, "")
 	for _, r := range gone {
 		body = r.ReplaceAllString(body, "~")
 	}
@@ -247,7 +325,12 @@ func TestNothingOfAHiddenHost(t *testing.T) {
 			if need := rules[name]; need == needNothing || need == needAgentCert || strings.HasSuffix(name, "/auth/logout") || notCompared(name) {
 				continue
 			}
-			code, body := s.call(t, name, s.here.id, s.here.objects, s.li)
+			settle(s)
+			var code int
+			body := patiently(func() (body string) {
+				code, body = s.call(t, name, s.here.id, s.here.objects, s.li)
+				return body
+			})
 			if code == http.StatusInternalServerError {
 				t.Errorf("%s: %d %s", name, code, body)
 			}
@@ -256,6 +339,12 @@ func TestNothingOfAHiddenHost(t *testing.T) {
 		return answers
 	}
 	compareScenes(t, ask)
+}
+
+// settle waits until the activity of the calls before is stored.
+func settle(s *limitScene) {
+	activity.GetRecorder().Close()
+	activity.SetRecorder(activity.New(s.db))
 }
 
 // compareScenes asks the same with a hidden host and without. The servers run
@@ -305,7 +394,7 @@ func TestHiddenObjectsAreNotThere(t *testing.T) {
 	before := s.state(t, s.hidden)
 	for _, name := range routeOrder(parseRules(t, routeRules)) {
 		_, route, _ := strings.Cut(name, " ")
-		if rest, ok := strings.CutPrefix(route, "/api/v1/projects/:pid/"); !ok || !strings.Contains(rest, ":") {
+		if rest, ok := strings.CutPrefix(route, "/api/v1/projects/:pid/"); !ok || !strings.Contains(rest, ":") || s.ofProject(rest) {
 			continue
 		}
 		ghosts := map[string]string{}
@@ -325,6 +414,131 @@ func TestHiddenObjectsAreNotThere(t *testing.T) {
 	}
 }
 
+// ofProject reports whether a route names only objects of the project, which Li
+// sees.
+func (s *limitScene) ofProject(route string) bool {
+	parts := strings.Split(route, "/")
+	for i := 1; i < len(parts); i++ {
+		if key := parts[i-1] + "/" + parts[i]; strings.HasPrefix(parts[i], ":") && !slices.Contains(projectObjects, key) {
+			return false
+		}
+	}
+	return true
+}
+
+// A hidden host that a query or a body names is answered as one that does not
+// exist, and nothing happens to it.
+func TestAHiddenHostInAQueryOrABody(t *testing.T) {
+	s := newLimitScene(t, true)
+	before, docs, rules := s.rowsOf(t, s.hidden), documentedRoutes(t), parseRules(t, routeRules)
+	hidden := exampleHosts{agent: s.hidden.host.AgentID, host: s.hidden.host.ID, optional: true}
+	none := exampleHosts{agent: "agent-ghost", host: "3f2b8c1d-0000-4e0f-9b7a-2d1c6e8f4a53", optional: true}
+	for _, name := range routeOrder(rules) {
+		op, ok := docs[name]
+		if !ok || rules[name] == needNothing || rules[name] == needAgentCert {
+			continue
+		}
+		method, _, _ := strings.Cut(name, " ")
+		ask := func(on exampleHosts) (answer string, namesIt bool) {
+			target, body := s.exampleOn(t, name, op, on)
+			if !strings.Contains(target+body, on.host) && !strings.Contains(target+body, on.agent) {
+				return "", false
+			}
+			settle(s)
+			answer = patiently(func() string {
+				w := s.do(method, target, s.li, body)
+				return fmt.Sprint(w.Code, " ", w.Body)
+			})
+			return sameEverywhere(strings.NewReplacer(on.host, "HOST", on.agent, "AGENT").Replace(answer)), true
+		}
+		for _, other := range []string{"", s.here.host.ID} {
+			hidden.other, none.other = cmp.Or(other, hidden.host), cmp.Or(other, none.host)
+			got, asked := ask(hidden)
+			if !asked {
+				continue
+			}
+			if want, _ := ask(none); got != want {
+				t.Errorf("%s with the hidden host: %.300s\nwith none: %.300s", name, got, want)
+			}
+		}
+	}
+	for table, now := range s.rowsOf(t, s.hidden) {
+		if now != before[table] {
+			t.Errorf("the hidden host changed in %s: %.600s\nwas %.600s", table, now, before[table])
+		}
+	}
+}
+
+// rowsOf are the rows about the host of p, by table.
+func (s *accessServer) rowsOf(t *testing.T, p *accessProject) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, table := range append(s.hostTables(t), hostTable{name: "hosts", columns: []string{"id"}}) {
+		column, id := table.columns[0], p.host.ID
+		switch {
+		case slices.Contains(table.columns, "host_id"):
+			column = "host_id"
+		case slices.Contains(table.columns, "agent_id"):
+			column, id = "agent_id", p.host.AgentID
+		}
+		rows, err := s.db.QueryContext(t.Context(), "SELECT * FROM "+table.name+" WHERE "+column+" = ?", id)
+		must(t, err)
+		names, err := rows.Columns()
+		must(t, err)
+		for rows.Next() {
+			row := make([]any, len(names))
+			for i := range row {
+				row[i] = new(any)
+			}
+			must(t, rows.Scan(row...))
+			for i := range row {
+				out[table.name] += fmt.Sprint(names[i], "=", *row[i].(*any), " ")
+			}
+		}
+		must(t, errors.Join(rows.Err(), rows.Close()))
+	}
+	return out
+}
+
+// sameWithAnotherHost are the routes that tell nothing of any host, the
+// comparisons, which TestAHiddenHostInAQueryOrABody asks for, the export of what
+// a search shows, and those that need a connected agent or a newer release.
+var sameWithAnotherHost = strings.Fields(`
+	desktop_policy members tunnel_policy roles scripts scripts/:id ready_scripts inventory/file-watch inventory/policy
+	inventory/compare inventory/compare/export
+	inventory/env/export
+	agent_upgrades/summary topology/traffic
+	`)
+
+// Without a limit a second host is in the answers: else the tests above would
+// find nothing on a route that shows nothing at all.
+func TestWithoutALimitTheOtherHostIsSeen(t *testing.T) {
+	compare := func(s *limitScene) map[string]string {
+		all := s.session(t, "all", "viewer", "", "")
+		must(t, s.db.Projects().InsertMember(t.Context(), "u-all", storage.Membership{ProjectID: s.here.id, Role: "admin"}))
+		answers := map[string]string{}
+		for _, name := range routeOrder(parseRules(t, routeRules)) {
+			route, ok := strings.CutPrefix(name, "GET /api/v1/projects/:pid/")
+			if !ok || !s.ofProject(route) || strings.HasSuffix(route, "/ws") || notCompared(name) {
+				continue
+			}
+			settle(s)
+			body := patiently(func() string {
+				_, body := s.call(t, name, s.here.id, s.here.objects, all)
+				return body
+			})
+			answers[route] = sameEverywhere(body)
+		}
+		return answers
+	}
+	with, without := compare(newLimitScene(t, true)), compare(newLimitScene(t, false))
+	for route, answer := range with {
+		if same := answer == without[route]; same != slices.Contains(sameWithAnotherHost, route) {
+			t.Errorf("%s: the same with another host: %v: %.300s", route, same, answer)
+		}
+	}
+}
+
 // The same with the MCP tools.
 func TestToolsTellNothingOfAHiddenHost(t *testing.T) {
 	compareScenes(t, func(s *limitScene) map[string]string {
@@ -332,6 +546,7 @@ func TestToolsTellNothingOfAHiddenHost(t *testing.T) {
 		tools := s.tools(t)
 		for _, name := range slices.Sorted(maps.Keys(tools)) {
 			tl := tools[name]
+			settle(s)
 			answers[name] = s.callTool(t, tl, s.here.id, s.here.host.ID, s.here.objects, s.li)
 		}
 		return answers
@@ -340,11 +555,15 @@ func TestToolsTellNothingOfAHiddenHost(t *testing.T) {
 
 func TestToolsOnAHiddenHost(t *testing.T) {
 	with := newLimitScene(t, true)
+	objects := map[string]string{} // those that Li sees
+	for _, route := range projectObjects {
+		objects[route] = with.here.objects[route]
+	}
 	for name, tl := range with.tools(t) {
 		for _, host := range []string{with.hidden.host.ID, with.hidden.host.Hostname} {
 			for _, project := range []string{"", with.here.id} {
 				text := with.callTool(t, tl, project, host, with.hidden.objects, with.li)
-				ghost := with.callTool(t, tl, project, "ghost", nil, with.li)
+				ghost := with.callTool(t, tl, project, "ghost", objects, with.li)
 				if strings.ReplaceAll(text, host, "ghost") != ghost {
 					t.Errorf("%s on the hidden host: %.300s\nfor no host: %.300s", name, text, ghost)
 				}

@@ -117,10 +117,10 @@ func (s *Service) registerAlertMutes() {
 			Category: storage.CategoryAdmin, Action: "alert_mute." + action, Target: TargetProject,
 		}}
 	}
-	list := spec("list_alert_mutes", "list", authz.HostsRead, ReadOnly, ReachRefused)
+	list := spec("list_alert_mutes", "list", authz.HostsRead, ReadOnly, ReachFiltered)
 	list.Audit = &AuditSpec{Category: storage.CategoryProject, Action: "alert_mute.list", Reads: true}
 	s.ListAlertMutes = define(s, list, s.listAlertMutes)
-	s.CreateAlertMute = define(s, spec("create_alert_mute", "create", authz.AlertsAck, Destructive, ReachRefused), s.createAlertMute)
+	s.CreateAlertMute = define(s, spec("create_alert_mute", "create", authz.AlertsAck, Destructive, ReachFiltered), s.createAlertMute)
 	s.MoveAlertMuteEnd = define(s, spec("move_alert_mute_end", "move_end", authz.AlertsAck, Destructive, ReachHost), s.moveAlertMuteEnd)
 	s.EndAlertMute = define(s, spec("end_alert_mute", "end", authz.AlertsAck, Additive, ReachHost), s.endAlertMute)
 }
@@ -138,7 +138,7 @@ func (s *Service) listAlertMutes(ctx context.Context, c *Call, req *ListAlertMut
 	if req.Current {
 		f.EndsAfter = f.Now.UnixMilli()
 	}
-	rows, next, err := s.db.Alerts().MutesPage(ctx, f)
+	rows, next, err := s.db.Alerts().MutesPage(ctx, c.visible(), f)
 	if err != nil {
 		return nil, listError("list mutes", err)
 	}
@@ -186,6 +186,8 @@ func (s *Service) newAlertMute(ctx context.Context, c *Call, req *CreateAlertMut
 		if _, err := s.hostByID(ctx, c, m.HostID, m.ProjectID); err != nil {
 			return nil, err
 		}
+	} else if c.visible().Limited() {
+		return nil, refuse(fromAuthz(authz.NotForChosenHosts()))
 	}
 	return m, s.checkMutedRule(ctx, c, m.RuleID)
 }

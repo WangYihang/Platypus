@@ -21,13 +21,6 @@ type Access struct {
 // whole is the access of somebody without a limit to chosen hosts.
 func whole(as HostUser) Access { return Access{As: as, Hosts: storage.AllHosts()} }
 
-func wholeAs(as HostUser, err error) (Access, error) {
-	if err != nil {
-		return Access{}, err
-	}
-	return whole(as), nil
-}
-
 // ErrHostLimit is an ErrForbidden for somebody with a limit to chosen hosts,
 // for what is about the whole project.
 var ErrHostLimit = fmt.Errorf("%w: with a limit to chosen hosts", ErrForbidden)

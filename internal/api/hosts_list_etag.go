@@ -75,8 +75,8 @@ func hostLatencyTick(seen []storage.HostSeen, now time.Time) int64 {
 
 // hostListUnchanged sends the ETag of an answer made from the project's host
 // list, and reports whether the client has it already; it has then answered
-// 304, or an error. The tag also covers the latency tick, the path and the
-// query.
+// 304, or an error. The tag also covers the latency tick, which hosts the caller
+// may see, the path and the query.
 func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
 	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
 	if err != nil {
@@ -85,7 +85,7 @@ func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done b
 	}
 	now := time.Now()
 	tick := strconv.FormatInt(hostLatencyTick(rev.Seen, now), 10)
-	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, now) + "|" + tick + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
+	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, now) + "|" + tick + "|" + rev.Reach + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
 	etag := `"hl-` + hex.EncodeToString(sum[:12]) + `"`
 	c.Header("ETag", etag)
 	c.Header("Cache-Control", "private, no-cache")

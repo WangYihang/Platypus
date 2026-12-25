@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -172,25 +173,38 @@ type NetworkMachineFilter struct {
 	SortOpts
 }
 
-// addressesOf are the MACs and IP addresses of hosts. A host that is archived
-// or was refused does not count.
-const addressesOf = `(SELECT a.address FROM host_addresses a JOIN hosts h ON h.id = a.host_id WHERE ` + liveHost + `)`
-
-const addressesOfProject = `(SELECT a.address FROM host_addresses a JOIN hosts h ON h.id = a.host_id WHERE ` + liveHost + ` AND h.project_id = ?)`
-
-// machineState is the state of m, with the project three times as argument.
-// The sets do not depend on m, so that the database makes each of them once
-// and not for every machine.
-var machineState = `CASE
-	WHEN m.mac IN ` + addressesOfProject + ` THEN '` + MachineAgent + `'
+// machineState is the state of m. Its first argument is the project. A machine
+// with a host that reach leaves out is told like one without. The sets do not
+// depend on m, so that the database makes each of them once and not for every machine.
+func machineState(reach HostReach, projectID string) (string, []any) {
+	reached, args := reach.where("h.project_id", "h.id")
+	ofProject := `(SELECT a.address FROM host_addresses a JOIN hosts h ON h.id = a.host_id WHERE ` + liveHost + ` AND h.project_id = ?` + reached + `)`
+	of := `(SELECT a.address FROM host_addresses a JOIN hosts h ON h.id = a.host_id WHERE ` + liveHost + reached + `)`
+	anywhere, inProject := args, append([]any{projectID}, args...)
+	return `CASE
+	WHEN m.mac IN ` + ofProject + ` THEN '` + MachineAgent + `'
 	WHEN m.expected = 1 THEN '` + MachineExpected + `'
-	WHEN m.mac IN ` + addressesOf + ` THEN '` + MachineOnServer + `'
+	WHEN m.mac IN ` + of + ` THEN '` + MachineOnServer + `'
 	WHEN m.router = 1 OR m.mac LIKE '00:00:5e:00:01:%' OR m.mac LIKE '00:00:5e:00:02:%' THEN '` + MachineRouter + `'
 	WHEN m.mac IN (SELECT n.mac FROM network_machine_addresses n JOIN network_machines x ON x.project_id = n.project_id AND x.mac = n.mac
 		WHERE n.project_id = ? AND n.last_seen_unix >= x.last_seen_unix - ` + strconv.Itoa(lately) + `
-		  AND n.address IN ` + addressesOfProject + `) THEN '` + MachineHostAddress + `'
-	ELSE '` + MachineUnknown + `' END`
+		  AND n.address IN ` + ofProject + `) THEN '` + MachineHostAddress + `'
+	ELSE '` + MachineUnknown + `' END`, slices.Concat(inProject, anywhere, []any{projectID}, inProject)
+}
 
+// seenFrom is the condition, "" or starting with " AND", that a host of reach
+// saw m: at its last collection, or last of all.
+func seenFrom(reach HostReach) (string, []any) {
+	if !reach.Limited() {
+		return "", nil
+	}
+	reached, args := reach.where("h.project_id", "h.id")
+	hosts := `(SELECT h.id FROM hosts h WHERE h.project_id = m.project_id` + reached + `)`
+	return ` AND (m.last_host_id IN ` + hosts + ` OR EXISTS (SELECT 1 FROM host_audit_items i
+		WHERE i.kind = '` + InventoryKindNeighbours + `' AND substr(i.name, 1, 17) = m.mac AND i.host_id IN ` + hosts + `))`, slices.Concat(args, args)
+}
+
+// liveHost: a host that is archived or was refused does not count.
 const liveHost = `h.archived_at IS NULL AND h.approval_status <> 'rejected'`
 
 var (
@@ -200,9 +214,11 @@ var (
 
 // from is a FROM and WHERE for the machines f selects with one of states, as
 // rows with a state, and with the MAC as id.
-func (f *NetworkMachineFilter) from(states []string) (string, []any) {
-	from, args := ` FROM (SELECT m.*, m.mac AS id, `+machineState+` AS state FROM network_machines m WHERE m.project_id = ?`,
-		[]any{f.ProjectID, f.ProjectID, f.ProjectID, f.ProjectID}
+func (f *NetworkMachineFilter) from(reach HostReach, states []string) (string, []any) {
+	state, args := machineState(reach, f.ProjectID)
+	seen, seenArgs := seenFrom(reach)
+	from := ` FROM (SELECT m.*, m.mac AS id, ` + state + ` AS state FROM network_machines m WHERE m.project_id = ?` + seen
+	args = append(append(args, f.ProjectID), seenArgs...)
 	if len(f.MACs) > 0 {
 		in, list := inList(f.MACs)
 		from, args = from+` AND m.mac IN (`+in+`)`, append(args, list...)
@@ -222,8 +238,9 @@ func (f *NetworkMachineFilter) from(states []string) (string, []any) {
 	return from, args
 }
 
-// List returns one page of the machines matching f, with their addresses.
-func (r *NetworkMachinesRepo) List(ctx context.Context, f NetworkMachineFilter, page PageOpts) ([]*NetworkMachine, string, error) {
+// List returns one page of the machines matching f that a host of reach saw,
+// with their addresses.
+func (r *NetworkMachinesRepo) List(ctx context.Context, reach HostReach, f NetworkMachineFilter, page PageOpts) ([]*NetworkMachine, string, error) {
 	by, err := pickOrder(f.SortOpts, machineOrder, machineOrders...)
 	if err != nil {
 		return nil, "", err
@@ -232,7 +249,7 @@ func (r *NetworkMachinesRepo) List(ctx context.Context, f NetworkMachineFilter, 
 	if err != nil {
 		return nil, "", err
 	}
-	from, args := f.from(f.States)
+	from, args := f.from(reach, f.States)
 	if after != "" {
 		from, args = from+` AND `+after, append(args, afterArgs...)
 	}
@@ -284,8 +301,8 @@ func (r *NetworkMachinesRepo) addAddresses(ctx context.Context, projectID string
 
 // Count counts the machines matching f by state, whatever states it selects,
 // and all of the project.
-func (r *NetworkMachinesRepo) Count(ctx context.Context, f NetworkMachineFilter) (states map[string]int, all int, err error) {
-	from, args := f.from(nil)
+func (r *NetworkMachinesRepo) Count(ctx context.Context, reach HostReach, f NetworkMachineFilter) (states map[string]int, all int, err error) {
+	from, args := f.from(reach, nil)
 	out := make(map[string]int, len(MachineStates))
 	for _, s := range MachineStates {
 		out[s] = 0
@@ -298,7 +315,8 @@ func (r *NetworkMachinesRepo) Count(ctx context.Context, f NetworkMachineFilter)
 		return state, err
 	})
 	if err == nil {
-		err = r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM network_machines WHERE project_id = ?`, f.ProjectID).Scan(&all)
+		seen, seenArgs := seenFrom(reach)
+		err = r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM network_machines m WHERE m.project_id = ?`+seen, append([]any{f.ProjectID}, seenArgs...)...).Scan(&all)
 	}
 	if err != nil {
 		return nil, 0, fmt.Errorf("network_machines: count: %w", err)
@@ -310,31 +328,33 @@ func (r *NetworkMachinesRepo) Count(ctx context.Context, f NetworkMachineFilter)
 type HostOfAddress struct{ Address, HostID string }
 
 // HostsOf returns the hosts of the project that have one of addresses.
-func (r *NetworkMachinesRepo) HostsOf(ctx context.Context, projectID string, addresses []string) ([]HostOfAddress, error) {
+func (r *NetworkMachinesRepo) HostsOf(ctx context.Context, reach HostReach, projectID string, addresses []string) ([]HostOfAddress, error) {
 	if len(addresses) == 0 {
 		return nil, nil
 	}
 	in, args := inList(addresses)
+	reached, reachArgs := reach.where("h.project_id", "h.id")
 	return queryRows(ctx, r.db, `
 		SELECT a.address, a.host_id FROM host_addresses a JOIN hosts h ON h.id = a.host_id
-		 WHERE h.project_id = ? AND `+liveHost+` AND a.address IN (`+in+`) ORDER BY a.host_id, a.address`,
-		append([]any{projectID}, args...), len(addresses), func(row rowScanner) (h HostOfAddress, err error) {
+		 WHERE h.project_id = ? AND `+liveHost+` AND a.address IN (`+in+`)`+reached+` ORDER BY a.host_id, a.address`,
+		slices.Concat([]any{projectID}, args, reachArgs), len(addresses), func(row rowScanner) (h HostOfAddress, err error) {
 			return h, row.Scan(&h.Address, &h.HostID)
 		})
 }
 
 // SeenBy returns by MAC the hosts of the project that saw one of macs at their
 // last collection.
-func (r *NetworkMachinesRepo) SeenBy(ctx context.Context, projectID string, macs []string) (map[string][]string, error) {
+func (r *NetworkMachinesRepo) SeenBy(ctx context.Context, reach HostReach, projectID string, macs []string) (map[string][]string, error) {
 	out := map[string][]string{}
 	if len(macs) == 0 {
 		return out, nil
 	}
 	in, args := inList(macs)
+	reached, reachArgs := reach.where("h.project_id", "h.id")
 	_, err := queryRows(ctx, r.db, `
 		SELECT DISTINCT substr(i.name, 1, 17), i.host_id FROM host_audit_items i JOIN hosts h ON h.id = i.host_id
-		 WHERE i.kind = '`+InventoryKindNeighbours+`' AND substr(i.name, 1, 17) IN (`+in+`) AND h.project_id = ? ORDER BY i.host_id`,
-		append(args, projectID), len(macs), func(row rowScanner) (string, error) {
+		 WHERE i.kind = '`+InventoryKindNeighbours+`' AND substr(i.name, 1, 17) IN (`+in+`) AND h.project_id = ?`+reached+` ORDER BY i.host_id`,
+		append(append(args, projectID), reachArgs...), len(macs), func(row rowScanner) (string, error) {
 			var mac, host string
 			err := row.Scan(&mac, &host)
 			out[mac] = append(out[mac], host)

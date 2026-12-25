@@ -315,13 +315,13 @@ func (s *Service) registerAuthEvents() {
 	s.SearchAuthEvents = define(s, Spec{
 		Name:   "search_auth_events",
 		Action: authz.InventoryHistory,
-		Reach:  ReachRefused,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.auth.search"},
 	}, s.searchAuthEvents(false))
 	s.ExportAuthEvents = define(s, Spec{
 		Name:        "export_auth_events",
 		Action:      authz.InventoryHistory,
-		Reach:       ReachRefused,
+		Reach:       ReachFiltered,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.auth.export"},
 	}, s.searchAuthEvents(true))
@@ -356,7 +356,7 @@ func (s *Service) authEventPage(
 	reds := s.newHostRedactors(c, historyRedactor)
 	hidden, cut, returned := 0, 0, 0
 	read := func(n int) ([]AuthEventView, error) {
-		events, next, err := s.db.AuthEvents().List(ctx, sf, cursor, n)
+		events, next, err := s.db.AuthEvents().List(ctx, c.visible(), sf, cursor, n)
 		if err != nil {
 			return nil, listError("list login events", err)
 		}
@@ -487,7 +487,7 @@ func (s *Service) searchAuthEvents(export bool) func(context.Context, *Call, *Au
 			}
 			size = searchLimit(page.Limit, true, false)
 		}
-		hosts, err := s.projectHosts(ctx, req.Project, req.HostIDs)
+		hosts, err := s.projectHosts(ctx, c, req.Project, req.HostIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -673,7 +673,7 @@ func (s *Service) addKeyUse(ctx context.Context, c *Call, keys []SSHKeyView) err
 			pairs = append(pairs, [2]string{k.HostID, k.Fingerprint})
 		}
 	}
-	uses, err := s.db.AuthEvents().LastKeyUse(ctx, c.Resource.ProjectID, pairs)
+	uses, err := s.db.AuthEvents().LastKeyUse(ctx, c.visible(), c.Resource.ProjectID, pairs)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "look up key use", Err: err}
 	}

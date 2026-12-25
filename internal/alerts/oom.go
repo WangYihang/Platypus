@@ -135,7 +135,7 @@ func previewOom(ctx context.Context, db *storage.DB, r rule, now time.Time, out 
 	out.FromMs = from.UnixMilli()
 	r.AlertRule = &storage.AlertRule{Severity: r.Severity, ProjectID: r.ProjectID, Scope: r.Scope} // since ever
 	for after := ""; ; {
-		hosts, err := db.Alerts().ScopeHosts(ctx, r.ProjectID, r.Scope, after, batch)
+		hosts, err := db.Alerts().ScopeHosts(ctx, storage.AllHosts(), r.ProjectID, r.Scope, after, batch)
 		if err != nil || len(hosts) == 0 {
 			return err
 		}

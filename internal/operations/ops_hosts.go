@@ -208,6 +208,9 @@ func (r *HostsRevisionRequest) scope() Scope { return Scope{Project: r.Project} 
 type HostsRevisionResult struct {
 	Rev  int64              `json:"rev"`
 	Seen []storage.HostSeen `json:"-"`
+	// Reach tells apart who sees which hosts. Rev is the project's for all: it
+	// says that something changed, as the event does, not what.
+	Reach string `json:"-"`
 }
 
 // GetHostRequest names one host.
@@ -268,20 +271,20 @@ func (s *Service) registerHosts() {
 	s.ListHosts = define(s, Spec{
 		Name:   "list_hosts",
 		Action: authz.HostsRead,
-		Reach:  ReachRefused,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
 	}, s.listHosts)
-	s.HostsRevision = define(s, Spec{Name: "hosts_revision", Action: authz.HostsRead, Reach: ReachRefused}, s.hostsRevision)
+	s.HostsRevision = define(s, Spec{Name: "hosts_revision", Action: authz.HostsRead, Reach: ReachFiltered}, s.hostsRevision)
 	s.HostFilters = define(s, Spec{
 		Name:   "host_filters",
 		Action: authz.HostsRead,
-		Reach:  ReachRefused,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
 	}, s.hostFilters)
 	s.HostPlaces = define(s, Spec{
 		Name:   "host_places",
 		Action: authz.HostsRead,
-		Reach:  ReachRefused,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
 	}, s.hostPlaces)
 	s.GetHost = define(s, Spec{
@@ -315,23 +318,23 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	}
 	if opts.NeedsUpgrade {
 		latest := s.upg.cache.get(ctx, s.upg.Latest)
-		if opts.OldBuilds, err = s.oldBuilds(ctx, projects, latest.Version); err != nil {
+		if opts.OldBuilds, err = s.oldBuilds(ctx, c, projects, latest.Version); err != nil {
 			return nil, err
 		}
 		opts.AgentPlatforms = latest.Platforms
 	}
 	if req.Place != "" {
-		if opts.IDs, err = s.hostsAt(ctx, opts, req.Place); err != nil {
+		if opts.IDs, err = s.hostsAt(ctx, c, opts, req.Place); err != nil {
 			return nil, err
 		}
 	}
 	// Filters, order and paging run in SQL, for every origin: a
 	// page reads its own rows, not the fleet.
-	pg, err := s.db.Hosts().ListPage(ctx, opts)
+	pg, err := s.db.Hosts().ListPage(ctx, c.visible(), opts)
 	if err != nil {
 		return nil, listError("list hosts", err)
 	}
-	hosts, err := s.hostViews(ctx, pg.Hosts, req.WithSecurity, now)
+	hosts, err := s.hostViews(ctx, c.visible(), pg.Hosts, req.WithSecurity, now)
 	if err != nil {
 		return nil, err
 	}
@@ -358,8 +361,8 @@ func (s *Service) seesValuesIn(ctx context.Context, caller *Caller, projects []s
 
 // oldBuilds are the builds the projects' hosts run that trail
 // latest, by the rule of UpgradeSummary.
-func (s *Service) oldBuilds(ctx context.Context, projects []string, latest string) ([]string, error) {
-	builds, err := s.db.Hosts().Builds(ctx, projects)
+func (s *Service) oldBuilds(ctx context.Context, c *Call, projects []string, latest string) ([]string, error) {
+	builds, err := s.db.Hosts().Builds(ctx, c.visible(), projects)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list agent builds", Err: err}
 	}
@@ -368,7 +371,7 @@ func (s *Service) oldBuilds(ctx context.Context, projects []string, latest strin
 
 // hostViews renders a page of hosts with their tags and (when asked)
 // security summaries, read for these hosts only.
-func (s *Service) hostViews(ctx context.Context, hosts []*storage.Host, withSecurity bool, now time.Time) ([]HostView, error) {
+func (s *Service) hostViews(ctx context.Context, reach storage.HostReach, hosts []*storage.Host, withSecurity bool, now time.Time) ([]HostView, error) {
 	ids := make([]string, len(hosts))
 	for i, h := range hosts {
 		ids[i] = h.ID
@@ -382,7 +385,7 @@ func (s *Service) hostViews(ctx context.Context, hosts []*storage.Host, withSecu
 		return nil, err
 	}
 	summaries := s.securitySummaries(ctx, ids, withSecurity)
-	if err := s.dropClones(ctx, hosts, now); err != nil {
+	if err := cmp.Or(s.dropClones(ctx, hosts, now), s.hideConflicts(ctx, reach, hosts)); err != nil {
 		return nil, err
 	}
 	views := make([]HostView, 0, len(hosts))
@@ -416,16 +419,16 @@ func (s *Service) securitySummaries(ctx context.Context, hostIDs []string, want 
 	return sums
 }
 
-func (s *Service) hostsRevision(ctx context.Context, _ *Call, req *HostsRevisionRequest) (*HostsRevisionResult, error) {
-	rev, seen, err := s.db.Hosts().HostListRevision(ctx, req.Project)
+func (s *Service) hostsRevision(ctx context.Context, c *Call, req *HostsRevisionRequest) (*HostsRevisionResult, error) {
+	rev, seen, err := s.db.Hosts().HostListRevision(ctx, c.visible(), req.Project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
-	return &HostsRevisionResult{Rev: rev, Seen: seen}, nil
+	return &HostsRevisionResult{Rev: rev, Seen: seen, Reach: c.visible().Key()}, nil
 }
 
-func (s *Service) hostFilters(ctx context.Context, _ *Call, req *ProjectRequest) (*storage.HostFacets, error) {
-	out, err := s.db.Hosts().Facets(ctx, req.Project, time.Now().Add(-HostOnlineWindow))
+func (s *Service) hostFilters(ctx context.Context, c *Call, req *ProjectRequest) (*storage.HostFacets, error) {
+	out, err := s.db.Hosts().Facets(ctx, c.visible(), req.Project, time.Now().Add(-HostOnlineWindow))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list host filters", Err: err}
 	}
@@ -433,7 +436,7 @@ func (s *Service) hostFilters(ctx context.Context, _ *Call, req *ProjectRequest)
 }
 
 func (s *Service) getHost(ctx context.Context, c *Call, _ *GetHostRequest) (*HostView, error) {
-	views, err := s.hostViews(ctx, []*storage.Host{c.Host}, true, time.Now())
+	views, err := s.hostViews(ctx, c.visible(), []*storage.Host{c.Host}, true, time.Now())
 	if err != nil {
 		return nil, err
 	}
