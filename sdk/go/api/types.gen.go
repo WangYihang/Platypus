@@ -4566,8 +4566,13 @@ type InstalledPlugin struct {
 	// the plugin with this key) or unknown.
 	// One of: system, trusted, marketplace, unknown
 	PublisherStatus string `json:"publisher_status"`
-	SourceURL       string `json:"source_url,omitzero"`
-	Version         string `json:"version"`
+	// SettingsNeed is why the plugin does not get the settings that are saved.
+	// One of: secret_gone, plugin_changed
+	SettingsNeed string `json:"settings_need,omitzero"`
+	SourceURL    string `json:"source_url,omitzero"`
+	// TakesSettings: the plugin has settings that can be saved for the host.
+	TakesSettings bool   `json:"takes_settings,omitzero"`
+	Version       string `json:"version"`
 	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitzero"`
 }
@@ -5834,6 +5839,35 @@ type PluginRow struct {
 	Version           string   `json:"version"`
 	WasmSHA256Hex     string   `json:"wasm_sha256_hex"`
 	WasmURL           string   `json:"wasm_url"`
+}
+
+type PluginSettings struct {
+	// Need is why the plugin does not get these settings.
+	// One of: secret_gone, plugin_changed
+	Need string `json:"need,omitzero"`
+	// NotSent is why the host does not have them yet, after saving.
+	NotSent  string `json:"not_sent,omitzero"`
+	PluginID string `json:"plugin_id"`
+	SavedAt  string `json:"saved_at,omitzero"`
+	// Schema is a JSON Schema from the host; absent if the plugin takes no
+	// settings, or its agent is too old to say so.
+	Schema        map[string]any `json:"schema,omitzero"`
+	SchemaVersion int64          `json:"schema_version"`
+	// SecretFields are JSON pointers of the settings that take a secret.
+	SecretFields []string `json:"secret_fields"`
+	// Settings have {"$secret": "sec_..."} for a secret, never its value.
+	Settings map[string]any `json:"settings"`
+	// Version is that of the plugin on the host. Saving names it.
+	Version string `json:"version"`
+}
+
+type PluginSettingsRequest struct {
+	// Settings are a value for each setting. A field of secret_fields takes
+	// {"$secret": "sec_..."}, a secret of the project.
+	Settings map[string]any `json:"settings"`
+	// Version is that of the plugin which the settings are for, as the GET
+	// answers it.
+	Version string `json:"version"`
 }
 
 type PluginSpec struct {

@@ -156,6 +156,7 @@
         "plugin.enable": "启用或停用插件",
         "plugin.install": "安装插件",
         "plugin.system.scope_widened": "升级后权限增加的插件",
+        "plugin.settings": "保存插件设置",
         "plugin.uninstall": "卸载插件",
         "plugin.upgrade": "升级插件",
         "recording.delete": "删除录像",

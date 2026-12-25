@@ -21,7 +21,7 @@ import (
 // plugins by agent id, scans and audits by host id, all in project A.
 
 var pluginScanOps = []string{
-	"list_plugins", "plugin_logs", "plugin_compat", "plugin_reports", "uninstall_plugin", "enable_plugin", "install_plugin",
+	"list_plugins", "plugin_logs", "plugin_compat", "plugin_reports", "uninstall_plugin", "enable_plugin", "install_plugin", "get_plugin_settings", "save_plugin_settings",
 	"bulk_install_plugin", "plugin_upgrade_preview", "upgrade_plugin", "bulk_upgrade_plugin", "plugin_updates", "security_scan", "get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings", "security_findings_summary",
 	"config_audit", "get_config_audit", "list_config_audits", "list_config_auditors",
 	"search_marketplace", "marketplace_versions", "marketplace_status", "refresh_marketplace",
@@ -47,6 +47,10 @@ func (f *fixture) callPluginScanOp(name string, c *Caller, h *storage.Host) erro
 		_, err = f.svc.UninstallPlugin.Do(ctx, c, &UninstallPluginRequest{HostTarget: byAgent, PluginID: "p"})
 	case "enable_plugin":
 		_, err = f.svc.EnablePlugin.Do(ctx, c, &EnablePluginRequest{HostTarget: byAgent, PluginID: "p", Enabled: true})
+	case "get_plugin_settings":
+		_, err = f.svc.GetPluginSettings.Do(ctx, c, &PluginSettingsRequest{HostTarget: byAgent, PluginID: "p"})
+	case "save_plugin_settings":
+		_, err = f.svc.SavePluginSettings.Do(ctx, c, &SavePluginSettingsRequest{HostTarget: byAgent, PluginID: "p", Version: "1.0.0"})
 	case "install_plugin":
 		_, err = f.svc.InstallPlugin.Do(ctx, c, &InstallPluginRequest{
 			HostTarget: byAgent, Source: "inline",

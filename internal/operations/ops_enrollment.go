@@ -306,6 +306,9 @@ func (s *Service) issueInstallArtifact(ctx context.Context, c *Call, req *IssueI
 	if err := nameFits("pat_description", req.PATDescription); err != nil {
 		return nil, err
 	}
+	if err := refuseSecretsInSpecs(req.PluginSpecs); err != nil {
+		return nil, err
+	}
 	if s.agentHostAllowed != nil {
 		if host := link.NormalizeHost(req.ServerEndpoint); !s.agentHostAllowed(host) {
 			return nil, errAgentHost(host)
@@ -384,6 +387,9 @@ func errDuplicatePreset(c *Call) error {
 // validPreset trims the name and requires one. The server address may be empty.
 // was is the preset before a change, else empty: its longer texts may stay.
 func validPreset(f *PresetFields, was *storage.EnrollmentPreset) error {
+	if err := refuseSecretsInSpecs(f.PluginSpecs); err != nil {
+		return err
+	}
 	f.Name = strings.TrimSpace(f.Name)
 	if f.Name == "" {
 		return Errorf(apierror.CodeInvalidArgument, "name is required")

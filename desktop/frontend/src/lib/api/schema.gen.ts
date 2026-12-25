@@ -4827,7 +4827,11 @@ export interface InstalledPlugin {
      * the plugin with this key) or unknown.
      */
     publisher_status: "system" | "trusted" | "marketplace" | "unknown";
+    /** SettingsNeed is why the plugin does not get the settings that are saved. */
+    settings_need?: "secret_gone" | "plugin_changed";
     source_url?: string;
+    /** TakesSettings: the plugin has settings that can be saved for the host. */
+    takes_settings?: boolean;
     version: string;
     /** WithdrawnReason is set if the plugin index withdrew the version. */
     withdrawn_reason?: string;
@@ -6177,6 +6181,40 @@ export interface PluginRow {
     version: string;
     wasm_sha256_hex: string;
     wasm_url: string;
+}
+
+export interface PluginSettings {
+    /** Need is why the plugin does not get these settings. */
+    need?: "secret_gone" | "plugin_changed";
+    /** NotSent is why the host does not have them yet, after saving. */
+    not_sent?: string;
+    plugin_id: string;
+    saved_at?: string;
+    /**
+     * Schema is a JSON Schema from the host; absent if the plugin takes no
+     * settings, or its agent is too old to say so.
+     */
+    schema?: Record<string, unknown>;
+    schema_version: number;
+    /** SecretFields are JSON pointers of the settings that take a secret. */
+    secret_fields: string[];
+    /** Settings have {"$secret": "sec_..."} for a secret, never its value. */
+    settings: Record<string, unknown>;
+    /** Version is that of the plugin on the host. Saving names it. */
+    version: string;
+}
+
+export interface PluginSettingsRequest {
+    /**
+     * Settings are a value for each setting. A field of secret_fields takes
+     * {"$secret": "sec_..."}, a secret of the project.
+     */
+    settings: Record<string, unknown>;
+    /**
+     * Version is that of the plugin which the settings are for, as the GET
+     * answers it.
+     */
+    version: string;
 }
 
 export interface PluginSpec {

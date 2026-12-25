@@ -432,6 +432,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/ssh-audit/refresh
 plugins:manage
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins
+	PUT /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/settings
 	DELETE /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id
 	PATCH /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade
@@ -444,6 +445,7 @@ plugins:read
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview
 	GET /api/v1/projects/:pid/agents/:agent_id/plugin_compat
 	GET /api/v1/projects/:pid/agents/:agent_id/plugins
+	GET /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/settings
 	GET /api/v1/projects/:pid/plugins/updates
 projects:create
 	POST /api/v1/projects

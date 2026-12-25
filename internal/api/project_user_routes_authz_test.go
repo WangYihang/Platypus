@@ -32,7 +32,7 @@ func setupAdminAuthzEnv(t *testing.T) (*hostAuthzEnv, string) {
 	}
 	r := gin.New()
 	RegisterV1ProjectsRoutes(r, NewProjectsHandler(db), rbac)
-	RegisterV1ProjectSecretRoutes(r, NewProjectSecretsHandler(db), rbac)
+	RegisterV1ProjectSecretRoutes(r, NewProjectSecretsHandler(db, nil), rbac)
 	RegisterV1AdminRolesRoutes(r, NewAdminRolesHandler(db), rbac)
 	RegisterV1AuthRoutes(r, NewAuthHandler(db, nil, "unused"), NewUsersHandler(db), rbac)
 	e.srv.Close()

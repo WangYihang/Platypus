@@ -1399,6 +1399,17 @@ export class Operations {
     }
 
     /**
+     * Read the settings of a plugin
+     * The settings of this plugin on this host, and their JSON Schema. A secret shows as
+     * {"$secret": "sec_..."}, never with its value. need says why the plugin does not get them:
+     * secret_gone, a secret was revoked; plugin_changed, the plugin may do more than when the
+     * secret was chosen, or its publisher or schema is another. Needs plugins:read.
+     */
+    getPluginSettings(pid: string, agentId: string, pluginId: string): Promise<t.PluginSettings> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/settings`);
+    }
+
+    /**
      * Get a project
      * Needs projects:read.
      */
@@ -3126,6 +3137,17 @@ export class Operations {
      */
     runInspection(pid: string, id: string): Promise<t.InspectionRunView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/inspections/${encodeURIComponent(id)}/run`);
+    }
+
+    /**
+     * Save the settings of a plugin
+     * Replaces all settings of this plugin on this host and sends them to it; {} takes them away.
+     * The plugin, and whoever controls the host, can read the value of each secret named here.
+     * not_sent says why the host does not have them yet: it gets them when it connects.
+     * Needs plugins:manage; to name a secret, also projects:secrets.
+     */
+    savePluginSettings(pid: string, agentId: string, pluginId: string, body: t.PluginSettingsRequest): Promise<t.PluginSettings> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/settings`, { body });
     }
 
     /**

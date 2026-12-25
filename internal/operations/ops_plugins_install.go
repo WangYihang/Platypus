@@ -275,6 +275,8 @@ func (s *Service) pushPlanned(ctx context.Context, h *storage.Host, actor string
 	}
 	if out.Status == BulkInstallInstalled {
 		snapshotInstalled(ctx, s.db, h.ID, hp.build, hp.plan.pub.KeyID, hp.was)
+		// The new build starts without any.
+		s.givePluginSettings(ctx, h)
 	}
 	return out, nil
 }

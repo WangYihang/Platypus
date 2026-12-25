@@ -8119,8 +8119,19 @@ definitions:
         - marketplace
         - unknown
         type: string
+      settings_need:
+        description: SettingsNeed is why the plugin does not get the settings that
+          are saved.
+        enum:
+        - secret_gone
+        - plugin_changed
+        type: string
       source_url:
         type: string
+      takes_settings:
+        description: 'TakesSettings: the plugin has settings that can be saved for
+          the host.'
+        type: boolean
       version:
         type: string
       withdrawn_reason:
@@ -8985,6 +8996,47 @@ definitions:
         type: array
     required:
     - plugins
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginSettings:
+    properties:
+      need:
+        description: Need is why the plugin does not get these settings.
+        enum:
+        - secret_gone
+        - plugin_changed
+        type: string
+      not_sent:
+        description: NotSent is why the host does not have them yet, after saving.
+        type: string
+      plugin_id:
+        type: string
+      saved_at:
+        type: string
+      schema:
+        description: |-
+          Schema is a JSON Schema from the host; absent if the plugin takes no
+          settings, or its agent is too old to say so.
+        type: object
+      schema_version:
+        type: integer
+      secret_fields:
+        description: SecretFields are JSON pointers of the settings that take a secret.
+        items:
+          type: string
+        type: array
+      settings:
+        description: 'Settings have {"$secret": "sec_..."} for a secret, never its
+          value.'
+        type: object
+      version:
+        description: Version is that of the plugin on the host. Saving names it.
+        type: string
+    required:
+    - plugin_id
+    - schema_version
+    - secret_fields
+    - settings
+    - version
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginUpdate:
     properties:
@@ -16657,6 +16709,24 @@ definitions:
     required:
     - publishers
     type: object
+  internal_api.pluginSettingsRequest:
+    properties:
+      settings:
+        additionalProperties: {}
+        description: |-
+          Settings are a value for each setting. A field of secret_fields takes
+          {"$secret": "sec_..."}, a secret of the project.
+        type: object
+      version:
+        description: |-
+          Version is that of the plugin which the settings are for, as the GET
+          answers it.
+        example: 1.2.0
+        type: string
+    required:
+    - settings
+    - version
+    type: object
   internal_api.pluginUpgradePreviewRequest:
     properties:
       granted_capabilities:
@@ -23876,6 +23946,136 @@ paths:
       - plugins
       x-permissions:
       - hosts:logs
+  /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings:
+    get:
+      description: |-
+        The settings of this plugin on this host, and their JSON Schema. A secret shows as
+        {"$secret": "sec_..."}, never with its value. need says why the plugin does not get them:
+        secret_gone, a secret was revoked; plugin_changed, the plugin may do more than when the
+        secret was chosen, or its publisher or schema is another. Needs plugins:read.
+      operationId: get_plugin_settings
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+        x-example: a81bc81b-dead-4e5d-abff-90865d1e13b1
+      - description: Plugin ID
+        in: path
+        name: plugin_id
+        required: true
+        type: string
+        x-example: com.example.disk-monitor
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginSettings'
+        "403":
+          description: missing plugins:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project, no such plugin on it, or it is
+            offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read the settings of a plugin
+      tags:
+      - plugins
+      x-permissions:
+      - plugins:read
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces all settings of this plugin on this host and sends them to it; {} takes them away.
+        The plugin, and whoever controls the host, can read the value of each secret named here.
+        not_sent says why the host does not have them yet: it gets them when it connects.
+        Needs plugins:manage; to name a secret, also projects:secrets.
+      operationId: save_plugin_settings
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+        x-example: a81bc81b-dead-4e5d-abff-90865d1e13b1
+      - description: Plugin ID
+        in: path
+        name: plugin_id
+        required: true
+        type: string
+        x-example: com.example.disk-monitor
+      - description: Version and settings
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.pluginSettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginSettings'
+        "400":
+          description: settings that do not fit the schema, a value in a field that
+            takes a secret, or no such secret
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing plugins:manage, or projects:secrets to name a secret
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project, no such plugin on it, or it is
+            offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the host has another version of the plugin now
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Save the settings of a plugin
+      tags:
+      - plugins
+      x-example:
+        settings:
+          password:
+            $secret: sec_01
+          url: https://hooks.example.com
+        version: 1.2.0
+      x-permissions:
+      - plugins:manage
   /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade:
     post:
       consumes:

@@ -4,17 +4,23 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // lockedBuffer takes log lines from any goroutine.
@@ -98,7 +104,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	keep("new secret of a token", "token", call(http.MethodPost, "/api/v1/account/pat/"+tokenIDOf(t, s.token(t, s.root.ID, "hosts:read"))+"/secret", root, map[string]any{}))
 	ticket := keep("ticket", "ticket", call(http.MethodPost, "/api/v1/ws/ticket", root, nil))
 	call(http.MethodGet, "/notify?ticket="+ticket, "", nil)
-	call(http.MethodPost, project+"/secrets", root, map[string]any{"name": "db", "value": secrets["project secret"]})
+	s.givesPluginSecret(t, root, call(http.MethodPost, project+"/secrets", root, map[string]any{"name": "db", "value": secrets["project secret"]}), secrets["project secret"])
 	channel := call(http.MethodPost, project+"/alert_channels", root, map[string]any{"name": "hook", "kind": "json", "settings": map[string]string{
 		"url": "https://1.1.1.1/" + secrets["channel address"], "signing_key": secrets["channel signing key"], // nothing is sent there
 	}})
@@ -144,6 +150,53 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 		if !strings.Contains(places[place], want) {
 			t.Errorf("%s has no %q", place, want)
 		}
+	}
+}
+
+// givesPluginSecret chooses the secret for a plugin on a host, which gets its
+// value; the answers do not have it.
+func (s *accessServer) givesPluginSecret(t *testing.T, root string, created map[string]any, value string) {
+	t.Helper()
+	const id, field = "com.example.canary", "/password"
+	agent := s.listen(t)
+	sess := agent.connect(t, s.here)
+	must(t, s.db.Hosts().SetAgentSupport(t.Context(), s.here.host.AgentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeaturePluginSettings}}))
+	given := make(chan string, 8)
+	go serve(sess, func(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+		var req v2pb.PluginMgmtRequest
+		if hdr.GetType() != v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT || proto.Unmarshal(hdr.GetMetadata(), &req) != nil {
+			return
+		}
+		answer := &v2pb.PluginMgmtResponse{}
+		switch {
+		case req.GetList() != nil:
+			answer.Result = &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{Plugins: []*v2pb.PluginInfo{{
+				Id: id, Version: "1.0.0", Enabled: true, ConfigSchemaJson: []byte(`{"type":"object"}`), ConfigSecretFields: []string{field},
+			}}}}
+		case req.GetConfigure() != nil:
+			given <- string(req.GetConfigure().GetConfigJson())
+			answer.Result = &v2pb.PluginMgmtResponse_Configure{Configure: &v2pb.PluginConfigureResponse{}}
+		default:
+			return
+		}
+		_ = link.WriteFrame(stream, answer)
+	})
+	path := "/api/v1/projects/" + s.here.id + "/agents/" + s.here.host.AgentID + "/plugins/" + id + "/settings"
+	body, err := json.Marshal(map[string]any{"version": "1.0.0", "settings": map[string]any{"password": map[string]any{"$secret": created["secret_id"]}}})
+	must(t, err)
+	for _, method := range []string{http.MethodPut, http.MethodGet} {
+		w := s.do(method, path, root, string(body))
+		if w.Code != http.StatusOK || strings.Contains(w.Body.String(), value) || strings.Contains(w.Body.String(), "not_sent") {
+			t.Fatalf("%s the settings of a plugin: %d %s", method, w.Code, w.Body)
+		}
+	}
+	select {
+	case got := <-given:
+		if want := `{"password":"` + value + `"}`; got != want {
+			t.Errorf("the host got %s; want %s", got, want)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the host got no settings")
 	}
 }
 

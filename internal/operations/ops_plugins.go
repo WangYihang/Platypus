@@ -68,6 +68,10 @@ type InstalledPlugin struct {
 	DeclaredScopes []pluginbundle.CapabilityScope `json:"declared_scopes,omitempty"`
 	// Methods are those of the manifest; absent from older agents.
 	Methods []string `json:"methods,omitempty"`
+	// TakesSettings: the plugin has settings that can be saved for the host.
+	TakesSettings bool `json:"takes_settings,omitempty"`
+	// SettingsNeed is why the plugin does not get the settings that are saved.
+	SettingsNeed string `json:"settings_need,omitempty" enums:"secret_gone,plugin_changed" jsonschema:"Why the plugin does not get its saved settings: secret_gone or plugin_changed."`
 }
 
 // PluginList is one page of the agent's installed plugins, in the
@@ -147,6 +151,7 @@ func pluginAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerPlugins() {
+	s.registerPluginSettings()
 	s.ListPlugins = define(s, Spec{
 		Name: "list_plugins", Action: authz.PluginsRead, Reach: ReachHost,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.list", Reads: true},
@@ -265,6 +270,9 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, req *PluginsRequest)
 		v.WithdrawnReason = s.WithdrawnVersions(ctx, v.ID)[v.Version]
 		out.Plugins = append(out.Plugins, v)
 	}
+	if err := s.noteSettingsNeeds(ctx, c.Host, plugins, out.Plugins); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -291,7 +299,7 @@ func installedPlugin(p *v2pb.PluginInfo) InstalledPlugin {
 	out := InstalledPlugin{
 		ID: p.GetId(), Name: p.GetName(), Version: p.GetVersion(), Author: p.GetAuthor(), Enabled: p.GetEnabled(),
 		GrantedCapabilities: p.GetCapabilities(), InstallUnix: p.GetInstallUnix(), SourceURL: p.GetSourceUrl(),
-		PublisherKeyID: p.GetPublisherKeyId(), Methods: p.GetMethods(),
+		PublisherKeyID: p.GetPublisherKeyId(), Methods: p.GetMethods(), TakesSettings: len(p.GetConfigSchemaJson()) > 0,
 	}
 	if out.GrantedCapabilities == nil {
 		out.GrantedCapabilities = []string{}
@@ -334,6 +342,9 @@ func (s *Service) uninstallPlugin(ctx context.Context, c *Call, req *UninstallPl
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", msg)
 	}
 	snapshotRemoved(ctx, s.db, c.Host.ID, req.PluginID)
+	if err := s.db.HostPluginSettings().Delete(ctx, c.Host.ID, req.PluginID); err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete the plugin's settings", Err: err}
+	}
 	return &Done{}, s.unchoosePlugin(ctx, c.Host.ID, req.PluginID)
 }
 

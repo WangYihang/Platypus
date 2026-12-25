@@ -90,6 +90,7 @@ func (s *Service) createSecret(ctx context.Context, c *Call, req *CreateSecretRe
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create secret", Err: err}
 	}
 	c.setTarget("project_secret", row.SecretID, req.Name)
+	s.secretChanged(ctx, row.ProjectID, row.Name)
 	return &ProjectSecret{Secret: row.Redacted()}, nil
 }
 
@@ -103,5 +104,6 @@ func (s *Service) revokeSecret(ctx context.Context, c *Call, req *RevokeSecretRe
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke secret", Err: err}
 	}
+	s.secretChanged(ctx, sec.ProjectID, sec.Name)
 	return &Done{}, nil
 }

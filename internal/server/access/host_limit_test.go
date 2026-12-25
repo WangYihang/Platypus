@@ -293,7 +293,7 @@ var cells = map[string]any{
 	"disks": "{}", "services": "{}", "state": "active", "references_json": "[]", "error": "", "flags": "", "details": "{}", "missing": "[]",
 	"host_ssh_keys.options": "[]", "host_inventory_changes.details": "[]", "inspection_results.findings": "[]", "reason_text": "", "sessions.ended_by": "",
 	"collected": "{}", "granted_capabilities": "[]", "declared_scopes": "[]", "config_resolved": "{}", "host_plugins.version": "1.0.0",
-	"host_plugins.state": "installed", "success": true,
+	"host_plugins.state": "installed", "success": true, "host_plugin_settings.settings": "{}", "host_plugin_settings.may_do": "{}",
 	"host_preparations.kind": "first", "host_preparations.body": `{"plugins":[{"id":"p","version":"1","started_at":1,"ended_at":1,"code":"other"}]}`,
 }
 

@@ -1,12 +1,9 @@
 package plugin
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-
-	"github.com/santhosh-tekuri/jsonschema/v5"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
@@ -14,8 +11,8 @@ import (
 // ValidateConfig checks a configuration against the schema of the manifest.
 // The error names the JSON pointer of the field and the broken rule. A
 // configuration for another schema_version is refused: a new version may
-// need a field that the old one does not have. The server does not call it
-// yet, only the test of the template that `plugin new` writes.
+// need a field that the old one does not have. For the test of the template that
+// `plugin new` writes; the server uses CheckSettings.
 func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVersion int) error {
 	if manifest == nil {
 		return errors.New("plugin: manifest is nil")
@@ -38,11 +35,7 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 	if err != nil {
 		return fmt.Errorf("plugin %q: serialise config schema: %w", manifest.ID, err)
 	}
-	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("plugin-config-schema.json", bytes.NewReader(schemaJSON)); err != nil {
-		return fmt.Errorf("plugin %q: compile config schema: %w", manifest.ID, err)
-	}
-	schema, err := compiler.Compile("plugin-config-schema.json")
+	schema, err := compileSchema(schemaJSON)
 	if err != nil {
 		return fmt.Errorf("plugin %q: compile config schema: %w", manifest.ID, err)
 	}
