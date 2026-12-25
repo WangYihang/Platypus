@@ -51,8 +51,8 @@ const (
 	sendScriptLimit = 5 * time.Minute
 	// sendUndoLimit is for leaving nothing behind after a failure.
 	sendUndoLimit = 30 * time.Second
-	// sendKeepSeconds is when the parts of a server that stopped expire; it does
-	// not go on with them. The agent looks for such parts once an hour.
+	// sendKeepSeconds is for the parts of a server that stopped; it does not go
+	// on with them. The agent adds a day before it deletes them.
 	sendKeepSeconds = 600
 )
 

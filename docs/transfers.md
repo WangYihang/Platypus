@@ -89,6 +89,8 @@ hosts and leaves them out.
 - **The server keeps the file**, unlike that of any other upload: at most 64 MiB, encrypted with the
   [KEK](configuration.md#the-ca-key-encryption-key), until 7 days after the task ended. Until then **Retry…** sends it to
   hosts that were offline. No [backup](backup.md) has it. A project can keep 1 GiB of such files.
+- If the server stops in the middle, the host shows as **Unknown** and keeps a hidden `.platypus-upload-….part`, for root
+  only. **Retry…** sends the file again; the agent deletes the part after a day.
 - No program is told of the new file. Use **Run command…** on the same hosts, such as
   `nginx -t && systemctl reload nginx`.
 - Programs that read a folder of settings, such as nginx, cron, sudo or logrotate, do not look into `.platypus`. One does:
