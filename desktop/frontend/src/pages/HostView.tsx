@@ -52,7 +52,7 @@ interface Props {
 
 // HostView is the page of one host: its views in the sidebar (a disclosure
 // on a phone), its heading, and the view.
-export default function HostView({ projectID, hostID, view: segment, bare = false }: Props) {
+export default function HostView({ projectID, hostID, view: segment, bare }: Props) {
     const t = useT();
     const project = useCurrentProject();
     const access = useAccess(project.id);
@@ -159,7 +159,7 @@ function Moved({ to, source }: { to: string; source?: string }) {
 }
 
 // SideColumn is the column of the views, where there is room for it.
-function SideColumn({ none, children }: { none: boolean; children: ReactNode }) {
+function SideColumn({ none, children }: { none?: boolean; children: ReactNode }) {
     if (none) return null;
     return <aside className="w-58 shrink-0 overflow-y-auto border-r border-border bg-rail pt-5 pr-4 pb-8 pl-6 max-md:hidden">{children}</aside>;
 }
