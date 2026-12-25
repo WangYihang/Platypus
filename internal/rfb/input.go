@@ -47,20 +47,10 @@ func keyText(keysym uint32) string {
 	return ""
 }
 
-// The extended form of a text for the clipboard.
-const (
-	cutProvide = 1 << 28 // it has the content
-	cutText    = 1
-	cutFormats = 1<<16 - 1
-)
-
 // providesMore says whether msg has another content than text, which would not be
 // in the recording.
 func providesMore(msg []byte) bool {
-	if int32(binary.BigEndian.Uint32(msg[4:])) >= 0 || len(msg) < 12 { //nolint:gosec // G115: signed by the protocol
-		return false
-	}
-	flags := binary.BigEndian.Uint32(msg[8:])
+	flags := cutFlags(msg)
 	return flags&cutProvide != 0 && flags&cutFormats != cutText
 }
 

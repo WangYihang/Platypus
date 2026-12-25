@@ -112,8 +112,7 @@ sharing**, and send the link. What is different:
 - **You come first.** A key or click of yours takes over at once. The other person goes on when you
   have done nothing for 2 seconds. Moving the mouse alone does not take over.
 - Each of you sees the pointer of the other, with the name.
-- **The clipboard**: who may act can paste text, with VNC and if the project sends the clipboard, but
-  only Latin characters: others, such as Chinese, arrive as `?`. What
+- **The clipboard**: who may act can paste text, with VNC and if the project sends the clipboard. What
   is copied on the host goes only to you. But they can paste on the host itself and read it there.
 - In [the recording](#the-recording), the pointer and the keys of the other person have their name.
 - With a slow connection, the other person skips pictures and goes on with the newest. Yours is not
@@ -136,6 +135,7 @@ An administrator (`projects:settings`) can look on at a desktop that is not shar
   always be photographed.
 - **What the clipboard carries depends on the VNC server.** TigerVNC and wayvnc share it both
   ways, also Chinese text. x11vnc only takes plain Latin text and sends nothing back.
+  TigerVNC ignores a pasted text of more than 256 KiB, unless its option `MaxCutText` is raised.
 - **A VNC password is weak.** It has at most 8 characters. The password itself is not sent, but
   who reads the traffic on the host, or has taken over the server, can find it from
   the sign-in.

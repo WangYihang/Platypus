@@ -43,7 +43,7 @@ func (d *desktop) Typing(name string, may bool) {
 
 func openDesktop() (*Share, *desktop, *Owner) {
 	d := &desktop{begun: time.Now()}
-	s := NewHub().Open(Config{ID: "x", Stream: d, InPictures: true, Toggled: func(bool) {}})
+	s := NewHub().Open(Config{About: func() any { return nil }, ID: "x", Stream: d, InPictures: true, Toggled: func(bool) {}})
 	o := s.Attach()
 	o.Share(true)
 	return s, d, o

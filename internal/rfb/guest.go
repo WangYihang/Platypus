@@ -56,7 +56,7 @@ func (s *Session) Guest(p []byte) error {
 		if err := s.browser.Takes(); err != nil {
 			return err
 		}
-		if err := s.turns.Guest(s.act(msg, func() Input { return s.guest })); err != nil {
+		if err := s.turns.Guest(s.act(msg, func() Input { return s.guest }, s.sendGuests)); err != nil {
 			return err
 		}
 	}
@@ -68,7 +68,7 @@ func (s *Session) ofGuest(msg []byte) ([]byte, error) {
 		return nil, nil
 	}
 	msg, err := s.checkBrowser(msg)
-	if err != nil || msg != nil && msg[0] == msgCutText && !carriesText(msg) {
+	if err != nil || msg != nil && msg[0] == msgCutText && !s.guestMayCut(msg) {
 		return nil, err
 	}
 	return msg, nil
@@ -80,14 +80,14 @@ func carriesText(msg []byte) bool {
 }
 
 // act is msg, which has input.
-func (s *Session) act(msg []byte, by func() Input) Act {
+func (s *Session) act(msg []byte, by func() Input, send func([]byte) error) Act {
 	return Act{
 		Moves: msg[0] == msgPointer && buttonsOf(msg) == 0,
 		Note:  func(h *Hands) { note(h, msg) },
 		Send: func() error {
 			s.watch.input.Store(time.Now().UnixNano())
 			recordInput(by(), msg)
-			return s.send(msg)
+			return send(msg)
 		},
 	}
 }

@@ -57,6 +57,9 @@ func (streamConn) SetWriteDeadline(time.Time) error { return nil }
 // StopClipboard does nothing: this desktop has no clipboard.
 func (s *Session) StopClipboard() {}
 
+// Unicode is false, as there is no clipboard.
+func (s *Session) Unicode() bool { return false }
+
 // Record keeps the session with r. Call it before Run.
 func (s *Session) Record(r rfb.Recorder) {
 	s.recorder, s.owner.r = r, r

@@ -22,6 +22,8 @@ export interface AboutTerminal extends Opened {
 export interface AboutDesktop extends Opened {
     protocol: "vnc" | "rdp";
     clipboard: boolean;
+    /** The clipboard takes more than Latin characters. */
+    unicode: boolean;
     recorded: boolean;
     width: number;
     height: number;

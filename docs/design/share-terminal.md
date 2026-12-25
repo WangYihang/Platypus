@@ -138,7 +138,7 @@ The packing runs beside the owner's stream, not in it.
 - The guest's input goes through the same readers as the owner's (`rfb`, `rdp`), and only keys, pointer and, for VNC, pasted text pass. A guest cannot change the size, the quality or the pictures.
 - Each sees the other's pointer with the name, as the pictures have none.
 
-**Clipboard.** Who looks on gets nothing and sends nothing. Who may type can paste text into a VNC desktop, if the project carries the clipboard; it is recorded as theirs. **What is copied on the host never goes to a guest**, also not while they may type. But
+**Clipboard.** Who looks on gets nothing and sends nothing. Who may type can paste text into a VNC desktop, if the project carries the clipboard; it is recorded as theirs. A desktop asks for a text when somebody pastes there, and only the owner's page would hear that, so the server keeps the guest's last text and answers with it until the owner pastes. **What is copied on the host never goes to a guest**, also not while they may type. But
 they can press Ctrl+V on the host and then see what is in its clipboard, as anybody at that keyboard can. RDP has no clipboard, as today.
 
 **Recording.** Each line of the input already has a number for the person, today always 0. Two new kinds of line say who it is and from when to when they may act: `[ms, 1, "begin", "lina"]` and `[ms, 1, "end"]`. They hold nothing typed, so everybody who

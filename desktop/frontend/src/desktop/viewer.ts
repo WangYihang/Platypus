@@ -47,7 +47,9 @@ export interface Keys {
     ctrlAltDel: () => void;
     type: (text: string) => void;
     /** Puts text into the clipboard of the host and presses Ctrl+V there. */
-    paste?: (text: string) => void;
+    paste?: (text: string) => void | Promise<void>;
+    /** The clipboard of the host takes no other characters. */
+    latinOnly?: () => boolean;
 }
 
 /** Picture quality, from noVNC's 0 to 9, and how hard the host packs it. */

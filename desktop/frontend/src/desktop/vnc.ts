@@ -5,6 +5,14 @@ import { type Desktop, type Events, type Keys, QUALITIES, type Quality, type Vie
 
 const CONTROL = 0xffe3;
 const LETTER_V = 0x76;
+const TEXT = 1;
+const NOTIFY = 1 << 27;
+
+export function pressPaste(rfb: RFBType) {
+    rfb.sendKey(CONTROL, "ControlLeft", true);
+    rfb.sendKey(LETTER_V, "KeyV");
+    rfb.sendKey(CONTROL, "ControlLeft", false);
+}
 
 /** What a browser cannot type into rfb by itself. */
 export const vncKeys = (rfb: RFBType): Keys => ({
@@ -12,10 +20,10 @@ export const vncKeys = (rfb: RFBType): Keys => ({
     type: (text) => typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down)),
     paste: (text) => {
         rfb.clipboardPasteFrom(text);
-        rfb.sendKey(CONTROL, "ControlLeft", true);
-        rfb.sendKey(LETTER_V, "KeyV");
-        rfb.sendKey(CONTROL, "ControlLeft", false);
+        pressPaste(rfb);
     },
+    // As in clipboardPasteFrom.
+    latinOnly: () => !(rfb._clipboardServerCapabilitiesFormats[TEXT] && rfb._clipboardServerCapabilitiesActions[NOTIFY]),
 });
 
 /** Shows a desktop in an element. */

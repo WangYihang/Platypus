@@ -167,7 +167,7 @@ func (s *Share) Join(p Person, uninvited bool) (*Guest, error) {
 	s.lastID++
 	g := &Guest{queue: newQueue(), share: s, person: p, id: s.lastID, uninvited: !s.shared, draws: true}
 	s.guests = append(s.guests, g)
-	g.push(text(s.About))
+	g.push(text(s.About()))
 	s.tell()
 	if s.InPictures {
 		go s.askFull(g)

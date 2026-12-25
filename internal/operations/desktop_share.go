@@ -25,6 +25,7 @@ type aboutDesktop struct {
 	Protocol  string `json:"protocol"`
 	Port      uint16 `json:"port"`
 	Clipboard bool   `json:"clipboard"`
+	Unicode   bool   `json:"unicode"` // the clipboard takes more than Latin characters
 	Recorded  bool   `json:"recorded"`
 	Width     int    `json:"width"`
 	Height    int    `json:"height"`
@@ -42,9 +43,11 @@ func (d *Desktop) openToGuests(s desktopSession, rec *recording.DesktopSession, 
 	sd := &sharedDesktop{desktopSession: s, rec: rec}
 	sd.guests = to.Hub.Open(share.Config{
 		ID: d.WorkID, SignIn: d.caller.TokenID, Stream: sd, InPictures: true, End: to.End, Toggled: d.shared,
-		About: aboutDesktop{
-			Type: "about", Owner: d.caller.Username, HostID: d.Host.ID, Host: d.Host.Hostname, Protocol: d.protocol, Port: d.port,
-			Clipboard: d.clipboard && d.protocol == DesktopVNC, Recorded: d.recorded, Width: screen.Width, Height: screen.Height,
+		About: func() any {
+			return aboutDesktop{
+				Type: "about", Owner: d.caller.Username, HostID: d.Host.ID, Host: d.Host.Hostname, Protocol: d.protocol, Port: d.port,
+				Clipboard: d.clipboard && d.protocol == DesktopVNC, Unicode: s.Unicode(), Recorded: d.recorded, Width: screen.Width, Height: screen.Height,
+			}
 		},
 	})
 	feed := rfb.NewFeed(sd.guests)

@@ -77,8 +77,8 @@ type Config struct {
 	ID string
 	// SignIn is that of the owner: another one is not their page.
 	SignIn string
-	// About is what a guest's page is told first, as JSON.
-	About any
+	// About gives what a guest's page is told first, as JSON.
+	About func() any
 	Stream
 	// InPictures: it is shown with Share.Pictures, and Begin only asks for a full
 	// one.

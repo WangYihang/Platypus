@@ -14,6 +14,9 @@ declare module "@novnc/novnc" {
         // Not public: what is still to be read, and to be painted.
         _sock: { _rQi: number; _rQlen: number };
         _display: { pending(): boolean };
+        // Not public: what the desktop knows of the extended clipboard.
+        _clipboardServerCapabilitiesFormats: Record<number, boolean>;
+        _clipboardServerCapabilitiesActions: Record<number, boolean>;
         qualityLevel: number;
         compressionLevel: number;
         focus(): void;

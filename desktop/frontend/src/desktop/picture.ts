@@ -5,8 +5,8 @@ const PIXELS = [32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 0, 8, 16];
 // recording go on with. The first picture paints it over.
 const OPENS_ZRLE = [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 16, 0, 0, 0, 11, 0x78, 1, 0, 4, 0, 251, 255, 1, 0, 0, 0];
 
-/** Messages with input: a key, the pointer, the clipboard and a key with its place. */
-const INPUT = new Set([4, 5, 6, 255]);
+/** Messages with input: a key, the pointer and a key with its place. */
+const INPUT = new Set([4, 5, 255]);
 
 interface Wire {
     onmessage: ((e: { data: ArrayBuffer }) => void) | null;
@@ -59,31 +59,15 @@ export class Picture {
 
     /** Sends what is typed and clicked in it as messages of RFB, or nothing any more. */
     control(to?: (message: Uint8Array<ArrayBuffer>) => void) {
-        this.wire.send = wholeMessages((message) => {
-            if (INPUT.has(message[0]!)) to?.(message);
-        });
+        this.wire.send = (message) => {
+            if (INPUT.has(message[0]!)) to?.(message.slice());
+        };
         this.rfb.viewOnly = !to;
     }
 
     close() {
         this.rfb.disconnect();
     }
-}
-
-/** Joins a text for the clipboard, which noVNC sends in pieces of 10 KiB. */
-export function wholeMessages(to: (message: Uint8Array<ArrayBuffer>) => void) {
-    let message = new Uint8Array();
-    let filled = 0;
-    return (piece: Uint8Array) => {
-        if (filled === message.length) {
-            const text = piece[0] === 6 && new DataView(piece.buffer, piece.byteOffset).getInt32(4);
-            message = new Uint8Array(text === false ? piece.length : 8 + Math.abs(text));
-            filled = 0;
-        }
-        message.set(piece, filled);
-        filled += piece.length;
-        if (filled === message.length) to(message);
-    };
 }
 
 /** The messages of one update for guests: internal/rfb/feed.go. */

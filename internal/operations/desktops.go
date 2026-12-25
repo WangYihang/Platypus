@@ -125,6 +125,7 @@ type desktopSession interface {
 	Record(r rfb.Recorder)
 	Run() error
 	StopClipboard()
+	Unicode() bool
 	// For guests: a full picture, who may act, and what they do.
 	AskFull() error
 	LetGuest(may bool, r rfb.Input) error

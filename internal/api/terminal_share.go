@@ -63,7 +63,7 @@ func openToGuests(hub *share.Hub, term *operations.Terminal, caller *operations.
 	}
 	s := &sharedTerminal{terminalBridge: b, asked: map[int]chan string{}}
 	s.guests = hub.Open(share.Config{
-		ID: term.WorkID, SignIn: caller.TokenID, About: about, Stream: s,
+		ID: term.WorkID, SignIn: caller.TokenID, About: func() any { return about }, Stream: s,
 		End:     func(by string) { end(operations.EndedBy(by)) },
 		Toggled: term.Shared,
 	})

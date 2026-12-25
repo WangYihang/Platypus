@@ -48,10 +48,13 @@ func (s *Session) fromBrowser(r *bufio.Reader) error {
 // passOwner sends a message, and records its input. What noVNC says about the
 // clipboard by itself is nothing that its user does.
 func (s *Session) passOwner(msg []byte) error {
+	if msg[0] == msgCutText && cutFlags(msg)&cutNotify != 0 {
+		s.guestCut.Store(nil)
+	}
 	if !isInput(msg[0]) || msg[0] == msgCutText && !carriesText(msg) {
 		return s.send(msg)
 	}
-	return s.turns.Owner(s.act(msg, func() Input { return s.recorder }))
+	return s.turns.Owner(s.act(msg, func() Input { return s.recorder }, s.send))
 }
 
 // readBrowserMessage reads one whole message.

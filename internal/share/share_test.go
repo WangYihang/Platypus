@@ -51,7 +51,7 @@ func (s *stream) Input(name string, p []byte) error {
 func open(t *testing.T) (*Share, *stream, *Owner) {
 	t.Helper()
 	st := &stream{}
-	s := NewHub().Open(Config{ID: "x", About: "about", Stream: st, Toggled: func(bool) {}})
+	s := NewHub().Open(Config{ID: "x", About: func() any { return "about" }, Stream: st, Toggled: func(bool) {}})
 	o := s.Attach()
 	o.Share(true)
 	return s, st, o
