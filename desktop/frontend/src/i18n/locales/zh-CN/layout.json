@@ -105,7 +105,6 @@
         "none": "没有服务端",
         "manageAll": "管理全部…",
         "drag": "拖动排序",
-        "unread": "{{n}} 条未读",
         "signOut": "退出登录",
         "rename": {
             "title": "重命名服务端",

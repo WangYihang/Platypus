@@ -83,6 +83,8 @@ type Config struct {
 	// InPictures: it is shown with Share.Pictures, and Begin only asks for a full
 	// one.
 	InPictures bool
+	// Answers says whether the way to it works; nil if guests are not told.
+	Answers func() bool
 	// End ends it, for by.
 	End func(by string)
 	// Toggled is told when the owner begins and stops sharing.
@@ -224,13 +226,12 @@ func (s *Share) endTyping(why string) func() {
 }
 
 // beginTurn tells the stream who types from now on, unless that is over already.
+// The caller holds s.turn.
 func (s *Share) beginTurn(t *typing) {
 	turns, ok := s.Stream.(Turns)
 	if !ok {
 		return
 	}
-	s.turn.Lock()
-	defer s.turn.Unlock()
 	s.mu.Lock()
 	now := s.typing
 	s.mu.Unlock()

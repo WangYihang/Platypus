@@ -28,8 +28,25 @@ const REFUSALS: Record<string, TextKey> = {
     not_allowed: "desktop:refused.not_allowed",
 };
 
+// Why Windows ended the desktop (internal/rdp/end.go).
+const WINDOWS_ENDS: Record<string, TextKey> = {
+    disconnected_by_admin: "desktop:windows.disconnected_by_admin",
+    signed_out_by_admin: "desktop:windows.signed_out_by_admin",
+    idle: "desktop:windows.idle",
+    time_over: "desktop:windows.time_over",
+    taken_over: "desktop:windows.taken_over",
+    disconnected: "desktop:windows.disconnected",
+    signed_out: "desktop:windows.signed_out",
+    shutdown: "desktop:windows.shutdown",
+    restart: "desktop:windows.restart",
+    screen_locked: "desktop:windows.screen_locked",
+};
+
+/** Whether the host or its agent went away, for which somebody may be the cause. */
+export const hostWentAway = (reason: string) => /^(link_lost|agent_reconnected|desktop_closed: (shutdown|restart))\b/.test(reason);
+
 /** What to tell about a desktop whose WebSocket closed with this reason, after it was open or before. */
-export function endText(reason: string, wasOpen: boolean): string {
+export function endText(reason: string, wasOpen: boolean, protocol = ""): string {
     const name = endedBy(reason);
     if (name !== undefined) return t("desktop:end.ended_by", { name });
     const at = reason.indexOf(": ");
@@ -37,5 +54,9 @@ export function endText(reason: string, wasOpen: boolean): string {
     if (!Object.hasOwn(ENDS, kind)) return t(wasOpen ? "desktop:end.lost" : "desktop:end.cut");
     const text = at < 0 ? "" : reason.slice(at + 2);
     if (kind === "desktop_refused" && Object.hasOwn(REFUSALS, text)) return t(REFUSALS[text]!);
+    if (kind === "desktop_closed" && text) {
+        return Object.hasOwn(WINDOWS_ENDS, text) ? t(WINDOWS_ENDS[text]!) : t("desktop:windows.other", { number: text });
+    }
+    if (kind === "desktop_unreachable" && protocol === "rdp") return t("desktop:end.unreachableRdp", { text: reasonText(text) });
     return t(ENDS[kind]!, { text: reasonText(text) });
 }

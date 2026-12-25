@@ -2401,7 +2401,8 @@ export class Operations {
      * Of a desktop, a binary message is one update of the picture: messages of RFB,
      * each after its length in 32 bits (little-endian), as one frame of zstd. What the
      * guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
-     * {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+     * {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+     * {"type": "alive"} comes every 5 seconds as long as the agent answers.
      * Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
      * To type needs hosts:exec too, and at a desktop desktops:open instead.
      */
@@ -4833,6 +4834,8 @@ export interface LookOnTerminalQuery {
 export interface OpenDesktopQuery {
     /** What the user was told about the recording: another value than it is ends the desktop */
     recorded?: boolean;
+    /** With true, a text message {type: alive} comes every 5 seconds as long as the agent answers; those of the desktop are binary */
+    alive?: boolean;
     /** Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal */
     tell_id?: boolean;
     /** For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256> */

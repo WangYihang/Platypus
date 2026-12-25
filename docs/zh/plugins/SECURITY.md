@@ -98,7 +98,7 @@ operator confirmation ⊂ manifest declaration ⊂ allCapabilities
 `/etc/nginx/leak -> /etc/shadow`，插件**也不能**访问 /etc/shadow：解析后的路径不在允许的范围里，会被拒绝。
 `host_fs_test.go` 里有这项测试。
 
-在 Linux、macOS 和 BSD 上，如果链接既不属于 root，也不属于运行 Agent 的用户，那么它只能指向链接所有者自己的文件，
+在 Linux、macOS 和 BSD 上，如果链接既不属于 root，也不属于运行 agent 的用户，那么它只能指向链接所有者自己的文件，
 或者所有人都可以读取的文件：
 
 - “所有人都可以读取”是指文件有 `o+r`，并且路径上的每个目录都有 `o+x`。要列出目录，目录本身需要同时有这两项。

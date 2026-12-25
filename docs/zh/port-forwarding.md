@@ -193,3 +193,5 @@ Forwarding TCP connections to 10.0.5.0/24, through the network card platypus0
 
 同时建立很多连接时，会变慢，但不会丢失：每条隧道每秒最多新建 50 个连接。通过同一台主机，
 每个用户最多同时保持 128 个连接，所有用户合计最多 256 个，超出的会被拒绝。
+
+设计、限制和测量结果见[端口转发](../design/port-forwarding.md)和 [`--vpn`](../design/vpn-mode.md) 的设计文档（英文）。

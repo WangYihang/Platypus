@@ -5101,6 +5101,12 @@
                     },
                     {
                         "type": "boolean",
+                        "description": "With true, a text message {type: alive} comes every 5 seconds as long as the agent answers; those of the desktop are binary",
+                        "name": "alive",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
                         "description": "Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal",
                         "name": "tell_id",
                         "in": "query"
@@ -27726,7 +27732,7 @@
         },
         "/api/v1/projects/{pid}/shared/{id}/ws": {
             "get": {
-                "description": "A WebSocket for the web UI, with the token as for open_terminal. A binary message\nfrom the server is output, first the screen as it is; one to the server is what\nthe guest types, which is dropped unless the owner allowed it. A text message is\nJSON: the server sends \"about\" (whose terminal it is), \"size\" and \"state\" (who\ntypes, and what you may do); the guest sends {\"type\": \"ask\"} to ask to type and\n{\"type\": \"stop\"} to give that back, and {\"type\": \"redraw\"} for the whole screen\nagain. It closes with code 4010 and the reason\n\"ended\", \"unshared\", \"behind\" (you read too slowly) or \"unseen\" (you were not\ninvited, and the page of the owner is gone), and with 4004 when your access ends.\nWithout a WebSocket it says why you may not look on.\nOf a desktop, a binary message is one update of the picture: messages of RFB,\neach after its length in 32 bits (little-endian), as one frame of zstd. What the\nguest sends is input in RFB or in the fast path of RDP, whichever \"about\" names;\n{\"type\": \"pointer\"} is where the owner's pointer is, or that of the guest \"name\".\nNeeds hosts:read and recordings:read, and with uninvited=true projects:settings.\nTo type needs hosts:exec too, and at a desktop desktops:open instead.",
+                "description": "A WebSocket for the web UI, with the token as for open_terminal. A binary message\nfrom the server is output, first the screen as it is; one to the server is what\nthe guest types, which is dropped unless the owner allowed it. A text message is\nJSON: the server sends \"about\" (whose terminal it is), \"size\" and \"state\" (who\ntypes, and what you may do); the guest sends {\"type\": \"ask\"} to ask to type and\n{\"type\": \"stop\"} to give that back, and {\"type\": \"redraw\"} for the whole screen\nagain. It closes with code 4010 and the reason\n\"ended\", \"unshared\", \"behind\" (you read too slowly) or \"unseen\" (you were not\ninvited, and the page of the owner is gone), and with 4004 when your access ends.\nWithout a WebSocket it says why you may not look on.\nOf a desktop, a binary message is one update of the picture: messages of RFB,\neach after its length in 32 bits (little-endian), as one frame of zstd. What the\nguest sends is input in RFB or in the fast path of RDP, whichever \"about\" names;\n{\"type\": \"pointer\"} is where the owner's pointer is, or that of the guest \"name\", and\n{\"type\": \"alive\"} comes every 5 seconds as long as the agent answers.\nNeeds hosts:read and recordings:read, and with uninvited=true projects:settings.\nTo type needs hosts:exec too, and at a desktop desktops:open instead.",
                 "tags": [
                     "agents"
                 ],

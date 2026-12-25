@@ -42,11 +42,14 @@ test("goes to pages, hosts, views and projects", async ({ page }) => {
 test("finds hosts outside of a project", async ({ page }) => {
     await loginAsAdmin(page);
     await openBaselineHost(page);
-    const name = await page.getByTestId("host-switcher-trigger").innerText();
+    const host = page.getByTestId("host-switcher-trigger");
+    await expect(host).not.toHaveText(/^(Host)?$/); // until its name is loaded
+    const name = await host.innerText();
     await page.goto("/projects");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await search(page, name);
-    await page.getByRole("option", { name }).first().click();
+    // The host itself: a guide with the same word may be there sooner.
+    await page.locator('[role=option][data-value^="host-"]').filter({ hasText: name }).first().click();
     await expect(page).toHaveURL(new RegExp(`${H}/[^/]+/info`));
 });
 
