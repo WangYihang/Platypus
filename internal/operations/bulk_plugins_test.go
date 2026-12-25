@@ -239,11 +239,9 @@ func TestBulkPluginTrustWithdrawn(t *testing.T) {
 			c := &Call{Caller: f.callers["admin"], Hosts: hosts}
 			c.Resource.ProjectID = "A"
 			plan := &pushPlan{build: b, pub: vettedPublisher{KeyID: p.id}}
+			s.svc.bulk.installs = 1
 			task, err := s.svc.createPluginTask(context.Background(), c, &bulkPush{kind: bulkKindPluginInstall}, plan, taskHosts(hosts))
 			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := f.db.ExecContext(context.Background(), `UPDATE bulk_tasks SET max_concurrency = 1`); err != nil {
 				t.Fatal(err)
 			}
 			s.svc.bulk.start(context.Background(), task.ID, nil)

@@ -104,7 +104,7 @@ func (s *Service) createPluginTask(ctx context.Context, c *Call, req *bulkPush, 
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store plugin build", Err: err}
 	}
-	at := BulkRequest{Selector: req.Selector, MaxConcurrency: BulkInstallConcurrency}
+	at := BulkRequest{Selector: req.Selector, MaxConcurrency: s.bulk.installs}
 	id := uuid.NewString()
 	s.bulk.accepted.Store(id, p.build)
 	t, err := s.createBulkTask(ctx, c, &at, &storage.BulkTask{
