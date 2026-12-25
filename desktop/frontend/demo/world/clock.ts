@@ -1,4 +1,4 @@
-import { DAY, OPENED } from "./time";
+import { DAY, MINUTE, OPENED } from "./time";
 
 const known = new Map<string, number>();
 /** How far the clock of a place is ahead of UTC, as it was when it was first asked: that is slow. */
@@ -26,6 +26,15 @@ export interface WorldClock {
     /** The same on the nth day before today on which an office works. */
     workday: (n: number, time: string) => number;
     isWorkday: (daysBefore: number) => boolean;
+}
+
+/** When a host was lost last night, and when it was back. The network of the
+ *  last 24 hours has it at any hour, with what came after it: in the small hours,
+ *  when that night is not over, it is earlier or the night before. */
+export function outageOf({ at }: Pick<WorldClock, "at">): { lost: number; back: number } {
+    const nights = [at(0, "03:12:07"), at(0, "01:12:07"), at(1, "03:12:07")];
+    const lost = nights.find((t) => t < OPENED - 45 * MINUTE)!;
+    return { lost, back: lost + 29 * MINUTE + 19 };
 }
 
 /** The clock of the head office. */

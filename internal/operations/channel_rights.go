@@ -33,6 +33,8 @@ func eventNeeds(event string) authz.Action {
 		return authz.HostsEnroll
 	case storage.EventInspectionEnded: // it counts the results of every check
 		return authz.InventoryRead
+	case storage.EventServerDiskLow: // who has a channel of the server manages the server
+		return ""
 	}
 	return authz.ActivityRead
 }
@@ -50,6 +52,9 @@ func tellsOf(c *Call) authz.Resource {
 func (s *Service) missing(ctx context.Context, c *Call, needs []authz.Action) ([]string, error) {
 	var out []string
 	for _, n := range needs {
+		if n == "" {
+			continue
+		}
 		may, err := s.authz.Authorize(ctx, &c.Caller.Principal, n, tellsOf(c))
 		if _, denied := errors.AsType[*authz.Denied](err); denied {
 			out = append(out, string(n))

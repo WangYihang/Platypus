@@ -43,7 +43,7 @@ func (r *Relay) ask(ctx context.Context, addr string, wait time.Duration) (offer
 func (r *Relay) askWay(ctx context.Context, addr string, wait time.Duration) (offer, error) {
 	begin := time.Now()
 	c, name, resp, err := r.request(ctx, addr, &http.Request{
-		Method: http.MethodGet, URL: &url.URL{Path: "/way", RawQuery: "wait=" + wait.String()}, Host: r.cfg.Server,
+		Method: http.MethodGet, URL: &url.URL{Path: "/way", RawQuery: "wait=" + wait.String()}, Host: r.cfg.Server(),
 	})
 	if err != nil {
 		return offer{}, err
@@ -61,6 +61,9 @@ func (r *Relay) askWay(ctx context.Context, addr string, wait time.Duration) (of
 		return offer{}, errors.New("relay: an offer that cannot be")
 	}
 	o.Load = min(o.Load, mostLoad)
+	if o.Server != "" && o.Server != r.cfg.Server() && r.cfg.Heard != nil {
+		r.cfg.Heard(o.Server)
+	}
 	o.addr = addr
 	return o, nil
 }
@@ -69,11 +72,11 @@ func (r *Relay) askWay(ctx context.Context, addr string, wait time.Duration) (of
 // the hosts on it. before is who asked for it already.
 func (r *Relay) pipe(ctx context.Context, addr string, before []string) (net.Conn, []string, error) {
 	if addr == "" {
-		c, err := r.dial(ctx, r.cfg.Server)
+		c, err := r.dial(ctx, r.cfg.Server())
 		return c, nil, err
 	}
 	c, name, resp, err := r.request(ctx, addr, &http.Request{
-		Method: http.MethodConnect, URL: &url.URL{Opaque: r.cfg.Server}, Host: r.cfg.Server,
+		Method: http.MethodConnect, URL: &url.URL{Opaque: r.cfg.Server()}, Host: r.cfg.Server(),
 		Header: http.Header{"Via": append(slices.Clone(before), r.cfg.Name)},
 	})
 	if err != nil {

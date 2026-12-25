@@ -1,4 +1,11 @@
 {
+    "address": {
+        "changed": "服务端的地址是否已变更？",
+        "why": "当前页面的地址是 {{address}}，服务端没有记录这个地址。新的安装命令使用 {{known}}。",
+        "use": "今后使用 {{address}}",
+        "ignore": "地址没有变更",
+        "used": "新的安装命令将使用 {{address}}。可在服务端设置中管理这些地址。"
+    },
     "addServer": {
         "title": "添加服务端",
         "description": "保存一个 Platypus 服务端，之后一次点击就能切换过去。",

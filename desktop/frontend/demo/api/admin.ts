@@ -4,7 +4,7 @@
 import type * as api from "@/lib/api/schema.gen";
 
 import { world } from "../world/current";
-import { MB, iso } from "../world/time";
+import { GB, MB, iso } from "../world/time";
 import { projectOf } from "../world/world";
 import { INDEX_KEY } from "./marketplace";
 import { PERMISSIONS, ROLES } from "./permissions";
@@ -28,6 +28,12 @@ async function settings(): Promise<{ settings: api.SettingDescriptor[] }> {
     return { settings: all.map((s) => (s.key in CHANGED ? { ...s, db: CHANGED[s.key], effective: CHANGED[s.key], source: "db" } : { ...s, effective: s.default, source: "default" })) };
 }
 
+/** Room enough; the disk that fills up in the story is one of a host. */
+const storage = (): api.ServerStorage => ({
+    disks: [{ path: "/data", holds: ["data", "database", "recordings"], free_bytes: 60 * GB, total_bytes: 80 * GB, warn_below_bytes: 8 * GB, level: "" }],
+    parts: [{ name: "recordings", bytes: 2_310 * MB }, { name: "database", bytes: 486 * MB }, { name: "agents", bytes: 212 * MB }, { name: "plugins", bytes: 38 * MB }, { name: "other", bytes: 0.4 * MB }],
+});
+
 const without = (all: { role: string }[]): api.SecondFactorCount => ({ users: all.length, without: all.length });
 
 export const adminRoutes: Routes = {
@@ -35,6 +41,7 @@ export const adminRoutes: Routes = {
     "GET /api/v1/admin/new-version": (): api.NewVersionJSON => ({ version: "", security: false }),
     "GET /api/v1/admin/backup": (): api.ServerBackupJSON => ({ last_at: iso(world.clock.at(3, "17:42:10")), bytes: 61.4 * MB, overdue: false, warn_days: 7 }),
     "GET /api/v1/admin/backup/file": (): api.BackupFileJSON => ({ supported: true, min_password: 12, keep_hours: 24, job: null }),
+    "GET /api/v1/admin/storage": storage,
     "GET /api/v1/admin/second-factor": (): api.SecondFactorCoverage => ({ everybody: without(users()), administrators: without(users().filter((u) => u.role === "admin")) }),
     "GET /api/v1/account/second-factor": (): api.SecondFactorStatus => ({ enabled: false, recovery_codes_left: 0, required: false }),
     [`GET ${P}/relay_policy`]: (): api.RelayPolicy => ({ server_enabled: false, enabled: false, never_hosts: [], refusing_hosts: [] }),

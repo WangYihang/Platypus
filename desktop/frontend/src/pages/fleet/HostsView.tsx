@@ -39,6 +39,7 @@ import HostsViewSwitch from "./HostsViewSwitch";
 import PendingHosts from "./PendingHosts";
 import PluginUpdatesPanel from "./PluginUpdatesPanel";
 import HostLimitNote from "./HostLimitNote";
+import LostHostsNotice from "./LostHostsNotice";
 import { useT } from "@/i18n";
 
 // HostsView is the host list, with what needs an admin's attention in it.
@@ -117,6 +118,7 @@ function HostsTable() {
                 notice={
                     <>
                         <HostLimitNote projectID={project.id} />
+                        <LostHostsNotice projectID={project.id} values={values} />
                         {/* Agents too old for the current plugins (#408).
                             Renders nothing when no host is affected. */}
                         <AgentUpgradeBanner projectID={project.id} />

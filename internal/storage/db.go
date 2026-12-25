@@ -57,6 +57,18 @@ type DB struct {
 	// permissionUses is not yet written: see PermissionUses.
 	permissionUses *PermissionUses
 	relayNews      *relayNews
+	// unsaved are the heartbeats that could not be saved, and saving knows
+	// whether the database takes writes at all; nil where nobody asks.
+	unsaved *unsavedBeats
+	saving  *saving
+}
+
+// newDB is the handle of an open and migrated database.
+func newDB(raw *sql.DB, dialect Dialect, s *saving) *DB {
+	return s.opened(&DB{
+		DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(raw), relayNews: &relayNews{},
+		unsaved: &unsavedBeats{}, saving: s,
+	})
 }
 
 // memDBCounter gives each ":memory:" Open() call a process-unique name so
@@ -88,7 +100,8 @@ var FillForTest func(raw *sql.DB, conn driver.Conn) error
 // open calls fill, if there is one, before it runs the pending migrations.
 func open(ctx context.Context, path string, files fs.FS, fill func(*sql.DB, driver.Conn) error) (*DB, error) {
 	createPrivate(path)
-	connector, err := newSQLiteConnector(buildDSN(path))
+	saves := newSaving()
+	connector, err := newSQLiteConnector(buildDSN(path), saves)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
 	}
@@ -110,7 +123,7 @@ func open(ctx context.Context, path string, files fs.FS, fill func(*sql.DB, driv
 	if err := runMigrationsFrom(ctx, raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(raw), relayNews: &relayNews{}}, nil
+	return newDB(raw, dialect, saves), nil
 }
 
 // createPrivate creates a new database file as 0600: SQLite would take the
@@ -141,7 +154,8 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	if isSQLite {
 		return openWith(sqlitePathFromURL(url), files)
 	}
-	connector, err := newPGConnector(url)
+	saves := newSaving()
+	connector, err := newPGConnector(url, saves)
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
@@ -153,7 +167,7 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	if err := runMigrationsFrom(context.Background(), raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(raw), relayNews: &relayNews{}}, nil
+	return newDB(raw, dialect, saves), nil
 }
 
 // DefaultMaxConns is how many database connections a server opens at most:

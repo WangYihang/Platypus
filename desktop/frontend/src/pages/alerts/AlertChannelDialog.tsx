@@ -14,7 +14,7 @@ import MessageContent, { Switchable, type Values } from "./MessageContent";
 import MessageExample from "./MessageExample";
 import WeeklySummary from "./WeeklySummary";
 import OtherEvents from "./OtherEvents";
-import { CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, alertsFrom } from "./kinds";
+import { CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, SERVER_DISK_LOW, WEEKLY_REPORT, alertsFrom } from "./kinds";
 import { severityOptions } from "@/lib/severity";
 import { LANGUAGE_OPTIONS, type Language, language, t, useT } from "@/i18n";
 
@@ -50,8 +50,8 @@ function isMissing(settings: readonly ChannelSetting[], values: Values, isNew: b
 type Start = Pick<AlertChannel, "least_severity" | "kind" | "name" | "host_events" | "events" | "language" | "time_zone" | "weekly_summary" | "host_template">;
 
 // fresh is a new channel: it starts with the language its maker reads, and
-// their time zone when the server has none. One of the server is told of hosts.
-const fresh = (projectID: string, zone?: string): Start => ({ kind: "slack", name: "", host_events: projectID === ALL_PROJECTS, events: [], language: language(), time_zone: zone || ownZone() });
+// their time zone when the server has none. One of the server is told of hosts, and that the disk gets full.
+const fresh = (projectID: string, zone?: string): Start => ({ kind: "slack", name: "", host_events: projectID === ALL_PROJECTS, events: projectID === ALL_PROJECTS ? [SERVER_DISK_LOW] : [], language: language(), time_zone: zone || ownZone() });
 
 // AlertChannelDialog adds a channel or edits one. The stored settings
 // never come back, so an empty field keeps its one.
@@ -150,7 +150,7 @@ export default function AlertChannelDialog({
             {(hostEvents || !hasLanguage) && (
                 <MessageContent projectID={projectID} kind={kind} language={messages} zone={zone} values={values} onChange={set} template={template} onTemplate={setTemplate} />
             )}
-            <OtherEvents chosen={events} onChange={setEvents} />
+            <OtherEvents ofServer={ofServer} chosen={events} onChange={setEvents} />
             {!ofServer && (
                 <WeeklySummary
                     schedule={weekly}

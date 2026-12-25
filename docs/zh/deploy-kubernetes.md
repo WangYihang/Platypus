@@ -142,8 +142,8 @@ agent 和浏览器使用同一个 HTTPS 域名。agent 连接是 `/api/v1/agent/
 （见 [agent 连接](agent-link.md)）。任何终止 TLS 的 Ingress、Gateway 或负载均衡器都可以放在前面，
 因为它只能看到 Noise 密文。一个域名、一个普通的 Ingress 和一张证书就够了，不需要 TLS 透传，也不需要第二个端口。
 
-agent 连接的是 `externalAddr`，默认是 `<hostname>:443`。用其他名称建立连接或使用安装令牌，服务端都会拒绝；
-别名要加到 `agentHostnames` 里。以后如果改了这个地址，用旧地址注册的 agent 都要重新安装。
+agent 连接的是 `externalAddr`，默认是 `<hostname>:443`。用未知的名称建立连接，服务端会拒绝；
+别名要加到 `agentHostnames` 里，或者在服务端设置中添加。以后如果改了这个地址，见[服务端的地址变更](agent-link.md#服务端的地址变更)。
 
 ### TLS 终止
 

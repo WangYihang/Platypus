@@ -104,27 +104,20 @@ func (s *desktopScene) allow(t *testing.T, enabled bool, port int) {
 func (s *desktopScene) dial(t *testing.T, token string, port int) (*websocket.Conn, int, string) {
 	t.Helper()
 	url := fmt.Sprintf("ws%s%s/agents/%s/desktop/ws?protocol=vnc&port=%d", strings.TrimPrefix(s.srv.URL, "http"), s.project, s.here.host.AgentID, port)
-	for range 100 { // the link needs a moment to register
-		ws, resp, err := websocket.Dial(t.Context(), url, &websocket.DialOptions{
-			Subprotocols: []string{"desktop"}, HTTPHeader: http.Header{"Authorization": {"Bearer " + token}},
-			HTTPClient: &http.Client{Transport: &http.Transport{}},
-		})
-		if err == nil {
-			t.Cleanup(func() { _ = ws.CloseNow() })
-			return ws, http.StatusSwitchingProtocols, ""
-		}
-		if resp == nil {
-			t.Fatal(err)
-		}
-		body, _ := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusNotFound {
-			return nil, resp.StatusCode, string(body)
-		}
-		time.Sleep(50 * time.Millisecond)
+	ws, resp, err := websocket.Dial(t.Context(), url, &websocket.DialOptions{
+		Subprotocols: []string{"desktop"}, HTTPHeader: http.Header{"Authorization": {"Bearer " + token}},
+		HTTPClient: &http.Client{Transport: &http.Transport{}},
+	})
+	if err == nil {
+		t.Cleanup(func() { _ = ws.CloseNow() })
+		return ws, http.StatusSwitchingProtocols, ""
 	}
-	t.Fatal("the agent never connected")
-	return nil, 0, ""
+	if resp == nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	return nil, resp.StatusCode, string(body)
 }
 
 // show opens the desktop and waits until it rings. The rest is read until the

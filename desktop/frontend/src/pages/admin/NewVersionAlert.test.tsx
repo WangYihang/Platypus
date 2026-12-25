@@ -7,7 +7,7 @@ import AdminNotices from "@/components/AdminNotices";
 import { getNewVersion, getServerBackup, hideNewVersion } from "@/lib/api";
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 
-vi.mock("@/lib/api", () => ({ getNewVersion: vi.fn(), getServerBackup: vi.fn(), hideNewVersion: vi.fn() }));
+vi.mock("@/lib/api", () => ({ getNewVersion: vi.fn(), getServerBackup: vi.fn(), getServerStorage: vi.fn().mockResolvedValue({ disks: [], parts: [] }), hideNewVersion: vi.fn() }));
 vi.mock("@/lib/useAccess", () => ({ useAccess: () => ({ can: () => true }) }));
 
 import NewVersionAlert from "./NewVersionAlert";

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
@@ -63,6 +64,32 @@ func TestResolveTLSCA_PrefersExplicit(t *testing.T) {
 	}
 	if got := ResolveTLSCA(root, nil); got != nil {
 		t.Fatalf("no identity: got %q, want nil", got)
+	}
+}
+
+// The new address of a server may need another CA than the old one.
+func TestAddTLSCA(t *testing.T) {
+	root, pki := t.TempDir(), mintLinkTestPKI(t, "agent", "project")
+	saveEnrolled(t, root, pki, "key")
+	a, b := mustGenerateSelfSignedCA(t, "a"), mustGenerateSelfSignedCA(t, "b")
+	for _, ca := range [][]byte{a, nil, b, a} {
+		if err := AddTLSCA(root, ca); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := AddTLSCA(root, []byte("not a PEM")); err == nil {
+		t.Error("took what is no certificate")
+	}
+	got := ResolveTLSCA(root, nil)
+	if bytes.Count(got, bytes.TrimSpace(a)) != 1 || bytes.Count(got, bytes.TrimSpace(b)) != 1 {
+		t.Fatalf("CAs = %s", got)
+	}
+	c := mustGenerateSelfSignedCA(t, "c")
+	if got = ResolveTLSCA(root, c); !bytes.HasPrefix(got, bytes.TrimSpace(c)) || !bytes.Contains(got, bytes.TrimSpace(b)) {
+		t.Fatalf("CAs with one that is given = %s", got)
+	}
+	if _, err := OuterTLSConfig(got); err != nil {
+		t.Fatal(err)
 	}
 }
 

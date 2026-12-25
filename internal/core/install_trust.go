@@ -43,21 +43,24 @@ func SetInstallTrust(t InstallTrust) { installTrust = t }
 // system roots, or ""; see InstallTrust.
 func TLSCAPEM() string { return installTrust.TLSCAPEM }
 
-var bootstrapInstallToken, bootstrapInstallEndpoint string
+var (
+	bootstrapInstallToken    string
+	bootstrapInstallEndpoint func(context.Context) string
+)
 
 // SetBootstrapInstall configures the operator-provisioned enrollment
 // token (--bootstrap-enrollment-token) as a directly usable install
 // script token. The existing /api/v1/install/<token> endpoint renders
 // a script for it without consuming a download token or minting a new
 // PAT.
-func SetBootstrapInstall(token, serverEndpoint string) {
+func SetBootstrapInstall(token string, serverEndpoint func(context.Context) string) {
 	bootstrapInstallToken = strings.TrimSpace(token)
-	bootstrapInstallEndpoint = strings.TrimSpace(serverEndpoint)
+	bootstrapInstallEndpoint = serverEndpoint
 }
 
-func resolveBootstrapInstall(raw string) (*enrollment.ConsumeResult, bool) {
+func resolveBootstrapInstall(ctx context.Context, raw string) (*enrollment.ConsumeResult, bool) {
 	token := strings.TrimSpace(raw)
-	if bootstrapInstallToken == "" || bootstrapInstallEndpoint == "" {
+	if bootstrapInstallToken == "" || bootstrapInstallEndpoint == nil {
 		return nil, false
 	}
 	if subtle.ConstantTimeCompare([]byte(token), []byte(bootstrapInstallToken)) != 1 {
@@ -65,7 +68,7 @@ func resolveBootstrapInstall(raw string) (*enrollment.ConsumeResult, bool) {
 	}
 	return &enrollment.ConsumeResult{
 		Outcome:        "success",
-		ServerEndpoint: bootstrapInstallEndpoint,
+		ServerEndpoint: bootstrapInstallEndpoint(ctx),
 		PATPlaintext:   token,
 	}, true
 }

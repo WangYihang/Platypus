@@ -30,6 +30,8 @@ type Hello struct {
 	Budget bool `json:"budget,omitempty"`
 	// Relay is set by an agent that takes STREAM_TYPE_RELAY_HOSTS.
 	Relay *HelloRelay `json:"relay,omitempty"`
+	// Addresses is set by an agent that takes STREAM_TYPE_SERVER_ADDRESSES.
+	Addresses bool `json:"addresses,omitempty"`
 }
 
 // HelloRelay is what an agent says about how it reaches the server (#595).

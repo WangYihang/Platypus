@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -234,10 +235,11 @@ func (r *HostPluginRepo) ProjectPluginIDs(ctx context.Context, reach HostReach, 
 		func(id string) []string { return []string{id} })
 }
 
-var (
+// projectPluginVersionsSelect has whether host h is online for %s.
+const (
 	projectPluginVersionsSelect = `
 		SELECT hp.plugin_id, hp.publisher_key_id, hp.version, COUNT(*),
-		       COUNT(CASE WHEN ` + hostOnlineSQL("h") + ` THEN 1 END)
+		       COUNT(CASE WHEN %s THEN 1 END)
 		  FROM host_plugins hp JOIN hosts h ON h.id = hp.host_id
 		 WHERE h.project_id = ? AND h.archived_at IS NULL AND hp.state = 'installed'
 		   AND hp.plugin_id IN (`
@@ -256,7 +258,7 @@ func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, reach HostRe
 	}
 	ph, in := inList(pluginIDs)
 	reached, reachArgs := reach.where("h.project_id", "h.id")
-	q := projectPluginVersionsSelect + ph + ")" + reached + projectPluginVersionsGroup //nolint:gosec // G202: placeholders only
+	q := fmt.Sprintf(projectPluginVersionsSelect, r.of.heard(ctx).onlineSQL("h")) + ph + ")" + reached + projectPluginVersionsGroup //nolint:gosec // G202: placeholders only
 	rows, err := r.db.QueryContext(ctx, q,
 		slices.Concat([]any{onlineAfter.UTC(), projectID}, in, reachArgs)...)
 	if err != nil {

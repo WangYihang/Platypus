@@ -18,6 +18,7 @@ type world struct {
 	*Finder
 	answers map[string]string // by "udp4 server" or website
 	direct  bool
+	server  string
 	v4, v6  string
 	clock   time.Time
 
@@ -26,8 +27,8 @@ type world struct {
 }
 
 func newWorld() *world {
-	w := &world{direct: true, v4: "10.0.0.5", clock: time.Unix(1000, 0), answers: map[string]string{}}
-	w.Finder = New("server:9443", func() bool { return w.direct })
+	w := &world{direct: true, server: "server:9443", v4: "10.0.0.5", clock: time.Unix(1000, 0), answers: map[string]string{}}
+	w.Finder = New(func() string { return w.server }, func() bool { return w.direct })
 	w.now = func() time.Time { return w.clock }
 	w.local = func(v6 bool) string {
 		if v6 {
@@ -172,5 +173,17 @@ func TestPublic(t *testing.T) {
 		if got := public(netip.MustParseAddr(ip)); got != want {
 			t.Errorf("public(%s) = %v", ip, got)
 		}
+	}
+}
+
+// The agent of a server with a new address asks there, and at once.
+func TestTheServerGetsANewAddress(t *testing.T) {
+	w := newWorld()
+	from := &v2pb.PublicAddressSources{Stun: true}
+	w.answers["udp4 server:9443"], w.answers["udp4 new:443"] = "198.51.100.7", "198.51.100.7"
+	w.find(t, from)
+	w.server = "new:443"
+	if _, asked := w.find(t, from); asked != "udp4 new:443" {
+		t.Errorf("asked %q", asked)
 	}
 }

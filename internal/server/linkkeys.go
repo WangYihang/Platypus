@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"os"
+	"slices"
 
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/linkkey"
@@ -30,17 +31,18 @@ func setupLinkKeys(ctx context.Context, db *storage.DB) *linkkey.Store {
 }
 
 // agentHostAllowlist returns the predicate for the hostname agents
-// bind into the link and enrollment handshakes: the host of
-// --external-addr, the loopback names, and every --agent-hostname.
-func agentHostAllowlist(cfg *config.Options) func(string) bool {
+// bind into the link and enrollment handshakes: the loopback names, every
+// --agent-hostname, and the hosts of addresses, which may change.
+func agentHostAllowlist(cfg *config.Options, addresses func(context.Context) []string) func(string) bool {
 	allowed := map[string]struct{}{}
-	for _, h := range append([]string{cfg.ExternalAddr, "localhost", "127.0.0.1", "::1"}, cfg.AgentHostnames...) {
+	for _, h := range append([]string{"localhost", "127.0.0.1", "::1"}, cfg.AgentHostnames...) {
 		if n := link.NormalizeHost(h); n != "" {
 			allowed[n] = struct{}{}
 		}
 	}
 	return func(host string) bool {
-		_, ok := allowed[link.NormalizeHost(host)]
-		return ok
+		host = link.NormalizeHost(host)
+		_, ok := allowed[host]
+		return ok || slices.ContainsFunc(addresses(context.Background()), func(a string) bool { return link.NormalizeHost(a) == host })
 	}
 }

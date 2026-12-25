@@ -38,6 +38,7 @@ import (
 
 // lab is a server and a project. Its hosts are agents without plugins.
 type lab struct {
+	heard chan string // when set, gets the addresses that hosts hear
 	t     *testing.T
 	ca    *x509.Certificate
 	caKey ed25519.PrivateKey
@@ -231,6 +232,14 @@ func (l *lab) startIn(root, name string, port int, direct *atomic.Bool, through 
 	if err != nil {
 		l.t.Fatal(err)
 	}
+	if l.heard != nil {
+		h.OnServer(func(addr string) {
+			select {
+			case l.heard <- addr:
+			default:
+			}
+		})
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	b := &agent.Backoff{Base: 100 * time.Millisecond, Cap: time.Second, Wait: h.Wait}
@@ -280,6 +289,34 @@ func freePort(t *testing.T) int {
 	}
 	defer func() { _ = l.Close() }()
 	return l.Addr().(*net.TCPAddr).Port
+}
+
+// A host that finds its way only through another learns by which address that
+// one reaches the server.
+func TestServerAddressIsHeard(t *testing.T) {
+	l := newLab(t)
+	yes, no := new(atomic.Bool), new(atomic.Bool)
+	yes.Store(true)
+	portG := freePort(t)
+	addrs := []string{net.JoinHostPort("127.0.0.1", strconv.Itoa(portG))}
+	l.list = &v2pb.RelayHosts{On: true, Carry: true, Hosts: []*v2pb.RelayHost{{AgentId: "g", Addrs: addrs}}}
+	g := l.start("g", portG, yes)
+	a := l.start("a", freePort(t), yes)
+	until(t, "a knows the other host", func() bool { _, err := os.Stat(filepath.Join(a.root, stateFile)); return err == nil })
+	a.stop()
+
+	_, port, _ := net.SplitHostPort(l.addr)
+	g.Use("new.test:" + port)
+	l.heard = make(chan string, 1)
+	l.startIn(a.root, "a", freePort(t), no, "")
+	select {
+	case got := <-l.heard:
+		if got != "new.test:"+port {
+			t.Fatalf("heard %q", got)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("heard nothing")
+	}
 }
 
 func TestWays(t *testing.T) {

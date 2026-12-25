@@ -298,6 +298,7 @@ Under *Tell also when* you can choose more:
 | `plugin.installed`, `plugin.upgraded` | A host confirms a plugin that someone sent to it |
 | `enrollment_token.created` | Someone creates an enrollment token or an install command |
 | `inspection.ended` | A run of an [inspection](inspections.md) is done or was given up. The inspection can leave out runs without new failures |
+| `server.disk_low` | A disk that the server itself writes to gets [full](database.md#when-the-disk-of-the-server-is-full), and again when it is almost full. Only for server-wide channels, and on in a new one |
 
 - They say who did it, but not commands, output, tokens or, unless you [ask for
   it](#details-of-hosts), IP addresses. A user name with an `@` is left

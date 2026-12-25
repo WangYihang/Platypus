@@ -138,23 +138,23 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "8bb0c93a94a22e0b",
+    "hash": "8d8b783f816b2fa6",
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "493792adfcc740ac",
+    "hash": "31c442392615f306",
     "date": "2026-12-25"
   },
   "docs/zh/alerts.md": {
-    "hash": "c3f6c6e8eb37f755",
+    "hash": "cd0d5b0f7085157c",
     "date": "2026-12-25"
   },
   "docs/zh/api.md": {
-    "hash": "a42b9531e8ddbcab",
+    "hash": "5bf1fe35233e33e1",
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
-    "hash": "a034585d4c6d4348",
+    "hash": "6bd34a1279b60856",
     "date": "2026-12-25"
   },
   "docs/zh/big-screen.md": {
@@ -170,15 +170,15 @@
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
-    "hash": "9fbe41fc4659c03a",
-    "date": "2026-12-24"
+    "hash": "b52de1622925fc45",
+    "date": "2026-12-25"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "c95086eade653c6c",
+    "hash": "df5c2692fd342bdb",
     "date": "2026-12-25"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "0983fc4bc9faa435",
+    "hash": "b3e58e9710d7e3d5",
     "date": "2026-12-25"
   },
   "docs/zh/hardening.md": {
@@ -250,7 +250,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/observability.md": {
-    "hash": "f28cdf1e12e913aa",
+    "hash": "f19373299a1200be",
     "date": "2026-12-25"
   },
   "docs/zh/performance.md": {
@@ -306,7 +306,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {
-    "hash": "02cd78ae671a2d7a",
+    "hash": "011ea6f13a8df6d8",
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {

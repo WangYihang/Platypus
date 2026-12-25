@@ -18,7 +18,7 @@ type UsageAverage struct {
 // each step from since to before until. A step in which nobody recorded anything
 // is left out.
 func (r *HostUsageRepo) Averages(ctx context.Context, reach HostReach, o HostListOpts, step time.Duration, since, until time.Time) ([]UsageAverage, error) {
-	where, args := hostListWhere(reach, o)
+	where, args := hostListWhere(reach, o, nil)
 	secs := int64(step / time.Second)
 	args = append([]any{secs, secs}, args...)
 	//nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
