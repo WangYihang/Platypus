@@ -52,6 +52,16 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
 - (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
 
+### Fixed (v2.4.0)
+
+- (server) **A stop always ends in time**: within `PLATYPUS_SHUTDOWN_GRACE` and 17 seconds, before Docker Compose and Kubernetes kill the
+  server, even if the database or a connection hangs. On a very busy machine it could take over 100 s, and all sessions stayed open.
+  Each step has its share of the time now. What a server that was killed left open, the next start closes, and it writes the ends
+  of these sessions to the activity log, where they were missing.
+- (server) **The activity log keeps up with hundreds of new hosts.** It fell behind by hundreds of rows, for which a stop had no time.
+  Rows that wait are written together now, as are the plugins of a host, which held up all other writes to PostgreSQL. A host that
+  connects during the stop is sent away at once.
+
 ## v2.3.0 (Unreleased)
 
 ### Upgrading (v2.3.0)
@@ -132,10 +142,7 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of
   each link kept a processor busy for nothing; the server went on collecting from its hosts and telling them of relays; and
   each link closed its own session. Now a server that stops leaves this work to the next one, and closes all
-  sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. While
-  many hosts were being prepared, the activity log fell behind by hundreds of rows, which a stop then had no time for; rows
-  that wait are written together now, as are the plugins of a host, which held up all other writes to PostgreSQL. A host that
-  connects during the stop is sent away at once. See
+  sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
   [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
 - (hosts) The timeline of a host says in words what was done with Platypus, such as *Open terminal* or *Approve host* instead of
   `shell.open` and `host.approve`, and *system* for what the server did itself. The names of the actions are in the details.

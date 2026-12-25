@@ -216,17 +216,22 @@ type SessionEnd struct {
 const (
 	sessionsAtOnce = 1000        // SQLite and PostgreSQL take 32766 arguments and more
 	sessionsWithin = time.Second // rows closed together get one time
+	// stoppedWithin is that for a server that stops: it may have little time.
+	stoppedWithin = 10 * time.Second
 )
 
 // EndAll closes the open ones of these sessions, sorted by time, and writes that
-// they ended to the activity log. It takes two statements for all that ended
-// within a second, and returns how many it closed. The last round trip is not
+// they ended to the activity log. It takes three statements for all that ended
+// within a second, or as the server stopped, and returns how many it closed. The last round trip is not
 // written; the first one was.
 func (r *SessionRepo) EndAll(ctx context.Context, ends []SessionEnd) (int64, error) {
 	var closed int64
 	for len(ends) > 0 {
-		n := 1
-		for n < min(len(ends), sessionsAtOnce) && ends[n].By == ends[0].By && ends[n].At.Sub(ends[0].At) < sessionsWithin {
+		n, within := 1, sessionsWithin
+		if ends[0].By == EndedByServer {
+			within = stoppedWithin
+		}
+		for n < min(len(ends), sessionsAtOnce) && ends[n].By == ends[0].By && ends[n].At.Sub(ends[0].At) < within {
 			n++
 		}
 		err := inTx(ctx, r.db, func(tx *sql.Tx) error {
@@ -249,27 +254,51 @@ func endSessions(ctx context.Context, tx *sql.Tx, ends []SessionEnd) (int64, err
 	for i, e := range ends {
 		ids[i] = e.ID
 	}
-	open := ` disconnected_at IS NULL AND id IN (` + placeholders(len(ids)) + `)`
-	//nolint:gosec // G202: constant fragments, values bound
-	ended := `
-		INSERT INTO activities (at, project_id, actor_type, actor_user, category, action, target_type, target_id, outcome, session_id)
-		SELECT ?, s.project_id, ?, h.agent_id, ?, 'session.end', 'agent', h.agent_id, ?, s.id
-		  FROM (SELECT id, project_id, host_id FROM sessions WHERE` + open + `) s JOIN hosts h ON h.id = s.host_id`
-	if _, err := tx.ExecContext(ctx, ended,
+	in := `id IN (` + placeholders(len(ids)) + `)`
+	if _, err := tx.ExecContext(ctx, sessionEnds(in),
 		append([]any{at, ActorTypeAgent, CategorySession, OutcomeSuccess}, ids...)...); err != nil {
 		return 0, err
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE sessions SET disconnected_at = ?, ended_by = ? WHERE`+open, append([]any{at, by}, ids...)...) //nolint:gosec // G202: constant fragments, values bound
+	res, err := tx.ExecContext(ctx, `UPDATE sessions SET disconnected_at = ?, ended_by = ? WHERE disconnected_at IS NULL AND `+in, append([]any{at, by}, ids...)...) //nolint:gosec // G202: constant fragments, values bound
 	if err != nil {
 		return 0, err
 	}
 	if by == EndedByServer {
 		// Agents that are at another server by now have ended theirs themselves.
-		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET ended_by = ? WHERE id IN (`+placeholders(len(ids))+`)`, append([]any{by}, ids...)...); err != nil { //nolint:gosec // G202: constant fragments, values bound
+		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET ended_by = ? WHERE `+in, append([]any{by}, ids...)...); err != nil { //nolint:gosec // G202: constant fragments, values bound
 			return 0, err
 		}
 	}
 	return res.RowsAffected()
+}
+
+// closeOpen closes the open rows with where, and writes that they ended to the
+// activity log, as the server that had them did not come to it.
+func (r *SessionRepo) closeOpen(ctx context.Context, where string, args ...any) (n int64, err error) {
+	now := time.Now().UTC()
+	err = inTx(ctx, r.db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, sessionEnds(where), append([]any{now, ActorTypeAgent, CategorySession, OutcomeSuccess}, args...)...); err != nil {
+			return err
+		}
+		//nolint:gosec // G202: constant fragments, values bound
+		res, err := tx.ExecContext(ctx, `UPDATE sessions SET ended_by = '`+EndedByServer+`', disconnected_at = ? WHERE disconnected_at IS NULL AND `+where,
+			append([]any{now}, args...)...)
+		if err != nil {
+			return err
+		}
+		n, err = res.RowsAffected()
+		return err
+	})
+	return n, err
+}
+
+// sessionEnds is the statement for the ends in the activity log of the open
+// sessions with where.
+func sessionEnds(where string) string {
+	return `
+		INSERT INTO activities (at, project_id, actor_type, actor_user, category, action, target_type, target_id, outcome, session_id)
+		SELECT ?, s.project_id, ?, h.agent_id, ?, 'session.end', 'agent', h.agent_id, ?, s.id
+		  FROM (SELECT id, project_id, host_id FROM sessions WHERE disconnected_at IS NULL AND ` + where + `) s JOIN hosts h ON h.id = s.host_id`
 }
 
 // StampOpenAuditRowsClosed closes every open row of sessions when the server
@@ -277,13 +306,7 @@ func endSessions(ctx context.Context, tx *sql.Tx, ends []SessionEnd) (int64, err
 // could not close its rows, and they would count as connected for ever. The
 // time is that of the start, so it may be late.
 func (r *SessionRepo) StampOpenAuditRowsClosed(ctx context.Context) (int64, error) {
-	res, err := r.db.ExecContext(ctx,
-		`UPDATE sessions SET ended_by = '`+EndedByServer+`', disconnected_at = ? WHERE disconnected_at IS NULL`,
-		time.Now().UTC())
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return r.closeOpen(ctx, `1 = 1`)
 }
 
 // StampReclaimableAuditRowsClosed is StampOpenAuditRowsClosed for a
@@ -291,25 +314,13 @@ func (r *SessionRepo) StampOpenAuditRowsClosed(ctx context.Context) (int64, erro
 // replica (replicaID) or of a dead one (no heartbeat after liveSince),
 // never a link another live replica still holds.
 func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, replicaID string, liveSince time.Time) (int64, error) {
-	res, err := r.db.ExecContext(ctx,
-		`UPDATE sessions SET ended_by = '`+EndedByServer+`', disconnected_at = ? WHERE disconnected_at IS NULL AND `+reclaimableOwnerClause,
-		time.Now().UTC(), replicaID, liveSince.UTC())
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return r.closeOpen(ctx, reclaimableOwnerClause, replicaID, liveSince.UTC())
 }
 
 // StampDeadReplicaRowsClosed closes the open rows of replicas without a
 // heartbeat after liveSince.
 func (r *SessionRepo) StampDeadReplicaRowsClosed(ctx context.Context, liveSince time.Time) (int64, error) {
-	res, err := r.db.ExecContext(ctx,
-		`UPDATE sessions SET ended_by = '`+EndedByServer+`', disconnected_at = ? WHERE disconnected_at IS NULL AND `+deadOwnerClause,
-		time.Now().UTC(), liveSince.UTC())
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return r.closeOpen(ctx, deadOwnerClause, liveSince.UTC())
 }
 
 // SetGroupDispatch flips the group_dispatch flag on a session row. The
