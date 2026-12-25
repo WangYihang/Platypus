@@ -26,7 +26,8 @@ import (
 // @Description bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
 // @Description somebody canceled the transfer, it is a 409. A request for one range without an
 // @Description ID is answered 206 and not listed, nor is one with offset or length. All are in the activity log; further ranges of
-// @Description the same file share an entry for 5 minutes. In place of the bearer token it takes
+// @Description the same file may share an entry for 5 minutes; one without an end or of more than 1 MiB
+// @Description never shares that of a smaller one. In place of the bearer token it takes
 // @Description exp and preview_token of fs_preview_token. Needs files:read.
 // @ID          fs_download
 // @Tags        files
@@ -123,14 +124,14 @@ func (d *fileDownload) part(offset, length int64) {
 		return
 	}
 	defer file.close()
-	read := fmt.Sprintf("bytes */%d", file.size)
+	asked, read := length, fmt.Sprintf("bytes */%d", file.size)
 	if left := file.size - offset; left > 0 {
 		if length == 0 || length > left {
 			length = left
 		}
 		read = fmt.Sprintf("bytes %d-%d/%d", offset, offset+length-1, file.size)
 	}
-	d.deps.Activity.PartRead(d.files.Host, d.path, read)
+	d.deps.Activity.PartRead(d.files.Host, d.path, asked, read)
 	d.c.Status(http.StatusOK)
 	d.send(ctx, file, 0)
 }

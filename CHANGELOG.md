@@ -44,6 +44,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (files) **While the server or the host is away, a download says what it waits for**, as an upload does, with *Try now*. It showed *stalled*, and *failed* for a moment.
 - (files) A large text file that is open in the viewer no longer adds an entry of 64 KB to the transfers for each page that is read: it looked like
   a second download of the file. Nor does a request of `fs/read` with `offset` or `length`. The activity log still has them, as it has ranges. So it was since v2.0.0.
+- (activity) A part of a file that is read without an end, or of more than 1 MiB, has its own entry beside those of smaller parts, and so has each user of the host. See [the guide](docs/transfers.md).
 - (files) On a host with drives, *Files* returns to the folder that was open in this tab of the browser, also after the page was
   loaded again. It went back to the list of drives.
 - (users) **Everybody can be deleted**, also who has made a project, sent a file or changed a setting: that was refused before.

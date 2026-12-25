@@ -57,7 +57,7 @@ type ContainerLogs struct {
 func (s *Service) containerLogs(ctx context.Context, c *Call, req *ContainerLogsRequest) (out *ContainerLogs, err error) {
 	defer func() {
 		// Live asks every other second. A failure has a row of its own.
-		key := partReadKey(c.Caller, c.Host.ID, req.Container+" "+strconv.FormatBool(err == nil))
+		key := readKey(c.Caller, c.Host.ID, req.Container, strconv.FormatBool(err == nil))
 		if !s.logReads.first(key, time.Now()) {
 			c.skipAudit()
 		}

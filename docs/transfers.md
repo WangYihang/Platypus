@@ -7,8 +7,10 @@ and have the same buttons.
 A video, a PDF or a large text that you view in the browser is read in parts, and so is a
 file when a program asks for one range of bytes. These reads are not
 in the list of transfers. The activity log has them as `download.file`, with
-the first range: one entry for each file and reader in 5 minutes, however many
-parts are read. The browser reads a video or a PDF by a link; the reader is the
+the first range. Further parts of the same file that the same reader reads within
+5 minutes may share an entry, so it does not say how much was read in all. A part
+without an end, or of more than 1 MiB, never shares the entry of a smaller one: there
+are at most two entries for each file and reader in that time. The browser reads a video or a PDF by a link; the reader is the
 user who opened the file.
 
 The activity log also has what is not in the list: files written with

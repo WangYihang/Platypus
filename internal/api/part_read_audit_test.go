@@ -16,7 +16,8 @@ import (
 )
 
 // A read of a part of a file is in the activity log, whatever the part is;
-// further parts of the same file share the row. No transfer is listed.
+// further parts of the same file share the row, but a
+// large one not that of a small one. No transfer is listed.
 func TestFileRead_Range_Audited(t *testing.T) {
 	a := newRangeAgent(t, "agent-range-audit")
 	signer := signerForTests(t)
@@ -46,6 +47,8 @@ func TestFileRead_Range_Audited(t *testing.T) {
 	for range 50 {
 		get("/open", "bytes=20-29", http.StatusPartialContent)
 	}
+	get("/small-first&length=1", "", http.StatusOK)
+	get("/small-first&offset=1", "", http.StatusOK)
 	get("/both", "bytes=0-9", http.StatusPartialContent)
 	get("/suffix", "bytes=-10", http.StatusPartialContent)
 	get("/past-the-end", "bytes=100-", http.StatusRequestedRangeNotSatisfiable)
@@ -67,7 +70,7 @@ func TestFileRead_Range_Audited(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]string{}
+	got := map[string]bool{}
 	for _, row := range rows {
 		if row.Action != "download.file" || row.Outcome != storage.OutcomeSuccess || row.TargetType != "host" || row.TargetID == "" || row.ActorIP == "" {
 			t.Errorf("row = %+v", row)
@@ -79,18 +82,19 @@ func TestFileRead_Range_Audited(t *testing.T) {
 		if strings.Contains(row.Meta, "bytes 0-99") {
 			reader = "link "
 		}
-		got[reader+row.TargetLabel] = row.Meta
+		got[reader+row.TargetLabel+" "+row.Meta] = true
 	}
-	want := map[string]string{
-		"user /open": "bytes 1-99/100", "user /both": "bytes 0-9/100",
-		"user /suffix": "bytes 90-99/100", "link /open": "bytes 0-99/100",
+	want := []string{
+		`user /open {"range":"bytes 1-99/100"}`, `user /open {"range":"bytes 20-29/100"}`,
+		`user /small-first {"range":"bytes 0-0/100"}`, `user /small-first {"range":"bytes 1-99/100"}`,
+		`user /both {"range":"bytes 0-9/100"}`, `user /suffix {"range":"bytes 90-99/100"}`, `link /open {"range":"bytes 0-99/100"}`,
 	}
 	if len(rows) != len(want) {
 		t.Errorf("%d rows, want %d: %v", len(rows), len(want), got)
 	}
-	for k, rng := range want {
-		if !strings.Contains(got[k], rng) {
-			t.Errorf("%s: meta = %q, want the range %q", k, got[k], rng)
+	for _, row := range want {
+		if !got[row] {
+			t.Errorf("no row %s in %v", row, got)
 		}
 	}
 	if n := len(a.recorder.created); n != 0 {
