@@ -226,9 +226,8 @@ func (r *Race) drain(l *lane) {
 	}
 }
 
-// consider begins and ends races.
-func (r *Race) consider() error {
-	now := r.clock.Now()
+// measure notes how far each way is.
+func (r *Race) measure(now time.Time) {
 	for _, l := range []*lane{r.server, r.direct} {
 		if l != nil {
 			r.drain(l)
@@ -239,6 +238,12 @@ func (r *Race) consider() error {
 		r.server.points = r.server.points[len(r.server.points)-1:]
 	}
 	r.stalled = false
+}
+
+// consider begins and ends races.
+func (r *Race) consider() error {
+	now := r.clock.Now()
+	r.measure(now)
 	switch {
 	case r.direct == nil:
 		r.mayTry(now)
