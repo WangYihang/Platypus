@@ -77,7 +77,7 @@ it("always has the server's address in the key where hosts do not answer", async
 it("lists keys, and revokes one after a question", async () => {
     show();
     const row = (await screen.findByText("plt_one")).closest("tr")!;
-    expect(row).toHaveTextContent("3/20");
+    expect(row).toHaveTextContent("Active3/20");
     expect(row).toHaveTextContent("10.0.0.0/8 env=prod");
     await userEvent.click(within(row).getByRole("button", { name: "Revoke plt_one" }));
     expect(api.revokeJoinKey).not.toHaveBeenCalled();

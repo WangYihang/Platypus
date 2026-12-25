@@ -76,6 +76,7 @@ describe("enrollment", () => {
             expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual([
                 "Approvals2",
                 "Install commands",
+                "Join keys",
                 "Enrollment tokens",
             ]),
         );

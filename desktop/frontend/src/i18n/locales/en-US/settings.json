@@ -107,7 +107,7 @@
         "what": "A new host that has a join key joins this project by itself, without approval. It finds the other hosts of this project in its network, or uses the server's address.",
         "on": "Hosts can now join with a key",
         "off": "Hosts can no longer join with a key",
-        "keys": "Join keys",
+        "keys": "Manage keys",
         "turnOff": "No longer let hosts join with a key?",
         "turnOffText": "All join keys of this project stop working until you turn this on again. Hosts that have joined stay.",
         "turnOffButton": "Turn off"

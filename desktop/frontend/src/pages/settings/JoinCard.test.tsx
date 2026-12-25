@@ -33,7 +33,7 @@ it("turns on at once and leads to the keys, and off only after a question", asyn
     await userEvent.click(await button());
     expect(api.setJoinPolicy).toHaveBeenLastCalledWith("p1", true);
     await waitFor(async () => expect(await button()).toBeChecked());
-    expect(screen.getByRole("link", { name: "Join keys" })).toHaveAttribute("href", "/projects/shop/hosts/enrollment/join-keys");
+    expect(screen.getByRole("link", { name: "Manage keys" })).toHaveAttribute("href", "/projects/shop/hosts/enrollment/join-keys");
     await userEvent.click(await button());
     expect(api.setJoinPolicy).toHaveBeenCalledTimes(1);
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Turn off" }));

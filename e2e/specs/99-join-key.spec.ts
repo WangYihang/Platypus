@@ -25,7 +25,7 @@ test("a host joins with a key that was made here, until the key is revoked", asy
     await expect(page.getByRole("button", { name: "New join key" })).toBeDisabled();
     await page.getByRole("link", { name: "Project settings" }).click();
     await page.getByRole("switch", { name: "Let hosts join with a key" }).click();
-    await page.getByRole("link", { name: "Join keys" }).click();
+    await page.getByRole("link", { name: "Manage keys" }).click();
 
     await page.getByRole("button", { name: "New join key" }).click();
     const dialog = page.getByTestId("new-join-key");

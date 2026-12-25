@@ -138,7 +138,7 @@ function Limits({ of }: { of: JoinKey }) {
 const columnsOf = (t: T, revoke: (k: JoinKey) => void): ServerColumn<JoinKey>[] => [
     { id: "id", header: t("enrollment:joinKey.id"), primary: true, cell: (k) => <Mono>{k.key_id}</Mono> },
     { id: "description", header: t("enrollment:form.note"), phone: "below", className: `whitespace-normal ${secondary}`, cell: (k) => k.description || "—" },
-    { id: "status", header: t("common:status.label"), phone: "beside", cell: (k) => <StatusBadge status={k.status} /> },
+    { id: "status", header: t("common:status.label"), phone: "beside", cell: (k) => <StatusBadge status={k.status === "pending" ? "active" : k.status} /> },
     { id: "uses", header: t("enrollment:joinKey.joined"), phone: "left", className: secondary, cell: (k) => `${k.uses}/${k.max_uses}` },
     { id: "limits", header: t("enrollment:joinKey.limits"), phone: "below", className: `whitespace-normal ${secondary}`, cell: (k) => <Limits of={k} /> },
     { id: "expires", header: t("enrollment:list.expires"), phone: "right", className: secondary, cell: (k) => <RelativeTime value={k.expires_at} /> },
