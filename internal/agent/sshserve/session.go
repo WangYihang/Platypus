@@ -146,7 +146,9 @@ func (leftOpen) Close() error { return nil }
 
 func (s *session) files(id uint32) {
 	defer s.server.wire.ended(id)
-	files, err := sftp.NewServer(leftOpen{s.ch}, sftp.WithServerWorkingDirectory(s.server.home))
+	// A relative path starts at the home, where this process is. Told so, the
+	// SFTP server would take C:/x of Windows for a relative one.
+	files, err := sftp.NewServer(leftOpen{s.ch})
 	if err != nil {
 		failed(s.ch, err)
 		return

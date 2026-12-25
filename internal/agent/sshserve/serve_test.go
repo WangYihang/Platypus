@@ -298,6 +298,12 @@ func TestFiles(t *testing.T) {
 			t.Errorf("the server heard of\n%s", h.started())
 		}
 	})
+	t.Run("a relative path is in the home", func(t *testing.T) {
+		need(t, "scp")
+		t.Setenv("HOME", dir)
+		run(t, h.command("scp", "-r", from, "web-01:mine"))
+		same(t, from, filepath.Join(dir, "mine"))
+	})
 	t.Run("rsync", func(t *testing.T) {
 		need(t, "rsync")
 		there, back := filepath.Join(dir, "r-there"), filepath.Join(dir, "r-back")

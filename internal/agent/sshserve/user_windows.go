@@ -91,4 +91,11 @@ func sendSignal(cmd *exec.Cmd, name string) bool {
 	return false
 }
 
-func howEnded(_ *exec.Cmd, code int) (exit int, signal string) { return code, "" }
+// howEnded gives a code of which ssh passes on the last byte: 256 is no
+// success.
+func howEnded(_ *exec.Cmd, code int) (exit int, signal string) {
+	if code != 0 && code&0xff == 0 {
+		return 255, ""
+	}
+	return code, ""
+}
