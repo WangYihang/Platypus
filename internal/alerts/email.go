@@ -248,6 +248,9 @@ func (m message) reportName() string {
 
 // why tells a recipient where the mail comes from.
 func (m message) why() string {
+	if m.server {
+		return mailWhyServer.In(m.language, m.channel)
+	}
 	return mailWhy.In(m.language, shorten(m.project.Name, 200, plain), m.channel)
 }
 
@@ -286,7 +289,7 @@ func (w *Channels) mails(ch *storage.AlertChannel) *storage.Mails {
 	return &storage.Mails{ProjectID: ch.ProjectID, N: len(Recipients(ch.Target)), Limit: w.MailsPerHour}
 }
 
-const mailLimit = "the hourly limit of mails of the project is reached"
+const mailLimit = "the hourly limit of mails is reached"
 
 func (w *Channels) mailLimitReached(until time.Time) string {
 	return fmt.Sprintf("%s (%d, one per recipient); more are sent from %s on", mailLimit, w.MailsPerHour, utc(until))

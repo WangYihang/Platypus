@@ -79,6 +79,10 @@ var (
 	testText     = translate.Both("What this channel is told arrives here.", "这个渠道的消息会发到这里。")
 	restText     = translate.Both("and %d more, %d in all", "还有 %d 条，共 %d 条")
 
+	wholeServer  = translate.Both("the whole server", "整个服务端")
+	projectsWord = amount{"%d project", "%d projects", "%d 个项目"}
+
+	openProjects = translate.Both("Open projects", "查看项目")
 	openHosts    = translate.Both("Open hosts", "查看主机")
 	openDetails  = translate.Both("Open details", "查看详情")
 	openActivity = translate.Both("Open activity", "查看活动")
@@ -160,6 +164,8 @@ var (
 	mailLate     = translate.Both("This mail is late: the first of what it tells was due at %s.", "这封邮件晚到了：其中最早的内容本应在 %s 发送。")
 	mailWhy      = translate.Both("You get this because an admin of the project %s on Platypus entered your address in the channel %s. They can remove it.",
 		"你收到这封邮件，是因为 Platypus 上项目“%s”的管理员在渠道“%s”里填写了你的地址。他们可以删除它。")
+	mailWhyServer = translate.Both("You get this because an administrator of the Platypus server entered your address in the channel %s, which is for all projects. They can remove it.",
+		"你收到这封邮件，是因为 Platypus 服务端的管理员在渠道“%s”里填写了你的地址，这个渠道用于所有项目。他们可以删除它。")
 )
 
 // words of values that the web UI has no word for. English shows the value.

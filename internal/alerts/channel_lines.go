@@ -31,12 +31,20 @@ type line struct {
 func (m message) lines() []line {
 	m.clock = m.newClock()
 	alertHosts := func(a storage.NoticedAlert) (id, name string) { return a.HostID, a.Hostname }
-	out := together(m.listed, alertKind, alertHosts, m.alertsLine, func(a storage.NoticedAlert) string { return m.alertLine(a, m.count() <= 5) })
+	out := together(m.listed, alertKind, alertHosts,
+		func(same []storage.NoticedAlert, hosts []string) string {
+			return m.placed(same[0].ProjectID, m.alertsLine(same, hosts))
+		},
+		func(a storage.NoticedAlert) string { return m.placed(a.ProjectID, m.alertLine(a, m.count() <= 5)) })
 	noticed := func(h storage.NoticedHost) (id, name string) { return h.ID, h.Name }
-	state := func(h storage.NoticedHost) string { return fmt.Sprint(h.Online, h.ChangedAt > 0) }
-	out = append(out, together(m.hosts, state, noticed, m.hostsLine, m.hostLine)...)
+	state := func(h storage.NoticedHost) string { return fmt.Sprint(h.Online, h.ChangedAt > 0, h.ProjectID) }
+	out = append(out, together(m.hosts, state, noticed,
+		func(same []storage.NoticedHost, hosts []string) string {
+			return m.placed(same[0].ProjectID, m.hostsLine(same, hosts))
+		},
+		func(h storage.NoticedHost) string { return m.placed(h.ProjectID, m.hostLine(h)) })...)
 	for _, e := range m.events {
-		out = append(out, line{text: m.eventLine(e), tells: 1})
+		out = append(out, line{text: m.placed(e.ProjectID, m.eventLine(e)), tells: 1})
 	}
 	return out
 }
@@ -84,9 +92,9 @@ func (m message) someNames(names []string) string {
 }
 
 // alertKind is the same for alerts that say the same of their hosts: of one
-// rule, severity and subject, such as a disk or a service.
+// project, rule, severity and subject, such as a disk or a service.
 func alertKind(a storage.NoticedAlert) string {
-	key, _ := json.Marshal([]any{a.Event, a.RuleID, a.Severity, unmeasured(a.Texts.Title, a.Title), overSince(a), a.TakenBy, unmeasured(a.Texts.ResolvedReason, a.ResolvedReason)})
+	key, _ := json.Marshal([]any{a.ProjectID, a.Event, a.RuleID, a.Severity, unmeasured(a.Texts.Title, a.Title), overSince(a), a.TakenBy, unmeasured(a.Texts.ResolvedReason, a.ResolvedReason)})
 	return string(key)
 }
 

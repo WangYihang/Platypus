@@ -145,9 +145,9 @@ func (w *Channels) aboutHosts(ctx context.Context, settings storage.ChannelSetti
 // about says in words what f has and the settings allow.
 func (m message) about(c *clock, f *hostFacts, settings storage.ChannelSettings) hostMessage {
 	a := aboutHost{message: m, clock: c, f: f, addresses: settings[SettingAddresses] != "", people: settings[SettingPeople] != "", note: settings[SettingNote] != ""}
-	out := hostMessage{online: f.Online, name: value(f.Name), href: m.web + "/hosts/" + url.PathEscape(f.ID)}
+	out := hostMessage{online: f.Online, name: value(f.Name), href: m.webOf(f.ProjectID) + "/hosts/" + url.PathEscape(f.ID)}
 	if len(f.open) > 0 {
-		out.alertsHref = m.web + "/alerts/list?host_id=" + url.QueryEscape(f.ID)
+		out.alertsHref = m.webOf(f.ProjectID) + "/alerts/list?host_id=" + url.QueryEscape(f.ID)
 	}
 	out.title = hostOffline.In(m.language, out.name)
 	if f.Online {
@@ -156,7 +156,7 @@ func (m message) about(c *clock, f *hostFacts, settings storage.ChannelSettings)
 			out.title = hostBack.In(m.language, out.name)
 		}
 	}
-	out.top = shorten(oneLine(m.project.Name, maxValue), 200, plain) + dot + a.since()
+	out.top = shorten(oneLine(m.nameOf(f.ProjectID), maxValue), 200, plain) + dot + a.since()
 	out.lead = a.restarted()
 	out.bad, out.brief = a.bad()
 	if f.Online {

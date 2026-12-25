@@ -55,8 +55,8 @@ var alertMutes = ` alerts a JOIN alert_mutes m ON m.project_id = a.project_id
 // mutesOf is, by table of notices, the mutes m that cover one of them.
 var mutesOf = map[string]string{
 	"alert_notices": `SELECT 1 FROM` + alertMutes + ` WHERE a.id = alert_notices.alert_id`,
-	"host_notices": `SELECT 1 FROM alert_channels mc JOIN alert_mutes m ON m.project_id = mc.project_id AND m.rule_id = ''
-		AND ` + muteHasHost("host_notices.host_id") + ` WHERE mc.id = host_notices.channel_id`,
+	"host_notices": `SELECT 1 FROM hosts mh JOIN alert_mutes m ON m.project_id = mh.project_id AND m.rule_id = ''
+		AND ` + muteHasHost("mh.id") + ` WHERE mh.id = host_notices.host_id`,
 }
 
 // muteRuns takes the time twice.

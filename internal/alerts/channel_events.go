@@ -25,7 +25,7 @@ func (m message) has(event string) bool {
 	return slices.ContainsFunc(m.events, func(e storage.ChannelEvent) bool { return e.Event == event })
 }
 
-// eventLine is such as "[terminal opened] web-1, by alice, 2026-12-22 16:40 UTC".
+// eventLine is such as "[terminal opened] web-1, by alice, 16:40 (UTC+8)".
 func (m message) eventLine(e storage.ChannelEvent) string {
 	l := m.language
 	var about []string
@@ -61,7 +61,7 @@ func (m message) eventLine(e storage.ChannelEvent) string {
 	case e.Actor.Type == "user":
 		about = append(about, byUser.In(l, cmp.Or(e.Actor.Name, e.Actor.ID)))
 	}
-	about = append(slices.DeleteFunc(about, func(s string) bool { return s == "" }), utc(time.UnixMilli(e.At)))
+	about = append(slices.DeleteFunc(about, func(s string) bool { return s == "" }), m.clock.at(time.UnixMilli(e.At)))
 	return "[" + eventWords[e.Event].label.In(l) + "] " + strings.Join(about, comma.In(l))
 }
 
@@ -94,10 +94,11 @@ func eventPath(e storage.ChannelEvent) string {
 
 // jsonEvent is one of the other events, with its fields beside these.
 type jsonEvent struct {
-	ID    string    `json:"id"`
-	Event string    `json:"event"`
-	At    time.Time `json:"at"`
-	URL   string    `json:"url"`
+	ID      string       `json:"id"`
+	Event   string       `json:"event"`
+	At      time.Time    `json:"at"`
+	URL     string       `json:"url"`
+	Project *jsonProject `json:"project,omitempty"`
 	storage.EventData
 	// Host is in place of that of EventData.
 	Host *jsonEventHost `json:"host,omitempty"`

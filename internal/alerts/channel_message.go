@@ -16,10 +16,13 @@ type message struct {
 	delivery string // "" for a test
 	test     bool
 	project  *storage.Project
-	channel  string                 // its name
-	late     string                 // a mail says so when it is
-	web      string                 // the project in the web UI
-	listed   []storage.NoticedAlert // up to maxRead
+	channel  string                      // its name
+	late     string                      // a mail says so when it is
+	web      string                      // the project in the web UI
+	root     string                      // the list of projects there
+	server   bool                        // it is for a channel of the server
+	projects map[string]*storage.Project // those it is about, by id
+	listed   []storage.NoticedAlert      // up to maxRead
 	total    map[string]int
 	hosts    []storage.NoticedHost // up to maxRead
 	hostsAll storage.HostCounts
@@ -61,6 +64,8 @@ func (m message) link() (href, label string) {
 		return m.web + "/overview", openOverview.In(m.language)
 	case len(m.hostsAbout) == 1:
 		return m.hostsAbout[0].href, openHost.In(m.language)
+	case m.server && len(m.projects) != 1:
+		return m.root, openProjects.In(m.language)
 	case m.alerts() > 0:
 	case m.onOff() > 0:
 		return m.web + "/hosts", openHosts.In(m.language)
@@ -197,8 +202,9 @@ type jsonAlert struct {
 	ResolvedAt     *time.Time `json:"resolved_at,omitempty"`
 	ResolvedReason string     `json:"resolved_reason,omitempty"`
 	// TakenBy is the name of whoever works on it.
-	TakenBy string `json:"taken_by,omitempty"`
-	URL     string `json:"url"`
+	TakenBy string       `json:"taken_by,omitempty"`
+	URL     string       `json:"url"`
+	Project *jsonProject `json:"project,omitempty"`
 }
 
 // jsonHost is a host that went online or offline.
@@ -209,8 +215,9 @@ type jsonHost struct {
 	// Since is the last contact of a host that is offline.
 	Since time.Time `json:"since"`
 	// ChangedAt is set when its state is another one by now.
-	ChangedAt *time.Time `json:"changed_at,omitempty"`
-	URL       string     `json:"url"`
+	ChangedAt *time.Time   `json:"changed_at,omitempty"`
+	URL       string       `json:"url"`
+	Project   *jsonProject `json:"project,omitempty"`
 	// Details are absent unless the channel wants them.
 	Details *HostDetails `json:"details,omitempty"`
 }
@@ -225,11 +232,9 @@ type jsonBody struct {
 	DeliveryID string    `json:"delivery_id,omitempty"`
 	SentAt     time.Time `json:"sent_at"`
 	Text       string    `json:"text"`
-	Project    struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	} `json:"project"`
-	URL string `json:"url"`
+	// Project is absent in a channel of the server.
+	Project *jsonProject `json:"project,omitempty"`
+	URL     string       `json:"url"`
 	// Total counts the alerts of the message, of which Alerts has the
 	// first ones.
 	Total    int         `json:"total"`
@@ -269,7 +274,7 @@ func (m message) json() jsonBody {
 		b.Event = "events"
 	}
 	for _, e := range m.events {
-		v := jsonEvent{ID: e.ID, Event: e.Event, At: time.UnixMilli(e.At).UTC(), URL: m.web + eventPath(e), EventData: e.EventData}
+		v := jsonEvent{ID: e.ID, Event: e.Event, At: time.UnixMilli(e.At).UTC(), URL: m.webOf(e.ProjectID) + eventPath(e), Project: m.jsonProjectOf(e.ProjectID), EventData: e.EventData}
 		if e.Host != nil {
 			v.Host = &jsonEventHost{EventHost: *e.Host}
 			if aboutNewHost(e) {
@@ -279,20 +284,22 @@ func (m message) json() jsonBody {
 		b.Events = append(b.Events, v)
 	}
 	for _, h := range m.hosts {
-		v := jsonHost{Event: hostEvent(h), ID: h.ID, Name: h.Name, Since: time.UnixMilli(h.At).UTC(), URL: m.web + "/hosts/" + url.PathEscape(h.ID), Details: m.details[h.ID]}
+		v := jsonHost{Event: hostEvent(h), ID: h.ID, Name: h.Name, Since: time.UnixMilli(h.At).UTC(), URL: m.webOf(h.ProjectID) + "/hosts/" + url.PathEscape(h.ID), Project: m.jsonProjectOf(h.ProjectID), Details: m.details[h.ID]}
 		if h.ChangedAt > 0 {
 			at := time.UnixMilli(h.ChangedAt).UTC()
 			v.ChangedAt = &at
 		}
 		b.Hosts = append(b.Hosts, v)
 	}
-	b.Project.ID, b.Project.Name = m.project.ID, m.project.Name
+	if !m.server {
+		b.Project = &jsonProject{m.project.ID, m.project.Name}
+	}
 	for i, a := range m.listed {
 		v := &b.Alerts[i]
 		*v = jsonAlert{
 			ID: a.ID, Event: a.Event, Rule: a.RuleName, Kind: a.Kind, Severity: a.Severity, Title: a.Title, Detail: a.Detail,
 			Count: a.Count, OpenedAt: time.UnixMilli(a.OpenedAt).UTC(), LastSeenAt: time.UnixMilli(a.LastSeenAt).UTC(),
-			TakenBy: a.TakenByName, URL: m.web + alertPath(a.Alert),
+			TakenBy: a.TakenByName, URL: m.webOf(a.ProjectID) + alertPath(a.Alert), Project: m.jsonProjectOf(a.ProjectID),
 		}
 		v.Host.ID, v.Host.Name = a.HostID, a.Hostname
 		if a.State == storage.AlertResolved {

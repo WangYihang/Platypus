@@ -226,11 +226,9 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 		w.logger.Warn("channel unreadable", slog.String("channel_id", ch.ID), slog.String("error", err.Error()))
 		return &notify.SendError{Reason: "the stored settings cannot be read with this server's key; enter them again"}
 	}
-	m.project, err = w.db.Projects().GetByID(ctx, ch.ProjectID)
-	if err != nil {
+	if err := w.place(ctx, ch, &m); err != nil {
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
-	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug)
 	m.now, m.channel, m.language, m.zone = w.now(), ch.Name, ch.Language, zoneOf(ch)
 	if len(m.hosts) > 0 && ch.Kind != ChannelJSON {
 		w.aboutHosts(ctx, settings, &m)

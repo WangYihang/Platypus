@@ -341,91 +341,91 @@ Production：6000 台主机离线
 ## event host.pending
 
 2 hosts wait for approval in Production
-[host waits for approval] web-01, 2026-12-22 05:12 UTC
-[host waits for approval] web-01, looks like a host that exists, 2026-12-22 05:12 UTC
+[host waits for approval] web-01, 05:12 (UTC)
+[host waits for approval] web-01, looks like a host that exists, 05:12
 (Open activity)
 
 Production：2 台主机等待批准
-[主机等待批准] web-01，2026-12-22 05:12 UTC
-[主机等待批准] web-01，看起来和已有的一台主机相同，2026-12-22 05:12 UTC
+[主机等待批准] web-01，05:12（UTC）
+[主机等待批准] web-01，看起来和已有的一台主机相同，05:12
 (查看活动)
 
 ## event host.approved
 
 2 hosts approved in Production
-[host approved] web-01, by alice, 2026-12-22 05:12 UTC
-[host approved] web-01, by its token, 2026-12-22 05:12 UTC
+[host approved] web-01, by alice, 05:12 (UTC)
+[host approved] web-01, by its token, 05:12
 (Open activity)
 
 Production：2 台主机已批准
-[主机已批准] web-01，操作人：alice，2026-12-22 05:12 UTC
-[主机已批准] web-01，由注册令牌自动批准，2026-12-22 05:12 UTC
+[主机已批准] web-01，操作人：alice，05:12（UTC）
+[主机已批准] web-01，由注册令牌自动批准，05:12
 (查看活动)
 
 ## event bulk_task.ended
 
 2 bulk tasks ended in Production
-[bulk task ended] exec: partial, 3 succeeded, 1 failed, by alice, 2026-12-22 05:12 UTC
-[bulk task ended] agent_upgrade: succeeded, 40 succeeded, by alice, 2026-12-22 05:12 UTC
+[bulk task ended] exec: partial, 3 succeeded, 1 failed, by alice, 05:12 (UTC)
+[bulk task ended] agent_upgrade: succeeded, 40 succeeded, by alice, 05:12
 (Open activity)
 
 Production：2 个批量任务已结束
-[批量任务已结束] 命令：部分成功，3 台成功，1 台失败，操作人：alice，2026-12-22 05:12 UTC
-[批量任务已结束] agent 升级：成功，40 台成功，操作人：alice，2026-12-22 05:12 UTC
+[批量任务已结束] 命令：部分成功，3 台成功，1 台失败，操作人：alice，05:12（UTC）
+[批量任务已结束] agent 升级：成功，40 台成功，操作人：alice，05:12
 (查看活动)
 
 ## event terminal.opened
 
 1 terminal opened in Production
-[terminal opened] web-01, by alice, 2026-12-22 05:12 UTC
+[terminal opened] web-01, by alice, 05:12 (UTC)
 (Open details)
 
 Production：打开了 1 个终端
-[打开了终端] web-01，操作人：alice，2026-12-22 05:12 UTC
+[打开了终端] web-01，操作人：alice，05:12（UTC）
 (查看详情)
 
 ## event plugin.installed
 
 1 plugin installed in Production
-[plugin installed] com.platypus.sys-security 1.4.0, web-01, by alice, 2026-12-22 05:12 UTC
+[plugin installed] com.platypus.sys-security 1.4.0, web-01, by alice, 05:12 (UTC)
 (Open details)
 
 Production：安装了 1 个插件
-[安装了插件] com.platypus.sys-security 1.4.0，web-01，操作人：alice，2026-12-22 05:12 UTC
+[安装了插件] com.platypus.sys-security 1.4.0，web-01，操作人：alice，05:12（UTC）
 (查看详情)
 
 ## event plugin.upgraded
 
 1 plugin upgraded in Production
-[plugin upgraded] com.platypus.sys-security 1.4.0, before 1.3.2, web-01, by alice, 2026-12-22 05:12 UTC
+[plugin upgraded] com.platypus.sys-security 1.4.0, before 1.3.2, web-01, by alice, 05:12 (UTC)
 (Open details)
 
 Production：升级了 1 个插件
-[升级了插件] com.platypus.sys-security 1.4.0，原版本 1.3.2，web-01，操作人：alice，2026-12-22 05:12 UTC
+[升级了插件] com.platypus.sys-security 1.4.0，原版本 1.3.2，web-01，操作人：alice，05:12（UTC）
 (查看详情)
 
 ## event enrollment_token.created
 
 2 enrollment tokens created in Production
-[enrollment token created] enrollment token 0197a1c3, by alice, 2026-12-22 05:12 UTC
-[enrollment token created] install command 0197a1c4, by alice, 2026-12-22 05:12 UTC
+[enrollment token created] enrollment token 0197a1c3, by alice, 05:12 (UTC)
+[enrollment token created] install command 0197a1c4, by alice, 05:12
 (Open activity)
 
 Production：创建了 2 个注册令牌
-[创建了注册令牌] 注册令牌 0197a1c3，操作人：alice，2026-12-22 05:12 UTC
-[创建了注册令牌] 安装命令 0197a1c4，操作人：alice，2026-12-22 05:12 UTC
+[创建了注册令牌] 注册令牌 0197a1c3，操作人：alice，05:12（UTC）
+[创建了注册令牌] 安装命令 0197a1c4，操作人：alice，05:12
 (查看活动)
 
 ## event inspection.ended
 
 2 inspections ended in Production
-[inspection ended] Baseline: 2 of 40 hosts failed, 1 check newly failed, 3 fixed, 2026-12-22 05:12 UTC
-[inspection ended] Baseline: 2 of 12 hosts failed, given up before the last host, 2026-12-22 05:12 UTC
+[inspection ended] Baseline: 2 of 40 hosts failed, 1 check newly failed, 3 fixed, 05:12 (UTC)
+[inspection ended] Baseline: 2 of 12 hosts failed, given up before the last host, 05:12
 (Open activity)
 
 Production：2 次巡检已结束
-[巡检已结束] Baseline：40 台主机中有 2 台未通过，1 项新增未通过，3 项已修复，2026-12-22 05:12 UTC
-[巡检已结束] Baseline：12 台主机中有 2 台未通过，没有检查完所有主机就放弃了，2026-12-22 05:12 UTC
+[巡检已结束] Baseline：40 台主机中有 2 台未通过，1 项新增未通过，3 项已修复，05:12（UTC）
+[巡检已结束] Baseline：12 台主机中有 2 台未通过，没有检查完所有主机就放弃了，05:12
 (查看活动)
 
 ## weekly summary
