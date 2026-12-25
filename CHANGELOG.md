@@ -62,7 +62,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Changed (v2.3.0)
 
 - (agent, plugins) What collectors read on their own in a user's directory is a file of that user, or one that everybody
-  may read. Any other gets the note *not read: belongs to another user*, and the collection goes on. Files that you open
+  may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
+  *not read: belongs to another user*, and the collection goes on. Files that you open
   in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
 
 ### Added (v2.2.0)

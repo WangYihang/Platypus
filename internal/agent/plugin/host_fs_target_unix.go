@@ -28,6 +28,7 @@ const nobody = -1
 //
 // What is in a user's directory can get any name there, also if it is of root.
 // So a file below one is read only if it is of that user, or everybody may read it.
+// A directory where several users may put or rename files is of nobody.
 type fsTarget struct {
 	path   string // without links
 	name   string // in walk.dir
@@ -37,11 +38,13 @@ type fsTarget struct {
 	any    bool    // whoever has it
 }
 
-// home is a directory of an ordinary user.
+// home is a directory of an ordinary user, or one of nobody.
 type home struct {
-	uid uint32
+	uid int64
 	// open: everybody who is in it, as its user can be, may go on to the file.
 	open bool
+	// sticky is where it is, if nobody renames there what is not theirs.
+	sticky string
 }
 
 // targetOf follows path. The caller closes what it returns.
@@ -73,25 +76,60 @@ func (t *fsTarget) passes(dir int, st *unix.Stat_t) error {
 	if !trustedUser(st.Uid) {
 		t.owners = append(t.owners, int64(st.Uid))
 	}
+	for i := range t.homes {
+		t.homes[i].sticky = "" // the link may have been put there, so it counts on
+	}
 	return t.otherName(dir, st)
 }
 
 // enters notes whose directory st is.
 func (t *fsTarget) enters(st *unix.Stat_t) {
 	at := t.walk.at
+	if len(at) > 0 && trustedUser(st.Uid) && !shared(st) {
+		// A directory of root in /tmp: no user can have moved it there, or put
+		// something into it.
+		in := strings.Join(at[:len(at)-1], "/")
+		t.homes = slices.DeleteFunc(t.homes, func(h home) bool { return h.open && h.sticky == in })
+	}
 	for i := range t.homes {
 		h := &t.homes[i]
 		// A walk that begins again at / may have left it.
-		if len(at) == 0 || st.Uid != h.uid && st.Mode&unix.S_IXOTH == 0 {
+		if len(at) == 0 || int64(st.Uid) != h.uid && st.Mode&unix.S_IXOTH == 0 {
 			h.open = false
 		}
 	}
 	// The kernel gives a process's directory to its user, who can put nothing there.
-	if trustedUser(st.Uid) || len(at) > 0 && (at[0] == "proc" || at[0] == "sys") {
+	if len(at) > 0 && (at[0] == "proc" || at[0] == "sys") {
 		return
 	}
-	if !slices.ContainsFunc(t.homes, func(h home) bool { return h.uid == st.Uid && h.open }) {
-		t.homes = append(t.homes, home{uid: st.Uid, open: true})
+	if !trustedUser(st.Uid) {
+		t.below(home{uid: int64(st.Uid)})
+	}
+	if where := strings.Join(at, "/"); shared(st) && where != systemLogs {
+		h := home{uid: nobody}
+		if st.Mode&unix.S_ISVTX != 0 {
+			h.sticky = where
+		}
+		t.below(h)
+	}
+}
+
+// systemLogs is of root and the group of the log service on Ubuntu, 0775. Who
+// logged in is in files there that not everybody may read.
+const systemLogs = "var/log"
+
+// shared says whether several users may put files into the directory st, or
+// rename the files of others there: everybody, or with a directory of root a
+// group. In a sticky one nobody renames what is not theirs.
+func shared(st *unix.Stat_t) bool {
+	return st.Mode&unix.S_IWOTH != 0 ||
+		trustedUser(st.Uid) && st.Gid != 0 && st.Mode&unix.S_IWGRP != 0 && st.Mode&unix.S_ISVTX == 0
+}
+
+func (t *fsTarget) below(h home) {
+	h.open = true
+	if !slices.Contains(t.homes, h) {
+		t.homes = append(t.homes, h)
 	}
 }
 
@@ -102,7 +140,7 @@ func (t *fsTarget) placed(st *unix.Stat_t) error {
 	}
 	forAll := st.Mode&unix.S_IROTH != 0
 	for _, h := range t.homes {
-		if h.uid != st.Uid && (!forAll || !h.open && !t.walk.public) {
+		if h.uid != int64(st.Uid) && (!forAll || !h.open && !t.walk.public) {
 			return errNotTheirFile
 		}
 	}

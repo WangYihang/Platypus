@@ -246,3 +246,40 @@ func TestPathWalk_Loop(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// Where several users put files, a name says nothing about who gave it.
+func TestFilesInSharedDirectories(t *testing.T) {
+	h := newHome(t)
+	const dev = anna
+	for _, c := range []struct {
+		name     string
+		uid, gid int
+		mode     os.FileMode
+		private  bool // a private file of root in it is read
+		below    bool // and one in a directory of root below
+	}{
+		{"group", 0, dev, 0o775 | os.ModeSetgid, false, false},
+		{"group-only", 0, dev, 0o770, false, false},
+		{"all", 0, 0, 0o777, false, false},
+		{"tmp", 0, 0, 0o777 | os.ModeSticky, false, true},
+		{"crontabs", 0, dev, 0o730 | os.ModeSticky, true, true},
+		{"group-of-root", 0, 0, 0o775, true, true},
+		{"group-reads", 0, dev, 0o755 | os.ModeSetgid, true, true},
+		{"annas-tmp", anna, anna, 0o777 | os.ModeSticky, false, false},
+	} {
+		dir := h.dir(c.name, 0, 0o700)
+		h.must(os.Mkdir(filepath.Join(dir, "sub"), 0o700))
+		in := func(name string, uid int, mode os.FileMode) string { return h.file(c.name+"/"+name, uid, mode) }
+		private, forAll, below := in("private", 0, 0o600), in("for-all", 0, 0o644), in("sub/private", 0, 0o600)
+		h.must(os.Chown(dir, c.uid, c.gid))
+		h.must(os.Chmod(dir, c.mode))
+		t.Log(c.name)
+		h.reads(private, c.private)
+		h.reads(forAll, true)
+		h.reads(below, c.below)
+	}
+	// A link of root may have been moved there too.
+	h.file("tmp/sub/other", 0, 0o600)
+	h.reads(h.link("sub/other", "tmp/link", 0), false)
+	h.reads(h.link(filepath.Join(h.top, "tmp/sub/other"), "tmp/link2", 0), false)
+}

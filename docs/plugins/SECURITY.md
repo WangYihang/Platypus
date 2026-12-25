@@ -169,6 +169,10 @@ or if everybody may read it: whoever has a directory decides on the names in it.
 
 - This counts at any depth, so also in a directory of root in a home. What is
   below the directories of two users is read only if everybody may.
+- A directory where several users can put files is of no user, so what is below it is read only if
+  everybody may: one that everybody may write, and one of root that a group may write
+  without the sticky bit. In `/tmp` this ends at a directory of root, as nobody else can move it.
+  `/var/log` is an exception, because Ubuntu gives it to the group of its log service.
 - Otherwise the error is `not read: belongs to another user`. A collector notes
   that and goes on.
 - `host_fs_stat` and listing are not affected: owner, mode and size stay known.

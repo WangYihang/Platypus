@@ -69,8 +69,8 @@ func (w *pathWalk) to(path string) (string, error) {
 		case len(w.rest) == 0:
 			return part, nil
 		default:
-			err = w.enter(w.dir, part)
 			w.at = append(w.at, part)
+			err = w.enter(w.dir, part)
 		}
 		if err != nil {
 			return "", err
