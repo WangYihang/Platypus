@@ -162,7 +162,7 @@ func (w writer) digest() Digest {
 	d := Digest{Figures: w.numbersOfWeek()}
 	tasks := w.tasks()
 	for _, t := range tasks[:min(len(tasks), mailTasks)] {
-		d.Tasks = append(d.Tasks, Task{t.what, t.host})
+		d.Tasks = append(d.Tasks, Task{t.what, t.host, t.alert.Severity, t.alert.Title})
 	}
 	return d
 }
@@ -182,6 +182,7 @@ func (w writer) change() string {
 type task struct {
 	rank              int
 	what, host, place string
+	alert             Alert // of which it is, if any
 }
 
 // tasks are what needs doing, the most urgent first.
@@ -190,7 +191,7 @@ func (w writer) tasks() []task {
 	var out []task
 	for _, a := range r.Alerts.Open {
 		if rank := slices.Index(Severities, a.Severity); rank == 0 || rank == 1 {
-			out = append(out, task{rank * 2, w.t(alertTask, w.severity(a.Severity), a.Title), a.Host, openID})
+			out = append(out, task{rank * 2, w.t(alertTask, w.severity(a.Severity), a.Title), a.Host, openID, a})
 		}
 	}
 	for _, d := range r.Disks {
@@ -198,13 +199,13 @@ func (w writer) tasks() []task {
 		if d.Percent < verySoon {
 			rank = 4
 		}
-		out = append(out, task{rank, w.t(diskTask, d.Path, d.Percent), d.Host, disksID})
+		out = append(out, task{rank, w.t(diskTask, d.Path, d.Percent), d.Host, disksID, Alert{}})
 	}
 	for _, h := range r.Offline {
-		out = append(out, task{3, w.t(offlineTask, w.at(h.LastSeenAt, timeFormat)), h.Host, offlineID})
+		out = append(out, task{3, w.t(offlineTask, w.at(h.LastSeenAt, timeFormat)), h.Host, offlineID, Alert{}})
 	}
 	for _, u := range r.Updates {
-		out = append(out, task{5, w.t(updatesTask, u.Security), u.Host, updatesID})
+		out = append(out, task{5, w.t(updatesTask, u.Security), u.Host, updatesID, Alert{}})
 	}
 	slices.SortStableFunc(out, func(a, b task) int { return cmp.Compare(a.rank, b.rank) })
 	return out

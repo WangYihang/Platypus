@@ -9,11 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The strip of a mail has the lines of the cover of a report, and the mark is
-// website/public/favicon.svg.
 var (
-	//go:embed mail/wave.png
-	mailWave []byte
+	// mailMark is website/public/favicon.svg with a light edge, for dark mode.
 	//go:embed mail/mark.png
 	mailMark []byte
 	//go:embed mail/mail.html
@@ -21,65 +18,61 @@ var (
 )
 
 var mailTemplate = template.Must(template.New("mail").Funcs(template.FuncMap{
-	"add": func(a, b int) int { return a + b },
-	// mso is for Outlook on Windows alone, which needs tables of a fixed width.
+	// mso is for Outlook on Windows alone, which needs a table of a fixed width.
 	"mso": func(s template.HTML) template.HTML { return "<!--[if mso]>" + s + "<![endif]-->" },
 }).Parse(mailSource))
 
-// tone is the colour of a severity, "" for that of the text.
+// tone is a severity, whose colours are those of the web UI (lib/severity.ts),
+// darker ones on white.
 type tone string
 
-var toneColours = map[tone]template.CSS{"critical": "#9b1c31", "high": "#b4380e", "medium": "#8a5a00", "low": "#1f5fa8", "soft": "#5b6472"}
-
 func (t tone) Class() string {
-	if t == "" {
-		return "ink"
+	switch t {
+	case storage.SeverityCritical, storage.SeverityHigh:
+		return "red"
+	case storage.SeverityMedium:
+		return "amber"
 	}
-	return string(t)
+	return "grey"
 }
 
-// Line is the class of a line, which only the urgent ones have.
-func (t tone) Line() string { return t.Class() + "-line" }
-
 func (t tone) Colour() template.CSS {
-	if c, ok := toneColours[t]; ok {
-		return c
-	}
-	return "#16181d"
+	return map[string]template.CSS{"red": "#cb2a2f", "amber": "#a35200", "grey": "#666666"}[t.Class()]
+}
+
+func (t tone) Border() template.CSS {
+	return map[string]template.CSS{"red": "#f3b8ba", "amber": "#ecc99a", "grey": "#d4d4d4"}[t.Class()]
 }
 
 // mailPage is what mail/mail.html shows.
 type mailPage struct {
 	Language, Subject, Heading, Project, Period, Late string
-	Tiles                                             []mailTile
-	TasksTitle                                        string
-	Tasks                                             []mailTask
+	Figures                                           []mailFigure
+	RowsTitle                                         string
 	Rows                                              []mailRow
 	More                                              string
 	Notes                                             []string
-	Href, Button, File, FileNote, Why                 string
+	File, FileNote                                    string
+	Href, Button, OrOpen, Why                         string
 }
 
-type mailTile struct {
-	Value int
-	Label string
-	Notes []string
-	Tone  tone
+type mailFigure struct {
+	Value       int
+	Label, Note string
+	Urgent      bool
 }
 
-type mailTask struct{ What, Host string }
-
-// mailRow is an alert, a host, an event or a part of a summary.
+// mailRow is an alert, a host, an event, a task or a part of a summary.
 type mailRow struct {
-	Label      string
-	Tone       tone
-	Text, Href string
-	Lines      []string
+	Text, Tag, Host string
+	Tone            tone
+	Lines           []string
+	Href            string
 }
 
 func (m message) emailHTML() (string, error) {
 	l := m.language
-	p := mailPage{Language: string(l), Subject: m.title(), Project: shorten(m.project.Name, 200, plain), Late: m.late, More: openDetails.In(l), Why: m.why()}
+	p := mailPage{Language: string(l), Subject: m.title(), Project: shorten(m.project.Name, 200, plain), Late: m.late, More: openDetails.In(l), OrOpen: orOpen.In(l), Why: m.why()}
 	p.Href, p.Button = m.link()
 	switch {
 	case m.test:
@@ -99,10 +92,17 @@ func (m message) emailHTML() (string, error) {
 
 func (m message) newsPage(p *mailPage) {
 	lines, rest := m.told(emailText, plain)
-	for _, line := range lines {
-		row := mailRow{Text: line}
-		if label, text, ok := strings.Cut(line, "] "); ok && strings.HasPrefix(label, "[") {
-			row = mailRow{Label: label[1:], Tone: m.toneOf(label[1:]), Text: text}
+	for _, l := range lines {
+		row := mailRow{Text: l.text}
+		if tag, text, ok := strings.Cut(l.text, "] "); ok && strings.HasPrefix(tag, "[") {
+			row = mailRow{Text: text, Tag: tag[1:], Tone: m.toneOf(tag[1:])}
+		}
+		// The host has a place of its own.
+		for _, between := range []string{colon.In(m.language), comma.In(m.language)} {
+			if text, ok := strings.CutPrefix(row.Text, l.host+between); ok && l.host != "" {
+				row.Text, row.Host = text, l.host
+				break
+			}
 		}
 		p.Rows = append(p.Rows, row)
 	}
@@ -111,11 +111,11 @@ func (m message) newsPage(p *mailPage) {
 	}
 }
 
-// toneOf is the severity of which label is the word.
-func (m message) toneOf(label string) tone {
-	i := slices.IndexFunc(Severities, func(s string) bool { return severityWord(m.language, s) == label })
-	if i < 0 || Severities[i] == storage.SeverityInfo {
-		return "soft"
+// toneOf is the severity of which tag is the word, "" for another tag.
+func (m message) toneOf(tag string) tone {
+	i := slices.IndexFunc(Severities, func(s string) bool { return severityWord(m.language, s) == tag })
+	if i < 0 {
+		return ""
 	}
 	return tone(Severities[i])
 }
@@ -138,11 +138,15 @@ func (m message) summaryPage(p *mailPage) {
 		return
 	}
 	for _, f := range m.digest.Figures {
-		p.Tiles = append(p.Tiles, mailTile{f.Value, f.Label, f.Notes, tone(f.Severity)})
+		p.Figures = append(p.Figures, mailFigure{f.Value, f.Label, strings.Join(f.Notes, comma.In(l)), f.Severity != ""})
 	}
-	p.TasksTitle = firstTasks.In(l)
 	for _, t := range m.digest.Tasks {
-		p.Tasks = append(p.Tasks, mailTask(t))
+		p.RowsTitle = firstTasks.In(l)
+		row := mailRow{Text: t.What, Host: t.Host}
+		if t.Severity != "" {
+			row.Text, row.Tag, row.Tone = t.Alert, severityWord(l, t.Severity), tone(t.Severity)
+		}
+		p.Rows = append(p.Rows, row)
 	}
-	p.File, p.FileNote = attachedFile.In(l, m.reportName()), pagesAndSize.In(l, m.digest.Pages, (len(m.report)+1023)/1024)
+	p.File, p.FileNote = m.reportName(), attachedFile.In(l, m.digest.Pages, (len(m.report)+1023)/1024)
 }

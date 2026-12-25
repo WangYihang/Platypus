@@ -104,8 +104,9 @@ type Figure struct {
 	Severity string
 }
 
-// Task is something to do, and where.
-type Task struct{ What, Host string }
+// Task is something to do, and where. Severity and Alert, its title, are set
+// when it is an alert.
+type Task struct{ What, Host, Severity, Alert string }
 
 // WritePDF writes the report for A4 paper.
 func WritePDF(w io.Writer, r *Report, l translate.Language) (Digest, error) {

@@ -22,6 +22,7 @@ const (
 type line struct {
 	text  string
 	tells int
+	host  string // when it is about one
 }
 
 // lines tell of everything that was read, in its order, which has the most
@@ -33,7 +34,7 @@ func (m message) lines() []line {
 	state := func(h storage.NoticedHost) string { return fmt.Sprint(h.Online, h.ChangedAt > 0) }
 	out = append(out, together(m.hosts, state, noticed, m.hostsLine, m.hostLine)...)
 	for _, e := range m.events {
-		out = append(out, line{m.eventLine(e), 1})
+		out = append(out, line{text: m.eventLine(e), tells: 1})
 	}
 	return out
 }
@@ -61,11 +62,12 @@ func together[T any](all []T, kind func(T) string, host func(T) (id, name string
 			}
 		}
 		if len(names) < togetherFrom {
-			out = append(out, line{one(v), 1})
+			_, name := host(v)
+			out = append(out, line{one(v), 1, name})
 			continue
 		}
 		told[k] = true
-		out = append(out, line{many(byKind[k], names), len(byKind[k])})
+		out = append(out, line{text: many(byKind[k], names), tells: len(byKind[k])})
 	}
 	return out
 }

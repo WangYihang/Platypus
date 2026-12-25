@@ -205,7 +205,7 @@ func writeFile(in *multipart.Writer, kind string, content []byte, more ...string
 }
 
 // writeTexts writes the mail twice, for programs with and without HTML. The
-// pictures of the HTML come with it: nothing is fetched when it is opened.
+// picture of the HTML comes with it: nothing is fetched when it is opened.
 func (m message) writeTexts(parts *multipart.Writer) error {
 	page, err := m.emailHTML()
 	if err != nil {
@@ -218,10 +218,8 @@ func (m message) writeTexts(parts *multipart.Writer) error {
 		if err := writeText(in, "text/html", page); err != nil {
 			return err
 		}
-		for name, picture := range map[string][]byte{"wave": mailWave, "mark": mailMark} {
-			if err := writeFile(in, "image/png", picture, "Content-Id", "<"+name+">", "Content-Disposition", `inline; filename="`+name+`.png"`); err != nil {
-				return err
-			}
+		if err := writeFile(in, "image/png", mailMark, "Content-Id", "<mark>", "Content-Disposition", `inline; filename="mark.png"`); err != nil {
+			return err
 		}
 		return in.Close()
 	})

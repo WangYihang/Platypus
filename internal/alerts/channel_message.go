@@ -124,24 +124,28 @@ func (m message) text(limit int, clean func(string) string) string {
 	}
 	lines, rest := m.told(limit, clean)
 	if rest != "" {
-		lines = append(lines, rest)
+		lines = append(lines, line{text: rest})
 	}
-	return strings.Join(lines, "\n")
+	texts := make([]string, len(lines))
+	for i, l := range lines {
+		texts[i] = l.text
+	}
+	return strings.Join(texts, "\n")
 }
 
 // told is text without its last line, which says how much is left out.
-func (m message) told(limit int, clean func(string) string) (lines []string, rest string) {
+func (m message) told(limit int, clean func(string) string) (lines []line, rest string) {
 	size, told := 0, 0
 	for i, l := range m.lines() {
-		line := clean(l.text)
+		text := clean(l.text)
 		if i == 0 {
-			line = shorten(l.text, limit, clean)
+			text = shorten(l.text, limit, clean)
 		}
-		if i == maxListed || size+len(line) > limit {
+		if i == maxListed || size+len(text) > limit {
 			break
 		}
-		lines = append(lines, line)
-		size += len(line) + 1
+		lines = append(lines, line{text, l.tells, l.host})
+		size += len(text) + 1
 		told += l.tells
 	}
 	if n := m.count() - told; n > 0 {
