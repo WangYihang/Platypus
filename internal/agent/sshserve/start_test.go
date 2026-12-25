@@ -1,6 +1,7 @@
 package sshserve
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,7 +10,11 @@ import (
 
 func TestTheCopyFollowsTheProgram(t *testing.T) {
 	dir := t.TempDir()
-	self, data := filepath.Join(dir, "platypus-agent.exe"), filepath.Join(dir, "data")
+	self, own := filepath.Join(dir, "platypus-agent.exe"), filepath.Join(dir, "ssh")
+	if err := os.Mkdir(own, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { ours = false }()
 	for i, content := range []string{"one", "two", "two"} {
 		if err := os.WriteFile(self, []byte(content), 0o700); err != nil {
 			t.Fatal(err)
@@ -18,7 +23,7 @@ func TestTheCopyFollowsTheProgram(t *testing.T) {
 		if err := os.Chtimes(self, written, written); err != nil {
 			t.Fatal(err)
 		}
-		name, err := asSSHD(self, data)
+		name, err := asSSHD(self, own)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -26,7 +31,19 @@ func TestTheCopyFollowsTheProgram(t *testing.T) {
 			t.Fatalf("%s has %q, not %q (%v)", name, got, content, err)
 		}
 	}
-	if left, _ := os.ReadDir(filepath.Join(data, "ssh")); len(left) != 1 {
+	// Another file of the same size and time, from before the agent began.
+	ours = false
+	name, written := filepath.Join(own, "sshd.exe"), time.Unix(1001, 0)
+	if err := errors.Join(os.WriteFile(name, []byte("bad"), 0o700), os.Chtimes(name, written, written)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := asSSHD(self, own); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(name); string(got) != "two" {
+		t.Errorf("it kept %q", got)
+	}
+	if left, _ := os.ReadDir(own); len(left) != 1 {
 		t.Errorf("files beside the copy: %v", left)
 	}
 }

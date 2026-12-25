@@ -64,6 +64,8 @@ The same user as in a [terminal](terminal.md) of Platypus: the one that
 [your role names](permissions.md#a-user-of-the-hosts-for-a-role), and else the user of the agent,
 often root. You cannot choose one: `ssh root@web-01` is refused if you would be somebody else there.
 You need the same permission, `hosts:exec`, and you reach the hosts that you see in the web UI.
+`scp` and `sftp` may do with files what this user may do on the host: the permissions and limits of
+the page *Files* do not apply to them.
 
 ## Windows hosts
 

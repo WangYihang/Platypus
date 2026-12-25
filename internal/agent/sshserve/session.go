@@ -17,6 +17,9 @@ import (
 // takenEnv is what a client may set in the environment, beside LC_*.
 var takenEnv = []string{"LANG", "COLORTERM", "GIT_PROTOCOL"}
 
+// maxEnv is how many of them.
+const maxEnv = 100
+
 // session is one shell, command or SFTP.
 type session struct {
 	server *server
@@ -29,6 +32,7 @@ type session struct {
 	cols, rows uint32
 
 	began bool
+	envs  int // set by the client
 	run   *program
 }
 
@@ -58,9 +62,10 @@ func (s *session) request(r *ssh.Request) bool {
 	switch r.Type {
 	case "env":
 		var e struct{ Name, Value string }
-		if ssh.Unmarshal(r.Payload, &e) != nil || !slices.Contains(takenEnv, e.Name) && !strings.HasPrefix(e.Name, "LC_") {
+		if ssh.Unmarshal(r.Payload, &e) != nil || !slices.Contains(takenEnv, e.Name) && !strings.HasPrefix(e.Name, "LC_") || s.envs == maxEnv {
 			return false
 		}
+		s.envs++
 		s.env = append(slices.Clip(s.env), e.Name+"="+e.Value)
 		return true
 	case "pty-req":

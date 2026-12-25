@@ -5,6 +5,7 @@ package sshserve
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -253,6 +254,13 @@ func TestCommands(t *testing.T) {
 	}
 	if _, errs, _ := h.ssh("", "web-01", "echo err >&2"); errs != "err\n" {
 		t.Errorf("the error output is %q", errs)
+	}
+	many := "SetEnv="
+	for i := range maxEnv + 20 {
+		many += fmt.Sprintf(" LC_X%d=1", i)
+	}
+	if out, _, _ := h.ssh("", "-o", many, "web-01", "env | grep -c ^LC_X"); strings.TrimSpace(out) != strconv.Itoa(maxEnv) {
+		t.Errorf("it took %q variables", out)
 	}
 	if s := h.started(); !strings.Contains(s, "COMMAND wc -l\n") || !strings.Contains(s, "SHELL") {
 		t.Errorf("the server heard of\n%s", s)

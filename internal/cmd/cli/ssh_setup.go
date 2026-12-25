@@ -84,6 +84,9 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
+	if !sshName.MatchString(project) { // it comes from the server, and goes into the file
+		return fmt.Errorf("the server gave the project the ID %q, which an SSH configuration cannot have", project)
+	}
 	hosts, err := listHosts(rc, client, project, &api.ListHostsQuery{Status: []string{"online", "offline"}})
 	if err != nil {
 		return err

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -14,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -22,6 +25,9 @@ import (
 
 // Command is the first argument of the program that Serve starts. Main is it.
 const Command = "ssh-session"
+
+// Dir is the folder in the data directory of an agent on Windows.
+const Dir = "ssh"
 
 // stopGrace is longer than the process takes to end what it started.
 const stopGrace = endGrace + 3*time.Second
@@ -118,7 +124,11 @@ func (h Host) ownProgram(ctx context.Context) (*exec.Cmd, error) {
 		return nil, err
 	}
 	if runtime.GOOS == "windows" {
-		if sshd, err := asSSHD(self, h.Data); err == nil {
+		dir := filepath.Join(h.Data, Dir)
+		if err := agent.OwnDir(dir); err != nil {
+			return nil, fmt.Errorf("the agent cannot keep other users out of its folder for ssh, so it does not start it: %w", err)
+		}
+		if sshd, err := asSSHD(self, dir); err == nil {
 			self = sshd
 		} else {
 			log.Warn("ssh: VS Code will not connect, as this program has no copy with the name it looks for: %v", err)
@@ -139,25 +149,28 @@ func (h Host) ownProgram(ctx context.Context) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-var copying sync.Mutex
+var (
+	copying sync.Mutex
+	// ours: this process made the copy, or has compared it.
+	ours bool
+)
 
-// asSSHD is a copy of the program self with the name sshd.exe. VS Code looks
+// asSSHD is a copy of the program self in dir, with the name sshd.exe. VS Code looks
 // on Windows for the process of this name that started it, to end with it, and
 // waits for ever without one. It is no link: Windows would not delete that
 // while the agent runs, so it would stay when the agent is removed.
-func asSSHD(self, data string) (string, error) {
+func asSSHD(self, dir string) (string, error) {
 	copying.Lock()
 	defer copying.Unlock()
 	own, err := os.Stat(self)
 	if err != nil {
 		return "", err
 	}
-	name := filepath.Join(data, "ssh", "sshd.exe")
+	name := filepath.Join(dir, "sshd.exe")
 	if have, err := os.Stat(name); err == nil && have.Size() == own.Size() && have.ModTime().Equal(own.ModTime()) {
-		return name, nil
-	}
-	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
-		return "", err
+		if ours = ours || sameContent(self, name); ours {
+			return name, nil
+		}
 	}
 	from, err := os.Open(self) //nolint:gosec // G304: this program
 	if err != nil {
@@ -180,7 +193,26 @@ func asSSHD(self, data string) (string, error) {
 		_ = os.Remove(tmp)
 		return "", err
 	}
+	ours = true
 	return name, nil
+}
+
+func sameContent(a, b string) bool {
+	var sums [2][sha256.Size]byte
+	for i, name := range []string{a, b} {
+		f, err := os.Open(name) //nolint:gosec // G304: this program and its copy
+		if err != nil {
+			return false
+		}
+		h := sha256.New()
+		_, err = io.Copy(h, f)
+		_ = f.Close()
+		if err != nil {
+			return false
+		}
+		h.Sum(sums[i][:0])
+	}
+	return sums[0] == sums[1]
 }
 
 // firstBytes keeps the begin of what is written to it.

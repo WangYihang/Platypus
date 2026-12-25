@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/ending"
+	"github.com/WangYihang/Platypus/internal/agent/sshserve"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
@@ -183,6 +184,6 @@ func lockInstance(logger *slog.Logger, opts *options.Options) *instanceLock {
 		maybeSelfDelete(slog.New(slog.DiscardHandler), opts.SelfDelete)
 		os.Exit(1)
 	}
-	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, rebootCommandFile, legacyRebootCAFile, installedBinDir, serviceLogDir, ending.StoppedFile)
+	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, rebootCommandFile, legacyRebootCAFile, installedBinDir, sshserve.Dir, serviceLogDir, ending.StoppedFile)
 	return l
 }

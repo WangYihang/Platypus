@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"unsafe"
 
@@ -152,7 +153,7 @@ func PrivateDir(path string) error {
 	sa.Length = uint32(unsafe.Sizeof(*sa))
 	err = windows.CreateDirectory(name, sa)
 	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
-		if err = checkPrivateDir(name); err != nil {
+		if err = checkPrivateDir(name, adminSIDs); err != nil {
 			err = fmt.Errorf("%w; look at what is in it, then delete or rename it and try again", err)
 		}
 	}
@@ -162,9 +163,47 @@ func PrivateDir(path string) error {
 	return nil
 }
 
+// OwnDir makes the directory path, below one that exists, for the accounts of
+// the state alone. One that others can use is deleted first, with all in it:
+// what they put there must not be run.
+func OwnDir(path string) error {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	if checkPrivateDir(name, stateSIDs) == nil {
+		return nil
+	}
+	if err := os.RemoveAll(path); err != nil {
+		return err
+	}
+	allowed, err := stateSIDs()
+	if err != nil {
+		return err
+	}
+	access := "O:" + allowed[0].String() + "D:P"
+	for _, sid := range allowed {
+		access += "(A;OICI;FA;;;" + sid.String() + ")"
+	}
+	sd, err := windows.SecurityDescriptorFromString(access)
+	if err != nil {
+		return err
+	}
+	sa := &windows.SecurityAttributes{SecurityDescriptor: sd}
+	sa.Length = uint32(unsafe.Sizeof(*sa))
+	if err := windows.CreateDirectory(name, sa); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	// A file system without access lists takes them and keeps none.
+	if err := checkPrivateDir(name, stateSIDs); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}
+
 // checkPrivateDir looks at one handle, so that the directory cannot be
 // exchanged between two questions.
-func checkPrivateDir(name *uint16) error {
+func checkPrivateDir(name *uint16, accounts func() ([]*windows.SID, error)) error {
 	h, err := windows.CreateFile(name, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
 		windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
@@ -183,7 +222,7 @@ func checkPrivateDir(name *uint16) error {
 	if err != nil {
 		return err
 	}
-	allowed, err := adminSIDs()
+	allowed, err := accounts()
 	if err != nil {
 		return err
 	}
@@ -196,7 +235,7 @@ func checkPrivateDir(name *uint16) error {
 		return err
 	}
 	if !contains(allowed, owner) || !onlyAllows(dacl, allowed) {
-		return errors.New("exists, and others than SYSTEM and the administrators own it or have access to it")
+		return errors.New("exists, and others than the agent, SYSTEM and the administrators own it or have access to it")
 	}
 	return nil
 }

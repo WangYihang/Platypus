@@ -196,6 +196,30 @@ func TestSSHSetupRefuses(t *testing.T) {
 	}
 }
 
+// A server must not write lines of its own into the file.
+func TestSSHSetupRefusesTheProject(t *testing.T) {
+	for _, id := range []string{"p1\n  ProxyCommand touch /tmp/x", "$(id)", "a b", `a"b`, "-x", ""} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/api/v1/projects", func(w http.ResponseWriter, _ *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"projects": []map[string]string{{"id": id, "name": "p1"}}})
+		})
+		mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, `{"hosts":[{"id":"h1","agent_id":"a1","hostname":"web-01","primary_alias":"web-01","approval_status":"approved"}]}`)
+		})
+		s := httptest.NewServer(mux)
+		dir := sshHome(t, s.URL)
+		if r := cli(t, "", "ssh", "setup"); r.code == 0 {
+			t.Errorf("project %q: %+v", id, r)
+		} else if id != "" && !strings.Contains(r.errOut, "SSH configuration cannot have") {
+			t.Errorf("project %q: refused with %q", id, r.errOut)
+		}
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Errorf("project %q: it wrote something", id)
+		}
+		s.Close()
+	}
+}
+
 // OpenSSH reads our file as meant.
 func TestSSHReadsTheFile(t *testing.T) {
 	ssh, err := exec.LookPath("ssh")
