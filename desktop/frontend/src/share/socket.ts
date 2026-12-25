@@ -55,13 +55,15 @@ function once(path: string, on: Events, signal: AbortSignal): Promise<{ opened: 
     ws.binaryType = "arraybuffer";
     let opened = false;
     ws.addEventListener("open", () => {
+        if (signal.aborted) return ws.close(NORMAL);
         opened = true;
         on.onOpen?.((data) => ws.readyState === WebSocket.OPEN && ws.send(data));
     });
     ws.addEventListener("message", ({ data }: MessageEvent<string | ArrayBuffer>) => {
         if (!signal.aborted) on.onMessage(typeof data === "string" ? data : new Uint8Array(data));
     });
-    const close = () => ws.close(NORMAL);
+    // Browsers warn in the console when a socket is closed before it is open.
+    const close = () => ws.readyState !== WebSocket.CONNECTING && ws.close(NORMAL);
     signal.addEventListener("abort", close);
     return new Promise((resolve) =>
         ws.addEventListener("close", ({ code, reason }) => {

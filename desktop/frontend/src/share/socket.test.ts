@@ -10,6 +10,7 @@ import { type Ended, stayConnected } from "./socket";
 
 class Socket extends EventTarget {
     static all: Socket[] = [];
+    static readonly CONNECTING = 0;
     static readonly OPEN = 1;
     readyState = 1;
     close = vi.fn();
@@ -71,4 +72,14 @@ it("says nothing after it was stopped", async () => {
     await settle(60_000);
     expect(ended).toEqual([]);
     expect(Socket.all).toHaveLength(1);
+});
+
+it("waits for the connection before it closes one", () => {
+    const [ws] = Socket.all;
+    ws!.readyState = Socket.CONNECTING;
+    stop();
+    expect(ws!.close).not.toHaveBeenCalled();
+    ws!.readyState = Socket.OPEN;
+    ws!.dispatchEvent(new Event("open"));
+    expect(ws!.close).toHaveBeenCalledWith(1000);
 });
