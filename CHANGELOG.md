@@ -167,6 +167,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   it. Thanks to @basil-k-aji-dev (#671).
 - (files) An upload of several parts could fail when the agent confirmed a part very early.
   The old file stayed as it was.
+- (agents) **In a network with many hosts, [hosts behind other hosts](docs/hosts-behind-hosts.md)
+  kept long ways, or stayed offline although there was a short one**: with more than 16 neighbours a
+  gateway was seldom asked. It is now found within minutes. Needs updated agents.
 
 ### Removed (v2.2.0)
 

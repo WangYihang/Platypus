@@ -483,7 +483,7 @@ func (w *world) offersOfRaw(response string) []offer {
 		_, _ = io.WriteString(in, response)
 	}()
 	defer func() { _ = bad.listen.Close() }()
-	return a.relay.offers(context.Background())
+	return a.relay.offers(context.Background(), moreOffers)
 }
 
 // A load that large would end the program where it is doubled.

@@ -42,6 +42,12 @@ directly and asks for ways that take at most 0.7 of its time. It moves only afte
 such looks, and only while no terminal or transfer is open, as the server accepts one
 link for each agent and ends the old one.
 
+**Whom it asks.** 16 hosts at a time, of up to 256 known: 8 that had the shortest ways when
+they last answered, and 8 in turn, so that all are asked within 32 looks whatever some
+claim. An answer names the hosts on its way. Those are nearer to the server and are
+asked early too, so a gateway that one host has found is soon known to its neighbours.
+A host whose way is too long for one that waits looks again after 15 s.
+
 **Spreading.** An answer also has the number of connections on the busiest host of the
 way. If a way as good and as short carries clearly fewer, a host moves by chance, so
 that about half the difference does. One that carries many moves only if it is worth

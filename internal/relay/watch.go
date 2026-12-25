@@ -30,7 +30,8 @@ const (
 	mostSay  = 4 * time.Second
 	silentAt = 10 * time.Second // the link is given up, whatever else there is
 	proofAge = 3 * time.Second
-	lookTime = 2 * time.Minute // between looks for a better way
+	lookTime = 2 * time.Minute  // between looks for a better way
+	needTime = 15 * time.Second // the same, for others that this way is too long for
 	longHeld = time.Hour
 	slowOnes = 3           // slow answers in a row until it looks for another way
 	poor     = time.Second // a round trip that is slow, whatever was said of it
@@ -58,6 +59,7 @@ type watcher struct {
 	found   chan *Way
 
 	looking bool
+	looked  time.Time
 	saw     chan seen
 	better  int // looks in a row that found a better way
 }
@@ -141,11 +143,20 @@ func (h *watcher) run(ctx context.Context) error {
 		case <-look.C:
 			look.Reset(lookIn(lookTime))
 			h.look(ctx)
+		case <-h.r.needed:
+			h.hurry(look)
 		case s := <-h.saw:
 			if h.change(s) {
 				return ErrBetter
 			}
 		}
+	}
+}
+
+// hurry looks at once, unless it just did: the neighbours that wait ask often.
+func (h *watcher) hurry(look *time.Timer) {
+	if time.Since(h.looked) > needTime {
+		look.Reset(0)
 	}
 }
 
@@ -252,7 +263,7 @@ func (h *watcher) look(ctx context.Context) {
 	if h.way.addr == "" || h.looking {
 		return
 	}
-	h.looking = true
+	h.looking, h.looked = true, time.Now()
 	v := view{way: h.way, rtt: h.rtt, slow: h.slow >= slowOnes || h.rtt >= poor}
 	h.r.measured(func(w *Way) { v.way.Load = w.Load })
 	idle := h.link.Idle()
@@ -332,7 +343,7 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 			return seen{now: &w}
 		}
 	}
-	for _, o := range r.offers(ctx) {
+	for _, o := range r.offers(ctx, askTimeout) {
 		if o.next() == v.way.next() || !r.trusted(o.next()) {
 			continue
 		}
