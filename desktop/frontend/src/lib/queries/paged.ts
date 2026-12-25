@@ -47,13 +47,14 @@ export const pagedQuery = <T, P extends Page<T> = Page<T>>(
 export function usePagedList<T, P extends Page<T> = Page<T>>(
     queryKey: readonly unknown[],
     fetchPage: (cursor?: string) => Promise<P & Page<T>>,
-    opts: { enabled?: boolean; keepPrevious?: boolean; refetchInterval?: number; once?: boolean } = {},
+    opts: { enabled?: boolean; keepPrevious?: boolean; refetchInterval?: number | ((rows: readonly T[]) => number | undefined); once?: boolean } = {},
 ) {
     const query = useInfiniteQuery({
         ...pagedQuery(queryKey, fetchPage),
         enabled: opts.enabled ?? true,
         placeholderData: opts.keepPrevious ? keepPreviousData : undefined,
-        refetchInterval: opts.refetchInterval,
+        refetchInterval: ({ state: { data } }) =>
+            (typeof opts.refetchInterval === "function" ? opts.refetchInterval(data?.pages.flatMap((p) => p.items) ?? []) : opts.refetchInterval) ?? false,
         ...(opts.once && { staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false }),
     });
     const items = useMemo(

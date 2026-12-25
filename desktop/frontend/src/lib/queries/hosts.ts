@@ -8,6 +8,7 @@ import {
     type Host,
     type HostQuery,
     getHost,
+    getHostSummary,
     listHostFilters,
     listHostPage,
     listHostPlaces,
@@ -48,6 +49,10 @@ export function hostListQuery({
     };
 }
 
+/** While hosts come back after a stop of the server: who does not is offline
+ *  soon, and nothing else says so. */
+export const WAITING_MS = 5_000;
+
 const hostPages = (projectID: string, query: HostQuery) =>
     [qk.hostPages(projectID, query), (cursor?: string) => listHostPage(projectID, query, cursor)] as const;
 
@@ -68,7 +73,7 @@ export function useEarlyHostList(projectID: string | undefined) {
 export function useHostPages(projectID: string, query: HostQuery, refetchInterval?: number) {
     return usePagedList(...hostPages(projectID, query), {
         keepPrevious: true,
-        refetchInterval,
+        refetchInterval: (hosts) => (hosts.some((h) => h.waiting) ? WAITING_MS : refetchInterval),
     });
 }
 
@@ -158,6 +163,15 @@ export function useHostsOfProjects(projects: readonly { id: string }[], text: st
 }
 
 const hostsOf = (results: { data?: { items: Host[] } }[]) => results.flatMap((r) => r.data?.items ?? []);
+
+/** How many hosts are online, wait for the server, or are offline. */
+export function useHostSummary(projectID: string, refetchInterval?: number) {
+    return useQuery({
+        queryKey: qk.hostSummary(projectID),
+        queryFn: () => getHostSummary(projectID),
+        refetchInterval: ({ state: { data } }) => (data?.waiting ? WAITING_MS : (refetchInterval ?? false)),
+    });
+}
 
 /** What the host list can be filtered by, with counts. */
 export function useHostFilters(projectID: string, refetchInterval?: number) {

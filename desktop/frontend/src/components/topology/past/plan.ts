@@ -41,7 +41,7 @@ export function treeAt(state: State, machines: ReadonlyMap<string, TopologyMachi
             id,
             name: hostName({ ...machine, id }),
             state: online ? "online" : waiting ? "waiting" : "offline",
-            machine: { ...machine, online, approval_status: "approved" },
+            machine: { ...machine, online, waiting: !online && waiting, approval_status: "approved" },
             parent: parents.get(id)!,
             ...(online ? { link: { a: parents.get(id)!, b: id, up: true, rtt_ns: link.rtt === undefined ? undefined : Math.max(link.rtt, 0.5) * 1e6, ...(link.via === HIDDEN && { through_another: true }) } } : { since: sinceText(since) }),
         }];

@@ -59,6 +59,8 @@ export function absoluteTimestamp(value: string | Date | null | undefined): stri
 // HostPresence is the slice of a host row presence needs.
 export interface HostPresence {
     online?: boolean;
+    /** Not online as the server had stopped, and not yet offline. */
+    waiting?: boolean;
     last_seen_at?: string | null;
     approval_status?: string;
 }
@@ -79,6 +81,7 @@ export function hostPending(h: HostPresence): boolean {
 // hostState is how a host's presence reads, for StatusDot and Badge.
 export function hostState(h: HostPresence): { tone: Tone; label: string } {
     if (hostPending(h)) return { tone: "warning", label: t("common:host.pending") };
+    if (h.waiting && !hostOnline(h)) return { tone: "info", label: t("common:host.waiting") };
     return hostOnline(h)
         ? { tone: "success", label: t("common:host.online") }
         : { tone: "neutral", label: t("common:host.offline") };

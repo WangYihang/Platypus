@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation } from "react-router-dom";
 
 import EnrollmentWaitBanner from "@/components/EnrollmentWaitBanner";
@@ -8,10 +7,9 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostsHref, projectHref } from "@/layout/nav";
 import SubNav from "@/layout/SubNav";
 import { useRouteHost } from "@/layout/useRouteHost";
-import { type HostFilterValues, getHostSummary } from "@/lib/api";
+import type { HostFilterValues } from "@/lib/api";
 import { counted } from "@/lib/nouns";
-import { DECIDED, useHostFilters } from "@/lib/queries/hosts";
-import { qk } from "@/lib/queryKeys";
+import { DECIDED, useHostFilters, useHostSummary } from "@/lib/queries/hosts";
 import { useAccess } from "@/lib/useAccess";
 
 import EnrollAgentButton from "./fleet/enroll/EnrollAgentButton";
@@ -28,10 +26,7 @@ export default function HostsShell() {
     const project = useCurrentProject();
     const { can } = useAccess(project.id);
     const { hostID } = useRouteHost();
-    const { data: counts } = useQuery({
-        queryKey: qk.hostSummary(project.id),
-        queryFn: () => getHostSummary(project.id),
-    });
+    const { data: counts } = useHostSummary(project.id);
     const { data: filters } = useHostFilters(project.id);
     // The list says how to get a first host, with the same button.
     const { pathname } = useLocation();
@@ -62,6 +57,11 @@ export default function HostsShell() {
                         <Badge tone={counts.online > 0 ? "success" : "neutral"} dot>
                             {t("hosts:online", { n: counts.online })}
                         </Badge>
+                        {counts.waiting > 0 && (
+                            <Badge tone="info" dot>
+                                {t("hosts:waiting", { n: counts.waiting })}
+                            </Badge>
+                        )}
                         {counts.offline > 0 && <Badge dot>{t("hosts:offline", { n: counts.offline })}</Badge>}
                         {!!filters?.shared_machine && (
                             <Link
