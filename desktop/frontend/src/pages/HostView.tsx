@@ -19,7 +19,7 @@ import { useInstalledPluginIDs, usePluginReports } from "@/lib/installedPlugins"
 import type { Access } from "@/lib/permissions";
 import PrepareBar from "@/preparation/PrepareBar";
 import { installedSoFar, isNew } from "@/preparation/state";
-import { useGoOn, usePhase } from "@/preparation/usePhase";
+import { useAwaited, useGoOn, usePhase } from "@/preparation/usePhase";
 import { usePreparation } from "@/preparation/usePreparation";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, hostOnline, hostPending } from "@/lib/time";
@@ -188,13 +188,15 @@ function Prepared({ host, p, access }: { host: Host; p: Preparation; access: Acc
 // asks the host. While they are being installed, those that came since are among them.
 function useHostPlugins(projectID: string, host: Host | undefined, { can }: Access) {
     const agentID = host?.agent_id ?? "";
-    const { data } = usePreparation(host);
-    const preparation = host && data;
     const { ids } = useInstalledPluginIDs(projectID, can("plugins:read") ? agentID : "");
+    const bare = ids?.size === 0;
+    const { data } = usePreparation(host, bare);
+    const preparation = host && data;
+    const awaited = useAwaited(bare && (preparation?.state ?? "none") === "none");
     const { data: reports = [] } = usePluginReports(projectID, can("rpc:invoke") ? agentID : "");
     const installed = useMemo(() => ids && new Set([...ids, ...(preparation ? installedSoFar(preparation) : [])]), [ids, preparation]);
     // Until it is read the row of the host says it.
-    const preparing = (preparation ?? host?.preparing)?.state === "running";
+    const preparing = awaited || (preparation ?? host?.preparing)?.state === "running";
     return { installed, reports, preparation, preparing };
 }
 
