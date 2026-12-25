@@ -138,6 +138,10 @@ func TestRedactor_Command(t *testing.T) {
 			t.Errorf("Command(%q) = %q, want it unchanged", in, got)
 		}
 	}
+	r = NewRedactor(masked("a-b", "[xy]z", "p?n*"), true)
+	if got := r.Command("--a-b 1 yz=2 pin=3 n=4 c-yz=5"); got != "--a-b "+Mask+" yz="+Mask+" pin="+Mask+" n=4 c-yz="+Mask {
+		t.Errorf("patterns of its own: %q", got)
+	}
 	// Outside masked mode commands are shown as recorded.
 	for _, r := range []*Redactor{NewRedactor(nil, true), NewRedactor(nil, false)} {
 		if got := r.Command("export API_TOKEN=abc"); got != "export API_TOKEN=abc" {
@@ -146,10 +150,65 @@ func TestRedactor_Command(t *testing.T) {
 	}
 }
 
+// Logs have secrets as JSON and logfmt, and the arguments of a command too.
+func TestRedactor_Structured(t *testing.T) {
+	r := NewRedactor(masked(), true)
+	for in, want := range map[string]string{
+		`{"user":"bob","password":"hunter2","n":1}`:            `{"user":"bob","password":` + Mask + `,"n":1}`,
+		`{"password" : "a \"b\" c\\", "n": "x"}`:               `{"password" : ` + Mask + `, "n": "x"}`,
+		`{"api-key":"a b","db.password":"x"}`:                  `{"api-key":` + Mask + `,"db.password":` + Mask + `}`,
+		`{"password":123456,"token":-1.5e3}`:                   `{"password":` + Mask + `,"token":` + Mask + `}`,
+		`{"tokens":["a b","c"],"n":[1]}`:                       `{"tokens":` + Mask + `,"n":[1]}`,
+		`{"credentials":{"user":"bob","secret":"x"}}`:          `{"credentials":{"user":"bob","secret":` + Mask + `}}`,
+		`{"log":"{\"password\":\"a \\\"b c\",\"n\":1}","x":2}`: `{"log":"{\"password\":` + Mask + `,\"n\":1}","x":2}`,
+		`{"log":"{\"password\":\"a b","x":2}`:                  `{"log":"{\"password\":` + Mask + `","x":2}`,
+		`{'password': 'hunter2', 'n': 1}`:                      `{'password': ` + Mask + `, 'n': 1}`,
+		`{"password"=>"hunter2", "n"=>1}`:                      `{"password"=>` + Mask + `, "n"=>1}`,
+		`{ user: 'bob', password: 'hun ter2' }`:                `{ user: 'bob', password: ` + Mask + ` }`,
+		`level=info password="a \"b\" c" user=bob`:             `level=info password=` + Mask + ` user=bob`,
+		`msg="login" db_password=x, n=1`:                       `msg="login" db_password=` + Mask + ` n=1`,
+		`x-api-key=x n-m=1`:                                    `x-api-key=` + Mask + ` n-m=1`,
+		// A line that was cut.
+		`{"n":1,"password":"hunter2 hun`:  `{"n":1,"password":` + Mask,
+		`{"n":1,"tokens":["hunter2", "hu`: `{"n":1,"tokens":` + Mask,
+		`DB_PASSWORD="hunter2 hun`:        `DB_PASSWORD=` + Mask,
+	} {
+		if got := r.Command(in); got != want {
+			t.Errorf("Command(%s)\n got %s\nwant %s", in, got, want)
+		}
+	}
+	for _, in := range []string{
+		`{"password":null,"token":true,"secret": false}`, `{'password': None}`, `{"msg":"password: wrong","code":401}`,
+		`{"a":"password","b":"token"}`, `{"user":"bob","n":[1,2]}`, `password: wrong`, `session: opened for "bob"`,
+		`["token", "password"]`, `{"time":"2026-01-02T03:04:05Z","path":"C:\\token\\"}`,
+	} {
+		if got := r.Command(in); got != in {
+			t.Errorf("Command(%s) = %s, want it unchanged", in, got)
+		}
+	}
+}
+
+func BenchmarkRedactor_Command(b *testing.B) {
+	r := NewRedactor(masked(), true)
+	for name, part := range map[string]string{
+		"json":   `{"time":"2026-01-02T03:04:05Z","level":"info","msg":"order paid","user":"bob","n":17} `,
+		"secret": `{"level":"info","msg":"order paid","user":"bob","password":"hunter2","n":17,"url":"https://h/"} `,
+		"text":   `192.0.2.77 - - [02/Jan/2026:03:04:05 +0000] "GET /orders/17 HTTP/1.1" 200 48 "-" rt=0.2 `,
+	} {
+		line := strings.Repeat(part, 8000/len(part))
+		b.Run(name, func(b *testing.B) {
+			b.SetBytes(int64(len(line)))
+			for b.Loop() {
+				r.Command(line)
+			}
+		})
+	}
+}
+
 // Hosts choose how long a command is: masking takes time in proportion to it.
 func TestRedactor_LongCommands(t *testing.T) {
 	r := NewRedactor(masked(), true)
-	for _, part := range []string{"a=(x ", "-p (x ", "$a=(", "API_TOKEN=(x ", "a=a=", `"a='`, "mysql -", "curl '", "docker login "} {
+	for _, part := range []string{"a=(x ", "-p (x ", "$a=(", "API_TOKEN=(x ", "a=a=", `"a='`, "mysql -", "curl '", "docker login ", `"token":[`, `"a":"`, `"token":\"`, `token: "`, `\\`} {
 		start := time.Now()
 		r.Command(strings.Repeat(part, 100_000/len(part)))
 		if took := time.Since(start); took > 20*time.Second {
