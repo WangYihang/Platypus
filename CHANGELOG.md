@@ -47,6 +47,9 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 
 ### Changed (v2.4.0)
 
+- (alerts) **Hosts that go offline together are one message**, such as a site that loses its connection; it was one every 30 seconds
+  while the server noticed them. The message waits while more hosts are silent, for up to 90 seconds. A host that goes alone is told as
+  soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
 - (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
 
 ## v2.3.0 (Unreleased)
