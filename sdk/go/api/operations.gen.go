@@ -392,6 +392,13 @@ func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid stri
 	return call[PackageFileCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/package-audit/check-files"})
 }
 
+// CommentAlert: Comment on an alert
+// Needs alerts:ack. Whoever may read the alert reads the comment. It is plain
+// text and cannot be changed, only deleted. An alert may have 100.
+func (c *Client) CommentAlert(ctx context.Context, pid string, id string, body *CommentAlertRequest) (*AlertCommentView, error) {
+	return call[AlertCommentView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/" + url.PathEscape(id) + "/comments", body: body})
+}
+
 // CompareHostsQuery is what CompareHosts can be asked for.
 type CompareHostsQuery struct {
 	// Only rows of these statuses: different | missing | hidden | unknown | same (repeatable)
@@ -572,6 +579,12 @@ func (c *Client) DeleteAccountLink(ctx context.Context, id string) error {
 // Needs alerts:manage. Its messages are deleted too, also those not sent yet.
 func (c *Client) DeleteAlertChannel(ctx context.Context, pid string, id string) (*DeletedAlertChannel, error) {
 	return call[DeletedAlertChannel](ctx, c, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_channels/" + url.PathEscape(id)})
+}
+
+// DeleteAlertComment: Delete a comment on an alert
+// Needs alerts:ack for the caller's own, alerts:manage for that of somebody else.
+func (c *Client) DeleteAlertComment(ctx context.Context, pid string, id string, cid string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/" + url.PathEscape(id) + "/comments/" + url.PathEscape(cid)})
 }
 
 // DeleteAlertRule: Delete an alert rule
@@ -3780,6 +3793,15 @@ func (c *Client) RejectHost(ctx context.Context, pid string, hid string, body *A
 	return call[RejectHostAnswer](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/reject", body: body})
 }
 
+// ReleaseAlerts: Give alerts back
+// Needs alerts:ack. Nobody works on these alerts any more, and channels that
+// were told of them hear so, with the urgency of the alert. Only open alerts that
+// the caller has are changed and counted. An id that names no alert is a 404, as
+// when taking them.
+func (c *Client) ReleaseAlerts(ctx context.Context, pid string, body *ReleaseAlertsRequest) (*ReleasedAlerts, error) {
+	return call[ReleasedAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/release", body: body})
+}
+
 // RemoveHost: Remove a host and its agent
 // The agent deletes what it made on the host and ends. Its certificates are
 // revoked and the host is archived, also when the agent is offline or too old
@@ -4316,6 +4338,16 @@ type StopContainerQuery struct {
 // would_delete, unless delete is true. Needs hosts:exec. Rate limited.
 func (c *Client) StopContainer(ctx context.Context, pid string, hid string, cid string, q *StopContainerQuery) (*ContainerActionResult, error) {
 	return call[ContainerActionResult](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/" + url.PathEscape(cid) + "/stop", query: query(q)})
+}
+
+// TakeAlerts: Take alerts
+// Needs alerts:ack. The caller works on these alerts now, and channels that were
+// told of them hear so. All or none: an id that names no alert of the project, or
+// one of a kind the caller may not read, is a 404. Alerts that are not open or that
+// the caller has already are not counted. One that somebody else has stays theirs
+// and is in others, unless take_over is set.
+func (c *Client) TakeAlerts(ctx context.Context, pid string, body *TakeAlertsRequest) (*TakenAlerts, error) {
+	return call[TakenAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/take", body: body})
 }
 
 // TestAlertChannel: Test an alert channel

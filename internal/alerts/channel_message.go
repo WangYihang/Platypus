@@ -73,6 +73,8 @@ func (m message) title() string {
 	var parts []string
 	parts = m.counted(parts, m.total[storage.AlertEventOpened], newAlerts)
 	parts = m.counted(parts, m.total[storage.AlertEventResolved], alertsOver)
+	parts = m.counted(parts, m.total[storage.AlertEventTaken], alertsTaken)
+	parts = m.counted(parts, m.total[storage.AlertEventReleased], alertsFreed)
 	parts = m.counted(parts, m.hostsAll.Offline, hostsOffline)
 	parts = m.counted(parts, m.hostsAll.Online, hostsOnline)
 	parts = m.countedEvents(parts)
@@ -148,7 +150,9 @@ type jsonAlert struct {
 	LastSeenAt     time.Time  `json:"last_seen_at"`
 	ResolvedAt     *time.Time `json:"resolved_at,omitempty"`
 	ResolvedReason string     `json:"resolved_reason,omitempty"`
-	URL            string     `json:"url"`
+	// TakenBy is the name of whoever works on it.
+	TakenBy string `json:"taken_by,omitempty"`
+	URL     string `json:"url"`
 }
 
 // jsonHost is a host that went online or offline.
@@ -185,6 +189,8 @@ type jsonBody struct {
 	Total    int         `json:"total"`
 	Opened   int         `json:"opened"`
 	Resolved int         `json:"resolved"`
+	Taken    int         `json:"taken,omitempty"`
+	Released int         `json:"released,omitempty"`
 	Alerts   []jsonAlert `json:"alerts"`
 	// The same for hosts; absent without any.
 	HostsOnline  int        `json:"hosts_online,omitempty"`
@@ -199,6 +205,7 @@ func (m message) json() jsonBody {
 	b := jsonBody{
 		Version: jsonVersion, Event: "alerts", DeliveryID: m.delivery, SentAt: m.now.UTC().Truncate(time.Second), Text: m.title(), URL: href,
 		Total: m.alerts(), Opened: m.total[storage.AlertEventOpened], Resolved: m.total[storage.AlertEventResolved],
+		Taken: m.total[storage.AlertEventTaken], Released: m.total[storage.AlertEventReleased],
 		Alerts:      make([]jsonAlert, len(m.listed)),
 		HostsOnline: m.hostsAll.Online, HostsOffline: m.hostsAll.Offline,
 	}
@@ -235,7 +242,7 @@ func (m message) json() jsonBody {
 		*v = jsonAlert{
 			ID: a.ID, Event: a.Event, Rule: a.RuleName, Kind: a.Kind, Severity: a.Severity, Title: a.Title, Detail: a.Detail,
 			Count: a.Count, OpenedAt: time.UnixMilli(a.OpenedAt).UTC(), LastSeenAt: time.UnixMilli(a.LastSeenAt).UTC(),
-			URL: m.web + alertPath(a.Alert),
+			TakenBy: a.TakenByName, URL: m.web + alertPath(a.Alert),
 		}
 		v.Host.ID, v.Host.Name = a.HostID, a.Hostname
 		if a.State == storage.AlertResolved {

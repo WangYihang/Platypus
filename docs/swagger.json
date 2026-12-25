@@ -9654,6 +9654,86 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/alerts/release": {
+            "post": {
+                "description": "Needs alerts:ack. Nobody works on these alerts any more, and channels that\nwere told of them hear so, with the urgency of the alert. Only open alerts that\nthe caller has are changed and counted. An id that names no alert is a 404, as\nwhen taking them.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Give alerts back",
+                "operationId": "release_alerts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "1 to 200 alert ids",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReleaseAlertsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReleasedAlerts"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such alert",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "ids": [
+                        "0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21"
+                    ]
+                },
+                "x-permissions": [
+                    "alerts:ack"
+                ],
+                "x-samples": [
+                    {
+                        "lang": "platypus-cli",
+                        "source": "platypus-cli alert take --release ALERT"
+                    }
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/alerts/summary": {
             "get": {
                 "description": "By severity, over the kinds the caller may read.",
@@ -9703,6 +9783,86 @@
                     "hosts:read"
                 ],
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/projects/{pid}/alerts/take": {
+            "post": {
+                "description": "Needs alerts:ack. The caller works on these alerts now, and channels that were\ntold of them hear so. All or none: an id that names no alert of the project, or\none of a kind the caller may not read, is a 404. Alerts that are not open or that\nthe caller has already are not counted. One that somebody else has stays theirs\nand is in others, unless take_over is set.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Take alerts",
+                "operationId": "take_alerts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "1 to 200 alert ids",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TakeAlertsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TakenAlerts"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such alert",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "ids": [
+                        "0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21"
+                    ]
+                },
+                "x-permissions": [
+                    "alerts:ack"
+                ],
+                "x-samples": [
+                    {
+                        "lang": "platypus-cli",
+                        "source": "platypus-cli alert take ALERT"
+                    }
+                ]
             }
         },
         "/api/v1/projects/{pid}/alerts/{id}": {
@@ -9766,6 +9926,153 @@
                         "lang": "platypus-cli",
                         "source": "platypus-cli alert show ALERT"
                     }
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/alerts/{id}/comments": {
+            "post": {
+                "description": "Needs alerts:ack. Whoever may read the alert reads the comment. It is plain\ntext and cannot be changed, only deleted. An alert may have 100.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Comment on an alert",
+                "operationId": "comment_alert",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Alert ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The comment",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CommentAlertRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such alert",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the alert has as many comments as it may have",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "body": "logrotate had not run since yesterday; ran it by hand."
+                },
+                "x-permissions": [
+                    "alerts:ack"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/alerts/{id}/comments/{cid}": {
+            "delete": {
+                "description": "Needs alerts:ack for the caller's own, alerts:manage for that of somebody else.",
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Delete a comment on an alert",
+                "operationId": "delete_alert_comment",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Alert ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "5d2e7b90-1f4c-4a86-93be-c70d8a61f2e4",
+                        "description": "Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such comment",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "alerts:ack"
                 ]
             }
         },
@@ -32151,8 +32458,10 @@
                 "hosts_online",
                 "id",
                 "opened",
+                "released",
                 "resolved",
-                "state"
+                "state",
+                "taken"
             ],
             "properties": {
                 "attempts": {
@@ -32184,7 +32493,10 @@
                     "type": "integer"
                 },
                 "opened": {
-                    "description": "Opened and Resolved count alerts, without those deleted since.",
+                    "description": "Opened, Resolved, Taken and Released count alerts, without those deleted\nsince. Released ones were given back.",
+                    "type": "integer"
+                },
+                "released": {
                     "type": "integer"
                 },
                 "resolved": {
@@ -32197,6 +32509,9 @@
                         "sent",
                         "failed"
                     ]
+                },
+                "taken": {
+                    "type": "integer"
                 }
             }
         },
@@ -32439,6 +32754,33 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AlertCommentView": {
+            "type": "object",
+            "required": [
+                "body",
+                "created_at_ms",
+                "id",
+                "user_id"
+            ],
+            "properties": {
+                "body": {
+                    "type": "string"
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "user_name": {
+                    "description": "UserName is absent when the user is deleted.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView": {
             "type": "object",
             "required": [
@@ -32465,7 +32807,9 @@
                     "type": "string",
                     "enum": [
                         "opened",
-                        "resolved"
+                        "resolved",
+                        "taken",
+                        "released"
                     ]
                 },
                 "finished_at_ms": {
@@ -32486,6 +32830,61 @@
                         "sent",
                         "failed"
                     ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertHolder": {
+            "type": "object",
+            "required": [
+                "id",
+                "taken_by"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "taken_by": {
+                    "type": "string"
+                },
+                "taken_by_name": {
+                    "description": "TakenByName is absent when the user is deleted.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertLastTime": {
+            "type": "object",
+            "required": [
+                "comments",
+                "id",
+                "last_seen_at_ms",
+                "opened_at_ms"
+            ],
+            "properties": {
+                "comments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView"
+                    }
+                },
+                "finished_at_ms": {
+                    "description": "FinishedAtMs is absent while it is not over.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_seen_at_ms": {
+                    "type": "integer"
+                },
+                "opened_at_ms": {
+                    "type": "integer"
+                },
+                "taken_by": {
+                    "type": "string"
+                },
+                "taken_by_name": {
+                    "type": "string"
                 }
             }
         },
@@ -32791,6 +33190,16 @@
                         }
                     ]
                 },
+                "comments": {
+                    "description": "Comments are what people wrote about it, the oldest first. A list of\nalerts has only their number.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView"
+                    }
+                },
+                "comments_total": {
+                    "type": "integer"
+                },
                 "count": {
                     "description": "Count is how often it happened.",
                     "type": "integer"
@@ -32848,6 +33257,14 @@
                 "last_seen_at_ms": {
                     "type": "integer"
                 },
+                "last_time": {
+                    "description": "LastTime is the newest earlier alert of the same rule about the same thing\nthat has comments. A list of alerts leaves it out.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertLastTime"
+                        }
+                    ]
+                },
                 "muted_until_ms": {
                     "description": "MutedUntilMs is set while messages about the alert are held back.",
                     "type": "integer"
@@ -32893,6 +33310,16 @@
                         "acknowledged",
                         "resolved"
                     ]
+                },
+                "taken_at_ms": {
+                    "type": "integer"
+                },
+                "taken_by": {
+                    "description": "TakenBy works on it since TakenAtMs, absent for nobody. Both stay when\nthe alert ends.",
+                    "type": "string"
+                },
+                "taken_by_name": {
+                    "type": "string"
                 },
                 "texts": {
                     "description": "Texts are title, detail and resolved_reason by code, for the web UI in\nother languages; absent for an alert that an older server stored.",
@@ -34623,6 +35050,19 @@
                 },
                 "total": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CommentAlertRequest": {
+            "type": "object",
+            "required": [
+                "body"
+            ],
+            "properties": {
+                "body": {
+                    "description": "Body is plain text of at most 2,000 characters.",
+                    "type": "string",
+                    "example": "logrotate had not run since yesterday; ran it by hand."
                 }
             }
         },
@@ -40209,6 +40649,35 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.ReleaseAlertsRequest": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "ids": {
+                    "description": "IDs are 1 to 200 alert ids.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReleasedAlerts": {
+            "type": "object",
+            "required": [
+                "released"
+            ],
+            "properties": {
+                "released": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.RemovedHost": {
             "type": "object",
             "required": [
@@ -41926,6 +42395,47 @@
                 "start_command": {
                     "description": "StartCommand is run on the host, by the user RunAs.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.TakeAlertsRequest": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "ids": {
+                    "description": "IDs are 1 to 200 alert ids.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21"
+                    ]
+                },
+                "take_over": {
+                    "description": "TakeOver takes also those that somebody else has.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.TakenAlerts": {
+            "type": "object",
+            "required": [
+                "others",
+                "taken"
+            ],
+            "properties": {
+                "others": {
+                    "description": "Others are those that somebody else has. They stayed as they are.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertHolder"
+                    }
+                },
+                "taken": {
+                    "type": "integer"
                 }
             }
         },

@@ -132,6 +132,18 @@ func bothExamples(t *testing.T) []oneMessage {
 	late := alert(storage.AlertOomKill, storage.AlertEventOpened, "web-01")
 	late.State = storage.AlertResolved
 	add("alert told late", message{total: map[string]int{storage.AlertEventOpened: 1}, listed: []storage.NoticedAlert{late}})
+	const taken, released = storage.AlertEventTaken, storage.AlertEventReleased
+	has := func(name string, a storage.NoticedAlert) storage.NoticedAlert {
+		a.TakenBy, a.TakenByName = "u", name
+		return a
+	}
+	add("alert with somebody on it", message{total: map[string]int{storage.AlertEventOpened: 1},
+		listed: []storage.NoticedAlert{has("lina", alert(storage.AlertUsageHigh, storage.AlertEventOpened, "web-01"))}})
+	add("alerts taken", message{total: map[string]int{taken: 2}, listed: []storage.NoticedAlert{
+		has("lina", alert(storage.AlertUsageHigh, taken, "web-01")), has("", alert(storage.AlertServiceFailed, taken, "web-02"))}})
+	add("alert given back", message{total: map[string]int{released: 1}, listed: []storage.NoticedAlert{alert(storage.AlertUsageHigh, released, "web-01")}})
+	add("many hosts taken", many(func(_ int, a *storage.NoticedAlert) { *a = has("lina", *a) }, storage.AlertHostOffline, taken))
+	add("many hosts given back", many(same, storage.AlertHostOffline, released))
 	add("alerts deleted since", message{})
 
 	hosts := []storage.NoticedHost{{ID: "1", Name: "web-01", Online: true, At: ms}, {ID: "2", Name: "web-02", At: ms}, {ID: "3", Name: "web-03", At: ms - 9e5, ChangedAt: ms}}

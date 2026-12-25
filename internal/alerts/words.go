@@ -21,6 +21,8 @@ func (a amount) in(l translate.Language, n int) string {
 var (
 	newAlerts    = amount{"%d new alert", "%d new alerts", "%d 条新告警"}
 	alertsOver   = amount{"%d alert is over", "%d alerts are over", "%d 条告警已结束"}
+	alertsTaken  = amount{"%d alert taken", "%d alerts taken", "%d 条告警开始处理"}
+	alertsFreed  = amount{"%d alert given back", "%d alerts given back", "%d 条告警无人处理"}
 	hostsOffline = amount{"%d host went offline", "%d hosts went offline", "%d 台主机离线"}
 	hostsOnline  = amount{"%d host came online", "%d hosts came online", "%d 台主机上线"}
 
@@ -91,6 +93,7 @@ var (
 	andOthers = translate.Both("%s and %d more", "%[1]s 等")
 	betweens  = translate.Both(", ", "、")
 	over      = translate.Both("over", "已结束")
+	taken     = translate.Both("taken", "处理中")
 	online    = translate.Both("online", "上线")
 	offline   = translate.Both("offline", "离线")
 
@@ -101,6 +104,9 @@ var (
 	suchAs        = translate.Both("%s, such as: %s", "%s，例如：%s")
 	isOver        = translate.Both("It is over by now.", "现在已经结束。")
 	isOverSince   = translate.Both("It is over since %s.", "已于 %s 结束。")
+	takenBy       = translate.Both("%s is working on it.", "%s 正在处理。")
+	takenByOne    = translate.Both("Somebody is working on it.", "有人正在处理。")
+	nobodyHas     = translate.Both("It was given back: nobody is working on it now.", "处理人已放弃处理，目前无人处理。")
 	theyAre       = translate.Both("They are %s by now.", "现在已经%s。")
 	itIsSince     = translate.Both("It is %s since %s.", "之后在 %[2]s %[1]s。")
 	onlineSince   = translate.Both("[%s] %s: since %s", "[%s] %s，上线时间：%s")

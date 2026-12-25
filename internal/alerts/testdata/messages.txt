@@ -240,6 +240,58 @@ Production：1 条新告警
 [中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 2026-12-22 05:12 UTC 终止了它，当时它占用 3072 MB。已于 2026-12-22 05:12 UTC 结束。
 (查看告警)
 
+## alert with somebody on it
+
+1 new alert in Production
+[medium] web-01: Disk /var is 93% full. At 90% or more for 15 min, up to 2026-12-22 05:12 UTC. lina is working on it.
+(Open alerts)
+
+Production：1 条新告警
+[中] web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 2026-12-22 05:12 UTC。lina 正在处理。
+(查看告警)
+
+## alerts taken
+
+2 alerts taken in Production
+[taken] web-01: Disk /var is 93% full. lina is working on it.
+[taken] web-02: 4 new problems. Somebody is working on it.
+(Open alerts)
+
+Production：2 条告警开始处理
+[处理中] web-01：磁盘 /var 已用 93%。lina 正在处理。
+[处理中] web-02：4 个新的故障。有人正在处理。
+(查看告警)
+
+## alert given back
+
+1 alert given back in Production
+[medium] web-01: Disk /var is 93% full. It was given back: nobody is working on it now.
+(Open alerts)
+
+Production：1 条告警无人处理
+[中] web-01：磁盘 /var 已用 93%。处理人已放弃处理，目前无人处理。
+(查看告警)
+
+## many hosts taken
+
+5 alerts taken in Production
+[taken] 5 hosts offline: web-01, web-02, web-03 and 2 more. lina is working on it.
+(Open alerts)
+
+Production：5 条告警开始处理
+[处理中] 5 台主机离线：web-01、web-02、web-03 等。lina 正在处理。
+(查看告警)
+
+## many hosts given back
+
+5 alerts given back in Production
+[medium] 5 hosts offline: web-01, web-02, web-03 and 2 more. It was given back: nobody is working on it now.
+(Open alerts)
+
+Production：5 条告警无人处理
+[中] 5 台主机离线：web-01、web-02、web-03 等。处理人已放弃处理，目前无人处理。
+(查看告警)
+
 ## alerts deleted since
 
 Alerts in Production that have been deleted since

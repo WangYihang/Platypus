@@ -2488,7 +2488,11 @@ definitions:
         description: NextAttemptAtMs is when a pending one is sent, at the earliest.
         type: integer
       opened:
-        description: Opened and Resolved count alerts, without those deleted since.
+        description: |-
+          Opened, Resolved, Taken and Released count alerts, without those deleted
+          since. Released ones were given back.
+        type: integer
+      released:
         type: integer
       resolved:
         type: integer
@@ -2498,6 +2502,8 @@ definitions:
         - sent
         - failed
         type: string
+      taken:
+        type: integer
     required:
     - attempts
     - created_at_ms
@@ -2506,8 +2512,10 @@ definitions:
     - hosts_online
     - id
     - opened
+    - released
     - resolved
     - state
+    - taken
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelFields:
     properties:
@@ -2713,6 +2721,25 @@ definitions:
     - kinds
     - until_ms
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertCommentView:
+    properties:
+      body:
+        type: string
+      created_at_ms:
+        type: integer
+      id:
+        type: string
+      user_id:
+        type: string
+      user_name:
+        description: UserName is absent when the user is deleted.
+        type: string
+    required:
+    - body
+    - created_at_ms
+    - id
+    - user_id
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView:
     properties:
       attempts:
@@ -2727,6 +2754,8 @@ definitions:
         enum:
         - opened
         - resolved
+        - taken
+        - released
         type: string
       finished_at_ms:
         type: integer
@@ -2748,6 +2777,44 @@ definitions:
     - channel_name
     - event
     - state
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertHolder:
+    properties:
+      id:
+        type: string
+      taken_by:
+        type: string
+      taken_by_name:
+        description: TakenByName is absent when the user is deleted.
+        type: string
+    required:
+    - id
+    - taken_by
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertLastTime:
+    properties:
+      comments:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView'
+        type: array
+      finished_at_ms:
+        description: FinishedAtMs is absent while it is not over.
+        type: integer
+      id:
+        type: string
+      last_seen_at_ms:
+        type: integer
+      opened_at_ms:
+        type: integer
+      taken_by:
+        type: string
+      taken_by_name:
+        type: string
+    required:
+    - comments
+    - id
+    - last_seen_at_ms
+    - opened_at_ms
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertMuteView:
     properties:
@@ -2972,6 +3039,15 @@ definitions:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCollecting'
         description: Collecting is set while the alert has its host collected every
           hour.
+      comments:
+        description: |-
+          Comments are what people wrote about it, the oldest first. A list of
+          alerts has only their number.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView'
+        type: array
+      comments_total:
+        type: integer
       count:
         description: Count is how often it happened.
         type: integer
@@ -3020,6 +3096,12 @@ definitions:
         type: string
       last_seen_at_ms:
         type: integer
+      last_time:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertLastTime'
+        description: |-
+          LastTime is the newest earlier alert of the same rule about the same thing
+          that has comments. A list of alerts leaves it out.
       muted_until_ms:
         description: MutedUntilMs is set while messages about the alert are held back.
         type: integer
@@ -3055,6 +3137,15 @@ definitions:
         - open
         - acknowledged
         - resolved
+        type: string
+      taken_at_ms:
+        type: integer
+      taken_by:
+        description: |-
+          TakenBy works on it since TakenAtMs, absent for nobody. Both stay when
+          the alert ends.
+        type: string
+      taken_by_name:
         type: string
       texts:
         allOf:
@@ -4401,6 +4492,15 @@ definitions:
     - offset
     - redaction
     - total
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CommentAlertRequest:
+    properties:
+      body:
+        description: Body is plain text of at most 2,000 characters.
+        example: logrotate had not run since yesterday; ran it by hand.
+        type: string
+    required:
+    - body
     type: object
   github_com_WangYihang_Platypus_internal_operations.ComparedCell:
     properties:
@@ -8599,6 +8699,25 @@ definitions:
     - refusing_hosts
     - server_enabled
     type: object
+  github_com_WangYihang_Platypus_internal_operations.ReleaseAlertsRequest:
+    properties:
+      ids:
+        description: IDs are 1 to 200 alert ids.
+        example:
+        - 0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21
+        items:
+          type: string
+        type: array
+    required:
+    - ids
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReleasedAlerts:
+    properties:
+      released:
+        type: integer
+    required:
+    - released
+    type: object
   github_com_WangYihang_Platypus_internal_operations.RemovedHost:
     properties:
       agent:
@@ -9918,6 +10037,35 @@ definitions:
         type: string
     required:
     - start_command
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.TakeAlertsRequest:
+    properties:
+      ids:
+        description: IDs are 1 to 200 alert ids.
+        example:
+        - 0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21
+        items:
+          type: string
+        type: array
+      take_over:
+        description: TakeOver takes also those that somebody else has.
+        type: boolean
+    required:
+    - ids
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.TakenAlerts:
+    properties:
+      others:
+        description: Others are those that somebody else has. They stayed as they
+          are.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertHolder'
+        type: array
+      taken:
+        type: integer
+    required:
+    - others
+    - taken
     type: object
   github_com_WangYihang_Platypus_internal_operations.TimelineConnection:
     properties:
@@ -23729,6 +23877,107 @@ paths:
       x-samples:
       - lang: platypus-cli
         source: platypus-cli alert show ALERT
+  /api/v1/projects/{pid}/alerts/{id}/comments:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:ack. Whoever may read the alert reads the comment. It is plain
+        text and cannot be changed, only deleted. An alert may have 100.
+      operationId: comment_alert
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Alert ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: The comment
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CommentAlertRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such alert
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the alert has as many comments as it may have
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Comment on an alert
+      tags:
+      - alerts
+      x-example:
+        body: logrotate had not run since yesterday; ran it by hand.
+      x-permissions:
+      - alerts:ack
+  /api/v1/projects/{pid}/alerts/{id}/comments/{cid}:
+    delete:
+      description: Needs alerts:ack for the caller's own, alerts:manage for that of
+        somebody else.
+      operationId: delete_alert_comment
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Alert ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: Comment ID
+        in: path
+        name: cid
+        required: true
+        type: string
+        x-example: 5d2e7b90-1f4c-4a86-93be-c70d8a61f2e4
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such comment
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete a comment on an alert
+      tags:
+      - alerts
+      x-permissions:
+      - alerts:ack
   /api/v1/projects/{pid}/alerts/acknowledge:
     post:
       consumes:
@@ -23796,6 +24045,61 @@ paths:
           }
       - lang: platypus-cli
         source: platypus-cli alert ack ALERT
+  /api/v1/projects/{pid}/alerts/release:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:ack. Nobody works on these alerts any more, and channels that
+        were told of them hear so, with the urgency of the alert. Only open alerts that
+        the caller has are changed and counted. An id that names no alert is a 404, as
+        when taking them.
+      operationId: release_alerts
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: 1 to 200 alert ids
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReleaseAlertsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReleasedAlerts'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such alert
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Give alerts back
+      tags:
+      - alerts
+      x-example:
+        ids:
+        - 0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21
+      x-permissions:
+      - alerts:ack
+      x-samples:
+      - lang: platypus-cli
+        source: platypus-cli alert take --release ALERT
   /api/v1/projects/{pid}/alerts/summary:
     get:
       description: By severity, over the kinds the caller may read.
@@ -23829,6 +24133,62 @@ paths:
       x-permissions:
       - hosts:read
       x-web-ui: true
+  /api/v1/projects/{pid}/alerts/take:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:ack. The caller works on these alerts now, and channels that were
+        told of them hear so. All or none: an id that names no alert of the project, or
+        one of a kind the caller may not read, is a 404. Alerts that are not open or that
+        the caller has already are not counted. One that somebody else has stays theirs
+        and is in others, unless take_over is set.
+      operationId: take_alerts
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: 1 to 200 alert ids
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.TakeAlertsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.TakenAlerts'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such alert
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Take alerts
+      tags:
+      - alerts
+      x-example:
+        ids:
+        - 0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21
+      x-permissions:
+      - alerts:ack
+      x-samples:
+      - lang: platypus-cli
+        source: platypus-cli alert take ALERT
   /api/v1/projects/{pid}/bulk_tasks:
     get:
       description: |-

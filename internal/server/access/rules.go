@@ -154,7 +154,11 @@ alerts:ack
 	POST /api/v1/projects/:pid/alert_mutes
 	DELETE /api/v1/projects/:pid/alert_mutes/:id
 	PATCH /api/v1/projects/:pid/alert_mutes/:id
+	POST /api/v1/projects/:pid/alerts/:id/comments
+	DELETE /api/v1/projects/:pid/alerts/:id/comments/:cid
 	POST /api/v1/projects/:pid/alerts/acknowledge
+	POST /api/v1/projects/:pid/alerts/release
+	POST /api/v1/projects/:pid/alerts/take
 alerts:manage
 	GET /api/v1/projects/:pid/alert_channels
 	POST /api/v1/projects/:pid/alert_channels

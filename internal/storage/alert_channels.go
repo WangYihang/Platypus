@@ -21,6 +21,8 @@ import (
 const (
 	AlertEventOpened   = "opened"
 	AlertEventResolved = "resolved"
+	AlertEventTaken    = "taken"
+	AlertEventReleased = "released"
 )
 
 // States of a delivery.
@@ -366,7 +368,8 @@ func setRuleChannels(ctx context.Context, tx *sql.Tx, rule *AlertRule, ids []str
 // ---------- notices, written with the alerts ----------
 
 // Each time an alert opens anew for a channel is a round: one "opened"
-// and, once the alert has stayed resolved, one "resolved".
+// and, once the alert has stayed resolved, one "resolved". What noteHolder tells
+// has rounds of its own.
 
 // noteOpened tells the channels of its rule about each new alert.
 func noteOpened(ctx context.Context, tx *sql.Tx, alertIDs []string, ms int64) error {
@@ -413,19 +416,29 @@ func noteReopened(ctx context.Context, tx *sql.Tx, alertID string, ms int64) err
 	}
 	// "resolved" in a message that did not arrive must not be tried again:
 	// it would come after the new "opened".
-	const unsent = `SELECT id FROM alert_deliveries WHERE state <> '` + DeliverySent + `'`
-	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT delivery_id FROM alert_notices WHERE alert_id = ? AND event = '`+AlertEventResolved+`' AND delivery_id IN (`+unsent+`)`, alertID)
+	return dropUnsent(ctx, tx, []string{alertID}, AlertEventResolved)
+}
+
+// dropUnsent forgets an event of these alerts where it has not arrived, and the
+// messages that had nothing else.
+func dropUnsent(ctx context.Context, tx *sql.Tx, alertIDs []string, event string) error {
+	in, args := inList(alertIDs)
+	where := ` WHERE event = '` + event + `' AND alert_id IN (` + in + `) AND (delivery_id IS NULL
+		OR delivery_id IN (SELECT id FROM alert_deliveries WHERE state <> '` + DeliverySent + `'))`
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT delivery_id FROM alert_notices`+where+` AND delivery_id IS NOT NULL`, args...)
 	if err != nil {
 		return err
 	}
 	deliveries, err := scanStrings(rows)
-	if err != nil || len(deliveries) == 0 {
+	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM alert_notices WHERE alert_id = ? AND event = '`+AlertEventResolved+`' AND delivery_id IN (`+unsent+`)`, alertID); err != nil {
+	//nolint:gosec // G202: constant fragments, values bound
+	if _, err := tx.ExecContext(ctx, `DELETE FROM alert_notices`+where, args...); err != nil || len(deliveries) == 0 {
 		return err
 	}
-	in, args := inList(deliveries)
+	in, args = inList(deliveries)
 	//nolint:gosec // G202: placeholders only
 	_, err = tx.ExecContext(ctx, `DELETE FROM alert_deliveries WHERE id IN (`+in+`) AND NOT EXISTS (
 		SELECT 1 FROM alert_notices n WHERE n.delivery_id = alert_deliveries.id) AND NOT EXISTS (
@@ -536,11 +549,14 @@ func bundleNotices(ctx context.Context, tx *sql.Tx, channelID, deliveryID string
 // NoticedAlert is an alert in a message.
 type NoticedAlert struct {
 	Event string
+	// TakenByName is the name of whoever has it now. One with an @ is left
+	// out, because it may be an address.
+	TakenByName string
 	*Alert
 }
 
 // DeliveryAlerts returns up to limit alerts of a message, what opened
-// before what is over and the worst first, and counts all by event.
+// before the rest and the worst first, and counts all by event.
 func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limit int) ([]NoticedAlert, map[string]int, error) {
 	total := map[string]int{}
 	rows, err := r.db.QueryContext(ctx, `SELECT event, COUNT(*) FROM alert_notices WHERE delivery_id = ? GROUP BY event`, deliveryID)
@@ -559,7 +575,8 @@ func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limi
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
-	listed, err := r.db.QueryContext(ctx, `SELECT `+alertCols+`, event FROM alerts JOIN (
+	listed, err := r.db.QueryContext(ctx, `SELECT `+alertCols+`, event,
+			COALESCE((SELECT u.username FROM users u WHERE u.id = alerts.taken_by AND u.username NOT LIKE '%@%'), '') FROM alerts JOIN (
 			SELECT alert_id, event FROM alert_notices WHERE delivery_id = ?) n ON n.alert_id = alerts.id
 		ORDER BY event, CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, hostname, id
 		LIMIT ?`, deliveryID, limit)
@@ -570,7 +587,7 @@ func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limi
 	var out []NoticedAlert
 	for listed.Next() {
 		var n NoticedAlert
-		if n.Alert, err = scanAlert(listed, &n.Event); err != nil {
+		if n.Alert, err = scanAlert(listed, &n.Event, &n.TakenByName); err != nil {
 			return nil, nil, err
 		}
 		out = append(out, n)

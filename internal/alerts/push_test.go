@@ -74,6 +74,8 @@ func TestPushPriority(t *testing.T) {
 		"medium":   {msg(opened, "medium"), 3, 5, "active"},
 		"low":      {msg(opened, "low"), 2, 2, "passive"},
 		"over":     {msg(storage.AlertEventResolved, "critical"), 2, 2, "passive"},
+		"taken":    {msg(storage.AlertEventTaken, "critical"), 2, 2, "passive"},
+		"free":     {msg(storage.AlertEventReleased, "critical"), 5, 10, "critical"},
 		"offline":  {message{hostsAll: storage.HostCounts{Offline: 1}}, 3, 5, "active"},
 		"online":   {message{hostsAll: storage.HostCounts{Online: 1}}, 2, 2, "passive"},
 		"test":     {message{test: true}, 3, 5, "active"},

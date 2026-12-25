@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/notify"
@@ -42,15 +43,15 @@ var settingFormats = map[string]struct {
 // priority is what a push service calls the severities.
 type priority[T any] struct{ critical, high, medium, low T }
 
-// of returns that of the worst alert that is new. Hosts that went offline
+// of returns that of the worst alert that is new or that nobody has any more. Hosts that went offline
 // are as bad as the alert of that is by default, and an opened terminal
 // should be seen too.
 func (p priority[T]) of(m message) T {
 	worst := ""
-	for _, a := range m.listed { // the worst first
-		if a.Event == storage.AlertEventOpened {
+	for _, a := range m.listed {
+		if (a.Event == storage.AlertEventOpened || a.Event == storage.AlertEventReleased) &&
+			(worst == "" || slices.Index(Severities, a.Severity) < slices.Index(Severities, worst)) {
 			worst = a.Severity
-			break
 		}
 	}
 	switch {

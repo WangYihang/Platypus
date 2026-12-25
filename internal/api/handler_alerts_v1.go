@@ -68,6 +68,7 @@ func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectI
 	g.POST("/alert_channels/:id/test", testAlertChannel(ops))
 	g.POST("/alert_deliveries/:id/retry", retryAlertDelivery(ops))
 	registerAlertMuteRoutes(g, ops)
+	registerAlertPeopleRoutes(g, ops)
 }
 
 // queryMs reads an optional time in Unix milliseconds.

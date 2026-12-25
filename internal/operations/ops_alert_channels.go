@@ -80,9 +80,12 @@ type AlertChannelDelivery struct {
 	NextAttemptAtMs int64  `json:"next_attempt_at_ms,omitempty"`
 	Error           string `json:"error,omitempty"`
 	FinishedAtMs    int64  `json:"finished_at_ms,omitempty"`
-	// Opened and Resolved count alerts, without those deleted since.
+	// Opened, Resolved, Taken and Released count alerts, without those deleted
+	// since. Released ones were given back.
 	Opened       int `json:"opened"`
 	Resolved     int `json:"resolved"`
+	Taken        int `json:"taken"`
+	Released     int `json:"released"`
 	HostsOnline  int `json:"hosts_online"`
 	HostsOffline int `json:"hosts_offline"`
 	Events       int `json:"events"`
@@ -113,7 +116,7 @@ type AlertDeliveryView struct {
 	ID          string `json:"id,omitempty"`
 	ChannelID   string `json:"channel_id"`
 	ChannelName string `json:"channel_name"`
-	Event       string `json:"event" enums:"opened,resolved"`
+	Event       string `json:"event" enums:"opened,resolved,taken,released"`
 	State       string `json:"state" enums:"pending,sent,failed"`
 	Attempts    int    `json:"attempts"`
 	// NextAttemptAtMs is when a pending one is sent, at the earliest.
@@ -294,7 +297,7 @@ func (s *Service) listAlertChannelDeliveries(ctx context.Context, c *Call, req *
 		v := alertDeliveryView(d.AlertDelivery)
 		out.Deliveries[i] = AlertChannelDelivery{
 			ID: v.ID, State: v.State, Attempts: v.Attempts, CreatedAtMs: d.CreatedAt, NextAttemptAtMs: v.NextAttemptAtMs, Error: v.Error,
-			FinishedAtMs: v.FinishedAtMs, Opened: d.Opened, Resolved: d.Resolved, HostsOnline: d.Hosts.Online, HostsOffline: d.Hosts.Offline,
+			FinishedAtMs: v.FinishedAtMs, Opened: d.Opened, Resolved: d.Resolved, Taken: d.Taken, Released: d.Released, HostsOnline: d.Hosts.Online, HostsOffline: d.Hosts.Offline,
 			Events: d.Events,
 		}
 	}
