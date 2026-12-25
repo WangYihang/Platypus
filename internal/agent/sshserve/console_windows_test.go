@@ -86,7 +86,8 @@ func TestUTF8(t *testing.T) {
 			t.Fatal(err)
 		}
 		in := "Write-Output \"" + text + "\"\n\"x\" | findstr /r \"^x\"\n\"findstr $LASTEXITCODE\"\nexit 6\n"
-		if out, code := run(cmd, strings.NewReader(in)); !strings.Contains(out, "\n"+text) || !strings.Contains(out, "findstr 0") || code != 6 {
+		// A shell can echo its commands: there a quote follows the text.
+		if out, code := run(cmd, strings.NewReader(in)); !strings.Contains(out, text+"\r\n") || !strings.Contains(out, "findstr 0") || code != 6 {
 			t.Errorf("%q reads its commands: %q, exit code %d", shell, out, code)
 		}
 	}
