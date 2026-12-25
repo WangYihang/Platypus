@@ -1922,6 +1922,16 @@ export class Operations {
     }
 
     /**
+     * Who works on the hosts now
+     * Open terminals, desktops and tunnels, running transfers and tasks, and commands
+     * that run for more than 2 seconds, the longest first, at most 500. Look before you
+     * restart something. It never says which command, file or port. Needs activity:read.
+     */
+    listHostWork(pid: string, query?: ListHostWorkQuery): Promise<t.HostWorkList> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/host_work`, { query });
+    }
+
+    /**
      * List a project's hosts
      * One page of the project's live (unarchived) hosts, with their tags
      * and latest security-scan summary, in hostname order unless sort says
@@ -4291,6 +4301,12 @@ export interface ListHostTransfersQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What listHostWork can be asked for. */
+export interface ListHostWorkQuery {
+    /** Only on this host */
+    host_id?: string;
 }
 
 /** What listHosts can be asked for. */

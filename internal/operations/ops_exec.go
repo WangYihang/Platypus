@@ -79,6 +79,9 @@ func (s *Service) exec(ctx context.Context, c *Call, req *ExecRequest) (*ExecRes
 		ctx, cancel = context.WithTimeout(ctx, d+execReplyGrace)
 		defer cancel()
 	}
+	running, ran := context.WithCancel(ctx)
+	defer ran()
+	s.noteWork(running, c, storage.WorkCommand)
 	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
 			Command: req.Command, Args: req.Args, Cwd: req.Cwd, Env: req.Env, TimeoutMs: timeout, Raw: req.Raw,

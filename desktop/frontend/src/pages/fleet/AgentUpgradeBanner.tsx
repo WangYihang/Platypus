@@ -17,6 +17,7 @@ import { upgradeReasons } from "./upgradeTexts";
 import { Badge } from "@/components/ui/badge";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useAccess } from "@/lib/useAccess";
+import { OthersAtWork } from "@/pages/host/work/later";
 import { useOpenTask } from "@/pages/tasks/useOpenTask";
 import { Alert } from "@/components/ui/alert";
 import { type T, useT } from "@/i18n";
@@ -112,7 +113,12 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                 onConfirm={() =>
                     start(confirm === "all" ? { all_affected: true } : { agent_ids: [...selected] })
                 }
-            />
+            >
+                <OthersAtWork
+                    projectID={projectID}
+                    hostIDs={summary.hosts.filter((h) => (confirm === "all" ? h.online : selected.has(h.agent_id))).map((h) => h.host_id)}
+                />
+            </ConfirmDialog>
         </div>
     );
 }

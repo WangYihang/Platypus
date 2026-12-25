@@ -19,6 +19,8 @@ hosts:read
 	list_inspection_runs
 	list_inspections
 	list_processes
+activity:read
+	list_host_work
 hosts:exec
 	exec
 files:read

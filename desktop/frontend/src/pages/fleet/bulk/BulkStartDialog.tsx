@@ -4,6 +4,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import FormDialog from "@/components/FormDialog";
 import { type Host, MAX_BULK_AGENTS } from "@/lib/api";
 import { explainInstallError } from "@/pages/host/plugins/installErrors";
+import { OthersAtWork } from "@/pages/host/work/later";
 import { useOpenTask } from "@/pages/tasks/useOpenTask";
 
 import BulkTargetList from "./BulkTargetList";
@@ -33,7 +34,8 @@ interface Props extends BulkDialogProps {
     // Asked before it starts: the number of hosts, typed in when there is
     // more than one, or a question in a dialog of its own. Nothing for an
     // action that changes nothing.
-    confirm?: "count" | { title: (count: number) => string; label: string; description: ReactNode };
+    // With disturbs it says who works on the hosts.
+    confirm?: "count" | { title: (count: number) => string; label: string; description: ReactNode; disturbs?: boolean };
     /** Red, as for what cannot be undone. */
     destructive?: boolean;
     start: (agentIDs: string[]) => Promise<{ id: string }>;
@@ -46,6 +48,7 @@ interface Props extends BulkDialogProps {
 // needs to know (children), a confirmation. The task's page takes over from
 // there.
 export default function BulkStartDialog({
+    projectID,
     hosts,
     selector,
     open,
@@ -125,7 +128,9 @@ export default function BulkStartDialog({
                     description={confirm.description}
                     confirmLabel={confirm.label}
                     onConfirm={go}
-                />
+                >
+                    {confirm.disturbs && <OthersAtWork projectID={projectID} hostIDs={[...selected]} />}
+                </ConfirmDialog>
             )}
         </>
     );

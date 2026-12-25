@@ -44,6 +44,7 @@ export * from "./backups";
 export * from "./devtools_git";
 export * from "./disk_space";
 export * from "./network_machines";
+export * from "./hostWork";
 export * from "./problems";
 export * from "./vulnerabilities";
 export * from "./containers";

@@ -3687,6 +3687,33 @@ type HostVulnerabilityCheck struct {
 	Unknown int64  `json:"unknown"`
 }
 
+type HostWorkItem struct {
+	// Automatic: a schedule or a new host began the task, not a person. The user
+	// is then the one who set it up.
+	Automatic bool   `json:"automatic"`
+	HostID    string `json:"host_id"`
+	// ID tells the entries apart.
+	ID string `json:"id"`
+	// One of: terminal, desktop, download, upload, command, tunnel, task
+	Kind        string `json:"kind"`
+	Mine        bool   `json:"mine"`
+	StartedAtMs int64  `json:"started_at_ms"`
+	// TaskID is there only for who may open the task.
+	TaskID string `json:"task_id,omitzero"`
+	// TaskKind is what a task does.
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
+	TaskKind string `json:"task_kind,omitzero"`
+	UserID   string `json:"user_id"`
+	// Username is empty for a user that was deleted.
+	Username string `json:"username"`
+}
+
+type HostWorkList struct {
+	// Truncated: there is more than the list has.
+	Truncated bool           `json:"truncated"`
+	Work      []HostWorkItem `json:"work"`
+}
+
 type HostauditWarning struct {
 	Code    string `json:"code"`
 	Line    int64  `json:"line,omitzero"`

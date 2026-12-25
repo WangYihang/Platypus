@@ -33,6 +33,7 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 import { RemoveHostDialog, StopAgentDialog } from "./AgentEnd";
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
+import { OthersAtWork } from "./work/later";
 import Trans from "@/i18n/Trans";
 import { useT, withTexts } from "@/i18n";
 
@@ -254,7 +255,9 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                 description={t("host:archive.what")}
                 confirmLabel={t("common:actions.archive")}
                 onConfirm={archive}
-            />
+            >
+                <OthersAtWork projectID={project.id} hostIDs={[host.id]} />
+            </ConfirmDialog>
             <StopAgentDialog
                 host={host}
                 {...asks("stop")}

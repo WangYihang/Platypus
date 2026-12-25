@@ -11321,6 +11321,63 @@
                 "x-web-ui": true
             }
         },
+        "/api/v1/projects/{pid}/host_work": {
+            "get": {
+                "description": "Open terminals, desktops and tunnels, running transfers and tasks, and commands\nthat run for more than 2 seconds, the longest first, at most 500. Look before you\nrestart something. It never says which command, file or port. Needs activity:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Who works on the hosts now",
+                "operationId": "list_host_work",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only on this host",
+                        "name": "host_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkList"
+                        }
+                    },
+                    "403": {
+                        "description": "missing activity:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "activity:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/hosts": {
             "get": {
                 "description": "One page of the project's live (unarchived) hosts, with their tags\nand latest security-scan summary, in hostname order unless sort says\notherwise; ties are in hostname order. A page\nholds limit hosts (default 50, at most 200); pass next_cursor\nback as cursor for the next page (absent on the last page), with the\nsame filters and order.\ntotal counts the matching hosts over all pages.\nRepeat tag to filter: tag=key keeps hosts\nwith that tag (any value), tag=key=value those with exactly that\nvalue; several tags mean all of them. Keys and values match as\nstored (case-sensitive). The other filters may be repeated too and\nkeep the hosts with any of the values; hosts/filters lists the values.\nSorting by last_seen puts all online hosts together, as they were\nwhen the first page was read. Answers 304 when If-None-Match names the\ncurrent ETag. Needs hosts:read.",
@@ -37833,6 +37890,96 @@
                 },
                 "unknown": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostWorkItem": {
+            "type": "object",
+            "required": [
+                "automatic",
+                "host_id",
+                "id",
+                "kind",
+                "mine",
+                "started_at_ms",
+                "user_id",
+                "username"
+            ],
+            "properties": {
+                "automatic": {
+                    "description": "Automatic: a schedule or a new host began the task, not a person. The user\nis then the one who set it up.",
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID tells the entries apart.",
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "desktop",
+                        "download",
+                        "upload",
+                        "command",
+                        "tunnel",
+                        "task"
+                    ]
+                },
+                "mine": {
+                    "type": "boolean"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "task_id": {
+                    "description": "TaskID is there only for who may open the task.",
+                    "type": "string"
+                },
+                "task_kind": {
+                    "description": "TaskKind is what a task does.",
+                    "type": "string",
+                    "enum": [
+                        "exec",
+                        "connect_check",
+                        "agent_upgrade",
+                        "plugin_install",
+                        "plugin_upgrade",
+                        "package_check",
+                        "package_install",
+                        "ssh_key_add",
+                        "ssh_key_remove",
+                        "ssh_key_restore"
+                    ]
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is empty for a user that was deleted.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostWorkList": {
+            "type": "object",
+            "required": [
+                "truncated",
+                "work"
+            ],
+            "properties": {
+                "truncated": {
+                    "description": "Truncated: there is more than the list has.",
+                    "type": "boolean"
+                },
+                "work": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkItem"
+                    }
                 }
             }
         },

@@ -3867,6 +3867,33 @@ export interface HostVulnerabilityCheck {
     unknown: number;
 }
 
+export interface HostWorkItem {
+    /**
+     * Automatic: a schedule or a new host began the task, not a person. The user
+     * is then the one who set it up.
+     */
+    automatic: boolean;
+    host_id: string;
+    /** ID tells the entries apart. */
+    id: string;
+    kind: "terminal" | "desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
+    mine: boolean;
+    started_at_ms: number;
+    /** TaskID is there only for who may open the task. */
+    task_id?: string;
+    /** TaskKind is what a task does. */
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | (string & {});
+    user_id: string;
+    /** Username is empty for a user that was deleted. */
+    username: string;
+}
+
+export interface HostWorkList {
+    /** Truncated: there is more than the list has. */
+    truncated: boolean;
+    work: HostWorkItem[];
+}
+
 export interface HostauditWarning {
     code: string;
     line?: number;

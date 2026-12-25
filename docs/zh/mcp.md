@@ -151,6 +151,7 @@ AI 客户端默认可以连接，你可以关闭。它们还能做什么，由�
 | 客户端可以查看什么 | 工具 | 权限 |
 |---|---|---|
 | 项目 | `list_projects` | 不需要 |
+| [谁正在操作主机](hosts.md#谁正在操作主机)，适合在重启前查看 | `list_host_work` | `activity:read`；预设的访问范围都不包含它，需要自己添加 |
 | 主机，包括标签、备注和[延迟](hosts.md#延迟) | `list_hosts`、`get_host`、`get_host_annotations` | `hosts:read` |
 | 一段时间内的[用量](hosts.md#用量)：CPU、内存、磁盘、网络 | `host_metrics` | `hosts:read` |
 | 进程，最多 500 个 | `list_processes` | `hosts:read` |

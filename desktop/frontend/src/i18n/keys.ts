@@ -43,6 +43,7 @@ interface Texts {
     transfers: typeof import("./locales/en-US/transfers.json");
     tunnels: typeof import("./locales/en-US/tunnels.json");
     vulnerabilities: typeof import("./locales/en-US/vulnerabilities.json");
+    work: typeof import("./locales/en-US/work.json");
 }
 
 type Names<T> = keyof T & string;

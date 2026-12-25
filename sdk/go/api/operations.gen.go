@@ -2637,6 +2637,20 @@ func (c *Client) ListHostTransfers(ctx context.Context, pid string, hid string, 
 	return call[TransferListResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/transfers", query: query(q)})
 }
 
+// ListHostWorkQuery is what ListHostWork can be asked for.
+type ListHostWorkQuery struct {
+	// Only on this host
+	HostID string `url:"host_id"`
+}
+
+// ListHostWork: Who works on the hosts now
+// Open terminals, desktops and tunnels, running transfers and tasks, and commands
+// that run for more than 2 seconds, the longest first, at most 500. Look before you
+// restart something. It never says which command, file or port. Needs activity:read.
+func (c *Client) ListHostWork(ctx context.Context, pid string, q *ListHostWorkQuery) (*HostWorkList, error) {
+	return call[HostWorkList](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/host_work", query: query(q)})
+}
+
 // ListHostsQuery is what ListHosts can be asked for.
 type ListHostsQuery struct {
 	// Tag filter, key or key=value (repeatable; all must match)
