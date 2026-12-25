@@ -1,16 +1,20 @@
 # One way out for messages (#673)
 
-**Status: proposed for v2.3.0, nothing is built.** Today a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
+**Status: proposed for v2.3.0, nothing is built.** The owner agreed to the structure and to the [decisions](#6-decisions), and asked for richer data:
+[section 2](#2-a-message-that-says-enough-about-a-host) is new and waits for an answer. Today a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
 same hosts, with separate code. The bot has three things that channels lack: it covers all projects, its card says a lot about a host, and
 its text can be changed. Channels get these three, then the bot goes.
 
 | Picture | 1440 | 390 |
 |---|---|---|
 | Channels for the whole server, under *Admin* | ![](unified-messages/1-server-1440.webp) | ![](unified-messages/1-server-390.webp) |
-| What a message about a host has | ![](unified-messages/2-message-1440.webp) | ![](unified-messages/2-message-390.webp) |
+| The old card, and the new ones for offline and online in Feishu | ![](unified-messages/2-feishu-1440.webp) | ![](unified-messages/2-feishu-390.webp) |
+| The same in a mail, in Telegram and on a phone | ![](unified-messages/2-others-1440.webp) | ![](unified-messages/2-others-390.webp) |
 | A template of one's own | ![](unified-messages/3-template-1440.webp) | ![](unified-messages/3-template-390.webp) |
 | What a project sees of them | ![](unified-messages/4-project-1440.webp) | ![](unified-messages/4-project-390.webp) |
-| The message in each service (a sketch, not their real look) | ![](unified-messages/5-services-1440.webp) | ![](unified-messages/5-services-390.webp) |
+
+The messages are sketches of what each service can show, with every switch on. The pictures of the channel and the template are older: they have
+UTC and the short text.
 
 ## 1. A channel for the whole server
 
@@ -31,24 +35,67 @@ its text can be changed. Channels get these three, then the bot goes.
 
 ## 2. A message that says enough about a host
 
-One model, made once: title, state, project, a list of facts (label, value, whether it is bad) and a link. Each service shows what it can.
+One model, made once: title, state, **what is bad**, groups of facts, links. Each service shows what it can. The first lines must do for somebody
+who reads no further. A group without facts is not there, and nothing says "unknown" or "0".
 
-- **Facts:** system, agent, CPU, memory, disk, last contact or time online. IP addresses with their place **only when the channel has them switched
-  on**, as host details for JSON today. Usage is the last known, and is left out when it is older than a day. 90% and more is bad.
-- **One or two hosts** have their facts. From three on, or together with alerts, there are lines as today: `12 hosts offline: a, b, c and 9 more`.
-- Names and values come from hosts, so they are escaped for each service as today, and mention nobody.
-
-| Service | Form | Link to the host | Checked in its documentation |
+| Group | Offline: why, how bad, whom does it hit | Online: back after how long, what changed | From |
 |---|---|---|---|
-| Feishu / Lark | card: coloured title, two columns | button | buttons with a URL, 20 KB: yes. Two columns: try it with a real bot |
-| Slack | section with fields, 10 at most | link in the text, as a button expects an answer from us | yes. `text` stays, for services that only look like Slack |
-| Discord | embed with a coloured edge | the title | yes, 25 fields, 6,000 characters |
-| WeCom | template card, **6 rows**: system, usage, last contact, IP address | whole card | yes, 26 characters a value are advised |
-| DingTalk | text with a button (`actionCard`) | button | **no**, the page could not be read. Else text as today |
-| Telegram | bold title, a line for each fact | button | yes. An address that is not public may be refused, then a link |
-| Mail | the look of the weekly summary | button | is ours |
-| ntfy, Gotify, Bark | title and four facts, as a phone shows little | tap | yes |
-| JSON | `details` gets usage and system in one text; nothing goes away | `url` | is ours |
+| Top | project, last contact and how long ago | how long it was offline, from when to when; whether it restarted | `hosts`, `host_presence` |
+| Bad | a file system, memory or swap at 90% and more; processes ended for lack of memory in the last hour; failed services; open alerts by severity, and who has taken them | the same, as far as it is newer than the return | `host_metrics_minutes`, `host_oom_kills`, `host_problems`, `alerts` |
+| Changes | | kernel, system, agent, addresses, memory, CPUs | **new**, see below |
+| Done before | in the last 30 minutes through Platypus: tasks, upgrades, stopping the agent, terminals and desktops, who is still in one; 3 at most | the same, before it went | `activities`, `host_work` |
+| Usage | the last minute it sent: CPU with load, memory, swap, the fullest file system by name | now, with latency | `host_metrics_minutes`, `hosts` |
+| Hit | tags, containers running with the time they were read | | `host_tags`, `host_container_items` |
+| Host | system, kernel, hardware or cloud, time running, agent, addresses with place, note | system, hardware, tags; security updates waiting | `hosts`, `host_notes`, `host_audits` |
+
+- **Better than the old card**, which has the usage of the last *connect*, seven hours old in the picture, and only the sum of all disks: 59% in
+  green, while `/var` is full. The server has the values of every minute, but the bot does not read them.
+- **It names facts, not a cause.** A full disk or a restart stand above, "offline because of" is never said: the server does not know.
+- **A restart is seen only at the return**, by the time of the boot. That somebody asked for it is known only if a script or an upgrade in Platypus
+  did it, not from a command typed in a terminal.
+- **Changes need one new column:** connecting overwrites the values of the host, so those of before are kept with `host_presence` when it
+  is told offline. One migration.
+- **Not in it:** the region of a cloud, which no agent reads (vendor and model are there, such as *Amazon EC2 t3.large*); people signed in, as logins
+  are read once an hour and would be wrong at that moment; user of the agent, build, BIOS, MAC. All of it is one tap away.
+- **Old values** say their time. Usage older than 15 minutes before the last contact, and lists older than 2 days, are left out.
+- **One or two hosts** have all this. From three on, or together with alerts, there are lines as today: `12 hosts offline: a, b, c and 9 more`,
+  with what is bad behind the name.
+
+### What a group chat learns
+
+Everybody in the chat reads it, also people without an account, and the service keeps it. So the default is what helps and names nobody:
+
+| Always | Only with its own switch, off at first |
+|---|---|
+| name, project, times, usage, file systems, failed services, number and severity of alerts, tags, system, hardware, containers as a number | **Addresses:** IP addresses and their place, also in changes |
+| "somebody works on it", "a terminal was opened" | **People:** the names in these sentences, and names of scripts |
+| | **Note** of the host, 200 characters |
+
+- Never: commands, names of files, text of alerts from logs, usernames on the host.
+- To switch one on, a person needs the right to read it: `activity:read` for people, `hosts:read` for the others. Services and containers need `inventory:read` of whoever saves the channel. The dialog says the sentence above.
+- Values come from hosts, so they are escaped for each service as today, and mention nobody.
+
+### Times
+
+Each channel has a time zone. A new one has that of the server, which becomes a setting (at first UTC, as many servers run in containers). The
+weekly summary uses the same one instead of its own. The zone stands once, behind the first time: `13:02 (UTC+8)`. The date is there only when it is
+not today.
+
+### What fits
+
+| Service | Form | Usage | Limit |
+|---|---|---|---|
+| Feishu / Lark | card, all groups, two buttons | bars, red when bad | 20 KB. The bars and colours work today; **labels in a column and grey titles** must be tried with a real bot, else `label: value` |
+| Mail | the look of the weekly summary, all groups | bars | none. Plain text has the same lines |
+| Telegram | all groups, two buttons | bars in fixed width, without colour | 4,096 characters. A button with a private address may be refused, then a link |
+| Slack | a section for each group | bars without colour | 10 fields a section, `text` stays as the short form |
+| Discord | embed with coloured edge, a field for each group | bars without colour | 25 fields, 6,000 characters |
+| DingTalk | markdown, all groups, link | bars without colour | the page on cards could not be read: **not checked** |
+| WeCom | template card: top, then **6 rows**: 3 bad ones, usage, tags, system | in one row, as text | 26 characters a value |
+| ntfy, Gotify, Bark | short form: title, what is bad, project and time | only what is bad | 3 lines, a tap opens the host |
+| JSON | `details` gets all groups, with the same switches | numbers | nothing of today goes away |
+
+If a message is too long, groups go from the bottom: host, hit, usage. Top and bad always stay.
 
 ## 3. A template of one's own
 
@@ -60,14 +107,17 @@ One model, made once: title, state, project, a list of facts (label, value, whet
 - **Three or more hosts** get the built-in message. With a template the old bot sends one for each host, 40 in an outage of 40 hosts.
 - **Fields** keep their old names, so old templates can be pasted: 23 of the 66, such as `.Host`, `.Project`, `.Online`, `.SystemText`, `.DiskSummary`,
   `.AgentText`, `.LastSeenText`, `.URL`, and 6 on addresses. Raw numbers, coloured bars and doubles go away.
+  New are `.Bad`, `.Changes`, `.Before`, `.Note` and `.OfflineFor`, each in one text.
 - **Safe:** only text, fields and `if`/`else` with `and`, `or`, `not`, `eq`, `ne` are allowed, which is checked on the parsed template. No loops, no functions, so
   a project's admin cannot make the server work or allocate without end.
-- **Not more than the channel may show:** the fields on addresses do not exist while addresses are off. Saving says so with the name of the field, also
+- **Not more than the channel may show:** the fields on addresses do not exist while addresses are off, and those of people and the note likewise. Saving says so with the name of the field, also
   when addresses are switched off later.
 - **Preview** is made by the server from a host that the reader may see, online or offline, with the error and its line. *Back to the built-in one* fills in the
   built-in text; without the tick nothing is stored, and later versions can improve the message.
 
 ## 4. The old bot goes
+
+Chosen: the warning.
 
 | | A warning at the start | One import into a channel for the server |
 |---|---|---|
@@ -76,7 +126,7 @@ One model, made once: title, state, project, a list of facts (label, value, whet
 | Code | about 30 lines | about 120 lines with tests, and six settings that stay for one more release |
 | Risk | the warning is not read | a channel that was deleted comes back, or templates with old fields fail |
 
-**Recommended: the warning**, as there are few users. An unknown key in the config file stops the server today, so the six old names
+An unknown key in the config file stops the server today, so the six old names
 have to stay known: they are ignored, named in the log without their value, and point to the page. `--web-url` stays, channels use it.
 
 ## 5. Size and order
@@ -85,14 +135,19 @@ Lines with tests and texts, estimated from the code that is there. Each part can
 
 | Order | Part | New lines | Removed | Why there |
 |---|---|---|---|---|
-| 1 | Message about a host (2.) | 900 | 50 | every project gains at once, and 1. and 3. build on it |
+| 1a | Message about a host (2.): model, switches, time zone, Feishu, mail, Telegram, phones | 1,300 | 80 | every project gains at once, and 1. and 3. build on it. One migration |
+| 1b | The same in Slack, Discord, WeCom, DingTalk, JSON | 400 | 50 | until then they have the lines of today |
 | 2 | Channel for the server (1.) | 1,100 | 50 | the largest: storage, API, engine, page. One migration |
 | 3 | Templates (3.) | 800 | 0 | two columns, a call for the preview |
 | 4 | The bot goes (4.) | 60 | 2,000 | only when 1 to 3 are there |
 
-## 6. Questions for the owner
+## 6. Decisions
 
-1. **Which alerts does a channel for the server get at first?** Recommended: none, only hosts that go online or offline, as the old bot. The pictures show
-   "high and above" chosen.
-2. **Are templates for hosts online and offline enough for v2.3.0?** Recommended: yes, alerts later if they are missed.
-3. **Warning or import for the old bot?** Recommended: the warning.
+By the owner, or by the coordinator for the owner:
+
+- The structure stands; the message gets richer data, and its times are not in UTC.
+- A channel for the server begins with hosts going online and offline only, without alerts. The picture shows "high and above" chosen.
+- Templates only for hosts online and offline in v2.3.0.
+- A warning for the old bot, no import.
+
+Open: is section 2 what was meant by richer, and may names, addresses and notes be **off** at first? Recommended: yes.
