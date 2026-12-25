@@ -30,7 +30,8 @@ export function useTabSigns(tabs: readonly HostTab[]): (id: string) => TabSigns 
         queries: projects.map((id) => ({
             ...common,
             queryKey: qk.hostsAway(id),
-            queryFn: async () => (await listHostPage(id, { status: ["offline"], sort: "last_seen", desc: true })).items.map((h) => h.id),
+            // The filter also finds those that wait for the server to be back.
+            queryFn: async () => (await listHostPage(id, { status: ["offline"], sort: "last_seen", desc: true })).items.filter((h) => !h.waiting).map((h) => h.id),
         })),
         combine: (all) => new Set(all.flatMap((q) => q.data ?? [])),
     });

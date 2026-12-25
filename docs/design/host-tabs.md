@@ -80,6 +80,7 @@ None was about a hidden host. The tabs add two a minute for each project, for th
 | Something happens | What the tab does |
 |---|---|
 | The host goes offline | It gets the ring. The page shows the last data, as today |
+| The server stops, and its hosts wait to connect again | No ring: they are not offline. The page says so |
 | I remove or archive the host | Its tab goes, and cannot be reopened |
 | Somebody else removes it | The tab stays, and its page says that the host is gone |
 | My access to a project ends | Its tabs go, also from the closed ones, once the list of projects is read again |
