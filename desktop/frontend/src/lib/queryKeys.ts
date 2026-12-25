@@ -242,6 +242,7 @@ export const qk = {
     joinPolicy: (projectId: string) => ["joinPolicy", projectId] as const,
     // Under joinKeys, so that revoking one refreshes all.
     joinKeysOfHost: (projectId: string, hostId: string) => ["joinKeys", projectId, "host", hostId] as const,
+    joinKeysMadeBy: (projectId: string, userId: string) => ["joinKeys", projectId, "madeBy", userId] as const,
     joinKeysThatSearch: (projectId: string) => ["joinKeys", projectId, "search"] as const,
     joinKeys: (projectId: string, filter?: "active" | "all") => ["joinKeys", projectId, ...(filter ? [filter] : [])] as const,
     relayPolicy: (projectId: string) => ["relayPolicy", projectId] as const,

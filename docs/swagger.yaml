@@ -17297,6 +17297,9 @@ definitions:
         description: Displays says whether a member with the role may have links for
           displays.
         type: boolean
+      enrolls:
+        description: Enrolls says whether a member with the role may make join keys.
+        type: boolean
       name:
         type: string
       slug:
@@ -17305,6 +17308,7 @@ definitions:
     - assignable
     - description
     - displays
+    - enrolls
     - name
     - slug
     type: object
@@ -36221,6 +36225,10 @@ paths:
       - description: 'Host id: only keys that it joined with'
         in: query
         name: host
+        type: string
+      - description: 'User id: only keys that they made'
+        in: query
+        name: made_by
         type: string
       - description: Page size (default 50, max 200)
         in: query

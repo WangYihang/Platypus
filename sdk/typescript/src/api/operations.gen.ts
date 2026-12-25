@@ -4805,6 +4805,8 @@ export interface ListJoinKeysQuery {
     include_inactive?: boolean;
     /** Host id: only keys that it joined with */
     host?: string;
+    /** User id: only keys that they made */
+    made_by?: string;
     /** Page size (default 50, max 200) */
     limit?: number;
     /** next_cursor of the previous page */

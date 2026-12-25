@@ -2978,6 +2978,8 @@ type ListJoinKeysQuery struct {
 	IncludeInactive *bool `url:"include_inactive"`
 	// Host id: only keys that it joined with
 	Host string `url:"host"`
+	// User id: only keys that they made
+	MadeBy string `url:"made_by"`
 	// Page size (default 50, max 200)
 	Limit int64 `url:"limit"`
 	// next_cursor of the previous page

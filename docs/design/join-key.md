@@ -201,6 +201,7 @@ Not tried: real Windows and macOS machines (compiled and vetted only), real clou
 | Pipe to the server, or one request | One request | Whoever has a door reaches nothing else |
 | What to say in the clear | Nothing that identifies | A list of key ids in the question would let anybody recognise an image |
 | Delete the key file after joining | No | It may be a mounted secret or shared. The guide shows how to do it |
+| Keys of a person who leaves the project | They stay valid, and pass to the system user if the person is deleted. The dialogs name them | Images depend on them, unlike display links and scheduled scripts, which end. The person may have kept a copy, so somebody has to decide |
 | Read a key from a fixed path without being told | No | On Windows any user can create such a file |
 | Refusals end the agent | No | The host between could say so falsely |
 | Windows service | Keeps its own copy of the key in its private directory, joins by itself, and deletes the copy | Installing must not fail because nobody answers at that moment |

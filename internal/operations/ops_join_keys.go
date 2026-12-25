@@ -103,6 +103,7 @@ type ListJoinKeysRequest struct {
 	Project         string
 	IncludeInactive bool
 	HostID          string // only keys that this host joined with
+	MadeBy          string // only those that this user made
 	ListPage
 }
 
@@ -340,7 +341,7 @@ func (s *Service) listJoinKeys(ctx context.Context, _ *Call, req *ListJoinKeysRe
 	if err != nil {
 		return nil, err
 	}
-	keys, next, err := s.db.EnrollmentTokens().JoinKeys(ctx, req.Project, storage.JoinKeyFilter{Inactive: req.IncludeInactive, HostID: req.HostID}, page)
+	keys, next, err := s.db.EnrollmentTokens().JoinKeys(ctx, req.Project, storage.JoinKeyFilter{Inactive: req.IncludeInactive, HostID: req.HostID, MadeBy: req.MadeBy}, page)
 	if err != nil {
 		return nil, listError("list join keys", err)
 	}

@@ -773,6 +773,12 @@
         "which_other": "These displays go dark: {{names}}. Their links, which {{user}} made, end for good. Make new ones for them.",
         "changeRole": "Change role"
     },
+    "keysStay": {
+        "title_one": "A join key stays valid",
+        "title_other": "{{count}} join keys stay valid",
+        "which_one": "The join key {{names}}, which {{user}} made, stays valid, as images may need it. Whoever has it can still add hosts to the project. <to>Revoke it</to> if it is no longer needed.",
+        "which_other": "These join keys, which {{user}} made, stay valid, as images may need them: {{names}}. Whoever has one can still add hosts to the project. <to>Revoke those</to> that are no longer needed."
+    },
     "hostLimit": {
         "label": "Hosts they can access",
         "column": "Hosts",

@@ -7280,6 +7280,8 @@ export interface RoleChoice {
     description: string;
     /** Displays says whether a member with the role may have links for displays. */
     displays: boolean;
+    /** Enrolls says whether a member with the role may make join keys. */
+    enrolls: boolean;
     name: string;
     slug: string;
 }

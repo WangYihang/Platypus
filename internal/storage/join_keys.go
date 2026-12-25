@@ -141,6 +141,7 @@ func joinKeyOf(ctx context.Context, db interface {
 type JoinKeyFilter struct {
 	Inactive bool   // also those that are revoked, expired or used up
 	HostID   string // only those that this host joined with; "" for any
+	MadeBy   string // only those that this user made; "" for any
 }
 
 // JoinKeys returns one page of a project's join keys, the newest first, and the
@@ -160,6 +161,10 @@ func (r *EnrollmentTokenRepo) JoinKeys(ctx context.Context, projectID string, f 
 	if f.HostID != "" {
 		where += ` AND EXISTS (SELECT 1 FROM join_uses u JOIN hosts h ON h.agent_id = u.agent_id WHERE u.token_id = t.token_id AND h.id = ?)`
 		whereArgs = append(whereArgs, f.HostID)
+	}
+	if f.MadeBy != "" {
+		where += ` AND t.issued_by_user = ?`
+		whereArgs = append(whereArgs, f.MadeBy)
 	}
 	return queryPage(ctx, r.db, `
 		SELECT t.token_id, t.secret_hash, t.project_id, t.issued_by_user, t.issued_at,

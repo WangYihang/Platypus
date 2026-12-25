@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import DisplaysEnd from "@/components/DisplaysEnd";
+import AccessEnds from "@/components/AccessEnds";
 import FormDialog from "@/components/FormDialog";
 import HostsField from "@/components/HostsField";
 import { useT } from "@/i18n";
@@ -33,7 +33,7 @@ export default function HostsDialog({ userID, user, project, hosts, onSave, onCl
         >
             <HostsField projectID={project.id} value={value} onChange={setValue} />
             <p className="text-sm text-text-muted">{t("common:hostLimit.lastAdmin")}</p>
-            {!hosts && value && <DisplaysEnd projectID={project.id} person={{ id: userID, username: user }} />}
+            {!hosts && value && <AccessEnds projectID={project.id} person={{ id: userID, username: user }} />}
         </FormDialog>
     );
 }

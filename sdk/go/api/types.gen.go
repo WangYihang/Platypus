@@ -6916,9 +6916,11 @@ type RoleChoice struct {
 	Assignable  bool   `json:"assignable"`
 	Description string `json:"description"`
 	// Displays says whether a member with the role may have links for displays.
-	Displays bool   `json:"displays"`
-	Name     string `json:"name"`
-	Slug     string `json:"slug"`
+	Displays bool `json:"displays"`
+	// Enrolls says whether a member with the role may make join keys.
+	Enrolls bool   `json:"enrolls"`
+	Name    string `json:"name"`
+	Slug    string `json:"slug"`
 }
 
 type RoleDTO struct {

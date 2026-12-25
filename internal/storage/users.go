@@ -363,6 +363,9 @@ func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string, c
 		return err
 	}
 
+	if err := keepEnrollment(ctx, tx, id); err != nil {
+		return err
+	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
 	if err != nil {
 		return err
@@ -371,6 +374,20 @@ func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string, c
 		return err
 	}
 	return tx.Commit()
+}
+
+// keepEnrollment gives the enrollment tokens, join keys and install links of a
+// user who is deleted to the system user: they belong to the project, and images
+// depend on them. The activity log still says who made them.
+func keepEnrollment(ctx context.Context, tx *sql.Tx, id string) error {
+	for _, table := range []string{"enrollment_tokens", "install_download_tokens"} {
+		for _, column := range []string{"issued_by_user", "revoked_by_user"} {
+			if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET `+column+` = ? WHERE `+column+` = ?`, SystemUserID, id); err != nil { //nolint:gosec // G202: the names are those above
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // rowScanner is satisfied by both *sql.Row and *sql.Rows so scanUser can be

@@ -24645,6 +24645,12 @@
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "User id: only keys that they made",
+                        "name": "made_by",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Page size (default 50, max 200)",
                         "name": "limit",
@@ -54001,6 +54007,7 @@
                 "assignable",
                 "description",
                 "displays",
+                "enrolls",
                 "name",
                 "slug"
             ],
@@ -54014,6 +54021,10 @@
                 },
                 "displays": {
                     "description": "Displays says whether a member with the role may have links for displays.",
+                    "type": "boolean"
+                },
+                "enrolls": {
+                    "description": "Enrolls says whether a member with the role may make join keys.",
                     "type": "boolean"
                 },
                 "name": {

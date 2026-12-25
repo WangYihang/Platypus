@@ -155,6 +155,7 @@ func (h *joinKeysHandler) create(c *gin.Context) {
 // @Param       pid    path  string true  "Project id"
 // @Param       include_inactive query bool false "Also revoked, used up and expired ones"
 // @Param       host   query string false "Host id: only keys that it joined with"
+// @Param       made_by query string false "User id: only keys that they made"
 // @Param       limit  query int    false "Page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} object{keys=[]joinKey,next_cursor=string}
@@ -165,7 +166,7 @@ func (h *joinKeysHandler) create(c *gin.Context) {
 // @Router      /api/v1/projects/{pid}/join-keys [get]
 func (h *joinKeysHandler) list(c *gin.Context) {
 	res, err := h.ops.ListJoinKeys.Do(c.Request.Context(), restCaller(c), &operations.ListJoinKeysRequest{
-		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", HostID: c.Query("host"), ListPage: listPage(c),
+		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", HostID: c.Query("host"), MadeBy: c.Query("made_by"), ListPage: listPage(c),
 	})
 	if err != nil {
 		writeError(c, err)

@@ -85,7 +85,7 @@
         "delete": {
             "done": "Deleted {{user}}",
             "title": "Delete user {{user}}?",
-            "description": "Their refresh tokens are revoked and they can no longer log in."
+            "description": "Their refresh tokens are revoked and they can no longer log in. Join keys that they made stay valid: revoke those that are no longer needed on the page Join keys of the project."
         },
         "secondFactor": {
             "do": "Remove second factor",
