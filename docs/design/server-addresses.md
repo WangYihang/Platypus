@@ -35,6 +35,8 @@ on a host that had an agent. So after a change every host stayed offline until s
   The install token is not used, and the host keeps its record.
   - An agent older than this does not take the file. If `--detach` started it, the new one takes its place, with the
     same identity. If a service or a container did, nothing is changed, and the message says what to change.
+  - A user who may not reach the agent, that of root or the Windows service, is told to run the command with these
+    rights. Otherwise the host would be enrolled a second time.
   - With another server key nothing is changed, as before.
   - On Windows the service is stopped, installed again and started. If the new address does not work, the old service
     is started again.
