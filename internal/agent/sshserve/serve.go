@@ -33,6 +33,8 @@ type server struct {
 	wire *wire
 	home string
 	env  []string
+	// portless: whoever runs the host lets nobody forward ports through it.
+	portless bool
 
 	mu      sync.Mutex
 	targets map[string]bool
@@ -42,7 +44,7 @@ type server struct {
 
 // serve speaks SSH on in and out until the client is gone, and then ends what
 // it started.
-func serve(in io.Reader, out io.Writer, home string, env []string) error {
+func serve(in io.Reader, out io.Writer, home string, env []string, portless bool) error {
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		return err
@@ -54,7 +56,7 @@ func serve(in io.Reader, out io.Writer, home string, env []string) error {
 	cfg := &ssh.ServerConfig{NoClientAuth: true, ServerVersion: "SSH-2.0-Platypus"}
 	cfg.AddHostKey(signer)
 
-	s := &server{wire: newWire(in, out), home: home, env: env, targets: map[string]bool{}, running: map[*session]struct{}{}}
+	s := &server{wire: newWire(in, out), home: home, env: env, portless: portless, targets: map[string]bool{}, running: map[*session]struct{}{}}
 	conn, channels, requests, err := ssh.NewServerConn(s.wire, cfg)
 	if err != nil {
 		return err
@@ -139,6 +141,12 @@ func (s *server) connectSocket(ch ssh.NewChannel) {
 }
 
 func (s *server) connect(ch ssh.NewChannel, network, target string) {
+	if s.portless {
+		const why = "the agent of this host runs with --no-forwarding, so ssh reaches no ports here, and VS Code does not work"
+		_ = ch.Reject(ssh.Prohibited, why)
+		s.sayInTerminals(why)
+		return
+	}
 	if err := s.tellTarget(target); err != nil {
 		_ = ch.Reject(ssh.Prohibited, err.Error())
 		return
@@ -227,6 +235,10 @@ func failed(ch ssh.Channel, err error) {
 
 // Main is the program that Serve starts. args are what that gave it.
 func Main(args []string) int {
+	portless := len(args) > 0 && args[0] == noPorts
+	if portless {
+		args = args[1:]
+	}
 	if err := become(args); err != nil {
 		_, _ = io.WriteString(os.Stderr, err.Error())
 		return 1
@@ -241,7 +253,7 @@ func Main(args []string) int {
 	if hello.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Ready{Ready: &v2pb.SshReady{User: name}}}) != nil {
 		return 1
 	}
-	if err := serve(os.Stdin, out, home, env); err != nil {
+	if err := serve(os.Stdin, out, home, env, portless); err != nil {
 		_, _ = io.WriteString(os.Stderr, err.Error())
 		return 1
 	}

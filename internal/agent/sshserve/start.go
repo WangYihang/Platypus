@@ -29,12 +29,22 @@ const stopGrace = endGrace + 3*time.Second
 // maxSaid is how much of the error output of the process is kept.
 const maxSaid = 4 << 10
 
+// noPorts is the argument after Command if the client reaches no ports.
+const noPorts = "no-ports"
+
+// Host is what the agent says about its host.
+type Host struct {
+	// Data is the directory of the agent.
+	Data string
+	// NoForwarding: the agent forwards no ports, nor does SSH then.
+	NoForwarding bool
+}
+
 // Serve joins the stream to a new process that speaks SSH, as the user of the
 // call or as the agent. It returns once the process and what that started have
-// ended. An error is why it did not begin; nothing was sent then. data is the
-// directory of the agent.
-func Serve(ctx context.Context, data string, stream io.ReadWriteCloser) error {
-	cmd, err := ownProgram(ctx, data)
+// ended. An error is why it did not begin; nothing was sent then.
+func (h Host) Serve(ctx context.Context, stream io.ReadWriteCloser) error {
+	cmd, err := h.ownProgram(ctx)
 	if err != nil {
 		return err
 	}
@@ -98,7 +108,7 @@ func Serve(ctx context.Context, data string, stream io.ReadWriteCloser) error {
 }
 
 // ownProgram is this program, to be started for one connection.
-func ownProgram(ctx context.Context, data string) (*exec.Cmd, error) {
+func (h Host) ownProgram(ctx context.Context) (*exec.Cmd, error) {
 	self, err := os.Executable()
 	if runtime.GOOS == "linux" {
 		// Also when the file was deleted or replaced by a newer agent.
@@ -108,7 +118,7 @@ func ownProgram(ctx context.Context, data string) (*exec.Cmd, error) {
 		return nil, err
 	}
 	if runtime.GOOS == "windows" {
-		if sshd, err := asSSHD(self, data); err == nil {
+		if sshd, err := asSSHD(self, h.Data); err == nil {
 			self = sshd
 		} else {
 			log.Warn("ssh: VS Code will not connect, as this program has no copy with the name it looks for: %v", err)
@@ -116,6 +126,9 @@ func ownProgram(ctx context.Context, data string) (*exec.Cmd, error) {
 	}
 	cmd := exec.Command(self, Command) //nolint:gosec // G204: this program
 	cmd.Args[0] = "platypus-agent"
+	if h.NoForwarding {
+		cmd.Args = append(cmd.Args, noPorts)
+	}
 	if u := runas.From(ctx); u != nil {
 		ids, err := u.PrepareToBecome(cmd)
 		if err != nil {

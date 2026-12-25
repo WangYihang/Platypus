@@ -190,8 +190,12 @@ func (s *SSH) answer(start *v2pb.SshStart) error {
 	return nil
 }
 
+// errStartOver is a terminal for which there is no connection any more.
+var errStartOver = errors.New("the connection has ended, or the agent names two alike")
+
 // decide writes what is about to start into the activity log, and begins the
-// recording if it is on a terminal. Without that it does not start.
+// recording if it is on a terminal. It also starts if that cannot begin, as a
+// terminal does, and has the same row then.
 func (s *SSH) decide(start *v2pb.SshStart) *v2pb.SshAnswer {
 	in := sessionRow(s.Host, &s.caller, "", nil)
 	in.SessionID = s.WorkID
@@ -223,10 +227,15 @@ func (s *SSH) decide(start *v2pb.SshStart) *v2pb.SshAnswer {
 		id, err := s.beginRecording(start)
 		meta["recorded"], meta["recording_id"] = id != "", id
 		answer.Record = id != ""
-		if err != nil {
-			log.L.Warn("recording_begin_failed", "agent_id", s.agentID, "error", err.Error())
-			answer.Refused = "the recording cannot be written, so nothing was started"
+		switch {
+		case errors.Is(err, errStartOver):
+			answer.Refused = err.Error()
 			in.Outcome, in.Error = storage.OutcomeError, answer.Refused
+		case err != nil:
+			log.L.Warn("recording_begin_failed", "agent_id", s.agentID, "error", err.Error())
+			row := sessionRow(s.Host, &s.caller, "shell.unrecorded", map[string]any{"host_user": s.user})
+			row.SessionID = s.WorkID
+			defer unrecorded(row)
 		}
 	}
 	activity.Record(in)
@@ -251,7 +260,7 @@ func (s *SSH) beginRecording(start *v2pb.SshStart) (id string, err error) {
 	defer s.mu.Unlock()
 	if s.over || s.recordings[start.GetId()] != nil {
 		rec.Finish(context.Background(), "")
-		return "", errors.New("the connection has ended, or the agent names two alike")
+		return "", errStartOver
 	}
 	s.recordings[start.GetId()] = rec
 	return rec.ID(), nil

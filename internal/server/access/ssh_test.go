@@ -168,7 +168,7 @@ func (s *sshScene) logged(t *testing.T, n int) (rows []*storage.Activity) {
 	t.Helper()
 	for range 250 {
 		found, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{
-			Actions: []string{"ssh.open", "ssh.close", "ssh.shell", "ssh.command", "ssh.files", "ssh.connect"}, ActorUser: "u-member", FullCommands: true, Limit: 50,
+			Actions: []string{"ssh.open", "ssh.close", "ssh.shell", "ssh.command", "ssh.files", "ssh.connect", "shell.unrecorded"}, ActorUser: "u-member", FullCommands: true, Limit: 50,
 		})
 		must(t, err)
 		// dial tries again until the agent is there.
@@ -272,9 +272,9 @@ func TestSSHIsLoggedAndRecorded(t *testing.T) {
 	}
 }
 
-// Without its recording nothing starts on a terminal. If the server does not
-// record, it does.
-func TestSSHDoesNotStartUnrecorded(t *testing.T) {
+// A shell also starts when its recording cannot begin, as a terminal does, and
+// the activity log says so.
+func TestSSHStartsUnrecorded(t *testing.T) {
 	s := newSSHScene(t, plugincompat.FeatureSSH)
 	spool := filepath.Join(s.dir, "spool", "recordings")
 	must(t, os.RemoveAll(spool))
@@ -284,10 +284,14 @@ func TestSSHDoesNotStartUnrecorded(t *testing.T) {
 	shell := func(id uint32) *v2pb.SshAnswer {
 		return sshStart(t, agent, &v2pb.SshStart{Id: id, Kind: v2pb.SshStart_KIND_SHELL, Terminal: true})
 	}
-	if a := shell(1); !strings.Contains(a.GetRefused(), "recording") || a.GetRecord() {
+	if a := shell(1); a.GetRefused() != "" || a.GetRecord() {
 		t.Errorf("a shell: %v", a)
 	}
-	if r := activityRow(t, s.logged(t, 2), "ssh.shell"); r.Outcome != storage.OutcomeError || r.Error == "" {
+	rows := s.logged(t, 3)
+	if r := activityRow(t, rows, "ssh.shell"); r.Outcome != storage.OutcomeSuccess || !strings.Contains(r.Meta, `"recorded":false`) {
+		t.Errorf("logged %+v", r)
+	}
+	if r := activityRow(t, rows, "shell.unrecorded"); r.Outcome != storage.OutcomeError || r.Error == "" {
 		t.Errorf("logged %+v", r)
 	}
 	if a := sshStart(t, agent, &v2pb.SshStart{Id: 2, Kind: v2pb.SshStart_KIND_COMMAND, Text: "true"}); a.GetRefused() != "" {

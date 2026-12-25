@@ -86,7 +86,7 @@ function Use({ policy }: { policy: SSHPolicy }) {
                     </Step>
                     <Step title={t("sshTools:use.stepConnect")}>
                         <CopyBlock text={command} />
-                        <p className="text-xs text-text-muted">{t("sshTools:use.also", { host: name })}</p>
+                        <p className="text-xs text-text-muted">{t(host.forwards_ports ? "sshTools:use.also" : "sshTools:use.alsoNoPorts", { host: name })}</p>
                     </Step>
                 </ol>
             ) : (

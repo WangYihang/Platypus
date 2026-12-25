@@ -80,7 +80,7 @@ connection and deleted with the agent. It listens on no port.
 If the server [records terminals](terminal.md#recordings), it records in the same way what has a terminal in
 `ssh`: a shell, and a command with `ssh -t`, such as `ssh -t web-01 htop`. The recording has the
 picture and what was typed, and the same people may see it. If the recording cannot begin,
-the shell does not start.
+the shell still opens, and the activity log has a row `shell.unrecorded`.
 
 **No recording has:**
 
@@ -95,9 +95,10 @@ Who needs all of it recorded turns SSH tools off for the project.
 ## Ports of the host
 
 `ssh -L` and `ssh -D` reach **only the host itself**, by `localhost`, `127.0.0.1` or `::1`. VS Code needs this.
-It also works where [port forwarding](port-forwarding.md) is off for the project or the server, or the agent
-runs with `--no-forwarding`: whoever has a shell on the host reaches its own ports anyway. For
-everything else in the network of the host there is `platypus-cli forward`, with the list of the project.
+It also works where [port forwarding](port-forwarding.md) is off for the project or the server:
+whoever has a shell on the host reaches its own ports anyway. Only an agent that runs with
+`--no-forwarding` refuses it, as whoever runs the host decided so. **VS Code does not work with
+such a host**; shells, commands and `scp` do. For everything else in the network of the host there is `platypus-cli forward`, with the list of the project.
 
 `ssh -L` with another target opens the port on your computer, but connections to it end at once. `ssh -v` shows why.
 
@@ -125,7 +126,7 @@ What was started in the connection ends with it. What detached itself goes on, a
 | on this host you are deploy, as your role decides | Leave out the user: `ssh web-01` |
 | the user … was not found on this host | Your role names a user that this host does not have |
 | the agent cannot become another user on Windows | Your role names a user. Windows hosts take only roles without one |
-| the recording cannot be written | The server cannot record, for example because its disk is full, so nothing was started |
+| the agent of this host runs with --no-forwarding | [Its ports are closed to `ssh`](#ports-of-the-host), so VS Code and `ssh -L` do not work |
 
 `platypus-cli status` says whether you are still signed in.
 

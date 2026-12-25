@@ -30,7 +30,7 @@ type AgentHandlerDeps struct {
 	// (--no-forwarding) rejects the stream type.
 	TCPConnect func(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error
 
-	// SSH serves STREAM_TYPE_SSH, see sshserve.Serve. Its ctx also ends with
+	// SSH serves STREAM_TYPE_SSH, see sshserve.Host. Its ctx also ends with
 	// the link. An error is why it did not begin.
 	SSH func(ctx context.Context, stream io.ReadWriteCloser) error
 	// Terminals reports whether the host has terminals. Without them it has no

@@ -71,7 +71,7 @@ Windows 上的终端使用 ConPTY，需要 Windows 10 1809 或 Windows Server 20
 会有一条 `shell.unrecorded`。如果之后服务端有一段时间无法写入，播放器的时间轴上会标出缺少内容的位置，录像的
 详细信息里会写明缺了多久。
 
-[自己的 `ssh`](ssh-tools.md) 打开的 shell 也会录像，但录像无法开始时 shell 不会打开。
+[自己的 `ssh`](ssh-tools.md) 打开的 shell 也会录像，规则相同。
 [不会录像的内容](ssh-tools.md#哪些会录像哪些不会)有：VS Code、`scp` 和不带终端的命令。
 
 ### 输入的内容

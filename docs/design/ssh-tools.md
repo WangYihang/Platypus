@@ -79,15 +79,15 @@ the agent runs a connection there from a copy of itself with that name. As the u
 
 - The permission is `hosts:exec`, as for the terminal: SSH can do nothing that a terminal cannot. The sign-in of `platypus-cli` has it already.
 - Tags (#612), the role's user (#618), losing access and the checks while connected are those of the terminal, as it is the same operation.
-- Forwarding (`-L`, `-D`) reaches **only localhost of the host**, which VS Code needs, also where port forwarding is off in the project or the agent
-  runs with `--no-forwarding`: a shell on the host reaches it anyway. Everything else stays with [`platypus-cli forward`](../port-forwarding.md) and the project's list of targets.
+- Forwarding (`-L`, `-D`) reaches **only localhost of the host**, which VS Code needs, also where port forwarding is off in the project:
+  a shell on the host reaches it anyway. An agent with `--no-forwarding` refuses it, as the owner of the host decided so; VS Code does not work there. Everything else stays with [`platypus-cli forward`](../port-forwarding.md) and the project's list of targets.
 - **A switch for each project**, on by default, in the project's settings. Off refuses new connections with the reason and cuts open ones.
 - A host without the plugin for terminals has no SSH either.
 
 ## What is recorded, and what is not
 
 - **Recorded like a terminal**, where the server records terminals: every shell or command with a terminal (`ssh web-01`, `ssh -t web-01 htop`), picture and input,
-  with the same rules for who may see it. If the recording cannot begin, the shell does not start.
+  with the same rules for who may see it. If the recording cannot begin, the shell still opens and has the row `shell.unrecorded`, as a terminal does.
 - **In the activity log only**: who, which host, as which user, from when to when; each command without a terminal, such as
   `rsync --server … /srv/site/`; that a file transfer (SFTP) was opened; each forwarded port. Secrets are masked as in other commands.
 - **Nowhere**: names and content of files sent by `scp`, and what happens in VS Code, which appears as `bash` and a port.

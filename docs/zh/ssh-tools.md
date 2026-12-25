@@ -72,7 +72,7 @@ VS Code 也可以使用。它在 Windows 上会查找名为 `sshd` 的进程，�
 ## 哪些会录像，哪些不会
 
 如果服务端[录制终端](terminal.md#录像)，`ssh` 里带终端的内容也会以同样的方式录制：shell，以及用 `ssh -t` 运行的命令，
-例如 `ssh -t web-01 htop`。录像包括画面和输入的内容，能查看的人也相同。如果录像无法开始，shell 就不会启动。
+例如 `ssh -t web-01 htop`。录像包括画面和输入的内容，能查看的人也相同。如果录像无法开始，shell 仍然会打开，活动日志里会有一条 `shell.unrecorded`。
 
 **以下内容不会录像：**
 
@@ -85,8 +85,9 @@ VS Code 也可以使用。它在 Windows 上会查找名为 `sshd` 的进程，�
 ## 主机的端口
 
 `ssh -L` 和 `ssh -D` **只能访问主机自己**，即 `localhost`、`127.0.0.1` 或 `::1`。VS Code 需要这个功能。
-即使项目或服务端关闭了[端口转发](port-forwarding.md)，或者 agent 启动时用了 `--no-forwarding`，它也可以使用：
-能在主机上打开 shell 的人，本来就能访问主机自己的端口。要访问主机所在网络里的其他服务，请用
+即使项目或服务端关闭了[端口转发](port-forwarding.md)，它也可以使用：能在主机上打开 shell 的人，本来就能访问主机自己的端口。
+只有启动时用了 `--no-forwarding` 的 agent 会拒绝，因为这是管理这台主机的人的决定。**VS Code 不能用于这样的主机**；
+shell、命令和 `scp` 不受影响。要访问主机所在网络里的其他服务，请用
 `platypus-cli forward`，允许哪些目标由项目的列表决定。
 
 `ssh -L` 指向其他目标时，仍会在你的电脑上打开端口，但连接会立即断开。用 `ssh -v` 可以看到原因。
@@ -115,7 +116,7 @@ VS Code 也可以使用。它在 Windows 上会查找名为 `sshd` 的进程，�
 | on this host you are deploy, as your role decides | 不要写用户名：`ssh web-01` |
 | the user … was not found on this host | 你的角色指定的用户在这台主机上不存在 |
 | the agent cannot become another user on Windows | 你的角色指定了用户，而 Windows 主机只接受没有指定用户的角色 |
-| the recording cannot be written | 服务端无法录像，例如磁盘已满，所以什么都没有启动 |
+| the agent of this host runs with --no-forwarding | [`ssh` 不能访问它的端口](#主机的端口)，所以 VS Code 和 `ssh -L` 不能使用 |
 
 `platypus-cli status` 会显示你是否仍处于登录状态。
 

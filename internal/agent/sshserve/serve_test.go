@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -60,6 +61,8 @@ type host struct {
 	ends   int
 	served sync.WaitGroup
 	links  []net.Conn
+
+	portless atomic.Bool
 }
 
 func need(t *testing.T, programs ...string) {
@@ -113,7 +116,7 @@ func newHost(t *testing.T, as *runas.User) *host {
 			h.links = append(h.links, server)
 			h.mu.Unlock()
 			h.served.Go(func() {
-				if err := Serve(ctx, "", agent); err != nil {
+				if err := (Host{NoForwarding: h.portless.Load()}).Serve(ctx, agent); err != nil {
 					t.Errorf("Serve: %v", err)
 					_ = agent.Close()
 				}
@@ -436,6 +439,15 @@ func TestPorts(t *testing.T) {
 		if _, errs, code := h.ssh("", "-o", "LogLevel=INFO", "-W", target, "web-01"); code == 0 || !strings.Contains(errs, "only localhost") {
 			t.Errorf("%s: exit code %d, %q", target, code, errs)
 		}
+	}
+	h.portless.Store(true) // the agent runs with --no-forwarding
+	for _, target := range []string{"localhost:" + port, h.config} {
+		if _, errs, code := h.ssh("", "-o", "LogLevel=INFO", "-W", target, "web-01"); code == 0 || !strings.Contains(errs, "--no-forwarding") {
+			t.Errorf("%s with --no-forwarding: exit code %d, %q", target, code, errs)
+		}
+	}
+	if out, errs, _ := h.ssh("", "web-01", "echo here"); out != "here\n" {
+		t.Errorf("a command with --no-forwarding: %q, %q", out, errs)
 	}
 }
 

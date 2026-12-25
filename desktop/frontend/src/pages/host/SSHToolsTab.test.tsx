@@ -35,7 +35,7 @@ beforeEach(() => {
 const page = (host: Partial<Host> = {}) =>
     renderWithQueryClient(
         <MemoryRouter>
-            <HostContextProvider value={{ access: accessAs("admin"), live: true, host: { hostname: "web-01", serves_ssh: true, ...host } } as HostContextValue}>
+            <HostContextProvider value={{ access: accessAs("admin"), live: true, host: { hostname: "web-01", serves_ssh: true, forwards_ports: true, ...host } } as HostContextValue}>
                 <SSHToolsTab projectID="p1" hostID="h1" agentID="a1" hostOS="linux" pluginID="" active />
             </HostContextProvider>
         </MemoryRouter>,
@@ -46,6 +46,14 @@ it("gives the two commands, with the project and the name of the host", async ()
     expect(await screen.findByText("platypus-cli ssh setup --project prod")).toBeInTheDocument();
     expect(screen.getByText("ssh shop.web")).toBeInTheDocument();
     expect(screen.getByText(en.use.recorded)).toBeInTheDocument();
+});
+
+it("offers VS Code only where the agent forwards ports", async () => {
+    const { unmount } = page();
+    expect(await screen.findByText(/in the list of VS Code/)).toBeInTheDocument();
+    unmount();
+    page({ forwards_ports: false });
+    expect(await screen.findByText(/VS Code and ssh -L do not work here/)).toBeInTheDocument();
 });
 
 it("gives no command for a name that setup leaves out", async () => {

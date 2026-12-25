@@ -47,8 +47,8 @@ The service keeps the option when you run a later install command without it.
 
 **The ports of the host itself stay reachable by `ssh`.** Whoever may open a terminal can use
 `ssh -L` of [their own SSH tools](ssh-tools.md#ports-of-the-host) to `localhost` of the host, also where port forwarding
-is off or the agent runs with `--no-forwarding`: a shell there reaches those ports anyway. The switch
-for it is *Settings → SSH tools* in the project. No other address can be reached in this way.
+is off for the project or the server: a shell there reaches those ports anyway. An agent with `--no-forwarding` refuses
+this too, and VS Code then does not work with the host. The switch for it is *Settings → SSH tools* in the project. No other address can be reached in this way.
 
 ## Allowed targets
 
