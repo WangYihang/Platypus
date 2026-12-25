@@ -101,38 +101,50 @@ func (w *Channels) weekHosts(ctx context.Context, projectID string, until time.T
 		}
 		after = hosts[len(hosts)-1].ID
 		of.all += len(hosts)
-		ids := make([]string, len(hosts))
-		for i, h := range hosts {
-			ids[i] = h.ID
-		}
-		usage, err := w.db.HostUsage().Latest(ctx, ids, until.Add(-goneAfter))
-		if err != nil {
+		if err := w.addHosts(ctx, of, projectID, hosts); err != nil {
 			return nil, err
 		}
-		forecasts, err := hostmetrics.ReadForecasts(ctx, w.db, ids, usage, until)
-		if err != nil {
-			if ctx.Err() != nil {
-				return nil, err
-			}
-			// The rest of the summary is worth sending without them.
-			w.logger.Warn("weekly summary without forecasts", slog.String("project_id", projectID), slog.String("error", err.Error()))
-		}
-		for _, h := range hosts {
-			of.add(h, usage[h.ID].Disks, forecasts[h.ID])
-		}
 	}
+	of.sort()
+	return of, nil
+}
+
+// addHosts adds a batch of the hosts of a project, with their disks.
+func (w *Channels) addHosts(ctx context.Context, of *weekHosts, projectID string, hosts []storage.OfflineHost) error {
+	ids := make([]string, len(hosts))
+	for i, h := range hosts {
+		ids[i] = h.ID
+	}
+	usage, err := w.db.HostUsage().Latest(ctx, ids, of.until.Add(-goneAfter))
+	if err != nil {
+		return err
+	}
+	forecasts, err := hostmetrics.ReadForecasts(ctx, w.db, ids, usage, of.until)
+	if err != nil {
+		if ctx.Err() != nil {
+			return err
+		}
+		// The rest of the summary is worth sending without them.
+		w.logger.Warn("weekly summary without forecasts", slog.String("project_id", projectID), slog.String("error", err.Error()))
+	}
+	for _, h := range hosts {
+		of.add(h, usage[h.ID].Disks, forecasts[h.ID])
+	}
+	return nil
+}
+
+func (s *weekHosts) sort() {
 	for list, by := range map[*[]weekHost]func(weekHost) int64{
-		&of.full:    func(h weekHost) int64 { return -int64(h.Percent) },
-		&of.updates: func(h weekHost) int64 { return -int64(h.Updates) },
-		&of.filling: func(h weekHost) int64 { return h.fullOn.Unix() },
-		&of.gone:    func(h weekHost) int64 { return h.LastSeenAt.Unix() },
-		&of.unknown: func(weekHost) int64 { return 0 },
+		&s.full:    func(h weekHost) int64 { return -int64(h.Percent) },
+		&s.updates: func(h weekHost) int64 { return -int64(h.Updates) },
+		&s.filling: func(h weekHost) int64 { return h.fullOn.Unix() },
+		&s.gone:    func(h weekHost) int64 { return h.LastSeenAt.Unix() },
+		&s.unknown: func(weekHost) int64 { return 0 },
 	} {
 		slices.SortFunc(*list, func(a, b weekHost) int {
 			return cmp.Or(cmp.Compare(by(a), by(b)), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
 		})
 	}
-	return of, nil
 }
 
 func (s *weekHosts) add(h storage.OfflineHost, disks map[string]float64, forecasts map[string]hostmetrics.DiskForecast) {
