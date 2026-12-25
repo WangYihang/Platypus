@@ -1,6 +1,6 @@
 # Your own SSH tools for a host (#669)
 
-**Status: proposed**, for v2.3.0. "Tried" means: throwaway code, a real server and agent on Linux, OpenSSH 9.6 and VS Code 1.151.
+**Status: proposed**, for v2.5.0. "Tried" means: throwaway code, a real server and agent on Linux, OpenSSH 9.6 and VS Code 1.151.
 
 **In one sentence: `platypus-cli ssh setup` once, then `ssh web-01`, `scp`, `rsync`, `git` and VS Code work, as the user that your role names, on a host without an SSH server, an open port or a key.**
 
@@ -96,7 +96,7 @@ would each need a way of their own to the host, and still a new agent.
 | CLI: `ssh setup`, `ssh setup --remove`, `ssh proxy` | 220 |
 | Web UI: the page above | 180 |
 
-The throwaway code has 690. **No plugin changes.** Server and agent need v2.3.0. A direct connection (#646) would carry it without a change here.
+The throwaway code has 690. **No plugin changes, no migration.** Server and agent need v2.5.0. A direct connection (#646) would carry it without a change here.
 
 **Out**: an SSH port on the server, `ssh -R`, your SSH agent on the host (`ssh -A`), X11, containers, choosing the user.
 
@@ -115,6 +115,6 @@ The throwaway code has 690. **No plugin changes.** Server and agent need v2.3.0.
 2. **Does SSH need a switch of its own?** Port forwarding is off in the project shop, and Li types `ssh -L 5432:localhost:5432 web-01`.
    (a) No switch: it works, as Li can use that database from the terminal anyway. (b) SSH is off until an admin turns it on for the project.
    **Recommended: a.** With b, the one step of setup becomes two people and two steps.
-3. **Windows hosts in v2.3.0?** Li types `ssh win-01`. (a) "Not for Windows hosts yet", and `platypus-cli terminal win-01` works as today.
+3. **Windows hosts in v2.5.0?** Li types `ssh win-01`. (a) "Not for Windows hosts yet", and `platypus-cli terminal win-01` works as today.
    (b) Also Windows, about 350 lines more and tests on a real machine, without a role that names a user (#618 refuses that there).
    **Recommended: a**, and b when somebody asks.
