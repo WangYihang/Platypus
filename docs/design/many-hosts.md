@@ -108,7 +108,9 @@ Made with the real components and sample data.
 | Result, one host asks | ![](many-hosts/3-removed-1440.webp) | ![](many-hosts/3-removed-390.webp) |
 | Add a key | ![](many-hosts/4-add-1440.webp) | ![](many-hosts/4-add-390.webp) |
 | Send a file | ![](many-hosts/5-send-1440.webp) | ![](many-hosts/5-send-390.webp) |
-| Result, stopped | ![](many-hosts/6-sent-1440.webp) | ![](many-hosts/6-sent-390.webp) |
+| Result, stopped (drawing; the copy is now in `.platypus`) | ![](many-hosts/6-sent-1440.webp) | ![](many-hosts/6-sent-390.webp) |
+| The task while it runs | ![](many-hosts/7-running-1440.webp) | |
+| Restore the old file | ![](many-hosts/8-restore-1440.webp) | |
 
 ## Tried
 
