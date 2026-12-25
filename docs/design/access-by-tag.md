@@ -1,6 +1,6 @@
 # Access to chosen hosts of a project, by tag (#612)
 
-**Status: accepted, for v2.2.0, not built.** It builds on [roles and tokens](access-policies.md). The decisions are at the end.
+**Status: accepted and built**, for v2.3.0. For users: [only some hosts of a project](../permissions.md#only-some-hosts-of-a-project). It builds on [roles and tokens](access-policies.md). The decisions are at the end.
 
 **In one sentence: when you add a person to a project you can say "only hosts with these tags", and for that person the
 other hosts of the project do not exist.**
@@ -19,7 +19,7 @@ other hosts of the project do not exist.**
 
 ## One place that filters
 
-1. `authz` turns a caller into a **reach**: for each project everything, or a list of tags. Only `authz` can make one, and an empty one reaches nothing. The server's own work asks for `Everything()` by name.
+1. `authz` turns a caller into a **reach**: for each project everything, or a list of tags. Only `authz` can make one, and an empty one reaches nothing. The server's own work asks for `AllHosts()` by name.
 2. **A call that names a host** is decided in `authz.Authorize`, as today. A hidden host gets the same answer as one that does not exist, also by name, in a
    bulk task, and as a host that would make a name ambiguous.
 3. **A call about many hosts** passes the reach to storage. Each method there that returns or counts hosts, or rows about hosts, takes it as a required
@@ -69,8 +69,29 @@ making one with a protected key needs `projects:settings`.
 
 ## Upgrade
 
-Nothing changes until somebody sets a limit. A person's limit is stored so that an older server beside a new one, during a rolling update, is **closed**: the
-old column gets a role without permissions, the real role and the tags are in new columns. After going back to an older version, limited people have no access instead of too much.
+Nothing changes until somebody sets a limit. The tags are in a new column of the members, `host_tags` (migration 000139). An older server does not
+know it and shows such a member every host, so limits are for when all servers are upgraded. The owner decided against more: there are hardly any users yet.
+
+## Where it differs, and what else was decided
+
+- **The list of alert rules** is refused too, and the list of channels.
+- **The host list** of a limited person has a revision (ETag) that also moves when a hidden host changes. It tells that something changed, not what.
+- **Machines on the networks**: one is listed if a visible host saw it. If it is a hidden host itself, it reads as one without a host here.
+- **An SSH key** that a hidden host has as well: "is also on another host", without a name or a number.
+- **Topology and alerts**: "connected through another host". The number of hosts behind an offline one is left out. Stored reports are filtered when somebody reads them.
+- **A schedule for all hosts** runs on those that its maker sees at that moment. One for a host that they no longer see is turned off.
+- **Retrying** a bulk task can be refused because the same task runs on hidden hosts: this hints that there are some.
+- **Members**: somebody with a limit sees that others have one too, but not their tags.
+- **The last admin** of a project has no limit, as with the end of an access.
+
+Measured with 10,000 hosts, the fastest of 7 runs in ms, SQLite / PostgreSQL. A tenth of the hosts is visible:
+
+| | No limit | One tag | Two tags |
+|---|---|---|---|
+| A page of the host list | 6 / 2 | 17 / 4 | 17 / 15 |
+| The filters with their numbers | 36 / 17 | 45 / 30 | 47 / 91 |
+| Hosts of a project, counted | 7 / 4 | 10 / 3 | 10 / 20 |
+| Summary of the hosts | 10 / 6 | 9 / 3 | 9 / 25 |
 
 ## Steps
 
@@ -85,7 +106,7 @@ Sizes are estimates, in changed lines without tests.
 | 5 | Members page, user page, tag dialog, guide. **Only now can a limit be set** | 700 |
 
 **Risks.** Step 3 touches nearly all of storage, so it should start when little else is open. The test finds a name in free text only where it put a
-marker. Counts for limited people cost one more lookup for each host: to be measured with 10,000 hosts.
+marker. Counts for limited people cost one more lookup for each host, measured above.
 
 ## Pages
 

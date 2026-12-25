@@ -9,6 +9,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/hostuser"
 )
 
 // Error is the typed error every operation returns. Msg is for the
@@ -51,7 +52,19 @@ func AgentError(text string) *Error {
 			return &Error{Kind: apierror.CodePluginNotInstalled, Msg: text, Err: &PluginNotInstalled{PluginID: id[0]}}
 		}
 	}
+	if _, why, ok := strings.Cut(text, hostuser.CodeCannotSwitch+": "); ok {
+		return Errorf(apierror.CodeHostUser, "%s", why)
+	}
 	return Errorf(apierror.CodeUpstream, "%s", text)
+}
+
+// Upstream is the error for what failed on the way to an agent, or that the
+// agent could not work as the user of the host.
+func Upstream(what string, err error) *Error {
+	if refused := hostUserRefusal(err); refused != nil {
+		return refused
+	}
+	return &Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err}
 }
 
 // KindOf returns err's code: that of the *Error it wraps,

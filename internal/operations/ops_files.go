@@ -106,12 +106,14 @@ func (s *Service) registerFiles() {
 	s.FsList = define(s, Spec{
 		Name:   "fs_list",
 		Action: authz.FilesRead,
-		Audit:  &AuditSpec{Category: storage.CategoryFile, Action: "file.list"},
+		Reach:  ReachHost, HostUser: HostUserRuns,
+		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "file.list"},
 	}, s.fsList)
 	s.FsRead = define(s, Spec{
 		Name:   "fs_read",
 		Action: authz.FilesRead,
-		Audit:  &AuditSpec{Category: storage.CategoryFile, Action: "file.read"},
+		Reach:  ReachHost, HostUser: HostUserRuns,
+		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "file.read"},
 	}, s.fsRead)
 }
 
@@ -334,5 +336,5 @@ func readErr(ctx context.Context, what string, err error) error {
 	if ctx.Err() != nil {
 		return &Error{Kind: apierror.CodeTimeout, Msg: what + ": " + ctx.Err().Error(), Err: ctx.Err()}
 	}
-	return &Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err}
+	return Upstream(what, err)
 }

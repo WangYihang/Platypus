@@ -345,7 +345,7 @@ func (e *uploadEnv) transfers() []transferItem {
 func (e *uploadEnv) uploadRows() (outcomes []string) {
 	e.t.Helper()
 	e.rec.Close()
-	rows, _, err := e.DB.Activities().List(context.Background(), storage.ActivityFilter{
+	rows, _, err := e.DB.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{
 		ProjectID: &e.ProjectID, Categories: []string{storage.CategoryFile},
 	})
 	if err != nil {

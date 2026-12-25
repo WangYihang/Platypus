@@ -116,7 +116,7 @@ func TestHostAudits(t *testing.T) {
 		if err := db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: h.ProjectID, UpdatedAtUnix: 1, Mode: storage.InventoryModeFull, Skip: map[string]bool{storage.InventoryKindCredentialFiles: skip}}); err != nil {
 			t.Fatal(err)
 		}
-		found, _, err := db.SecurityScans().ListFindings(ctx, h.ProjectID, storage.ListFindingsFilter{})
+		found, _, err := db.SecurityScans().ListFindings(ctx, storage.AllHosts(), h.ProjectID, storage.ListFindingsFilter{})
 		if err != nil || (len(found) == 1) == skip {
 			t.Errorf("switched off %v: %d findings, %v", skip, len(found), err)
 		}
@@ -128,20 +128,20 @@ func TestHostAudits(t *testing.T) {
 		t.Fatal(err)
 	}
 	scans := db.SecurityScans()
-	found, _, err := scans.ListFindings(ctx, h.ProjectID, storage.ListFindingsFilter{})
+	found, _, err := scans.ListFindings(ctx, storage.AllHosts(), h.ProjectID, storage.ListFindingsFilter{})
 	if err != nil || len(found) != 1 || found[0].CheckID != "credential_files.x" {
 		t.Errorf("project: %+v, %v", found, err)
 	}
-	if n, _, err := scans.CountFindings(ctx, h.ProjectID, storage.ListFindingsFilter{}); err != nil || n != 1 {
+	if n, _, err := scans.CountFindings(ctx, storage.AllHosts(), h.ProjectID, storage.ListFindingsFilter{}); err != nil || n != 1 {
 		t.Errorf("count = %d, %v", n, err)
 	}
 	if sums, err := scans.LatestSummariesForProject(ctx, h.ProjectID); err != nil || sums[h.ID].Counts.High != 1 {
 		t.Errorf("host counts = %+v, %v", sums, err)
 	}
-	if sum, err := scans.Summary(ctx, h.ProjectID); err != nil || len(sum.Categories) != 1 {
+	if sum, err := scans.Summary(ctx, storage.AllHosts(), h.ProjectID); err != nil || len(sum.Categories) != 1 {
 		t.Errorf("summary = %+v, %v", sum, err)
 	}
-	if own, err := scans.InventoryForHost(ctx, h.ID); err != nil || len(own.Findings) != 1 {
+	if own, err := scans.InventoryForHost(ctx, storage.AllHosts(), h.ID); err != nil || len(own.Findings) != 1 {
 		t.Errorf("host: %+v, %v", own, err)
 	}
 	if found, err := health.Findings(ctx, h.ID); err != nil || len(found) != 1 {

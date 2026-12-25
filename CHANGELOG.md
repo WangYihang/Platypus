@@ -7,6 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.3.0)
 
+- (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some
+  tags, in *New user*, in an invitation, in *Add member* and with *Change hosts*. The other hosts do not exist for them, in no list, number, alert or
+  tool, and the permissions about the whole project do not count. Setting a tag that such a limit uses needs `projects:settings`, and the page says before
+  who gets or loses the host. API: `host_tags` and `all_hosts` of a member; `GET /account/access` tells the caller their own. Set no limit until all
+  servers are upgraded. See [the guide](docs/permissions.md#only-some-hosts-of-a-project). Migration 000139.
 - (ui) **The hosts on the project overview** (#675): the map is of the area where the hosts are, and beside it is each place with its hosts,
   how many are offline and their open alerts, those with a problem first. A click on a place moves the map there and lists its hosts. The first view is
   the flat map, or the topology if all hosts are in one place or more than half of them are connected through others; what is chosen instead stays. With up to
@@ -14,13 +19,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `hosts/places` has `alerts` and `worst_alert` of each place, of the alerts the caller may read, and `through_others`. See
   [the guide](docs/hosts.md#the-project-overview).
 
-### Added (v2.2.0)
-
 - (roles) **Run as a chosen user of the host** (#618): a role for projects can name a user of the
-  hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions and package updates of
-  its people then run as that user, or not at all: a host without the user, or with an
-  older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files, starting and stopping services, disk space, SSH keys on many hosts
-  and generic calls of plugins that do such things are refused with such a role, and *manage plugins* does not count. Port
+  hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions, package updates and files of
+  its people then work as that user, or not at all: a host without the user, or with an
+  older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files on macOS and BSD, starting and stopping services, disk space, SSH keys on many hosts
+  and generic calls of plugins that do such things, or are no system plugins, are refused with such a role, and *manage plugins* does not count. Port
   forwarding, desktops and reports work as before. Nothing changes for roles without a user, and global admins are not affected.
   Upgrade all servers before a role names a user. For Linux; macOS and BSD are built, not tried; Windows refuses. Migration 000137.
 - (users) **Invite somebody with a link** (#657): *New user* makes a link, and
@@ -78,6 +81,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `weekly_report` of a mail channel.
 - (alerts) **Mails have a designed page** (#654), also in dark mode. Nothing is fetched when a mail is opened, and the plain text
   stays for programs without HTML.
+
+### Changed (v2.3.0)
+
+- (agent, plugins) What collectors read on their own in a user's directory is a file of that user, or one that everybody
+  may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
+  *not read: belongs to another user*, and the collection goes on. Files that you open
+  in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
+
+### Added (v2.2.0)
+
 - (ui) **A browser no longer offers to add a second server**, which its page may not
   connect to. It says to open the address of the other server instead; the desktop app
   still connects to several, and `Alt+1` to `Alt+9` belong to it.

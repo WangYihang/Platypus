@@ -21,13 +21,13 @@ func TestChannelHearsWhoHasIt(t *testing.T) {
 	kinds := []string{storage.AlertFindingNew}
 	take := func(user string, over bool, want int) {
 		t.Helper()
-		if n, _, err := r.db.Alerts().Take(t.Context(), r.host.ProjectID, kinds, []string{r.alerts()[0].ID}, user, over, r.now); err != nil || n != want {
+		if n, _, err := r.db.Alerts().Take(t.Context(), storage.AllHosts(), r.host.ProjectID, kinds, []string{r.alerts()[0].ID}, user, over, r.now); err != nil || n != want {
 			t.Fatalf("%s took %d, %v; want %d", user, n, err, want)
 		}
 	}
 	release := func(user string, want int) {
 		t.Helper()
-		if n, err := r.db.Alerts().Release(t.Context(), r.host.ProjectID, kinds, []string{r.alerts()[0].ID}, user, r.now); err != nil || n != want {
+		if n, err := r.db.Alerts().Release(t.Context(), storage.AllHosts(), r.host.ProjectID, kinds, []string{r.alerts()[0].ID}, user, r.now); err != nil || n != want {
 			t.Fatalf("%s gave back %d, %v; want %d", user, n, err, want)
 		}
 	}
@@ -102,13 +102,13 @@ func TestLateNewsOfHolder(t *testing.T) {
 	r.raise(rule, "a")
 	r.sent(time.Second)
 	ids, kinds := []string{r.alerts()[0].ID}, []string{storage.AlertFindingNew}
-	_, _, err := r.db.Alerts().Take(t.Context(), r.host.ProjectID, kinds, ids, "u-scale", false, r.now)
+	_, _, err := r.db.Alerts().Take(t.Context(), storage.AllHosts(), r.host.ProjectID, kinds, ids, "u-scale", false, r.now)
 	r.must(err)
 	r.status = 500
 	if got := r.sent(time.Minute); events(got) != "taken" {
 		t.Fatalf("sent %q", events(got))
 	}
-	_, err = r.db.Alerts().Release(t.Context(), r.host.ProjectID, kinds, ids, "u-scale", r.now)
+	_, err = r.db.Alerts().Release(t.Context(), storage.AllHosts(), r.host.ProjectID, kinds, ids, "u-scale", r.now)
 	r.must(err)
 	r.status = 200
 	if got := events(append(r.sent(time.Hour), r.sent(time.Hour)...)); got != "released" {

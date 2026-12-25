@@ -50,6 +50,7 @@
         "label": "Topology of {{hosts}} with {{links}}",
         "links_one": "{{count}} connection",
         "links_other": "{{count}} connections",
+        "another": "another host",
         "through": "connected through {{host}}",
         "allOnline": "all online",
         "more_one": "{{n}} more host",

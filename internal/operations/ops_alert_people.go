@@ -102,15 +102,15 @@ func alertScope(project, id string) Scope {
 }
 
 func (s *Service) registerAlertPeople() {
-	spec := func(name, action string, effect SideEffect) Spec {
-		return Spec{Name: name, Action: authz.AlertsAck, SideEffect: effect, Audit: &AuditSpec{
+	spec := func(name, action string, effect SideEffect, reach ReachRule) Spec {
+		return Spec{Name: name, Action: authz.AlertsAck, Reach: reach, SideEffect: effect, Audit: &AuditSpec{
 			Category: storage.CategoryAdmin, Action: action, Target: TargetProject,
 		}}
 	}
-	s.TakeAlerts = define(s, spec("take_alerts", "alert.take", Additive), s.takeAlerts)
-	s.ReleaseAlerts = define(s, spec("release_alerts", "alert.release", Additive), s.releaseAlerts)
-	s.CommentAlert = define(s, spec("comment_alert", "alert.comment", Additive), s.commentAlert)
-	s.DeleteAlertComment = define(s, spec("delete_alert_comment", "alert.comment.delete", Destructive), s.deleteAlertComment)
+	s.TakeAlerts = define(s, spec("take_alerts", "alert.take", Additive, ReachFiltered), s.takeAlerts)
+	s.ReleaseAlerts = define(s, spec("release_alerts", "alert.release", Additive, ReachFiltered), s.releaseAlerts)
+	s.CommentAlert = define(s, spec("comment_alert", "alert.comment", Additive, ReachHost), s.commentAlert)
+	s.DeleteAlertComment = define(s, spec("delete_alert_comment", "alert.comment.delete", Destructive, ReachHost), s.deleteAlertComment)
 }
 
 // changeAlerts checks ids and the kinds the caller may read, and has change do
@@ -138,7 +138,7 @@ func (s *Service) takeAlerts(ctx context.Context, c *Call, req *TakeAlertsReques
 	out := &TakenAlerts{Others: []AlertHolder{}}
 	var others []storage.AlertHolder
 	err := s.changeAlerts(ctx, c, req.IDs, "take alerts", func(kinds, ids []string) (err error) {
-		out.Taken, others, err = s.db.Alerts().Take(ctx, c.Resource.ProjectID, kinds, ids, c.Caller.UserID, req.TakeOver, s.now())
+		out.Taken, others, err = s.db.Alerts().Take(ctx, c.visible(), c.Resource.ProjectID, kinds, ids, c.Caller.UserID, req.TakeOver, s.now())
 		return err
 	})
 	if err != nil {
@@ -156,7 +156,7 @@ func (s *Service) takeAlerts(ctx context.Context, c *Call, req *TakeAlertsReques
 func (s *Service) releaseAlerts(ctx context.Context, c *Call, req *ReleaseAlertsRequest) (*ReleasedAlerts, error) {
 	out := &ReleasedAlerts{}
 	err := s.changeAlerts(ctx, c, req.IDs, "give alerts back", func(kinds, ids []string) (err error) {
-		out.Released, err = s.db.Alerts().Release(ctx, c.Resource.ProjectID, kinds, ids, c.Caller.UserID, s.now())
+		out.Released, err = s.db.Alerts().Release(ctx, c.visible(), c.Resource.ProjectID, kinds, ids, c.Caller.UserID, s.now())
 		return err
 	})
 	if err != nil {

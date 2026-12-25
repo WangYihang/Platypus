@@ -249,7 +249,7 @@ func TestStartResumableJobAudits(t *testing.T) {
 	}
 	rec.Close()
 	pid := "A"
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid, Actions: []string{"resumable_job.start"}})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid, Actions: []string{"resumable_job.start"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,7 +455,7 @@ func TestExportActivitiesAudits(t *testing.T) {
 		t.Fatalf("xml export: %v", err)
 	}
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"activities.export"}, Outcome: storage.OutcomeSuccess})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"activities.export"}, Outcome: storage.OutcomeSuccess})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -518,7 +518,7 @@ func TestTransferAuditFinished(t *testing.T) {
 	token := authz.Principal{UserID: ft.UserID, Token: true, TokenID: "tok-1"}
 	audit.By(&Caller{Principal: token, IP: "192.0.2.7"}).Finished(ft, "download.file", "/etc/x", nil)
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

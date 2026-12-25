@@ -73,7 +73,7 @@ func (w *world) alerts(states ...string) []*storage.Alert {
 	for _, k := range Kinds {
 		all = append(all, k.Name)
 	}
-	out, _, err := w.db.Alerts().List(w.Context(), storage.AlertFilter{
+	out, _, err := w.db.Alerts().List(w.Context(), storage.AllHosts(), storage.AlertFilter{
 		ProjectID: w.host.ProjectID, Kinds: all, States: states, Limit: 200,
 	})
 	w.must(err)
@@ -123,7 +123,7 @@ func (w *world) ack(alerts []*storage.Alert) {
 	for _, a := range alerts {
 		ids = append(ids, a.ID)
 	}
-	n, err := w.db.Alerts().Acknowledge(w.Context(), w.host.ProjectID, []string{alerts[0].Kind}, ids, "u-scale", w.now)
+	n, err := w.db.Alerts().Acknowledge(w.Context(), storage.AllHosts(), w.host.ProjectID, []string{alerts[0].Kind}, ids, "u-scale", w.now)
 	if err != nil || n != int64(len(ids)) {
 		w.Fatalf("acknowledged %d, %v", n, err)
 	}

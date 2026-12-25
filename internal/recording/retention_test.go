@@ -60,7 +60,7 @@ func TestRecordingTurnedOff(t *testing.T) {
 	if sess.ID() != "" || sess.SpoolPath() != "" {
 		t.Fatalf("turned-off session has id %q, spool %q", sess.ID(), sess.SpoolPath())
 	}
-	if n, err := db.TerminalRecordings().Count(ctx, storage.RecordingFilter{}); err != nil || n != 0 {
+	if n, err := db.TerminalRecordings().Count(ctx, storage.AllHosts(), storage.RecordingFilter{}); err != nil || n != 0 {
 		t.Fatalf("rows = %d, %v; want 0", n, err)
 	}
 
@@ -126,7 +126,7 @@ func testRetention(t *testing.T, store objstore.Store) {
 
 	// One activity row for the sweep, none for the empty second one.
 	rec.Close()
-	rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"recording.retention_delete"}})
+	rows, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"recording.retention_delete"}})
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("activity rows = %d, %v; want 1", len(rows), err)
 	}
@@ -175,7 +175,7 @@ func testRetentionOffIdle(t *testing.T) {
 		t.Fatalf("retention 0 deleted %d", res.Count)
 	}
 	rec.Close()
-	rows, _, err := auditDB.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"recording.retention_delete"}})
+	rows, _, err := auditDB.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"recording.retention_delete"}})
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("activity rows = %d, %v; want 0", len(rows), err)
 	}

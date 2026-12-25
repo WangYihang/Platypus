@@ -152,7 +152,7 @@ func TestSearchLogs(t *testing.T) {
 		t.Error("searched a host of another project")
 	}
 
-	rows, _, err := f.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{"logs.search"}, FullCommands: true})
+	rows, _, err := f.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"logs.search"}, FullCommands: true})
 	if err != nil {
 		t.Fatal(err)
 	}

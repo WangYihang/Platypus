@@ -29,7 +29,7 @@ role's permissions under *Admin → Access control*.
   another role. A project keeps at least one member with
   `projects:settings`: the last one cannot be removed, get another role or
   be deleted, and their role cannot lose that permission. A member whose
-  [access ends](#access-that-ends) does not count.
+  [access ends](#access-that-ends) or who sees [only some hosts](#only-some-hosts-of-a-project) does not count.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it. It never changes its owner's
   account (password, sessions, tokens, role), a second factor, or who must
@@ -76,7 +76,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `recordings:read-input` | With `recordings:read`, see in recordings [what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
 | `desktops:open` | Open the [remote desktop](remote-desktop.md) of any host of the project, with mouse and keyboard; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
-| `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
+| `hosts:annotate` | **Edit host notes and tags**, except tags that [give access](#only-some-hosts-of-a-project); mark machines on the networks as expected | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore, replace and remove hosts, stop their agents | | | ✓ |
 | `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
 | `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |
@@ -226,9 +226,43 @@ takes it away. A new role keeps the end.
 - **Nobody gives more time than they have.** Somebody whose own access ends cannot add, change or
   remove a member whose access lasts longer, nor move their own end further away. The
   same holds for the password of such a user and for a role that the project uses.
-- A project keeps an admin whose access has no end. Without one, no admin can be added
-  with an end.
+- A project keeps an admin whose access has no end and who sees all hosts. Without one, no admin
+  can be added with an end.
 - The role on the server has no end.
+
+## Only some hosts of a project
+
+A member can see only the hosts with certain [tags](hosts.md#notes-and-tags), such as `role=web`.
+For them the other hosts of the project do not exist. Choose it under **Hosts they can access**:
+in *New user*, for each project of an invitation, and when you add a member. In
+*Settings → Members*, **Change hosts** changes it or gives all hosts back. A new role or end keeps it.
+
+- A host must have **all** of the tags. `role` alone is for any value. A host that gets the tags
+  later is visible from then on; one without them, also a new one, is not.
+- One limit for each member and project. In other projects they see what they see there. Their
+  tokens have the same limit.
+- What the role allows for the whole project does not count: `projects:settings`,
+  `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:policy` and `alerts:manage`.
+  They read and run [scripts](scripts.md), but save, change and delete none, and start no inspection.
+- Lists, numbers, alerts, reports, the activity log and answers of AI clients have only their hosts.
+  Above the host list a line says by which tags they see hosts.
+- **The tags in a limit give access**, so setting or removing one needs `projects:settings`, not only
+  `hosts:annotate`. Before the change, the page says who gets the host and who loses it. What
+  somebody has open on a host they lose closes within about 15 seconds; the link of a download or a preview
+  works until it expires.
+- A project keeps an admin who sees all hosts. Global admins always do.
+
+It is no firewall: from a host that they see, somebody can still reach another one over the
+network. Messages to [alert channels](alerts.md) name every host. Names that people wrote
+into scripts and notes stay readable.
+
+In the API, `host_tags` of `POST /api/v1/projects/{pid}/members` sets the limit and `all_hosts` takes it away:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"username": "li", "role": "operator", "host_tags": ["role=web"]}' \
+  https://platypus.example.com/api/v1/projects/$PROJECT/members
+```
 
 ## Links to join and for a new password
 
@@ -255,6 +289,42 @@ A link to join comes from **New user**, one for a forgotten password from
 - A new user name cannot differ from another one only in upper and lower case. Users who have such
   names already keep them.
 
+## A user of the hosts for a role
+
+An agent often runs as root, and so does what people run through it. A role in
+projects can name a user of the hosts instead, such as `deploy`: *Admin → Access
+control*, the role, *User of the hosts*. Whatever people with the role run on a
+host then runs as this user, or not at all.
+
+- **As the user**: terminals, also in a container; commands; scripts, also on a
+  schedule (the user of whoever saved it last); start, stop, restart and logs of
+  containers. An update of packages says that it needs root.
+- **Files on Linux, as the user**: list, read, download, upload, edit, rename and
+  delete what the user may, also with `platypus cp` and MCP. New files belong to the user.
+- **Refused**: files on macOS and BSD (`sz` and `rz` in a terminal work there);
+  what changed in watched files, and the space on a disk; services; SSH keys and files to many hosts; saving scripts; plugin methods that do such things, the system log, and calls
+  of plugins that are not system plugins.
+  `sudo systemctl` in a terminal works if the host allows it.
+- **As without it**: port forwarding, VPN mode, remote desktops, reports, the
+  inventory and alerts. Global admins too: their own role counts.
+
+Platypus does not create the user. A host that does not have it refuses, and never
+uses root instead. So do a host whose agent does not run as root, one with Windows,
+and one whose agent is older than v2.3.0: upgrade it first. Hosts with LDAP or
+the like find their users if `getent` does.
+
+The role is only as strong as the user. Somebody who may run any command with
+`sudo`, or is in the group `docker`, can still become root. The role does not hide
+what the agent collects either: that is what the `inventory:*` permissions are for.
+
+When a role gets another user, open terminals of its people end within 15
+seconds, and tasks that they started go to no more hosts. The activity log,
+recordings and tasks say as which user something ran.
+
+Upgrade every server to v2.3.0 before a role names a user. Until then do not
+change such a role on an older server: it does not know the user, and its people
+would run commands there as root.
+
 ## Roles as JSON
 
 A role can be written as a document, to keep it in Git or to copy it to
@@ -278,7 +348,8 @@ paste one:
 it takes `admin:roles`, and you cannot give a permission that you do not hold. How
 to check a document first, and what `files:*` means, is in the
 [API guide](api.md#tokens-for-chosen-projects). The document only allows: to
-forbid something, leave it out.
+forbid something, leave it out. `"host_user": "deploy"` names the
+[user of the hosts](#a-user-of-the-hosts-for-a-role); only a document can.
 
 ## Where they are described
 

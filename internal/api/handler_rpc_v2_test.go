@@ -350,7 +350,7 @@ func waitForActivities(t *testing.T, db *storage.DB, n int) []*storage.Activity 
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		rows, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{})
+		rows, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{})
 		if err != nil {
 			t.Fatalf("Activities.List: %v", err)
 		}

@@ -35,11 +35,13 @@ func (c *Client) AcknowledgeAlerts(ctx context.Context, pid string, body *AlertA
 	return call[AcknowledgedAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/acknowledge", body: body})
 }
 
-// AddProjectMember: Add a member, or change their role or the end of their access
+// AddProjectMember: Add a member, or change their role, the end of their access or their hosts
 // Name the user by user_id or by username; by username only somebody who is
 // not a member yet. The caller must hold every permission of the role, and
 // of the role the member has; one whose own access ends gives and changes nothing
-// that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
+// that lasts longer. With ends_at the access ends by itself. With host_tags the member
+// sees only the hosts with all of these tags, and what is about the whole project is
+// refused. Needs projects:settings.
 func (c *Client) AddProjectMember(ctx context.Context, pid string, body *AddMemberRequest) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/members", body: body})
 }
@@ -1238,17 +1240,12 @@ type GetAccessQuery struct {
 	Project string `url:"project"`
 }
 
-// GetAccessAnswer is the answer of GetAccess.
-type GetAccessAnswer struct {
-	Permissions []PermissionAccess `json:"permissions,omitzero"`
-}
-
 // GetAccess: Say what you may do
 // Every permission, and whether the caller holds it on the server or in the
 // project. A project the caller is not in answers like one that does not
 // exist: nothing in it is held.
-func (c *Client) GetAccess(ctx context.Context, q *GetAccessQuery) (*GetAccessAnswer, error) {
-	return call[GetAccessAnswer](ctx, c, request{method: "GET", path: "/api/v1/account/access", query: query(q)})
+func (c *Client) GetAccess(ctx context.Context, q *GetAccessQuery) (*AccessResponse, error) {
+	return call[AccessResponse](ctx, c, request{method: "GET", path: "/api/v1/account/access", query: query(q)})
 }
 
 // GetAccessLevels: How the permissions are grouped
@@ -1658,7 +1655,7 @@ func (c *Client) GetServerBackup(ctx context.Context) (*ServerBackupJSON, error)
 }
 
 // GetServerInfo: Get server info
-// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
+// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
 func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error) {
 	return call[ServerInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/info"})
 }

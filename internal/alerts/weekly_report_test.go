@@ -122,7 +122,7 @@ func TestWeeklyReportData(t *testing.T) {
 	raise(storage.AlertLoginAfterFailures, "high", to.Add(-25*time.Hour))
 	for _, a := range r.alerts() {
 		if a.Kind == storage.AlertLoginAfterFailures { // which ends it
-			_, err := r.db.Alerts().Acknowledge(t.Context(), a.ProjectID, []string{a.Kind}, []string{a.ID}, "u-scale", r.now)
+			_, err := r.db.Alerts().Acknowledge(t.Context(), storage.AllHosts(), a.ProjectID, []string{a.Kind}, []string{a.ID}, "u-scale", r.now)
 			r.must(err)
 		}
 	}

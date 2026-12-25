@@ -77,39 +77,58 @@ func hostPlace(h *storage.Host) (string, geoplace.Place) {
 }
 
 func (s *Service) hostPlaces(ctx context.Context, c *Call, req *ProjectRequest) (*HostPlacesResult, error) {
-	hosts, err := s.db.Hosts().ListAddresses(ctx, storage.HostListOpts{
-		ProjectIDs: []string{req.Project},
-		// Hosts waiting for approval are not in the host list either.
-		States: []storage.HostState{storage.HostStateOnline, storage.HostStateOffline, storage.HostStateRejected},
-	})
+	placed, err := s.placeHosts(ctx, c, req.Project)
+	if err != nil {
+		return nil, err
+	}
+	haveV4, haveV6 := ipinfo.Available()
+	out := &HostPlacesResult{Database: haveV4 || haveV6}
+	if out.ThroughOthers, err = s.throughOthers(ctx, req.Project, placed.at); err != nil {
+		return nil, err
+	}
+	out.sort(placed.places)
+	return out, nil
+}
+
+// placedHosts are the hosts that a caller sees, at their places.
+type placedHosts struct {
+	places map[string]*HostPlace
+	at     map[string]*HostPlace // by host id
+	online []string
+}
+
+// projectHosts are the hosts of a project that a map or a count has: those that
+// wait for approval are not in the host list either.
+func projectHosts(project string) storage.HostListOpts {
+	return storage.HostListOpts{
+		ProjectIDs: []string{project},
+		States:     []storage.HostState{storage.HostStateOnline, storage.HostStateOffline, storage.HostStateRejected},
+	}
+}
+
+// placeHosts finds the places of a project's hosts, and what is open there.
+func (s *Service) placeHosts(ctx context.Context, c *Call, project string) (*placedHosts, error) {
+	hosts, err := s.db.Hosts().ListAddresses(ctx, c.visible(), projectHosts(project))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	now := time.Now()
-	haveV4, haveV6 := ipinfo.Available()
-	places, at := map[string]*HostPlace{}, make(map[string]*HostPlace, len(hosts))
+	out := &placedHosts{places: map[string]*HostPlace{}, at: make(map[string]*HostPlace, len(hosts))}
 	for _, h := range hosts {
 		id, p := hostPlace(h)
-		there := places[id]
+		there := out.places[id]
 		if there == nil {
 			there = &HostPlace{ID: id, Place: p}
-			places[id] = there
+			out.places[id] = there
 		}
-		at[h.ID] = there
+		out.at[h.ID] = there
 		there.Hosts++
 		if HostOnline(h, now) {
 			there.Online++
+			out.online = append(out.online, h.ID)
 		}
 	}
-	out := &HostPlacesResult{Database: haveV4 || haveV6}
-	if err := s.countAlertsAt(ctx, c, at); err != nil {
-		return nil, err
-	}
-	if out.ThroughOthers, err = s.throughOthers(ctx, req.Project, at); err != nil {
-		return nil, err
-	}
-	out.sort(places)
-	return out, nil
+	return out, s.countAlertsAt(ctx, c, out.at)
 }
 
 // sort puts each place where it belongs in the answer.
@@ -137,7 +156,7 @@ func (s *Service) countAlertsAt(ctx context.Context, c *Call, at map[string]*Hos
 	if err != nil {
 		return err
 	}
-	open, err := s.db.Alerts().OpenByHost(ctx, c.Resource.ProjectID, kinds)
+	open, err := s.db.Alerts().OpenByHost(ctx, c.visible(), c.Resource.ProjectID, kinds)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "count alerts", Err: err}
 	}
@@ -165,8 +184,8 @@ func (s *Service) throughOthers(ctx context.Context, project string, at map[stri
 }
 
 // hostsAt are the ids of the hosts matching o that are at a place.
-func (s *Service) hostsAt(ctx context.Context, o storage.HostListOpts, place string) ([]string, error) {
-	hosts, err := s.db.Hosts().ListAddresses(ctx, o)
+func (s *Service) hostsAt(ctx context.Context, c *Call, o storage.HostListOpts, place string) ([]string, error) {
+	hosts, err := s.db.Hosts().ListAddresses(ctx, c.visible(), o)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}

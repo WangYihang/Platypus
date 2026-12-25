@@ -170,11 +170,8 @@ func TestHostPlacesAlertsAndWays(t *testing.T) {
 	if _, err := f.svc.CreateAlertMute.Do(ctx, f.callers["operator"], &CreateAlertMuteRequest{Project: "A", HostID: f.hostA.ID, EndsAtMs: now.Add(time.Hour).UnixMilli()}); err != nil {
 		t.Fatal(err)
 	}
-	for caller, want := range map[string]string{
-		// The viewer reads no logins, and nobody has a script's alert at a host.
-		"viewer":   "CN|江苏省|苏州市 3 high, JP|| 0 , no address 12, through 2",
-		"operator": "CN|江苏省|苏州市 3 high, JP|| 1 critical, no address 14, through 2",
-	} {
+	places := func(caller, want string) {
+		t.Helper()
 		res, err := f.svc.HostPlaces.Do(ctx, f.callers[caller], &ProjectRequest{Project: "A"})
 		if err != nil {
 			t.Fatal(err)
@@ -188,6 +185,21 @@ func TestHostPlacesAlertsAndWays(t *testing.T) {
 			t.Errorf("%s:\n got %s\nwant %s", caller, got, want)
 		}
 	}
+	// The viewer reads no logins, and nobody has a script's alert at a host.
+	places("viewer", "CN|江苏省|苏州市 3 high, JP|| 0 , no address 12, through 2")
+	places("operator", "CN|江苏省|苏州市 3 high, JP|| 1 critical, no address 14, through 2")
+
+	// Whoever sees only some of the hosts gets nothing of the others: neither
+	// their alerts nor that one of them is connected through a visible host.
+	for _, id := range []string{sz1, jp} {
+		if _, err := f.db.ExecContext(ctx, `INSERT INTO host_tags (host_id, project_id, key, value) VALUES (?, 'A', 'role', 'web')`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.db.ExecContext(ctx, `UPDATE project_members SET host_tags = '["role=web"]' WHERE user_id = ?`, f.callers["operator"].UserID); err != nil {
+		t.Fatal(err)
+	}
+	places("operator", "CN|江苏省|苏州市 1 medium, JP|| 1 critical, no address 0, through 1")
 }
 
 func TestHostPlacesWithoutDatabase(t *testing.T) {

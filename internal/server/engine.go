@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -486,10 +487,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// Online threshold matches the desktop frontend's
 	// lib/time.ts ONLINE_WINDOW_MS (60 s) so a host that's "green"
 	// on the dashboard is also counted in live_host_count.
-	const onlineWindow = 60 * time.Second
-	api.Counts = func(ctx context.Context) (storage.Counts, error) {
-		return db.Counts(ctx, onlineWindow)
-	}
+	api.Counts = countsFor(db, 60*time.Second)
 
 	// Measure the CPU of the server in the background, as gopsutil blocks for
 	// a second. If that cannot start, the info shows none.
@@ -521,4 +519,19 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 func withTransferAudit(d api.FileArchiveDeps, rec *activity.Recorder) api.FileArchiveDeps {
 	d.Activity = operations.NewTransferAudit(rec)
 	return d
+}
+
+// countsFor are the counts of the whole server, nil for a caller who sees only
+// some hosts of a project.
+func countsFor(db *storage.DB, onlineWindow time.Duration) func(context.Context, *operations.Caller) (*storage.Counts, error) {
+	access := authz.New(db)
+	return func(ctx context.Context, caller *operations.Caller) (*storage.Counts, error) {
+		if caller != nil {
+			if reach, err := access.Reach(ctx, &caller.Principal); err != nil || reach.Limited() {
+				return nil, err
+			}
+		}
+		counts, err := db.Counts(ctx, onlineWindow)
+		return &counts, err
+	}
 }

@@ -19,7 +19,7 @@ import (
 func auditMeta(t *testing.T, f *fixture, rec *activity.Recorder, action string) map[string]any {
 	t.Helper()
 	rec.Close()
-	rows, _, err := f.db.Activities().List(context.Background(), storage.ActivityFilter{Actions: []string{action}})
+	rows, _, err := f.db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{action}})
 	if err != nil {
 		t.Fatal(err)
 	}

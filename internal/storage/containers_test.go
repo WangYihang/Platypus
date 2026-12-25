@@ -147,7 +147,7 @@ func TestContainersFindingsInSecurity(t *testing.T) {
 		if err := db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: h.ProjectID, UpdatedAtUnix: 1, Mode: storage.InventoryModeFull, Skip: map[string]bool{storage.InventoryKindContainers: skip}}); err != nil {
 			t.Fatal(err)
 		}
-		found, _, err := db.SecurityScans().ListFindings(ctx, h.ProjectID, storage.ListFindingsFilter{})
+		found, _, err := db.SecurityScans().ListFindings(ctx, storage.AllHosts(), h.ProjectID, storage.ListFindingsFilter{})
 		if err != nil || (len(found) == 1) == skip {
 			t.Errorf("switched off %v: %d findings, %v", skip, len(found), err)
 		}

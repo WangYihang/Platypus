@@ -301,7 +301,7 @@ func TestEnrollV2_CleansTexts(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d; body = %s", w.Code, w.Body.String())
 	}
-	hosts, err := db.Hosts().ListByProject(context.Background(), proj.ID)
+	hosts, err := db.Hosts().ListByProject(context.Background(), storage.AllHosts(), proj.ID)
 	if err != nil || len(hosts) != 1 || hosts[0].Hostname != "unit-test" || hosts[0].ProductName != "Model X" {
 		t.Fatalf("hosts = %+v, %v", hosts, err)
 	}
@@ -341,7 +341,7 @@ func TestEnrollV2_RestrictedToken(t *testing.T) {
 			t.Errorf("%s: %d %s; want 401 with %q", tc.name, w.Code, w.Body, tc.refusal)
 		}
 	}
-	hosts, err := db.Hosts().ListByProject(ctx, proj.ID)
+	hosts, err := db.Hosts().ListByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil || len(hosts) != 3 {
 		t.Fatalf("%d hosts, %v; want 3", len(hosts), err)
 	}

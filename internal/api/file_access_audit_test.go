@@ -36,7 +36,7 @@ func auditedFiles(t *testing.T, a *fileTestAgent) (url string, rows func() []*st
 	return srv.URL + a.fixture.URL(""), func() []*storage.Activity {
 		srv.Close() // waits for the handlers
 		rec.Close()
-		found, _, err := a.fixture.DB.Activities().List(context.Background(), storage.ActivityFilter{Categories: []string{storage.CategoryFile}})
+		found, _, err := a.fixture.DB.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Categories: []string{storage.CategoryFile}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -51,6 +51,7 @@ func (s *Service) registerExec() {
 	s.Exec = define(s, Spec{
 		Name:        "exec",
 		Action:      authz.HostsExec,
+		Reach:       ReachHost,
 		HostUser:    HostUserRuns,
 		SideEffect:  Destructive,
 		RateLimited: true,

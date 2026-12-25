@@ -10,16 +10,18 @@ import (
 
 // The runs of scripts, which are bulk tasks.
 
-// LatestOfScripts returns the latest run of each script that has one.
-func (r *BulkTasksRepo) LatestOfScripts(ctx context.Context, scriptIDs []string) (map[string]*BulkTask, error) {
+// LatestOfScripts returns the latest run with a host in reach of each script that has one.
+func (r *BulkTasksRepo) LatestOfScripts(ctx context.Context, reach HostReach, scriptIDs []string) (map[string]*BulkTask, error) {
 	out := map[string]*BulkTask{}
 	if len(scriptIDs) == 0 {
 		return out, nil
 	}
 	in, args := inList(scriptIDs)
-	//nolint:gosec // G202: only placeholders are repeated
+	seen, seenArgs := bulkTasksIn(reach, "l", false)
+	//nolint:gosec // G202: constant fragments, values bound
 	tasks, _, err := queryPage(ctx, r.db, `SELECT `+bulkTaskCols+` FROM bulk_tasks t WHERE script_id IN (`+in+`)
-		AND id = (SELECT id FROM bulk_tasks WHERE script_id = t.script_id AND script_id <> '' ORDER BY created_at DESC, id DESC LIMIT 1)`, args, len(scriptIDs),
+		AND id = (SELECT l.id FROM bulk_tasks l WHERE l.script_id = t.script_id AND l.script_id <> ''`+seen+` ORDER BY l.created_at DESC, l.id DESC LIMIT 1)`,
+		append(args, seenArgs...), len(scriptIDs),
 		func(s rowScanner) (*BulkTask, error) { return scanBulkTask(s) }, func(*BulkTask) []string { return nil })
 	if err != nil {
 		return nil, fmt.Errorf("bulk_tasks: latest of scripts: %w", err)
@@ -27,7 +29,7 @@ func (r *BulkTasksRepo) LatestOfScripts(ctx context.Context, scriptIDs []string)
 	for _, t := range tasks {
 		out[t.ScriptID] = t
 	}
-	return out, r.count(ctx, tasks)
+	return out, r.count(ctx, reach, tasks)
 }
 
 // ScriptRuns reports whether a run of the script has unfinished hosts.
@@ -51,7 +53,7 @@ func (r *BulkTasksRepo) LastScheduled(ctx context.Context, scriptID string) (*Bu
 	if err != nil {
 		return nil, fmt.Errorf("bulk_tasks: last scheduled: %w", err)
 	}
-	return t, r.count(ctx, []*BulkTask{t})
+	return t, r.count(ctx, AllHosts(), []*BulkTask{t})
 }
 
 // KeepScheduled deletes the finished scheduled runs of a script but the last

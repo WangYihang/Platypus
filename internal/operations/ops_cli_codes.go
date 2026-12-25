@@ -39,11 +39,11 @@ func (s *Service) registerCLICodes() {
 	refusals := patAudit("pat.issue")
 	refusals.FailuresOnly = true // the exchange records the token
 	s.IssueCLICode = define(s, Spec{
-		Name: "issue_cli_code", Action: authz.ChangeAccount, SideEffect: Additive, Audit: refusals,
+		Name: "issue_cli_code", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Additive, Audit: refusals,
 	}, s.issueCLICode)
 	// The code is the credential. It stands for the session that asked for it.
 	s.ExchangeCLICode = define(s, Spec{
-		Name: "exchange_cli_code", Action: authz.Public, SideEffect: Additive, Audit: patAudit("pat.issue"),
+		Name: "exchange_cli_code", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: patAudit("pat.issue"),
 	}, s.exchangeCLICode)
 }
 

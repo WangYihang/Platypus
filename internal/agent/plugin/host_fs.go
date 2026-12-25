@@ -298,6 +298,8 @@ type fsListdirPageRequest struct {
 	// FSOrder pages a directory too large to snapshot in filesystem
 	// order by offset.
 	FSOrder bool `json:"fs_order,omitempty"`
+
+	user string // of the host, "" for the agent
 }
 
 // fsListdirPage is envelope.Data for host_fs_listdir_page.
@@ -442,7 +444,7 @@ func (d *fsDir) list(entries []fs.DirEntry) []fsListEntry {
 
 // hostFSListdirPage implements host_fs_listdir_page; see the comment
 // above listdirDefaultLimit for the request and response shapes.
-func (pctx *pluginCtx) hostFSListdirPage(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+func (pctx *pluginCtx) hostFSListdirPage(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
 		return
@@ -457,6 +459,7 @@ func (pctx *pluginCtx) hostFSListdirPage(_ context.Context, p *extism.CurrentPlu
 		returnEnvelope(p, stack, failed("parse_request: "+err.Error()))
 		return
 	}
+	req.user = userName(ctx)
 	returnEnvelope(p, stack, pctx.listdirPageEnvelope(req))
 }
 
@@ -535,6 +538,10 @@ func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, st
 	returnEnvelope(p, stack, okData(e))
 }
 
+// errNotTheirFile refuses a file in a user's directory that belongs to another
+// and is not for everybody. Collectors show the text as it is.
+var errNotTheirFile = errors.New("not read: belongs to another user")
+
 // openFSRead checks path against the fs.read allowlist and opens it.
 func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
 	t, err := pctx.findFSRead(path)
@@ -544,6 +551,9 @@ func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
 	defer t.close()
 	f, err := t.open(pctx.fsReadAllowed)
 	if err != nil {
+		if errors.Is(err, errNotTheirFile) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("open: %w", err)
 	}
 	return f, nil
@@ -705,7 +715,7 @@ func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
 	if !pctx.fsReadAllowed(link) {
 		return "", errors.New("capability_denied: path_not_in_allowlist")
 	}
-	return link, nil
+	return notOfAgent(link)
 }
 
 // findFSRead resolves path with all its links and returns what is there if that is
@@ -743,6 +753,10 @@ func (pctx *pluginCtx) findFSRead(path string) (*fsTarget, error) {
 		return nil, &fs.PathError{Op: "open", Path: clean, Err: err}
 	}
 	if pctx.fsReadAllowed(t.path) {
+		if _, err := notOfAgent(t.path); err != nil {
+			t.close()
+			return nil, err
+		}
 		if slices.Contains(pctx.manifest.Capabilities.FSRead.Paths, "/") {
 			t.anyOwner()
 		}

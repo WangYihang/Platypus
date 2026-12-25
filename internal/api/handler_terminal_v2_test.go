@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -19,6 +20,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
@@ -27,6 +30,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -101,7 +105,13 @@ func setupTerminalV2TestExit(t *testing.T, agentID, ackErr string, code int32) *
 			if err != nil {
 				return
 			}
-			if hdr.Type != v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN {
+			typ := hdr.Type
+			if typ == v2pb.StreamType_STREAM_TYPE_AS_USER {
+				var as v2pb.AsUserRequest
+				_ = proto.Unmarshal(hdr.GetMetadata(), &as)
+				typ = as.GetType()
+			}
+			if typ != v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN {
 				_ = stream.Close()
 				continue
 			}
@@ -431,6 +441,34 @@ func TestTerminalV2_AnnouncesStartedShell(t *testing.T) {
 	}
 }
 
+// Whoever has a role that names a user of the host sees as whom the shell runs.
+func TestTerminalV2_SaysAsWhomItRuns(t *testing.T) {
+	env := setupTerminalV2Test(t, "agent-term-user")
+	db := env.fixture.DB
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := db.Roles().Create(ctx, &storage.Role{Slug: "deployer", Name: "Deployer", IsProject: true, HostUser: "deploy"}, []string{"projects:read", "hosts:read", "hosts:exec"}); err != nil {
+		t.Fatal(err)
+	}
+	li := seedUserForAPITest(t, db, "li", user.RoleViewer)
+	if err := db.Projects().AddMember(ctx, env.fixture.ProjectID, li.ID, "deployer"); err != nil {
+		t.Fatal(err)
+	}
+	env.fixture.Token = mintSessionForTest(t, db, li)
+	c := dialTerminalV2(t, ctx, env, "")
+	var frames []string
+	for range 4 {
+		_, data, err := c.Read(ctx)
+		if err != nil {
+			t.Fatalf("after %q: %v", frames, err)
+		}
+		frames = append(frames, string(data))
+	}
+	if frames[2] != "6deploy" || frames[3] != "0hello from v2\n" {
+		t.Errorf("frames %q", frames)
+	}
+}
+
 // The browser is told whether the terminal is recorded, and the activity log has
 // it. A recording that cannot begin does not end the terminal.
 func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
@@ -449,7 +487,9 @@ func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
 			return recording.NewWithStore(db, store, "", filepath.Join(file, "spool"), true)
 		},
 	} {
-		env := setupTerminalV2Test(t, "agent-term-recorded")
+		// Terminals of other cases may write their last row only now.
+		agent := "agent-term-recorded-" + want
+		env := setupTerminalV2Test(t, agent)
 		db := env.fixture.DB
 		r := gin.New()
 		RegisterV2TerminalRoute(r, env.svc, env.fixture.RBAC, manager(db))
@@ -475,13 +515,18 @@ func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
 		}
 		var rows []*storage.Activity
 		for range 100 { // the handler writes the last one after the close
-			if rows, _, _ = db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"shell.close", "shell.unrecorded"}}); len(rows) > 0 && rows[0].Action == "shell.close" {
+			rows, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"shell.close", "shell.unrecorded"}})
+			rows = slices.DeleteFunc(rows, func(a *storage.Activity) bool { return a.TargetID != agent })
+			if len(rows) > 0 && rows[0].Action == "shell.close" {
 				break
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
 		if len(rows) == 0 || !strings.Contains(rows[0].Meta, `"recorded":`+strconv.FormatBool(want == "5on")) || (len(rows) == 2) != (want == "5failed") {
-			t.Errorf("%s: rows %+v", want, rows)
+			t.Errorf("%s: %d rows", want, len(rows))
+			for _, row := range rows {
+				t.Errorf("%s: %+v", want, *row)
+			}
 		}
 	}
 }
@@ -518,7 +563,7 @@ func TestTerminalV2_ExitCode(t *testing.T) {
 		var rows []*storage.Activity
 		var err error
 		for range 100 { // the handler writes it after the close
-			if rows, _, err = env.fixture.DB.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"shell.close"}}); len(rows) > 0 {
+			if rows, _, err = env.fixture.DB.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"shell.close"}}); len(rows) > 0 {
 				break
 			}
 			time.Sleep(20 * time.Millisecond)

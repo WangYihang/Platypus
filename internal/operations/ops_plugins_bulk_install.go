@@ -135,7 +135,7 @@ type BulkInstallResult struct {
 
 func (s *Service) registerBulkPluginInstall() {
 	s.BulkInstallPlugin = define(s, Spec{
-		Name: "bulk_install_plugin", Action: authz.PluginsManage, SideEffect: Destructive, RateLimited: true,
+		Name: "bulk_install_plugin", Action: authz.PluginsManage, Reach: ReachHost, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.install.bulk", Target: TargetProject},
 	}, s.bulkInstallPlugin)
 }
@@ -238,7 +238,7 @@ func (s *Service) bulkPush(ctx context.Context, c *Call, req *bulkPush) (*BulkIn
 	if err := s.bulk.wait(ctx, t.ID); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "wait for bulk task", Err: err}
 	}
-	rows, err := s.db.BulkTasks().Hosts(ctx, t.ID, storage.BulkHostFilter{})
+	rows, err := s.db.BulkTasks().Hosts(ctx, storage.AllHosts(), t.ID, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}

@@ -88,7 +88,7 @@ func TestDesktopCertificate(t *testing.T) {
 		}
 	}
 	s.logged(t)
-	rows, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{"desktop.close"}, Limit: 50})
+	rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"desktop.close"}, Limit: 50})
 	must(t, err)
 	replaced := 0
 	for _, r := range rows {

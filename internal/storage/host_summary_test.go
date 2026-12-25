@@ -17,7 +17,7 @@ func TestHosts_Summary(t *testing.T) {
 	now := time.Now().UTC()
 	opts := storage.HostSummaryOpts{OnlineAfter: now.Add(-time.Minute), RecentAfter: now.Add(-7 * 24 * time.Hour), Names: 2}
 
-	sum, err := db.Hosts().Summary(ctx, p.ID, opts)
+	sum, err := db.Hosts().Summary(ctx, storage.AllHosts(), p.ID, opts)
 	if err != nil || sum.Approved+sum.Pending != 0 || sum.PendingHosts == nil || sum.RecentlyOfflineHosts == nil {
 		t.Fatalf("empty project = %+v %v", sum, err)
 	}
@@ -44,7 +44,7 @@ func TestHosts_Summary(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sum, err = db.Hosts().Summary(ctx, p.ID, opts)
+	sum, err = db.Hosts().Summary(ctx, storage.AllHosts(), p.ID, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

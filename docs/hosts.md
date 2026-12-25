@@ -15,6 +15,7 @@ Who may do what is in [permissions](permissions.md). Scripts can do the same wit
 A host can have a **note**, on its *Info* page, and **tags** such as `env=prod`, under its
 name. Everybody who sees the host sees them. To change them you need
 `hosts:annotate`, which only admins have at first. Give it to another role under *Admin → Access control*.
+A tag that [decides which hosts a member sees](permissions.md#only-some-hosts-of-a-project) needs `projects:settings`.
 
 - A note has up to 16 384 bytes. Saving an empty one deletes it.
 - The key of a tag has 1 to 64 letters, digits and `- _ . : /`. A host has each key

@@ -46,20 +46,20 @@ func (*UnlockRestoreRequest) scope() Scope { return Scope{} }
 
 func (s *Service) registerRestore() {
 	s.StartRestore = define(s, Spec{
-		Name: "start_restore", Action: authz.Public, SideEffect: Destructive, Audit: authAudit("server.restore_upload"),
+		Name: "start_restore", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("server.restore_upload"),
 	}, s.startRestore)
-	s.GetRestore = define(s, Spec{Name: "get_restore", Action: authz.Public}, s.getRestore)
+	s.GetRestore = define(s, Spec{Name: "get_restore", Action: authz.Public, Reach: ReachNoHosts}, s.getRestore)
 	part := authAudit("server.restore_upload")
 	part.FailuresOnly = true // the start has the row
-	s.UploadRestorePart = define(s, Spec{Name: "upload_restore_part", Action: authz.Public, SideEffect: Additive, Audit: part}, s.uploadRestorePart)
+	s.UploadRestorePart = define(s, Spec{Name: "upload_restore_part", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: part}, s.uploadRestorePart)
 	s.UnlockRestore = define(s, Spec{
-		Name: "unlock_restore", Action: authz.Public, SideEffect: Additive, Audit: authAudit("server.restore_unlock"),
+		Name: "unlock_restore", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: authAudit("server.restore_unlock"),
 	}, s.unlockRestore)
 	s.ConfirmRestore = define(s, Spec{
-		Name: "confirm_restore", Action: authz.Public, SideEffect: Destructive, Audit: authAudit("server.restore_confirm"),
+		Name: "confirm_restore", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("server.restore_confirm"),
 	}, s.confirmRestore)
 	s.CancelRestore = define(s, Spec{
-		Name: "cancel_restore", Action: authz.Public, SideEffect: Destructive, Audit: authAudit("server.restore_cancel"),
+		Name: "cancel_restore", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("server.restore_cancel"),
 	}, s.cancelRestore)
 }
 

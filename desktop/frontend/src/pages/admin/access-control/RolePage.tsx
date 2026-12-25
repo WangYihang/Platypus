@@ -141,6 +141,19 @@ function RoleFields({ doc, change, isNew = false, fixed = false }: FieldsProps) 
                     {t("admin:access.role.global")}
                 </CheckboxLabel>
             </fieldset>
+            {(doc.is_project || doc.host_user) && !fixed && (
+                <Field label={t("admin:access.role.hostUser")} hint={t("admin:access.role.hostUserNote")}>
+                    <Input
+                        className="font-mono sm:max-w-80"
+                        value={doc.host_user ?? ""}
+                        placeholder={t("admin:access.role.agentUser")}
+                        spellCheck={false}
+                        autoCapitalize="none"
+                        autoComplete="off"
+                        onChange={(e) => change({ host_user: e.target.value || undefined })}
+                    />
+                </Field>
+            )}
         </>
     );
 }

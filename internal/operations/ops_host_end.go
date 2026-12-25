@@ -70,10 +70,10 @@ func (e *AgentSupervised) Error() string {
 
 func (s *Service) registerHostEnd() {
 	s.StopAgent = define(s, Spec{
-		Name: "stop_agent", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.stop"),
+		Name: "stop_agent", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.stop"),
 	}, s.stopAgent)
 	s.RemoveHost = define(s, Spec{
-		Name: "remove_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.remove"),
+		Name: "remove_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.remove"),
 	}, s.removeHost)
 }
 

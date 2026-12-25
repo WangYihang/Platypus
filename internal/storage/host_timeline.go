@@ -32,6 +32,8 @@ var (
 // TimelineFilter selects one page of the timeline of a host. Empty fields
 // match everything, but Sources and AlertKinds name all that is read.
 type TimelineFilter struct {
+	// Reach is that of who reads it, for what tells of other hosts.
+	Reach                      HostReach
 	HostID, ProjectID, AgentID string
 	Sources                    []string
 	AlertKinds                 []string
@@ -343,7 +345,7 @@ func sinceTime(us int64) *time.Time {
 }
 
 func readChanges(ctx context.Context, db *DB, f *TimelineFilter) ([]TimelineEvent, bool, error) {
-	rows, next, err := db.InventoryChanges().List(ctx, InventoryChangeFilter{
+	rows, next, err := db.InventoryChanges().List(ctx, AllHosts(), InventoryChangeFilter{
 		ProjectID: f.ProjectID, HostID: f.HostID, Kinds: f.ChangeKinds, Changes: f.Changes, Severities: f.Severities,
 		User: f.User, Query: f.Query, Since: secondsFrom(f.SinceUs), PageOpts: f.PageOpts,
 	})
@@ -354,7 +356,7 @@ func loginFeeds(source string, kinds []string) []timelineFeed {
 	feeds := make([]timelineFeed, len(kinds))
 	for i, kind := range kinds {
 		read := func(ctx context.Context, db *DB, f *TimelineFilter) ([]TimelineEvent, bool, error) {
-			rows, next, err := db.AuthEvents().records(ctx, AuthEventFilter{
+			rows, next, err := db.AuthEvents().records(ctx, AllHosts(), AuthEventFilter{
 				HostID: f.HostID, Kind: kind, User: f.User, PrivateNames: f.PrivateNames, Query: f.Query, SinceUs: f.SinceUs,
 			}, f.Cursor, f.Limit)
 			return timelineEvents(rows, next, err, func(e *AuthEvent) int64 { return e.TsUs }, (*AuthEvent).key)
@@ -455,7 +457,7 @@ func readConnections(online bool) func(context.Context, *DB, *TimelineFilter) ([
 }
 
 func readAlerts(ctx context.Context, db *DB, f *TimelineFilter) ([]TimelineEvent, bool, error) {
-	rows, next, err := db.Alerts().List(ctx, AlertFilter{
+	rows, next, err := db.Alerts().List(ctx, f.Reach, AlertFilter{
 		ProjectID: f.ProjectID, HostID: f.HostID, Kinds: f.AlertKinds, Severities: f.Severities, Query: f.Query,
 		ByOpened: true, OpenedFrom: (f.SinceUs + 999) / 1000, PageOpts: f.PageOpts,
 	})
@@ -474,7 +476,7 @@ func platypusFeed(name, targetType string, id func(*TimelineFilter) string) time
 		if since := sinceTime(f.SinceUs); since != nil {
 			af.From = *since
 		}
-		rows, next, err := db.Activities().List(ctx, af)
+		rows, next, err := db.Activities().List(ctx, AllHosts(), af)
 		return timelineEvents(rows, next, err, func(a *Activity) int64 { return a.At.UnixMicro() }, (*Activity).key)
 	}
 	return timelineFeed{name: name, source: TimelinePlatypus, user: true, unit: time.Nanosecond, ties: []string{"0"}, read: read}

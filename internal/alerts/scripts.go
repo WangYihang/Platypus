@@ -172,7 +172,7 @@ func (r rule) failed(ctx context.Context, db *storage.DB, s *storage.Script, run
 	if n == 0 {
 		return nil, nil
 	}
-	hosts, _, err := db.BulkTasks().HostsPage(ctx, run.ID, storage.BulkHostFilter{
+	hosts, _, err := db.BulkTasks().HostsPage(ctx, storage.AllHosts(), run.ID, storage.BulkHostFilter{
 		States: []string{storage.BulkFailed, storage.BulkUnknown}, PageOpts: storage.PageOpts{Limit: scriptNames},
 	})
 	if err != nil {

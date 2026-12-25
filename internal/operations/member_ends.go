@@ -17,20 +17,14 @@ import (
 // memberEndsTick is how soon after the end the row goes and tunnels close.
 const memberEndsTick = 5 * time.Second
 
-// checkEnd refuses an end that has passed, that an older server would ignore,
-// or that an administrator would get where no other has none.
-func (s *Service) checkEnd(ctx context.Context, m storage.Membership) error {
-	if m.EndsAt.IsZero() {
+// checkMembership refuses an end that checkEnd does, and an end or a limit to
+// chosen hosts for an administrator where no other has neither.
+func (s *Service) checkMembership(ctx context.Context, m storage.Membership) error {
+	if m.EndsAt.IsZero() && len(m.Hosts) == 0 {
 		return nil
 	}
-	if !m.EndsAt.After(s.now()) {
-		return Errorf(apierror.CodeInvalidArgument, "the end of the access has passed already")
-	}
-	if m.EndsAt.UTC().Year() > 9999 { // JSON has no such time, so no list with it could be answered
-		return Errorf(apierror.CodeInvalidArgument, "the end of the access is too far away")
-	}
-	if !s.db.FormatReady(ctx, storage.FormatMemberEnds) {
-		return Errorf(apierror.CodeConflict, "a server of an older version is still running: try again after the upgrade")
+	if err := s.checkEnd(ctx, m.EndsAt); err != nil {
+		return err
 	}
 	admin, err := s.db.Roles().HasPermission(ctx, string(m.Role), string(authz.ProjectsSettings))
 	if err != nil {
@@ -49,8 +43,25 @@ func (s *Service) checkEnd(ctx context.Context, m storage.Membership) error {
 	return nil
 }
 
+// checkEnd refuses an end that has passed, or that an older server would ignore.
+func (s *Service) checkEnd(ctx context.Context, end time.Time) error {
+	if end.IsZero() {
+		return nil
+	}
+	if !end.After(s.now()) {
+		return Errorf(apierror.CodeInvalidArgument, "the end of the access has passed already")
+	}
+	if end.UTC().Year() > 9999 { // JSON has no such time, so no list with it could be answered
+		return Errorf(apierror.CodeInvalidArgument, "the end of the access is too far away")
+	}
+	if !s.db.FormatReady(ctx, storage.FormatMemberEnds) {
+		return Errorf(apierror.CodeConflict, "a server of an older version is still running: try again after the upgrade")
+	}
+	return nil
+}
+
 func errNoLastingAdmin() error {
-	return Errorf(apierror.CodeConflict, "a project must keep at least one admin whose access has no end")
+	return Errorf(apierror.CodeConflict, "a project must keep at least one admin whose access has no end and is not limited to chosen hosts")
 }
 
 // RunMemberEnds clears up after memberships that have ended, until ctx ends.

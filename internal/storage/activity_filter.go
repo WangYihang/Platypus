@@ -10,8 +10,9 @@ import (
 // activityWhere turns a filter (minus Limit and Cursor) into WHERE
 // predicates and their arguments. List and Count share it so the
 // header total always matches the listing.
-func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
+func activityWhere(reach HostReach, f ActivityFilter, dialect string) ([]string, []any) {
 	w := &whereBuilder{dialect: dialect}
+	w.reach(reach, f.Viewer)
 	w.project(f.ProjectID, f.IncludeGlobal, f.GlobalActor)
 	w.in("category", f.Categories)
 	w.in("action", f.Actions)
@@ -82,6 +83,16 @@ func (w *whereBuilder) in(col string, vs []string) {
 		args = append(args, v)
 	}
 	w.add(col+` IN (`+placeholders+`)`, args...)
+}
+
+// reach keeps the rows about a host in reach, what viewer did, and those without
+// a project.
+func (w *whereBuilder) reach(reach HostReach, viewer string) {
+	const host = `CASE activities.target_type WHEN 'host' THEN activities.target_id
+		WHEN 'agent' THEN (SELECT h.id FROM hosts h WHERE h.agent_id = activities.target_id) END`
+	if reached, args := reach.where("activities.project_id", host); reached != "" {
+		w.add(`(project_id IS NULL OR (actor_type <> 'agent' AND actor_user = ?) OR (1 = 1`+reached+`))`, append([]any{viewer}, args...)...)
+	}
 }
 
 // project has three states: nil (no project filter), "" (only global

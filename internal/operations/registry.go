@@ -66,6 +66,9 @@ type Spec struct {
 	// HostUser says what the operation does for a caller whose role names a
 	// user of the hosts. Without it the call is refused.
 	HostUser HostUserRule
+	// Reach says what the operation does for a caller who sees only some of the
+	// hosts of a project. Required.
+	Reach ReachRule
 	// RateLimited draws one token from the caller's RPC budget.
 	RateLimited bool
 	// Audit, when set, records one activity row per call.
@@ -87,7 +90,8 @@ const (
 	// the caller cannot say what to run or open: inventory, reports, and a
 	// connection that any user of the host could make.
 	HostUserReport
-	// HostUserRuns is for what runs programs on a host: they run as that user.
+	// HostUserRuns is for what runs programs or uses files on a host: as that
+	// user.
 	// The operation passes Call.hostAs to every call to an agent, and the agent
 	// refuses what it cannot do as a user.
 	HostUserRuns
@@ -99,6 +103,31 @@ func (r HostUserRule) on(h authz.HostUser) authz.HostUser {
 		return authz.AsAgent()
 	}
 	return h
+}
+
+// ReachRule is what an operation does for a caller with a limit to chosen hosts
+// (docs/design/access-by-tag.md).
+type ReachRule int
+
+// Rules for a limit to chosen hosts. There is no default.
+const (
+	_ ReachRule = iota
+	// ReachHost is for what is about the hosts, or the object of a host, that
+	// the request names: authz decides about those.
+	ReachHost
+	// ReachFiltered is for what shows, counts or changes only what Call.visible
+	// reaches. An operation that says this and does not ask is refused.
+	ReachFiltered
+	// ReachNoHosts is for what gives away nothing about any host.
+	ReachNoHosts
+	// ReachRefused is for what is about all hosts.
+	ReachRefused
+)
+
+// visible is which hosts the caller may know of.
+func (c *Call) visible() storage.HostReach {
+	c.askedReach = true
+	return c.reach
 }
 
 // hostAs is as whom c calls an agent.
@@ -205,11 +234,14 @@ type Call struct {
 	Resource authz.Resource
 	// As is as whom the call works on hosts; decided only if the Action is a
 	// permission.
-	As       authz.HostUser
-	Host     *storage.Host
-	Hosts    []*storage.Host
-	Transfer *storage.FileTransfer
-	Projects []string
+	As authz.HostUser
+	// reach is which hosts the caller may know of; Run asks visible.
+	reach      storage.HostReach
+	askedReach bool
+	Host       *storage.Host
+	Hosts      []*storage.Host
+	Transfer   *storage.FileTransfer
+	Projects   []string
 	// Object is the resolved Scope.Object (*storage.ResumableJob,
 	// *storage.ResumableJobSchedule, *storage.TerminalRecording) or
 	// Scope.BulkTask (*storage.BulkTask).
@@ -219,6 +251,9 @@ type Call struct {
 	// alsoNeeds, which Run adds to, is asked again with the operation's own
 	// right when it writes (checkWrites).
 	alsoNeeds []need
+	// tagKey, which Run sets, is the key of the tag that the call writes, see
+	// writesTag.
+	tagKey string
 	// rightsUsed, when Run sets it, says that the call has written and may
 	// finish, although that changed the caller's own rights.
 	rightsUsed bool
@@ -391,6 +426,20 @@ func (o *Op[Req, Res]) authorized(ctx context.Context, caller *Caller, req *Req)
 	return c, nil
 }
 
+// mustBeNew panics if spec leaves out what each has to say.
+func (s *Service) mustBeNew(spec Spec) {
+	switch {
+	case spec.Name == "":
+		panic("operations: operation without a name")
+	case spec.Action == "":
+		panic(fmt.Sprintf("operations: %s declares no authz action", spec.Name))
+	case spec.Reach == 0:
+		panic(fmt.Sprintf("operations: %s does not say what it does for somebody who sees only some hosts", spec.Name))
+	case slices.ContainsFunc(s.specs, func(other Spec) bool { return other.Name == spec.Name }):
+		panic("operations: duplicate operation " + spec.Name)
+	}
+}
+
 // RunFunc is an operation's business logic.
 type RunFunc[Req any, Res any] func(ctx context.Context, c *Call, req *Req) (*Res, error)
 
@@ -398,22 +447,12 @@ type RunFunc[Req any, Res any] func(ctx context.Context, c *Call, req *Req) (*Re
 // run in s's chain. Panics on an invalid declaration so a mistake
 // fails at startup, not at the first call.
 func define[Req any, Res any](s *Service, spec Spec, run RunFunc[Req, Res]) *Op[Req, Res] {
-	if spec.Name == "" {
-		panic("operations: operation without a name")
-	}
-	if spec.Action == "" {
-		panic(fmt.Sprintf("operations: %s declares no authz action", spec.Name))
-	}
+	s.mustBeNew(spec)
 	if run == nil {
 		panic(fmt.Sprintf("operations: %s has no Run", spec.Name))
 	}
 	if _, ok := any(new(Req)).(Scoped); !ok {
 		panic(fmt.Sprintf("operations: %s request does not implement Scoped", spec.Name))
-	}
-	for _, other := range s.specs {
-		if other.Name == spec.Name {
-			panic("operations: duplicate operation " + spec.Name)
-		}
 	}
 	final := func(ctx context.Context, c *Call) (any, error) {
 		req, _ := any(c.Request).(*Req)
@@ -426,6 +465,9 @@ func define[Req any, Res any](s *Service, spec Spec, run RunFunc[Req, Res]) *Op[
 		}
 		if err != nil {
 			return nil, err
+		}
+		if spec.Reach == ReachFiltered && c.reach.Limited() && !c.askedReach {
+			return nil, Errorf(apierror.CodeInternal, "%s did not ask which hosts the caller sees", spec.Name)
 		}
 		return res, nil
 	}

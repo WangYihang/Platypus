@@ -93,10 +93,31 @@ func (s *accessServer) example(t *testing.T, name string, op documented) *httpte
 // exampleAs calls a route as its example does, with token.
 func (s *accessServer) exampleAs(t *testing.T, name string, op documented, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	method, route, _ := strings.Cut(name, " ")
+	method, _, _ := strings.Cut(name, " ")
+	target, body := s.exampleOn(t, name, op, exampleHosts{agent: s.here.host.AgentID, host: s.here.host.ID, other: "ghost"})
+	return s.do(method, target, token, body)
+}
+
+// exampleHosts are what the hosts in an example become.
+type exampleHosts struct {
+	agent, host, other string
+	// optional: also the parameters that name a host and that a call need not have.
+	optional bool
+}
+
+// exampleOn is the example of a route on those hosts.
+func (s *accessServer) exampleOn(t *testing.T, name string, op documented, on exampleHosts) (target, body string) {
+	t.Helper()
+	_, route, _ := strings.Cut(name, " ")
 	query := url.Values{}
 	for _, p := range op.Parameters {
-		if p.In != "query" || !p.Required {
+		if p.In != "query" {
+			continue
+		}
+		if namesHost := p.Name == "host" || strings.HasPrefix(p.Name, "host_id"); !p.Required {
+			if on.optional && namesHost {
+				query.Add(p.Name, on.host)
+			}
 			continue
 		}
 		values, isList := p.Example.([]any)
@@ -113,7 +134,7 @@ func (s *accessServer) exampleAs(t *testing.T, name string, op documented, token
 			query.Add(p.Name, text)
 		}
 	}
-	body := "the bytes of a file"
+	body = "the bytes of a file"
 	if op.Example != nil {
 		raw, err := json.Marshal(op.Example)
 		must(t, err)
@@ -123,7 +144,7 @@ func (s *accessServer) exampleAs(t *testing.T, name string, op documented, token
 	}
 	soon := strconv.FormatInt(time.Now().Add(time.Hour).UnixMilli(), 10)
 	const agent, host, otherHost = "a81bc81b-dead-4e5d-abff-90865d1e13b1", "3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53", "b7e2d940-1c5f-4a38-8d06-95f3a2c7e61b"
-	ids := strings.NewReplacer(agent, s.here.host.AgentID, host, s.here.host.ID, otherHost, "ghost", "1798790400000", soon)
-	target := pathOf(t, route, s.here.id, s.here.objects) + "?" + ids.Replace(query.Encode())
-	return s.do(method, target, token, ids.Replace(body))
+	ids := strings.NewReplacer(agent, on.agent, host, on.host, otherHost, on.other, "1798790400000", soon)
+	target = pathOf(t, route, s.here.id, s.here.objects) + "?" + ids.Replace(query.Encode())
+	return target, ids.Replace(body)
 }

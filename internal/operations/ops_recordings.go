@@ -142,38 +142,38 @@ func castFilename(rec *storage.TerminalRecording) string {
 
 func (s *Service) registerRecordings() {
 	s.ListRecordings = define(s, Spec{
-		Name: "list_recordings", Action: authz.RecordingsRead,
+		Name: "list_recordings", Action: authz.RecordingsRead, Reach: ReachFiltered,
 	}, s.listRecordings)
 	s.GetRecording = define(s, Spec{
-		Name: "get_recording", Action: authz.RecordingsRead,
+		Name: "get_recording", Action: authz.RecordingsRead, Reach: ReachHost,
 	}, s.getRecording)
 	s.OpenRecordingCast = define(s, Spec{
-		Name: "open_recording_cast", Action: authz.RecordingsRead,
+		Name: "open_recording_cast", Action: authz.RecordingsRead, Reach: ReachHost,
 	}, s.openRecordingCast)
 	s.OpenRecordingCastWithInput = define(s, Spec{
-		Name: "open_recording_cast_with_input", Action: authz.RecordingsRead,
+		Name: "open_recording_cast_with_input", Action: authz.RecordingsRead, Reach: ReachHost,
 		Audit: recordingAudit("recording.input_read"),
 	}, s.openRecordingCastWithInput)
 	s.OpenDesktopRecording = define(s, Spec{
-		Name: "open_desktop_recording", Action: authz.RecordingsRead,
+		Name: "open_desktop_recording", Action: authz.RecordingsRead, Reach: ReachHost,
 	}, s.openDesktopRecording)
 	s.OpenDesktopRecordingPointer = define(s, Spec{
-		Name: "open_desktop_recording_pointer", Action: authz.RecordingsRead,
+		Name: "open_desktop_recording_pointer", Action: authz.RecordingsRead, Reach: ReachHost,
 	}, s.openDesktopRecordingPointer)
 	s.OpenDesktopRecordingInput = define(s, Spec{
-		Name: "open_desktop_recording_input", Action: authz.RecordingsRead,
+		Name: "open_desktop_recording_input", Action: authz.RecordingsRead, Reach: ReachHost,
 		Audit: recordingAudit("recording.input_read"),
 	}, s.openDesktopRecordingInput)
 	s.RecordingDownloadURL = define(s, Spec{
-		Name: "recording_download_url", Action: authz.RecordingsRead,
+		Name: "recording_download_url", Action: authz.RecordingsRead, Reach: ReachHost,
 		Audit: recordingAudit("recording.input_read"),
 	}, s.recordingDownloadURL)
 	s.UpdateRecording = define(s, Spec{
-		Name: "update_recording", Action: authz.RecordingsManage, SideEffect: Destructive,
+		Name: "update_recording", Action: authz.RecordingsManage, Reach: ReachHost, SideEffect: Destructive,
 		Audit: recordingAudit("recording.update"),
 	}, s.updateRecording)
 	s.DeleteRecording = define(s, Spec{
-		Name: "delete_recording", Action: authz.RecordingsManage, SideEffect: Destructive,
+		Name: "delete_recording", Action: authz.RecordingsManage, Reach: ReachHost, SideEffect: Destructive,
 		Audit: recordingAudit("recording.delete"),
 	}, s.deleteRecording)
 }
@@ -202,7 +202,7 @@ func recordingFilter(pid string, req *ListRecordingsRequest) storage.RecordingFi
 
 func (s *Service) listRecordings(ctx context.Context, c *Call, req *ListRecordingsRequest) (*RecordingPage, error) {
 	f := recordingFilter(c.Resource.ProjectID, req)
-	rows, next, err := s.db.TerminalRecordings().List(ctx, f)
+	rows, next, err := s.db.TerminalRecordings().List(ctx, c.visible(), f)
 	if err != nil {
 		return nil, listError("list recordings", err)
 	}
@@ -217,7 +217,7 @@ func (s *Service) listRecordings(ctx context.Context, c *Call, req *ListRecordin
 	}
 	// Total ignores the cursor, so the UI can show "X recordings"
 	// without paging through. A failed count reads as 0.
-	page.Total, _ = s.db.TerminalRecordings().Count(ctx, f)
+	page.Total, _ = s.db.TerminalRecordings().Count(ctx, c.visible(), f)
 	return page, nil
 }
 

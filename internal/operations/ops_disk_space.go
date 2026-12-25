@@ -174,11 +174,11 @@ type DiskSpaceProgress struct {
 
 func (s *Service) registerDiskSpace() {
 	s.GetHostDiskSpace = define(s, Spec{
-		Name: "get_host_disk_space", Action: authz.FilesRead,
+		Name: "get_host_disk_space", Action: authz.FilesRead, Reach: ReachHost,
 		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "disk_space.view", Reads: true, Target: TargetHost},
 	}, s.getHostDiskSpace)
 	s.SearchHostDiskSpace = define(s, Spec{
-		Name: "search_host_disk_space", Action: authz.FilesRead, SideEffect: Additive, RateLimited: true,
+		Name: "search_host_disk_space", Action: authz.FilesRead, Reach: ReachHost, SideEffect: Additive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "disk_space.search", Target: TargetHost},
 	}, s.searchHostDiskSpace)
 }

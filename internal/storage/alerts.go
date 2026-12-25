@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -131,6 +132,13 @@ func (s AlertScope) sql() (string, []any) {
 		args = append(args, a...)
 	}
 	return q, args
+}
+
+// within is sql for the hosts of reach only.
+func (s AlertScope) within(reach HostReach) (string, []any) {
+	q, args := s.sql()
+	reached, reachArgs := reach.ofHosts()
+	return q + reached, append(args, reachArgs...)
 }
 
 // Alert is a row of alerts. Times are Unix milliseconds, 0 when unset.
@@ -507,8 +515,9 @@ func (f AlertFilter) order() (string, func(*Alert) []string) {
 
 func (a *Alert) openedKey() []string { return []string{intKey(a.OpenedAt), a.ID} }
 
-func (f AlertFilter) where() (string, []any) {
-	q, args := `project_id = ?`, []any{f.ProjectID}
+func (f AlertFilter) where(reach HostReach) (string, []any) {
+	reached, args := reach.ofRows("alerts")
+	q, args := `project_id = ?`+reached, append([]any{f.ProjectID}, args...)
 	for _, in := range [...]struct {
 		col  string
 		vals []string
@@ -540,12 +549,12 @@ func (f AlertFilter) where() (string, []any) {
 	return anyLike(q, args, f.Query, []string{"title"})
 }
 
-// List returns one page of f's alerts, the last seen first, or the last opened.
-func (r *AlertsRepo) List(ctx context.Context, f AlertFilter) ([]*Alert, string, error) {
+// List returns one page of f's alerts about hosts in reach, the last seen first, or the last opened.
+func (r *AlertsRepo) List(ctx context.Context, reach HostReach, f AlertFilter) ([]*Alert, string, error) {
 	if len(f.Kinds) == 0 {
 		return []*Alert{}, "", nil
 	}
-	where, args := f.where()
+	where, args := f.where(reach)
 	col, key := f.order()
 	after, afterArgs, err := afterKeyID(f.Cursor, col, "id", keyInt)
 	if err != nil {
@@ -560,15 +569,18 @@ func (r *AlertsRepo) List(ctx context.Context, f AlertFilter) ([]*Alert, string,
 	if err != nil {
 		return nil, "", fmt.Errorf("alerts: list: %w", err)
 	}
+	for _, a := range alerts {
+		a.HideOtherHosts(reach)
+	}
 	return alerts, next, nil
 }
 
 // Count is how many alerts List has over all its pages.
-func (r *AlertsRepo) Count(ctx context.Context, f AlertFilter) (int, error) {
+func (r *AlertsRepo) Count(ctx context.Context, reach HostReach, f AlertFilter) (int, error) {
 	if len(f.Kinds) == 0 {
 		return 0, nil
 	}
-	where, args := f.where()
+	where, args := f.where(reach)
 	n := 0
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alerts WHERE `+where, args...).Scan(&n); err != nil {
 		return 0, fmt.Errorf("alerts: count: %w", err)
@@ -588,13 +600,14 @@ func (r *AlertsRepo) Get(ctx context.Context, id string) (*Alert, error) {
 	return a, nil
 }
 
-// OpenBySeverity counts the project's open alerts of these kinds.
-func (r *AlertsRepo) OpenBySeverity(ctx context.Context, projectID string, kinds []string) (map[string]int, error) {
+// OpenBySeverity counts the project's open alerts of these kinds about hosts in
+// reach.
+func (r *AlertsRepo) OpenBySeverity(ctx context.Context, reach HostReach, projectID string, kinds []string) (map[string]int, error) {
 	out := map[string]int{}
 	if len(kinds) == 0 {
 		return out, nil
 	}
-	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where()
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where(reach)
 	rows, err := r.db.QueryContext(ctx, `SELECT severity, COUNT(*) FROM alerts WHERE `+where+` GROUP BY severity`, args...) //nolint:gosec // G202: constant fragments, values bound
 	if err != nil {
 		return nil, fmt.Errorf("alerts: count: %w", err)
@@ -619,12 +632,12 @@ type HostAlerts struct {
 }
 
 // OpenByHost counts the project's open alerts of these kinds that are about a
-// host, by host and severity.
-func (r *AlertsRepo) OpenByHost(ctx context.Context, projectID string, kinds []string) ([]HostAlerts, error) {
+// host in reach, by host and severity.
+func (r *AlertsRepo) OpenByHost(ctx context.Context, reach HostReach, projectID string, kinds []string) ([]HostAlerts, error) {
 	if len(kinds) == 0 {
 		return nil, nil
 	}
-	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where()
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where(reach)
 	rows, err := r.db.QueryContext(ctx, `SELECT host_id, severity, COUNT(*) FROM alerts WHERE `+where+` AND host_id <> '' GROUP BY host_id, severity`, args...) //nolint:gosec // G202: constant fragments, values bound
 	if err != nil {
 		return nil, fmt.Errorf("alerts: count by host: %w", err)
@@ -641,14 +654,44 @@ func (r *AlertsRepo) OpenByHost(ctx context.Context, projectID string, kinds []s
 	return out, rows.Err()
 }
 
+// Worst are the n most severe open alerts of these kinds about hosts in reach,
+// severities[0] first, and of one severity the last opened first.
+func (r *AlertsRepo) Worst(ctx context.Context, reach HostReach, projectID string, kinds, severities []string, n int) ([]*Alert, error) {
+	if len(kinds) == 0 {
+		return nil, nil
+	}
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where(reach)
+	rank := `CASE severity`
+	for i, severity := range severities {
+		rank += ` WHEN ? THEN ` + strconv.Itoa(i)
+		args = append(args, severity)
+	}
+	rank += ` ELSE ` + strconv.Itoa(len(severities)) + ` END`
+	rows, err := r.db.QueryContext(ctx, `SELECT `+alertCols+` FROM alerts WHERE `+where+` ORDER BY `+rank+`, opened_at DESC, id DESC LIMIT `+strconv.Itoa(n), args...) //nolint:gosec // G202: constant fragments, values bound
+	if err != nil {
+		return nil, fmt.Errorf("alerts: worst: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*Alert
+	for rows.Next() {
+		a, err := scanAlertRow(rows)
+		if err != nil {
+			return nil, fmt.Errorf("alerts: worst: %w", err)
+		}
+		a.HideOtherHosts(reach)
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 // Acknowledge marks the open ones of ids as seen by user and returns how
-// many that were. Unless every id is an alert of the project and of one
-// of these kinds nothing changes, and the error is ErrNotFound.
-func (r *AlertsRepo) Acknowledge(ctx context.Context, projectID string, kinds, ids []string, user string, now time.Time) (int64, error) {
+// many that were. Unless every id is an alert of the project, about a host in
+// reach and of one of these kinds nothing changes, and the error is ErrNotFound.
+func (r *AlertsRepo) Acknowledge(ctx context.Context, reach HostReach, projectID string, kinds, ids []string, user string, now time.Time) (int64, error) {
 	in, idArgs := inList(ids)
 	var n int64
 	err := r.inTx(ctx, "acknowledge", func(tx *sql.Tx) error {
-		if err := checkAlerts(ctx, tx, projectID, kinds, ids); err != nil {
+		if err := checkAlerts(ctx, tx, reach, projectID, kinds, ids); err != nil {
 			return err
 		}
 		ms := now.UnixMilli()

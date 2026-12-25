@@ -44,6 +44,7 @@
         "noneHint": "主机注册后就会出现在这里。",
         "label": "拓扑图：{{hosts}}，{{links}}",
         "links_other": "{{count}} 条连接",
+        "another": "另一台主机",
         "through": "经由 {{host}} 连接",
         "allOnline": "全部在线",
         "more_other": "另外 {{n}} 台主机",

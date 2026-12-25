@@ -307,7 +307,7 @@ func TestFileRead_Range_PreviewToken_Works(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", "/x")
+	tok, exp := signer.Sign(PreviewFile{ProjectID: a.fixture.ProjectID, AgentID: a.fixture.AgentID, Path: "/x"})
 
 	url := fsReadURLWithToken(srv.URL, a.fixture.URL(""), "/x", tok, exp)
 	req, _ := http.NewRequest(http.MethodGet, url, nil)

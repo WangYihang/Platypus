@@ -58,6 +58,9 @@ type userProjectRole struct {
 	Role      string `json:"role" binding:"required"`
 	// EndsAt is when the access ends by itself. Without it, it has no end.
 	EndsAt *time.Time `json:"ends_at,omitempty"`
+	// HostTags let the user see only hosts that have all of these tags, each
+	// "key" or "key=value". Without them, every host.
+	HostTags []string `json:"host_tags,omitempty" example:"role=web"`
 }
 
 // userListing is a user in GET /users.
@@ -84,6 +87,7 @@ type userProject struct {
 	Role user.Role `json:"role" swaggertype:"string"`
 	// EndsAt is when the access ends by itself, if it does.
 	EndsAt *time.Time `json:"ends_at,omitempty"`
+	memberHosts
 }
 
 type updateUserRequest struct {
@@ -121,7 +125,7 @@ func (h *UsersHandler) List(c *gin.Context) {
 			row.JoinedByLink = &joinedByLink{MadeBy: u.InvitedBy}
 		}
 		for _, p := range u.Projects {
-			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role, EndsAt: endsAt(p.EndsAt)})
+			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role, EndsAt: endsAt(p.EndsAt), memberHosts: hostsOfMember(p.Hosts)})
 		}
 		out = append(out, row)
 	}

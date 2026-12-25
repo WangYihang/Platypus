@@ -256,7 +256,7 @@ func TestWrongAddressIsRecorded(t *testing.T) {
 	try(office, token) // now it is in the cache
 	try(elsewhere, token)
 	try(other, token)
-	rows, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{storage.ActionWrongAddress}})
+	rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{storage.ActionWrongAddress}})
 	must(t, err)
 	got := map[string]int64{}
 	for _, r := range rows {

@@ -197,7 +197,7 @@ func TestAlertChannels(t *testing.T) {
 
 	// Neither the URL nor the key is in the audit log or stored readable.
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Limit: 200})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Limit: 200})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestEmailChannels(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Limit: 200})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Limit: 200})
 	if err != nil {
 		t.Fatal(err)
 	}

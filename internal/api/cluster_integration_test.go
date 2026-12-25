@@ -349,7 +349,7 @@ func TestMultiReplicaCluster(t *testing.T) {
 	// is writing; a recording left by a dead replica is failed.
 	var live *storage.TerminalRecording
 	itEventually(t, 5*time.Second, "c's recording row", func() bool {
-		recs, _, _ := a.db.TerminalRecordings().List(ctx, storage.RecordingFilter{AgentID: agentID})
+		recs, _, _ := a.db.TerminalRecordings().List(ctx, storage.AllHosts(), storage.RecordingFilter{AgentID: agentID})
 		if len(recs) == 1 {
 			live = recs[0]
 		}

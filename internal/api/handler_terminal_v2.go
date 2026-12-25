@@ -15,6 +15,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -38,6 +39,9 @@ const (
 	// termOpcodeRecording is server→browser, once after the shell: "on",
 	// "off" as recording is turned off, or "failed" as it cannot begin.
 	termOpcodeRecording byte = '5'
+	// termOpcodeHostUser is server→browser, once after these two, if the role
+	// of the caller names a user of the host: that user.
+	termOpcodeHostUser byte = '6'
 )
 
 // Close of a terminal whose shell could not start: a private
@@ -312,8 +316,8 @@ func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, row
 // awaitProcess reads the agent's answer to the open of a process: its error,
 // if the process did not start. If the link broke, st is closed.
 func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
-	ack, err := core.ReadProcessOpen(st)
-	if err != nil {
+	var ack v2pb.ProcessOpenResponse
+	if err := link.ReadFrame(st, &ack); err != nil {
 		_ = st.Close()
 		if _, refused := errors.AsType[*core.HostUserError](err); refused {
 			return nil, "", &shellOpenError{msg: err.Error()} // no other shell helps
@@ -385,9 +389,13 @@ func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *oper
 	recSess, recorded := beginTerminalRecording(recMgr, recMeta, term)
 	defer recSess.Finish(context.Background(), "") // nil-safe
 
-	// Tell the browser which shell started and whether it is recorded (no pump
+	// Tell the browser which shell started, whether it is recorded and as whom it runs (no pump
 	// runs yet, so these writes need no lock).
-	for _, frame := range []string{string(termOpcodeShell) + shell, string(termOpcodeRecording) + recorded} {
+	frames := []string{string(termOpcodeShell) + shell, string(termOpcodeRecording) + recorded}
+	if user := term.HostUser(); user != "" {
+		frames = append(frames, string(termOpcodeHostUser)+user)
+	}
+	for _, frame := range frames {
 		if err := ws.Write(ctx, websocket.MessageBinary, []byte(frame)); err != nil {
 			return err
 		}

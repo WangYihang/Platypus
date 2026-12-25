@@ -181,7 +181,7 @@ func echo(c *forward.Conn) error {
 // rows are the tunnel's rows with action, the oldest first.
 func (f *tunnelFixture) rows(t *testing.T, action, outcome string) []*storage.Activity {
 	t.Helper()
-	all, _, err := f.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{action}, Limit: 200})
+	all, _, err := f.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{action}, Limit: 200})
 	if err != nil {
 		t.Fatal(err)
 	}

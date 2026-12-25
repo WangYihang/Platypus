@@ -271,7 +271,7 @@ func (r *BackupsRepo) OfHost(ctx context.Context, hostID string) ([]*BackupResul
 
 // OfCheck returns one page of the hosts that a check applies to, in the order of
 // states, or only those of the state only, unless it is nil.
-func (r *BackupsRepo) OfCheck(ctx context.Context, checkID string, states []string, only *string, page PageOpts) ([]*BackupResult, string, error) {
+func (r *BackupsRepo) OfCheck(ctx context.Context, reach HostReach, checkID string, states []string, only *string, page PageOpts) ([]*BackupResult, string, error) {
 	var place strings.Builder
 	place.WriteString(`CASE state`)
 	for i, s := range states {
@@ -282,9 +282,10 @@ func (r *BackupsRepo) OfCheck(ctx context.Context, checkID string, states []stri
 	if err != nil {
 		return nil, "", err
 	}
+	reached, reachArgs := reach.ofHosts()
 	q := `SELECT * FROM (SELECT found.*, ` + place.String() + ` ELSE ` + strconv.Itoa(len(states)) + ` END AS place, host_id AS id FROM (SELECT ` +
-		strings.Replace(backupResultCols(), "c.id,", "c.id AS check_id,", 1) + backupHosts + backupResults + ` WHERE c.id = ?) found) placed WHERE 1 = 1`
-	args := []any{checkID}
+		strings.Replace(backupResultCols(), "c.id,", "c.id AS check_id,", 1) + backupHosts + backupResults + ` WHERE c.id = ?` + reached + `) found) placed WHERE 1 = 1`
+	args := append([]any{checkID}, reachArgs...)
 	if only != nil {
 		q, args = q+` AND state = ?`, append(args, *only)
 	}
@@ -313,10 +314,11 @@ func (r *BackupsRepo) OfCheck(ctx context.Context, checkID string, states []stri
 }
 
 // Counts returns on how many hosts each check of a project has which state.
-func (r *BackupsRepo) Counts(ctx context.Context, projectID string) (map[string]map[string]int, error) {
+func (r *BackupsRepo) Counts(ctx context.Context, reach HostReach, projectID string) (map[string]map[string]int, error) {
+	reached, reachArgs := reach.ofHosts()
 	out := map[string]map[string]int{}
 	_, err := queryRows(ctx, r.db, `SELECT id, state, COUNT(*) FROM (SELECT c.id AS id, `+backupState()+` AS state`+backupHosts+backupResults+`
-		WHERE c.project_id = ?) found GROUP BY id, state`, []any{projectID}, 0, func(row rowScanner) (n int, err error) {
+		WHERE c.project_id = ?`+reached+`) found GROUP BY id, state`, append([]any{projectID}, reachArgs...), 0, func(row rowScanner) (n int, err error) {
 		var id, state string
 		if err := row.Scan(&id, &state, &n); err != nil {
 			return 0, err

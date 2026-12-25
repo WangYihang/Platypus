@@ -1,5 +1,6 @@
 {
     "subtitle": "Written once and run again, by hand or by itself",
+    "limited": "You see only some hosts of this project. You can run these scripts on them, but save, change and delete none.",
     "add": "New script",
     "theScript": "the script",
     "none": "No scripts yet",

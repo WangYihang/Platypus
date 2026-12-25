@@ -238,26 +238,26 @@ func (s *Service) registerInspections() {
 	audit := func(action string, reads bool) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryProject, Action: action, Reads: reads}
 	}
-	s.ListInspections = define(s, Spec{Name: "list_inspections", Action: authz.HostsRead, Audit: audit("inspection.list", true)}, s.listInspections)
+	s.ListInspections = define(s, Spec{Name: "list_inspections", Action: authz.HostsRead, Reach: ReachFiltered, Audit: audit("inspection.list", true)}, s.listInspections)
 	s.CreateInspection = define(s, Spec{
-		Name: "create_inspection", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("inspection.create", false),
+		Name: "create_inspection", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("inspection.create", false),
 	}, s.createInspection)
 	s.UpdateInspection = define(s, Spec{
-		Name: "update_inspection", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("inspection.update", false),
+		Name: "update_inspection", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("inspection.update", false),
 	}, s.updateInspection)
 	s.DeleteInspection = define(s, Spec{
-		Name: "delete_inspection", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("inspection.delete", false),
+		Name: "delete_inspection", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("inspection.delete", false),
 	}, s.deleteInspection)
 	s.RunInspection = define(s, Spec{
-		Name: "run_inspection", Action: authz.HostsScan, SideEffect: Additive, RateLimited: true, Audit: audit("inspection.run", false),
+		Name: "run_inspection", Action: authz.HostsScan, Reach: ReachRefused, SideEffect: Additive, RateLimited: true, Audit: audit("inspection.run", false),
 	}, s.runInspection)
-	s.ListInspectionRuns = define(s, Spec{Name: "list_inspection_runs", Action: authz.HostsRead, Audit: audit("inspection_run.list", true)}, s.listInspectionRuns)
-	s.GetInspectionRun = define(s, Spec{Name: "get_inspection_run", Action: authz.HostsRead, Audit: audit("inspection_run.get", true)}, s.getInspectionRun)
+	s.ListInspectionRuns = define(s, Spec{Name: "list_inspection_runs", Action: authz.HostsRead, Reach: ReachFiltered, Audit: audit("inspection_run.list", true)}, s.listInspectionRuns)
+	s.GetInspectionRun = define(s, Spec{Name: "get_inspection_run", Action: authz.HostsRead, Reach: ReachFiltered, Audit: audit("inspection_run.get", true)}, s.getInspectionRun)
 	s.ListInspectionResults = define(s, Spec{
-		Name: "list_inspection_results", Action: authz.HostsRead, Audit: audit("inspection_run.results", true),
+		Name: "list_inspection_results", Action: authz.HostsRead, Reach: ReachFiltered, Audit: audit("inspection_run.results", true),
 	}, s.listInspectionResults)
 	s.ExportInspectionResults = define(s, Spec{
-		Name: "export_inspection_results", Action: authz.HostsRead, RateLimited: true, Audit: audit("inspection_run.export", false),
+		Name: "export_inspection_results", Action: authz.HostsRead, Reach: ReachFiltered, RateLimited: true, Audit: audit("inspection_run.export", false),
 	}, s.exportInspectionResults)
 }
 
@@ -333,6 +333,7 @@ func (s *Service) listInspections(ctx context.Context, c *Call, req *ListInspect
 	if err != nil {
 		return nil, err
 	}
+	c.visible() // for inspectionRunView, also when there is no run
 	rows, next, err := s.db.Inspections().List(ctx, c.Resource.ProjectID, page)
 	if err != nil {
 		return nil, listError("list inspections", err)
@@ -367,6 +368,9 @@ func (s *Service) inspectionView(ctx context.Context, i *storage.Inspection, nam
 }
 
 func (s *Service) inspectionRunView(ctx context.Context, c *Call, run *storage.InspectionRun, names map[string]string) (*InspectionRunView, error) {
+	if err := s.db.Inspections().CountIn(ctx, c.visible(), run); err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count what the run found", Err: err}
+	}
 	visible, err := s.visibleChecks(ctx, c, run.Checks)
 	if err != nil {
 		return nil, err
@@ -477,6 +481,7 @@ func (s *Service) listInspectionRuns(ctx context.Context, c *Call, req *ListInsp
 	if err != nil {
 		return nil, err
 	}
+	c.visible() // for inspectionRunView, also when there is no run
 	rows, next, err := s.db.Inspections().Runs(ctx, req.InspectionID, page)
 	if err != nil {
 		return nil, listError("list inspection runs", err)
@@ -516,7 +521,7 @@ func (s *Service) getInspectionRun(ctx context.Context, c *Call, _ *InspectionRu
 	}
 	// Until it has looked at all, nobody knows which are gone.
 	if run.FinishedAt > 0 {
-		if out.GoneHosts, out.GoneHostsTotal, err = s.db.Inspections().GoneHosts(ctx, run, maxGoneHosts); err != nil {
+		if out.GoneHosts, out.GoneHostsTotal, err = s.db.Inspections().GoneHosts(ctx, c.visible(), run, maxGoneHosts); err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the hosts that are gone", Err: err}
 		}
 	}
@@ -556,7 +561,7 @@ func (s *Service) listInspectionResults(ctx context.Context, c *Call, req *Inspe
 	if err != nil {
 		return nil, err
 	}
-	rows, next, err := s.db.Inspections().Results(ctx, c.Object.(*storage.InspectionRun), f)
+	rows, next, err := s.db.Inspections().Results(ctx, c.visible(), c.Object.(*storage.InspectionRun), f)
 	if err != nil {
 		return nil, listError("list inspection results", err)
 	}
@@ -587,6 +592,7 @@ type InspectionExport struct {
 	StartedAtMs  int64
 	HiddenChecks int
 	db           *storage.DB
+	reach        storage.HostReach
 	run          *storage.InspectionRun
 	filter       storage.InspectionFilter
 	done         bool
@@ -597,7 +603,7 @@ func (e *InspectionExport) Next(ctx context.Context) ([]InspectionResultView, er
 	if e.done {
 		return nil, nil
 	}
-	rows, cursor, err := e.db.Inspections().Results(ctx, e.run, e.filter)
+	rows, cursor, err := e.db.Inspections().Results(ctx, e.reach, e.run, e.filter)
 	e.filter.Cursor, e.done = cursor, cursor == ""
 	if err != nil {
 		return nil, listError("export inspection results", err)
@@ -613,5 +619,5 @@ func (s *Service) exportInspectionResults(ctx context.Context, c *Call, req *Ins
 	f.PageOpts = storage.PageOpts{Limit: storage.MaxPageLimit}
 	run := c.Object.(*storage.InspectionRun)
 	c.setTarget("inspection_run", run.ID, run.Name)
-	return &InspectionExport{RunID: run.ID, StartedAtMs: run.StartedAt, HiddenChecks: hidden, db: s.db, run: run, filter: f}, nil
+	return &InspectionExport{RunID: run.ID, StartedAtMs: run.StartedAt, HiddenChecks: hidden, db: s.db, reach: c.visible(), run: run, filter: f}, nil
 }

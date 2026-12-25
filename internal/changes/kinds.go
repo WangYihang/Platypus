@@ -245,7 +245,7 @@ func readSSH(ctx context.Context, db *storage.DB, _ Key, hostID string) (*Collec
 		return nil, err
 	}
 	keys, err := everyPage(func(p storage.PageOpts) ([]*storage.SSHKey, string, error) {
-		return db.SSHAudits().Keys(ctx, storage.SSHKeyFilter{ProjectID: host.ProjectID, HostID: hostID, Kind: storage.SSHKeyAuthorized}, p)
+		return db.SSHAudits().Keys(ctx, storage.AllHosts(), storage.SSHKeyFilter{ProjectID: host.ProjectID, HostID: hostID, Kind: storage.SSHKeyAuthorized}, p)
 	})
 	if err != nil {
 		return nil, err

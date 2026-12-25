@@ -93,13 +93,13 @@ func scanAudit(action string) *AuditSpec {
 
 func (s *Service) registerSecurity() {
 	s.SecurityScan = define(s, Spec{
-		Name: "security_scan", Action: authz.HostsScan, SideEffect: Additive, Audit: scanAudit("security.scan"),
+		Name: "security_scan", Action: authz.HostsScan, Reach: ReachHost, SideEffect: Additive, Audit: scanAudit("security.scan"),
 	}, s.securityScan)
-	s.GetSecurityScan = define(s, Spec{Name: "get_security_scan", Action: authz.HostsRead}, s.getSecurityScan)
-	s.ListSecurityScans = define(s, Spec{Name: "list_security_scans", Action: authz.HostsRead}, s.listSecurityScans)
-	s.ListSecurityChecks = define(s, Spec{Name: "list_security_checks", Action: authz.HostsRead}, s.listSecurityChecks)
-	s.ListFindings = define(s, Spec{Name: "list_security_findings", Action: authz.HostsRead}, s.listFindings)
-	s.FindingsSummary = define(s, Spec{Name: "security_findings_summary", Action: authz.HostsRead}, s.findingsSummary)
+	s.GetSecurityScan = define(s, Spec{Name: "get_security_scan", Action: authz.HostsRead, Reach: ReachHost}, s.getSecurityScan)
+	s.ListSecurityScans = define(s, Spec{Name: "list_security_scans", Action: authz.HostsRead, Reach: ReachHost}, s.listSecurityScans)
+	s.ListSecurityChecks = define(s, Spec{Name: "list_security_checks", Action: authz.HostsRead, Reach: ReachHost}, s.listSecurityChecks)
+	s.ListFindings = define(s, Spec{Name: "list_security_findings", Action: authz.HostsRead, Reach: ReachFiltered}, s.listFindings)
+	s.FindingsSummary = define(s, Spec{Name: "security_findings_summary", Action: authz.HostsRead, Reach: ReachFiltered}, s.findingsSummary)
 }
 
 // liveAgent returns the call's host agent, for the operations that ask
@@ -161,7 +161,7 @@ func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRe
 		log.L.Warn("security_scan: persist failed", "host_id", c.Host.ID, "error", err.Error())
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist scan", Err: err}
 	}
-	return s.withInventory(ctx, c.Host.ID, &SecurityScanResult{Scan: scan, Findings: findings})
+	return s.withInventory(ctx, c.visible(), c.Host.ID, &SecurityScanResult{Scan: scan, Findings: findings})
 }
 
 func (s *Service) getSecurityScan(ctx context.Context, c *Call, req *GetSecurityScanRequest) (*SecurityScanResult, error) {
@@ -190,14 +190,14 @@ func (s *Service) getSecurityScan(ctx context.Context, c *Call, req *GetSecurity
 	if req.ScanID != "" {
 		return res, nil // what that scan found, as it was
 	}
-	return s.withInventory(ctx, c.Host.ID, res)
+	return s.withInventory(ctx, c.visible(), c.Host.ID, res)
 }
 
 // unscannedHost answers for a host without a scan: the findings of its
 // inventory, in a scan without an id or a time, if there are any.
 func (s *Service) unscannedHost(ctx context.Context, c *Call, req *GetSecurityScanRequest) (*SecurityScanResult, error) {
 	if req.ScanID == "" {
-		res, err := s.withInventory(ctx, c.Host.ID, &SecurityScanResult{
+		res, err := s.withInventory(ctx, c.visible(), c.Host.ID, &SecurityScanResult{
 			Scan: &storage.SecurityScan{HostID: c.Host.ID, ProjectID: c.Resource.ProjectID},
 		})
 		if err != nil || len(res.Findings) > 0 {
@@ -207,8 +207,8 @@ func (s *Service) unscannedHost(ctx context.Context, c *Call, req *GetSecuritySc
 	return nil, Errorf(apierror.CodeNotFound, "host has never been scanned")
 }
 
-func (s *Service) inventorySecurity(ctx context.Context, hostID string) (*storage.InventorySecurity, map[string]struct{}, error) {
-	inv, err := s.db.SecurityScans().InventoryForHost(ctx, hostID)
+func (s *Service) inventorySecurity(ctx context.Context, reach storage.HostReach, hostID string) (*storage.InventorySecurity, map[string]struct{}, error) {
+	inv, err := s.db.SecurityScans().InventoryForHost(ctx, reach, hostID)
 	if err != nil {
 		return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory findings", Err: err}
 	}
@@ -222,8 +222,8 @@ func (s *Service) inventorySecurity(ctx context.Context, hostID string) (*storag
 // withInventory puts the findings of the host's SSH audit into its
 // current result, in place of the ssh.config check unless the audit is
 // stale. Only the answer changes, not the stored scan.
-func (s *Service) withInventory(ctx context.Context, hostID string, res *SecurityScanResult) (*SecurityScanResult, error) {
-	inv, replaced, err := s.inventorySecurity(ctx, hostID)
+func (s *Service) withInventory(ctx context.Context, reach storage.HostReach, hostID string, res *SecurityScanResult) (*SecurityScanResult, error) {
+	inv, replaced, err := s.inventorySecurity(ctx, reach, hostID)
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +271,7 @@ func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostReq
 		return nil, AgentError(list.GetError())
 	}
 	// As withInventory, so the checks and the results name the same.
-	inv, replaced, err := s.inventorySecurity(ctx, c.Host.ID)
+	inv, replaced, err := s.inventorySecurity(ctx, c.visible(), c.Host.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -285,9 +285,9 @@ func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostReq
 	return &SecurityChecks{Checks: checks}, nil
 }
 
-func (s *Service) listFindings(ctx context.Context, _ *Call, req *ListFindingsRequest) (*FindingsPage, error) {
+func (s *Service) listFindings(ctx context.Context, c *Call, req *ListFindingsRequest) (*FindingsPage, error) {
 	repo := s.db.SecurityScans()
-	findings, next, err := repo.ListFindings(ctx, req.Project, req.Filter)
+	findings, next, err := repo.ListFindings(ctx, c.visible(), req.Project, req.Filter)
 	if err != nil {
 		return nil, listError("list findings", err)
 	}
@@ -297,7 +297,7 @@ func (s *Service) listFindings(ctx context.Context, _ *Call, req *ListFindingsRe
 	}
 	out := &FindingsPage{Findings: findings, Next: next, HostNames: names}
 	if req.Filter.Cursor == "" {
-		n, capped, err := repo.CountFindings(ctx, req.Project, req.Filter)
+		n, capped, err := repo.CountFindings(ctx, c.visible(), req.Project, req.Filter)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "count findings", Err: err}
 		}
@@ -422,8 +422,8 @@ func mergeResultRows[T any](fresh, prior string, targeted map[string]struct{}, i
 
 // findingsSummary counts the project's current findings that need a
 // decision soon: the critical and the high ones.
-func (s *Service) findingsSummary(ctx context.Context, _ *Call, req *ProjectRequest) (*storage.FindingsSummary, error) {
-	sum, err := s.db.SecurityScans().Summary(ctx, req.Project)
+func (s *Service) findingsSummary(ctx context.Context, c *Call, req *ProjectRequest) (*storage.FindingsSummary, error) {
+	sum, err := s.db.SecurityScans().Summary(ctx, c.visible(), req.Project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count findings", Err: err}
 	}

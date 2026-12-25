@@ -105,7 +105,7 @@ func (b *BulkTasks) unsettledRuns(ctx context.Context, task string) (map[string]
 	if task == "" {
 		return nil, nil
 	}
-	hosts, err := b.db.BulkTasks().Hosts(ctx, task, storage.BulkHostFilter{States: []string{storage.BulkUnknown}})
+	hosts, err := b.db.BulkTasks().Hosts(ctx, storage.AllHosts(), task, storage.BulkHostFilter{States: []string{storage.BulkUnknown}})
 	if err != nil {
 		return nil, err
 	}

@@ -27,6 +27,9 @@ type Event struct {
 // by omission: a producer picks ProjectScope or NoProjectDataScope.
 type NotifyScope struct {
 	projectID     string
+	hostID        string // the one host that it is about, if any
+	bulkTaskID    string // the bulk task whose hosts it is about, if any
+	allHosts      bool   // which host or task is not known: not for a member who sees some of the hosts
 	noProjectData bool
 }
 
@@ -34,7 +37,22 @@ type NotifyScope struct {
 // may see it there: who hold, in that project, the permission its
 // event type declares in notifyEvents (authz decides; see
 // NotifyVisibility).
+//
+// Its data says at most that something in the project changed. What tells more
+// is HostScope or BulkTaskScope: a member may see only some of the hosts.
 func ProjectScope(pid string) NotifyScope { return NotifyScope{projectID: pid} }
+
+// HostScope is ProjectScope for an event about one host, for those who may see
+// that host.
+func HostScope(pid, hostID string) NotifyScope {
+	return NotifyScope{projectID: pid, hostID: hostID, allHosts: hostID == ""}
+}
+
+// BulkTaskScope is ProjectScope for an event about a bulk task, for those who may
+// see one of its hosts.
+func BulkTaskScope(pid, taskID string) NotifyScope {
+	return NotifyScope{projectID: pid, bulkTaskID: taskID, allHosts: taskID == ""}
+}
 
 // NoProjectDataScope delivers an event to every live /notify
 // connection, legacy server-secret connections included. Only for
@@ -105,6 +123,9 @@ type NotifyHub struct {
 // RelayedEvent is a /notify event as it travels between replicas.
 type RelayedEvent struct {
 	ProjectID     string          `json:"project_id,omitempty"`
+	HostID        string          `json:"host_id,omitempty"`
+	BulkTaskID    string          `json:"bulk_task_id,omitempty"`
+	AllHosts      bool            `json:"all_hosts,omitempty"`
 	NoProjectData bool            `json:"no_project_data,omitempty"`
 	Type          string          `json:"type"`
 	Data          json.RawMessage `json:"data"`
@@ -120,7 +141,7 @@ func (h *NotifyHub) OnPublish(fn func(RelayedEvent)) {
 // replica's connections, under the same scope rules, without relaying
 // it further.
 func (h *NotifyHub) PublishRelayed(ev RelayedEvent) {
-	scope := ProjectScope(ev.ProjectID)
+	scope := NotifyScope{projectID: ev.ProjectID, hostID: ev.HostID, bulkTaskID: ev.BulkTaskID, allHosts: ev.AllHosts}
 	if ev.NoProjectData {
 		scope = NoProjectDataScope()
 	}
@@ -216,7 +237,7 @@ func (h *NotifyHub) Publish(scope NotifyScope, eventType string, data any) {
 	if err != nil {
 		return
 	}
-	ev := RelayedEvent{ProjectID: scope.projectID, NoProjectData: scope.noProjectData, Type: eventType, Data: raw}
+	ev := RelayedEvent{ProjectID: scope.projectID, HostID: scope.hostID, BulkTaskID: scope.bulkTaskID, AllHosts: scope.allHosts, NoProjectData: scope.noProjectData, Type: eventType, Data: raw}
 	for _, fn := range h.onPublish {
 		fn(ev)
 	}
@@ -294,7 +315,7 @@ func (h *NotifyHub) allowed(ctx context.Context, s *melody.Session, scope Notify
 	}
 	can, seen := decided[cur]
 	if !seen {
-		can = h.canRead != nil && h.canRead(ctx, cur, scope.projectID, need)
+		can = h.canRead != nil && h.canRead(ctx, cur, scope, need)
 		decided[cur] = can
 	}
 	return can

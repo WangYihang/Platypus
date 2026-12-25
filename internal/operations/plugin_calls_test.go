@@ -324,7 +324,7 @@ func TestGenericPluginCallAudit(t *testing.T) {
 	}
 	rec.Close()
 	pid := "A"
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid})
 	if err != nil {
 		t.Fatal(err)
 	}

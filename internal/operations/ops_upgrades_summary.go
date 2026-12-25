@@ -15,17 +15,17 @@ import (
 // because its agent is too old with each host's build against
 // latest. Only affected hosts are listed, and none that latest has no
 // agent for: there is nothing to upgrade it to.
-func (u *AgentUpgrades) summary(ctx context.Context, projectID string, latest AgentRelease) (UpgradeSummary, error) {
+func (u *AgentUpgrades) summary(ctx context.Context, reach storage.HostReach, projectID string, latest AgentRelease) (UpgradeSummary, error) {
 	out := UpgradeSummary{
 		LatestAgentVersion: latest.Version,
 		HeldBackPlugins:    []HeldBackPlugin{},
 		Hosts:              []UpgradeSummaryHost{},
 	}
-	hosts, err := u.db.Hosts().ListByProject(ctx, projectID)
+	hosts, err := u.db.Hosts().ListByProject(ctx, reach, projectID)
 	if err != nil {
 		return out, err
 	}
-	blocks, err := u.db.PluginInstallBlocks().ListByProject(ctx, projectID)
+	blocks, err := u.db.PluginInstallBlocks().ListByProject(ctx, reach, projectID)
 	if err != nil {
 		return out, err
 	}

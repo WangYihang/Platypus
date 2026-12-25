@@ -81,22 +81,22 @@ func fileAudit(action string) *AuditSpec {
 
 func (s *Service) registerFileRPCs() {
 	s.FsStat = define(s, Spec{
-		Name: "fs_stat", Action: authz.FilesRead, Audit: fileAudit("file.stat"),
+		Name: "fs_stat", Action: authz.FilesRead, Reach: ReachHost, HostUser: HostUserRuns, Audit: fileAudit("file.stat"),
 	}, s.fsStat)
 	s.FsRemove = define(s, Spec{
-		Name: "fs_remove", Action: authz.FilesDelete, SideEffect: Destructive,
+		Name: "fs_remove", Action: authz.FilesDelete, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Destructive,
 		RateLimited: true, Audit: fileAudit("file.delete"),
 	}, s.fsRemove)
 	s.FsRename = define(s, Spec{
-		Name: "fs_rename", Action: authz.FilesWrite, SideEffect: Destructive,
+		Name: "fs_rename", Action: authz.FilesWrite, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Destructive,
 		RateLimited: true, Audit: fileAudit("file.rename"),
 	}, s.fsRename)
 	s.FsMkdir = define(s, Spec{
-		Name: "fs_mkdir", Action: authz.FilesWrite, SideEffect: Additive,
+		Name: "fs_mkdir", Action: authz.FilesWrite, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Additive,
 		RateLimited: true, Audit: fileAudit("file.mkdir"),
 	}, s.fsMkdir)
 	s.FsChmod = define(s, Spec{
-		Name: "fs_chmod", Action: authz.FilesWrite, SideEffect: Destructive,
+		Name: "fs_chmod", Action: authz.FilesWrite, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Destructive,
 		RateLimited: true, Audit: fileAudit("file.chmod"),
 	}, s.fsChmod)
 }

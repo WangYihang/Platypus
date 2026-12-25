@@ -67,6 +67,14 @@ it("says of each host its system, state, latency and way, and nothing of nodes",
     expect(graph).not.toHaveTextContent("id-");
 });
 
+it("says that a host is behind one that the reader does not see", async () => {
+    const user = show([machine("db")], [{ ...link("s", "db", 2), through_another: true }]);
+    (await card("db, Linux, Online, 2 ms, connected through another host")).focus();
+    await user.keyboard("{Enter}");
+    await user.click(within(screen.getByRole("dialog", { name: "db" })).getByRole("button", { name: /^another host/ }));
+    expect(screen.getByRole("dialog", { name: "another host ↔ db" })).toHaveTextContent("connected · 2 ms from db to the server and back");
+});
+
 it("opens the details of a host, and from there those of its links", async () => {
     const user = show([machine("gw"), machine("db")], [link("s", "gw", 6), link("gw", "db", 2)]);
     (await card(/^gw/)).focus();
