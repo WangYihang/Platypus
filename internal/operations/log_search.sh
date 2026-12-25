@@ -8,11 +8,13 @@
 #   $5  how many entries
 #   $6  how many seconds
 #   $7  how many bytes of files
+#   $8  1 if the server masks secrets
 #
 # What it prints about the search begins with the byte 1, a letter and the
-# value: E an entry follows (cut, or its middle cut), F a file with the entries after it, G a file that
-# cannot be read here, A and Z the first and last line with a time of what was
-# read, M there are older entries, B not all was read, T time is over, R what
+# value: E an entry follows (cut, or its middle cut), F a file with the entries
+# after it, G a file that cannot be read here, A and Z the first and last line
+# with a time of what was read, M there are older entries (entries: too many,
+# bytes: too long), B not all was read, T time is over, R what
 # reads failed, D a runtime of containers with the entries after it, O the time
 # zone, ! why there is nothing to search, X the end.
 note() { printf '\001%s\n' "$*"; }
@@ -51,7 +53,7 @@ if [ "$1" != run ]; then
 fi
 
 shift
-what=$2 since=$3 until=$4 most=$5 seconds=$6 bytes=$7
+what=$2 since=$3 until=$4 most=$5 seconds=$6 bytes=$7 masked=$8
 end=$(($(date +%s) + seconds))
 export most LC_ALL=C
 
@@ -65,58 +67,92 @@ function begins(line) {
     if (substr(line, 1, 200) ~ /[0-9][0-9]:[0-9][0-9]:[0-9][0-9]|^[0-9]+\.[0-9]+ /) { timed = 1; at = line; return 1 }
     return !timed || line ~ /^\{/
 }
-# out is what is printed of an entry. The server masks a secret by its name, so
-# it gets more of what is before the text than it shows.
+# out is what is printed of an entry. If secrets are masked, that is all up to
+# the text and some more: the server masks it as a whole, then cuts it.
 function out(e,   how, p) {
     how = middle ? "middle" : ""
     if (length(e) > 8000) {
         p = index(tolower(e), text) + length(text)
-        if (p > 8000) { how = "middle"; e = substr(e, 1, 300) gap substr(e, p - length(text) - 4000, 7600) }
+        if (masked) { if (length(e) > p + 8000) { how = "cut"; e = substr(e, 1, p + 8000) } }
+        else if (p > 8000) { how = "middle"; e = substr(e, 1, 300) gap substr(e, p - length(text) - 200, 7600) }
         else { if (!middle) how = "cut"; e = substr(e, 1, 8000) }
     }
     gsub(/\001/, "", e)
     return "\001E" how "\n" e
 }
-function finish() {
+# finish keeps the last entries, within room bytes. gone of them are not kept,
+# and full says why. The places are used again: the awk of BusyBox does not free
+# what is deleted.
+function finish(   e) {
     if (!hit) return
     n++
-    if (kind != "journal") kept[n % most] = out(entry)
-    else if (n <= most) { print out(entry); fflush() }
+    if (kind == "journal" && (n > most || size > room)) { full = n > most ? "entries" : "bytes"; return }
+    e = out(entry)
+    size += length(e)
+    if (kind == "journal") { print e; fflush(); return }
+    while (n - gone > most || size > room) {
+        full = n - gone > most ? "entries" : "bytes"
+        gone++
+        size -= length(kept[gone % most])
+        kept[gone % most] = ""
+    }
+    kept[n % most] = e
 }
-# more_of takes the next piece of a long line. Until the text comes, only the
-# start of the entry and what is just before the piece are kept.
+# more_of takes the next piece of an entry. Until the text comes, only its start
+# and what is just before the piece are kept, or all of it if secrets are masked.
+# What is too long for that is lost, and nothing says so: that would tell that
+# the text is there, perhaps in a secret.
 function more_of(piece,   from) {
-    if (hit) { if (length(entry) < 65536) entry = entry piece; return }
-    if (length(entry) > 8000) { entry = substr(entry, 1, 300) gap substr(entry, length(entry) - 3999); middle = 1 }
+    if (hit) { if (length(entry) < (masked ? 81920 : 65536)) entry = entry piece; return }
+    if (masked && length(entry) > 65536) { lost = 1; entry = "" }
+    if (lost) return
+    if (!masked && length(entry) > 8000) { entry = substr(entry, 1, 300) gap substr(entry, length(entry) - 3999); middle = 1 }
     from = length(entry) - length(text) + 2
     entry = entry piece
     if (index(tolower(substr(entry, from > 1 ? from : 1)), text)) hit = 1
 }
-BEGIN { text = tolower(ENVIRON["text"]); most = ENVIRON["most"] + 0; gap = " ... " }
+# of_key: the line is of a private key, which can be an entry for each line. The
+# journal is read backwards. In a part of a file the key can begin before it.
+function of_key(line, new,   word) {
+    if (key) {
+        word = line
+        sub(/[ \t\r]+$/, "", word)
+        sub(/.*[ \t]/, "", word)
+        if (word == "" || line ~ /(Proc-Type|DEK-Info):/) return 1
+        if (word ~ /^[A-Za-z0-9+\/=]+$/ && (length(word) > 15 || word ~ /=$/)) return 1
+        key = 0
+    }
+    if (index(line, "PRIVATE KEY-----") && index(line, kind == "journal" ? "-----END " : "-----BEGIN ")) key = 1
+    return part && new && !timed && ++passed <= 250
+}
+BEGIN { text = tolower(ENVIRON["text"]); most = ENVIRON["most"] + 0; gap = " ... "; room = 4194304 }
 /^\001T/ { over = substr($0, 3); next }
 # The first line of a part of a file lacks its start, perhaps the name of a secret.
 part && !started { started = length($0) < whole; next }
-goes_on { goes_on = length($0) == whole; more_of($0); next }
-{ goes_on = length($0) == whole }
-kind == "container" && !/^[0-9]+-[0-9]+-[0-9]+T/ { if ($0 != "") said = substr($0, 1, 300); next }
+goes_on { goes_on = length($0) == whole; if (!drop) more_of($0); next }
+{ goes_on = length($0) == whole; drop = 0 }
+kind == "container" && !/^[0-9]+-[0-9]+-[0-9]+T/ { drop = 1; if ($0 != "") said = substr($0, 1, 300); next }
 {
     rest = $0
     if (kind == "container") rest = substr($0, index($0, " ") + 1)
-    if (begins($0) || length(entry) > 65536) {
+    new = begins($0)
+    if (masked && of_key(rest, new)) { drop = 1; next }
+    if (new || !masked && length(entry) > 65536) {
         finish()
-        if (n > most && kind == "journal") exit
-        hit = middle = 0; entry = $0
+        if (full && kind == "journal") exit
+        hit = middle = lost = 0; entry = $0
         if (kind != "file") at = $0
         if (at != "" && first == "") first = at
-    } else entry = entry "\n" rest
-    if (!hit && index(tolower($0), text)) hit = 1
+    } else if (masked) { more_of("\n" rest); next }
+    else entry = entry "\n" rest
+    if (!hit && index(tolower(rest), text)) hit = 1
 }
 END {
-    if (kind != "journal" || n <= most) finish()
-    if (kind != "journal") for (i = n; i > 0 && i > n - most; i--) print kept[i % most]
-    if (n > most) print "\001M"
+    if (kind != "journal" || !full) finish()
+    if (kind != "journal") for (i = n; i > gone; i--) print kept[i % most]
+    if (full) print "\001M" full
     if (part) print "\001B"
-    if (over == "" && !(kind == "journal" && n > most)) { over = 1; said = "not all of it could be read" }
+    if (over == "" && !(kind == "journal" && full)) { over = 1; said = "not all of it could be read" }
     if (over == 124 || over == 137 || over == 143) print "\001T"
     else if (over + 0 && over != 141) print "\001R" said
     print "\001A" substr(first, 1, 300)
@@ -131,7 +167,7 @@ look() {
     if [ "$left" -le 0 ]; then note T; return 1; fi
     { timeout "$left" "$@"; printf '\n\001T%s\n' $?; } | tail -c "+$skip" | fold -b -w $whole | (
         ulimit -v 32768 2>/dev/null
-        exec awk -v kind="$kind" -v part="$part" -v whole=$whole "$entries"
+        exec awk -v kind="$kind" -v part="$part" -v masked="$masked" -v whole=$whole "$entries"
     )
 }
 

@@ -69,6 +69,7 @@ lines are in the wrong place, and the page says that it goes by these clocks.
   passwords. It is checked at the start, and for each host again just before it is read and before its lines are shown.
 - Known secrets are masked by the rules of each host, as in container logs. This cannot find every secret.
 - **The text is compared again after masking.** Otherwise somebody who may not see a secret could guess it by searching for it.
+- **What is shown was masked as a whole.** If the policy masks, the host sends an entry from its start to 8 KB after the text, and the server cuts it only after masking. An entry whose text comes after 64 KiB is left out in silence: "too long to check" would tell that the text is there. A host keeps at most 4 MiB of entries.
 - **Activity log:** one row with who, source, time, hosts and number of lines. The searched text is kept as complete
   commands are, for those with `inventory:history` only, and a sentence at the field says so. It is not in the address of the page.
 

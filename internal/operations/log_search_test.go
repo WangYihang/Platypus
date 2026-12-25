@@ -65,7 +65,13 @@ func TestLogFinds_LongEntry(t *testing.T) {
 // searchFile runs the script here, with the secrets masked.
 func searchFile(t *testing.T, log, text string, bytes int) *LogSearchHost {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", `script=$1; shift; eval "$script"`, "platypus-logs", logSearchScript, "file", log, "0", "1", "5", "30", strconv.Itoa(bytes))
+	return searchFileAs(t, storage.InventoryModeMasked, log, text, bytes)
+}
+
+func searchFileAs(t *testing.T, mode, log, text string, bytes int) *LogSearchHost {
+	t.Helper()
+	masks := map[string]string{storage.InventoryModeMasked: "1"}[mode]
+	cmd := exec.Command("sh", "-c", `script=$1; shift; eval "$script"`, "platypus-logs", logSearchScript, "file", log, "0", "1", "5", "30", strconv.Itoa(bytes), masks)
 	stdin, _ := cmd.StdinPipe() // open until the search has ended
 	stdout, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
@@ -76,11 +82,62 @@ func searchFile(t *testing.T, log, text string, bytes int) *LogSearchHost {
 	_ = cmd.Wait()
 	r := &logFinds{
 		host: &LogSearchHost{}, req: &LogSearchRequest{Text: text, Source: LogSourceFile, Name: log, Until: time.Now()}, most: 5, now: time.Now(), zone: time.UTC, enough: func() {},
-		red: inventory.NewRedactor(&storage.InventoryPolicy{Mode: storage.InventoryModeMasked}, true),
+		red: inventory.NewRedactor(&storage.InventoryPolicy{Mode: mode}, true),
 	}
 	r.write(said)
 	r.finish(nil, "")
 	return r.host
+}
+
+// What is shown was masked as a whole, wherever a secret and its name are.
+func TestLogSearchScript_Secrets(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "app.log")
+	const start, key = "2026-01-02 10:00:00 ", "MIIEpAIBAAKCAQEA0Z3VS5JJ"
+	fill := func(n int) string { return strings.Repeat("a=b ", n/4) }
+	long := func(n int) string { return strings.Repeat("A", n) }
+	for name, c := range map[string]struct {
+		entry string
+		found bool // with the secrets masked
+	}{
+		"name in the head":          {start + `PASSWORD="` + long(8200) + `SEARCHME"`, false},
+		"name in the gap":           {start + fill(2000) + `PASSWORD="` + long(7000) + ` SEARCHME"`, false},
+		"name in the rest":          {start + fill(9000) + `PASSWORD="x SEARCHME"`, false},
+		"name far before":           {start + fill(20000) + `PASSWORD="` + long(40000) + ` SEARCHME"`, false},
+		"name too far before":       {start + `PASSWORD="` + long(90000) + ` SEARCHME"`, false},
+		"name in a line before":     {start + "x\n " + `PASSWORD="` + strings.Repeat(long(99)+"\n ", 700) + `SEARCHME"`, false},
+		"end behind the cut":        {start + fill(100) + "https://bob:SEARCHME" + long(9000) + "@web/", false},
+		"after the secret":          {start + `PASSWORD="` + long(8200) + `" SEARCHME`, true},
+		"before a long secret":      {start + fill(400) + `SEARCHME PASSWORD="` + long(90000) + `"`, true},
+		"no secret":                 {start + fill(60000) + "SEARCHME " + fill(90000), true},
+		"too long for the masking":  {start + fill(90000) + "SEARCHME", false},
+		"a key, a line for each":    {"-----BEGIN PRIVATE KEY-----\n" + key + "\nSEARCHME" + key + "\n-----END PRIVATE KEY-----", false},
+		"after a key without times": {"-----BEGIN PRIVATE KEY-----\n" + key + "\n-----END PRIVATE KEY-----\nSEARCHME", true},
+	} {
+		if err := os.WriteFile(log, []byte(c.entry+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		h := searchFile(t, log, "searchme", 1_000_000)
+		// Nothing says that an entry was left out.
+		if h.State != "done" || h.Stopped != "" || len(h.Entries) > 1 || (len(h.Entries) == 1) != c.found {
+			t.Errorf("%s: %.300s", name, fmt.Sprintf("%+v", h))
+		}
+		for _, e := range h.Entries {
+			if strings.Contains(e.Text, "AAAA") || len(e.Text) > maxLogLine || !strings.Contains(e.Text, "SEARCHME") {
+				t.Errorf("%s: shows %.300s", name, e.Text)
+			}
+		}
+		if h = searchFileAs(t, storage.InventoryModeFull, log, "searchme", 1_000_000); len(h.Entries) != 1 || !strings.Contains(h.Entries[0].Text, "SEARCHME") {
+			t.Errorf("%s, not masked: %.300s", name, fmt.Sprintf("%+v", h))
+		}
+	}
+	// A part of a file can begin within a key.
+	text := key + "\n" + key + "\n" + key + "\n-----END PRIVATE KEY-----\n" + start + key + "\n"
+	if err := os.WriteFile(log, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if h := searchFile(t, log, "miie", len(text)-5); len(h.Entries) != 1 || !strings.HasPrefix(h.Entries[0].Text, start) || h.Stopped != "read" {
+		t.Errorf("a part of a file: %.400s", fmt.Sprintf("%+v", h))
+	}
 }
 
 // The host reads a long line in pieces of 8 KiB, and only the end of a large file.
@@ -95,7 +152,7 @@ func TestLogSearchScript_Pieces(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := searchFile(t, log, "across", 10*piece)
-	if len(h.Entries) != 1 || h.State != "done" || !h.Entries[0].Cut || !strings.HasPrefix(h.Entries[0].Text, `2026-01-02 10:00:00 {"password":[redacted] ... xxx`) || !strings.Contains(h.Entries[0].Text, "xACROSSy") {
+	if len(h.Entries) != 1 || h.State != "done" || !h.Entries[0].Cut || !strings.HasPrefix(h.Entries[0].Text, `2026-01-02 10:00:00 {"password":[redacted],"b":"xxx`) || !strings.Contains(h.Entries[0].Text, "xACROSSy") {
 		t.Errorf("a text in two pieces: %.400s", fmt.Sprintf("%+v", h))
 	}
 	if h := searchFile(t, log, "next", 10*piece); len(h.Entries) != 1 || h.Entries[0].Text != "2026-01-02 10:00:01 token=[redacted] next" || h.State != "done" {

@@ -31,6 +31,11 @@ const (
 	logSearchGrace  = 5 * time.Second
 	// maxLogSearchBytes is how much text is kept of a host.
 	maxLogSearchBytes = 1 << 20
+	// maxLogSearchEntry is more than a host sends of an entry, and
+	// logSearchMargin what it sends of a cut one only for the masking: what
+	// makes a secret can be behind the cut.
+	maxLogSearchEntry = 96 << 10
+	logSearchMargin   = 4000
 	// maxLogSearchRead is how much of its files a host reads.
 	maxLogSearchRead = 256 << 20
 )
@@ -54,11 +59,15 @@ func (s *Service) searchHostLogs(ctx context.Context, h *storage.Host, red *inve
 	most := max(1, min(maxLogSearchOfHost, maxLogSearchEntries/len(req.Agents)))
 	r := &logFinds{host: out, req: req, red: red, most: most, reading: req.Source == LogSourceJournal, now: s.now(), zone: time.UTC, enough: func() { stop(errLogsEnough) }}
 	var said []byte
+	masks := ""
+	if red.Level() != inventory.RedactNone {
+		masks = "1"
+	}
 	run := &v2pb.ProcessOpenRequest{Command: containerProgram, Args: append(slices.Clone(containerEnv),
 		// It asks for its own text, to run itself in a group of its own.
 		"sh", "-c", `script=$1; shift; eval "$script"`, "platypus-logs", logSearchScript,
 		req.Source, req.Name, strconv.FormatInt(req.Since.Unix(), 10), strconv.FormatInt(req.Until.Unix()+1, 10),
-		strconv.Itoa(most), strconv.Itoa(int(logSearchOfHost.Seconds())), strconv.Itoa(maxLogSearchRead),
+		strconv.Itoa(most), strconv.Itoa(int(logSearchOfHost.Seconds())), strconv.Itoa(maxLogSearchRead), masks,
 	)}
 	rctx, cancel := context.WithTimeout(ctx, logSearchOfHost+logSearchGrace)
 	defer cancel()
@@ -102,7 +111,7 @@ type logFinds struct {
 func (r *logFinds) write(p []byte) {
 	for !r.over {
 		line, rest, whole := bytes.Cut(p, []byte("\n"))
-		r.line = append(r.line, line[:min(len(line), max(0, 2*maxLogLine-len(r.line)))]...)
+		r.line = append(r.line, line[:min(len(line), max(0, maxLogSearchEntry-len(r.line)))]...)
 		if !whole {
 			return
 		}
@@ -113,7 +122,7 @@ func (r *logFinds) write(p []byte) {
 
 func (r *logFinds) take(line string) {
 	if !strings.HasPrefix(line, "\x01") {
-		if r.entry != nil && r.entry.Len() < 2*maxLogLine {
+		if r.entry != nil && r.entry.Len() < maxLogSearchEntry {
 			r.entry.WriteString(line + "\n")
 		}
 		return
@@ -189,7 +198,7 @@ func (r *logFinds) at(line string) time.Time {
 // endSource says how far the search of a file, a container or the journal came.
 func (r *logFinds) endSource() {
 	first, last := r.at(r.notes['A']), r.at(r.notes['Z'])
-	_, more := r.notes['M']
+	why, more := r.notes['M']
 	_, large := r.notes['B']
 	_, late := r.notes['T']
 	_, failed := r.notes['R']
@@ -199,7 +208,10 @@ func (r *logFinds) endSource() {
 	case more && !r.hidden && r.oldest.After(r.req.Until):
 		r.stop("read", r.oldest, time.Time{}) // all of them are too new
 	case more && !r.hidden:
-		r.stop("entries", r.oldest, time.Time{})
+		if why != "bytes" {
+			why = "entries"
+		}
+		r.stop(why, r.oldest, time.Time{})
 	case late && r.req.Source == LogSourceJournal:
 		r.stop("time", last, time.Time{})
 	case late && r.req.Source == LogSourceFile && r.files > 1:
@@ -256,6 +268,9 @@ func (r *logFinds) endEntry() {
 	}
 	masked := r.red.Masked()
 	e.Text, e.Time = r.shown(text), rfc3339(e.at)
+	if r.red.Level() != inventory.RedactNone && len(e.Text) > maxLogLine {
+		e.Text, e.Cut = r.around(e.Text), true
+	}
 	// Who may not see a secret must not learn it by searching for it.
 	if e.Text == "" {
 		r.hidden = true
@@ -284,30 +299,43 @@ func (r *logFinds) endEntry() {
 	r.enough()
 }
 
-// shown is what may be seen of an entry: "" when the text is only in what is
-// masked. Secrets can have several lines, such as a private key.
+// shown is an entry with its secrets masked, "" when the text is only in what is
+// masked. It is masked as a whole before anything of it is left out.
 func (r *logFinds) shown(entry string) string {
 	lines := strings.Split(strings.ReplaceAll(entry, "\r", "\n"), "\n")
 	for i, line := range lines {
 		lines[i] = cleanLogText(line)
 	}
-	entry = strings.Trim(strings.Join(lines, "\n"), "\n")
-	const gap, before = " ... ", 200
-	head, rest, middle := strings.Cut(entry, gap)
-	if r.cut != "middle" || !middle {
-		if entry = r.red.Command(entry); r.textAt(entry) < 0 {
-			return ""
-		}
-		return entry
+	entry = r.red.Command(strings.Trim(strings.Join(lines, "\n"), "\n"))
+	if r.red.Level() != inventory.RedactNone && r.cut != "" {
+		entry = r.beforeCut(entry)
 	}
-	// Each by itself: a secret that the gap cuts must not go on behind it.
-	head, rest = r.red.Command(head), r.red.Command(rest)
-	at := r.textAt(rest)
-	if at < 0 {
+	if r.textAt(entry) < 0 {
 		return ""
 	}
-	// The host sent more of what is before the text, only for the masking.
-	return head + gap + strings.ToValidUTF8(rest[min(max(0, at-before), len(rest)):], "")
+	return entry
+}
+
+// openPassword is one in a URL whose end is behind the cut.
+var openPassword = regexp.MustCompile(`(://[^/\s:@]*:)[^/\s]*$`)
+
+// beforeCut is what is safe to show of an entry whose rest the host left out.
+func (r *logFinds) beforeCut(entry string) string {
+	entry = openPassword.ReplaceAllString(entry, "${1}"+inventory.Mask)
+	if strings.HasSuffix(entry, inventory.Mask) {
+		return entry
+	}
+	return strings.ToValidUTF8(entry[:max(0, len(entry)-logSearchMargin)], "")
+}
+
+// around is the start of a long entry and what is around the text.
+func (r *logFinds) around(entry string) string {
+	const gap, head, before, size = " ... ", 300, 200, 7600
+	from := min(r.textAt(entry), len(entry)) - before
+	if from <= head {
+		return strings.ToValidUTF8(entry[:size], "")
+	}
+	return strings.ToValidUTF8(entry[:head]+gap+entry[from:min(len(entry), from+size)], "")
 }
 
 func (r *logFinds) textAt(s string) int {

@@ -161,8 +161,10 @@ which hosts were not searched to the end, and how far they got. Two things to kn
 
 - A file compressed with gzip is read from its start and counts as ten times its size. If the time is over
   before its end, the page counts the file as not searched, even if some of its entries are listed.
-- If the text is also within masked secrets, older entries can be missing without a note: a note would
-  tell that the text is in a secret.
+- With a [policy](host-inventory.md#policy) that masks secrets, an entry is masked as a whole before the
+  page cuts it. An entry is left out without a note if the text is only within a masked secret, or if the
+  text comes after more than its first 64 KiB, which is too long to check. Older entries can then be
+  missing too. A note would tell that the text is in a secret.
 
 In the API: `POST /api/v1/projects/{pid}/logs/search`.
 
