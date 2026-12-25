@@ -106,6 +106,9 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 - (server) **The activity log keeps up with hundreds of new hosts.** It fell behind by hundreds of rows, for which a stop had no time.
   Rows that wait are written together now, as are the plugins of a host, which held up all other writes to PostgreSQL. A host that
   connects during the stop is sent away at once.
+- (files) **After an upload that the host refused, or a client that was silent for a minute, the next request could fail** with 500
+  "context canceled", if it came on the same HTTP/1.1 connection. A proxy could pass that connection on to other users. The server
+  closes it now after the answer.
 
 ## v2.3.0 (Unreleased)
 
