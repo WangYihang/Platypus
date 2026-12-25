@@ -632,6 +632,8 @@ type Service struct {
 	UpdateServerChannel         *Op[ServerWide[UpdateAlertChannelRequest], AlertChannelView]
 	DeleteServerChannel         *Op[ServerWide[AlertChannelRequest], DeletedAlertChannel]
 	TestServerChannel           *Op[ServerWide[AlertChannelRequest], AlertChannelTest]
+	PreviewHostMessage          *Op[PreviewHostMessageRequest, alerts.HostPreview]
+	PreviewServerHostMessage    *Op[ServerWide[PreviewHostMessageRequest], alerts.HostPreview]
 	RetryServerDelivery         *Op[ServerWide[RetryAlertDeliveryRequest], RetriedAlertDelivery]
 
 	ListScripts  *Op[ListScriptsRequest, ScriptsPage]

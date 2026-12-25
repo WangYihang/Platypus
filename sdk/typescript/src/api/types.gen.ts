@@ -300,6 +300,13 @@ export interface AlertChannelCreateRequest {
      * inventory:read.
      */
     host_events?: boolean;
+    /**
+     * HostTemplate has the words of messages about one or two hosts that went
+     * online or offline, in place of the built-in ones; {} for those. Title and
+     * text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+     * preview has the fields. json has none.
+     */
+    host_template?: HostTemplate;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
     /**
      * Language is that of the messages, en-US for a new channel that names
@@ -387,6 +394,13 @@ export interface AlertChannelFields {
      */
     host_events?: boolean;
     /**
+     * HostTemplate has the words of messages about one or two hosts that went
+     * online or offline, in place of the built-in ones; {} for those. Title and
+     * text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+     * preview has the fields. json has none.
+     */
+    host_template?: HostTemplate;
+    /**
      * Language is that of the messages, en-US for a new channel that names
      * none. json has no other: it is for programs.
      */
@@ -441,6 +455,11 @@ export interface AlertChannelView {
     events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
     /** HostEvents: it is told of hosts that go online or offline. */
     host_events: boolean;
+    /**
+     * HostTemplate has its words for the message about one host, absent for the
+     * built-in ones.
+     */
+    host_template?: HostTemplate;
     id: string;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
     /** Language is that of its messages. Those of json are always in English. */
@@ -3754,6 +3773,19 @@ export interface HostPlacesResult {
     unknown: HostCount;
 }
 
+export interface HostPreview {
+    /** Default is the built-in template in the language of the channel. */
+    default: HostTemplate;
+    /** Fields are those that a template may have with these settings. */
+    fields: ("AgentText" | "ArchText" | "AtText" | "Bad" | "Before" | "CPUSummary" | "CPUText" | "Changes" | "DiskSummary" | "Host" | "Hostname" | "ISP" | "KernelVersion" | "LastSeenText" | "Location" | "MemorySummary" | "MemoryText" | "MetricsTimeText" | "Note" | "OSText" | "OfflineFor" | "Online" | "PrimaryIP" | "PrimaryIPText" | "Project" | "PublicAddress" | "PublicAddressText" | "SystemText" | "URL" | "UptimeText" | (string & {}))[];
+    /** Problem is why the template cannot be used; then there is no text. */
+    problem?: TemplateProblem;
+    text: string;
+    title: string;
+    /** Top is the line below the title, with the project. */
+    top: string;
+}
+
 export interface HostRelayRequest {
     /** Never: the host carries nobody. */
     never: boolean;
@@ -4044,6 +4076,11 @@ export interface HostTagView {
     created_by?: string;
     key: string;
     value?: string;
+}
+
+export interface HostTemplate {
+    text: string;
+    title: string;
 }
 
 export interface HostTimeline {
@@ -6032,6 +6069,20 @@ export interface PreviewExample {
     title: string;
 }
 
+export interface PreviewHostMessageFields {
+    addresses?: boolean;
+    /** HostID is absent for an example. */
+    host_id?: string;
+    /** HostTemplate is absent for the built-in message. */
+    host_template?: HostTemplate;
+    language: "en-US" | "zh-CN" | (string & {});
+    note?: boolean;
+    /** Online is whether the host goes online or offline in the message. */
+    online: boolean;
+    people?: boolean;
+    time_zone: string;
+}
+
 export interface PreviewTokenRequestBody {
     path: string;
 }
@@ -7760,6 +7811,19 @@ export interface TargetExistsJSON {
     /** Error says what went wrong, for people. It may change. */
     error: string;
     target: UploadTarget;
+}
+
+export interface TemplateProblem {
+    line: number;
+    part: "title" | "text" | (string & {});
+    reason: "syntax" | "not_allowed" | "unknown_field" | "field_off" | "too_long" | (string & {});
+    /** Setting is the one that field_off needs. */
+    setting?: "addresses" | "people" | "note" | (string & {});
+    /**
+     * What is the field, what is not allowed, the most characters, or for syntax
+     * what the parser says, in English.
+     */
+    what: string;
 }
 
 export interface TimelineConnection {

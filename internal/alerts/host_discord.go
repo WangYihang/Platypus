@@ -53,6 +53,9 @@ func (h hostMessage) discord() discordEmbed {
 		e.Colour = discordGreen
 	}
 	parts := append([]string{discordWord(h.top)}, hostMessage{lead: h.lead, bad: h.bad}.sections(discordWord, nil)...)
+	if h.own != nil {
+		parts = append(parts, writeOwn(h.own, discordWord, plain))
+	}
 	e.Description = strings.Join(parts, "\n\n")
 	for _, g := range h.groups {
 		e.Fields = append(e.Fields, discordEmbedField{discordWord(g.title), discordValue(g)})

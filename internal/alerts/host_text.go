@@ -9,7 +9,7 @@ import (
 // there are two.
 func (m message) aboutText(limit int, clean func(string) string) string {
 	if m.brief {
-		return m.aboutBrief(clean)
+		return fitText(m.hostsAbout, limit, func(hosts []hostMessage) string { return aboutBrief(hosts, clean) })
 	}
 	return fitText(m.hostsAbout, limit, func(hosts []hostMessage) string {
 		var parts []string
@@ -18,6 +18,9 @@ func (m message) aboutText(limit int, clean func(string) string) string {
 				parts = append(parts, clean(h.title)+"\n"+clean(h.top))
 			} else {
 				parts = append(parts, clean(h.top))
+			}
+			if h.own != nil {
+				parts = append(parts, writeOwn(h.own, clean, plain))
 			}
 			parts = append(parts, h.sections(clean, func(g factGroup) string {
 				lines := []string{clean(g.title)}
@@ -68,11 +71,14 @@ func (r factRow) plain() string {
 
 // aboutBrief has two lines a host for a phone: what is bad or changed, and
 // since when. A tap shows the rest.
-func (m message) aboutBrief(clean func(string) string) string {
+func aboutBrief(hosts []hostMessage, clean func(string) string) string {
 	var lines []string
-	for _, h := range m.hostsAbout {
-		if len(m.hostsAbout) > 1 {
+	for _, h := range hosts {
+		if len(hosts) > 1 {
 			lines = append(lines, clean(h.title))
+		}
+		if h.own != nil {
+			lines = append(lines, writeOwn(h.own, clean, plain))
 		}
 		if len(h.brief) > 0 {
 			lines = append(lines, clean(strings.Join(h.brief, dot)))

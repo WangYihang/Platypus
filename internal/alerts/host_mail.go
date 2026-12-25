@@ -4,6 +4,7 @@ package alerts
 type mailHost struct {
 	Title, Top, Lead string // Title and Top only when there are two
 	Bad              []string
+	Own              []ownPart
 	Groups           []mailGroup
 }
 
@@ -24,7 +25,7 @@ type mailFact struct {
 func (m message) hostsPage(p *mailPage) {
 	p.Heading = m.news()
 	for _, h := range m.hostsAbout {
-		v := mailHost{Title: h.title, Top: h.top, Lead: h.lead, Bad: h.bad}
+		v := mailHost{Title: h.title, Top: h.top, Lead: h.lead, Bad: h.bad, Own: h.own}
 		if len(m.hostsAbout) == 1 {
 			p.Heading, p.Project, v.Title, v.Top = h.title, h.top, "", ""
 		}

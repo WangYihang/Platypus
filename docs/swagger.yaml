@@ -24,6 +24,67 @@ definitions:
     - message
     - path
     type: object
+  github_com_WangYihang_Platypus_internal_alerts.HostPreview:
+    properties:
+      default:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: Default is the built-in template in the language of the channel.
+      fields:
+        description: Fields are those that a template may have with these settings.
+        items:
+          enum:
+          - AgentText
+          - ArchText
+          - AtText
+          - Bad
+          - Before
+          - CPUSummary
+          - CPUText
+          - Changes
+          - DiskSummary
+          - Host
+          - Hostname
+          - ISP
+          - KernelVersion
+          - LastSeenText
+          - Location
+          - MemorySummary
+          - MemoryText
+          - MetricsTimeText
+          - Note
+          - OSText
+          - OfflineFor
+          - Online
+          - PrimaryIP
+          - PrimaryIPText
+          - Project
+          - PublicAddress
+          - PublicAddressText
+          - SystemText
+          - URL
+          - UptimeText
+          type: string
+        type: array
+      problem:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.TemplateProblem'
+        description: Problem is why the template cannot be used; then there is no
+          text.
+      text:
+        type: string
+      title:
+        type: string
+      top:
+        description: Top is the line below the title, with the project.
+        type: string
+    required:
+    - default
+    - fields
+    - text
+    - title
+    - top
+    type: object
   github_com_WangYihang_Platypus_internal_alerts.Params:
     properties:
       failures:
@@ -124,6 +185,41 @@ definitions:
     - hostname
     - texts
     - title
+    type: object
+  github_com_WangYihang_Platypus_internal_alerts.TemplateProblem:
+    properties:
+      line:
+        type: integer
+      part:
+        enum:
+        - title
+        - text
+        type: string
+      reason:
+        enum:
+        - syntax
+        - not_allowed
+        - unknown_field
+        - field_off
+        - too_long
+        type: string
+      setting:
+        description: Setting is the one that field_off needs.
+        enum:
+        - addresses
+        - people
+        - note
+        type: string
+      what:
+        description: |-
+          What is the field, what is not allowed, the most characters, or for syntax
+          what the parser says, in English.
+        type: string
+    required:
+    - line
+    - part
+    - reason
+    - what
     type: object
   github_com_WangYihang_Platypus_internal_apierror.Body:
     properties:
@@ -2554,6 +2650,14 @@ definitions:
           what is known of them. To turn it on also needs hosts:read and
           inventory:read.
         type: boolean
+      host_template:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: |-
+          HostTemplate has the words of messages about one or two hosts that went
+          online or offline, in place of the built-in ones; {} for those. Title and
+          text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+          preview has the fields. json has none.
       language:
         description: |-
           Language is that of the messages, en-US for a new channel that names
@@ -2641,6 +2745,12 @@ definitions:
       host_events:
         description: 'HostEvents: it is told of hosts that go online or offline.'
         type: boolean
+      host_template:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: |-
+          HostTemplate has its words for the message about one host, absent for the
+          built-in ones.
       id:
         type: string
       kind:
@@ -8615,6 +8725,36 @@ definitions:
     - scope_change
     - to_version
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields:
+    properties:
+      addresses:
+        type: boolean
+      host_id:
+        description: HostID is absent for an example.
+        type: string
+      host_template:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: HostTemplate is absent for the built-in message.
+      language:
+        enum:
+        - en-US
+        - zh-CN
+        type: string
+      note:
+        type: boolean
+      online:
+        description: Online is whether the host goes online or offline in the message.
+        type: boolean
+      people:
+        type: boolean
+      time_zone:
+        type: string
+    required:
+    - language
+    - online
+    - time_zone
+    type: object
   github_com_WangYihang_Platypus_internal_operations.Problem:
     properties:
       checked_at_unix:
@@ -11696,6 +11836,16 @@ definitions:
     - id
     - last_seen_at
     type: object
+  github_com_WangYihang_Platypus_internal_storage.HostTemplate:
+    properties:
+      text:
+        type: string
+      title:
+        type: string
+    required:
+    - text
+    - title
+    type: object
   github_com_WangYihang_Platypus_internal_storage.InspectionCheck:
     properties:
       check:
@@ -11969,6 +12119,14 @@ definitions:
           what is known of them. To turn it on also needs hosts:read and
           inventory:read.
         type: boolean
+      host_template:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: |-
+          HostTemplate has the words of messages about one or two hosts that went
+          online or offline, in place of the built-in ones; {} for those. Title and
+          text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+          preview has the fields. json has none.
       kind:
         enum:
         - json
@@ -18822,6 +18980,51 @@ paths:
       - alerts
       x-permissions:
       - admin:settings
+  /api/v1/admin/alert_channels/preview:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs admin:settings, and with host_id the permissions of the preview of a project's
+        channel in all projects.
+      operationId: preview_server_host_message
+      parameters:
+      - description: The channel as it is edited
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.HostPreview'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Preview a message about a host for a channel of the server
+      tags:
+      - alerts
+      x-example:
+        language: zh-CN
+        online: true
+        time_zone: Asia/Shanghai
+      x-permissions:
+      - admin:settings
   /api/v1/admin/alert_deliveries/{id}/retry:
     post:
       description: Needs admin:settings. The message goes out within seconds, with
@@ -23993,6 +24196,62 @@ paths:
       summary: Test an alert channel
       tags:
       - alerts
+      x-permissions:
+      - alerts:manage
+  /api/v1/projects/{pid}/alert_channels/preview:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,
+        activity:read. Sends and stores nothing. A template that cannot be used is no error of
+        the request: the answer has the problem with its line. fields are those that a template
+        may have with these settings.
+      operationId: preview_host_message
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: The channel as it is edited
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.HostPreview'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host in the project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Preview a message about a host
+      tags:
+      - alerts
+      x-example:
+        host_template:
+          text: 'Last seen: {{.LastSeenText}}'
+          title: '{{.Host}} is gone'
+        language: en-US
+        online: false
+        time_zone: UTC
       x-permissions:
       - alerts:manage
   /api/v1/projects/{pid}/alert_deliveries/{id}/retry:

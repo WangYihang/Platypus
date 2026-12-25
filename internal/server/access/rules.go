@@ -141,6 +141,7 @@ admin:settings
 	DELETE /api/v1/admin/alert_channels/:id
 	PATCH /api/v1/admin/alert_channels/:id
 	GET /api/v1/admin/alert_channels/:id/deliveries
+	POST /api/v1/admin/alert_channels/preview
 	POST /api/v1/admin/alert_channels/:id/test
 	POST /api/v1/admin/alert_deliveries/:id/retry
 	GET /api/v1/plugins/publishers
@@ -172,6 +173,7 @@ alerts:manage
 	DELETE /api/v1/projects/:pid/alert_channels/:id
 	PATCH /api/v1/projects/:pid/alert_channels/:id
 	GET /api/v1/projects/:pid/alert_channels/:id/deliveries
+	POST /api/v1/projects/:pid/alert_channels/preview
 	POST /api/v1/projects/:pid/alert_channels/:id/test
 	POST /api/v1/projects/:pid/alert_deliveries/:id/retry
 	POST /api/v1/projects/:pid/alert_rules

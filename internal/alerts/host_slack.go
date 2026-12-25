@@ -35,6 +35,11 @@ func (m message) aboutSlack() []slackBlock {
 	for _, h := range m.hostsAbout {
 		out = append(out, slackBlock{"type": "header", "text": slackLabel(h.title)},
 			slackBlock{"type": "context", "elements": []any{slackMarkdown(slackWord(h.top))}})
+		if h.own != nil {
+			section(fitText([]hostMessage{h}, slackSection, func(hosts []hostMessage) string {
+				return writeOwn(hosts[0].own, slackWord, func(href string) string { return "<" + strings.ReplaceAll(href, "&", "&amp;") + ">" })
+			}))
+		}
 		if h.lead != "" {
 			section("*" + slackWord(h.lead) + "*")
 		}

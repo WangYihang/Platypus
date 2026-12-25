@@ -66,6 +66,7 @@ func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectI
 	g.PATCH("/alert_channels/:id", updateAlertChannel(ops))
 	g.DELETE("/alert_channels/:id", deleteAlertChannel(ops))
 	g.GET("/alert_channels/:id/deliveries", listAlertChannelDeliveries(ops))
+	g.POST("/alert_channels/preview", previewHostMessage(ops))
 	g.POST("/alert_channels/:id/test", testAlertChannel(ops))
 	g.POST("/alert_deliveries/:id/retry", retryAlertDelivery(ops))
 	registerAlertMuteRoutes(g, ops)

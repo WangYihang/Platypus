@@ -50,6 +50,9 @@ type AlertChannelView struct {
 	HostEvents bool `json:"host_events"`
 	// Events are the other events it is told of.
 	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
+	// HostTemplate has its words for the message about one host, absent for the
+	// built-in ones.
+	HostTemplate *storage.HostTemplate `json:"host_template,omitempty"`
 	// WeeklySummary is when it is told what the project needs, in the time zone of
 	// the channel; absent for never.
 	WeeklySummary *storage.Schedule `json:"weekly_summary,omitempty"`
@@ -181,6 +184,11 @@ type AlertChannelFields struct {
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
 	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
+	// HostTemplate has the words of messages about one or two hosts that went
+	// online or offline, in place of the built-in ones; {} for those. Title and
+	// text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+	// preview has the fields. json has none.
+	HostTemplate *storage.HostTemplate `json:"host_template,omitempty"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
 	// week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
@@ -278,6 +286,7 @@ func (s *Service) registerAlertChannels() {
 	s.TestAlertChannel = define(s, Spec{
 		Name: "test_alert_channel", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_channel.test"),
 	}, s.testAlertChannel)
+	s.PreviewHostMessage = define(s, Spec{Name: "preview_host_message", Action: authz.AlertsManage}, s.previewHostMessage)
 	s.RetryAlertDelivery = define(s, Spec{
 		Name: "retry_alert_delivery", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_delivery.retry"),
 	}, s.retryAlertDelivery)
@@ -285,7 +294,7 @@ func (s *Service) registerAlertChannels() {
 
 func (f *AlertChannelFields) empty() bool {
 	return f.Name == nil && f.Enabled == nil && f.Language == nil && f.TimeZone == nil && f.LeastSeverity == nil && f.HostEvents == nil && f.Events == nil &&
-		f.WeeklySummary == nil && len(f.Settings) == 0
+		f.HostTemplate == nil && f.WeeklySummary == nil && len(f.Settings) == 0
 }
 
 func unknownChannel() error {
@@ -317,6 +326,9 @@ func (s *Service) alertChannelView(ctx context.Context, w *storage.AlertChannel,
 		summary := w.Summary
 		summary.TimeZone = ""
 		v.WeeklySummary = &summary
+	}
+	if w.HostTemplate != (storage.HostTemplate{}) {
+		v.HostTemplate = &w.HostTemplate
 	}
 	return v
 }
@@ -449,6 +461,7 @@ func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChann
 	}
 	c.setMeta("host_events", w.HostEvents)
 	c.setMeta("events", w.Events)
+	c.setMeta("host_template", w.HostTemplate != (storage.HostTemplate{}))
 	c.setMeta("weekly_summary", w.Summary.Every != "")
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
 	for _, name := range []string{alerts.SettingHostDetails, alerts.SettingWeeklyReport, alerts.SettingAddresses, alerts.SettingPeople, alerts.SettingNote} {
@@ -581,6 +594,9 @@ func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields,
 		return err
 	}
 	if err := s.notTwice(ctx, f, w); err != nil {
+		return err
+	}
+	if err := applyTemplate(f, w); err != nil {
 		return err
 	}
 	return s.applySummary(ctx, c, f, w)

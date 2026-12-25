@@ -81,6 +81,9 @@ type AlertChannel struct {
 	HostEvents bool
 	// Events are those of ChannelEvents it is told of.
 	Events []string
+	// HostTemplate has the words of its messages about one host, empty for the
+	// built-in ones.
+	HostTemplate HostTemplate
 	// Summary is when it is told what the project needs, empty for never.
 	Summary Schedule
 	// SummaryNextAt is 0 without one, and while the channel is off.
@@ -94,6 +97,20 @@ type AlertChannel struct {
 	CreatedAt   int64
 	UpdatedBy   string
 	UpdatedAt   int64
+}
+
+// HostTemplate is what a channel says of a host that went online or offline.
+type HostTemplate struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+func (t HostTemplate) column() (string, error) {
+	if t == (HostTemplate{}) {
+		return "", nil
+	}
+	raw, err := json.Marshal(t)
+	return string(raw), err
 }
 
 // ChannelSettings are what a kind of channel needs to send, by name, such
@@ -159,17 +176,20 @@ type AlertDelivery struct {
 	FinishedAt    int64
 }
 
-const alertChannelCols = `id, COALESCE(project_id, ''), name, kind, target, enabled, language, time_zone, least_severity, host_events, events, summary, summary_next_at, setting_names, last_ok_at, last_error, last_error_at,
+const alertChannelCols = `id, COALESCE(project_id, ''), name, kind, target, enabled, language, time_zone, least_severity, host_events, events, host_template, summary, summary_next_at, setting_names, last_ok_at, last_error, last_error_at,
 	created_by, created_at, updated_by, updated_at`
 
 func scanAlertChannel(s rowScanner) (*AlertChannel, error) {
 	w := &AlertChannel{}
-	var names, events, summary string
-	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.Language, &w.TimeZone, &w.LeastSeverity, &w.HostEvents, &events, &summary, &w.SummaryNextAt, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
+	var names, events, template, summary string
+	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.Language, &w.TimeZone, &w.LeastSeverity, &w.HostEvents, &events, &template, &summary, &w.SummaryNextAt, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
 		&w.CreatedBy, &w.CreatedAt, &w.UpdatedBy, &w.UpdatedAt)
 	w.Settings, w.Events = splitNames(names), splitNames(events)
 	if summary != "" {
 		err = errors.Join(err, json.Unmarshal([]byte(summary), &w.Summary))
+	}
+	if template != "" {
+		err = errors.Join(err, json.Unmarshal([]byte(template), &w.HostTemplate))
 	}
 	return w, err
 }
@@ -259,12 +279,16 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	if err != nil {
 		return err
 	}
+	template, err := w.HostTemplate.column()
+	if err != nil {
+		return err
+	}
 	ms := now.UnixMilli()
 	res, err := checkedExec(ctx, r.db, `INSERT INTO alert_channels
-		(id, project_id, name, kind, target, setting_names, settings, enabled, language, time_zone, least_severity, host_events, events, summary, summary_next_at, created_by, created_at, updated_by, updated_at)
-		SELECT ?, p.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS BIGINT), ?, ?, ?, ? FROM (SELECT 1 AS n) one LEFT JOIN projects p ON p.id = ?
+		(id, project_id, name, kind, target, setting_names, settings, enabled, language, time_zone, least_severity, host_events, events, host_template, summary, summary_next_at, created_by, created_at, updated_by, updated_at)
+		SELECT ?, p.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS BIGINT), ?, ?, ?, ? FROM (SELECT 1 AS n) one LEFT JOIN projects p ON p.id = ?
 		 WHERE COALESCE(p.id, '') = ? AND (SELECT COUNT(*) FROM alert_channels WHERE `+ofProject+`) < ?`,
-		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), string(w.Language), w.TimeZone, w.LeastSeverity, boolInt(w.HostEvents), strings.Join(w.Events, ","), summary, w.SummaryNextAt, by, ms, by, ms, w.ProjectID, w.ProjectID, w.ProjectID, most)
+		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), string(w.Language), w.TimeZone, w.LeastSeverity, boolInt(w.HostEvents), strings.Join(w.Events, ","), template, summary, w.SummaryNextAt, by, ms, by, ms, w.ProjectID, w.ProjectID, w.ProjectID, most)
 	if err != nil {
 		return fmt.Errorf("alert_channels: create: %w", err)
 	}
@@ -276,12 +300,16 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 }
 
 // UpdateChannel stores the name, target, Enabled, Language, TimeZone,
-// LeastSeverity, HostEvents, Events and Summary of w, and changes the settings that change has: "" removes one. Turning it,
+// LeastSeverity, HostEvents, Events, HostTemplate and Summary of w, and changes the settings that change has: "" removes one. Turning it,
 // HostEvents or an event off gives up what was not sent yet. The time of the
 // next summary stays unless Summary or Enabled changes: the leader may have
 // moved it since w was read.
 func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change ChannelSettings, by string, now time.Time) error {
 	summary, err := w.Summary.column()
+	if err != nil {
+		return err
+	}
+	template, err := w.HostTemplate.column()
 	if err != nil {
 		return err
 	}
@@ -293,8 +321,8 @@ func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change 
 		// First, so its row lock makes two changes take turns.
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?,
 			summary_next_at = CASE WHEN summary = ? AND enabled = ? THEN summary_next_at ELSE CAST(? AS BIGINT) END, summary = ?,
-			enabled = ?, language = ?, time_zone = ?, least_severity = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-			w.Name, w.Target, summary, boolInt(w.Enabled), w.SummaryNextAt, summary, boolInt(w.Enabled), string(w.Language), w.TimeZone, w.LeastSeverity, boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, w.ID); err != nil {
+			enabled = ?, language = ?, time_zone = ?, least_severity = ?, host_events = ?, events = ?, host_template = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+			w.Name, w.Target, summary, boolInt(w.Enabled), w.SummaryNextAt, summary, boolInt(w.Enabled), string(w.Language), w.TimeZone, w.LeastSeverity, boolInt(w.HostEvents), strings.Join(w.Events, ","), template, by, ms, w.ID); err != nil {
 			return err
 		}
 		if err := changeSettings(ctx, tx, w.ID, change); err != nil {

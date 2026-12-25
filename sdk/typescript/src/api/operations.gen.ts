@@ -2596,6 +2596,26 @@ export class Operations {
     }
 
     /**
+     * Preview a message about a host
+     * Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,
+     * activity:read. Sends and stores nothing. A template that cannot be used is no error of
+     * the request: the answer has the problem with its line. fields are those that a template
+     * may have with these settings.
+     */
+    previewHostMessage(pid: string, body: t.PreviewHostMessageFields): Promise<t.HostPreview> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alert_channels/preview`, { body });
+    }
+
+    /**
+     * Preview a message about a host for a channel of the server
+     * Needs admin:settings, and with host_id the permissions of the preview of a project's
+     * channel in all projects.
+     */
+    previewServerHostMessage(body: t.PreviewHostMessageFields): Promise<t.HostPreview> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels/preview`, { body });
+    }
+
+    /**
      * Change which files a project watches
      * Replaces the project's own paths, at most 50, and the defaults that are off. The
      * next scan of each host uses it. Needs inventory:policy.

@@ -3688,6 +3688,22 @@ func (c *Client) PluginUpgradePreview(ctx context.Context, pid string, agentID s
 	return call[PluginUpgradePreview](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade_preview", body: body})
 }
 
+// PreviewHostMessage: Preview a message about a host
+// Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,
+// activity:read. Sends and stores nothing. A template that cannot be used is no error of
+// the request: the answer has the problem with its line. fields are those that a template
+// may have with these settings.
+func (c *Client) PreviewHostMessage(ctx context.Context, pid string, body *PreviewHostMessageFields) (*HostPreview, error) {
+	return call[HostPreview](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_channels/preview", body: body})
+}
+
+// PreviewServerHostMessage: Preview a message about a host for a channel of the server
+// Needs admin:settings, and with host_id the permissions of the preview of a project's
+// channel in all projects.
+func (c *Client) PreviewServerHostMessage(ctx context.Context, body *PreviewHostMessageFields) (*HostPreview, error) {
+	return call[HostPreview](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_channels/preview", body: body})
+}
+
 // PutFileWatch: Change which files a project watches
 // Replaces the project's own paths, at most 50, and the defaults that are off. The
 // next scan of each host uses it. Needs inventory:policy.

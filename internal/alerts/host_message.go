@@ -10,7 +10,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -42,8 +41,9 @@ type hostMessage struct {
 	bad        []string
 	brief      []string // the bad ones again, or what changed, in few words
 	groups     []factGroup
-	href       string // the host in the web UI
-	alertsHref string // its alerts, "" without open ones
+	own        []ownPart // the text of the channel's template, in place of what is above
+	href       string    // the host in the web UI
+	alertsHref string    // its alerts, "" without open ones
 }
 
 // groupKind orders groups by what is left out first when there is no room.
@@ -113,7 +113,7 @@ func value(s string) string { return oneLine(s, maxValue) }
 
 // aboutHosts prepares what m says about its hosts: everything when it is
 // about one or two and nothing else, or else what is bad behind their names.
-func (w *Channels) aboutHosts(ctx context.Context, settings storage.ChannelSettings, m *message) {
+func (w *Channels) aboutHosts(ctx context.Context, ch *storage.AlertChannel, settings storage.ChannelSettings, m *message) {
 	m.hosts = slices.Clone(m.hosts)
 	for i := range m.hosts {
 		m.hosts[i].Name = value(m.hosts[i].Name)
@@ -122,6 +122,9 @@ func (w *Channels) aboutHosts(ctx context.Context, settings storage.ChannelSetti
 	m.badOf = map[string]string{}
 	c, named := m.newClock(), map[bool]int{}
 	var about []hostMessage
+	if whole {
+		m.template = w.ownTemplate(ch, settings)
+	}
 	for _, h := range m.hosts {
 		if named[h.Online]++; named[h.Online] > maxNamed {
 			continue
@@ -145,7 +148,7 @@ func (w *Channels) aboutHosts(ctx context.Context, settings storage.ChannelSetti
 // about says in words what f has and the settings allow.
 func (m message) about(c *clock, f *hostFacts, settings storage.ChannelSettings) hostMessage {
 	a := aboutHost{message: m, clock: c, f: f, addresses: settings[SettingAddresses] != "", people: settings[SettingPeople] != "", note: settings[SettingNote] != ""}
-	out := hostMessage{online: f.Online, name: value(f.Name), href: m.webOf(f.ProjectID) + "/hosts/" + url.PathEscape(f.ID)}
+	out := hostMessage{online: f.Online, name: value(f.Name), href: m.hostURL(f)}
 	if len(f.open) > 0 {
 		out.alertsHref = m.webOf(f.ProjectID) + "/alerts/list?host_id=" + url.QueryEscape(f.ID)
 	}
@@ -156,6 +159,20 @@ func (m message) about(c *clock, f *hostFacts, settings storage.ChannelSettings)
 			out.title = hostBack.In(m.language, out.name)
 		}
 	}
+	out.words(&a)
+	if m.template != nil {
+		a.ownWords(m.template, &out)
+	}
+	return out
+}
+
+func (m message) hostURL(f *hostFacts) string {
+	return m.webOf(f.ProjectID) + "/hosts/" + url.PathEscape(f.ID)
+}
+
+// words are the built-in ones.
+func (h *hostMessage) words(a *aboutHost) {
+	m, f, out := a.message, a.f, h
 	out.top = shorten(oneLine(m.nameOf(f.ProjectID), maxValue), 200, plain) + dot + a.since()
 	out.lead = a.restarted()
 	out.bad, out.brief = a.bad()
@@ -171,15 +188,14 @@ func (m message) about(c *clock, f *hostFacts, settings storage.ChannelSettings)
 		out.add(groupSteps, titleSteps.In(m.language), a.steps())
 		out.add(groupUsage, titleNow.In(m.language), a.usage())
 		out.add(groupHost, titleHost.In(m.language), a.hostNow())
-		return out
+		return
 	}
 	if f.usage != nil {
-		out.add(groupUsage, titleUsage.In(m.language, c.at(f.usage.at)), a.usage())
+		out.add(groupUsage, titleUsage.In(m.language, a.at(f.usage.at)), a.usage())
 	}
 	out.add(groupHit, titleHit.In(m.language), a.hit())
 	out.add(groupSteps, titleSteps.In(m.language), a.steps())
 	out.add(groupHost, titleHost.In(m.language), a.hostBefore())
-	return out
 }
 
 func (h *hostMessage) add(kind groupKind, title string, rows []factRow) {
@@ -188,8 +204,8 @@ func (h *hostMessage) add(kind groupKind, title string, rows []factRow) {
 	}
 }
 
-// fit leaves out groups, the least important first, until size is at most
-// limit.
+// fit leaves out groups, the least important first, and then the end of what
+// templates made, until size is at most limit.
 func fit(hosts []hostMessage, limit int, size func([]hostMessage) int) []hostMessage {
 	for kind := groupHost; kind <= groupChanges && size(hosts) > limit; kind++ {
 		less := slices.Clone(hosts)
@@ -197,6 +213,19 @@ func fit(hosts []hostMessage, limit int, size func([]hostMessage) int) []hostMes
 			less[i].groups = slices.DeleteFunc(slices.Clone(less[i].groups), func(g factGroup) bool { return g.kind == kind })
 		}
 		hosts = less
+	}
+	for size(hosts) > limit {
+		i := slices.IndexFunc(hosts, func(h hostMessage) bool { return len(h.own) > 0 })
+		if i < 0 {
+			break
+		}
+		for j := range hosts {
+			if len(hosts[j].own) > len(hosts[i].own) {
+				i = j
+			}
+		}
+		hosts = slices.Clone(hosts)
+		hosts[i].own = shorterOwn(hosts[i].own)
 	}
 	return hosts
 }
@@ -469,11 +498,7 @@ func (a *aboutHost) hostBefore() []factRow {
 	}
 	rows := appendFact(nil, labelSystem.In(l), value(systemName(h.Platform, h.OS, h.PlatformVersion)), value(h.Arch), kernel)
 	rows = appendFact(rows, labelHardware.In(l), a.hardware()...)
-	if h.BootTimeUnix > 0 {
-		if up := a.f.at().Sub(time.Unix(h.BootTimeUnix, 0)); up >= time.Minute {
-			rows = appendFact(rows, labelUptime.In(l), lasted(l, up))
-		}
-	}
+	rows = appendFact(rows, labelUptime.In(l), a.uptime())
 	rows = appendFact(rows, labelAgent, value(h.BuildVersion))
 	if a.addresses {
 		rows = appendFact(rows, labelAddress.In(l), a.addressParts()...)
@@ -482,6 +507,14 @@ func (a *aboutHost) hostBefore() []factRow {
 		rows = appendFact(rows, labelNote.In(l), oneLine(a.f.note, maxNote))
 	}
 	return rows
+}
+
+func (a *aboutHost) uptime() string {
+	booted := a.f.host.BootTimeUnix
+	if up := a.f.at().Sub(time.Unix(booted, 0)); booted > 0 && up >= time.Minute {
+		return lasted(a.message.language, up)
+	}
+	return ""
 }
 
 func (a *aboutHost) hostNow() []factRow {
@@ -525,19 +558,13 @@ func productName(vendor, name string) string {
 
 func (a *aboutHost) addressParts() []string {
 	h := a.f.host
-	public, info := ipinfo.Public(h.PublicIPv4, h.PublicIPv6, h.PublicIP, h.EgressIP)
+	public, info := a.public()
 	if public == "" {
 		return []string{value(h.PrimaryIP)}
 	}
 	out := publicAddress.In(a.message.language, value(public))
-	var place []string
-	for _, p := range []string{info.Country, info.Province, info.City} {
-		if p = value(p); p != "" && !slices.Contains(place, p) {
-			place = append(place, p)
-		}
-	}
-	if len(place) > 0 {
-		out = inZone.In(a.message.language, out, strings.Join(place, dot))
+	if place := placeOf(info); place != "" {
+		out = inZone.In(a.message.language, out, place)
 	}
 	return []string{value(h.PrimaryIP), out}
 }

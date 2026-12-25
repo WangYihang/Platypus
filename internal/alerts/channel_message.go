@@ -40,6 +40,7 @@ type message struct {
 	// hostsAbout has the hosts when the message is about one or two of them and nothing
 	// else, or is nil.
 	hostsAbout []hostMessage
+	template   *hostTemplate // of the channel, nil for the built-in words
 }
 
 // alerts counts the alerts of the message, listed or not.

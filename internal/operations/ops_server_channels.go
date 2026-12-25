@@ -58,6 +58,7 @@ func (s *Service) registerServerChannels() {
 	s.TestServerChannel = define(s, Spec{
 		Name: "test_server_channel", Action: authz.AdminSettings, SideEffect: Additive, Audit: audit("server_channel.test"),
 	}, ofServerChannel(s, channelID, s.testAlertChannel))
+	s.PreviewServerHostMessage = define(s, Spec{Name: "preview_server_host_message", Action: authz.AdminSettings}, serverWide(s.previewHostMessage))
 	s.RetryServerDelivery = define(s, Spec{
 		Name: "retry_server_delivery", Action: authz.AdminSettings, SideEffect: Additive, Audit: audit("server_delivery.retry"),
 	}, serverWide(func(ctx context.Context, c *Call, req *RetryAlertDeliveryRequest) (*RetriedAlertDelivery, error) {

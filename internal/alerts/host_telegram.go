@@ -25,6 +25,9 @@ func (m message) aboutTelegram() string {
 		var parts []string
 		for _, h := range hosts {
 			parts = append(parts, telegramSpot(h)+" "+telegramBold(h.title)+"\n"+telegramClean(h.top))
+			if h.own != nil {
+				parts = append(parts, writeOwn(h.own, telegramClean, html.EscapeString))
+			}
 			parts = append(parts, h.sections(telegramClean, telegramGroup)...)
 		}
 		return strings.Join(parts, "\n\n")

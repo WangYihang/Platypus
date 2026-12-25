@@ -40,6 +40,9 @@ func (m message) aboutFeishu() notify.FeishuCard {
 // feishu has the sections of a host below its first one.
 func (h hostMessage) feishu() []string {
 	var parts []string
+	if h.own != nil {
+		parts = append(parts, writeOwn(h.own, notify.FeishuEscape, func(href string) string { return "[" + notify.FeishuEscape(href) + "](" + href + ")" }))
+	}
 	if h.lead != "" {
 		parts = append(parts, "**"+notify.FeishuEscape(h.lead)+"**")
 	}

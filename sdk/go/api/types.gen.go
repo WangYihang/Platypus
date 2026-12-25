@@ -260,6 +260,11 @@ type AlertChannelCreateRequest struct {
 	// what is known of them. To turn it on also needs hosts:read and
 	// inventory:read.
 	HostEvents *bool `json:"host_events,omitzero"`
+	// HostTemplate has the words of messages about one or two hosts that went
+	// online or offline, in place of the built-in ones; {} for those. Title and
+	// text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+	// preview has the fields. json has none.
+	HostTemplate *HostTemplate `json:"host_template,omitzero"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
 	Kind string `json:"kind"`
 	// Language is that of the messages, en-US for a new channel that names
@@ -336,6 +341,11 @@ type AlertChannelFields struct {
 	// what is known of them. To turn it on also needs hosts:read and
 	// inventory:read.
 	HostEvents *bool `json:"host_events,omitzero"`
+	// HostTemplate has the words of messages about one or two hosts that went
+	// online or offline, in place of the built-in ones; {} for those. Title and
+	// text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+	// preview has the fields. json has none.
+	HostTemplate *HostTemplate `json:"host_template,omitzero"`
 	// Language is that of the messages, en-US for a new channel that names
 	// none. json has no other: it is for programs.
 	// One of: en-US, zh-CN
@@ -382,8 +392,11 @@ type AlertChannelView struct {
 	// Events are the other events it is told of.
 	Events []string `json:"events"`
 	// HostEvents: it is told of hosts that go online or offline.
-	HostEvents bool   `json:"host_events"`
-	ID         string `json:"id"`
+	HostEvents bool `json:"host_events"`
+	// HostTemplate has its words for the message about one host, absent for the
+	// built-in ones.
+	HostTemplate *HostTemplate `json:"host_template,omitzero"`
+	ID           string        `json:"id"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
 	Kind string `json:"kind"`
 	// Language is that of its messages. Those of json are always in English.
@@ -3557,6 +3570,19 @@ type HostPlacesResult struct {
 	Unknown HostCount   `json:"unknown"`
 }
 
+type HostPreview struct {
+	// Default is the built-in template in the language of the channel.
+	Default HostTemplate `json:"default"`
+	// Fields are those that a template may have with these settings.
+	Fields []string `json:"fields"`
+	// Problem is why the template cannot be used; then there is no text.
+	Problem *TemplateProblem `json:"problem,omitzero"`
+	Text    string           `json:"text"`
+	Title   string           `json:"title"`
+	// Top is the line below the title, with the project.
+	Top string `json:"top"`
+}
+
 type HostRelayRequest struct {
 	// Never: the host carries nobody.
 	Never bool `json:"never"`
@@ -3818,6 +3844,11 @@ type HostTagView struct {
 	CreatedBy     string `json:"created_by,omitzero"`
 	Key           string `json:"key"`
 	Value         string `json:"value,omitzero"`
+}
+
+type HostTemplate struct {
+	Text  string `json:"text"`
+	Title string `json:"title"`
 }
 
 type HostTimeline struct {
@@ -5693,6 +5724,21 @@ type PreviewExample struct {
 	Title string     `json:"title"`
 }
 
+type PreviewHostMessageFields struct {
+	Addresses *bool `json:"addresses,omitzero"`
+	// HostID is absent for an example.
+	HostID *string `json:"host_id,omitzero"`
+	// HostTemplate is absent for the built-in message.
+	HostTemplate *HostTemplate `json:"host_template,omitzero"`
+	// One of: en-US, zh-CN
+	Language string `json:"language"`
+	Note     *bool  `json:"note,omitzero"`
+	// Online is whether the host goes online or offline in the message.
+	Online   bool   `json:"online"`
+	People   *bool  `json:"people,omitzero"`
+	TimeZone string `json:"time_zone"`
+}
+
 type PreviewTokenRequestBody struct {
 	Path string `json:"path"`
 }
@@ -7337,6 +7383,20 @@ type TargetExistsJSON struct {
 	// Error says what went wrong, for people. It may change.
 	Error  string       `json:"error"`
 	Target UploadTarget `json:"target"`
+}
+
+type TemplateProblem struct {
+	Line int64 `json:"line"`
+	// One of: title, text
+	Part string `json:"part"`
+	// One of: syntax, not_allowed, unknown_field, field_off, too_long
+	Reason string `json:"reason"`
+	// Setting is the one that field_off needs.
+	// One of: addresses, people, note
+	Setting string `json:"setting,omitzero"`
+	// What is the field, what is not allowed, the most characters, or for syntax
+	// what the parser says, in English.
+	What string `json:"what"`
 }
 
 type TimelineConnection struct {

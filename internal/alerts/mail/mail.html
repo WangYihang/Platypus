@@ -101,6 +101,8 @@
 {{- range .Bad}}
 <tr><td width="16" valign="top" style="font-size:8px;line-height:24px;color:#ee0000">&#9679;</td><td class="ink" style="font-size:14px;line-height:24px;color:#171717;word-break:break-word">{{.}}</td></tr>
 {{- end}}</table>{{end}}
+{{- with .Own}}<div class="ink" style="padding-top:16px;font-size:14px;line-height:24px;color:#171717;word-break:break-word;white-space:pre-line">
+{{- range .}}{{if .Link}}<a class="link" href="{{.Text}}" style="color:#0068d6;text-decoration:none">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}</div>{{end}}
 {{- range .Groups}}
 <div class="soft line" style="margin-top:20px;padding:16px 0 4px;border-top:1px solid #eaeaea;font-size:12px;line-height:20px;color:#666666">{{.Title}}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">

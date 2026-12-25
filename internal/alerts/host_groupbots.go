@@ -90,6 +90,9 @@ func (m message) dingtalk(hosts []hostMessage) string {
 	parts := []string{dingtalkKeyword}
 	for _, h := range hosts {
 		parts = append(parts, "#### "+dingtalkWord(h.title), dingtalkWord(h.top))
+		if h.own != nil {
+			parts = append(parts, writeOwn(h.own, dingtalkWord, func(href string) string { return "[" + dingtalkWord(href) + "](" + href + ")" }))
+		}
 		parts = append(parts, h.sections(dingtalkWord, dingtalkGroup)...)
 	}
 	href, label := m.link()

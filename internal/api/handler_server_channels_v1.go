@@ -17,6 +17,7 @@ func registerServerChannels(engine *gin.Engine, rbac *RBAC, ops *operations.Serv
 	g.PATCH("/alert_channels/:id", updateServerChannel(ops))
 	g.DELETE("/alert_channels/:id", deleteServerChannel(ops))
 	g.GET("/alert_channels/:id/deliveries", listServerChannelDeliveries(ops))
+	g.POST("/alert_channels/preview", previewServerHostMessage(ops))
 	g.POST("/alert_channels/:id/test", testServerChannel(ops))
 	g.POST("/alert_deliveries/:id/retry", retryServerDelivery(ops))
 }

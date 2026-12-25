@@ -32,8 +32,11 @@ const (
 // noMention breaks "@all" and WeCom's "<@name>".
 var noMention = strings.NewReplacer("@", "@\u200b").Replace
 
+// wecomWord also keeps a name from being a link.
+var wecomWord = strings.NewReplacer("@", "@\u200b", "://", ":\u200b//").Replace
+
 func sendWeCom(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
-	if len(m.hostsAbout) == 1 {
+	if len(m.hostsAbout) == 1 && m.hostsAbout[0].own == nil { // a card has no room for a text
 		return w.sendBot(ctx, ChannelWeCom, settings[settingURL], m.aboutWeCom(), wecomError)
 	}
 	return w.sendBot(ctx, ChannelWeCom, settings[settingURL], textMessage(m.wecom()), wecomError)
@@ -41,9 +44,9 @@ func sendWeCom(ctx context.Context, w *Channels, settings storage.ChannelSetting
 
 func (m message) wecom() string {
 	href, _ := m.link()
-	head, tail := noMention(m.title())+"\n", "\n"+href
+	head, tail := wecomWord(m.title())+"\n", "\n"+href
 	const more = 60 // for "and 1 more, 1 in all"
-	return head + m.text(wecomBytes-len(head)-len(tail)-more, noMention) + tail
+	return head + m.text(wecomBytes-len(head)-len(tail)-more, wecomWord) + tail
 }
 
 func sendDingTalk(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {

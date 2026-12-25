@@ -233,7 +233,7 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 	}
 	m.now, m.channel, m.language, m.zone = w.now(), ch.Name, ch.Language, zoneOf(ch)
 	if len(m.hosts) > 0 && ch.Kind != ChannelJSON {
-		w.aboutHosts(ctx, settings, &m)
+		w.aboutHosts(ctx, ch, settings, &m)
 	}
 	return kind.send(ctx, w, settings, m)
 }
