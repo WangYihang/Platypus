@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { WriteFile } from "@/platform/App.web";
+import { useKeepWorking } from "@/hosttabs/useKeepWorking";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useRemoteFileText } from "./remoteFile";
 import { useLanguageExtension } from "./languageExtension";
@@ -44,12 +45,15 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
     // Seeded, not derived: this is the editor buffer, so once the
     // bytes land the operator owns it. Re-seeding on each arrival is
     // what "reload discards my edits" means, which is the behaviour
-    // the old effect had via setContent + setDirty(false).
+    // the old effect had via setContent + setDirty(false). Edits stay
+    // when a tab with another host was in front, and the file is read again.
     useOnValueChange(file.text, (text) => {
-        if (text === null) return;
+        if (text === null || dirty) return;
         setContent(text);
         setDirty(false);
     });
+
+    useKeepWorking(dirty);
 
     // Lazy-load the language extension per file type. Keeps the initial
     // editor bundle minimal.
@@ -113,7 +117,7 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
         return exts;
     }, [langExt, keymapExt]);
 
-    if (file.isFetching || file.text === null) {
+    if (!dirty && (file.isFetching || file.text === null)) {
         return <StateView state="loading" what={t("files:theFile")} error={file.error} onRetry={file.refetch} />;
     }
 
