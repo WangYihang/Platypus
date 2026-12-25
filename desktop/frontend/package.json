@@ -8,7 +8,7 @@
     "dev:web": "vite --mode web",
     "dev:desktop": "vite",
     "build:web": "tsc && vite build --mode web",
-    "build:demo": "tsc && vite build -c vite.demo.config.ts",
+    "build:demo": "tsc -p demo && vite build -c vite.demo.config.ts",
     "build:desktop": "tsc && vite build",
     "preview:web": "vite preview --mode web",
     "preview:desktop": "vite preview",

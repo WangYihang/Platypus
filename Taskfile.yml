@@ -1342,6 +1342,8 @@ tasks:
     deps: [_deps:frontend, _deps:e2e]
     cmds:
       - pnpm exec tsc --noEmit
+      # Apart, as the demo reads files outside this folder, which the server image does not have.
+      - pnpm exec tsc --noEmit -p demo
       - pnpm exec tsc --noEmit -p ../../e2e
       - pnpm run lint
 
