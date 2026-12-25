@@ -43,9 +43,12 @@ type Channels struct {
 	SMTP *notify.SMTP
 	// MailsPerHour is how many mails a project may send.
 	MailsPerHour int
+	// AlertDays is how many days alerts that are over are kept, 0 for ever.
+	AlertDays func() int
 
 	db     *storage.DB
 	client *notify.WebhookClient
+	report sync.Mutex // one PDF at a time, for the memory
 	webURL string
 	logger *slog.Logger
 	now    func() time.Time
@@ -58,7 +61,7 @@ func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, lo
 		logger = slog.Default()
 	}
 	return &Channels{
-		db: db, client: client, MailsPerHour: DefaultMailsPerHour, webURL: strings.TrimRight(webURL, "/"),
+		db: db, client: client, MailsPerHour: DefaultMailsPerHour, AlertDays: func() int { return 0 }, webURL: strings.TrimRight(webURL, "/"),
 		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now,
 	}
 }

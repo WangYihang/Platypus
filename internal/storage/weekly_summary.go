@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +28,11 @@ type WeeklySummary struct {
 	WithoutData SummaryHosts `json:"without_data"`
 }
 
+// Quiet reports whether there is nothing to tell.
+func (s *WeeklySummary) Quiet() bool {
+	return s.DisksNearlyFull.Count+s.SecurityUpdates.Count+s.Alerts.Opened+s.Offline.Count+s.WithoutData.Count == 0
+}
+
 // SummaryHosts counts hosts and has the first of them.
 type SummaryHosts struct {
 	Count int           `json:"count"`
@@ -46,7 +52,7 @@ type SummaryHost struct {
 // WeekAlerts counts the alerts that opened in a week.
 type WeekAlerts struct {
 	Opened int `json:"opened"`
-	// Active ones are not resolved.
+	// Active ones are not over.
 	Active     int            `json:"active"`
 	BySeverity map[string]int `json:"by_severity"`
 	// MostFrequent is the rule with the most of them, absent without any.
@@ -58,38 +64,83 @@ type WeekRule struct {
 	Name  string `json:"name"`
 	Kind  string `json:"kind"`
 	Count int    `json:"count"`
+	// Active ones are not over; a webhook does not get them by rule.
+	Active int `json:"-"`
 }
 
-// AlertsSince counts the alerts of a project that opened at since or later.
-func (r *AlertsRepo) AlertsSince(ctx context.Context, projectID string, since time.Time) (WeekAlerts, error) {
+// AlertsBetween counts the alerts of a project that opened at since or later
+// and before until, all together and by rule, those with the most first.
+func (r *AlertsRepo) AlertsBetween(ctx context.Context, projectID string, since, until time.Time) (WeekAlerts, []WeekRule, error) {
 	out := WeekAlerts{BySeverity: map[string]int{}}
-	rows, err := r.db.QueryContext(ctx, `SELECT rule_name, kind, severity, COUNT(*), SUM(CASE WHEN state = '`+AlertResolved+`' THEN 0 ELSE 1 END)
-		FROM alerts WHERE project_id = ? AND opened_at >= ? GROUP BY rule_name, kind, severity ORDER BY rule_name, kind`, projectID, since.UnixMilli())
+	rows, err := r.db.QueryContext(ctx, `SELECT rule_name, kind, severity, COUNT(*), SUM(CASE WHEN finished_at IS NULL THEN 1 ELSE 0 END)
+		FROM alerts WHERE project_id = ? AND opened_at >= ? AND opened_at < ? GROUP BY rule_name, kind, severity ORDER BY rule_name, kind`,
+		projectID, since.UnixMilli(), until.UnixMilli())
 	if err != nil {
-		return out, fmt.Errorf("alerts: since: %w", err)
+		return out, nil, fmt.Errorf("alerts: between: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var rule WeekRule
+	var rules []WeekRule
 	for rows.Next() {
 		var of WeekRule
 		var severity string
-		var active int
-		if err := rows.Scan(&of.Name, &of.Kind, &severity, &of.Count, &active); err != nil {
-			return out, err
+		if err := rows.Scan(&of.Name, &of.Kind, &severity, &of.Count, &of.Active); err != nil {
+			return out, nil, err
 		}
 		out.Opened += of.Count
-		out.Active += active
+		out.Active += of.Active
 		out.BySeverity[severity] += of.Count
-		if of.Name == rule.Name && of.Kind == rule.Kind {
-			of.Count += rule.Count
+		if last := len(rules) - 1; last >= 0 && rules[last].Name == of.Name && rules[last].Kind == of.Kind {
+			rules[last].Count += of.Count
+			rules[last].Active += of.Active
+			continue
 		}
-		rule = of
-		if out.MostFrequent == nil || rule.Count > out.MostFrequent.Count {
-			most := rule
-			out.MostFrequent = &most
-		}
+		rules = append(rules, of)
 	}
-	return out, rows.Err()
+	if len(rules) > 0 {
+		slices.SortStableFunc(rules, func(a, b WeekRule) int { return b.Count - a.Count })
+		out.MostFrequent = &rules[0]
+	}
+	return out, rules, rows.Err()
+}
+
+// OpenedCount is how many alerts of a severity opened within alertStep.
+type OpenedCount struct {
+	At       time.Time
+	Severity string
+	Count    int
+}
+
+// alertStep divides the days of every time zone.
+const alertStep = 15 * time.Minute
+
+// AlertsOverTime counts the alerts of a project from since until before until.
+func (r *AlertsRepo) AlertsOverTime(ctx context.Context, projectID string, since, until time.Time) ([]OpenedCount, error) {
+	step := alertStep.Milliseconds()
+	return queryRows(ctx, r.db, `SELECT step, severity, COUNT(*) FROM (
+			SELECT opened_at / ? AS step, severity FROM alerts WHERE project_id = ? AND opened_at >= ? AND opened_at < ?) a
+		GROUP BY step, severity ORDER BY step`, []any{step, projectID, since.UnixMilli(), until.UnixMilli()}, 0,
+		func(s rowScanner) (o OpenedCount, err error) {
+			var n int64
+			err = s.Scan(&n, &o.Severity, &o.Count)
+			o.At = time.UnixMilli(n * step)
+			return o, err
+		})
+}
+
+// UnfinishedAlerts returns up to limit alerts of a project that opened before
+// until and are not over, the worst first, and how many there are.
+func (r *AlertsRepo) UnfinishedAlerts(ctx context.Context, projectID string, until time.Time, limit int) ([]NoticedAlert, int, error) {
+	const where = ` FROM alerts WHERE project_id = ? AND opened_at < ? AND finished_at IS NULL`
+	all := 0
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+where, projectID, until.UnixMilli()).Scan(&all); err != nil {
+		return nil, 0, fmt.Errorf("alerts: unfinished: %w", err)
+	}
+	out, err := queryRows(ctx, r.db, `SELECT `+alertCols+`, `+takenByName+where+` ORDER BY `+worstFirst+`, opened_at, id LIMIT ?`,
+		[]any{projectID, until.UnixMilli(), limit}, 0, func(s rowScanner) (n NoticedAlert, err error) {
+			n.Alert, err = scanAlert(s, &n.TakenByName)
+			return n, err
+		})
+	return out, all, err
 }
 
 // DueSummaries returns the channels whose weekly summary is due.

@@ -27,6 +27,7 @@ type message struct {
 	summary  *storage.WeeklySummary  // the message is this and nothing else, nil for others
 	brief    bool                    // a summary has only its counts
 	report   []byte                  // the PDF that a mail with a summary has, nil without
+	noReport bool                    // it could not be made
 	now      time.Time
 }
 

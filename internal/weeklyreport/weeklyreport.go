@@ -51,8 +51,10 @@ type Alerts struct {
 	WeekBefore *int
 	Days       []Day
 	Rules      []Rule
-	// Open are those that are not over.
-	Open []Alert
+	// Open are those that are not over, also of earlier weeks: the first
+	// MaxRows of OpenAll.
+	Open    []Alert
+	OpenAll int
 }
 
 // Day counts the alerts that opened on it, by severity.

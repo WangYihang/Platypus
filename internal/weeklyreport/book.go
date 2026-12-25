@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	// maxRows is how many rows a table has.
-	maxRows = 200
+	// MaxRows is how many rows a table has.
+	MaxRows = 200
 	// maxTasks is how many the overview names.
 	maxTasks = 6
 	// verySoon is how full a disk is that comes before other tasks, in percent.
@@ -84,7 +84,7 @@ func (w writer) chapters() []pdfbook.Chapter {
 	}
 	add(len(r.Disks), disksID, disksTitle, w.disks)
 	add(len(r.Updates), updatesID, updatesTitle, w.updates)
-	add(r.Alerts.Opened, alertsID, alertsTitle, w.alerts, w.alertParts()...)
+	add(r.Alerts.Opened+r.Alerts.OpenAll, alertsID, alertsTitle, w.alerts, w.alertParts()...)
 	add(len(r.Offline), offlineID, offlineTitle, w.offline)
 	add(len(r.NoData), noDataID, noDataTitle, w.noData)
 	return out
@@ -100,11 +100,13 @@ func (w writer) overview(names map[string]string) []pdfbook.Block {
 	if len(tasks) == 0 {
 		return append(out, pdfbook.Para(pdfbook.Text(w.t(noTasks))))
 	}
+	n := 0
 	return append(out, pdfbook.Block{Kind: pdfbook.Table, Caption: w.t(firstTitle), Columns: []pdfbook.Column{
 		{Share: .3}, w.col(taskColumn, 4.2), w.col(hostColumn, 1.5), w.col(placeColumn, 2.1),
 	}, Rows: pdfbook.RowsOf(tasks[:min(len(tasks), maxTasks)], func(t task) []pdfbook.Cell {
+		n++
 		return []pdfbook.Cell{
-			pdfbook.CellOf(pdfbook.Span{Text: strconv.Itoa(1 + slices.IndexFunc(tasks, func(o task) bool { return o == t })), Style: pdfbook.Strong}),
+			pdfbook.CellOf(pdfbook.Span{Text: strconv.Itoa(n), Style: pdfbook.Strong}),
 			pdfbook.TextCell(t.what), pdfbook.TextCell(t.host), {Lines: []pdfbook.Line{pdfbook.Ref(w.t(refText), names[t.place], t.place)}},
 		}
 	})})

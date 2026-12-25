@@ -18,10 +18,10 @@ func (w writer) numbers(name translate.Text, share float64) pdfbook.Column {
 }
 
 // table has the first rows, and says how many there are.
-func table[T any](w writer, caption string, items []T, cols []pdfbook.Column, row func(T) []pdfbook.Cell) []pdfbook.Block {
-	out := []pdfbook.Block{{Kind: pdfbook.Table, Caption: caption, Columns: cols, Rows: pdfbook.RowsOf(items[:min(len(items), maxRows)], row)}}
-	if len(items) > maxRows {
-		out = append(out, pdfbook.SoftPara(w.t(firstOfText, maxRows, len(items))))
+func table[T any](w writer, caption string, items []T, all int, cols []pdfbook.Column, row func(T) []pdfbook.Cell) []pdfbook.Block {
+	out := []pdfbook.Block{{Kind: pdfbook.Table, Caption: caption, Columns: cols, Rows: pdfbook.RowsOf(items[:min(len(items), MaxRows)], row)}}
+	if all > MaxRows {
+		out = append(out, pdfbook.SoftPara(w.t(firstOfText, MaxRows, all)))
 	}
 	return out
 }
@@ -38,7 +38,7 @@ func number(n *int, unknown string) pdfbook.Cell {
 }
 
 func (w writer) disks() []pdfbook.Block {
-	return append([]pdfbook.Block{w.intro(disksIntro)}, table(w, w.t(disksCaption), w.r.Disks,
+	return append([]pdfbook.Block{w.intro(disksIntro)}, table(w, w.t(disksCaption), w.r.Disks, len(w.r.Disks),
 		[]pdfbook.Column{w.col(hostColumn, 1.6), w.col(diskColumn, 1.6), w.numbers(usedColumn, 2.4), w.numbers(changeColumn, 1.3)},
 		func(d Disk) []pdfbook.Cell {
 			change := pdfbook.CellOf(pdfbook.Span{Text: w.t(notKnown), Style: pdfbook.Soft})
@@ -56,7 +56,7 @@ func (w writer) disks() []pdfbook.Block {
 }
 
 func (w writer) updates() []pdfbook.Block {
-	return append([]pdfbook.Block{w.intro(updatesIntro)}, table(w, w.t(updatesCount), w.r.Updates,
+	return append([]pdfbook.Block{w.intro(updatesIntro)}, table(w, w.t(updatesCount), w.r.Updates, len(w.r.Updates),
 		[]pdfbook.Column{w.col(hostColumn, 2.2), w.numbers(securityWord, 1.3), w.numbers(allColumn, 1.3), w.numbers(checkedColumn, 2)},
 		func(u Updates) []pdfbook.Cell {
 			return []pdfbook.Cell{pdfbook.TextCell(u.Host), number(&u.Security, ""), number(u.All, w.t(notKnown)), pdfbook.TextCell(w.at(u.CheckedAt, timeFormat))}
@@ -65,10 +65,17 @@ func (w writer) updates() []pdfbook.Block {
 
 func (w writer) alerts() []pdfbook.Block {
 	a := w.r.Alerts
-	if a.Active == 0 {
-		return []pdfbook.Block{w.intro(alertsOver, a.Opened)}
+	intro := w.t(alertsIntro, a.Opened, a.Active)
+	switch {
+	case a.Opened == 0:
+		intro = w.t(noAlerts)
+	case a.Active == 0:
+		intro = w.t(alertsOver, a.Opened)
 	}
-	return []pdfbook.Block{w.intro(alertsIntro, a.Opened, a.Active)}
+	if older := a.OpenAll - a.Active; older > 0 {
+		intro += w.t(spaceText) + w.t(olderAlerts, older)
+	}
+	return []pdfbook.Block{pdfbook.Para(pdfbook.Text(intro))}
 }
 
 func (w writer) alertParts() []pdfbook.Part {
@@ -81,19 +88,19 @@ func (w writer) alertParts() []pdfbook.Part {
 		day := d.Date.In(w.r.Zone)
 		chart.Chart.Groups = append(chart.Chart.Groups, pdfbook.Group{Name: w.at(d.Date, dayFormat), Below: w.t(weekdaysShort[day.Weekday()]), Values: d.Alerts[:]})
 	}
-	out := []pdfbook.Part{
-		{ID: "days", Title: w.t(perDayTitle), Blocks: []pdfbook.Block{chart}},
-		{ID: "rules", Title: w.t(perRuleTitle), Blocks: table(w, w.t(rulesCaption), a.Rules,
+	var out []pdfbook.Part
+	if a.Opened > 0 {
+		out = append(out, pdfbook.Part{ID: "days", Title: w.t(perDayTitle), Blocks: []pdfbook.Block{chart}}, pdfbook.Part{ID: "rules", Title: w.t(perRuleTitle), Blocks: table(w, w.t(rulesCaption), a.Rules, len(a.Rules),
 			[]pdfbook.Column{w.col(ruleColumn, 4), w.numbers(openedColumn, 1), w.numbers(activeColumn, 1)},
 			func(r Rule) []pdfbook.Cell {
 				return []pdfbook.Cell{pdfbook.TextCell(r.Name), number(&r.Opened, ""), number(&r.Active, "")}
-			})},
+			})})
 	}
 	if len(a.Open) == 0 {
 		return out
 	}
-	return append(out, pdfbook.Part{ID: openID, Title: w.t(openTitle), Blocks: table(w, w.t(openCaption), a.Open,
-		[]pdfbook.Column{w.col(severityWord, 1.25), w.col(alertColumn, 3.5), w.col(hostColumn, 1.55), w.col(sinceColumn, 1.85), w.col(holderColumn, 1.1)},
+	return append(out, pdfbook.Part{ID: openID, Title: w.t(openTitle), Blocks: table(w, w.t(openCaption), a.Open, a.OpenAll,
+		[]pdfbook.Column{w.col(severityWord, 1.25), w.col(alertColumn, 3.3), w.col(hostColumn, 1.75), w.col(sinceColumn, 1.85), w.col(holderColumn, 1.1)},
 		func(a Alert) []pdfbook.Cell {
 			holder := pdfbook.TextCell(a.TakenBy)
 			if a.TakenBy == "" {
@@ -107,7 +114,7 @@ func (w writer) alertParts() []pdfbook.Part {
 }
 
 func (w writer) offline() []pdfbook.Block {
-	return append([]pdfbook.Block{w.intro(offlineIntro)}, table(w, w.t(goneCaption), w.r.Offline,
+	return append([]pdfbook.Block{w.intro(offlineIntro)}, table(w, w.t(goneCaption), w.r.Offline, len(w.r.Offline),
 		[]pdfbook.Column{w.col(hostColumn, 2), w.col(lastColumn, 2), w.numbers(forColumn, 1.4)},
 		func(h Offline) []pdfbook.Cell {
 			hours := int(w.r.To.Sub(h.LastSeenAt) / time.Hour)
@@ -116,7 +123,7 @@ func (w writer) offline() []pdfbook.Block {
 }
 
 func (w writer) noData() []pdfbook.Block {
-	return append([]pdfbook.Block{w.intro(noDataIntro)}, table(w, w.t(noDataCaption), w.r.NoData,
+	return append([]pdfbook.Block{w.intro(noDataIntro)}, table(w, w.t(noDataCaption), w.r.NoData, len(w.r.NoData),
 		[]pdfbook.Column{w.col(hostColumn, 2), w.col(missingColumn, 3)},
 		func(h NoData) []pdfbook.Cell {
 			var missing []string

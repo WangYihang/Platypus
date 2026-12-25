@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,7 +28,7 @@ func week() *Report {
 		Offline: []Offline{{"files-ams-01", ago(1, 22)}},
 		NoData:  []NoData{{"build-mac-01", true, true}, {"ci-ams-03", false, true}},
 		Alerts: Alerts{
-			Opened: 14, Active: 3, WeekBefore: n(9),
+			Opened: 14, Active: 3, OpenAll: 3, WeekBefore: n(9),
 			Rules: []Rule{{"用量过高", 6, 1}, {"服务出现故障", 4, 1}, {"受监视的文件被改动", 2, 0}, {"多次失败后登录成功", 1, 1}, {"新增 SSH 密钥", 1, 0}},
 			Open: []Alert{
 				{"critical", "root 从 203.0.113.200 登录，此前有 37 次失败的登录", "ad-ams-01", "wanglei", ago(0, 20)},
@@ -56,4 +58,21 @@ func TestSamples(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// A project of many hosts with long names still has a PDF that a mail can carry.
+func TestLargeProject(t *testing.T) {
+	r := week()
+	for i := range 10_000 {
+		name := strings.Repeat("很长的名称", 18) + strconv.Itoa(i)
+		r.Disks = append(r.Disks, Disk{Host: name, Path: "/" + name, Percent: 95})
+		r.Updates = append(r.Updates, Updates{Host: name, Security: 5})
+		r.Offline = append(r.Offline, Offline{Host: name, LastSeenAt: r.From})
+		r.NoData = append(r.NoData, NoData{Host: name, Disks: true})
+	}
+	var b bytes.Buffer
+	if err := WritePDF(&b, r, translate.Chinese); err != nil || b.Len() > 2<<20 {
+		t.Errorf("%d bytes, %v", b.Len(), err)
+	}
+	t.Logf("%d bytes", b.Len())
 }

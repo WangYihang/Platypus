@@ -271,8 +271,10 @@ type AlertChannelCreateRequest struct {
 	// messages with the addresses, tags and system of their hosts, which also
 	// needs hosts:read. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
-	// bark device_key, and email recipients, separated by commas. In a
-	// change "" removes one, and those that are absent stay.
+	// bark device_key, and email recipients, separated by commas. email may
+	// have weekly_report, "true" for a weekly summary with a PDF that names
+	// all hosts concerned; it needs what weekly_summary needs. In a change ""
+	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
@@ -330,8 +332,10 @@ type AlertChannelFields struct {
 	// messages with the addresses, tags and system of their hosts, which also
 	// needs hosts:read. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
-	// bark device_key, and email recipients, separated by commas. In a
-	// change "" removes one, and those that are absent stay.
+	// bark device_key, and email recipients, separated by commas. email may
+	// have weekly_report, "true" for a weekly summary with a PDF that names
+	// all hosts concerned; it needs what weekly_summary needs. In a change ""
+	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is

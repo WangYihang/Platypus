@@ -90,6 +90,9 @@ func sendEmail(ctx context.Context, w *Channels, settings storage.ChannelSetting
 			m.late = mailLate.In(m.language, utc(due))
 		}
 	}
+	if m.summary != nil && settings[SettingWeeklyReport] != "" {
+		w.attachReport(ctx, &m)
+	}
 	to := Recipients(settings[settingRecipients])
 	mail, err := m.email(w.SMTP, to, earlier)
 	if err != nil {
@@ -224,10 +227,14 @@ func (m message) lateLine(end string) string {
 
 // emailBody has only the counts when the report has the rest.
 func (m message) emailBody(clean func(string) string) string {
-	if m.report != nil {
-		return m.text(emailText, clean) + "\n\n" + clean(seeAttached.In(m.language))
+	text := m.text(emailText, clean)
+	switch {
+	case m.report != nil:
+		return text + "\n\n" + clean(seeAttached.In(m.language))
+	case m.noReport:
+		return strings.TrimRight(text, "\n") + "\n\n" + clean(notAttached.In(m.language)) + "\n"
 	}
-	return m.text(emailText, clean)
+	return text
 }
 
 func (m message) emailText() string {

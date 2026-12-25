@@ -109,6 +109,7 @@
         "accessToken": "访问令牌",
         "applicationToken": "应用令牌",
         "deviceKey": "设备密钥",
+        "weeklyReport": "附上 PDF 报告",
         "hostDetails": "附带主机信息"
     },
     "hint": {
@@ -129,6 +130,7 @@
         "barkUrl": "App 使用的 Bark 服务器。加密保存，以后只显示其中的主机名。",
         "jsonUrl": "用 POST 接收 JSON。加密保存，以后只显示其中的主机名。",
         "jsonKey": "可选。接收方可以用它验证消息来自这个服务端。",
+        "weeklyReport": "邮件正文只有各项数量，PDF 中列出所有相关主机的名称。没有需要说明的内容时，不附 PDF。",
         "hostDetails": "主机上线、离线、待批准或获批准时，消息会带上它的 IP 地址、MAC 地址、标签、操作系统、硬件和 agent 版本。"
     },
     "help": {

@@ -116,6 +116,7 @@
         "accessToken": "Access token",
         "applicationToken": "Application token",
         "deviceKey": "Device key",
+        "weeklyReport": "Attach a PDF report",
         "hostDetails": "Include details of the host"
     },
     "hint": {
@@ -136,6 +137,7 @@
         "barkUrl": "The Bark server of the app. It is stored encrypted; later only its host is shown.",
         "jsonUrl": "Gets a POST with JSON. It is stored encrypted; later only its host is shown.",
         "jsonKey": "Optional. Lets the receiver check that a message is from this server.",
+        "weeklyReport": "The mail then has only the numbers, and the PDF names all hosts concerned. A week with nothing to report has no PDF.",
         "hostDetails": "Sends the IP addresses, MAC address, tags, operating system, hardware and agent version of a host that goes online or offline, waits for approval or is approved."
     },
     "help": {
