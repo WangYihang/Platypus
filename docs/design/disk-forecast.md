@@ -98,7 +98,7 @@ What it cannot do:
 | Web UI, demo, texts in two languages | 150 |
 | Tests, among them the series of section 2 as fixed examples | 250 |
 
-**No migration:** nothing is stored, and the kinds of rules are not a list in the database. Number 153 stays free. Reading 17 days of 1,000 hosts took 1.8 s on SQLite, so about 9 s a day for
+**No migration:** nothing is stored, and the kinds of rules are not a list in the database. Reading 17 days of 1,000 hosts took 1.8 s on SQLite, so about 9 s a day for
 5,000. The whole daily look took about 2 s on PostgreSQL 16, with 90 days of hours (2.1 million rows) and cold caches on a fast disk; the hourly look at 20 open alerts
 took 0.06 s. The primary key is the index it needs. If `metrics.hours_retention_days` is less than 17, there are no estimates.
 

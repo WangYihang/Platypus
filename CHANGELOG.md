@@ -18,7 +18,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   taken from the plugins at once, and one created with the same name goes to them. A plugin that gets another publisher or may do more than before
   gets no secrets until somebody saves the settings again. **A plugin with a secret can send it to every address it may reach, and whoever controls the host can read it.**
   Needs a new agent. The activity log has `plugin.settings`. API: `GET` and `PUT /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings`,
-  and `takes_settings` and `settings_need` of a plugin. Migration 000152. See [the guide](docs/plugins/USERS.md#settings-and-secrets).
+  and `takes_settings` and `settings_need` of a plugin. Migration 000152. See [the guide](docs/plugins/USERS.md#settings-and-secrets) and,
+  for authors, [configuration](docs/plugins/CONFIG_AUTHORING.md).
+- (files) **Copy large files directly between your computer and a host** (#646): `platypus-cli cp` of a single file, both
+  ways, connects the two without the server between if that is at least a quarter faster, and goes back to the server when it
+  breaks or gets slow. Off by default: turn it on under *Admin → Server settings → Direct copies* and in the settings of the
+  project. The server still checks rights and logs each copy. It needs a new `platypus-cli`, a new agent, and
+  the server's UDP port, or STUN servers in the settings. `cp --no-direct`, and
+  `--no-direct` (`PLATYPUS_AGENT_NO_DIRECT`) of an agent, refuse it. See [the guide](docs/command-line.md#large-files-directly).
+  API: `GET`/`PUT .../projects/{pid}/direct_policy`, `POST .../fs/read/direct`, `POST .../fs/uploads/{id}/direct`. Migration 000153.
 
 ### Changed (v2.7.0)
 
@@ -52,16 +60,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `upload.file` in the activity log has `host_user` and `origin`. API: `POST /api/v1/projects/{pid}/shared/{id}/drop`, and `folder`, `name`,
   `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade all servers, then the agents: with an older agent the page asks for
   the folder. If a typed folder does not exist, the page says so before the upload creates it. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
-
-### Added (after v2.6.0)
-
-- (plugins) **Settings of a plugin, with secrets of the project** (#602): *Settings…* in the menu of a plugin on a host's *Plugins*
-  page, if the plugin declares any. A password or a token is chosen by its name or created there, never saved as a setting. The agent keeps
-  it in memory only. **The plugin, and whoever controls the host, can read it**: the dialogs show what the plugin may reach. Needs
-  `plugins:manage`, and `projects:secrets` to choose a secret. Create a secret anew under the same name to change it everywhere; a
-  revoked one is taken away. API: `GET` and `PUT /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings`;
-  `plugin_specs` with a reference to a secret are refused, which did not work before either. Needs a new agent. Migration 000152.
-  See [the design](docs/design/plugin-secrets.md) and, for authors, [configuration](docs/plugins/CONFIG_AUTHORING.md).
 
 ### Changed (v2.5.0)
 

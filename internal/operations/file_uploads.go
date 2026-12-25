@@ -287,6 +287,22 @@ func (m *FileUploads) Status(ctx context.Context, host *storage.Host, userID, id
 	return uploadStatus(ft, u), nil
 }
 
+// ToTakeParts is the target of an upload that still takes parts, and files as
+// the user of the host whom it belongs to.
+func (m *FileUploads) ToTakeParts(ctx context.Context, files *HostFiles, userID, id string) (_ *HostFiles, path string, err error) {
+	ft, u, err := m.loadOpen(ctx, files.Host, userID, id)
+	if err != nil {
+		return nil, "", err
+	}
+	if files, err = files.asDropped(&ft.Dropped); err != nil {
+		return nil, "", err
+	}
+	if u.State != storage.UploadOpen {
+		return nil, "", wrongPosition(ft, u)
+	}
+	return files, transferPath(ft), nil
+}
+
 // UploadPart is one part from a client.
 type UploadPart struct {
 	ID     string
@@ -297,6 +313,9 @@ type UploadPart struct {
 	Length int64
 	// Digest, when set, is the SHA-256 the client gives for the part.
 	Digest []byte
+	// Arrived: the client sent it to the host directly (#646), so there is no
+	// body, and Digest is needed. Finish finds out if that is not true.
+	Arrived bool
 }
 
 // Part takes the part that comes next.
@@ -312,15 +331,21 @@ func (m *FileUploads) Part(ctx context.Context, files *HostFiles, userID string,
 		return nil, wrongPosition(ft, u)
 	}
 	size := min(u.PartSize, ft.TotalBytes-u.Received)
-	if p.Length != size {
+	if p.Arrived && (p.Length != 0 || p.Digest == nil) {
+		return nil, Errorf(apierror.CodeInvalidArgument, "a part that arrived directly has a Content-Digest and no body")
+	}
+	if !p.Arrived && p.Length != size {
 		return nil, Errorf(apierror.CodeInvalidArgument, "the part at %d has %d bytes, not %d", p.Offset, size, p.Length)
 	}
 	chain, err := hex.DecodeString(u.Chain)
 	if err != nil {
 		return nil, uploadDBError(err)
 	}
-	sum, err := sendUploadPart(ctx, files, uploadPart{id: p.ID, offset: p.Offset, size: size, digest: p.Digest,
-		progress: m.partProgress(ft, u)}, body)
+	sum := p.Digest
+	if !p.Arrived {
+		sum, err = sendUploadPart(ctx, files, uploadPart{id: p.ID, offset: p.Offset, size: size, digest: p.Digest,
+			progress: m.partProgress(ft, u)}, body)
+	}
 	// What the host has counts, also when the client is gone.
 	ctx = context.WithoutCancel(ctx)
 	if err != nil {

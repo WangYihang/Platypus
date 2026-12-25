@@ -63,6 +63,7 @@ func TestToolTable(t *testing.T) {
 		"open_tunnel", "connect_tunnel", "list_tunnels", "end_tunnel", "get_tunnel_policy", "set_tunnel_policy",
 		"open_ssh", "get_ssh_policy", "set_ssh_policy",
 		"get_relay_policy", "set_relay_policy", "set_host_relay",
+		"get_direct_policy", "set_direct_policy",
 	} {
 		if seen[never] {
 			t.Errorf("tool %s must not be exposed", never)

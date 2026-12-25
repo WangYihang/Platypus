@@ -5140,6 +5140,17 @@ definitions:
     required:
     - deleted
     type: object
+  github_com_WangYihang_Platypus_internal_operations.DirectPolicy:
+    properties:
+      enabled:
+        type: boolean
+      server_enabled:
+        description: ServerEnabled is the switch of the server.
+        type: boolean
+    required:
+    - enabled
+    - server_enabled
+    type: object
   github_com_WangYihang_Platypus_internal_operations.DiskForecast:
     properties:
       full_on:
@@ -14656,6 +14667,61 @@ definitions:
     - recorded
     - server_enabled
     type: object
+  internal_api.directAnswerJSON:
+    properties:
+      ended:
+        description: Ended is why the connection is over; the last line.
+        type: string
+      key:
+        description: Key of the agent.
+        format: base64
+        type: string
+      own:
+        items:
+          type: string
+        type: array
+      secret:
+        description: Secret signs the packets that look for a way.
+        format: base64
+        type: string
+      seen:
+        items:
+          type: string
+        type: array
+    type: object
+  internal_api.directPolicyRequest:
+    properties:
+      enabled:
+        type: boolean
+    required:
+    - enabled
+    type: object
+  internal_api.directRequestJSON:
+    properties:
+      key:
+        description: Key is its Ed25519 public key for this connection.
+        example: 1QK3xOEb8eTGWq0FQXzL0nF2hP7hUQw3yT5m3d8sR2E=
+        format: base64
+        type: string
+      own:
+        description: Own are the addresses of the computer itself.
+        example:
+        - 192.168.1.20:50123
+        items:
+          type: string
+        type: array
+      seen:
+        description: Seen are its addresses (ip:port) as STUN servers see them.
+        example:
+        - 203.0.113.7:50123
+        items:
+          type: string
+        type: array
+    required:
+    - key
+    - own
+    - seen
+    type: object
   internal_api.diskSpaceEvent:
     properties:
       code:
@@ -22999,6 +23065,94 @@ paths:
         source: await host.download("/etc/hosts", "hosts.txt");
       - lang: platypus-cli
         source: platypus-cli cp web-1:/etc/hosts hosts.txt
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/read/direct:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        For a download that runs. fs_download offers it, to a
+        request with the header X-Direct: 1, in the header X-Direct of its answer, which
+        has the STUN servers to ask; one without a host is this server. The answer here
+        is lines of JSON, the first with what is needed to connect. The connection lasts
+        as long as the request. platypus-cli does all this. Needs files:read.
+      operationId: fs_direct_download
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+        x-example: a81bc81b-dead-4e5d-abff-90865d1e13b1
+      - description: Absolute path on the host
+        in: query
+        name: path
+        required: true
+        type: string
+        x-example: /var/log/nginx/error.log
+      - description: The download, from the header X-Transfer-Id of its answer
+        in: query
+        name: transfer
+        required: true
+        type: string
+        x-example: 0199f3a0-6f0e-7c3a-9a51-3a1d2c4b5e6f
+      - description: The key and the addresses of the computer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.directRequestJSON'
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.directAnswerJSON'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project, or it is offline; or the caller
+            has no such download
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: direct connections are switched off, or the file changed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "501":
+          description: the agent is too old, or was started with --no-direct
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Connect to the host directly for a download
+      tags:
+      - files
+      x-example:
+        key: 1QK3xOEb8eTGWq0FQXzL0nF2hP7hUQw3yT5m3d8sR2E=
+        own:
+        - 192.168.1.20:50123
+        seen:
+        - 203.0.113.7:50123
+      x-permissions:
+      - files:read
   /api/v1/projects/{pid}/agents/{agent_id}/fs/remove:
     delete:
       description: Needs files:delete.
@@ -23582,6 +23736,89 @@ paths:
       summary: Send the next part of an upload
       tags:
       - files
+      x-permissions:
+      - files:write
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}/direct:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        As fs_direct_download; fs_upload_start offers it. A part that the host got
+        directly is then reported with fs_upload_part, the header X-Direct-Part: 1, its
+        Content-Digest and no body. Needs files:write.
+      operationId: fs_direct_upload
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+        x-example: a81bc81b-dead-4e5d-abff-90865d1e13b1
+      - description: Transfer ID of the upload
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: The key and the addresses of the computer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.directRequestJSON'
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.directAnswerJSON'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:write, or somebody else's upload
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such upload to this host, or the agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: direct connections are switched off
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "501":
+          description: the agent is too old, or was started with --no-direct
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Connect to the host directly for an upload in parts
+      tags:
+      - files
+      x-example:
+        key: 1QK3xOEb8eTGWq0FQXzL0nF2hP7hUQw3yT5m3d8sR2E=
+        own:
+        - 192.168.1.20:50123
+        seen:
+        - 203.0.113.7:50123
       x-permissions:
       - files:write
   /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}/finish:
@@ -27330,6 +27567,82 @@ paths:
         enabled: true
         ports:
         - vnc:5900
+      x-permissions:
+      - projects:settings
+  /api/v1/projects/{pid}/direct_policy:
+    get:
+      description: Needs projects:read. It works only while the server's switch is
+        on too.
+      operationId: get_direct_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DirectPolicy'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Whether files of a project go directly between hosts and computers
+      tags:
+      - projects
+      x-permissions:
+      - projects:read
+    put:
+      consumes:
+      - application/json
+      description: Switched off, copies go on through the server. Needs projects:settings.
+      operationId: set_direct_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: The switch
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.directPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DirectPolicy'
+        "400":
+          description: no switch in the body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Let files of a project go directly between hosts and computers
+      tags:
+      - projects
+      x-example:
+        enabled: true
       x-permissions:
       - projects:settings
   /api/v1/projects/{pid}/dispatch:

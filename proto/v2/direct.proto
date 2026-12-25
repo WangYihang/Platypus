@@ -1,0 +1,75 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+import "file.proto";
+
+// A file that goes directly between the computer of a user and the agent, over
+// STREAM_TYPE_DIRECT (#646, docs/design/direct-connection.md):
+//
+//   server  DirectRequest, as the header's metadata
+//   agent   DirectReport with its key and addresses
+//   server  DirectPeer
+//   agent   DirectReport frames: connected, how far it is, and the end
+//
+// Over the direct connection, which is QUIC, the computer opens a stream for
+// each thing to do and sends DirectOpen. The frames that follow are those of
+// STREAM_TYPE_FILE_READ or of a part of STREAM_TYPE_FILE_UPLOAD. Which file it
+// is, only the server says.
+
+message DirectRequest {
+  // Of this connection; signs the packets that look for a way.
+  bytes secret = 1;
+  // The Ed25519 key of the computer.
+  bytes peer_key = 2;
+  // STUN servers, host:port. Without a host: the one that the agent dials;
+  // without a port too: the port that it dials.
+  repeated string stun_servers = 3;
+  // What the computer may do.
+  oneof allowed {
+    // Read this file from any offset to its end.
+    FileReadRequest read = 4;
+    // Send parts of this upload.
+    string upload_id = 5;
+  }
+  // Do it as this user of the host, see AsUserRequest. Empty: as the agent.
+  string user = 6;
+  // user is signed in at a desktop, see AsUserRequest. For an upload only.
+  bool signed_in = 7;
+}
+
+message DirectPeer {
+  DirectAddresses addresses = 1;
+}
+
+// DirectAddresses are ip:port.
+message DirectAddresses {
+  // As STUN servers see it.
+  repeated string seen = 1;
+  // Of the machine itself.
+  repeated string own = 2;
+}
+
+// DirectReport is what the agent says to the server. code comes first, so that
+// a StreamReject{code, message} decodes as one.
+message DirectReport {
+  // Not empty: it ended, or never began: "no_way" or "ended".
+  string code = 1;
+  string message = 2;
+  // The first report only.
+  bytes key = 3;
+  DirectAddresses addresses = 4;
+  // The address that the computer connected from, once.
+  string connected = 5;
+  // How far in the file it has sent.
+  int64 position = 6;
+  // The computer has all of the file; the last report.
+  bool done = 7;
+}
+
+// DirectOpen begins a stream of the direct connection.
+message DirectOpen {
+  int64 offset = 1;
+  // The agent reads what comes and throws it away: to learn the speed.
+  bool probe = 2;
+}

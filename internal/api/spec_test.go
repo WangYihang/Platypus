@@ -81,6 +81,8 @@ var ownNames = map[string]string{
 	"fs_upload_status":           "a step of fs_upload in parts",
 	"fs_upload_part":             "a step of fs_upload in parts",
 	"fs_upload_finish":           "a step of fs_upload in parts",
+	"fs_direct_download":         "a way for the bytes of fs_download",
+	"fs_direct_upload":           "a way for the bytes of fs_upload in parts",
 	"list_host_transfers":        "list_transfers of a host",
 	"list_system_plugins":        "no operation",
 	"get_host_inventory_policy":  "get_inventory_policy of a host",

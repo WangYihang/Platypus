@@ -135,6 +135,10 @@ const (
 	// FeaturePluginSettings: the agent serves PluginConfigureRequest and says
 	// which settings a plugin takes (docs/design/plugin-secrets.md).
 	FeaturePluginSettings = "plugin_settings"
+	// FeatureDirect: the agent serves STREAM_TYPE_DIRECT, files that go
+	// directly between it and the computer of a user (#646). One started with
+	// --no-direct rejects the stream type.
+	FeatureDirect = "direct"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

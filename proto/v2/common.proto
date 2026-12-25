@@ -203,6 +203,13 @@ enum StreamType {
   // that have it advertise the "ssh" feature; an older one answers
   // StreamReject.
   STREAM_TYPE_SSH = 24;
+
+  // server->agent. Let the computer of a user connect to the agent without the
+  // server between them, for the bytes of one file (#646, direct.proto);
+  // metadata: DirectRequest. The agent allows it for as long as this stream is
+  // open. Agents that have it advertise the "direct" feature; an older one
+  // answers StreamReject, which decodes as a DirectReport with an error.
+  STREAM_TYPE_DIRECT = 25;
 }
 
 // ServerAddresses replaces what the agent was told before.

@@ -37,6 +37,9 @@ type AgentHandlerDeps struct {
 	// Terminals reports whether the host has terminals. Without them it has no
 	// SSH either: who took the plugin away wants no shell here.
 	Terminals func() bool
+	// Direct is the server (host:port) as the agent dials it. Empty
+	// (--no-direct) rejects STREAM_TYPE_DIRECT.
+	Direct string
 
 	// PluginStream is asked first; if it handled the stream, the switch below
 	// is skipped. Without it (nil) the types of the plugins are rejected.
@@ -206,6 +209,10 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_AS_USER {
 		// Before the plugins too: one that claims it would run as the agent.
 		serveAsUser(ctx, hdr, stream, deps)
+		return
+	}
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_DIRECT && deps.Direct != "" {
+		serveRequest(ctx, hdr, stream, "direct", directHandler(hdr, deps))
 		return
 	}
 	dispatchAgentStream(ctx, hdr, stream, deps)

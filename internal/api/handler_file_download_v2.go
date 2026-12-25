@@ -95,6 +95,15 @@ type fileDownload struct {
 	path   string
 	userID string
 	ft     *storage.FileTransfer // nil without a recorder
+	// moved: the client left this request for a direct connection, which has
+	// ft now.
+	moved bool
+}
+
+func (d *fileDownload) unregister() {
+	if !d.moved {
+		d.deps.Cancels.Unregister(d.ft.ID)
+	}
 }
 
 // start sends the file, or the part of it that offset and length name.
@@ -135,8 +144,11 @@ func (d *fileDownload) start() {
 			log.Warn("file_transfer create (download): %v", err)
 		}
 		d.deps.Cancels.Register(d.ft.ID, cancel)
-		defer d.deps.Cancels.Unregister(d.ft.ID)
+		defer d.unregister()
 		broadcastTransfer(d.deps, d.ft, []string{d.path})
+	}
+	if whole && d.ft != nil && mtime != 0 {
+		offerDirect(c, d.deps, d.files.Host)
 	}
 	if whole && file.size > 0 {
 		c.Header("Content-Length", fmt.Sprintf("%d", file.size))
@@ -168,11 +180,11 @@ func (d *fileDownload) send(ctx context.Context, file *fileRead, from int64) {
 			// Before the break, which ends ctx as a client that goes away does.
 			status, reason := statusFromCtx(ctx, storage.TransferStatusFailed), endReason(ctx, err)
 			breakResponse(c)
-			d.finish(status, from, at, reason)
+			d.end(c.Request.Context().Err() != nil, status, from, at, reason)
 			return
 		}
 		if _, err := c.Writer.Write(data); err != nil {
-			d.finish(storage.TransferStatusCanceled, from, at, err.Error())
+			d.end(ctx.Err() == nil || c.Request.Context().Err() != nil, storage.TransferStatusCanceled, from, at, err.Error())
 			return
 		}
 		at += int64(len(data))
@@ -209,6 +221,20 @@ func (d *fileDownload) progress(at int64) {
 	d.ft.BytesTransferred, d.ft.WireBytes = at, at
 	_ = d.deps.Recorder.UpdateProgress(d.c.Request.Context(), d.ft.ID, at, at, d.ft.TotalBytes)
 	broadcastTransfer(d.deps, d.ft, []string{d.path})
+}
+
+// end is finish for a download that is not complete. left: its client went away,
+// perhaps for a direct connection, on which the download goes on.
+func (d *fileDownload) end(left bool, status string, from, at int64, errMsg string) {
+	if d.ft != nil && d.deps.directs != nil {
+		d.ft.BytesTransferred = at
+		if left && !operations.AccessEnded(d.c.Request.Context()) && d.deps.directs.take(d.ft, d.deps.Cancels) {
+			d.moved = true
+			return
+		}
+		d.deps.directs.end(d.ft.ID)
+	}
+	d.finish(status, from, at, errMsg)
 }
 
 func (d *fileDownload) finish(status string, from, at int64, errMsg string) {

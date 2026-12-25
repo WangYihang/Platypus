@@ -291,6 +291,7 @@
             "desktops": "Remote desktop",
             "server": "Addresses of the server",
             "relay": "Hosts behind hosts",
+            "direct": "Direct copies",
             "public_address": "Public address of hosts",
             "backup": "Backup",
             "updates": "New versions"
@@ -346,6 +347,7 @@
             "desktops.enabled": "Remote desktop",
             "server.addresses": "Addresses that agents may use",
             "relay.enabled": "Reach hosts through other hosts",
+            "direct.enabled": "Copy large files directly",
             "public_address.websites": "Ask websites",
             "public_address.stun_servers": "Other STUN servers",
             "tunnels.enabled": "Port forwarding",
@@ -398,6 +400,7 @@
             "desktops.enabled": "Lets projects that turn it on show the desktops of their hosts in the browser. Turning it off ends every open desktop.",
             "server.addresses": "HOST:PORT, one per line. New install commands use the first; agents are accepted at every one. The address in --external-addr is always accepted. When another address takes the place of a Cloudflare quick tunnel (trycloudflare.com), that one is removed: its name does not come back and may go to somebody else. Hosts that know only an address you remove lose the server at their next connection.",
             "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
+            "direct.enabled": "In projects that turn it on, platypus-cli cp copies a large file directly between the user's computer and the host when that is faster. The server still decides who may, and logs it. Both learn each other's IP addresses.",
             "public_address.websites": "Agents ask api.ipify.org, else ident.me, for the public address of their host if neither the connection to the server nor STUN tells it. Turning it off can leave hosts without a public address.",
             "public_address.stun_servers": "Agents also ask these for their public address over UDP, for example stun.example.com:3478. At most 5, one per line. They see the addresses of the hosts.",
             "tunnels.enabled": "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",

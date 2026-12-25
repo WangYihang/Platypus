@@ -123,7 +123,7 @@ func sameServer(a, b string) bool {
 }
 
 // client is for a command that needs to be signed in.
-func (c *connection) client() (*platypus.Client, error) {
+func (c *connection) client(opts ...func(*account) api.Option) (*platypus.Client, error) {
 	a, err := c.account()
 	if err != nil {
 		return nil, err
@@ -131,12 +131,16 @@ func (c *connection) client() (*platypus.Client, error) {
 	if a.token == "" {
 		return nil, fmt.Errorf("%s: %w", a.server, errNotSignedIn)
 	}
-	return a.client()
+	var more []api.Option
+	for _, o := range opts {
+		more = append(more, o(a))
+	}
+	return a.client(more...)
 }
 
 // inProject is client for a command that works in a project.
-func (c *connection) inProject(ctx context.Context) (*platypus.Client, string, error) {
-	client, err := c.client()
+func (c *connection) inProject(ctx context.Context, opts ...func(*account) api.Option) (*platypus.Client, string, error) {
+	client, err := c.client(opts...)
 	if err != nil {
 		return nil, "", err
 	}

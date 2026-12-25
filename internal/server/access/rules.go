@@ -199,6 +199,7 @@ files:read
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/list
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/preview-token
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/read
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/read/direct
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/scan
 	POST /api/v1/projects/:pid/logs/search
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/stat
@@ -213,6 +214,7 @@ files:write
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/direct
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/write
 	POST /api/v1/projects/:pid/files/held
 	POST /api/v1/projects/:pid/files/send
@@ -463,6 +465,7 @@ projects:read
 	GET /api/v1/projects/:pid/members
 	GET /api/v1/projects/:pid/desktop_policy
 	GET /api/v1/projects/:pid/relay_policy
+	GET /api/v1/projects/:pid/direct_policy
 	GET /api/v1/projects/:pid/roles
 	GET /api/v1/projects/:pid/ssh_policy
 	GET /api/v1/projects/:pid/tunnel_policy
@@ -484,6 +487,7 @@ projects:settings
 	DELETE /api/v1/projects/:pid/shared/:id
 	PUT /api/v1/projects/:pid/hosts/:hid/relay
 	PUT /api/v1/projects/:pid/relay_policy
+	PUT /api/v1/projects/:pid/direct_policy
 	PUT /api/v1/projects/:pid/desktop_policy
 	PUT /api/v1/projects/:pid/ssh_policy
 	PUT /api/v1/projects/:pid/tunnel_policy

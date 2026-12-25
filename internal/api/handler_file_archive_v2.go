@@ -68,7 +68,10 @@ type FileArchiveDeps struct {
 	Cancels  *TransferCancelRegistry
 	// Uploads runs the uploads in parts; nil builds one with default
 	// limits, for tests.
-	Uploads     *operations.FileUploads
+	Uploads *operations.FileUploads
+	// Direct says which files may go without the server between; nil: none.
+	Direct      *operations.DirectFiles
+	directs     *directRuns
 	IDGenerator func() string // optional; defaults to uuid.NewString
 	// PreviewSigner mints + verifies the short-lived URL tokens that
 	// browser <video>/<audio>/pdf.js elements use to authenticate
@@ -255,7 +258,7 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	if deps.Uploads == nil {
 		deps.Uploads = operations.NewFileUploads(deps.RBAC.storage, deps.Service, settings.New(deps.RBAC.storage, nil), deps.Activity)
 	}
-	deps.ops = newRESTOperations(deps.RBAC, deps.Service, nil)
+	deps.ops, deps.directs = newRESTOperations(deps.RBAC, deps.Service, nil), &directRuns{}
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 
 	// /fs/read is apart because <video>, <audio> and pdf.js cannot send an
@@ -279,6 +282,7 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	// the /fs/archive download path uses.
 	authed.PUT("/fs/upload", v2FileUploadTracked(deps))
 	registerFileUploads(authed, deps)
+	registerDirect(authed, deps)
 }
 
 // openHostFiles runs op, a streaming file operation, for the route's host. On
