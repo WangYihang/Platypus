@@ -239,6 +239,8 @@ export const qk = {
     tunnels: (projectId: string) => ["tunnels", projectId] as const,
     tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,
     joinPolicy: (projectId: string) => ["joinPolicy", projectId] as const,
+    // Under joinKeys, so that revoking one refreshes both.
+    joinKeysOfHost: (projectId: string, hostId: string) => ["joinKeys", projectId, "host", hostId] as const,
     joinKeys: (projectId: string, filter?: "active" | "all") => ["joinKeys", projectId, ...(filter ? [filter] : [])] as const,
     relayPolicy: (projectId: string) => ["relayPolicy", projectId] as const,
 

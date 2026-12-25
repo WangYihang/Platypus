@@ -24556,7 +24556,7 @@
         },
         "/api/v1/projects/{pid}/join-keys": {
             "get": {
-                "description": "Newest first, without the keys themselves. Needs hosts:enroll.",
+                "description": "Those that can be used, newest first, without the keys themselves. Needs hosts:enroll.",
                 "produces": [
                     "application/json"
                 ],
@@ -24573,6 +24573,18 @@
                         "name": "pid",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also revoked, used up and expired ones",
+                        "name": "include_inactive",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host id: only keys that it joined with",
+                        "name": "host",
+                        "in": "query"
                     },
                     {
                         "type": "integer",

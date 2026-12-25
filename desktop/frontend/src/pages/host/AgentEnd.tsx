@@ -19,6 +19,7 @@ import { hostName } from "@/lib/hostName";
 import { useT } from "@/i18n";
 
 import { OthersAtWork } from "./work/later";
+import { useRejoin } from "./useRejoin";
 import { cleanupCommand, supervisorCommand } from "./agentEndCommands";
 
 interface Props {
@@ -113,9 +114,11 @@ export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Pro
     const told = useTold();
     const [typed, setTyped] = useState("");
     const [removed, setRemoved] = useState<RemovedHost>();
+    const rejoin = useRejoin(host, open);
     const name = hostName(host);
 
     async function remove() {
+        await rejoin.revoke();
         try {
             setRemoved(await removeHost(host.project_id, host.id));
         } catch (e) {
@@ -139,6 +142,7 @@ export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Pro
                 onConfirm={remove}
             >
                 <OthersAtWork projectID={host.project_id} hostIDs={[host.id]} />
+                {rejoin.hint}
                 <Field label={t("host:remove.type", { host: name })}>
                     <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
                 </Field>

@@ -35776,7 +35776,8 @@ paths:
       - inventory:read
   /api/v1/projects/{pid}/join-keys:
     get:
-      description: Newest first, without the keys themselves. Needs hosts:enroll.
+      description: Those that can be used, newest first, without the keys themselves.
+        Needs hosts:enroll.
       operationId: list_join_keys
       parameters:
       - description: Project id
@@ -35785,6 +35786,14 @@ paths:
         required: true
         type: string
         x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Also revoked, used up and expired ones
+        in: query
+        name: include_inactive
+        type: boolean
+      - description: 'Host id: only keys that it joined with'
+        in: query
+        name: host
+        type: string
       - description: Page size (default 50, max 200)
         in: query
         name: limit

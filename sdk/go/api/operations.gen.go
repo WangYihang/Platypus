@@ -2958,6 +2958,10 @@ func (c *Client) ListIssuedCerts(ctx context.Context, pid string, q *ListIssuedC
 
 // ListJoinKeysQuery is what ListJoinKeys can be asked for.
 type ListJoinKeysQuery struct {
+	// Also revoked, used up and expired ones
+	IncludeInactive *bool `url:"include_inactive"`
+	// Host id: only keys that it joined with
+	Host string `url:"host"`
 	// Page size (default 50, max 200)
 	Limit int64 `url:"limit"`
 	// next_cursor of the previous page
@@ -2973,7 +2977,7 @@ type ListJoinKeysAnswer struct {
 func (p *ListJoinKeysAnswer) nextCursor() string { return p.NextCursor }
 
 // ListJoinKeys: List join keys
-// Newest first, without the keys themselves. Needs hosts:enroll.
+// Those that can be used, newest first, without the keys themselves. Needs hosts:enroll.
 func (c *Client) ListJoinKeys(ctx context.Context, pid string, q *ListJoinKeysQuery) (*ListJoinKeysAnswer, error) {
 	return call[ListJoinKeysAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/join-keys", query: query(q)})
 }

@@ -54,10 +54,19 @@ test("a host joins with a key that was made here, until the key is revoked", asy
     await page.goto(`${baseURL}/projects/${slug}/hosts/${host!.id}/info`);
     await expect(page.getByText("role=web")).toBeVisible(); // approved at once: nobody was asked
 
+    // Whoever removes it is told that its key is still good.
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Remove host…" }).click();
+    const removing = page.getByRole("alertdialog");
+    await expect(removing.getByText(/can still be used: Web image/)).toBeVisible();
+    await expectAccessible(page);
+    await removing.getByRole("button", { name: "Cancel" }).click();
+
     await page.goto(`${baseURL}/projects/${slug}/hosts/enrollment/join-keys`);
     await expect(row).toContainText("1/2");
     await row.getByRole("button", { name: /^Revoke/ }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
+    await expect(page.getByText("No valid join keys")).toBeVisible();
     await expect(row).toHaveCount(0);
     await page.getByText("All", { exact: true }).click();
     await expect(row).toContainText("Revoked");

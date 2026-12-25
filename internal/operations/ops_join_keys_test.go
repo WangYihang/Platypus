@@ -151,9 +151,13 @@ func TestJoinKeys(t *testing.T) {
 	}
 	awaitList(t, web, "that it is off again", func(h *v2pb.RelayHosts) bool { return h.GetOn() && len(h.GetDoors()) == 0 })
 
-	list, err := rest.ListJoinKeys.Do(ctx, f.callers["admin"], &ListIssuedRequest{Project: "A"})
+	list, err := rest.ListJoinKeys.Do(ctx, f.callers["admin"], &ListJoinKeysRequest{Project: "A"})
+	if err != nil || len(list.Keys) != 1 || list.Keys[0].TokenID != endless.Key.TokenID {
+		t.Errorf("the good keys: %+v, %v", list, err)
+	}
+	list, err = rest.ListJoinKeys.Do(ctx, f.callers["admin"], &ListJoinKeysRequest{Project: "A", IncludeInactive: true})
 	if err != nil || len(list.Keys) != 2 {
-		t.Errorf("list: %+v, %v", list, err)
+		t.Errorf("all keys: %+v, %v", list, err)
 	}
 	// Another token is no join key, and a join key shows no secret in the log.
 	tok, err := rest.IssueEnrollmentToken.Do(ctx, f.callers["admin"], &IssueEnrollmentTokenRequest{Project: "A"})

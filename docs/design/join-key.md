@@ -119,7 +119,8 @@ enroll.
 - **An identity wins over the key.** The same command can stay in a service: after the first time it only connects. A key for another
   server changes nothing then; it says so in the log. If the certificate expired, the key is used again while it is good.
 - **Removed or rejected hosts** do not come back by restarting. Somebody with a key that is still good can delete the data and join
-  anew, so revoke the key too.
+  anew. The dialogs that remove or archive a host say so while the key it joined with is good, and offer to revoke that key first. It is not chosen
+  beforehand: the key may be in an image that others still need. Only who may see join keys (`hosts:enroll`) gets this.
 
 ## When nobody answers
 

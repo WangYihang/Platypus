@@ -97,6 +97,17 @@ func (r *JoinKeyRequest) scope() Scope {
 	return Scope{Project: r.Project, Object: &ObjectRef{Kind: ObjectJoinKey, ID: r.KeyID}}
 }
 
+// ListJoinKeysRequest lists a project's join keys: the good ones, or all with
+// IncludeInactive.
+type ListJoinKeysRequest struct {
+	Project         string
+	IncludeInactive bool
+	HostID          string // only keys that this host joined with
+	ListPage
+}
+
+func (r *ListJoinKeysRequest) scope() Scope { return Scope{Project: r.Project} }
+
 // JoinKeys are join keys of a project.
 type JoinKeys struct {
 	Keys []*storage.JoinToken
@@ -315,12 +326,12 @@ func (s *Service) joinTagsAllowed(ctx context.Context, c *Call, tags [][2]string
 	return all, nil
 }
 
-func (s *Service) listJoinKeys(ctx context.Context, _ *Call, req *ListIssuedRequest) (*JoinKeys, error) {
+func (s *Service) listJoinKeys(ctx context.Context, _ *Call, req *ListJoinKeysRequest) (*JoinKeys, error) {
 	page, err := req.page()
 	if err != nil {
 		return nil, err
 	}
-	keys, next, err := s.db.EnrollmentTokens().JoinKeys(ctx, req.Project, page)
+	keys, next, err := s.db.EnrollmentTokens().JoinKeys(ctx, req.Project, storage.JoinKeyFilter{Inactive: req.IncludeInactive, HostID: req.HostID}, page)
 	if err != nil {
 		return nil, listError("list join keys", err)
 	}

@@ -28,6 +28,11 @@ export async function listJoinKeys(projectID: string, all: boolean, cursor?: str
     return { items: j.keys, next_cursor: j.next_cursor };
 }
 
+/** The keys that a host joined with and that can still be used. */
+export async function joinKeysOfHost(projectID: string, hostID: string): Promise<JoinKey[]> {
+    return (await authJSON<{ keys: JoinKey[] }>(`${base(projectID)}/join-keys?host=${encodeURIComponent(hostID)}`)).keys;
+}
+
 export async function createJoinKey(projectID: string, req: CreateJoinKeyRequest): Promise<CreatedJoinKey> {
     return authJSON<CreatedJoinKey>(`${base(projectID)}/join-keys`, send("POST", req));
 }

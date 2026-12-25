@@ -562,7 +562,7 @@ type Service struct {
 	GetJoinPolicy *Op[ProjectRequest, JoinPolicy]
 	SetJoinPolicy *Op[SetJoinPolicyRequest, JoinPolicy]
 	CreateJoinKey *Op[CreateJoinKeyRequest, CreatedJoinKey]
-	ListJoinKeys  *Op[ListIssuedRequest, JoinKeys]
+	ListJoinKeys  *Op[ListJoinKeysRequest, JoinKeys]
 	RevokeJoinKey *Op[JoinKeyRequest, Done]
 
 	ListRecordings              *Op[ListRecordingsRequest, RecordingPage]

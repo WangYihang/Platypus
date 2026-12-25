@@ -122,18 +122,22 @@ func TestJoinKeys(t *testing.T) {
 	if err != nil || len(plain) != 1 || plain[0].TokenID != "plt_plain" {
 		t.Errorf("tokens = %+v, %v", plain, err)
 	}
-	page, next, err := tokens.JoinKeys(ctx, proj.ID, storage.PageOpts{Limit: 1})
+	all := storage.JoinKeyFilter{Inactive: true}
+	if page, _, err := tokens.JoinKeys(ctx, proj.ID, storage.JoinKeyFilter{}, storage.PageOpts{}); err != nil || len(page) != 0 {
+		t.Errorf("good keys, after one is used up and one revoked: %+v, %v", page, err)
+	}
+	page, next, err := tokens.JoinKeys(ctx, proj.ID, all, storage.PageOpts{Limit: 1})
 	if err != nil || len(page) != 1 || page[0].TokenID != "plt_b" || next == "" {
 		t.Fatalf("first page = %+v, %q, %v", page, next, err)
 	}
-	page, next, err = tokens.JoinKeys(ctx, proj.ID, storage.PageOpts{Limit: 1, Cursor: next})
+	page, next, err = tokens.JoinKeys(ctx, proj.ID, all, storage.PageOpts{Limit: 1, Cursor: next})
 	if err != nil || len(page) != 1 || next != "" {
 		t.Fatalf("second page = %+v, %q, %v", page, next, err)
 	}
 	if k := page[0]; k.TokenID != "plt_a" || k.Uses != 2 || !k.InKey || !slices.Equal(k.Addrs, made.Addrs) || !slices.Equal(k.Networks, made.Networks) || string(k.Door) != string(made.Door) {
 		t.Errorf("read back: %+v", k)
 	}
-	if page, _, err := tokens.JoinKeys(ctx, other.ID, storage.PageOpts{}); err != nil || len(page) != 0 {
+	if page, _, err := tokens.JoinKeys(ctx, other.ID, all, storage.PageOpts{}); err != nil || len(page) != 0 {
 		t.Errorf("another project has %+v, %v", page, err)
 	}
 
@@ -145,6 +149,15 @@ func TestJoinKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect("plt_c", "", "k1", now.AddDate(20, 0, 0), storage.EnrollmentOutcomeSuccess)
+	host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: proj.ID, AgentID: fmt.Sprint("agent-", n), Hostname: "web", MachineID: "m-web"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]int{host.ID: 1, "another": 0} {
+		if page, _, err := tokens.JoinKeys(ctx, proj.ID, storage.JoinKeyFilter{HostID: id}, storage.PageOpts{}); err != nil || len(page) != want {
+			t.Errorf("good keys of host %s: %+v, %v; want %d", id, page, err, want)
+		}
+	}
 	if doors() != 1 {
 		t.Error("hosts are not told of a key without an end")
 	}

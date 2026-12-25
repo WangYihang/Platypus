@@ -2148,7 +2148,7 @@ export class Operations {
 
     /**
      * List join keys
-     * Newest first, without the keys themselves. Needs hosts:enroll.
+     * Those that can be used, newest first, without the keys themselves. Needs hosts:enroll.
      */
     listJoinKeys(pid: string, query?: ListJoinKeysQuery): Promise<{ keys?: t.JoinKey[]; next_cursor?: string }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/join-keys`, { query });
@@ -4748,6 +4748,10 @@ export interface ListIssuedCertsQuery {
 
 /** What listJoinKeys can be asked for. */
 export interface ListJoinKeysQuery {
+    /** Also revoked, used up and expired ones */
+    include_inactive?: boolean;
+    /** Host id: only keys that it joined with */
+    host?: string;
     /** Page size (default 50, max 200) */
     limit?: number;
     /** next_cursor of the previous page */

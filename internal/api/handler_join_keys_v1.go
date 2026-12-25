@@ -148,11 +148,13 @@ func (h *joinKeysHandler) create(c *gin.Context) {
 // list handles GET /projects/:pid/join-keys.
 //
 // @Summary     List join keys
-// @Description Newest first, without the keys themselves. Needs hosts:enroll.
+// @Description Those that can be used, newest first, without the keys themselves. Needs hosts:enroll.
 // @ID          list_join_keys
 // @Tags        enrollment
 // @Produce     json
 // @Param       pid    path  string true  "Project id"
+// @Param       include_inactive query bool false "Also revoked, used up and expired ones"
+// @Param       host   query string false "Host id: only keys that it joined with"
 // @Param       limit  query int    false "Page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} object{keys=[]joinKey,next_cursor=string}
@@ -162,8 +164,8 @@ func (h *joinKeysHandler) create(c *gin.Context) {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/join-keys [get]
 func (h *joinKeysHandler) list(c *gin.Context) {
-	res, err := h.ops.ListJoinKeys.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
-		Project: c.Param("pid"), ListPage: listPage(c),
+	res, err := h.ops.ListJoinKeys.Do(c.Request.Context(), restCaller(c), &operations.ListJoinKeysRequest{
+		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", HostID: c.Query("host"), ListPage: listPage(c),
 	})
 	if err != nil {
 		writeError(c, err)

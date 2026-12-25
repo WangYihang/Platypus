@@ -129,7 +129,7 @@ The new host asks its own network segment with a multicast packet, `239.255.74.2
 
 - A host that answers learns the address of the new host, and that it has a key of its project. It learns neither the key nor what is
   said to the server. Other machines in the network only see that somebody looks for Platypus.
-- **Remove or reject a host, and revoke its key too**: whoever has a key that is still good can delete the data of the agent and join again.
+- **Remove or reject a host, and revoke its key too**: whoever has a key that is still good can delete the data of the agent and join again. The dialogs that remove or archive a host offer it.
 - If the certificate of a host has expired because it was off for long, it joins again at its next start if its key is still good.
 - With a [new server key](agent-link.md#rotating-the-server-key), make new join keys.
 - Turning it off in the project stops all of its keys. They work again when it is on.

@@ -137,9 +137,15 @@ func joinKeyOf(ctx context.Context, db interface {
 	return j, done()
 }
 
+// JoinKeyFilter says which join keys of a project are listed.
+type JoinKeyFilter struct {
+	Inactive bool   // also those that are revoked, expired or used up
+	HostID   string // only those that this host joined with; "" for any
+}
+
 // JoinKeys returns one page of a project's join keys, the newest first, and the
 // cursor of the next one.
-func (r *EnrollmentTokenRepo) JoinKeys(ctx context.Context, projectID string, page PageOpts) ([]*JoinToken, string, error) {
+func (r *EnrollmentTokenRepo) JoinKeys(ctx context.Context, projectID string, f JoinKeyFilter, page PageOpts) ([]*JoinToken, string, error) {
 	after, args, err := afterTimeID(page.Cursor, "t.issued_at", "t.token_id")
 	if err != nil {
 		return nil, "", err
@@ -147,14 +153,22 @@ func (r *EnrollmentTokenRepo) JoinKeys(ctx context.Context, projectID string, pa
 	if after != "" {
 		after = ` AND ` + after
 	}
+	where, whereArgs := `t.project_id = ?`, []any{projectID}
+	if !f.Inactive {
+		where, whereArgs = goodJoinKeys, append(whereArgs, time.Now().UTC())
+	}
+	if f.HostID != "" {
+		where += ` AND EXISTS (SELECT 1 FROM join_uses u JOIN hosts h ON h.agent_id = u.agent_id WHERE u.token_id = t.token_id AND h.id = ?)`
+		whereArgs = append(whereArgs, f.HostID)
+	}
 	return queryPage(ctx, r.db, `
 		SELECT t.token_id, t.secret_hash, t.project_id, t.issued_by_user, t.issued_at,
 		       t.expires_at, t.max_uses, t.uses, t.binding_machine_id,
 		       t.binding_host_alias, t.description, t.auto_approve, t.revoked, t.revoked_at,
 		       t.revoked_by_user, t.revoked_reason, `+joinCols+`
 		  FROM enrollment_tokens t JOIN join_keys j ON j.token_id = t.token_id
-		 WHERE t.project_id = ?`+after+` ORDER BY t.issued_at DESC, t.token_id DESC`,
-		append([]any{projectID}, args...), page.Size(), scanJoinToken,
+		 WHERE `+where+after+` ORDER BY t.issued_at DESC, t.token_id DESC`,
+		append(whereArgs, args...), page.Size(), scanJoinToken,
 		func(t *JoinToken) []string { return []string{timeKey(t.IssuedAt), t.TokenID} })
 }
 
