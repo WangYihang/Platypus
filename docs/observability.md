@@ -77,6 +77,7 @@ as `other`. If the database does not answer, the metrics that come from it are m
 | `platypus_last_backup_timestamp_seconds` | | When the server was last [backed up](backup.md). Missing before the first time. |
 | `platypus_db_file_size_bytes` | `file` = `db`, `wal` | Size of the SQLite files. |
 | `platypus_db_query_duration_seconds` | `query` | Time of the server's own small queries, a hint how fast the database is. |
+| `platypus_activity_lost_total` | `reason` = `queue_full`, `refused`, `server_ended` | Rows missing in the activity log. The server's log names each one: `activity.lost`. |
 | `platypus_log_ingest_lines_total` | `level`, `source` = `agent`, `plugin` | [Log lines](#agent-log-forwarding) received from agents. |
 | `platypus_log_ingest_bytes_total` | | Their size. |
 | `platypus_log_ingest_dropped_total` | `reason` = `rate_limited`, `below_level`, `batch_too_large` | Lines that the server dropped. |

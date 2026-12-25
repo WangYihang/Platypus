@@ -6,20 +6,30 @@ package activity
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// activityQueueCap bounds the in-flight queue between Record callers
-// and the writer goroutine. A full queue means Record blocks
-// (backpressure) — preferable to unbounded goroutine spawn under a
-// sudden burst, or to silent data loss. 4096 slots is ≈128 KiB of
-// pointers, a trivial amount of memory for the guarantee it buys.
-const activityQueueCap = 4096
+const (
+	// activityQueueCap is how many rows wait while the database is busy or gone.
+	activityQueueCap = 4096
+	// queueWait is how long a caller waits for a place in a full queue.
+	queueWait = 3 * time.Second
+	// tryFor is how long one try to write a row may take.
+	tryFor = 2 * time.Second
+	// The pause between two tries doubles. While the server ends it stays short.
+	firstPause   = 100 * time.Millisecond
+	longestPause = 5 * time.Second
+	endingPause  = 500 * time.Millisecond
+	// noteLost is how long CloseWithin stays to name what was not written.
+	noteLost = time.Second
+)
 
 // Input is the caller-facing payload. Every field is optional; Record
 // fills in defaults (at, actor_type, outcome) when the caller leaves
@@ -47,74 +57,75 @@ type Input struct {
 	At time.Time
 }
 
-// Recorder wraps the storage layer and emits rows asynchronously
-// through a single writer goroutine fed by a bounded queue. Every
-// Record call enqueues one row; the writer drains serially and
-// handles DB errors via the log package. Callers never see a DB
-// error from the audit path.
+// Recorder writes rows beside its callers, one after the other. It tries a row
+// again until it is written, the database refuses it, or the server ends. A row
+// that is lost is named in the server's log and counted.
 type Recorder struct {
-	db        *storage.DB
+	write     func(context.Context, *storage.Activity) error // nil without a database
+	tryFor    time.Duration
 	queue     chan *storage.Activity
-	closing   chan struct{} // closed by Close() — signals senders + writer
+	closing   chan struct{} // closed by Close: write what is queued, and end
 	closeOnce sync.Once
+	ctx       context.Context // ends when there is no more time to write
+	giveUp    context.CancelFunc
 	wg        sync.WaitGroup
 }
 
-// New constructs a recorder bound to the given DB and starts its
-// background writer goroutine. Call Close() to drain the queue and
-// stop the writer (typically not needed in a long-running server;
-// tests use it to observe the post-drain state).
+// New returns a recorder on db, whose writer runs until Close.
 func New(db *storage.DB) *Recorder {
-	return newWithCap(db, activityQueueCap)
+	if db == nil {
+		return start(nil, activityQueueCap, tryFor)
+	}
+	return start(db.Activities().Record, activityQueueCap, tryFor)
 }
 
-// newWithCap is the in-package constructor that lets tests pick a
-// smaller queue so they can exercise the full-queue path without
-// allocating 4096 slots.
-func newWithCap(db *storage.DB, cap int) *Recorder {
-	r := &Recorder{
-		db:      db,
-		queue:   make(chan *storage.Activity, cap),
-		closing: make(chan struct{}),
-	}
-	if db != nil {
-		r.wg.Add(1)
-		go r.writer()
+func start(write func(context.Context, *storage.Activity) error, cap int, tryFor time.Duration) *Recorder {
+	r := &Recorder{write: write, tryFor: tryFor, queue: make(chan *storage.Activity, cap), closing: make(chan struct{})}
+	r.ctx, r.giveUp = context.WithCancel(context.Background())
+	if write != nil {
+		r.wg.Go(r.writer)
 	}
 	return r
 }
 
-// Record enqueues one activity row. If the queue is full the call
-// blocks until the writer drains a slot OR Close() is called (the
-// event is then dropped rather than panicking on a closed send).
-// Post-Close calls are silent no-ops.
-func (r *Recorder) Record(in Input) {
-	if r == nil || r.db == nil {
+// Record queues one row. If the queue is full it waits a few seconds; then the
+// row is lost, as after Close.
+func (r *Recorder) Record(in Input) { r.RecordWithContext(context.Background(), in) }
+
+// RecordWithContext is Record, but waits no longer than ctx.
+func (r *Recorder) RecordWithContext(ctx context.Context, in Input) {
+	if r == nil || r.write == nil {
 		return
 	}
 	ev := buildActivity(in)
+	if r.ending() {
+		lost(ev, metrics.ActivityServerEnded, nil)
+		return
+	}
 	select {
 	case r.queue <- ev:
+		return
+	default:
+	}
+	full := time.NewTimer(queueWait)
+	defer full.Stop()
+	select {
+	case r.queue <- ev:
+	case <-full.C:
+		lost(ev, metrics.ActivityQueueFull, nil)
+	case <-ctx.Done():
+		lost(ev, metrics.ActivityQueueFull, ctx.Err())
 	case <-r.closing:
-		// recorder is shutting down; drop
+		lost(ev, metrics.ActivityServerEnded, nil)
 	}
 }
 
-// RecordWithContext is the context-aware variant. Same backpressure
-// semantics as Record, but the caller's context can abort a blocked
-// enqueue — useful for request-scoped callers who don't want their
-// handler to stall on a full audit queue.
-func (r *Recorder) RecordWithContext(ctx context.Context, in Input) {
-	if r == nil || r.db == nil {
-		return
-	}
-	ev := buildActivity(in)
+func (r *Recorder) ending() bool {
 	select {
-	case r.queue <- ev:
-	case <-ctx.Done():
-		log.Warn("activity: drop (ctx canceled): %s", ev.Action)
 	case <-r.closing:
-		// recorder is shutting down; drop
+		return true
+	default:
+		return false
 	}
 }
 
@@ -152,20 +163,15 @@ func (r *Recorder) Time(in Input, fn func() error) error {
 	return err
 }
 
-// Close signals the writer to drain the remaining queued events and
-// exit. Blocks until the writer has finished processing everything it
-// had in hand when Close was called. Safe to call multiple times;
-// only the first call has an effect.
+// Close writes what is queued and ends the writer. It may be called again.
 func (r *Recorder) Close() { r.CloseWithin(context.Background()) }
 
-// CloseWithin is Close, but waits no longer than ctx.
+// CloseWithin is Close, but when ctx ends, what is not written then is lost.
 func (r *Recorder) CloseWithin(ctx context.Context) {
 	if r == nil {
 		return
 	}
-	r.closeOnce.Do(func() {
-		close(r.closing)
-	})
+	r.closeOnce.Do(func() { close(r.closing) })
 	written := make(chan struct{})
 	go func() {
 		r.wg.Wait()
@@ -173,23 +179,23 @@ func (r *Recorder) CloseWithin(ctx context.Context) {
 	}()
 	select {
 	case <-written:
+		return
 	case <-ctx.Done():
-		log.Warn("activity: gave up with %d rows not written", len(r.queue))
+		r.giveUp()
+	}
+	select {
+	case <-written:
+	case <-time.After(noteLost):
 	}
 }
 
-// writer is the single consumer of the queue. It drains each event
-// through writeOnce and exits after Close() signals AND the queue is
-// empty — guaranteeing that every Record that completed before Close
-// lands in storage.
+// writer writes the rows in their order.
 func (r *Recorder) writer() {
-	defer r.wg.Done()
 	for {
 		select {
 		case ev := <-r.queue:
 			r.persist(ev)
 		case <-r.closing:
-			// Drain whatever senders got in before Close landed.
 			for {
 				select {
 				case ev := <-r.queue:
@@ -202,23 +208,66 @@ func (r *Recorder) writer() {
 	}
 }
 
-// persist writes a single event with a bounded-duration context so a
-// wedged DB connection doesn't stall the whole writer.
+// persist writes ev, however often it has to try.
 func (r *Recorder) persist(ev *storage.Activity) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	r.writeOnce(ctx, ev)
+	for pause := firstPause; ; pause = min(2*pause, longestPause) {
+		if r.ctx.Err() != nil {
+			lost(ev, metrics.ActivityServerEnded, nil)
+			return
+		}
+		err := r.try(ev)
+		if err == nil {
+			return
+		}
+		if storage.IsRefused(err) {
+			lost(ev, metrics.ActivityRefused, err)
+			return
+		}
+		if pause == firstPause {
+			log.L.Warn("activity.not_written_yet", "action", ev.Action, "waiting", len(r.queue), "error", err.Error())
+		}
+		r.rest(pause)
+	}
 }
 
-func (r *Recorder) writeOnce(ctx context.Context, ev *storage.Activity) {
+func (r *Recorder) try(ev *storage.Activity) (err error) {
+	ctx, cancel := context.WithTimeout(r.ctx, r.tryFor)
+	defer cancel()
 	defer func() {
 		if p := recover(); p != nil {
-			log.Error("activity: recorder panic: %v", p)
+			err = fmt.Errorf("%w: panic: %v", storage.ErrRefused, p)
 		}
 	}()
-	if err := r.db.Activities().Record(ctx, ev); err != nil {
-		log.Error("activity: record %q: %v", ev.Action, err)
+	return r.write(ctx, ev)
+}
+
+// rest waits for the next try, which comes at once when the server begins to end.
+func (r *Recorder) rest(pause time.Duration) {
+	closing := r.closing
+	if r.ending() {
+		closing, pause = nil, min(pause, endingPause)
 	}
+	t := time.NewTimer(pause)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-closing:
+	case <-r.ctx.Done():
+	}
+}
+
+// lost names a row that is not in the activity log. Its meta and command stay
+// out, as they may hold more than the server's log should.
+func lost(ev *storage.Activity, why string, err error) {
+	metrics.ActivityLost(why)
+	attrs := []any{
+		"why", why, "action", ev.Action, "target_type", ev.TargetType, "target_id", ev.TargetID, "target", ev.TargetLabel,
+		"actor", ev.ActorUser, "actor_type", ev.ActorType, "outcome", ev.Outcome, "at", ev.At, "request_id", ev.RequestID,
+	}
+	if err != nil {
+		attrs = append(attrs, "error", err.Error())
+	}
+	log.L.Error("activity.lost", attrs...)
 }
 
 // buildActivity converts Input into the storage row. Shared by all

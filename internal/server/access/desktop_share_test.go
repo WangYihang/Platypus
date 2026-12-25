@@ -201,7 +201,7 @@ func (s *desktopScene) wantRows(t *testing.T, actions ...string) {
 	t.Helper()
 	for _, a := range actions {
 		n := 0
-		for i := 0; n == 0 && i < 100; i++ {
+		for end := time.Now().Add(patience); n == 0 && time.Now().Before(end); {
 			rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{a}, Limit: 5})
 			must(t, err)
 			if n = len(rows); n == 0 {
@@ -218,7 +218,7 @@ func (s *desktopScene) wantRows(t *testing.T, actions ...string) {
 func (s *desktopScene) wantInput(t *testing.T, recorded bool) {
 	t.Helper()
 	var last string
-	for range 100 {
+	for end := time.Now().Add(patience); time.Now().Before(end); {
 		rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.AllHosts(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
 		must(t, err)
 		if !recorded && len(rows) == 1 {
