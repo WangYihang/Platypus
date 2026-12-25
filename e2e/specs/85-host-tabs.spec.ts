@@ -94,6 +94,9 @@ test("two hosts side by side show the same page", async ({ page }) => {
     await expect(page).toHaveURL(`${HOSTS}/host-web-fra-02/usage`);
     await expect(week(left)).toHaveAttribute("aria-selected", "true");
 
+    // The pointer marks the same moment on the other side.
+    await left.getByRole("figure", { name: /^CPU/ }).locator("svg").first().hover();
+    for (const side of [left, right]) await expect(side.getByText(/, at most/).filter({ visible: true })).toHaveCount(1);
     const width = async () => (await right.boundingBox())!.width;
     const before = await width();
     await page.getByRole("separator", { name: "Widths of the two hosts" }).press("ArrowLeft");

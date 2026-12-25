@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useContext } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 
 import Mono from "@/components/Mono";
+import { PairContext, usePairMax } from "@/hosttabs/pair";
 import { font, palette } from "@/layout/theme";
 
 import ChartContainer from "./ChartContainer";
@@ -35,7 +36,9 @@ export default function TimeChart<P extends { at: number }>({ title, unit, serie
     const format = FORMAT[unit];
     const rows = chartRows(points, series, step);
     const highest = Math.max(0, ...points.flatMap((p) => series.map((s) => s.max?.(p) ?? s.value(p) ?? 0)));
-    const ticks = valueTicks(unit, highest);
+    // Two hosts side by side have the same scale, and the pointer marks the time on both.
+    const ticks = valueTicks(unit, usePairMax(`chart ${title}`, highest));
+    const paired = useContext(PairContext) !== null;
     const long = until - since > 2 * DAY;
     const last = series.map((s) => points.map((p) => s.value(p)).findLast((v) => v !== undefined));
     const Name = mono ? Mono : "span";
@@ -58,7 +61,7 @@ export default function TimeChart<P extends { at: number }>({ title, unit, serie
                 )}
             </figcaption>
             <ChartContainer height={180}>
-                <ComposedChart data={rows} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
+                <ComposedChart data={rows} syncId={paired ? title : undefined} syncMethod={nearest} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
                     <CartesianGrid vertical={false} stroke={palette.border} />
                     <XAxis
                         dataKey="t"
@@ -121,6 +124,12 @@ export default function TimeChart<P extends { at: number }>({ title, unit, serie
         </figure>
     );
 }
+
+/** The point of the other chart that is nearest in time: hosts record at moments of their own. */
+const nearest: Exclude<ComponentProps<typeof ComposedChart>["syncMethod"], string | undefined> = (ticks, { activeLabel }) => {
+    const away = ticks.map((tick) => Math.abs(Number(tick.value) - Number(activeLabel)));
+    return away.indexOf(Math.min(...away));
+};
 
 const TICK = { fill: palette.textMuted, fontSize: font.size.xs };
 

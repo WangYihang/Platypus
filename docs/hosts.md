@@ -63,6 +63,7 @@ that you open gets one, also from an alert. Without tabs nothing changes.
   sees that host only.
 
 **Show side by side** has two hosts next to each other, on the same page: choose another page or another time range, and both follow.
+The same chart has the same scale on both sides, and the pointer marks the same moment on both.
 Drag the line between them to change their widths; a double click makes them equal again. It needs a window at least 1280 pixels wide.
 
 There are [keys for the tabs](keyboard.md#with-hosts-in-tabs).

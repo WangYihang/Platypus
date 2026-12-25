@@ -102,8 +102,11 @@ function usePairValues(of: string | undefined) {
     return useMemo(
         () => ({
             values: now ?? {},
-            set: (name: string, value: unknown) =>
-                setCommon((c) => ({ pair: of, values: { ...(c.pair === of ? c.values : {}), [name]: value } })),
+            set: (name: string, next: (before: unknown) => unknown) =>
+                setCommon((c) => {
+                    const before = c.pair === of ? c.values : {};
+                    return { pair: of, values: { ...before, [name]: next(before[name]) } };
+                }),
         }),
         [now, of],
     );

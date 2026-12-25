@@ -97,8 +97,9 @@ In a narrower window, and on a phone, the host in front is shown alone; the pair
 - The line between them sets the widths, from 30 to 70 percent, also with `←` and `→`. A double click makes them equal. The browser remembers it.
 - Going to a third tab hides the pair, and going back to one of the two shows it again.
 
-**Limits.** The scales of load and network fit each host, so compare their numbers and not their heights; CPU, memory and disks go to 100% on both.
-Both sides have parts of the same name, such as *CPU*. For screen readers each side is a region with the name of its host.
+- The same chart has the same scale on both sides, and the pointer marks the same moment on both, with the values.
+
+**Limit.** Both sides have parts of the same name, such as *CPU*. For screen readers each side is a region with the name of its host.
 
 ## 7. Phone
 
@@ -120,5 +121,4 @@ and closes, reopens and pairs them.
 
 1. **Should tabs begin by themselves with the second host?** Recommended: no. The issue asks that who uses one host at a time sees no change.
 2. **Should a closed window bring its tabs back?** Recommended: no. Two windows would share them and change each other's.
-3. **Common scales for load and network side by side?** Recommended: later, if somebody misses them. Both charts have to wait for each other's data then.
-4. **Is 10 loaded pages right?** Fewer saves memory with charts; more keeps the scroll position of more tabs.
+3. **Is 10 loaded pages right?** Fewer saves memory with charts; more keeps the scroll position of more tabs.

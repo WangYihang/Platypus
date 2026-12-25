@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import HostPages from "./HostPages";
-import { usePairState } from "./pair";
+import { usePairMax, usePairState } from "./pair";
 import { useHostTabs } from "./tabs";
 import { useKeepWorking } from "./useKeepWorking";
 
@@ -29,6 +29,7 @@ function Page() {
     const [search, setSearch] = useSearchParams();
     const [count, setCount] = useState(0);
     const [range, setRange] = usePairState("range", "24h");
+    const max = usePairMax("load", { a: 4, b: 2 }[hostId] ?? 1);
     const [working, setWorking] = useState(false);
     useKeepWorking(working);
     const { data } = useQuery({ queryKey: [hostId], queryFn: () => held.asked.push(hostId), refetchInterval: 1000 });
@@ -36,6 +37,7 @@ function Page() {
     return (
         <section aria-label={hostId}>
             <p>{`${view} ${search.get("q") ?? ""} ${count} ${range}`}</p>
+            <output>{max}</output>
             <button onClick={() => setCount(count + 1)}>count</button>
             <button onClick={() => setSearch({ q: "x" })}>filter</button>
             <button onClick={() => setRange("7d")}>range</button>
@@ -126,6 +128,8 @@ it("shows two hosts side by side on the same page, with one address", async () =
     await settle();
     expect([says("a"), says("b")]).toEqual(["usage  0 7d", "usage  0 7d"]);
     expect(await asks()).toEqual(["a", "b"]);
+    const scale = (id: string) => within(page(id)).getByRole("status").textContent;
+    expect([scale("a"), scale("b")]).toEqual(["4", "4"]);
 
     // A filter is that of one host, and the address goes with what is used.
     fireEvent.pointerDown(page("b"));
@@ -137,4 +141,5 @@ it("shows two hosts side by side on the same page, with one address", async () =
     await to("c/usage");
     expect(await asks()).toEqual(["c"]);
     expect(says("c")).toBe("usage  0 24h");
+    expect(scale("c")).toBe("1");
 });
