@@ -7,6 +7,7 @@ import sharp from "sharp";
 
 import { fakeAlerts } from "../fixtures/alerts";
 import { loginWithForm } from "../fixtures/auth";
+import { dragOver } from "../fixtures/drag";
 import { SCREENSHOT_DIR, ZH_SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
@@ -135,6 +136,27 @@ test("host terminal", async ({ page }) => {
     await page.goto(`${HOST}/network`);
     await page.getByRole("button", { name: "Open terminal", exact: true }).click();
     await shoot(page, "host-terminal", page.getByText("systemctl is-active nginx").first());
+});
+
+test("files over a terminal", async ({ page }) => {
+    await page.routeWebSocket(/\/terminal\/ws/, (ws) => {
+        let started = false;
+        ws.onMessage(() => {
+            if (started) return;
+            started = true;
+            ws.send(Buffer.from("4bash"));
+            ws.send(Buffer.from('7{"id":"t1"}'));
+            ws.send(Buffer.from("0\x1b[32mdeploy@web-fra-01\x1b[0m:\x1b[34m/srv/shop\x1b[0m$ "));
+        });
+    });
+    await page.routeWebSocket(/\/owner\/ws/, () => {}); // nobody looks on
+    const place = { agent_id: "host-web", os: "linux", sure: true, folder: "/srv/shop", user: "deploy", drop_ticket: "" };
+    await page.route("**/shared/t1/drop", (r) => r.fulfill({ json: place }));
+    await page.goto(`${HOST}/network`);
+    await page.getByRole("button", { name: "Open terminal", exact: true }).click();
+    await expect(page.locator(".xterm-rows")).toContainText("deploy@");
+    await dragOver(page.locator(".xterm-screen"), [path.join(SCREENSHOT_DIR, "hosts-list.webp")]);
+    await shoot(page, "drop-terminal", page.getByText("The files will belong to deploy"));
 });
 
 test("host info", async ({ page }) => {

@@ -7126,6 +7126,8 @@
                     }
                 ],
                 "x-example": {
+                    "folder": "/srv/app",
+                    "name": "photos/cat.jpg",
                     "path": "/srv/backup/site.tar",
                     "size": 10485760
                 },
@@ -28553,6 +28555,68 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/shared/{id}/drop": {
+            "post": {
+                "description": "The folder of the shell in front of the terminal, or the download folder of who is\nsigned in at the desktop. Only for the sign-in that opened it: guests cannot. Upload with fs_upload_start, with\nfolder, name and drop_ticket. Needs files:write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Find where files belong that you drop on your terminal or desktop",
+                "operationId": "drop_place",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the terminal or desktop",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.dropPlacesJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "you have not opened it, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/shared/{id}/ws": {
             "get": {
                 "description": "A WebSocket for the web UI, with the token as for open_terminal. A binary message\nfrom the server is output, first the screen as it is; one to the server is what\nthe guest types, which is dropped unless the owner allowed it. A text message is\nJSON: the server sends \"about\" (whose terminal it is), \"size\" and \"state\" (who\ntypes, and what you may do); the guest sends {\"type\": \"ask\"} to ask to type and\n{\"type\": \"stop\"} to give that back, and {\"type\": \"redraw\"} for the whole screen\nagain. It closes with code 4010 and the reason\n\"ended\", \"unshared\", \"behind\" (you read too slowly) or \"unseen\" (you were not\ninvited, and the page of the owner is gone), and with 4004 when your access ends.\nWithout a WebSocket it says why you may not look on.\nOf a desktop, a binary message is one update of the picture: messages of RFB,\neach after its length in 32 bits (little-endian), as one frame of zstd. What the\nguest sends is input in RFB or in the fast path of RDP, whichever \"about\" names;\n{\"type\": \"pointer\"} is where the owner's pointer is, or that of the guest \"name\", and\n{\"type\": \"alive\"} comes every 5 seconds as long as the agent answers.\nNeeds hosts:read and recordings:read, and with uninvited=true projects:settings.\nTo type needs hosts:exec too, and at a desktop desktops:open instead.",
@@ -49891,6 +49955,83 @@
                 }
             }
         },
+        "internal_api.dropPlaceJSON": {
+            "type": "object",
+            "required": [
+                "drop_ticket",
+                "folder",
+                "user"
+            ],
+            "properties": {
+                "drop_ticket": {
+                    "description": "For fs_upload_start: it writes as this user.",
+                    "type": "string"
+                },
+                "folder": {
+                    "description": "Empty if it is not known: ask for it.",
+                    "type": "string",
+                    "example": "/srv/app"
+                },
+                "user": {
+                    "description": "Empty if the files will be of the user of the agent, or of whom the role names.",
+                    "type": "string",
+                    "example": "deploy"
+                }
+            }
+        },
+        "internal_api.dropPlacesJSON": {
+            "type": "object",
+            "required": [
+                "agent_id",
+                "drop_ticket",
+                "folder",
+                "os",
+                "sure",
+                "user"
+            ],
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "drop_ticket": {
+                    "description": "For fs_upload_start: it writes as this user.",
+                    "type": "string"
+                },
+                "folder": {
+                    "description": "Empty if it is not known: ask for it.",
+                    "type": "string",
+                    "example": "/srv/app"
+                },
+                "os": {
+                    "type": "string",
+                    "example": "linux"
+                },
+                "people": {
+                    "description": "Who is signed in at a desktop, to choose from.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.dropPlaceJSON"
+                    }
+                },
+                "program": {
+                    "description": "What runs in the terminal instead of a shell.",
+                    "type": "string"
+                },
+                "sure": {
+                    "description": "False: ask the person for the folder.",
+                    "type": "boolean"
+                },
+                "user": {
+                    "description": "Empty if the files will be of the user of the agent, or of whom the role names.",
+                    "type": "string",
+                    "example": "deploy"
+                },
+                "why": {
+                    "description": "Why it is not sure: program, container, folder, folder_gone, windows,\nsystem, server_of_system, signed_out, old_agent, other_user.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.enableRequest": {
             "type": "object",
             "required": [
@@ -53985,6 +54126,10 @@
                 "kind": {
                     "type": "string"
                 },
+                "origin": {
+                    "description": "Origin is terminal or desktop for a file that was dropped there.",
+                    "type": "string"
+                },
                 "paths": {
                     "type": "array",
                     "items": {
@@ -54363,13 +54508,30 @@
                 "size"
             ],
             "properties": {
+                "again": {
+                    "description": "Instead of path: the transfer ID of your upload that has ended. This one is\nfor the same path and the same user of the host.",
+                    "type": "string"
+                },
+                "drop_ticket": {
+                    "description": "From drop_place: writes as the user of the host that it is for.",
+                    "type": "string"
+                },
                 "file_name": {
                     "description": "Name of the file on your side, to recognise it when you go on.",
                     "type": "string"
                 },
+                "folder": {
+                    "description": "Instead of path: a folder on the host, and the file in it, with / between\nfolders. The names in it are checked.",
+                    "type": "string",
+                    "example": "/srv/app"
+                },
                 "mkdirs": {
                     "description": "Create missing directories.",
                     "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "photos/cat.jpg"
                 },
                 "path": {
                     "description": "Absolute path on the host.",

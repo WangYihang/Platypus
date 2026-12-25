@@ -20,7 +20,10 @@ var blocksMark = []byte("Duca")
 
 // readConnect reads what the browser says of itself: the size that it wants, and
 // that it opens no channel for something else, such as the clipboard or drives.
-func readConnect(raw []byte) (size rfb.Screen, err error) {
+//
+// It also gives the computer of the browser the name client, if that is not
+// empty: the desktop shows it, and the agent finds the session by it.
+func readConnect(raw []byte, client string) (size rfb.Screen, err error) {
 	bad := broken("the browser sent a first message that cannot be read")
 	body, ok := bytes.CutPrefix(raw[4:], dataHead)
 	_, blocks, found := bytes.Cut(body, blocksMark)
@@ -44,6 +47,9 @@ func readConnect(raw []byte) (size rfb.Screen, err error) {
 		case blockCore:
 			block.take(4)
 			size = rfb.Screen{Width: block.u16(), Height: block.u16()}
+			if err := setClientName(&block, client); err != nil {
+				return size, err
+			}
 		case blockChannels:
 			if count := block.take(4); !bytes.Equal(count, make([]byte, 4)) {
 				return size, broken("the browser asked for more than the picture and the input")
@@ -54,4 +60,25 @@ func readConnect(raw []byte) (size rfb.Screen, err error) {
 		}
 	}
 	return size, size.Check()
+}
+
+// MaxClientName is how many characters the name of a computer may have.
+const MaxClientName = 15
+
+// setClientName writes over the name, of 32 bytes in UTF-16 with a zero at the
+// end. block is after the size.
+func setClientName(block *reader, name string) error {
+	if name == "" {
+		return nil
+	}
+	block.take(12) // colours, keyboard and version
+	field := block.take(2 * (MaxClientName + 1))
+	if block.short {
+		return broken("the browser does not say the name of its computer")
+	}
+	clear(field)
+	for i, c := range []byte(name[:min(len(name), MaxClientName)]) {
+		field[2*i] = c
+	}
+	return nil
 }

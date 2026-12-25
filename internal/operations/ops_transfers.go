@@ -274,6 +274,12 @@ func (a *TransferAudit) Finished(ft *storage.FileTransfer, action, label string,
 		"bytes_transferred": ft.BytesTransferred,
 		"status":            ft.Status,
 	}
+	if ft.Origin != "" {
+		meta["origin"] = ft.Origin
+	}
+	if ft.HostUser != "" {
+		meta["host_user"] = ft.HostUser
+	}
 	maps.Copy(meta, extra)
 	meta = a.withUser(meta)
 	pid := ft.ProjectID

@@ -14518,6 +14518,68 @@ definitions:
     - name
     - names
     type: object
+  internal_api.dropPlaceJSON:
+    properties:
+      drop_ticket:
+        description: 'For fs_upload_start: it writes as this user.'
+        type: string
+      folder:
+        description: 'Empty if it is not known: ask for it.'
+        example: /srv/app
+        type: string
+      user:
+        description: Empty if the files will be of the user of the agent, or of whom
+          the role names.
+        example: deploy
+        type: string
+    required:
+    - drop_ticket
+    - folder
+    - user
+    type: object
+  internal_api.dropPlacesJSON:
+    properties:
+      agent_id:
+        type: string
+      drop_ticket:
+        description: 'For fs_upload_start: it writes as this user.'
+        type: string
+      folder:
+        description: 'Empty if it is not known: ask for it.'
+        example: /srv/app
+        type: string
+      os:
+        example: linux
+        type: string
+      people:
+        description: Who is signed in at a desktop, to choose from.
+        items:
+          $ref: '#/definitions/internal_api.dropPlaceJSON'
+        type: array
+      program:
+        description: What runs in the terminal instead of a shell.
+        type: string
+      sure:
+        description: 'False: ask the person for the folder.'
+        type: boolean
+      user:
+        description: Empty if the files will be of the user of the agent, or of whom
+          the role names.
+        example: deploy
+        type: string
+      why:
+        description: |-
+          Why it is not sure: program, container, folder, folder_gone, windows,
+          system, server_of_system, signed_out, old_agent, other_user.
+        type: string
+    required:
+    - agent_id
+    - drop_ticket
+    - folder
+    - os
+    - sure
+    - user
+    type: object
   internal_api.enableRequest:
     properties:
       enabled:
@@ -17600,6 +17662,9 @@ definitions:
         type: string
       kind:
         type: string
+      origin:
+        description: Origin is terminal or desktop for a file that was dropped there.
+        type: string
       paths:
         items:
           type: string
@@ -17877,12 +17942,29 @@ definitions:
     type: object
   internal_api.uploadStartBody:
     properties:
+      again:
+        description: |-
+          Instead of path: the transfer ID of your upload that has ended. This one is
+          for the same path and the same user of the host.
+        type: string
+      drop_ticket:
+        description: 'From drop_place: writes as the user of the host that it is for.'
+        type: string
       file_name:
         description: Name of the file on your side, to recognise it when you go on.
+        type: string
+      folder:
+        description: |-
+          Instead of path: a folder on the host, and the file in it, with / between
+          folders. The names in it are checked.
+        example: /srv/app
         type: string
       mkdirs:
         description: Create missing directories.
         type: boolean
+      name:
+        example: photos/cat.jpg
+        type: string
       path:
         description: Absolute path on the host.
         example: /srv/backup/site.tar
@@ -23013,6 +23095,8 @@ paths:
       tags:
       - files
       x-example:
+        folder: /srv/app
+        name: photos/cat.jpg
         path: /srv/backup/site.tar
         size: 10485760
       x-permissions:
@@ -38478,6 +38562,50 @@ paths:
       - agents
       x-permissions:
       - projects:settings
+  /api/v1/projects/{pid}/shared/{id}/drop:
+    post:
+      description: |-
+        The folder of the shell in front of the terminal, or the download folder of who is
+        signed in at the desktop. Only for the sign-in that opened it: guests cannot. Upload with fs_upload_start, with
+        folder, name and drop_ticket. Needs files:write.
+      operationId: drop_place
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the terminal or desktop
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.dropPlacesJSON'
+        "403":
+          description: missing files:write
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: you have not opened it, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Find where files belong that you drop on your terminal or desktop
+      tags:
+      - files
   /api/v1/projects/{pid}/shared/{id}/ws:
     get:
       description: |-

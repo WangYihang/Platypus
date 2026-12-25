@@ -128,6 +128,10 @@ const (
 	// FeatureSSH: the agent serves STREAM_TYPE_SSH, also as a user of the host
 	// (docs/design/ssh-tools.md).
 	FeatureSSH = "ssh"
+	// FeatureDropPlace: the agent serves STREAM_TYPE_DROP_PLACE, where files
+	// belong that are dropped on a terminal or a desktop (#674), and on Windows
+	// takes an upload as who is signed in there.
+	FeatureDropPlace = "drop_place"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

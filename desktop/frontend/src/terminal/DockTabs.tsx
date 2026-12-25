@@ -1,4 +1,4 @@
-import { Container, TerminalSquare, X } from "lucide-react";
+import { Container, TerminalSquare, Upload, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useState } from "react";
 
@@ -8,6 +8,7 @@ import { lazyPart } from "@/components/lazyPart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { pickFor } from "@/drop/pickers";
 import { listRecordings } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { qk } from "@/lib/queryKeys";
@@ -24,7 +25,7 @@ import { type ShellEntry, useTerminals } from "./terminals";
 import { useHostActs } from "./useHostActs";
 
 // xterm is large, and comes while the tab shows already.
-const OpenTerminal = lazyPart(withTexts(() => import("./OpenTerminal"), "terminal", "transfers"));
+const OpenTerminal = lazyPart(withTexts(() => import("./OpenTerminal"), "drop", "terminal", "transfers"));
 
 // DockTabs are the open terminals, a tab for each.
 export default function DockTabs({ toggle }: { toggle: () => void }) {
@@ -98,6 +99,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                     {active && <RecordingNote key={active.id} shell={active} />}
                 </span>
                 {active?.share && <ShellShare shell={active} share={active.share} />}
+                {active && <UploadButton id={active.id} />}
                 <DockControls toggle={toggle} />
             </div>
             <div className={cn("relative min-h-0 flex-1 border-t border-border bg-main", !open && "hidden")}>
@@ -148,4 +150,20 @@ function RecordingNote({ shell }: { shell: ShellEntry }) {
     if (shell.recording) return shell.recording === "on" ? t("terminal:recorded") : t("terminal:notRecorded");
     if (data?.recording_enabled === undefined) return null;
     return data.recording_enabled ? t("terminal:recorded") : t("terminal:notRecorded");
+}
+
+function UploadButton({ id }: { id: string }) {
+    const t = useT();
+    return (
+        <Button
+            variant="ghost"
+            size="icon-xs"
+            className="size-7 text-text-secondary"
+            aria-label={t("drop:button")}
+            title={t("drop:button")}
+            onClick={() => pickFor(id)}
+        >
+            <Upload className="size-3.5!" />
+        </Button>
+    );
 }

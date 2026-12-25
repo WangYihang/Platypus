@@ -110,7 +110,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1PluginPublisherRoutes(r, rbac)
 	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(catalog), rbac)
 	RegisterV2TerminalRoute(r, links, rbac, nil, share.NewHub())
-	RegisterV1ShareRoutes(r, rbac, share.NewHub(), nil)
+	RegisterV1ShareRoutes(r, rbac, share.NewHub(), nil, FileArchiveDeps{Service: links, PreviewSigner: signerForTests(t)})
 	tunnels := operations.NewTunnels(db, links, settings.New(db, nil))
 	RegisterV1TunnelRoutes(r, rbac, tunnels)
 	RegisterV1DesktopRoutes(r, rbac, operations.NewDesktops(db, links, settings.New(db, nil), tunnels, nil), share.NewHub())

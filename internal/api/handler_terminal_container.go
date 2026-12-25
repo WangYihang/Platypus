@@ -105,7 +105,7 @@ func startProcess(stream io.ReadWriteCloser, err error) (io.ReadWriteCloser, err
 	if err != nil {
 		return nil, &linkLostError{err}
 	}
-	stream, refusal, err := awaitProcess(stream)
+	stream, refusal, err := awaitProcess(stream, nil)
 	if err == nil && refusal != "" {
 		_ = stream.Close()
 		err = &shellOpenError{refusal}

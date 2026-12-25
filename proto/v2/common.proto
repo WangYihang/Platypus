@@ -190,6 +190,13 @@ enum StreamType {
   // that have it advertise the "ssh" feature; an older one answers
   // StreamReject.
   STREAM_TYPE_SSH = 22;
+
+  // server->agent. Where files belong that are dropped on a terminal or a
+  // desktop (#674, drop_place.proto); metadata: DropPlaceRequest. The agent
+  // only looks, and answers with one DropPlaceReply. Agents that have it
+  // advertise the "drop_place" feature; an older one answers StreamReject,
+  // which decodes as a DropPlaceReply carrying error "unsupported_type".
+  STREAM_TYPE_DROP_PLACE = 23;
 }
 
 // AsUserRequest is the header of a stream that the agent serves as a user of
@@ -203,6 +210,10 @@ message AsUserRequest {
   // those of this type.
   StreamType type = 2;
   bytes metadata = 3;
+  // user is one of a DropPlaceReply with signed_in: somebody who is signed in at
+  // a desktop of Windows, with whose rights the agent takes an upload and does
+  // nothing else.
+  bool signed_in = 4;
 }
 
 // RelayHosts replaces what the agent knew.

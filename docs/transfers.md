@@ -17,6 +17,46 @@ reason.
 
 ![The transfers of a project: an upload that waits for its file with the buttons Choose file and Cancel, one that waits for its owner, a failed one that can be started again, and two that are done](screenshots/transfers.webp)
 
+## Drag files in
+
+Drag files or folders from your computer onto an open [terminal](terminal.md), a
+[remote desktop](remote-desktop.md) or the list in *Files*. While you hold them, the page says
+where they go and to whom they will belong. **Upload files** in the bar of the terminal or the
+desktop does the same without a mouse, but takes no folders.
+
+![A file held over a terminal: the page names the folder and the user](screenshots/drop-terminal.webp)
+
+| Dropped on | It goes to | It belongs to |
+|---|---|---|
+| A terminal on Linux | The folder that the shell is in, also after `cd` or `su` | The user of that shell |
+| A Windows desktop (RDP) | The downloads folder of who signed in there | That user |
+| A VNC desktop on Linux whose server a person runs | The downloads folder of that person | That user |
+| *Files* | The folder that is open | As for any upload in *Files* |
+
+**If the place is not sure, the page asks you for the folder**, and says why. That is so when
+
+- another program than a shell is in front in the terminal, such as `vim`, `ssh`, `tmux` or `sudo -i`. Behind `ssh`
+  you see another host, but the files go to the host that the terminal is of;
+- the terminal is in a container, or on Windows or macOS;
+- the desktop does not run as a person. The page then lists who is signed in on the host;
+- the agent is older than v2.5.0.
+
+What to know:
+
+- **It starts at once** when the place is sure. If names exist already, the page asks before it replaces anything, once for all
+  if you like. An error stops only its own file.
+- **The folder is fixed when the upload begins.** A later `cd` changes nothing. The upload goes on when you close the terminal or
+  the desktop, and is in *Transfers*.
+- **Folders** come with all that is in them, hidden files too, up to 1,000 files at once. Empty folders are
+  left out, and the page says how many. Symbolic links inside are left out too, but the browser does not tell the page of them.
+- **The file is written as that user**, who can so write only where the user may. If your role names
+  [a user of the hosts](permissions.md#a-user-of-the-hosts-for-a-role), the files belong to that user, also on the desktop of somebody else: the page
+  then asks for a folder.
+- On Windows the upload of a desktop waits while its user is signed out.
+- It needs `files:write`. Who only looks on at a [shared](terminal.md#sharing-a-terminal) terminal or desktop cannot drop files, even while they may
+  type. The activity log has each file as `upload.file`, with its folder, `host_user` and `origin`. The recording does not have the file.
+- If `rz` waits in the terminal, it gets the files.
+
 ## Uploads that go on
 
 An upload of more than 8 MiB from the *Files* page is sent in parts. The host

@@ -127,9 +127,8 @@ func (x *ProcessOpenRequest) GetPty() bool {
 
 type ProcessOpenResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Agent-side process id. Purely informational (for logs and
-	// audit); the stream itself identifies the process for the
-	// server.
+	// Agent-side process id. The stream itself identifies the process;
+	// this is for logs, and names a terminal in a DropPlaceRequest.
 	Pid int64 `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
 	// Populated on spawn failure (binary not found, permission
 	// denied). When non-empty the agent closes the stream

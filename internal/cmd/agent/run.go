@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
 	"github.com/WangYihang/Platypus/internal/agent/diskspace"
+	"github.com/WangYihang/Platypus/internal/agent/drop"
 	"github.com/WangYihang/Platypus/internal/agent/ending"
 	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
@@ -235,6 +236,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 			SSH:          sshserve.Host{Data: identityDir, NoForwarding: opts.NoForwarding}.Serve,
 			Terminals:    pluginRegistry.HasTerminals,
 			DiskSpace:    disks.Handle,
+			DropPlace:    drop.Finder{InFront: pluginrt.InFront}.Handle,
 			End:          end.Handle,
 			OnRelayHosts: reach.Take,
 			Open:         open,

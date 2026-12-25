@@ -27,6 +27,11 @@ export class Session {
         this.editor.start(this.shell.prompt);
     }
 
+    /** Whether a command runs. */
+    get busy() {
+        return this.running !== undefined;
+    }
+
     resize(columns: number) {
         this.screen.columns = columns;
     }

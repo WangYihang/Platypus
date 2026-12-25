@@ -126,6 +126,8 @@ type FileTransferEvent struct {
 	ErrorMessage     string   `json:"error_message,omitempty"`
 	StartedAt        string   `json:"started_at"`
 	FinishedAt       string   `json:"finished_at,omitempty"`
+	// Origin is terminal or desktop for a file that was dropped there.
+	Origin string `json:"origin,omitempty"`
 	// Upload is set for an upload in parts that has not ended.
 	Upload *transferUpload `json:"upload,omitempty"`
 }
@@ -609,6 +611,7 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 		return
 	}
 	ev := FileTransferEvent{
+		Origin:           ft.Origin,
 		ID:               ft.ID,
 		ProjectID:        ft.ProjectID,
 		HostID:           ft.HostID,

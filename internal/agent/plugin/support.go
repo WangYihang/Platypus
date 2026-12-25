@@ -93,6 +93,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureConnectCheck,
 		// STREAM_TYPE_SSH (internal/agent/sshserve).
 		plugincompat.FeatureSSH,
+		// STREAM_TYPE_DROP_PLACE (internal/agent/drop).
+		plugincompat.FeatureDropPlace,
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)

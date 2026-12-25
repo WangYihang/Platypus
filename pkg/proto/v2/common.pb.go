@@ -189,6 +189,12 @@ const (
 	// that have it advertise the "ssh" feature; an older one answers
 	// StreamReject.
 	StreamType_STREAM_TYPE_SSH StreamType = 22
+	// server->agent. Where files belong that are dropped on a terminal or a
+	// desktop (#674, drop_place.proto); metadata: DropPlaceRequest. The agent
+	// only looks, and answers with one DropPlaceReply. Agents that have it
+	// advertise the "drop_place" feature; an older one answers StreamReject,
+	// which decodes as a DropPlaceReply carrying error "unsupported_type".
+	StreamType_STREAM_TYPE_DROP_PLACE StreamType = 23
 )
 
 // Enum value maps for StreamType.
@@ -217,6 +223,7 @@ var (
 		20: "STREAM_TYPE_AGENT_END",
 		21: "STREAM_TYPE_AS_USER",
 		22: "STREAM_TYPE_SSH",
+		23: "STREAM_TYPE_DROP_PLACE",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -242,6 +249,7 @@ var (
 		"STREAM_TYPE_AGENT_END":     20,
 		"STREAM_TYPE_AS_USER":       21,
 		"STREAM_TYPE_SSH":           22,
+		"STREAM_TYPE_DROP_PLACE":    23,
 	}
 )
 
@@ -282,8 +290,12 @@ type AsUserRequest struct {
 	User  string                 `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
 	// What StreamHeader has for the stream itself. The frames that follow are
 	// those of this type.
-	Type          StreamType `protobuf:"varint,2,opt,name=type,proto3,enum=platypus.v2.StreamType" json:"type,omitempty"`
-	Metadata      []byte     `protobuf:"bytes,3,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	Type     StreamType `protobuf:"varint,2,opt,name=type,proto3,enum=platypus.v2.StreamType" json:"type,omitempty"`
+	Metadata []byte     `protobuf:"bytes,3,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	// user is one of a DropPlaceReply with signed_in: somebody who is signed in at
+	// a desktop of Windows, with whose rights the agent takes an upload and does
+	// nothing else.
+	SignedIn      bool `protobuf:"varint,4,opt,name=signed_in,json=signedIn,proto3" json:"signed_in,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -337,6 +349,13 @@ func (x *AsUserRequest) GetMetadata() []byte {
 		return x.Metadata
 	}
 	return nil
+}
+
+func (x *AsUserRequest) GetSignedIn() bool {
+	if x != nil {
+		return x.SignedIn
+	}
+	return false
 }
 
 // RelayHosts replaces what the agent knew.
@@ -792,11 +811,12 @@ var File_common_proto protoreflect.FileDescriptor
 
 const file_common_proto_rawDesc = "" +
 	"\n" +
-	"\fcommon.proto\x12\vplatypus.v2\"l\n" +
+	"\fcommon.proto\x12\vplatypus.v2\"\x89\x01\n" +
 	"\rAsUserRequest\x12\x12\n" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12+\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x17.platypus.v2.StreamTypeR\x04type\x12\x1a\n" +
-	"\bmetadata\x18\x03 \x01(\fR\bmetadata\"\xd3\x01\n" +
+	"\bmetadata\x18\x03 \x01(\fR\bmetadata\x12\x1b\n" +
+	"\tsigned_in\x18\x04 \x01(\bR\bsignedIn\"\xd3\x01\n" +
 	"\n" +
 	"RelayHosts\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x14\n" +
@@ -826,7 +846,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\x8c\x05\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\xa8\x05\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -852,7 +872,8 @@ const file_common_proto_rawDesc = "" +
 	"\x17STREAM_TYPE_RELAY_HOSTS\x10\x13\x12\x19\n" +
 	"\x15STREAM_TYPE_AGENT_END\x10\x14\x12\x17\n" +
 	"\x13STREAM_TYPE_AS_USER\x10\x15\x12\x13\n" +
-	"\x0fSTREAM_TYPE_SSH\x10\x16B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x0fSTREAM_TYPE_SSH\x10\x16\x12\x1a\n" +
+	"\x16STREAM_TYPE_DROP_PLACE\x10\x17B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

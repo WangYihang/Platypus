@@ -23,6 +23,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   and `ssh.connect`. **It is on in every project**; *Settings → SSH tools* turns it off and ends open connections. API: `serves_ssh` of a
   host, `GET` and `PUT /api/v1/projects/{pid}/ssh_policy`, and the WebSocket `/api/v1/projects/{pid}/agents/{agent_id}/ssh/ws`.
   See [the guide](docs/ssh-tools.md). Migration 000149.
+- (terminal, desktop, files) **Drag files and folders onto a terminal, a remote desktop or *Files*** (#674), or use *Upload files*
+  above the first two. They go to the folder of the shell, or to the downloads folder of who is signed in at the desktop, and
+  belong to that user; the page shows both before you let go. Where the place is not sure, it asks: another program than a shell, a container, a
+  terminal on Windows, macOS. Up to 1,000 files at once. Needs `files:write`; guests of a shared terminal or desktop cannot drop.
+  `upload.file` in the activity log has `host_user` and `origin`. API: `POST /api/v1/projects/{pid}/shared/{id}/drop`, and `folder`, `name`,
+  `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade all servers, then the agents: with an older agent the page asks for
+  the folder. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
 
 ### Changed (v2.5.0)
 

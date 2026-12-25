@@ -1,0 +1,52 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// DropPlaceRequest is the StreamHeader.metadata of STREAM_TYPE_DROP_PLACE (#674,
+// docs/design/drop-files.md). Nothing on the host is changed.
+message DropPlaceRequest {
+  oneof on {
+    // ProcessOpenResponse.pid of a terminal that this agent opened.
+    int32 terminal_pid = 1;
+    DropDesktop desktop = 2;
+  }
+}
+
+message DropDesktop {
+  // "vnc" or "rdp", and the port of the host it is at.
+  string protocol = 1;
+  uint32 port = 2;
+  // The name that the server gave this connection as the computer of the user.
+  string client_name = 3;
+}
+
+message DropPlaceReply {
+  // "unsupported_type" (from StreamReject: the agent is too old), "not_found" (no
+  // such terminal) or "failed".
+  string error = 1;
+  string message = 2;
+  // The place. If not sure, somebody has to confirm it, and its folder may be
+  // empty.
+  DropPlace place = 3;
+  bool sure = 4;
+  // Why it is not sure: "program" (another program than a shell is in front),
+  // "container" (it sees other files than the host), "folder_gone", "windows"
+  // and "system" (cannot be found out there), "server_of_system" (the desktop
+  // does not run as a person), "signed_out" (nobody is signed in at it) or
+  // "folder" (the folder of the person cannot be found).
+  string why = 5;
+  // The program that is in front, or that serves the desktop.
+  string program = 6;
+  // Of a desktop that is not sure: the places of who is signed in on the host.
+  repeated DropPlace people = 7;
+}
+
+message DropPlace {
+  string folder = 1;
+  // To whom the files will belong.
+  string user = 2;
+  // user is whom the agent runs as.
+  bool as_agent = 3;
+  // For AsUserRequest.signed_in.
+  bool signed_in = 4;
+}

@@ -60,6 +60,7 @@ nothing
 	GET /v1/manifest/:channel/signature
 signed in
 	GET /api/v1/shared/:id/owner/ws
+	POST /api/v1/projects/:pid/shared/:id/drop
 	POST /api/v1/access/check
 	GET /api/v1/access/levels
 	GET /api/v1/access/schema.json

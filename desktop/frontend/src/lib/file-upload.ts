@@ -34,6 +34,8 @@ export async function uploadFile(opts: Omit<UploadContext, "serverId">): Promise
 }
 
 async function upload(c: UploadContext): Promise<boolean> {
+    // These the server has to know from the start.
+    if (c.place || c.again) return uploadInParts(c);
     if (c.file.size > ONE_REQUEST_MAX) {
         try {
             return await uploadInParts(c);

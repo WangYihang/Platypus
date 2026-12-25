@@ -2847,6 +2847,37 @@ export interface DocProblem {
     value?: string;
 }
 
+export interface DropPlaceJSON {
+    /** For fs_upload_start: it writes as this user. */
+    drop_ticket: string;
+    /** Empty if it is not known: ask for it. */
+    folder: string;
+    /** Empty if the files will be of the user of the agent, or of whom the role names. */
+    user: string;
+}
+
+export interface DropPlacesJSON {
+    agent_id: string;
+    /** For fs_upload_start: it writes as this user. */
+    drop_ticket: string;
+    /** Empty if it is not known: ask for it. */
+    folder: string;
+    os: string;
+    /** Who is signed in at a desktop, to choose from. */
+    people?: DropPlaceJSON[];
+    /** What runs in the terminal instead of a shell. */
+    program?: string;
+    /** False: ask the person for the folder. */
+    sure: boolean;
+    /** Empty if the files will be of the user of the agent, or of whom the role names. */
+    user: string;
+    /**
+     * Why it is not sure: program, container, folder, folder_gone, windows,
+     * system, server_of_system, signed_out, old_agent, other_user.
+     */
+    why?: string;
+}
+
 export interface Effective {
     settings: EffectiveSetting[] | null;
     /**
@@ -8305,6 +8336,8 @@ export interface TransferItem {
     host_name?: string;
     id: string;
     kind: string;
+    /** Origin is terminal or desktop for a file that was dropped there. */
+    origin?: string;
     paths: string[];
     project_id: string;
     started_at: string;
@@ -8572,10 +8605,23 @@ export interface UploadPositionJSON {
 }
 
 export interface UploadStartBody {
+    /**
+     * Instead of path: the transfer ID of your upload that has ended. This one is
+     * for the same path and the same user of the host.
+     */
+    again?: string;
+    /** From drop_place: writes as the user of the host that it is for. */
+    drop_ticket?: string;
     /** Name of the file on your side, to recognise it when you go on. */
     file_name?: string;
+    /**
+     * Instead of path: a folder on the host, and the file in it, with / between
+     * folders. The names in it are checked.
+     */
+    folder?: string;
     /** Create missing directories. */
     mkdirs?: boolean;
+    name?: string;
     /** Absolute path on the host. */
     path: string;
     /** Replace the file if there is one. */

@@ -26,7 +26,8 @@ function uploadOf({ at }: Call): Upload {
 
 async function start(c: Call): Promise<UploadStatus> {
     const host = liveHost(c);
-    const { path: asked, size, replace } = await c.json<{ path: string; size: number; replace: boolean }>();
+    const { size, replace, ...to } = await c.json<{ path?: string; folder?: string; name?: string; size: number; replace: boolean }>();
+    const asked = to.path ?? `${to.folder}/${to.name}`;
     const path = inside(asked);
     const there = host.files.find(path);
     if (there?.kind === "dir") throw new FileError("EISDIR", path);

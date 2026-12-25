@@ -316,13 +316,14 @@ func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, row
 		if oerr != nil {
 			return nil, "", &linkLostError{oerr}
 		}
-		return awaitProcess(st)
+		return awaitProcess(st, term.StartedAs)
 	})
 }
 
 // awaitProcess reads the agent's answer to the open of a process: its error,
-// if the process did not start. If the link broke, st is closed.
-func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
+// if the process did not start, or else gives started its number. If the link
+// broke, st is closed.
+func awaitProcess(st io.ReadWriteCloser, started func(pid int64)) (io.ReadWriteCloser, string, error) {
 	var ack v2pb.ProcessOpenResponse
 	if err := link.ReadFrame(st, &ack); err != nil {
 		_ = st.Close()
@@ -331,6 +332,9 @@ func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
 			return nil, "", &shellOpenError{msg: err.Error()} // no other shell helps
 		}
 		return nil, "", &linkLostError{err}
+	}
+	if ack.Error == "" && started != nil {
+		started(ack.GetPid())
 	}
 	return st, ack.Error, nil
 }

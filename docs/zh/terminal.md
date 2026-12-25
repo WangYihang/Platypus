@@ -87,6 +87,10 @@ Windows 上的终端使用 ConPTY，需要 Windows 10 1809 或 Windows Server 20
 
 在 API 里，`GET .../recordings/{id}/cast` 对所有人都只返回屏幕内容，`GET .../recordings/{id}/cast_with_input` 返回完整的文件。
 
+## 拖入文件
+
+把文件或文件夹拖到终端上，就会传到 shell 当前所在的文件夹。详见[拖入文件](transfers.md#拖入文件)。
+
 ## 用 rz 和 sz 传文件
 
 在网页界面的终端里，可以用 `sz` 和 `rz` 传文件，主机上需要安装 `lrzsz` 软件包。它适合在操作主机时顺手传一个小文件；

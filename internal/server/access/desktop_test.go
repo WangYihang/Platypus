@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -66,11 +67,18 @@ func newDesktopScene(t *testing.T) *desktopScene {
 	s.agent = a.connect(t, a.here)
 	connector := forward.NewConnector()
 	go serve(s.agent, func(h *v2pb.StreamHeader, st io.ReadWriteCloser) {
-		if h.Type == v2pb.StreamType_STREAM_TYPE_TCP_CONNECT {
+		switch h.Type {
+		case v2pb.StreamType_STREAM_TYPE_TCP_CONNECT:
 			_ = connector.Serve(context.Background(), st, h.Metadata)
+		case v2pb.StreamType_STREAM_TYPE_DROP_PLACE: // the folder is what was asked for
+			var on v2pb.DropPlaceRequest
+			_ = proto.Unmarshal(h.Metadata, &on)
+			d := on.GetDesktop()
+			_ = link.WriteFrame(st, &v2pb.DropPlaceReply{Sure: true, Place: &v2pb.DropPlace{User: "anna", Folder: fmt.Sprintf("/%s/%d", d.GetProtocol(), d.GetPort())}})
 		}
 	})
-	must(t, a.db.Hosts().SetAgentSupport(t.Context(), a.here.host.AgentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeatureTCPConnect}}))
+	features := []string{plugincompat.FeatureTCPConnect, plugincompat.FeatureDropPlace, plugincompat.FeatureRunAsUser}
+	must(t, a.db.Hosts().SetAgentSupport(t.Context(), a.here.host.AgentID, &plugincompat.Advertisement{Features: features}))
 	s.root = a.sessionOf(t, a.root.ID)
 	must(t, a.db.Projects().AddMember(t.Context(), a.here.id, a.root.ID, "admin")) // a project keeps an admin
 	a.role(t, "viewer-of-desktops", "projects:read", "hosts:read", "desktops:open")
