@@ -14,6 +14,10 @@ Nothing here needs a step before the upgrade. Hosts stay enrolled and agents of 
 - (auth) **Signing in with the secret of the first start**, `POST /api/v1/auth/token` (operation `exchange_token`). It worked
   only while the server had no user. The secret still makes the first administrator: `POST /api/v1/auth/bootstrap`, or the page that
   the server names when it starts. A program signs in with an [access token](docs/api.md). Whoever calls the API is now always a user.
+- (tokens) **Tokens that can do more than they say.** The permissions of a few tokens made before v2.0.0 counted only over MCP: in the REST API they
+  could do all that their owner can, and one without permissions could do so everywhere. Now a token can do what it says, on every
+  surface, and one without permissions can do nothing. **If you still use such a token, add the permissions it needs under *Account → Tokens*.** Up to v2.3.0
+  that page calls it an older token. In the API the field `scopes_enforced` of a token and the warning `scopes_bind` are gone.
 
 ### Added (v2.3.0)
 

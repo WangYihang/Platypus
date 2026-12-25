@@ -817,7 +817,7 @@
                         }
                     },
                     "409": {
-                        "description": "the token is revoked or expired, or an older one (scopes_enforced is false) was to get a new end",
+                        "description": "the token is revoked or expired",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -48490,7 +48490,6 @@
                 "name",
                 "revoked",
                 "scopes",
-                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
@@ -48564,10 +48563,6 @@
                         "type": "string"
                     }
                 },
-                "scopes_enforced": {
-                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
-                    "type": "boolean"
-                },
                 "token_id": {
                     "type": "string"
                 }
@@ -48582,7 +48577,6 @@
                 "name",
                 "revoked",
                 "scopes",
-                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
@@ -48644,10 +48638,6 @@
                     "items": {
                         "type": "string"
                     }
-                },
-                "scopes_enforced": {
-                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
-                    "type": "boolean"
                 },
                 "token_id": {
                     "type": "string"

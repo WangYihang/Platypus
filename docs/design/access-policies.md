@@ -290,8 +290,6 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
    the end. Never more than two secrets work: another new one ends the one from
    before the last. Id and limits stay. The owner may choose a new end with the
    bounds of a new token; the old secret does not get longer by it.
-   An older token, whose scopes do not bind yet, keeps its end until its
-   permissions were saved once.
 
    The old hash is in columns of its own (migration 000120), so an older server
    refuses the old secret at once and takes the new one. What is open knows
@@ -313,8 +311,8 @@ Tests of step 1:
 - The same limit for a tunnel, a terminal, a bulk task and live
   events; making the token smaller ends those that run.
 - A token principal without limits is refused.
-- Migration on SQLite and PostgreSQL: each of the three kinds of old token
-  gets the same answers before and after.
+- Migration on SQLite and PostgreSQL: an old token gets the same answers before
+  and after. (Since v2.4.0 the scopes of every token count everywhere.)
 - The verifier of the release before refuses a limited token.
 - Deleting the last project of a token leaves it with none.
 - Parser: unknown field, double field, other letter case, wrong version,

@@ -45,7 +45,7 @@ func TestCLICode_GivesATokenOnce(t *testing.T) {
 		t.Errorf("answer = %+v", got)
 	}
 	pat, err := e.db.AuthTokens().GetPAT(testCtx(), got.TokenID)
-	if err != nil || pat.UserID != u.ID || !pat.ScopesEnforced {
+	if err != nil || pat.UserID != u.ID {
 		t.Errorf("token = %+v, %v", pat, err)
 	}
 	e.expect(t, http.StatusUnauthorized, "POST", cliExchangePath, "", map[string]any{"code": code})

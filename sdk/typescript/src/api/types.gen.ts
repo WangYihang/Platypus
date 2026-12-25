@@ -134,11 +134,6 @@ export interface AccountPATDetail {
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
-    /**
-     * ScopesEnforced is false for an older token, whose scopes count over
-     * MCP only.
-     */
-    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -168,11 +163,6 @@ export interface AccountPATListItem {
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
-    /**
-     * ScopesEnforced is false for an older token, whose scopes count over
-     * MCP only.
-     */
-    scopes_enforced: boolean;
     token_id: string;
 }
 

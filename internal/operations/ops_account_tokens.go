@@ -17,7 +17,7 @@ import (
 // Personal access tokens. Only a browser session may create or revoke one
 // (authz.ChangeAccount), but a token may end itself (Logout). It may have any permission that its owner holds
 // somewhere; each use is judged by the owner's role there, intersected with
-// the scopes of the token (authz.ScopeMode).
+// the scopes of the token.
 
 // PAT lifetime bounds. TTLs above MaxPATTTL clamp; below MinPATTTL
 // are refused so a client cannot mint near-expired tokens.
@@ -193,7 +193,6 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 	now := time.Now().UTC()
 	pat.TokenID, pat.SecretHash, pat.UserID = id, hash, c.Caller.UserID
 	pat.CreatedAt, pat.ExpiresAt = now, now.Add(ttl)
-	pat.ScopesEnforced = true // on REST as well as MCP
 	if req.MCP {
 		pat.MCPClient = new(string)
 	}

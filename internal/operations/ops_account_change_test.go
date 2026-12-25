@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -61,9 +60,8 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 		},
 	}
 	kinds := map[string]*Caller{
-		"scopes everywhere":    patCaller(root, authz.ScopesEverywhere, OriginREST, "admin:users"),
-		"scopes over MCP only": patCaller(root, authz.ScopesMCPOnly, OriginREST, "admin:users"),
-		"no scopes":            patCaller(root, authz.ScopesNone, OriginREST),
+		"over REST": patCaller(root, OriginREST, "admin:users"),
+		"over MCP":  patCaller(root, OriginMCP, "admin:users"),
 	}
 	for kind, c := range kinds {
 		for name, change := range changes {

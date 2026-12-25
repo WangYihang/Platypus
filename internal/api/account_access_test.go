@@ -57,7 +57,7 @@ func TestAccountAccess(t *testing.T) {
 			"project admin":          {mintSessionForTest(t, db, lead), p.ID, []string{"projects:settings", "files:delete"}, []string{"projects:delete", "admin:users"}},
 			"project admin, another": {mintSessionForTest(t, db, lead), other.ID, nil, []string{"hosts:read", "projects:settings"}},
 			"custom role":            {mintSessionForTest(t, db, shell), p.ID, []string{"hosts:exec"}, []string{"files:delete", "files:write"}},
-			"scoped token":           {mintEnforcedPAT(t, db, root, []string{"hosts:read"}), p.ID, []string{"hosts:read"}, []string{"hosts:exec", "admin:users"}},
+			"scoped token":           {mintPATForTest(t, db, root, []string{"hosts:read"}), p.ID, []string{"hosts:read"}, []string{"hosts:exec", "admin:users"}},
 		} {
 			held := heldPermissions(t, srv.URL, tc.token, tc.project)
 			for _, perm := range tc.held {

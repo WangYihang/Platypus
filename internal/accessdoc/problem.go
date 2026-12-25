@@ -33,7 +33,6 @@ const (
 	CodeRefused           = "refused"            // value: why saving would be refused
 
 	// Warnings.
-	CodeScopesBind    = "scopes_bind"     // the scopes of an old token begin to count everywhere
 	CodeNotThere      = "not_there"       // value: permissions the caller lacks in this one project
 	CodeOwnAdminRoles = "own_admin_roles" // the caller's own role loses admin:roles
 )
@@ -61,7 +60,6 @@ var texts = map[string]string{
 	CodeOnlyNew:           "%q is only for a new token",
 	CodeOtherSlug:         "this role is %q: a role keeps its slug",
 	CodeRefused:           "%s",
-	CodeScopesBind:        "this older token may do more than its permissions say: from now on they count everywhere",
 	CodeNotThere:          "in this project the token can do less, as you do not have %s there",
 	CodeOwnAdminRoles:     "your own role would no longer manage roles",
 }

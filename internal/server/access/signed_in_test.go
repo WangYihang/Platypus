@@ -50,7 +50,7 @@ func (s *accessServer) endedTokens(t *testing.T) map[string]string {
 		return s.db.AuthTokens().CreateSession(ctx, &storage.UserSession{TokenID: id, SecretHash: hash, UserID: s.root.ID, CreatedAt: then, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: then.Add(time.Minute)})
 	})
 	expiredToken := old(optoken.PATPrefix, func(id string, hash []byte) error {
-		return s.db.AuthTokens().CreatePAT(ctx, &storage.PAT{TokenID: id, SecretHash: hash, UserID: s.root.ID, Name: "expired", Scopes: []string{"hosts:read"}, ScopesEnforced: true, Projects: storage.TokenProjects{All: true}, CreatedAt: then, ExpiresAt: then.Add(time.Minute)})
+		return s.db.AuthTokens().CreatePAT(ctx, &storage.PAT{TokenID: id, SecretHash: hash, UserID: s.root.ID, Name: "expired", Scopes: []string{"hosts:read"}, Projects: storage.TokenProjects{All: true}, CreatedAt: then, ExpiresAt: then.Add(time.Minute)})
 	})
 	live := s.sessionOf(t, s.root.ID)
 	return map[string]string{
@@ -147,7 +147,7 @@ func TestSignedInCallersOfTheSharedRoutes(t *testing.T) {
 	id, _, hash, token, err := optoken.Generate(optoken.PATPrefix)
 	must(t, err)
 	now := time.Now().UTC()
-	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{TokenID: id, SecretHash: hash, UserID: s.root.ID, Name: "elsewhere", Scopes: []string{"hosts:read"}, ScopesEnforced: true,
+	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{TokenID: id, SecretHash: hash, UserID: s.root.ID, Name: "elsewhere", Scopes: []string{"hosts:read"},
 		Projects: storage.TokenProjects{All: true}, Addresses: []string{"203.0.113.7"}, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}))
 	for _, route := range []string{"GET /api/v1/info", "POST /api/v1/ws/ticket"} {
 		method, path, _ := strings.Cut(route, " ")

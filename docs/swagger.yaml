@@ -13686,11 +13686,6 @@ definitions:
         items:
           type: string
         type: array
-      scopes_enforced:
-        description: |-
-          ScopesEnforced is false for an older token, whose scopes count over
-          MCP only.
-        type: boolean
       token_id:
         type: string
     required:
@@ -13701,7 +13696,6 @@ definitions:
     - name
     - revoked
     - scopes
-    - scopes_enforced
     - token_id
     type: object
   internal_api.accountPATListItem:
@@ -13751,11 +13745,6 @@ definitions:
         items:
           type: string
         type: array
-      scopes_enforced:
-        description: |-
-          ScopesEnforced is false for an older token, whose scopes count over
-          MCP only.
-        type: boolean
       token_id:
         type: string
     required:
@@ -13765,7 +13754,6 @@ definitions:
     - name
     - revoked
     - scopes
-    - scopes_enforced
     - token_id
     type: object
   internal_api.activeJobJSON:
@@ -18923,8 +18911,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: the token is revoked or expired, or an older one (scopes_enforced
-            is false) was to get a new end
+          description: the token is revoked or expired
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
