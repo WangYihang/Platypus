@@ -19,7 +19,7 @@ func week() *Report {
 	n := func(n int) *int { return &n }
 	checked := ago(0, 5)
 	r := &Report{
-		Project: "商城生产环境", ServerVersion: "v2.3.0", From: ago(7, 0), To: to, Zone: zone, Hosts: 18,
+		Project: "商城生产环境", ServerVersion: "v2.2.0", From: ago(7, 0), To: to, Zone: zone, Hosts: 18,
 		Disks: []Disk{{"db-fra-01", "/var", 96, n(88)}, {"web-fra-01", "/", 91, n(90)}},
 		Updates: []Updates{
 			{"web-ams-01", 23, n(61), checked}, {"db-sjc-01", 18, n(44), checked}, {"mail-fra-01", 4, n(12), checked},
@@ -51,7 +51,7 @@ func TestSamples(t *testing.T) {
 	}
 	for _, l := range []translate.Language{translate.Chinese, translate.English} {
 		var b bytes.Buffer
-		if err := WritePDF(&b, week(), l); err != nil {
+		if _, err := WritePDF(&b, week(), l); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(dir, "weekly-"+string(l)+".pdf"), b.Bytes(), 0o600); err != nil {
@@ -71,7 +71,7 @@ func TestLargeProject(t *testing.T) {
 		r.NoData = append(r.NoData, NoData{Host: name, Disks: true})
 	}
 	var b bytes.Buffer
-	if err := WritePDF(&b, r, translate.Chinese); err != nil || b.Len() > 2<<20 {
+	if _, err := WritePDF(&b, r, translate.Chinese); err != nil || b.Len() > 2<<20 {
 		t.Errorf("%d bytes, %v", b.Len(), err)
 	}
 	t.Logf("%d bytes", b.Len())

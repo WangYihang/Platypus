@@ -15,6 +15,8 @@ const (
 	MaxRows = 200
 	// maxTasks is how many the overview names.
 	maxTasks = 6
+	// mailTasks is how many of them a mail names.
+	mailTasks = 3
 	// verySoon is how full a disk is that comes before other tasks, in percent.
 	verySoon = 95
 )
@@ -113,29 +115,61 @@ func (w writer) overview(names map[string]string) []pdfbook.Block {
 }
 
 func (w writer) figures() []pdfbook.Figure {
+	out := []pdfbook.Figure{}
+	for _, f := range w.numbersOfWeek() {
+		note := ""
+		if n := len(f.Notes); n > 0 {
+			note = f.Notes[n-1]
+		}
+		out = append(out, pdfbook.Figure{Value: strconv.Itoa(f.Value), Label: f.Label, Note: note})
+	}
+	return out
+}
+
+func (w writer) numbersOfWeek() []Figure {
 	r := w.r
 	updates := 0
 	for _, u := range r.Updates {
 		updates += u.Security
 	}
-	figure := func(n int, label translate.Text, note string) pdfbook.Figure {
-		return pdfbook.Figure{Value: strconv.Itoa(n), Label: w.t(label), Note: note}
+	disks, alerts, offline := "", "", ""
+	if len(r.Disks) > 0 {
+		disks = "high"
+		if r.Disks[0].Percent >= verySoon {
+			disks = "critical"
+		}
 	}
-	return []pdfbook.Figure{
-		figure(len(r.Disks), disksFigure, w.t(ofHosts, r.Hosts)),
-		figure(len(r.Updates), updatesFigure, w.t(updatesInAll, updates)),
-		figure(r.Alerts.Opened, alertsFigure, w.change()),
-		figure(len(r.Offline), offlineFigure, ""),
-		figure(len(r.NoData), noDataFigure, ""),
+	if len(r.Alerts.Open) > 0 && slices.Index(Severities, r.Alerts.Open[0].Severity) <= 1 {
+		alerts = r.Alerts.Open[0].Severity
+	}
+	if len(r.Offline) > 0 {
+		offline = "high"
+	}
+	changes := []string{w.t(stillOpen, r.Alerts.Active)}
+	if r.Alerts.WeekBefore != nil {
+		changes = append(changes, w.change())
+	}
+	return []Figure{
+		{len(r.Disks), w.t(disksFigure), []string{w.t(ofHosts, r.Hosts)}, disks},
+		{len(r.Updates), w.t(updatesFigure), []string{w.t(updatesInAll, updates)}, ""},
+		{r.Alerts.Opened, w.t(alertsFigure), changes, alerts},
+		{len(r.Offline), w.t(offlineFigure), nil, offline},
+		{len(r.NoData), w.t(noDataFigure), nil, ""},
 	}
 }
 
-// change compares the alerts with those of the week before.
+func (w writer) digest() Digest {
+	d := Digest{Figures: w.numbersOfWeek()}
+	tasks := w.tasks()
+	for _, t := range tasks[:min(len(tasks), mailTasks)] {
+		d.Tasks = append(d.Tasks, Task{t.what, t.host})
+	}
+	return d
+}
+
+// change compares the alerts with those of the week before, which are known.
 func (w writer) change() string {
 	a := w.r.Alerts
-	if a.WeekBefore == nil {
-		return w.t(stillOpen, a.Active)
-	}
 	switch d := a.Opened - *a.WeekBefore; {
 	case d > 0:
 		return w.t(moreAlerts, d)

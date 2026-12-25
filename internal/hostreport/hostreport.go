@@ -60,5 +60,6 @@ func WriteHTML(w io.Writer, r *operations.HostReport, l Language) error {
 
 // WritePDF writes the report as a PDF for A4 paper.
 func WritePDF(w io.Writer, r *operations.HostReport, l Language) error {
-	return pdfbook.Write(w, newBook(r, l))
+	_, err := pdfbook.Write(w, newBook(r, l))
+	return err
 }

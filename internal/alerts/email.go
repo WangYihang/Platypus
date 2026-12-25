@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"html"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -150,48 +149,51 @@ func (m message) email(server *notify.SMTP, to, earlier []string) ([]byte, error
 	return b.Bytes(), nil
 }
 
-// writeTexts writes the mail twice, for programs with and without HTML.
-func (m message) writeTexts(parts *multipart.Writer) error {
-	for _, part := range [][2]string{{"text/plain", m.emailText()}, {"text/html", m.emailHTML()}} {
-		w, err := parts.CreatePart(textproto.MIMEHeader{
-			"Content-Type": {part[0] + "; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"},
-		})
-		if err != nil {
-			return err
-		}
-		q := quotedprintable.NewWriter(w)
-		if _, err := q.Write([]byte(part[1])); err != nil {
-			return err
-		}
-		if err := q.Close(); err != nil {
-			return err
-		}
+// part begins a part of a mail.
+func part(in *multipart.Writer, kind, encoding string, more ...string) (io.Writer, error) {
+	h := textproto.MIMEHeader{"Content-Type": {kind}}
+	if encoding != "" {
+		h.Set("Content-Transfer-Encoding", encoding)
 	}
-	return parts.Close()
+	for i := 0; i+1 < len(more); i += 2 {
+		h.Set(more[i], more[i+1])
+	}
+	return in.CreatePart(h)
 }
 
-// writeMixed writes the texts and the report.
-func (m message) writeMixed(parts *multipart.Writer) error {
-	var texts bytes.Buffer
-	both := multipart.NewWriter(&texts)
-	if err := m.writeTexts(both); err != nil {
+// nested is a part that has the parts that write writes.
+func nested(in *multipart.Writer, kind string, write func(*multipart.Writer) error) error {
+	var b bytes.Buffer
+	parts := multipart.NewWriter(&b)
+	if err := write(parts); err != nil {
 		return err
 	}
-	w, err := parts.CreatePart(textproto.MIMEHeader{"Content-Type": {`multipart/alternative; boundary="` + both.Boundary() + `"`}})
+	w, err := part(in, kind+`; boundary="`+parts.Boundary()+`"`, "")
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write(texts.Bytes()); err != nil {
-		return err
-	}
-	name := map[string]string{"filename": m.reportName()}
-	w, err = parts.CreatePart(textproto.MIMEHeader{
-		"Content-Type": {"application/pdf"}, "Content-Transfer-Encoding": {"base64"}, "Content-Disposition": {mime.FormatMediaType("attachment", name)},
-	})
+	_, err = w.Write(b.Bytes())
+	return err
+}
+
+func writeText(in *multipart.Writer, kind, text string) error {
+	w, err := part(in, kind+"; charset=utf-8", "quoted-printable")
 	if err != nil {
 		return err
 	}
-	encoded := base64.StdEncoding.EncodeToString(m.report)
+	q := quotedprintable.NewWriter(w)
+	if _, err := q.Write([]byte(text)); err != nil {
+		return err
+	}
+	return q.Close()
+}
+
+func writeFile(in *multipart.Writer, kind string, content []byte, more ...string) error {
+	w, err := part(in, kind, "base64", more...)
+	if err != nil {
+		return err
+	}
+	encoded := base64.StdEncoding.EncodeToString(content)
 	for len(encoded) > 0 {
 		n := min(76, len(encoded)) // the most that a line of a mail has
 		if _, err := io.WriteString(w, encoded[:n]+"\r\n"); err != nil {
@@ -199,7 +201,40 @@ func (m message) writeMixed(parts *multipart.Writer) error {
 		}
 		encoded = encoded[n:]
 	}
-	return parts.Close()
+	return nil
+}
+
+// writeTexts writes the mail twice, for programs with and without HTML. The
+// pictures of the HTML come with it: nothing is fetched when it is opened.
+func (m message) writeTexts(parts *multipart.Writer) error {
+	page, err := m.emailHTML()
+	if err != nil {
+		return err
+	}
+	if err := writeText(parts, "text/plain", m.emailText()); err != nil {
+		return err
+	}
+	err = nested(parts, "multipart/related", func(in *multipart.Writer) error {
+		if err := writeText(in, "text/html", page); err != nil {
+			return err
+		}
+		for name, picture := range map[string][]byte{"wave": mailWave, "mark": mailMark} {
+			if err := writeFile(in, "image/png", picture, "Content-Id", "<"+name+">", "Content-Disposition", `inline; filename="`+name+`.png"`); err != nil {
+				return err
+			}
+		}
+		return in.Close()
+	})
+	return errors.Join(err, parts.Close())
+}
+
+// writeMixed writes the texts and the report.
+func (m message) writeMixed(parts *multipart.Writer) error {
+	if err := nested(parts, "multipart/alternative", m.writeTexts); err != nil {
+		return err
+	}
+	name := map[string]string{"filename": m.reportName()}
+	return errors.Join(writeFile(parts, "application/pdf", m.report, "Content-Disposition", mime.FormatMediaType("attachment", name)), parts.Close())
 }
 
 // reportName is that of the file, without characters that a system refuses.
@@ -218,41 +253,31 @@ func (m message) why() string {
 	return mailWhy.In(m.language, shorten(m.project.Name, 200, plain), m.channel)
 }
 
-func (m message) lateLine(end string) string {
-	if m.late == "" {
-		return ""
-	}
-	return m.late + end
-}
-
 // emailBody has only the counts when the report has the rest.
-func (m message) emailBody(clean func(string) string) string {
-	text := m.text(emailText, clean)
+func (m message) emailBody() string {
+	text := strings.TrimRight(m.text(emailText, plain), "\n")
 	switch {
 	case m.report != nil:
-		return text + "\n\n" + clean(seeAttached.In(m.language))
+		if len(m.digest.Tasks) > 0 {
+			text += "\n\n" + firstTasks.In(m.language) + colon.In(m.language)
+		}
+		for i, t := range m.digest.Tasks {
+			text += fmt.Sprintf("\n%d. %s (%s)", i+1, t.What, t.Host)
+		}
+		return text + "\n\n" + seeAttached.In(m.language)
 	case m.noReport:
-		return strings.TrimRight(text, "\n") + "\n\n" + clean(notAttached.In(m.language)) + "\n"
+		return text + "\n\n" + notAttached.In(m.language)
 	}
 	return text
 }
 
 func (m message) emailText() string {
 	href, label := m.link()
-	return m.title() + "\n\n" + m.lateLine("\n\n") + m.emailBody(plain) + "\n\n" + label + colon.In(m.language) + href + "\n\n-- \n" + m.why() + "\n"
-}
-
-func (m message) emailHTML() string {
-	href, label := m.link()
-	lines := strings.Split(m.emailBody(html.EscapeString), "\n")
-	for i, l := range lines {
-		if m.summary != nil && strings.HasPrefix(l, m.web+"/") {
-			lines[i] = `<a href="` + html.EscapeString(l) + `">` + html.EscapeString(l) + `</a>`
-		}
+	late := ""
+	if m.late != "" {
+		late = m.late + "\n\n"
 	}
-	return "<!DOCTYPE html><html lang=\"" + string(m.language) + "\"><body style=\"font-family:sans-serif;font-size:14px\">\n<h3>" + html.EscapeString(m.title()) +
-		"</h3>\n<p>" + m.lateLine("</p>\n<p>") + strings.Join(lines, "<br>\n") + "</p>\n<p><a href=\"" + html.EscapeString(href) + "\">" + label +
-		"</a></p>\n<p style=\"color:#666;font-size:12px\">" + html.EscapeString(m.why()) + "</p>\n</body></html>\n"
+	return m.title() + "\n\n" + late + m.emailBody() + "\n\n" + label + colon.In(m.language) + href + "\n\n-- \n" + m.why() + "\n"
 }
 
 // mails are those of a message to ch, nil when it sends none.

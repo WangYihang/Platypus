@@ -87,7 +87,31 @@ type NoData struct {
 	Disks, Updates bool // what is not known
 }
 
+// Digest is what a mail with the report shows of it.
+type Digest struct {
+	Figures []Figure
+	// Tasks are the first of what needs doing.
+	Tasks []Task
+	Pages int
+}
+
+// Figure is a number of the week. Severity is how much it matters, "" when it
+// does not ask for attention.
+type Figure struct {
+	Value    int
+	Label    string
+	Notes    []string
+	Severity string
+}
+
+// Task is something to do, and where.
+type Task struct{ What, Host string }
+
 // WritePDF writes the report for A4 paper.
-func WritePDF(w io.Writer, r *Report, l translate.Language) error {
-	return pdfbook.Write(w, writer{l, r}.book())
+func WritePDF(w io.Writer, r *Report, l translate.Language) (Digest, error) {
+	doc := writer{l, r}
+	pages, err := pdfbook.Write(w, doc.book())
+	d := doc.digest()
+	d.Pages = pages
+	return d, err
 }

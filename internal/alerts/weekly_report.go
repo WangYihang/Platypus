@@ -27,16 +27,16 @@ func (w *Channels) attachReport(ctx context.Context, m *message) {
 	}
 	w.report.Lock()
 	defer w.report.Unlock()
-	summary, pdf, err := w.weeklyReport(ctx, *m)
+	summary, digest, pdf, err := w.weeklyReport(ctx, *m)
 	if err != nil {
 		w.logger.Warn("weekly report not made", slog.String("project_id", m.project.ID), slog.String("error", err.Error()))
 		m.noReport = true
 		return
 	}
-	m.summary, m.report = summary, pdf
+	m.summary, m.digest, m.report = summary, digest, pdf
 }
 
-func (w *Channels) weeklyReport(ctx context.Context, m message) (s *storage.WeeklySummary, pdf []byte, err error) {
+func (w *Channels) weeklyReport(ctx context.Context, m message) (s *storage.WeeklySummary, digest weeklyreport.Digest, pdf []byte, err error) {
 	defer func() {
 		// Names come from hosts: what the PDF library cannot take must not stop the server.
 		if r := recover(); r != nil {
@@ -45,16 +45,16 @@ func (w *Channels) weeklyReport(ctx context.Context, m message) (s *storage.Week
 	}()
 	s, report, err := w.gatherReport(ctx, m)
 	if err != nil {
-		return nil, nil, err
+		return nil, digest, nil, err
 	}
 	var b bytes.Buffer
-	if err := weeklyreport.WritePDF(&b, report, m.language); err != nil {
-		return nil, nil, err
+	if digest, err = weeklyreport.WritePDF(&b, report, m.language); err != nil {
+		return nil, digest, nil, err
 	}
 	if b.Len() > maxReport {
-		return nil, nil, fmt.Errorf("the PDF has %d bytes, more than %d", b.Len(), maxReport)
+		return nil, digest, nil, fmt.Errorf("the PDF has %d bytes, more than %d", b.Len(), maxReport)
 	}
-	return s, b.Bytes(), nil
+	return s, digest, b.Bytes(), nil
 }
 
 // gatherReport reads the week of the summary of m again, with the whole lists.

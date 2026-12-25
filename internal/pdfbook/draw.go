@@ -49,19 +49,19 @@ func colourOf(s Style) colour {
 func isBold(s Style) bool { return s == Strong || strings.HasPrefix(string(s), "sev ") }
 
 // Write writes b as a PDF.
-func Write(w io.Writer, b *Book) error {
+func Write(w io.Writer, b *Book) (pages int, err error) {
 	p, err := newPaper(b)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if err := p.cover(b); err != nil {
-		return err
+		return 0, err
 	}
 	p.contents(b)
 	for i := range b.Chapters {
 		p.chapter(&b.Chapters[i])
 	}
-	return p.finish(w, b.Footer)
+	return p.pdf.PageCount(), p.finish(w, b.Footer)
 }
 
 func (p *paper) chapter(c *Chapter) {

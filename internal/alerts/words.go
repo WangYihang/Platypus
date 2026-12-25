@@ -146,11 +146,19 @@ var (
 
 // What only mails say.
 var (
-	seeAttached = translate.Both("The attached PDF has the details.", "详情见附件。")
-	notAttached = translate.Both("The PDF report could not be made this time.", "本次未能生成 PDF 报告。")
-	reportName  = translate.Both("Weekly report %s %s to %s.pdf", "每周报告-%s-%s至%s.pdf")
-	mailLate    = translate.Both("This mail is late: the first of what it tells was due at %s.", "这封邮件晚到了：其中最早的内容本应在 %s 发送。")
-	mailWhy     = translate.Both("You get this because an admin of the project %s on Platypus entered your address in the channel %s. They can remove it.",
+	firstTasks   = translate.Both("What to do first", "优先处理")
+	weeklyWord   = translate.Both("Weekly summary", "每周摘要")
+	testWord     = translate.Both("Test message", "测试消息")
+	deletedWord  = translate.Both("Alerts that have been deleted since", "告警已被删除")
+	periodOf     = translate.Both("%s to %s", "%s至%s")
+	dateFormat   = translate.Both("Jan 2, 2006", "2006年1月2日")
+	pagesAndSize = translate.Both("%d pages, %d kB", "%d 页，%d kB")
+	attachedFile = translate.Both("Attached: %s", "附件：%s")
+	seeAttached  = translate.Both("The attached PDF has the details.", "详情见附件。")
+	notAttached  = translate.Both("The PDF report could not be made this time.", "本次未能生成 PDF 报告。")
+	reportName   = translate.Both("Weekly report %s %s to %s.pdf", "每周报告-%s-%s至%s.pdf")
+	mailLate     = translate.Both("This mail is late: the first of what it tells was due at %s.", "这封邮件晚到了：其中最早的内容本应在 %s 发送。")
+	mailWhy      = translate.Both("You get this because an admin of the project %s on Platypus entered your address in the channel %s. They can remove it.",
 		"你收到这封邮件，是因为 Platypus 上项目“%s”的管理员在渠道“%s”里填写了你的地址。他们可以删除它。")
 )
 
