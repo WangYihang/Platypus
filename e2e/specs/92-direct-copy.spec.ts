@@ -70,18 +70,18 @@ test.afterEach(async () => {
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** Turns both switches on, and returns what runs `platypus-cli cp`. */
+/** Turns both switches on, and returns what runs `platypus-cli cp`. The host is named by its ID:
+ *  other tests leave hosts of the same name. */
 async function ready() {
     await api("PUT", "/projects/default/direct_policy", { enabled: true });
     await set("direct.enabled", true);
     await set("public_address.stun_servers", [`${mine}:${stun.address().port}`]);
     fs.writeFileSync(file("ca.pem"), (await api("GET", "/install/trust")).tls_ca_pem);
-    const { hostname } = await api("GET", `/projects/default/hosts/${BASELINE_HOST_ID}`);
     const cp = (from: string, to: string) =>
         run(path.join(REPO_ROOT, "build", "platypus-cli"), ["cp", from, to], {
             env: { ...process.env, HOME: dir, PLATYPUS_SERVER: line.url, PLATYPUS_TOKEN: process.env.PLATYPUS_E2E_ADMIN_TOKEN, PLATYPUS_CA: file("ca.pem"), PLATYPUS_PROJECT: "default" },
         });
-    return { hostname, cp };
+    return cp;
 }
 const file = (name: string) => path.join(dir, name);
 const directCopies = async () => ((await api("GET", "/projects/default/activities?limit=100")).items as { action: string }[]).filter((a) => a.action === "file.direct").length;
@@ -93,15 +93,15 @@ test("a large file goes directly once the switches are on", async ({ page }) => 
     await expect(allow).not.toBeChecked();
     await allow.click();
     await expect(allow).toBeChecked();
-    const { hostname, cp } = await ready();
+    const cp = await ready();
     const before = await directCopies();
 
     const content = randomBytes(64 * MiB);
     fs.writeFileSync(file("here"), content);
-    await cp(file("here"), `${hostname}:${file("up")}`);
+    await cp(file("here"), `${BASELINE_HOST_ID}:${file("up")}`);
     expect(content.equals(fs.readFileSync(file("up")))).toBe(true);
     expect(line.sent()).toBeLessThan(content.length / 2);
-    await cp(`${hostname}:${file("up")}`, file("down"));
+    await cp(`${BASELINE_HOST_ID}:${file("up")}`, file("down"));
     expect(content.equals(fs.readFileSync(file("down")))).toBe(true);
 
     expect(await directCopies()).toBe(before + 2);
@@ -115,12 +115,12 @@ test("a direct copy goes on after the server was stopped and started", async () 
     await stopBackend();
     await restartBackend({ PLATYPUS_SHUTDOWN_GRACE: "1s" });
     await expect.poll(async () => (await api("GET", `/projects/default/hosts/${BASELINE_HOST_ID}`)).online, { timeout: 60_000 }).toBe(true);
-    const { hostname, cp } = await ready();
+    const cp = await ready();
     const content = randomBytes(256 * MiB);
     fs.writeFileSync(file("here"), content);
-    for (const [from, to] of [[`${hostname}:${file("here")}`, "down"], [file("here"), "up"]] as const) {
+    for (const [from, to] of [[`${BASELINE_HOST_ID}:${file("here")}`, "down"], [file("here"), "up"]] as const) {
         const before = await directCopies();
-        const copy = cp(from, to === "up" ? `${hostname}:${file("up")}` : file("down"));
+        const copy = cp(from, to === "up" ? `${BASELINE_HOST_ID}:${file("up")}` : file("down"));
         await expect.poll(directCopies, { intervals: [20], timeout: 60_000 }).toBe(before + 1);
         // It waits, so that it cannot end before the server does.
         copy.child.kill("SIGSTOP");

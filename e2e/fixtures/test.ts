@@ -106,9 +106,9 @@ function isRecordingOnDisk(m: Capture): boolean {
     return /status of 404/.test(m.text) && /\/recordings\/[^/]+\/download_url$/.test(m.location ?? "");
 }
 
-// An upload or a download that goes on, asked for before the agent is back.
+// An upload, a download or an archive that goes on, asked for before the agent is back.
 function isTransferWaiting(m: Capture): boolean {
-    return /status of 404/.test(m.text) && /\/fs\/(uploads\/[^/]+$|read\?.*&offset=0&length=0$)/.test(m.location ?? "");
+    return /status of 404/.test(m.text) && /\/fs\/(archive$|uploads\/[^/]+$|read\?.*&offset=0&length=0$)/.test(m.location ?? "");
 }
 
 // The checks of a Windows host whose agent is too old for them; the page then
