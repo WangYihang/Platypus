@@ -226,13 +226,12 @@ func (s *Share) endTyping(why string) func() {
 }
 
 // beginTurn tells the stream who types from now on, unless that is over already.
+// The caller holds s.turn.
 func (s *Share) beginTurn(t *typing) {
 	turns, ok := s.Stream.(Turns)
 	if !ok {
 		return
 	}
-	s.turn.Lock()
-	defer s.turn.Unlock()
 	s.mu.Lock()
 	now := s.typing
 	s.mu.Unlock()
