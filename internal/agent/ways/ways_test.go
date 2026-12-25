@@ -49,6 +49,11 @@ type lab struct {
 	list  *v2pb.RelayHosts
 	hosts map[string]*seenLink
 	far   time.Duration // the server is from its hosts
+
+	// Of new hosts with a join key: their requests, and how many of the next
+	// get no answer or a refusal.
+	requests     []joinRequest
+	lose, refuse atomic.Int64
 }
 
 type seenLink struct {
@@ -115,7 +120,11 @@ func (l *lab) enroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	der := l.sign(req.GetHostname(), csr.PublicKey)
-	b, _ = proto.Marshal(&v2pb.EnrollResponse{AgentId: req.GetHostname(), CertPem: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), CaPem: l.caPEM})
+	resp := &v2pb.EnrollResponse{AgentId: req.GetHostname(), CertPem: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), CaPem: l.caPEM}
+	if !l.joinAnswer(w, req, resp) {
+		return
+	}
+	b, _ = proto.Marshal(resp)
 	b, _ = sealer.Seal(b)
 	_, _ = w.Write(b)
 }

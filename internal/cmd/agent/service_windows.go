@@ -103,7 +103,11 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 		}
 		defer oldLock.release()
 	}
-	pending, err := enrollForService(opts, data, func() { taken = false })
+	pending := false
+	joins, err := leaveJoinKey(opts, data)
+	if err == nil && !joins {
+		pending, err = enrollForService(opts, data, func() { taken = false })
+	}
 	if err != nil {
 		if taken {
 			// Not to be in the way of the next try.
@@ -146,6 +150,9 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 	}
 	fmt.Printf("platypus-agent: installed as the service %s, which starts with Windows. Log: %s\n",
 		serviceName, filepath.Join(data, serviceLogDir, "agent.log"))
+	if joins {
+		fmt.Println("platypus-agent: the service joins with the join key now, and goes on until that works. Its log says what it tries")
+	}
 	if pending {
 		fmt.Println("platypus-agent: an administrator has to approve this host in the web UI")
 	}

@@ -48,6 +48,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	// for enrollment/retry.
 	_ = os.Unsetenv(options.EnvInstallToken)
 	_ = os.Unsetenv(options.EnvEnrollThrough)
+	_ = os.Unsetenv(options.EnvJoinKey)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(logTo, opts.LogFormat, hostname)
 	for _, name := range opts.WithoutEffect {
@@ -78,6 +79,19 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
 
+	// Migrate any pre-multi-CA flat layout so the active pointer
+	// becomes meaningful before we read it.
+	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
+		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
+	}
+	if err := joinFirst(ctx, logger, opts, identityDir); err != nil {
+		if ctx.Err() != nil {
+			logger.Info("agent stopped")
+			return &ending.Ender{}
+		}
+		printUsage(err)
+		os.Exit(1)
+	}
 	recallServer(opts, identityDir)
 	if err := checkInputs(opts, identityDir, agent.HasPersistedIdentity); err != nil {
 		printUsage(err)
@@ -86,11 +100,6 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 
 	limitHeapGrowth()
 
-	// Migrate any pre-multi-CA flat layout so the active pointer
-	// becomes meaningful before we read it.
-	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
-		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
-	}
 	promoteAgentID(identityDir)
 	endpoint := fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
 	// Never the token itself: this line is forwarded to the server

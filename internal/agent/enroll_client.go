@@ -31,6 +31,12 @@ type EnrollOptions struct {
 	MachineID  string
 	TLSConfig  *tls.Config
 	HTTPClient *http.Client
+	// Send, when set, carries the sealed request in place of HTTPS (#680).
+	Send func(ctx context.Context, sealed []byte) (status int, body []byte, err error)
+	// CSR and PrivateKey belong together, to ask once more for the same
+	// certificate. Without them there is a new key.
+	CSR        []byte
+	PrivateKey ed25519.PrivateKey
 
 	// ServerKey is the pinned server static public key (32 bytes).
 	ServerKey []byte
@@ -68,6 +74,10 @@ type EnrollResult struct {
 	// here as a convenience so callers that only want the key don't
 	// have to reach through the struct.
 	PrivateKey ed25519.PrivateKey
+	// ServerEndpoint (host:port) and TLSCAPEM are said to a host with a join
+	// key, which may have come through another one and know neither.
+	ServerEndpoint string
+	TLSCAPEM       []byte
 }
 
 // ErrEnrollBadResponse is returned when the server replies with an
@@ -76,11 +86,24 @@ type EnrollResult struct {
 // problem" from "PAT is invalid".
 var ErrEnrollBadResponse = errors.New("agent: enroll: unexpected server response")
 
+// EnrollRefused is an answer that is no success. Its text is not
+// authenticated.
+type EnrollRefused struct {
+	Status int
+	Text   string
+}
+
+func (e *EnrollRefused) Error() string {
+	return fmt.Sprintf("%v: status %d: %s", ErrEnrollBadResponse, e.Status, e.Text)
+}
+
+func (e *EnrollRefused) Unwrap() error { return ErrEnrollBadResponse }
+
 // Enroll enrolls once with a PAT, for a new key, and returns what SaveIdentity
 // needs. The error for another status than 2xx has the status and the body, so
 // that an operator sees what the server said.
 func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
-	if opts.ServerURL == "" {
+	if opts.ServerURL == "" && opts.Send == nil {
 		return nil, errors.New("agent: Enroll: ServerURL required")
 	}
 	if opts.PAT == "" {
@@ -90,9 +113,12 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 		return nil, errors.New("agent: Enroll: pinned ServerKey required")
 	}
 
-	csrPEM, priv, err := GenerateCSR()
-	if err != nil {
-		return nil, fmt.Errorf("agent: Enroll generate CSR: %w", err)
+	csrPEM, priv := opts.CSR, opts.PrivateKey
+	if len(csrPEM) == 0 {
+		var err error
+		if csrPEM, priv, err = GenerateCSR(); err != nil {
+			return nil, fmt.Errorf("agent: Enroll generate CSR: %w", err)
+		}
 	}
 
 	enrollReq := &v2pb.EnrollRequest{
@@ -161,13 +187,15 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 		AgentID:    parsed.AgentId,
 		ProjectID:  parsed.ProjectId,
 		ExpiresAt:  time.Unix(parsed.CertExpiresUnix, 0),
+
+		ServerEndpoint: parsed.ServerEndpoint,
+		TLSCAPEM:       []byte(parsed.TlsCaPem),
 	}, nil
 }
 
-// postSealedEnroll seals reqBody to the pinned server key, POSTs it,
+// postSealedEnroll seals reqBody to the pinned server key, sends it,
 // and returns the authenticated, decrypted response payload.
 func postSealedEnroll(ctx context.Context, opts EnrollOptions, reqBody []byte) ([]byte, error) {
-	endpoint := opts.ServerURL + "/api/v1/agents/enroll"
 	host := opts.ServerHost
 	if host == "" {
 		u, err := url.Parse(opts.ServerURL)
@@ -180,35 +208,49 @@ func postSealedEnroll(ctx context.Context, opts EnrollOptions, reqBody []byte) (
 	if err != nil {
 		return nil, fmt.Errorf("agent: Enroll seal request: %w", err)
 	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(sealed))
-	if err != nil {
-		return nil, fmt.Errorf("agent: Enroll build request: %w", err)
+	send := opts.Send
+	if send == nil {
+		client := enrollHTTPClient(opts)
+		send = func(ctx context.Context, sealed []byte) (int, []byte, error) {
+			return PostEnroll(ctx, client, opts.ServerURL, sealed)
+		}
 	}
-	req.Header.Set("Content-Type", link.ContentTypeEnroll)
-
-	resp, err := enrollHTTPClient(opts).Do(req)
+	status, respBody, err := send(ctx, sealed)
 	if err != nil {
-		return nil, fmt.Errorf("agent: Enroll POST %s: %w", endpoint, err)
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
-	if err != nil {
-		return nil, fmt.Errorf("agent: Enroll read response: %w", err)
-	}
-	if resp.StatusCode != http.StatusOK {
+	if status != http.StatusOK {
 		// Error bodies are short plaintext messages from the server
 		// (or whatever sits in front of it); they are unauthenticated
 		// and only ever logged.
-		return nil, fmt.Errorf("%w: status %d: %s",
-			ErrEnrollBadResponse, resp.StatusCode, bytes.TrimSpace(respBody))
+		return nil, &EnrollRefused{Status: status, Text: string(bytes.TrimSpace(respBody))}
 	}
 	payload, err := opener.Open(respBody)
 	if err != nil {
 		return nil, fmt.Errorf("agent: Enroll: %w", err)
 	}
 	return payload, nil
+}
+
+// PostEnroll sends a sealed request to the server at serverURL
+// (https://host:port), and returns what it answers.
+func PostEnroll(ctx context.Context, client *http.Client, serverURL string, sealed []byte) (status int, body []byte, err error) {
+	endpoint := serverURL + "/api/v1/agents/enroll"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(sealed))
+	if err != nil {
+		return 0, nil, fmt.Errorf("agent: Enroll build request: %w", err)
+	}
+	req.Header.Set("Content-Type", link.ContentTypeEnroll)
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("agent: Enroll POST %s: %w", endpoint, err)
+	}
+	defer resp.Body.Close()
+	body, err = io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	if err != nil {
+		return 0, nil, fmt.Errorf("agent: Enroll read response: %w", err)
+	}
+	return resp.StatusCode, body, nil
 }
 
 const enrollTimeout = 30 * time.Second

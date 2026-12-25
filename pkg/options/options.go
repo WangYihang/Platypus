@@ -15,6 +15,7 @@ import (
 
 	"github.com/alecthomas/kong"
 
+	"github.com/WangYihang/Platypus/internal/joinkey"
 	"github.com/WangYihang/Platypus/internal/ops"
 	"github.com/WangYihang/Platypus/internal/telemetry"
 	"github.com/WangYihang/Platypus/internal/utils/secretfile"
@@ -23,7 +24,12 @@ import (
 
 // Options is the parsed CLI surface used by main.go.
 type Options struct {
-	Token      string
+	Token string
+	// JoinKey is a key by which a new host joins by itself (#680), and
+	// JoinKeyFile where to read one when it is needed.
+	JoinKey     string
+	JoinKeyFile string
+
 	RemoteHost string
 	RemotePort int
 	DataDir    string
@@ -77,6 +83,8 @@ type Options struct {
 const (
 	EnvInstallToken     = "PLATYPUS_INSTALL_TOKEN"
 	EnvInstallTokenFile = "PLATYPUS_INSTALL_TOKEN_FILE"
+	EnvJoinKey          = "PLATYPUS_JOIN_KEY"
+	EnvJoinKeyFile      = "PLATYPUS_JOIN_KEY_FILE"
 	EnvServerAddr       = "PLATYPUS_SERVER"
 	EnvDataDir          = "PLATYPUS_DATA_DIR"
 	EnvServerKey        = "PLATYPUS_SERVER_KEY"
@@ -96,7 +104,13 @@ type cli struct {
 	// LegacyToken is the old form `platypus-agent <token>`. It has no env tag,
 	// so that a stray argument, such as the argv[0] that Termux adds, does not
 	// take precedence over PLATYPUS_INSTALL_TOKEN.
-	LegacyToken string `arg:"" optional:"" name:"token" help:"Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN." secret:"true"`
+	LegacyToken string `arg:"" optional:"" name:"token" help:"Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN. 'join', to join with the key that follows, or a join key itself." secret:"true"`
+
+	JoinArg string `arg:"" optional:"" name:"key" help:"With 'join': the join key." secret:"true"`
+
+	JoinKey string `name:"join-key" env:"PLATYPUS_JOIN_KEY" placeholder:"KEY" help:"Join key (pjoin_...) from the web UI: the agent finds a host of the project in its network, or the server, and joins by itself, as often as it takes. The same as 'platypus-agent join KEY'. Ignored after that." secret:"true"`
+
+	JoinKeyFile string `name:"join-key-file" env:"PLATYPUS_JOIN_KEY_FILE" placeholder:"PATH" help:"Read the join key from this file, e.g. in an image. Not needed after the host has joined. Mutually exclusive with --join-key."`
 
 	TokenFile string `name:"install-token-file" env:"PLATYPUS_INSTALL_TOKEN_FILE" placeholder:"PATH" help:"Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN."`
 
@@ -199,6 +213,9 @@ func parseArgs(argv []string) (*Options, error) {
 		return nil, err
 	}
 
+	if err := c.takeJoinKey(); err != nil {
+		return nil, err
+	}
 	token, err := secretfile.Resolve("--install-token", tokenInput(&c), c.TokenFile)
 	if err != nil {
 		return nil, err
@@ -220,6 +237,8 @@ func parseArgs(argv []string) (*Options, error) {
 
 	opts := &Options{
 		Token:         token,
+		JoinKey:       strings.TrimSpace(c.JoinKey),
+		JoinKeyFile:   c.JoinKeyFile,
 		WithoutEffect: withoutEffect(given),
 		ServerKey:     strings.TrimSpace(c.ServerKey),
 		TLSCAPEM:      tlsCA,
@@ -253,6 +272,34 @@ func parseArgs(argv []string) (*Options, error) {
 		}
 	}
 	return opts, nil
+}
+
+// takeJoinKey moves the join key from the arguments, "join KEY" or KEY, to its
+// option. With it there can be no install token.
+func (c *cli) takeJoinKey() error {
+	join := c.LegacyToken == "join"
+	key := c.JoinArg
+	switch {
+	case join:
+		c.LegacyToken = ""
+	case key != "":
+		return errors.New("unexpected second argument: write platypus-agent join KEY")
+	case joinkey.Looks(c.LegacyToken):
+		key, c.LegacyToken = c.LegacyToken, ""
+	}
+	if key != "" {
+		c.JoinKey, c.JoinKeyFile = key, "" // the command line wins over the environment
+	}
+	has := c.JoinKey != "" || c.JoinKeyFile != ""
+	switch {
+	case join && !has:
+		return errors.New("join needs a key: platypus-agent join KEY, or --join-key-file PATH")
+	case c.JoinKey != "" && c.JoinKeyFile != "":
+		return errors.New("--join-key and --join-key-file are mutually exclusive")
+	case has && (tokenInput(c) != "" || c.TokenFile != ""):
+		return errors.New("a host enrolls with a join key or an install token, not both")
+	}
+	return nil
 }
 
 // tokenInput picks the install-token value passed to secretfile.Resolve:

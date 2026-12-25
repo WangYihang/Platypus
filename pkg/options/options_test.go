@@ -16,7 +16,7 @@ func clearAgentEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
 		EnvInstallToken, EnvInstallTokenFile, EnvServerAddr, EnvDataDir,
-		EnvServerKey, EnvTLSCA, EnvTLSCAFile,
+		EnvServerKey, EnvTLSCA, EnvTLSCAFile, EnvJoinKey, EnvJoinKeyFile,
 	} {
 		t.Setenv(k, "")
 	}
@@ -349,5 +349,39 @@ func TestParseArgs_Pyroscope(t *testing.T) {
 	if _, err := parseArgs([]string{"--server", "h:1", "--pyroscope-url", "ftp://x", "tok"}); err == nil ||
 		!strings.Contains(err.Error(), "PLATYPUS_AGENT_PYROSCOPE_URL") {
 		t.Errorf("bad url: err = %v", err)
+	}
+}
+
+func TestParseArgs_JoinKey(t *testing.T) {
+	const key = "pjoin_eyJr"
+	for name, c := range map[string]struct {
+		env       string
+		args      []string
+		key, file string
+		fails     bool
+	}{
+		"join KEY":            {args: []string{"join", key}, key: key},
+		"options before":      {args: []string{"--data-dir", "/d", "join", key}, key: key},
+		"the key alone":       {args: []string{key}, key: key},
+		"option":              {args: []string{"--join-key", key}, key: key},
+		"environment":         {env: "pjoin_env", key: "pjoin_env"},
+		"arguments win":       {env: "pjoin_env", args: []string{"join", key}, key: key},
+		"join with a file":    {args: []string{"join", "--join-key-file", "/no/such"}, file: "/no/such"}, // read when needed
+		"join without a key":  {args: []string{"join"}, fails: true},
+		"key and file":        {args: []string{"--join-key", key, "--join-key-file", "/f"}, fails: true},
+		"with a token":        {args: []string{"join", key, "--install-token", "plt_a.b"}, fails: true},
+		"token and something": {args: []string{"plt_a.b", key}, fails: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			clearAgentEnv(t)
+			t.Setenv(EnvJoinKey, c.env)
+			opts, err := parseArgs(c.args)
+			if (err != nil) != c.fails {
+				t.Fatalf("error = %v", err)
+			}
+			if err == nil && (opts.JoinKey != c.key || opts.JoinKeyFile != c.file || opts.Token != "") {
+				t.Errorf("key %q, file %q, token %q", opts.JoinKey, opts.JoinKeyFile, opts.Token)
+			}
+		})
 	}
 }

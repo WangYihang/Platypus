@@ -34,6 +34,8 @@ type world struct {
 	links map[string]*simLink
 	ups   map[string]int
 	away  bool // the server
+	// Requests of new hosts that hosts passed on.
+	enrolled atomic.Int64
 }
 
 type host struct {
@@ -397,6 +399,10 @@ func (h *host) startWith(cert tls.Certificate, l List) {
 		Certificate: func() (*tls.Certificate, error) { return &cert, nil },
 		Log:         slog.New(slog.NewTextHandler(w.t.Output(), nil)).With("on", h.name),
 		Dial:        w.dialFrom(h),
+		Enroll: func(_ context.Context, sealed []byte) (int, []byte, error) {
+			w.enrolled.Add(1)
+			return 200, append([]byte("answer to "), sealed...), nil
+		},
 	})
 	h.relay.Learn(l)
 	listen := &simListener{conns: make(chan net.Conn), done: make(chan struct{})}

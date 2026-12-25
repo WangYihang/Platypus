@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"golang.org/x/net/ipv4"
+
+	"github.com/WangYihang/Platypus/internal/joinkey"
 )
 
 // A host without a way asks the networks it is in who else is there. The
@@ -94,6 +96,7 @@ func (s *searcher) each(question bool) {
 func (s *searcher) answer(ctx context.Context) error {
 	b := make([]byte, 64)
 	left, second := 0, time.Time{}
+	var asked questions
 	var own []*net.IPNet // asked for once a second and not for each packet
 	for {
 		n, _, from, err := s.p.ReadFrom(b)
@@ -104,10 +107,16 @@ func (s *searcher) answer(ctx context.Context) error {
 			return err
 		}
 		if time.Since(second) > time.Second {
-			left, second, own = answersASec, time.Now(), networks()
+			left, second, own, asked = answersASec, time.Now(), networks(), questions{}
 		}
 		a, ok := from.(*net.UDPAddr)
 		if err != nil || !ok || !near(own, a.IP) {
+			continue
+		}
+		if joinkey.Asks(b[:n]) {
+			if say := asked.answer(s.r, a.IP, b[:n], s.port); say != nil {
+				_, _ = s.p.WriteTo(say, nil, a)
+			}
 			continue
 		}
 		text := string(b[:n])

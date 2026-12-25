@@ -14,6 +14,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/joinkey"
 )
 
 // Serve carries others that connect to l, until l is closed.
@@ -79,6 +81,10 @@ func (r *Relay) serve(in *tls.Conn, leave func()) {
 		return
 	}
 	state := in.ConnectionState()
+	if state.NegotiatedProtocol == joinkey.ALPN {
+		r.join(in, leave)
+		return
+	}
 	who, err := r.verify(state, x509.ExtKeyUsageClientAuth)
 	if err != nil && len(state.PeerCertificates) > 0 {
 		return

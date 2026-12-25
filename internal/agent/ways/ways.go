@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -279,7 +280,27 @@ func (w *Ways) Take(h *v2pb.RelayHosts) {
 	for _, x := range h.GetTickets() {
 		l.Tickets = append(l.Tickets, relay.Ticket{Hash: x.GetHash(), Left: time.Duration(x.GetSecondsLeft()) * time.Second})
 	}
+	for _, x := range h.GetDoors() {
+		l.Doors = append(l.Doors, relay.Door{Key: x.GetDoor(), Left: time.Duration(x.GetSecondsLeft()) * time.Second})
+	}
 	w.on.relay.Learn(l)
+}
+
+// Prepare is for a host that enrolls before it has Ways: the next Ways of root
+// ask the host at first before others. Without one what was known is forgotten.
+func Prepare(root, first string) error {
+	path := filepath.Join(root, stateFile)
+	if first == "" {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	b, err := json.Marshal(relay.List{Hosts: []relay.Host{{Addrs: []string{first}}}})
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, b, 0o600)
 }
 
 // Enrolled is for an agent that has a new identity: what it knew was of
@@ -382,6 +403,11 @@ func (w *Ways) start() bool {
 			begin := time.Now()
 			err := tls.Client(c, tlsCfg).HandshakeContext(ctx)
 			return time.Since(begin), err
+		},
+		Enroll: func(ctx context.Context, sealed []byte) (int, []byte, error) {
+			t := w.Transport(tlsCfg.Clone())
+			defer t.CloseIdleConnections()
+			return agent.PostEnroll(ctx, &http.Client{Transport: t}, "https://"+w.o.Server, sealed)
 		},
 	})}
 	go func(r *relay.Relay) {
