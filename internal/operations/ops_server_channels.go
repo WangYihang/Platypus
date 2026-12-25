@@ -43,24 +43,24 @@ func (s *Service) registerServerChannels() {
 	audit := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryServer, Action: action}
 	}
-	s.ListServerChannels = define(s, Spec{Name: "list_server_channels", Action: authz.AdminSettings}, serverWide(s.listAlertChannels))
+	s.ListServerChannels = define(s, Spec{Name: "list_server_channels", Action: authz.AdminSettings, Reach: ReachNoHosts}, serverWide(s.listAlertChannels))
 	s.CreateServerChannel = define(s, Spec{
-		Name: "create_server_channel", Action: authz.AdminSettings, SideEffect: Additive, Audit: audit("server_channel.create"),
+		Name: "create_server_channel", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Additive, Audit: audit("server_channel.create"),
 	}, serverWide(s.createAlertChannel))
-	s.ListServerChannelDeliveries = define(s, Spec{Name: "list_server_channel_deliveries", Action: authz.AdminSettings},
+	s.ListServerChannelDeliveries = define(s, Spec{Name: "list_server_channel_deliveries", Action: authz.AdminSettings, Reach: ReachNoHosts},
 		ofServerChannel(s, func(r *ListAlertChannelDeliveriesRequest) string { return r.ID }, s.listAlertChannelDeliveries))
 	s.UpdateServerChannel = define(s, Spec{
-		Name: "update_server_channel", Action: authz.AdminSettings, SideEffect: Destructive, Audit: audit("server_channel.update"),
+		Name: "update_server_channel", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Destructive, Audit: audit("server_channel.update"),
 	}, ofServerChannel(s, func(r *UpdateAlertChannelRequest) string { return r.ID }, s.updateAlertChannel))
 	s.DeleteServerChannel = define(s, Spec{
-		Name: "delete_server_channel", Action: authz.AdminSettings, SideEffect: Destructive, Audit: audit("server_channel.delete"),
+		Name: "delete_server_channel", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Destructive, Audit: audit("server_channel.delete"),
 	}, ofServerChannel(s, channelID, s.deleteAlertChannel))
 	s.TestServerChannel = define(s, Spec{
-		Name: "test_server_channel", Action: authz.AdminSettings, SideEffect: Additive, Audit: audit("server_channel.test"),
+		Name: "test_server_channel", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Additive, Audit: audit("server_channel.test"),
 	}, ofServerChannel(s, channelID, s.testAlertChannel))
-	s.PreviewServerHostMessage = define(s, Spec{Name: "preview_server_host_message", Action: authz.AdminSettings}, serverWide(s.previewHostMessage))
+	s.PreviewServerHostMessage = define(s, Spec{Name: "preview_server_host_message", Action: authz.AdminSettings, Reach: ReachNoHosts}, serverWide(s.previewHostMessage))
 	s.RetryServerDelivery = define(s, Spec{
-		Name: "retry_server_delivery", Action: authz.AdminSettings, SideEffect: Additive, Audit: audit("server_delivery.retry"),
+		Name: "retry_server_delivery", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Additive, Audit: audit("server_delivery.retry"),
 	}, serverWide(func(ctx context.Context, c *Call, req *RetryAlertDeliveryRequest) (*RetriedAlertDelivery, error) {
 		if err := s.serverObject(ctx, c, ObjectAlertDelivery, req.ID); err != nil {
 			return nil, err

@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
     inviteUser: vi.fn(),
     listAccountLinks: vi.fn(),
     listGlobalRoles: vi.fn(),
+    listHostFilters: () => Promise.resolve({ tag: [] }),
     listProjectRoles: vi.fn(),
     listProjects: vi.fn(),
     listUsers: vi.fn(),
@@ -123,10 +124,10 @@ describe("<AdminUsers>", () => {
         await user.click(screen.getByRole("button", { name: "Projects of ada: Web, 1 you cannot see" }));
         const dialog = await screen.findByRole("dialog", { name: "Projects of ada" });
         await choose(user, "Role in Web", "Viewer");
-        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "ada" }, "viewer", undefined));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "ada" }, "viewer", undefined, undefined));
         await choose(user, "Project", "Database");
         await user.click(within(dialog).getByRole("button", { name: "Add" }));
-        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p2", { user_id: "ada" }, "viewer", undefined));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p2", { user_id: "ada" }, "viewer", undefined, undefined));
         await waitFor(() => expect(within(dialog).getByRole("button", { name: "Remove from Web" })).toBeEnabled());
         await user.click(within(dialog).getByRole("button", { name: "Remove from Web" }));
         await waitFor(() => expect(api.removeProjectMember).toHaveBeenCalledWith("p1", "ada"));

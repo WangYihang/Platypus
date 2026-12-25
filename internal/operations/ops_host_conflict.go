@@ -42,6 +42,30 @@ func (s *Service) dropClones(ctx context.Context, hosts []*storage.Host, now tim
 	return nil
 }
 
+// hideConflicts takes the mark off hosts whose other host reach leaves out.
+func (s *Service) hideConflicts(ctx context.Context, reach storage.HostReach, hosts []*storage.Host) error {
+	if !reach.Limited() {
+		return nil
+	}
+	var others []string
+	for _, h := range hosts {
+		others = append(others, h.ConflictHostID, h.ConflictKeptHostID)
+	}
+	seen, err := s.db.Hosts().Reached(ctx, reach, others...)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "look up the conflicting hosts", Err: err}
+	}
+	for _, h := range hosts {
+		if !seen[h.ConflictHostID] {
+			h.ConflictHostID, h.ConflictField = "", ""
+		}
+		if !seen[h.ConflictKeptHostID] {
+			h.ConflictKeptHostID, h.ConflictKeptField = "", ""
+		}
+	}
+	return nil
+}
+
 func (s *Service) checkTwin(ctx context.Context, h *storage.Host, now time.Time) error {
 	twin, err := s.db.Hosts().HardwareTwin(ctx, h, now.Add(-HostOnlineWindow))
 	if err == nil && (twin == nil || twin.ID != h.ConflictHostID) {
@@ -85,7 +109,7 @@ type HostReplaced struct {
 
 func (s *Service) registerHostConflicts() {
 	s.ReplaceHost = define(s, Spec{
-		Name: "replace_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.replace"),
+		Name: "replace_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.replace"),
 	}, s.replaceHost)
 }
 
@@ -98,6 +122,13 @@ func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequ
 	c.setMeta("reason", req.Reason)
 	c.setMeta("conflicting_host_id", c.Host.ID)
 	c.setMeta("new_agent_id", c.Host.AgentID)
+	seen, err := s.db.Hosts().Reached(ctx, c.visible(), req.ReplaceHostID)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
+	}
+	if !seen[req.ReplaceHostID] {
+		return nil, Errorf(apierror.CodeNotFound, "host not found")
+	}
 	now := time.Now().UTC()
 	res, err := s.db.Hosts().ReplaceWithConflicting(ctx, storage.HostReplace{
 		ConflictingID: c.Host.ID, TargetID: req.ReplaceHostID, ByUser: c.Caller.UserID, Reason: req.Reason,

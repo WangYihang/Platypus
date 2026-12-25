@@ -92,7 +92,7 @@ func (d *dockerHost) rows(t *testing.T, action string) []*storage.Activity {
 	t.Helper()
 	activity.GetRecorder().Close() // Writes what is queued.
 	activity.SetRecorder(activity.New(d.db))
-	rows, _, err := d.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{action}})
+	rows, _, err := d.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{action}})
 	if err != nil {
 		t.Fatal(err)
 	}

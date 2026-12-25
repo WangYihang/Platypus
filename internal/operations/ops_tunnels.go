@@ -104,22 +104,22 @@ func tunnelAudit(action string, target AuditTarget) *AuditSpec {
 
 func (s *Service) registerTunnels() {
 	s.OpenTunnel = define(s, Spec{
-		Name: "open_tunnel", Action: authz.TunnelsOpen, SideEffect: Destructive, Audit: tunnelAudit("tunnel.open", TargetAgent),
+		Name: "open_tunnel", Action: authz.TunnelsOpen, Reach: ReachHost, SideEffect: Destructive, Audit: tunnelAudit("tunnel.open", TargetAgent),
 	}, s.openTunnel)
 	// The code is the credential. It stands for whoever opened the tunnel,
 	// whose access is checked here again.
 	s.ConnectTunnel = define(s, Spec{
-		Name: "connect_tunnel", Action: authz.Public, SideEffect: Destructive, Audit: tunnelAudit("tunnel.connect", TargetAgent),
+		Name: "connect_tunnel", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Destructive, Audit: tunnelAudit("tunnel.connect", TargetAgent),
 	}, s.connectTunnel)
 	// Whoever is in the project sees and ends their own tunnels, with a token
 	// that has tunnels:open; those of others take projects:settings.
-	s.ListTunnels = define(s, Spec{Name: "list_tunnels", Action: authz.ProjectsRead}, s.listTunnels)
+	s.ListTunnels = define(s, Spec{Name: "list_tunnels", Action: authz.ProjectsRead, Reach: ReachFiltered}, s.listTunnels)
 	s.EndTunnel = define(s, Spec{
-		Name: "end_tunnel", Action: authz.ProjectsRead, SideEffect: Destructive, Audit: tunnelAudit("tunnel.end", TargetProject),
+		Name: "end_tunnel", Action: authz.ProjectsRead, Reach: ReachHost, SideEffect: Destructive, Audit: tunnelAudit("tunnel.end", TargetProject),
 	}, s.endTunnel)
-	s.GetTunnelPolicy = define(s, Spec{Name: "get_tunnel_policy", Action: authz.ProjectsRead}, s.getTunnelPolicy)
+	s.GetTunnelPolicy = define(s, Spec{Name: "get_tunnel_policy", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.getTunnelPolicy)
 	s.SetTunnelPolicy = define(s, Spec{
-		Name: "set_tunnel_policy", Action: authz.ProjectsSettings, SideEffect: Destructive, Audit: tunnelAudit("tunnel.policy.set", TargetProject),
+		Name: "set_tunnel_policy", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive, Audit: tunnelAudit("tunnel.policy.set", TargetProject),
 	}, s.setTunnelPolicy)
 }
 
@@ -306,7 +306,7 @@ func (s *Service) listTunnels(ctx context.Context, c *Call, _ *ProjectRequest) (
 	if all {
 		of = ""
 	}
-	list, err := s.db.Tunnels().List(ctx, c.Resource.ProjectID, of)
+	list, err := s.db.Tunnels().List(ctx, c.visible(), c.Resource.ProjectID, of)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list tunnels", Err: err}
 	}

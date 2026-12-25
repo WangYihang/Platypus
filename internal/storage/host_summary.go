@@ -44,32 +44,33 @@ type HostRef struct {
 	LastSeenAt time.Time `json:"last_seen_at"`
 }
 
-// Summary counts the project's hosts in SQL and names a few of those
+// Summary counts the project's hosts in reach in SQL and names a few of those
 // that need attention.
-func (r *HostRepo) Summary(ctx context.Context, projectID string, o HostSummaryOpts) (*HostSummary, error) {
+func (r *HostRepo) Summary(ctx context.Context, reach HostReach, projectID string, o HostSummaryOpts) (*HostSummary, error) {
 	out := &HostSummary{RecentlyOfflineHosts: []HostRef{}, PendingHosts: []HostRef{}}
 	online, recent := o.OnlineAfter.UTC(), o.RecentAfter.UTC()
+	reached, reachArgs := reach.ofHosts()
 	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(CASE WHEN approval_status = 'approved' THEN 1 END),
 		       COUNT(CASE WHEN `+hostOnlineSQL("hosts")+` THEN 1 END),
 		       COUNT(CASE WHEN approval_status = 'approved' AND NOT `+hostOnlineSQL("hosts")+` AND last_seen_at > ? THEN 1 END),
 		       COUNT(CASE WHEN approval_status = 'pending' THEN 1 END)
-		  FROM hosts WHERE project_id = ? AND archived_at IS NULL`,
-		online, online, recent, projectID,
+		  FROM hosts WHERE project_id = ? AND archived_at IS NULL`+reached,
+		append([]any{online, online, recent, projectID}, reachArgs...)...,
 	).Scan(&out.Approved, &out.Online, &out.RecentlyOffline, &out.Pending); err != nil {
 		return nil, err
 	}
 	out.Offline = out.Approved - out.Online
 	var err error
 	if out.RecentlyOffline > 0 {
-		if out.RecentlyOfflineHosts, err = r.hostRefs(ctx, `
+		if out.RecentlyOfflineHosts, err = r.hostRefs(ctx, reach, `
 			approval_status = 'approved' AND NOT `+hostOnlineSQL("hosts")+` AND last_seen_at > ? ORDER BY last_seen_at, id`,
 			projectID, o.Names, online, recent); err != nil {
 			return nil, err
 		}
 	}
 	if out.Pending > 0 {
-		if out.PendingHosts, err = r.hostRefs(ctx, `
+		if out.PendingHosts, err = r.hostRefs(ctx, reach, `
 			approval_status = 'pending' ORDER BY first_seen_at, id`, projectID, o.Names); err != nil {
 			return nil, err
 		}
@@ -77,11 +78,12 @@ func (r *HostRepo) Summary(ctx context.Context, projectID string, o HostSummaryO
 	return out, nil
 }
 
-// hostRefs names the first limit live hosts of the project for which
+// hostRefs names the first limit live hosts in reach of the project for which
 // where, a constant condition with its ORDER BY, holds.
-func (r *HostRepo) hostRefs(ctx context.Context, where, projectID string, limit int, args ...any) ([]HostRef, error) {
-	q := `SELECT id, hostname, primary_alias, last_seen_at FROM hosts WHERE project_id = ? AND archived_at IS NULL AND ` + where + ` LIMIT ?` //nolint:gosec // G202: where is a constant of this file
-	rows, err := r.db.QueryContext(ctx, q, append(append([]any{projectID}, args...), limit)...)
+func (r *HostRepo) hostRefs(ctx context.Context, reach HostReach, where, projectID string, limit int, args ...any) ([]HostRef, error) {
+	reached, reachArgs := reach.ofHosts()
+	q := `SELECT id, hostname, primary_alias, last_seen_at FROM hosts WHERE project_id = ? AND archived_at IS NULL` + reached + ` AND ` + where + ` LIMIT ?` //nolint:gosec // G202: where is a constant of this file
+	rows, err := r.db.QueryContext(ctx, q, append(append(append([]any{projectID}, reachArgs...), args...), limit)...)
 	if err != nil {
 		return nil, err
 	}

@@ -44,7 +44,7 @@ func TestSessions_StatsAndSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	hours, err := repo.HourlyCounts(ctx, p.ID, from, 3)
+	hours, err := repo.HourlyCounts(ctx, storage.AllHosts(), p.ID, from, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,18 +53,18 @@ func TestSessions_StatsAndSearch(t *testing.T) {
 			t.Fatalf("hour %d = %+v, want %d", i, hours[i], want)
 		}
 	}
-	top, err := repo.TopHosts(ctx, p.ID, from, 5)
+	top, err := repo.TopHosts(ctx, storage.AllHosts(), p.ID, from, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(top) != 2 || top[0] != (storage.SessionHost{HostID: web.ID, Hostname: "web-01", Alias: "Front_Door", Count: 3}) || top[1].Count != 1 {
 		t.Fatalf("top hosts = %+v", top)
 	}
-	if top, err = repo.TopHosts(ctx, p.ID, from, 1); err != nil || len(top) != 1 {
+	if top, err = repo.TopHosts(ctx, storage.AllHosts(), p.ID, from, 1); err != nil || len(top) != 1 {
 		t.Fatalf("top 1 = %+v %v", top, err)
 	}
 	// Four sessions opened since from, one of them closed again (just now).
-	events, err := repo.RecentEvents(ctx, p.ID, from, 10)
+	events, err := repo.RecentEvents(ctx, storage.AllHosts(), p.ID, from, 10)
 	if err != nil || len(events) != 5 {
 		t.Fatalf("events = %+v %v", events, err)
 	}
@@ -74,10 +74,10 @@ func TestSessions_StatsAndSearch(t *testing.T) {
 	if e := events[4]; e.SessionID != "first" || e.Closed || !e.At.Equal(from) || e.Hostname != "web-01" {
 		t.Fatalf("oldest event = %+v", e)
 	}
-	if events, err = repo.RecentEvents(ctx, p.ID, from, 2); err != nil || len(events) != 2 || events[1].SessionID != "last" {
+	if events, err = repo.RecentEvents(ctx, storage.AllHosts(), p.ID, from, 2); err != nil || len(events) != 2 || events[1].SessionID != "last" {
 		t.Fatalf("two events = %+v %v", events, err)
 	}
-	open, err := repo.OpenByHost(ctx, p.ID)
+	open, err := repo.OpenByHost(ctx, storage.AllHosts(), p.ID)
 	if err != nil || len(open) != 2 || open[web.ID] != 3 || open[dbh.ID] != 1 {
 		t.Fatalf("open = %v %v", open, err)
 	}
@@ -91,7 +91,7 @@ func TestSessions_StatsAndSearch(t *testing.T) {
 		"51.100.9":   {"last", "edge", "zoned", "first", "before"},
 		"far":        nil,
 	} {
-		rows, _, err := repo.ListForProject(ctx, p.ID, storage.SessionListOpts{Query: q})
+		rows, _, err := repo.ListForProject(ctx, storage.AllHosts(), p.ID, storage.SessionListOpts{Query: q})
 		if err != nil {
 			t.Fatal(err)
 		}

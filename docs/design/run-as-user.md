@@ -11,6 +11,7 @@ user, or not at all.**
 
 **What it does not do**
 
+- It does not cover the inventory, reports, port forwarding and remote desktops.
 - It is only as strong as the user: `sudo` rules or membership in the group `docker` can make that user root.
 - It does not hide what the agent collects: inventory and command history keep [their permissions](../permissions.md).
   In a home they read the files of that user. A link there is followed [only to what the user has too, or everybody may read](../plugins/SECURITY.md#path-allowlist-semantics-fsread).
@@ -70,7 +71,8 @@ calls every route and MCP tool as somebody whose role names a user, with an agen
 | Files: list, read, preview, download, archive, upload, write, rename, delete, `cp`, MCP | As the user on Linux, refused elsewhere |
 | Changes of watched files, space on the disk | Refused: the agent read these as root |
 | Start and stop services | Refused: the agent does it itself. `sudo systemctl` in the terminal works if the host allows it |
-| Calling a plugin by method, resumable jobs and their schedules | System methods for programs, files and services: refused. Others: as today |
+| Calling a plugin by method, resumable jobs and their schedules | System methods for programs, files, services and the system log, and all plugins that are not system plugins: refused. Lists such as cron jobs, users, listeners and firewall rules: as today, like the inventory |
+| The policy of the inventory (`inventory:policy`) | As today: whoever has it chooses paths that the agent watches with its own rights. Leave it out of such a role |
 | Install and change plugins | `plugins:manage` does not count: a plugin can have the agent's rights. Installed ones keep what they were granted |
 | Port forwarding, VPN mode, remote desktops | As today: a connection that any user of the host could make. A desktop asks for its own password |
 | Ready scripts; scripts on new hosts | Like other scripts: the user of whoever starts it; of whoever set it for new hosts |

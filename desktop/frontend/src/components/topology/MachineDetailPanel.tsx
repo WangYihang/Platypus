@@ -80,7 +80,7 @@ export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLi
                                     {links.map(({ to, link }) => (
                                         <li key={`${link.a}|${link.b}`}>
                                             <Button variant="ghost" className="w-full justify-between px-2" onClick={() => onOpenLink(link)}>
-                                                <span className="truncate">{to ?? t("topology:graph.server")}</span>
+                                                <span className="truncate">{to ?? (link.through_another ? t("topology:graph.another") : t("topology:graph.server"))}</span>
                                                 <span className="flex shrink-0 items-center gap-2 text-text-secondary">
                                                     {[link.up ? t("topology:link.up") : t("topology:link.down"), rttText(link.rtt_ns)]
                                                         .filter(Boolean)

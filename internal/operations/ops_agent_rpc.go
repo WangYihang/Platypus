@@ -101,27 +101,27 @@ type BulkResult struct {
 func (s *Service) registerAgentRPCs() {
 	// GET /agents/:agent_id/sys has always written an activity row.
 	s.AgentSysInfo = define(s, Spec{
-		Name: "agent_sysinfo", Action: authz.HostsRead,
+		Name: "agent_sysinfo", Action: authz.HostsRead, Reach: ReachHost,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "agent.sysinfo"},
 	}, s.sysInfo(true))
 	s.HostSysInfo = define(s, Spec{
-		Name: "host_sysinfo", Action: authz.HostsRead,
+		Name: "host_sysinfo", Action: authz.HostsRead, Reach: ReachHost,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "agent.sysinfo", Reads: true},
 	}, s.sysInfo(false))
 	s.BulkExec = define(s, Spec{
-		Name: "bulk_exec", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true,
+		Name: "bulk_exec", Action: authz.HostsExec, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "command.exec.bulk", Target: TargetProject},
 	}, s.bulkExec)
 	s.BulkConnect = define(s, Spec{
-		Name: "bulk_connect", Action: authz.HostsExec, HostUser: HostUserReport, SideEffect: Additive, RateLimited: true,
+		Name: "bulk_connect", Action: authz.HostsExec, Reach: ReachHost, HostUser: HostUserReport, SideEffect: Additive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "connection.check", Target: TargetProject},
 	}, s.bulkConnect)
 	s.BulkSysInfo = define(s, Spec{
-		Name: "bulk_sysinfo", Action: authz.RPCInvoke, HostUser: HostUserReport, RateLimited: true,
+		Name: "bulk_sysinfo", Action: authz.RPCInvoke, Reach: ReachHost, HostUser: HostUserReport, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "agent.sysinfo.bulk", Target: TargetProject, Reads: true},
 	}, s.bulkSysInfo)
 	s.BulkPluginCall = define(s, Spec{
-		Name: "bulk_plugin_call", Action: authz.RPCInvoke, HostUser: HostUserReport, SideEffect: Destructive, RateLimited: true,
+		Name: "bulk_plugin_call", Action: authz.RPCInvoke, Reach: ReachHost, HostUser: HostUserReport, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.call.bulk", Target: TargetProject},
 	}, s.bulkPluginCall)
 }

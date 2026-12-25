@@ -47,14 +47,14 @@ func TestSysSSHAuditLinux_CollectedByServer(t *testing.T) {
 			t.Errorf("account = %+v", a)
 		}
 	}
-	keys, _, err := db.SSHAudits().Keys(ctx, storage.SSHKeyFilter{ProjectID: "p1", Fingerprint: ssh.FingerprintSHA256(pub)}, storage.PageOpts{})
+	keys, _, err := db.SSHAudits().Keys(ctx, storage.AllHosts(), storage.SSHKeyFilter{ProjectID: "p1", Fingerprint: ssh.FingerprintSHA256(pub)}, storage.PageOpts{})
 	if err != nil || len(keys) != 1 {
 		t.Fatalf("keys = %v, %v", keys, err)
 	}
 	if k := keys[0]; k.User != account || k.Line != 1 || k.Comment != "me@laptop" || len(k.Options) != 2 || *k.Options[0].Value != "run hunter2" {
 		t.Errorf("key = %+v", k)
 	}
-	findings, audited, err := db.SSHAudits().Findings(ctx, host.ID)
+	findings, audited, err := db.SSHAudits().Findings(ctx, storage.AllHosts(), host.ID)
 	if err != nil || !audited {
 		t.Fatalf("audited = %v, %v", audited, err)
 	}

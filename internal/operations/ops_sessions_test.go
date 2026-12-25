@@ -311,7 +311,7 @@ func TestTerminalActivityRows(t *testing.T) {
 	term.Closed(nil)
 	rec.Close()
 	pid := "A"
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid, Categories: []string{storage.CategorySession}})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid, Categories: []string{storage.CategorySession}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +403,7 @@ func TestRecordingInputActivity(t *testing.T) {
 	}
 	_ = f.call("open_recording_cast_with_input", f.callers["operator"], f.dbA)
 	rec.Close()
-	rows, _, err := f.db.Activities().List(t.Context(), storage.ActivityFilter{})
+	rows, _, err := f.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

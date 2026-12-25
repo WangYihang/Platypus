@@ -70,7 +70,7 @@ type RenewedCert struct {
 
 func (s *Service) registerCertRenew() {
 	s.RenewAgentCert = define(s, Spec{
-		Name: "renew_agent_cert", Action: authz.AgentLink, SideEffect: Additive,
+		Name: "renew_agent_cert", Action: authz.AgentLink, Reach: ReachNoHosts, SideEffect: Additive,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "cert.renew"},
 	}, s.renewAgentCert)
 }

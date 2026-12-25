@@ -202,7 +202,7 @@ func (s *desktopScene) wantRows(t *testing.T, actions ...string) {
 	for _, a := range actions {
 		n := 0
 		for i := 0; n == 0 && i < 100; i++ {
-			rows, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{a}, Limit: 5})
+			rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{a}, Limit: 5})
 			must(t, err)
 			if n = len(rows); n == 0 {
 				time.Sleep(20 * time.Millisecond)
@@ -219,7 +219,7 @@ func (s *desktopScene) wantInput(t *testing.T, recorded bool) {
 	t.Helper()
 	var last string
 	for range 100 {
-		rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
+		rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.AllHosts(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
 		must(t, err)
 		if !recorded && len(rows) == 1 {
 			return // the one of the first connection

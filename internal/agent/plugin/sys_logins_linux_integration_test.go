@@ -153,8 +153,9 @@ func inPrivateLogs(t *testing.T) bool {
 	if err := syscall.Mount("", "/", "", syscall.MS_REC|syscall.MS_PRIVATE, ""); err != nil {
 		t.Skipf("cannot make mounts private: %v", err)
 	}
-	for _, dir := range []string{"/var/log", "/run"} {
-		if err := syscall.Mount("tmpfs", dir, "tmpfs", 0, ""); err != nil {
+	// With the modes that Ubuntu has.
+	for dir, mode := range map[string]string{"/var/log": "mode=775,gid=104", "/run": "mode=755"} {
+		if err := syscall.Mount("tmpfs", dir, "tmpfs", 0, mode); err != nil {
 			t.Skipf("cannot mount on %s: %v", dir, err)
 		}
 	}

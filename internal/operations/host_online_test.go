@@ -72,7 +72,7 @@ func TestHostOnline_OneAnswer(t *testing.T) {
 			t.Errorf("%s: %d online, %d offline of %d, want %d online", when, sum.Online, sum.Offline, sum.Approved, n)
 		}
 		got["summary, just gone"] = !slices.ContainsFunc(sum.RecentlyOfflineHosts, func(r storage.HostRef) bool { return r.ID == h.ID })
-		facets, err := f.db.Hosts().Facets(ctx, "A", time.Now().Add(-HostOnlineWindow))
+		facets, err := f.db.Hosts().Facets(ctx, storage.AllHosts(), "A", time.Now().Add(-HostOnlineWindow))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -95,7 +95,7 @@ func TestHostOnline_OneAnswer(t *testing.T) {
 			t.Fatal(err)
 		}
 		got["topology"] = topo.Linked[h.AgentID]
-		_, rows, err := f.db.Hosts().HostListRevision(ctx, "A")
+		_, rows, err := f.db.Hosts().HostListRevision(ctx, storage.AllHosts(), "A")
 		if err != nil {
 			t.Fatal(err)
 		}

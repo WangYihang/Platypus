@@ -257,7 +257,7 @@ func TestScriptSchedule(t *testing.T) {
 	if v = f.due(t, time.Second); v.Skipped != storage.ScriptSkippedOverlap {
 		t.Errorf("beside another run %+v", v)
 	}
-	if _, _, err := f.db.BulkTasks().CloseQueued(ctx, "slow", storage.BulkCancelled, "", "", "u-a-operator", f.now); err != nil {
+	if _, _, err := f.db.BulkTasks().CloseQueued(ctx, storage.AllHosts(), "slow", storage.BulkCancelled, "", "", "u-a-operator", f.now); err != nil {
 		t.Fatal(err)
 	}
 

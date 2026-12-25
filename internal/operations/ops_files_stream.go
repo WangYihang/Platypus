@@ -119,20 +119,20 @@ func transferAudit(action string) *AuditSpec {
 
 func (s *Service) registerFileStreams() {
 	s.FsDownload = define(s, Spec{
-		Name: "fs_download", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("download.file"),
+		Name: "fs_download", Action: authz.FilesRead, Reach: ReachHost, HostUser: HostUserRuns, Audit: transferAudit("download.file"),
 	}, s.hostFiles)
 	s.FsArchive = define(s, Spec{
-		Name: "fs_archive", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("download.archive"),
+		Name: "fs_archive", Action: authz.FilesRead, Reach: ReachHost, HostUser: HostUserRuns, Audit: transferAudit("download.archive"),
 	}, s.hostFiles)
 	s.FsScan = define(s, Spec{
-		Name: "fs_scan", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("file.scan"),
+		Name: "fs_scan", Action: authz.FilesRead, Reach: ReachHost, HostUser: HostUserRuns, Audit: transferAudit("file.scan"),
 	}, s.hostFiles)
 	s.FsUpload = define(s, Spec{
-		Name: "fs_upload", Action: authz.FilesWrite, HostUser: HostUserRuns, SideEffect: Destructive,
+		Name: "fs_upload", Action: authz.FilesWrite, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: transferAudit("upload.file"),
 	}, s.uploadFiles)
 	s.FsPreviewToken = define(s, Spec{
-		Name: "fs_preview_token", Action: authz.FilesRead, HostUser: HostUserRuns,
+		Name: "fs_preview_token", Action: authz.FilesRead, Reach: ReachHost, HostUser: HostUserRuns,
 	}, s.hostGrant)
 }
 

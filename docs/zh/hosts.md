@@ -12,6 +12,7 @@
 
 一台主机可以有一段**备注**（在*基本信息*里），以及 `env=prod` 这样的**标签**（在主机名下面）。能看到主机的人都能看到它们。
 修改需要 `hosts:annotate` 权限，一开始只有 Admin 有。要给其他角色，请到 *管理 → 访问控制* 里设置。
+修改[决定成员能看到哪些主机](permissions.md#只访问项目里的部分主机)的标签需要 `projects:settings`。
 
 - 备注最多 16 384 字节。保存空的备注就是删除它。
 - 标签的键有 1 到 64 个字符，可以用字母、数字和 `- _ . : /`。每台主机上一个键只能有一个，再次设置会替换它的值。
@@ -244,7 +245,7 @@ API：`POST /api/v1/projects/{pid}/logs/search`。
 | 升级 agent | `hosts:upgrade` | `agent.upgrade.bulk`，以及每个 agent 的 `agent.upgrade` |
 | 安装插件 | `plugins:manage` | `plugin.install.bulk` |
 
-Operator 可以执行命令、检查连接和安装更新，Admin 可以使用全部操作，Viewer 都不能使用。
+Operator 可以执行命令、检查连接、安装更新、添加 SSH 公钥和发送文件，Admin 可以使用全部操作，Viewer 都不能使用。
 
 ### 给主机加标签
 

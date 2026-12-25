@@ -56,7 +56,7 @@ func TestMakeAdminAndSetPassword(t *testing.T) {
 	if left, err := db.AuthTokens().ListSessionsForUser(ctx, "id-lee"); err != nil || len(left) != 0 {
 		t.Errorf("%d sessions left, %v", len(left), err)
 	}
-	if rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Limit: 5}); err != nil || len(rows) != 3 {
+	if rows, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Limit: 5}); err != nil || len(rows) != 3 {
 		t.Errorf("activity log: %+v, %v", rows, err)
 	}
 }
@@ -101,7 +101,7 @@ func TestRemoveSecondFactor(t *testing.T) {
 			t.Errorf("%s has %d sessions, %v; want %d", name, len(got), err, want)
 		}
 	}
-	rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Limit: 5})
+	rows, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Limit: 5})
 	if err != nil || len(rows) != 1 || rows[0].Action != "user.second_factor_remove" || rows[0].TargetLabel != "alice" || rows[0].Meta != `{"sessions_revoked":1}` {
 		t.Errorf("activity log: %+v, %v", rows, err)
 	}

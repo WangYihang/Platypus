@@ -168,9 +168,11 @@ func muteOrder(m *AlertMute, ms int64) int64 {
 }
 
 // MutesPage returns one page of mutes: the running, the planned, then those
-// that are over, each with the last to end first.
-func (r *AlertsRepo) MutesPage(ctx context.Context, f MuteFilter) ([]*AlertMute, string, error) {
-	q, args := mutesFrom+`m.project_id = ? AND m.ends_at > ?`, []any{f.ProjectID, f.EndsAfter}
+// that are over, each with the last to end first. Who reaches only some hosts
+// gets the mutes for one of these.
+func (r *AlertsRepo) MutesPage(ctx context.Context, reach HostReach, f MuteFilter) ([]*AlertMute, string, error) {
+	reached, args := reach.ofRows("m")
+	q, args := mutesFrom+`m.project_id = ? AND m.ends_at > ?`+reached, append([]any{f.ProjectID, f.EndsAfter}, args...)
 	q += ` AND (r.id IS NULL`
 	if len(f.Kinds) > 0 {
 		in, kinds := inList(f.Kinds)

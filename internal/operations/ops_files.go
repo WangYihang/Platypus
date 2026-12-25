@@ -105,12 +105,14 @@ var dirPages = pageBounds{def: 200, max: 1000}
 func (s *Service) registerFiles() {
 	s.FsList = define(s, Spec{
 		Name:   "fs_list",
-		Action: authz.FilesRead, HostUser: HostUserRuns,
+		Action: authz.FilesRead,
+		Reach:  ReachHost, HostUser: HostUserRuns,
 		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "file.list"},
 	}, s.fsList)
 	s.FsRead = define(s, Spec{
 		Name:   "fs_read",
-		Action: authz.FilesRead, HostUser: HostUserRuns,
+		Action: authz.FilesRead,
+		Reach:  ReachHost, HostUser: HostUserRuns,
 		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "file.read"},
 	}, s.fsRead)
 }

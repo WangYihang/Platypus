@@ -8,9 +8,9 @@ const issueCLICode = vi.fn();
 const listMyPermissions = vi.fn();
 vi.mock("@/lib/api", () => ({
     getAccess: () =>
-        Promise.resolve(
-            ["hosts:read", "hosts:exec", "files:read", "admin:users"].map((slug) => ({ slug, description: `About ${slug}`, held: false })),
-        ),
+        Promise.resolve({
+            permissions: ["hosts:read", "hosts:exec", "files:read", "admin:users"].map((slug) => ({ slug, description: `About ${slug}`, held: false })),
+        }),
     getMCPInfo: () => Promise.resolve({ url: "https://platypus.example.com/", permissions: [], presets: [] }),
     listMyPermissions: () => listMyPermissions(),
     issueCLICode: (req: unknown) => issueCLICode(req),

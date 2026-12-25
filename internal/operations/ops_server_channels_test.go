@@ -10,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 func TestServerChannels(t *testing.T) {
@@ -101,5 +102,39 @@ func TestServerChannelTellsWhatMayBeRead(t *testing.T) {
 		if KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("%s: %v", what, err)
 		}
+	}
+}
+
+// Nor can somebody whose role on the server holds everything, but who sees only
+// some hosts of a project.
+func TestServerChannelsNeedAllHosts(t *testing.T) {
+	f, _ := alertFixture(t)
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	admin, err := f.db.Roles().Get(t.Context(), string(user.RoleAdmin))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := f.db.Roles().Create(t.Context(), &storage.Role{Slug: "all", Name: "all", IsGlobal: true, CreatedAt: now, UpdatedAt: now}, admin.Permissions); err != nil {
+		t.Fatal(err)
+	}
+	caller := f.roleCaller(t, "some", authz.HostsRead)
+	caller.Role = "all"
+	create := func() error {
+		_, err := f.svc.CreateServerChannel.Do(t.Context(), caller, &ServerWide[CreateAlertChannelRequest]{CreateAlertChannelRequest{Kind: "slack",
+			AlertChannelFields: AlertChannelFields{Name: new("x"), Settings: map[string]string{"url": "https://hooks.example/x"}, HostEvents: new(true)}}})
+		return err
+	}
+	if err := create(); err != nil {
+		t.Fatalf("without a limit: %v", err)
+	}
+	if err := f.db.Projects().RemoveMember(t.Context(), "A", caller.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Projects().InsertMember(t.Context(), caller.UserID, storage.Membership{ProjectID: "A", Role: "some", Hosts: storage.HostLimit{"role=web"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := create(); KindOf(err) != apierror.CodeForbidden {
+		t.Errorf("with one: %v", err)
 	}
 }

@@ -253,7 +253,7 @@ func (tt *transferTerminal) end(t *testing.T) (typed, cast string, rows []*stora
 	}
 	cast = tt.cast(t)
 	tt.audit.Close()
-	rows, _, err := tt.DB.Activities().List(context.Background(), storage.ActivityFilter{ProjectID: &tt.ProjectID, Categories: []string{storage.CategoryFile}})
+	rows, _, err := tt.DB.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{ProjectID: &tt.ProjectID, Categories: []string{storage.CategoryFile}})
 	if err != nil {
 		t.Fatal(err)
 	}

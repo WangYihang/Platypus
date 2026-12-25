@@ -49,7 +49,7 @@ func claimAll(t *testing.T, db *DB, id, runner string, agents ...string) []*Bulk
 
 func bulkState(t *testing.T, db *DB, id string, seq int) string {
 	t.Helper()
-	h, err := db.BulkTasks().Host(context.Background(), id, seq)
+	h, err := db.BulkTasks().Host(context.Background(), AllHosts(), id, seq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestBulkTaskSealedAtRest(t *testing.T) {
 			t.Errorf("%q is stored in clear", plain)
 		}
 	}
-	got, err := repo.Get(ctx, "t1")
+	got, err := repo.Get(ctx, AllHosts(), "t1")
 	if err != nil || got.Title != "echo hunter2" || !strings.Contains(got.Request, "hunter2") || got.Counts[BulkQueued] != 1 {
 		t.Fatalf("Get = %+v, %v", got, err)
 	}
@@ -97,10 +97,10 @@ func TestBulkTaskSealedAtRest(t *testing.T) {
 
 	// Another key opens nothing, and says so without failing the list.
 	t.Setenv(cryptobox.EnvVar, strings.Repeat("6b", 32))
-	if got, err := repo.Get(ctx, "t1"); !errors.Is(err, ErrBulkTaskSealed) || got == nil || got.Request != "" {
+	if got, err := repo.Get(ctx, AllHosts(), "t1"); !errors.Is(err, ErrBulkTaskSealed) || got == nil || got.Request != "" {
 		t.Errorf("Get with another key = %+v, %v", got, err)
 	}
-	if list, _, err := repo.List(ctx, BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}}); err != nil || len(list) != 1 || list[0].Title != "" {
+	if list, _, err := repo.List(ctx, AllHosts(), BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}}); err != nil || len(list) != 1 || list[0].Title != "" {
 		t.Errorf("List with another key = %+v, %v", list, err)
 	}
 	t.Setenv(cryptobox.EnvVar, "")
@@ -127,7 +127,7 @@ func TestBulkTaskOddText(t *testing.T) {
 	if _, _, err := db.BulkTasks().Settle(ctx, h, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	got, err := db.BulkTasks().Host(ctx, "t", 0)
+	got, err := db.BulkTasks().Host(ctx, AllHosts(), "t", 0)
 	if err != nil || got.Error != "a\uFFFDb\uFFFD" || got.Hostname != got.Error {
 		t.Errorf("host = %+v, %v", got, err)
 	}
@@ -292,18 +292,18 @@ func TestBulkCloseQueuedAndRetryGuard(t *testing.T) {
 	ctx, repo := context.Background(), db.BulkTasks()
 	mkBulkTask(t, db, pid, "t1", 3, 1)
 	h := claimAll(t, db, "t1", "r/1", "a0")[0]
-	n, finished, err := repo.CloseQueued(ctx, "t1", BulkCancelled, "cancelled", "cancelled", "u2", time.Now())
+	n, finished, err := repo.CloseQueued(ctx, AllHosts(), "t1", BulkCancelled, "cancelled", "cancelled", "u2", time.Now())
 	if err != nil || n != 2 || finished {
 		t.Fatalf("CloseQueued = %d %v %v", n, finished, err)
 	}
-	if n, _, err := repo.CloseQueued(ctx, "t1", BulkCancelled, "cancelled", "cancelled", "u3", time.Now()); err != nil || n != 0 {
+	if n, _, err := repo.CloseQueued(ctx, AllHosts(), "t1", BulkCancelled, "cancelled", "cancelled", "u3", time.Now()); err != nil || n != 0 {
 		t.Errorf("second CloseQueued = %d %v", n, err)
 	}
 	h.State = BulkSucceeded
 	if _, finished, err := repo.Settle(ctx, h, time.Now()); err != nil || !finished {
 		t.Fatalf("Settle: %v %v", finished, err)
 	}
-	got, err := repo.Get(ctx, "t1")
+	got, err := repo.Get(ctx, AllHosts(), "t1")
 	if err != nil || got.CancelledBy != "u2" || got.CancelledAt == 0 || got.FinishedAt == 0 || got.Counts[BulkCancelled] != 2 {
 		t.Errorf("task = %+v, %v", got, err)
 	}
@@ -318,7 +318,7 @@ func TestBulkCloseQueuedAndRetryGuard(t *testing.T) {
 	if err := retry("r2"); !errors.Is(err, ErrBulkTaskRetrying) {
 		t.Errorf("second retry = %v, want ErrBulkTaskRetrying", err)
 	}
-	if _, _, err := repo.CloseQueued(ctx, "r1", BulkCancelled, "", "", "", time.Now()); err != nil {
+	if _, _, err := repo.CloseQueued(ctx, AllHosts(), "r1", BulkCancelled, "", "", "", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := retry("r2"); err != nil {
@@ -343,12 +343,12 @@ func TestBulkTaskPaging(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := repo.CloseQueued(ctx, "t0", BulkCancelled, "", "", "", time.Now()); err != nil {
+	if _, _, err := repo.CloseQueued(ctx, AllHosts(), "t0", BulkCancelled, "", "", "", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	walk := func(f BulkTaskFilter) (ids []string) {
 		for {
-			page, next, err := repo.List(ctx, f)
+			page, next, err := repo.List(ctx, AllHosts(), f)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -375,7 +375,7 @@ func TestBulkTaskPaging(t *testing.T) {
 	if got := walk(f); got != nil {
 		t.Errorf("no kinds = %v", got)
 	}
-	if _, _, err := repo.List(ctx, BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}, Cursor: "?"}); !errors.Is(err, ErrInvalidCursor) {
+	if _, _, err := repo.List(ctx, AllHosts(), BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}, Cursor: "?"}); !errors.Is(err, ErrInvalidCursor) {
 		t.Errorf("bad cursor = %v", err)
 	}
 	if ids, err := repo.Claimable(ctx, []string{"exec"}); err != nil || !slices.Equal(ids, []string{"t1", "t2", "t3"}) && !slices.Equal(ids, []string{"t1", "t3", "t2"}) {
@@ -385,7 +385,7 @@ func TestBulkTaskPaging(t *testing.T) {
 	var seqs []int
 	p := BulkHostFilter{States: []string{BulkQueued}, Limit: 2}
 	for {
-		page, next, err := repo.HostsPage(ctx, "t1", p)
+		page, next, err := repo.HostsPage(ctx, AllHosts(), "t1", p)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -399,7 +399,7 @@ func TestBulkTaskPaging(t *testing.T) {
 	if !slices.Equal(seqs, []int{0, 1, 2, 3, 4}) {
 		t.Errorf("hosts = %v", seqs)
 	}
-	if page, _, err := repo.HostsPage(ctx, "t1", BulkHostFilter{States: []string{BulkFailed}}); err != nil || len(page) != 0 {
+	if page, _, err := repo.HostsPage(ctx, AllHosts(), "t1", BulkHostFilter{States: []string{BulkFailed}}); err != nil || len(page) != 0 {
 		t.Errorf("failed hosts = %v, %v", page, err)
 	}
 }
@@ -412,7 +412,7 @@ func TestBulkTaskRetention(t *testing.T) {
 	for i, id := range []string{"old", "new", "open"} {
 		mkBulkTask(t, db, pid, id, 2, 1)
 		if id != "open" {
-			if _, _, err := repo.CloseQueued(ctx, id, BulkCancelled, "", "", "", now.Add(time.Duration(i-1)*48*time.Hour)); err != nil {
+			if _, _, err := repo.CloseQueued(ctx, AllHosts(), id, BulkCancelled, "", "", "", now.Add(time.Duration(i-1)*48*time.Hour)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -421,14 +421,14 @@ func TestBulkTaskRetention(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("deleted %d, %v", n, err)
 	}
-	if _, err := repo.Get(ctx, "old"); !errors.Is(err, ErrNotFound) {
+	if _, err := repo.Get(ctx, AllHosts(), "old"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("old task: %v", err)
 	}
-	if hosts, err := repo.Hosts(ctx, "old", BulkHostFilter{}); err != nil || len(hosts) != 0 {
+	if hosts, err := repo.Hosts(ctx, AllHosts(), "old", BulkHostFilter{}); err != nil || len(hosts) != 0 {
 		t.Errorf("hosts of the deleted task: %v, %v", hosts, err)
 	}
 	for _, id := range []string{"new", "open"} {
-		if _, err := repo.Get(ctx, id); err != nil {
+		if _, err := repo.Get(ctx, AllHosts(), id); err != nil {
 			t.Errorf("%s: %v", id, err)
 		}
 	}
@@ -463,7 +463,7 @@ func TestBulkTaskCreateSkipsHosts(t *testing.T) {
 	hosts := []*BulkTaskHost{host("a", ""), host("c", ""), host("b", ""), host("d", "")}
 	create("t2", "agent_upgrade", hosts...)
 	for i, want := range []string{BulkFailed, BulkFailed, BulkQueued, BulkQueued} {
-		h, err := repo.Host(ctx, "t2", i)
+		h, err := repo.Host(ctx, AllHosts(), "t2", i)
 		if err != nil || h.State != want || hosts[i].State != want {
 			t.Errorf("host %d = %+v, %v; want %s", i, h, err, want)
 		}
@@ -475,11 +475,11 @@ func TestBulkTaskCreateSkipsHosts(t *testing.T) {
 	if born := create("t3", "agent_upgrade", host("a", ""), host("z", BulkOffline)); born.FinishedAt != 1000 {
 		t.Errorf("no host left to run, finished at %d", born.FinishedAt)
 	}
-	got, err := repo.Get(ctx, "t3")
+	got, err := repo.Get(ctx, AllHosts(), "t3")
 	if err != nil || got.FinishedAt != 1000 || got.BuildKey != "build-t3" || got.Counts[BulkFailed] != 1 || got.Counts[BulkOffline] != 1 || got.Codes[BulkCodeBusy] != 1 {
 		t.Errorf("task = %+v, %v", got, err)
 	}
-	if page, _, err := repo.HostsPage(ctx, "t3", BulkHostFilter{States: []string{BulkFailed}, Codes: []string{BulkCodeBusy}}); err != nil || len(page) != 1 || page[0].AgentID != "a" {
+	if page, _, err := repo.HostsPage(ctx, AllHosts(), "t3", BulkHostFilter{States: []string{BulkFailed}, Codes: []string{BulkCodeBusy}}); err != nil || len(page) != 1 || page[0].AgentID != "a" {
 		t.Errorf("busy hosts = %+v, %v", page, err)
 	}
 	for states, want := range map[string]int{
@@ -487,8 +487,8 @@ func TestBulkTaskCreateSkipsHosts(t *testing.T) {
 		BulkOffline + "," + BulkFailed + ":!" + BulkCodeBusy: 1, BulkOffline + "," + BulkFailed + ":" + BulkCodeBusy: 2,
 	} {
 		f := BulkHostFilter{States: strings.Split(states, ",")}
-		page, _, err := repo.HostsPage(ctx, "t3", f)
-		all, allErr := repo.Hosts(ctx, "t3", f)
+		page, _, err := repo.HostsPage(ctx, AllHosts(), "t3", f)
+		all, allErr := repo.Hosts(ctx, AllHosts(), "t3", f)
 		if err != nil || allErr != nil || len(page) != want || len(all) != want {
 			t.Errorf("%s: %d and %d hosts, %v, %v; want %d", states, len(page), len(all), err, allErr, want)
 		}
@@ -519,7 +519,7 @@ func TestBulkSaveProgress(t *testing.T) {
 	}
 	save("r/1", "half")
 	save("r/2", "not mine")
-	page, _, err := repo.HostsPage(ctx, "t1", BulkHostFilter{})
+	page, _, err := repo.HostsPage(ctx, AllHosts(), "t1", BulkHostFilter{})
 	if err != nil || page[0].Result != "half" {
 		t.Errorf("hosts = %+v, %v", page[0], err)
 	}
@@ -528,7 +528,7 @@ func TestBulkSaveProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	save("r/1", "late")
-	if got, err := repo.Host(ctx, "t1", 0); err != nil || got.Result != "done" {
+	if got, err := repo.Host(ctx, AllHosts(), "t1", 0); err != nil || got.Result != "done" {
 		t.Errorf("host = %+v, %v", got, err)
 	}
 }

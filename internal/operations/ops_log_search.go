@@ -116,7 +116,7 @@ type LogSearchEnd struct {
 
 func (s *Service) registerLogSearch() {
 	s.SearchLogs = define(s, Spec{
-		Name: "search_logs", Action: authz.FilesRead, SideEffect: Additive, RateLimited: true,
+		Name: "search_logs", Action: authz.FilesRead, Reach: ReachHost, SideEffect: Additive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "logs.search", Target: TargetProject},
 	}, s.searchLogs)
 }

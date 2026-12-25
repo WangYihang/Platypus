@@ -35,11 +35,13 @@ func (c *Client) AcknowledgeAlerts(ctx context.Context, pid string, body *AlertA
 	return call[AcknowledgedAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/acknowledge", body: body})
 }
 
-// AddProjectMember: Add a member, or change their role or the end of their access
+// AddProjectMember: Add a member, or change their role, the end of their access or their hosts
 // Name the user by user_id or by username; by username only somebody who is
 // not a member yet. The caller must hold every permission of the role, and
 // of the role the member has; one whose own access ends gives and changes nothing
-// that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
+// that lasts longer. With ends_at the access ends by itself. With host_tags the member
+// sees only the hosts with all of these tags, and what is about the whole project is
+// refused. Needs projects:settings.
 func (c *Client) AddProjectMember(ctx context.Context, pid string, body *AddMemberRequest) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/members", body: body})
 }
@@ -747,9 +749,8 @@ func (c *Client) ExchangeToken(ctx context.Context, body *TokenRequest) (*TokenR
 }
 
 // Exec: Run a command on a host
-// Runs one command and waits for it. Answers 200 when the agent answered:
-// exit_code is that of the command, and error says why one could not be
-// started. The output is text: a byte that is none is lost, unless raw asks for
+// Runs one command and waits for it. Answers 200 when it ran, with its
+// exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for
 // all of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;
 // more is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is
 // 30000 by default and at most 300000. Needs hosts:exec.
@@ -1258,17 +1259,12 @@ type GetAccessQuery struct {
 	Project string `url:"project"`
 }
 
-// GetAccessAnswer is the answer of GetAccess.
-type GetAccessAnswer struct {
-	Permissions []PermissionAccess `json:"permissions,omitzero"`
-}
-
 // GetAccess: Say what you may do
 // Every permission, and whether the caller holds it on the server or in the
 // project. A project the caller is not in answers like one that does not
 // exist: nothing in it is held.
-func (c *Client) GetAccess(ctx context.Context, q *GetAccessQuery) (*GetAccessAnswer, error) {
-	return call[GetAccessAnswer](ctx, c, request{method: "GET", path: "/api/v1/account/access", query: query(q)})
+func (c *Client) GetAccess(ctx context.Context, q *GetAccessQuery) (*AccessResponse, error) {
+	return call[AccessResponse](ctx, c, request{method: "GET", path: "/api/v1/account/access", query: query(q)})
 }
 
 // GetAccessLevels: How the permissions are grouped
@@ -1678,7 +1674,7 @@ func (c *Client) GetServerBackup(ctx context.Context) (*ServerBackupJSON, error)
 }
 
 // GetServerInfo: Get server info
-// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
+// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
 func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error) {
 	return call[ServerInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/info"})
 }
@@ -3512,7 +3508,8 @@ type LookOnTerminalQuery struct {
 // Of a desktop, a binary message is one update of the picture: messages of RFB,
 // each after its length in 32 bits (little-endian), as one frame of zstd. What the
 // guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
-// {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+// {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+// {"type": "alive"} comes every 5 seconds as long as the agent answers.
 // Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
 // To type needs hosts:exec too, and at a desktop desktops:open instead.
 func (c *Client) LookOnTerminal(ctx context.Context, pid string, id string, q *LookOnTerminalQuery) error {
@@ -3576,6 +3573,8 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 type OpenDesktopQuery struct {
 	// What the user was told about the recording: another value than it is ends the desktop
 	Recorded *bool `url:"recorded"`
+	// With true, a text message {type: alive} comes every 5 seconds as long as the agent answers; those of the desktop are binary
+	Alive *bool `url:"alive"`
 	// Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal
 	TellID *bool `url:"tell_id"`
 	// For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>

@@ -76,11 +76,11 @@ func TestActivitySearch_WordsAreNotInTheStatement(t *testing.T) {
 		exp.Reset()
 		want := map[bool]int{true: 1}[full]
 		f := ActivityFilter{Search: "s3cretword", FullCommands: full}
-		rows, _, err := db.Activities().List(ctx, f)
+		rows, _, err := db.Activities().List(ctx, AllHosts(), f)
 		if err != nil || len(rows) != want {
 			t.Errorf("complete commands %v: %d rows, %v", full, len(rows), err)
 		}
-		if n, _, err := db.Activities().Count(ctx, f); err != nil || n != int64(want) {
+		if n, _, err := db.Activities().Count(ctx, AllHosts(), f); err != nil || n != int64(want) {
 			t.Errorf("complete commands %v: count %d, %v", full, n, err)
 		}
 		searches := 0

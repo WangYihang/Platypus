@@ -109,17 +109,17 @@ func roleAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerRoles() {
-	s.ListPermissions = define(s, Spec{Name: "list_permissions", Action: authz.AdminRoles}, s.listPermissions)
-	s.ListRoles = define(s, Spec{Name: "list_roles", Action: authz.AdminRoles}, s.listRoles)
-	s.GetRole = define(s, Spec{Name: "get_role", Action: authz.AdminRoles}, s.getRole)
+	s.ListPermissions = define(s, Spec{Name: "list_permissions", Action: authz.AdminRoles, Reach: ReachNoHosts}, s.listPermissions)
+	s.ListRoles = define(s, Spec{Name: "list_roles", Action: authz.AdminRoles, Reach: ReachNoHosts}, s.listRoles)
+	s.GetRole = define(s, Spec{Name: "get_role", Action: authz.AdminRoles, Reach: ReachNoHosts}, s.getRole)
 	s.CreateRole = define(s, Spec{
-		Name: "create_role", Action: authz.AdminRoles, SideEffect: Additive, Audit: roleAudit("role.create"),
+		Name: "create_role", Action: authz.AdminRoles, Reach: ReachNoHosts, SideEffect: Additive, Audit: roleAudit("role.create"),
 	}, s.createRole)
 	s.UpdateRole = define(s, Spec{
-		Name: "update_role", Action: authz.AdminRoles, SideEffect: Destructive, Audit: roleAudit("role.update"),
+		Name: "update_role", Action: authz.AdminRoles, Reach: ReachNoHosts, SideEffect: Destructive, Audit: roleAudit("role.update"),
 	}, s.updateRole)
 	s.DeleteRole = define(s, Spec{
-		Name: "delete_role", Action: authz.AdminRoles, SideEffect: Destructive, Audit: roleAudit("role.delete"),
+		Name: "delete_role", Action: authz.AdminRoles, Reach: ReachNoHosts, SideEffect: Destructive, Audit: roleAudit("role.delete"),
 	}, s.deleteRole)
 }
 

@@ -5,10 +5,11 @@ import InlineError from "@/components/InlineError";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { deleteHostTag, setHostTag } from "@/lib/api";
+import { type HostTag, deleteHostTag, setHostTag } from "@/lib/api";
 import { formatTag } from "@/pages/fleet/tags/hostTags";
 import TagFields, { type TagInput } from "@/pages/fleet/tags/TagFields";
 
+import { type AskAccess, useAskAccess } from "./useAskAccess";
 import { annotateError, useAnnotate, useHostAnnotations } from "./useHostAnnotations";
 import { useT } from "@/i18n";
 
@@ -17,6 +18,7 @@ import { useT } from "@/i18n";
 export default function HostTags({ projectID, hostID }: { projectID: string; hostID: string }) {
     const t = useT();
     const { data } = useHostAnnotations(projectID, hostID);
+    const { ask, asking, error, dialog } = useAskAccess(projectID, data?.tags ?? NO_TAGS);
     const remove = useAnnotate(projectID, hostID, (key: string) => deleteHostTag(projectID, hostID, key));
     if (!data || (data.tags.length === 0 && !data.can_edit)) return null;
     return (
@@ -32,8 +34,8 @@ export default function HostTags({ projectID, hostID }: { projectID: string; hos
                                     size="icon-xs"
                                     aria-label={t("host:tags.remove", { tag: formatTag(tag) })}
                                     className="-mr-1.5 text-text-secondary"
-                                    disabled={remove.isPending}
-                                    onClick={() => remove.mutate(tag.key)}
+                                    disabled={remove.isPending || asking}
+                                    onClick={() => ask(tag.key, null, () => remove.mutateAsync(tag.key))}
                                 >
                                     <X />
                                 </Button>
@@ -43,18 +45,20 @@ export default function HostTags({ projectID, hostID }: { projectID: string; hos
                 ))}
                 {data.can_edit && (
                     <li>
-                        <AddTag projectID={projectID} hostID={hostID} />
+                        <AddTag projectID={projectID} hostID={hostID} ask={ask} />
                     </li>
                 )}
             </ul>
-            <InlineError error={annotateError(remove.error)} />
+            <InlineError error={annotateError(error ?? remove.error)} />
+            {dialog}
         </div>
     );
 }
 
+const NO_TAGS: readonly HostTag[] = [];
 const NO_TAG: TagInput = { key: "", value: "" };
 
-function AddTag({ projectID, hostID }: { projectID: string; hostID: string }) {
+function AddTag({ projectID, hostID, ask }: { projectID: string; hostID: string; ask: AskAccess }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const [tag, setTag] = useState(NO_TAG);
@@ -69,7 +73,8 @@ function AddTag({ projectID, hostID }: { projectID: string; hostID: string }) {
     );
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        if (tag.key.trim()) add.mutate({ key: tag.key.trim(), value: tag.value });
+        const key = tag.key.trim();
+        if (key) ask(key, tag.value, () => add.mutateAsync({ key, value: tag.value }));
     };
     return (
         <Popover

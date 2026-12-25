@@ -136,7 +136,7 @@ func TestRunsAsTheUserOfTheRole(t *testing.T) {
 				t.Errorf("%s: %+v", agent, h)
 			}
 		}
-		if v, err = f.svc.bulkTaskNow(ctx, v.ID); err == nil && v.HostUser != "deploy" {
+		if v, err = f.svc.bulkTaskNow(ctx, storage.AllHosts(), v.ID); err == nil && v.HostUser != "deploy" {
 			t.Errorf("the task does not say as whom: %+v", v)
 		}
 		return v.ID, err
@@ -225,11 +225,11 @@ func TestAgentCannotBecomeTheUser(t *testing.T) {
 // submitAs is submit for somebody who works as the user as.
 func (s *bulkServer) submitAs(t *testing.T, caller *Caller, as string, hosts ...*storage.Host) *storage.BulkTask {
 	t.Helper()
-	user, err := s.svc.asInProject(t.Context(), caller, authz.HostsExec, "A")
-	if err != nil || user.Name() != as {
-		t.Fatalf("as %q, %v", user.Name(), err)
+	may, err := s.svc.accessInProject(t.Context(), caller, authz.HostsExec, "A")
+	if err != nil || may.As.Name() != as {
+		t.Fatalf("as %q, %v", may.As.Name(), err)
 	}
-	c := &Call{Spec: &Spec{HostUser: HostUserRuns}, As: user, Caller: caller, Hosts: hosts, Resource: authz.Resource{ProjectID: "A"}}
+	c := &Call{Spec: &Spec{HostUser: HostUserRuns}, As: may.As, Caller: caller, Hosts: hosts, Resource: authz.Resource{ProjectID: "A"}}
 	task, err := s.svc.createBulkExec(context.Background(), c, &BulkExecRequest{Project: "A", MaxConcurrency: 1, Command: "id"}, uint32(DefaultExecTimeout.Milliseconds()))
 	if err != nil {
 		t.Fatal(err)
@@ -286,11 +286,14 @@ func TestSchedulesRunAsWhoeverSetThem(t *testing.T) {
 }
 
 // With a user of the hosts nobody makes a generic call of a plugin that runs a
-// program or opens a file.
+// program, opens a file or reads the system log, nor one of a plugin that this
+// server does not know.
 func TestPluginCallsWithAHostUser(t *testing.T) {
 	f := newUserAgents(t)
 	for method, refused := range map[string]bool{
 		"sys-process exec": true, "sys-files-read list_dir": true, "sys-systemd-linux unit_action": true, "sys-pkg-linux list_installed": false,
+		"sys-journald-linux query": true, "sys-log-darwin query": true, "sys-log-windows query": true, "disk-monitor read": true,
+		"sys-cron-linux list_cron_jobs": false, "sys-users-linux list_users": false, "sys-net-linux list_listeners": false, "sys-firewall-linux list_firewall_rules": false,
 	} {
 		plugin, m, _ := strings.Cut(method, " ")
 		_, err := f.svc.BulkPluginCall.Do(t.Context(), f.li, &BulkPluginCallRequest{BulkRequest: BulkRequest{Project: "A", Agents: agentsOf(f.hosts)}, PluginID: "com.platypus." + plugin, Method: m})

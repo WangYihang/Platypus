@@ -183,7 +183,7 @@ function facts(t: ReturnType<typeof useT>, p: LinkPurpose) {
             value: p.projects.length ? (
                 <ul>
                     {p.projects.map((r) => (
-                        <li key={r.id}>{roleUntil({ project: r.name, role: translated("common:roles", r.role, r.role), endsAt: r.ends_at })}</li>
+                        <li key={r.id}>{roleUntil({ project: r.name, role: translated("common:roles", r.role, r.role), endsAt: r.ends_at, hosts: r })}</li>
                     ))}
                 </ul>
             ) : (

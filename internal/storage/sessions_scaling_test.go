@@ -37,7 +37,7 @@ func TestSessions_KeysetPagination(t *testing.T) {
 	cursor := ""
 	pages := 0
 	for {
-		page, next, err := repo.ListForProject(ctx, p.ID, storage.SessionListOpts{Limit: 10, Cursor: cursor})
+		page, next, err := repo.ListForProject(ctx, storage.AllHosts(), p.ID, storage.SessionListOpts{Limit: 10, Cursor: cursor})
 		if err != nil {
 			t.Fatalf("page %d: %v", pages, err)
 		}

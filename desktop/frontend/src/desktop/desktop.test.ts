@@ -14,6 +14,15 @@ it.each([
     ["constructor", "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open."],
 ])("says why a desktop ended: %s", (reason, text) => expect(endText(reason, false)).toBe(text));
 
+it.each([
+    ["desktop_closed", "vnc", "The host ended the desktop."],
+    ["desktop_closed: taken_over", "rdp", "Somebody else opened this account, so your desktop ended. What was open is still there, now on their screen."],
+    ["desktop_closed: signed_out", "rdp", "You signed out of Windows."],
+    ["desktop_closed: 0x112f", "rdp", "Windows ended the desktop, with the number 0x112f."],
+    ["desktop_unreachable: refused", "vnc", "No desktop answers at this port of the host: refused"],
+    ["desktop_unreachable: refused", "rdp", "No desktop answers at this port of the host: refused. Is Remote Desktop turned on in Windows? Settings → System → Remote Desktop."],
+])("says how an open desktop ended: %s, %s", (reason, protocol, text) => expect(endText(reason, true, protocol)).toBe(text));
+
 it("says that an open desktop can be opened again", () =>
     expect(endText("", true)).toBe("The connection to the server was lost. What was open on the host is still there: connect again."));
 

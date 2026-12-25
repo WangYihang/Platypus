@@ -12,6 +12,7 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { newScriptHref, readyScriptsHref, scriptHref, taskHref } from "@/layout/nav";
 import type { Script } from "@/lib/api";
 import { useScripts } from "@/lib/queries/scripts";
+import { useAccess } from "@/lib/useAccess";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { TaskCounts } from "@/pages/tasks/TaskProgress";
 
@@ -26,7 +27,9 @@ export default function ScriptsPage() {
     const project = useCurrentProject();
     const { data, error, refetch } = useScripts(project.id);
     const columns = useMemo(() => scriptColumns(t, project.slug), [t, project.slug]);
-    const add = (
+    // Whoever sees only some hosts saves no script: others run it on all.
+    const limited = useAccess(project.id).hostTags.length > 0;
+    const add = limited ? null : (
         <div className="flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline">
                 <Link to={readyScriptsHref(project.slug)}>
@@ -44,7 +47,7 @@ export default function ScriptsPage() {
     );
     return (
         <PageBody>
-            <p className="text-sm text-text-secondary">{t("scripts:subtitle")}</p>
+            <p className="text-sm text-text-secondary">{t(limited ? "scripts:limited" : "scripts:subtitle")}</p>
             <DataTable<Script>
                 mode="complete"
                 id="scripts"

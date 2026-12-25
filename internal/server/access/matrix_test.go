@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"slices"
@@ -87,13 +88,18 @@ func pathOf(t *testing.T, route, project string, objects map[string]string) stri
 
 func (s *accessServer) call(t *testing.T, name, project string, objects map[string]string, token string) (int, string) {
 	t.Helper()
+	w := s.answer(t, name, project, objects, token)
+	return w.Code, w.Body.String()
+}
+
+func (s *accessServer) answer(t *testing.T, name, project string, objects map[string]string, token string) *httptest.ResponseRecorder {
+	t.Helper()
 	method, route, _ := strings.Cut(name, " ")
 	body := routeBodies[name]
 	if body == "" && method != http.MethodGet && method != http.MethodDelete {
 		body = "{}"
 	}
-	w := s.do(method, pathOf(t, route, project, objects), token, body)
-	return w.Code, w.Body.String()
+	return s.do(method, pathOf(t, route, project, objects), token, body)
 }
 
 // caller is somebody who calls every route.

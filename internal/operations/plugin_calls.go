@@ -189,6 +189,18 @@ func pluginCallNeeds(ref *PluginRef) ([]authz.Action, error) {
 	return append(needs, rule.needs...), nil
 }
 
+// refusedWithHostUser says whether ref is refused to somebody whose role names a
+// user of the hosts although rpc:invoke is enough for others: a plugin that is
+// not a system plugin may do anything as the agent, and the system log is not
+// for every user of a host.
+func refusedWithHostUser(ref *PluginRef) bool {
+	_, system := systemPluginRule(ref.PluginID, ref.Method)
+	return !system || ref.Method == "query" && slices.Contains(systemLogPlugins, ref.PluginID)
+}
+
+// systemLogPlugins answer query with the system log.
+var systemLogPlugins = []string{systemPluginPrefix + "journald-linux", systemPluginPrefix + "log-darwin", systemPluginPrefix + "log-windows"}
+
 // authorizePluginCall checks that the caller may make the generic call ref
 // on the call's resource.
 func (s *Service) authorizePluginCall(ctx context.Context, c *Call, ref *PluginRef) error {
@@ -197,10 +209,10 @@ func (s *Service) authorizePluginCall(ctx context.Context, c *Call, ref *PluginR
 		return err
 	}
 	for _, action := range needs {
-		as, err := s.authz.Authorize(ctx, &c.Caller.Principal, action, c.Resource)
-		if err == nil && as.Name() != "" && action != authz.RPCInvoke {
-			// It runs a program, or opens a file, and the plugin does so with the
-			// rights of the agent.
+		may, err := s.authz.Authorize(ctx, &c.Caller.Principal, action, c.Resource)
+		as := may.As
+		if err == nil && as.Name() != "" && (action != authz.RPCInvoke || refusedWithHostUser(ref)) {
+			// The plugin does it with the rights of the agent.
 			err = authz.NotAsHostUser(as)
 		}
 		if err != nil {

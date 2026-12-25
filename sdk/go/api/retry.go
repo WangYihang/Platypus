@@ -28,7 +28,7 @@ func pauseBefore(attempt int, method string, err error) (time.Duration, bool) {
 
 func mayRepeat(method string, e *Error) bool {
 	switch e.Code {
-	case CodeRateLimited, CodeUnavailable, CodeRequestTimeout:
+	case CodeRateLimited, CodeUnavailable, CodeHostPreparing, CodeRequestTimeout:
 		return true // the server did nothing
 	case "": // a proxy, while the server restarts
 		return method == http.MethodGet && (e.Status == http.StatusBadGateway ||

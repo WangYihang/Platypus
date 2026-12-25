@@ -59,7 +59,7 @@ func TestResumableJobsRepo(t *testing.T) {
 		t.Fatalf("cancel missing = %v", err)
 	}
 
-	list, err := repo.List(ctx, storage.ResumableJobFilter{ProjectID: p.ID, State: storage.ResumableStateDone})
+	list, err := repo.List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: p.ID, State: storage.ResumableStateDone})
 	if err != nil || len(list) != 1 || list[0].ID != "j3" || list[0].Result != nil {
 		t.Fatalf("list = %v, %v", list, err)
 	}

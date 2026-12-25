@@ -32,20 +32,24 @@ type SessionEvent struct {
 }
 
 // RecentEvents returns the last limit times a session opened since from
-// was opened or closed, newest first. An older session's end is left
+// was opened or closed, on hosts in reach, newest first. An older session's end is left
 // out: finding it would read every session of the project.
-func (r *SessionRepo) RecentEvents(ctx context.Context, projectID string, from time.Time, limit int) ([]SessionEvent, error) {
+func (r *SessionRepo) RecentEvents(ctx context.Context, reach HostReach, projectID string, from time.Time, limit int) ([]SessionEvent, error) {
+	reached, reachArgs := reach.ofRows("sessions")
+	args := append([]any{projectID, from.UTC()}, reachArgs...)
+	args = append(append(args, args...), limit)
+	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT s.id, s.host_id, h.hostname, h.primary_alias, e.closed, s.connected_at, s.disconnected_at
 		  FROM (SELECT id, 0 AS closed, connected_at AS happened FROM sessions
-		         WHERE project_id = ? AND connected_at >= ?
+		         WHERE project_id = ? AND connected_at >= ?`+reached+`
 		        UNION ALL
 		        SELECT id, 1, disconnected_at FROM sessions
-		         WHERE project_id = ? AND connected_at >= ? AND disconnected_at IS NOT NULL
+		         WHERE project_id = ? AND connected_at >= ?`+reached+` AND disconnected_at IS NOT NULL
 		         ORDER BY happened DESC, closed DESC, id LIMIT ?) e
 		  JOIN sessions s ON s.id = e.id
 		  LEFT JOIN hosts h ON h.id = s.host_id
-		 ORDER BY e.happened DESC, e.closed DESC, e.id`, projectID, from.UTC(), projectID, from.UTC(), limit)
+		 ORDER BY e.happened DESC, e.closed DESC, e.id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -68,10 +72,10 @@ func (r *SessionRepo) RecentEvents(ctx context.Context, projectID string, from t
 	return out, rows.Err()
 }
 
-// HourlyCounts counts the project's sessions opened in each of the
+// HourlyCounts counts the project's sessions on hosts in reach opened in each of the
 // hours one-hour buckets starting at from, oldest first, empty ones
 // included. The last bucket also takes anything later.
-func (r *SessionRepo) HourlyCounts(ctx context.Context, projectID string, from time.Time, hours int) ([]SessionHour, error) {
+func (r *SessionRepo) HourlyCounts(ctx context.Context, reach HostReach, projectID string, from time.Time, hours int) ([]SessionHour, error) {
 	out := make([]SessionHour, hours)
 	// The bucket comes from comparing connected_at with each bucket's
 	// start: date functions differ between SQLite and PostgreSQL.
@@ -88,12 +92,14 @@ func (r *SessionRepo) HourlyCounts(ctx context.Context, projectID string, from t
 	if bucket.Len() > 0 {
 		expr = "CASE" + bucket.String() + " ELSE 0 END"
 	}
-	args = append(args, projectID, from.UTC())
+	reached, reachArgs := reach.ofRows("sessions")
+	args = append(append(args, projectID, from.UTC()), reachArgs...)
+	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT bucket, COUNT(*) FROM (
 			SELECT `+expr+` AS bucket FROM sessions
-			 WHERE project_id = ? AND connected_at >= ?) b
-		 GROUP BY bucket`, args...) //nolint:gosec // G202: expr holds constant fragments and integers, values bound via args
+			 WHERE project_id = ? AND connected_at >= ?`+reached+`) b
+		 GROUP BY bucket`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -108,16 +114,19 @@ func (r *SessionRepo) HourlyCounts(ctx context.Context, projectID string, from t
 	return out, rows.Err()
 }
 
-// TopHosts returns the limit hosts of the project that opened the most
+// TopHosts returns the limit hosts of the project, in reach, that opened the most
 // sessions since from, most first.
-func (r *SessionRepo) TopHosts(ctx context.Context, projectID string, from time.Time, limit int) ([]SessionHost, error) {
+func (r *SessionRepo) TopHosts(ctx context.Context, reach HostReach, projectID string, from time.Time, limit int) ([]SessionHost, error) {
+	reached, args := reach.ofRows("sessions")
+	args = append(append([]any{projectID, from.UTC()}, args...), limit)
+	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT c.host_id, h.hostname, h.primary_alias, c.n
 		  FROM (SELECT host_id, COUNT(*) AS n FROM sessions
-		         WHERE project_id = ? AND connected_at >= ?
+		         WHERE project_id = ? AND connected_at >= ?`+reached+`
 		         GROUP BY host_id ORDER BY n DESC, host_id LIMIT ?) c
 		  LEFT JOIN hosts h ON h.id = c.host_id
-		 ORDER BY c.n DESC, c.host_id`, projectID, from.UTC(), limit)
+		 ORDER BY c.n DESC, c.host_id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -135,13 +144,15 @@ func (r *SessionRepo) TopHosts(ctx context.Context, projectID string, from time.
 	return out, rows.Err()
 }
 
-// OpenByHost counts the project's sessions without a disconnect time,
+// OpenByHost counts the project's sessions on hosts in reach without a disconnect time,
 // by host. An open row is not proof of a live link; see
 // StampOpenAuditRowsClosed.
-func (r *SessionRepo) OpenByHost(ctx context.Context, projectID string) (map[string]int, error) {
+func (r *SessionRepo) OpenByHost(ctx context.Context, reach HostReach, projectID string) (map[string]int, error) {
+	reached, args := reach.ofRows("sessions")
+	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT host_id, COUNT(*) FROM sessions
-		 WHERE project_id = ? AND disconnected_at IS NULL GROUP BY host_id`, projectID)
+		 WHERE project_id = ? AND disconnected_at IS NULL`+reached+` GROUP BY host_id`, append([]any{projectID}, args...)...)
 	if err != nil {
 		return nil, err
 	}

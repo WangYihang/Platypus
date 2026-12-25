@@ -38,6 +38,7 @@ import { hostColumns } from "./hostColumns";
 import HostsViewSwitch from "./HostsViewSwitch";
 import PendingHosts from "./PendingHosts";
 import PluginUpdatesPanel from "./PluginUpdatesPanel";
+import HostLimitNote from "./HostLimitNote";
 import { useT } from "@/i18n";
 
 // HostsView is the host list, with what needs an admin's attention in it.
@@ -115,6 +116,7 @@ function HostsTable() {
                 leading={<HostsViewSwitch value="hosts" />}
                 notice={
                     <>
+                        <HostLimitNote projectID={project.id} />
                         {/* Agents too old for the current plugins (#408).
                             Renders nothing when no host is affected. */}
                         <AgentUpgradeBanner projectID={project.id} />

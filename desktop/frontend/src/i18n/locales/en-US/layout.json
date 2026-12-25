@@ -107,7 +107,6 @@
         "none": "No server",
         "manageAll": "Manage all…",
         "drag": "Drag to reorder",
-        "unread": "{{n}} unread",
         "signOut": "Sign out",
         "rename": {
             "title": "Rename server",

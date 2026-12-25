@@ -63,7 +63,7 @@ func (w *world) ssh(audit sshaudit.Audit, keys ...*storage.SSHKey) {
 // changed takes the changes recorded since the last call, in order.
 func (w *world) changed() []*storage.InventoryChange {
 	w.Helper()
-	out, next, err := w.db.InventoryChanges().List(w.Context(), storage.InventoryChangeFilter{
+	out, next, err := w.db.InventoryChanges().List(w.Context(), storage.AllHosts(), storage.InventoryChangeFilter{
 		ProjectID: w.host.ProjectID, HostID: w.host.ID, Limit: 200,
 	})
 	if err != nil || next != "" {
@@ -249,13 +249,13 @@ func TestManyChanges(t *testing.T) {
 	entries[499].Flags = []storage.AutostartFlag{{Severity: storage.SeverityCritical}}
 	w.autostart(hostaudit.Coverage{}, entries...)
 	f := storage.InventoryChangeFilter{ProjectID: w.host.ProjectID, Changes: []string{storage.ChangeMany}}
-	rows, _, err := w.db.InventoryChanges().List(t.Context(), f)
+	rows, _, err := w.db.InventoryChanges().List(t.Context(), storage.AllHosts(), f)
 	if err != nil || len(rows) != 1 || rows[0].Title != "301 more changes, not listed" {
 		t.Fatalf("%v, %v", rows, err)
 	}
 	// The worst are listed.
 	f.Changes, f.Severities = nil, []string{storage.SeverityCritical}
-	if rows, _, err := w.db.InventoryChanges().List(t.Context(), f); err != nil || len(rows) != 1 || rows[0].Place != "/etc/systemd/system/u499" {
+	if rows, _, err := w.db.InventoryChanges().List(t.Context(), storage.AllHosts(), f); err != nil || len(rows) != 1 || rows[0].Place != "/etc/systemd/system/u499" {
 		t.Errorf("%v, %v", rows, err)
 	}
 }

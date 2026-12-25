@@ -59,9 +59,9 @@ func AgentError(text string) *Error {
 }
 
 // Upstream is the error for what failed on the way to an agent, or that the
-// agent could not work as the user of the host.
+// agent refused.
 func Upstream(what string, err error) *Error {
-	if refused := hostUserRefusal(err); refused != nil {
+	if refused := refusal(err); refused != nil {
 		return refused
 	}
 	return &Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err}

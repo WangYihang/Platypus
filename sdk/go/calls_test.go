@@ -189,7 +189,7 @@ func errorKind(err error) string {
 	case errors.Is(err, fs.ErrExist):
 		return "exists"
 	}
-	for kind, is := range map[string]error{"not_found": ErrNotFound, "ambiguous": ErrAmbiguous, "filter": ErrFilter, "not_run": ErrNotRun} {
+	for kind, is := range map[string]error{"not_found": ErrNotFound, "ambiguous": ErrAmbiguous, "filter": ErrFilter} {
 		if errors.Is(err, is) {
 			return kind
 		}

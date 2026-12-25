@@ -93,16 +93,19 @@ func (s *Service) registerAutostart() {
 	s.GetHostAutostart = define(s, Spec{
 		Name:   "get_host_autostart",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.autostart.view", Target: TargetHost},
 	}, s.getHostAutostart)
 	s.ListHostAutostart = define(s, Spec{
 		Name:   "list_host_autostart",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.autostart.list", Target: TargetHost},
 	}, s.listHostAutostart)
 	s.RefreshHostAutostart = define(s, Spec{
 		Name:        "refresh_host_autostart",
 		Action:      authz.InventoryRefresh,
+		Reach:       ReachHost,
 		SideEffect:  Additive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.autostart.refresh", Target: TargetHost},

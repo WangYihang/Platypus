@@ -272,23 +272,23 @@ func (s *Service) registerAlertChannels() {
 	audit := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryAdmin, Action: action, Target: TargetProject}
 	}
-	s.ListAlertChannels = define(s, Spec{Name: "list_alert_channels", Action: authz.AlertsManage}, s.listAlertChannels)
-	s.ListAlertChannelDeliveries = define(s, Spec{Name: "list_alert_channel_deliveries", Action: authz.AlertsManage}, s.listAlertChannelDeliveries)
+	s.ListAlertChannels = define(s, Spec{Name: "list_alert_channels", Action: authz.AlertsManage, Reach: ReachRefused}, s.listAlertChannels)
+	s.ListAlertChannelDeliveries = define(s, Spec{Name: "list_alert_channel_deliveries", Action: authz.AlertsManage, Reach: ReachRefused}, s.listAlertChannelDeliveries)
 	s.CreateAlertChannel = define(s, Spec{
-		Name: "create_alert_channel", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_channel.create"),
+		Name: "create_alert_channel", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert_channel.create"),
 	}, s.createAlertChannel)
 	s.UpdateAlertChannel = define(s, Spec{
-		Name: "update_alert_channel", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_channel.update"),
+		Name: "update_alert_channel", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("alert_channel.update"),
 	}, s.updateAlertChannel)
 	s.DeleteAlertChannel = define(s, Spec{
-		Name: "delete_alert_channel", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_channel.delete"),
+		Name: "delete_alert_channel", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("alert_channel.delete"),
 	}, s.deleteAlertChannel)
 	s.TestAlertChannel = define(s, Spec{
-		Name: "test_alert_channel", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_channel.test"),
+		Name: "test_alert_channel", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert_channel.test"),
 	}, s.testAlertChannel)
-	s.PreviewHostMessage = define(s, Spec{Name: "preview_host_message", Action: authz.AlertsManage}, s.previewHostMessage)
+	s.PreviewHostMessage = define(s, Spec{Name: "preview_host_message", Action: authz.AlertsManage, Reach: ReachRefused}, s.previewHostMessage)
 	s.RetryAlertDelivery = define(s, Spec{
-		Name: "retry_alert_delivery", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_delivery.retry"),
+		Name: "retry_alert_delivery", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert_delivery.retry"),
 	}, s.retryAlertDelivery)
 }
 
@@ -465,12 +465,15 @@ func without(list, other []string) []string {
 
 // mayTell refuses a caller who may not read what a channel is to be told.
 func (s *Service) mayTell(ctx context.Context, c *Call, needs authz.Action, what string) error {
-	_, err := s.authz.Authorize(ctx, &c.Caller.Principal, needs, tellsOf(c))
+	may, err := s.authz.Authorize(ctx, &c.Caller.Principal, needs, tellsOf(c))
 	if _, ok := errors.AsType[*authz.Denied](err); err != nil && !ok {
 		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
 	if err != nil {
 		return Errorf(apierror.CodeForbidden, "missing %s, which %s needs", needs, what)
+	}
+	if may.Hosts.Limited() { // a channel tells of all hosts
+		return fromAuthz(authz.NotForChosenHosts())
 	}
 	return nil
 }

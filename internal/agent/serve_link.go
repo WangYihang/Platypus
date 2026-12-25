@@ -238,6 +238,12 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 		serveRequest(ctx, hdr, stream, "plugin-mgmt", deps.PluginMgmt)
 	case v2pb.StreamType_STREAM_TYPE_DISK_SPACE:
 		serveRequest(ctx, hdr, stream, "disk-space", deps.DiskSpace)
+	case v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN:
+		rejectWithoutPlugin(stream, "com.platypus.sys-process")
+	case v2pb.StreamType_STREAM_TYPE_FILE_READ, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE:
+		rejectWithoutPlugin(stream, "com.platypus.sys-files-read")
+	case v2pb.StreamType_STREAM_TYPE_FILE_WRITE:
+		rejectWithoutPlugin(stream, "com.platypus.sys-files-write")
 	default:
 		rejectStream(stream, "unsupported_type", fmt.Sprintf("no handler for %s", hdr.Type))
 	}
@@ -260,6 +266,13 @@ func serveRequest[T any, M interface {
 	if err := handle(ctx, stream, req); err != nil {
 		log.Warn("agent: %s stream for %s: %v", what, hdr.CorrelationId, err)
 	}
+}
+
+// rejectWithoutPlugin refuses a stream that only the plugin id serves. The
+// message is that of a call of a plugin that is not there.
+func rejectWithoutPlugin(stream io.ReadWriteCloser, id string) {
+	const code = "plugin_not_installed"
+	rejectStream(stream, code, code+": "+id)
 }
 
 // rejectStream writes a StreamReject frame and closes. Best-effort:

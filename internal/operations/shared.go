@@ -34,14 +34,14 @@ func (r *SharedOwnerRequest) scope() Scope {
 
 func (s *Service) registerShared() {
 	s.LookOn = define(s, Spec{
-		Name: "look_on_terminal", Action: authz.HostsRead, HostUser: HostUserNoHost,
+		Name: "look_on_terminal", Action: authz.HostsRead, Reach: ReachFiltered, HostUser: HostUserNoHost,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.join", FailuresOnly: true},
 	}, s.lookOn)
 	// The terminal itself is checked while it is open.
-	s.ShareTerminal = define(s, Spec{Name: "share_terminal", Action: authz.Authenticated, HostUser: HostUserNoHost},
+	s.ShareTerminal = define(s, Spec{Name: "share_terminal", Action: authz.Authenticated, Reach: ReachNoHosts, HostUser: HostUserNoHost},
 		func(context.Context, *Call, *SharedOwnerRequest) (*Done, error) { return &Done{}, nil })
 	s.EndTerminal = define(s, Spec{
-		Name: "end_terminal", Action: authz.ProjectsSettings, HostUser: HostUserNoHost, SideEffect: Destructive,
+		Name: "end_terminal", Action: authz.ProjectsSettings, Reach: ReachRefused, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.end_by_other"},
 	}, s.endTerminal)
 }
@@ -49,7 +49,7 @@ func (s *Service) registerShared() {
 // ReplicaOfTerminal is the replica that holds a terminal, or "" without one. It
 // asks for no permission: the replica does.
 func (s *Service) ReplicaOfTerminal(ctx context.Context, id string) string {
-	w, err := s.db.HostWork().Get(ctx, id)
+	w, err := s.db.HostWork().Get(ctx, storage.AllHosts(), id)
 	if err != nil {
 		return ""
 	}
@@ -58,7 +58,7 @@ func (s *Service) ReplicaOfTerminal(ctx context.Context, id string) string {
 
 // sharedTerminal finds a terminal, whose host becomes the target of the call.
 func (s *Service) sharedTerminal(ctx context.Context, c *Call, req *SharedRequest) (*storage.HostWork, *storage.Host, error) {
-	w, err := s.db.HostWork().Get(ctx, req.ID)
+	w, err := s.db.HostWork().Get(ctx, c.visible(), req.ID)
 	if err == nil && (w.ProjectID != req.Project || w.Kind != storage.WorkTerminal && w.Kind != storage.WorkDesktop) {
 		err = storage.ErrNotFound
 	}

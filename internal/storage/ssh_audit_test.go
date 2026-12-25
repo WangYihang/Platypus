@@ -56,7 +56,7 @@ func TestSSHAudits_SaveReplacesAndShares(t *testing.T) {
 	if _, err := repo.Get(ctx, a.ID); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("Get before Save = %v", err)
 	}
-	if _, audited, err := repo.Findings(ctx, a.ID); err != nil || audited {
+	if _, audited, err := repo.Findings(ctx, storage.AllHosts(), a.ID); err != nil || audited {
 		t.Fatalf("audited = %v, %v", audited, err)
 	}
 	k := []*storage.SSHKey{sshKey(storage.SSHKeyHost, "", "SHA256:host", 0), sshKey(storage.SSHKeyAuthorized, "root", "SHA256:one", 1)}
@@ -73,7 +73,7 @@ func TestSSHAudits_SaveReplacesAndShares(t *testing.T) {
 	}
 	many[1].Options = []storage.SSHKeyOption{{Name: "command", Value: &cmd, Known: true}, {Name: "restrict", Known: true}}
 	many[1].Truncated = true
-	rev, _, _ := db.Hosts().HostListRevision(ctx, a.ProjectID)
+	rev, _, _ := db.Hosts().HostListRevision(ctx, storage.AllHosts(), a.ProjectID)
 	// Only b counts: not itself, an archived host or another project.
 	shared := saveSSHAudit(t, db, a, "1", many, sshFinding("a", "high"), sshFinding("b", "critical"))
 	for _, s := range []storage.SharedKey{shared[storage.SSHKeyHost]["SHA256:host"], shared[storage.SSHKeyAuthorized]["SHA256:one"]} {
@@ -84,15 +84,15 @@ func TestSSHAudits_SaveReplacesAndShares(t *testing.T) {
 	if len(shared[storage.SSHKeyAuthorized]) != 1 {
 		t.Errorf("shared = %v", shared)
 	}
-	if now, _, _ := db.Hosts().HostListRevision(ctx, a.ProjectID); now == rev {
+	if now, _, _ := db.Hosts().HostListRevision(ctx, storage.AllHosts(), a.ProjectID); now == rev {
 		t.Error("the host list revision did not move")
 	}
-	got, _, err := repo.Findings(ctx, a.ID)
+	got, _, err := repo.Findings(ctx, storage.AllHosts(), a.ID)
 	if err != nil || len(got) != 2 || got[0].CheckID != "ssh_audit.b" || got[0].Confidence != "high" || got[0].ScannedAtUnix != 100 {
 		t.Fatalf("findings = %+v, %v", got, err)
 	}
 
-	page, next, err := repo.Keys(ctx, storage.SSHKeyFilter{ProjectID: a.ProjectID, HostID: a.ID}, storage.PageOpts{})
+	page, next, err := repo.Keys(ctx, storage.AllHosts(), storage.SSHKeyFilter{ProjectID: a.ProjectID, HostID: a.ID}, storage.PageOpts{})
 	if err != nil || len(page) != 50 || next == "" || page[0].Kind != storage.SSHKeyHost || !page[1].Truncated ||
 		len(page[1].Options) != 2 || *page[1].Options[0].Value != "secret" || page[1].Options[1].Value != nil || page[1].Hostname != a.Hostname {
 		t.Fatalf("page = %d keys, %+v, %v", len(page), page[1], err)
@@ -100,14 +100,14 @@ func TestSSHAudits_SaveReplacesAndShares(t *testing.T) {
 
 	// Unchanged content keeps the keys; the findings follow the rules.
 	saveSSHAudit(t, db, a, "1", nil)
-	if page, _, _ = repo.Keys(ctx, storage.SSHKeyFilter{ProjectID: a.ProjectID, HostID: a.ID}, storage.PageOpts{}); len(page) != 50 {
+	if page, _, _ = repo.Keys(ctx, storage.AllHosts(), storage.SSHKeyFilter{ProjectID: a.ProjectID, HostID: a.ID}, storage.PageOpts{}); len(page) != 50 {
 		t.Errorf("keys after an unchanged save: %d", len(page))
 	}
-	if got, audited, _ := repo.Findings(ctx, a.ID); len(got) != 0 || !audited {
+	if got, audited, _ := repo.Findings(ctx, storage.AllHosts(), a.ID); len(got) != 0 || !audited {
 		t.Errorf("findings = %v, audited %v", got, audited)
 	}
 	saveSSHAudit(t, db, a, "2", k[:1])
-	if page, _, _ = repo.Keys(ctx, storage.SSHKeyFilter{ProjectID: a.ProjectID, HostID: a.ID}, storage.PageOpts{}); len(page) != 1 {
+	if page, _, _ = repo.Keys(ctx, storage.AllHosts(), storage.SSHKeyFilter{ProjectID: a.ProjectID, HostID: a.ID}, storage.PageOpts{}); len(page) != 1 {
 		t.Errorf("keys after a changed save: %d", len(page))
 	}
 
@@ -174,7 +174,7 @@ func TestSSHAudits_KeySearch(t *testing.T) {
 	project := fl.Projects[0].ID
 	checkPaging(t, pagingCase{
 		list: func(page storage.PageOpts) ([]string, string, error) {
-			keys, next, err := db.SSHAudits().Keys(ctx, storage.SSHKeyFilter{ProjectID: project}, page)
+			keys, next, err := db.SSHAudits().Keys(ctx, storage.AllHosts(), storage.SSHKeyFilter{ProjectID: project}, page)
 			ids := make([]string, len(keys))
 			for i, k := range keys {
 				ids[i] = fmt.Sprintf("%s %s %03d", k.Fingerprint, k.HostID, k.Seq)
@@ -205,7 +205,7 @@ func TestSSHAudits_KeySearch(t *testing.T) {
 		"other project":    {storage.SSHKeyFilter{HostID: fl.Hosts[1][0].ID}, 0},
 	} {
 		c.f.ProjectID = project
-		if got, _, err := db.SSHAudits().Keys(ctx, c.f, storage.PageOpts{Limit: 200}); err != nil || len(got) != c.want {
+		if got, _, err := db.SSHAudits().Keys(ctx, storage.AllHosts(), c.f, storage.PageOpts{Limit: 200}); err != nil || len(got) != c.want {
 			t.Errorf("%s: %d keys, %v; want %d", name, len(got), err, c.want)
 		}
 	}
@@ -250,7 +250,7 @@ func TestSecurityFindings_SSHAuditReplacesSSHConfig(t *testing.T) {
 	got := map[string][]string{}
 	cursor, pages := "", 0
 	for {
-		page, next, err := db.SecurityScans().ListFindings(ctx, project, storage.ListFindingsFilter{Limit: 2, Cursor: cursor})
+		page, next, err := db.SecurityScans().ListFindings(ctx, storage.AllHosts(), project, storage.ListFindingsFilter{Limit: 2, Cursor: cursor})
 		if err != nil || pages > 5 {
 			t.Fatal(pages, err)
 		}
@@ -276,19 +276,19 @@ func TestSecurityFindings_SSHAuditReplacesSSHConfig(t *testing.T) {
 	for want, f := range map[int]storage.ListFindingsFilter{
 		6: {}, 3: {Severity: []string{"high"}}, 2: {Q: "WEAK"},
 	} {
-		if n, _, err := db.SecurityScans().CountFindings(ctx, project, f); err != nil || n != want {
+		if n, _, err := db.SecurityScans().CountFindings(ctx, storage.AllHosts(), project, f); err != nil || n != want {
 			t.Errorf("count %+v = %d, %v; want %d", f, n, err, want)
 		}
 	}
 	// Ids match as well as the text, in every kind of result.
 	both := storage.ListFindingsFilter{Q: "root", OrFindingIDs: []string{"ssh_audit.weak", "ker*"}, Limit: 2}
-	n, _, err := db.SecurityScans().CountFindings(ctx, project, both)
+	n, _, err := db.SecurityScans().CountFindings(ctx, storage.AllHosts(), project, both)
 	if err != nil || n != 6 {
 		t.Errorf("text or id: count = %d, %v; want 6", n, err)
 	}
 	var found []string
 	for more := true; more; more = both.Cursor != "" {
-		page, next, err := db.SecurityScans().ListFindings(ctx, project, both)
+		page, next, err := db.SecurityScans().ListFindings(ctx, storage.AllHosts(), project, both)
 		if err != nil || len(found) > n {
 			t.Fatal(found, err)
 		}
@@ -302,7 +302,7 @@ func TestSecurityFindings_SSHAuditReplacesSSHConfig(t *testing.T) {
 		t.Errorf("text or id = %v; want %v", found, want)
 	}
 	// "_" is no pattern.
-	if n, _, err := db.SecurityScans().CountFindings(ctx, project, storage.ListFindingsFilter{Q: "-", OrFindingIDs: []string{"r__t"}}); err != nil || n != 0 {
+	if n, _, err := db.SecurityScans().CountFindings(ctx, storage.AllHosts(), project, storage.ListFindingsFilter{Q: "-", OrFindingIDs: []string{"r__t"}}); err != nil || n != 0 {
 		t.Errorf("id with _ = %d, %v; want 0", n, err)
 	}
 	sums, err := db.SecurityScans().LatestSummariesForProject(ctx, project)
@@ -333,7 +333,7 @@ func TestInventoryPolicyMovesHostListRevision(t *testing.T) {
 	policy := &storage.InventoryPolicy{ProjectID: h.ProjectID, Mode: storage.InventoryModeFull, UpdatedAtUnix: 1}
 	rev := func() int64 {
 		t.Helper()
-		r, _, err := db.Hosts().HostListRevision(ctx, h.ProjectID)
+		r, _, err := db.Hosts().HostListRevision(ctx, storage.AllHosts(), h.ProjectID)
 		if err != nil {
 			t.Fatal(err)
 		}
