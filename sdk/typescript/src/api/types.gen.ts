@@ -310,7 +310,7 @@ export interface AlertChannelCreateRequest {
      * add one also needs activity:read, and enrollment_token.created
      * hosts:enroll.
      */
-    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
     /**
      * HostEvents has the channel told of hosts that go online or offline, with
      * what is known of them. To turn it on also needs hosts:read and
@@ -403,7 +403,7 @@ export interface AlertChannelFields {
      * add one also needs activity:read, and enrollment_token.created
      * hosts:enroll.
      */
-    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
     /**
      * HostEvents has the channel told of hosts that go online or offline, with
      * what is known of them. To turn it on also needs hosts:read and
@@ -469,7 +469,7 @@ export interface AlertChannelView {
     created_at_ms: number;
     enabled: boolean;
     /** Events are the other events it is told of. */
-    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
     /** HostEvents: it is told of hosts that go online or offline. */
     host_events: boolean;
     /**
@@ -7592,11 +7592,23 @@ export interface ServerBackupJSON {
 }
 
 export interface ServerChannelView {
-    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
     host_events: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
     least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     name: string;
+}
+
+export interface ServerDisk {
+    free_bytes: number;
+    holds: ("data" | "database" | "recordings" | (string & {}))[];
+    /** Level is empty while there is enough room. */
+    level: "" | "low" | "critical" | (string & {});
+    /** Path is a directory of the server on it. */
+    path: string;
+    total_bytes: number;
+    /** WarnBelowBytes is the free space below which level is low. */
+    warn_below_bytes: number;
 }
 
 export interface ServerInfoResponse {
@@ -7631,6 +7643,12 @@ export interface ServerInfoResponse {
     total_session_count?: number;
     /** Build metadata. */
     version: string;
+}
+
+export interface ServerStorage {
+    disks: ServerDisk[];
+    /** Parts are what is in the data directory, the largest first. */
+    parts: StoragePart[];
 }
 
 export interface Service {
@@ -7871,6 +7889,12 @@ export interface StorageHostRef {
     hostname: string;
     id: string;
     last_seen_at: string;
+}
+
+export interface StoragePart {
+    bytes: number;
+    /** Name: files are those of bulk tasks, agents the downloads for hosts. */
+    name: "database" | "recordings" | "backups" | "agents" | "plugins" | "files" | "other" | (string & {});
 }
 
 export interface SupervisedJSON {

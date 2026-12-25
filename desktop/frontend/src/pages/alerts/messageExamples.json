@@ -424,6 +424,39 @@
       }
     ]
   },
+  "server.disk_low": {
+    "version": 1,
+    "event": "events",
+    "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+    "sent_at": "2026-12-22T05:12:09Z",
+    "text": "1 disk almost full in Production",
+    "project": {
+      "id": "0197a1b0-7e61-7f0a-b2c3-d4e5f6071829",
+      "name": "Production"
+    },
+    "url": "/admin/server",
+    "total": 0,
+    "opened": 0,
+    "resolved": 0,
+    "alerts": [],
+    "events": [
+      {
+        "id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+        "event": "server.disk_low",
+        "at": "2026-12-22T05:12:06Z",
+        "url": "/admin/server",
+        "actor": {
+          "type": "system"
+        },
+        "disk": {
+          "path": "/data",
+          "level": "low",
+          "free_bytes": 3221225472,
+          "total_bytes": 42949672960
+        }
+      }
+    ]
+  },
   "terminal.opened": {
     "version": 1,
     "event": "events",

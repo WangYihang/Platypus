@@ -69,6 +69,10 @@ var eventWords = map[string]eventWord{
 		translate.Both("inspection ended", "巡检已结束"),
 		amount{"%d inspection ended", "%d inspections ended", "%d 次巡检已结束"},
 	},
+	storage.EventServerDiskLow: {
+		translate.Both("disk of the server almost full", "服务端磁盘空间不足"),
+		amount{"%d disk almost full", "%d disks almost full", "%d 个磁盘空间不足"},
+	},
 }
 
 // Titles, links and the frame of a text.
@@ -144,6 +148,7 @@ var (
 	likeAnother   = translate.Both("looks like a host that exists", "看起来和已有的一台主机相同")
 	byToken       = translate.Both("by its token", "由注册令牌自动批准")
 	byUser        = translate.Both("by %s", "操作人：%s")
+	diskRoom      = translate.Both("%s has %s free of %s", "%s 剩余 %s，共 %s")
 	hostsFailed   = translate.Both("%s: %d of %d hosts failed", "%[1]s：%[3]d 台主机中有 %[2]d 台未通过")
 	givenUp       = translate.Both("given up before the last host", "没有检查完所有主机就放弃了")
 )

@@ -7194,6 +7194,19 @@ type ServerChannelView struct {
 	Name          string `json:"name"`
 }
 
+type ServerDisk struct {
+	FreeBytes int64    `json:"free_bytes"`
+	Holds     []string `json:"holds"`
+	// Level is empty while there is enough room.
+	// One of: , low, critical
+	Level string `json:"level"`
+	// Path is a directory of the server on it.
+	Path       string `json:"path"`
+	TotalBytes int64  `json:"total_bytes"`
+	// WarnBelowBytes is the free space below which level is low.
+	WarnBelowBytes int64 `json:"warn_below_bytes"`
+}
+
 type ServerInfoResponse struct {
 	// CannotSave is absent while all is well.
 	CannotSave *CannotSave `json:"cannot_save,omitzero"`
@@ -7224,6 +7237,12 @@ type ServerInfoResponse struct {
 	TotalSessionCount int64  `json:"total_session_count,omitzero"`
 	// Build metadata.
 	Version string `json:"version"`
+}
+
+type ServerStorage struct {
+	Disks []ServerDisk `json:"disks"`
+	// Parts are what is in the data directory, the largest first.
+	Parts []StoragePart `json:"parts"`
 }
 
 type Service struct {
@@ -7456,6 +7475,13 @@ type StorageHostRef struct {
 	Hostname   string `json:"hostname"`
 	ID         string `json:"id"`
 	LastSeenAt string `json:"last_seen_at"`
+}
+
+type StoragePart struct {
+	Bytes int64 `json:"bytes"`
+	// Name: files are those of bulk tasks, agents the downloads for hosts.
+	// One of: database, recordings, backups, agents, plugins, files, other
+	Name string `json:"name"`
 }
 
 type SupervisedJSON struct {

@@ -41,7 +41,7 @@ period of 10 s and a timeout of 3 s or more.
 | `database` | The database does not answer within 2 s. |
 | `migrations` | Its structure is too old, or too new, for this server: see [upgrading](upgrading.md#the-two-release-rule). |
 | `data_dir` | The server cannot write to `--data-dir`. |
-| `database_writes` | The database answers but could not store something, such as when its disk is [full](database.md#disk-full). It is over about 20 s after writes work again. |
+| `database_writes` | The database answers but could not store something, such as when its disk is [full](database.md#when-the-disk-of-the-server-is-full). It is over about 20 s after writes work again. |
 | `objects` | The bucket does not answer; only with `--objects-backend s3`. |
 
 The answer names the check and a short reason. The whole error is in the log, as

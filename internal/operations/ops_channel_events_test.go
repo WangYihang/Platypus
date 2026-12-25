@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/alerts"
@@ -31,7 +32,8 @@ func TestChannelEventsNeedTheirSource(t *testing.T) {
 		{only, []string{storage.EventHostPending, storage.EventTerminalOpened}, apierror.CodeForbidden},
 		{only, []string{storage.EventEnrollmentTokenCreated}, apierror.CodeForbidden},
 		{f.callers["admin"], []string{"host.renamed"}, apierror.CodeInvalidArgument},
-		{f.callers["admin"], storage.ChannelEvents, ""},
+		{f.callers["admin"], storage.ChannelEvents, apierror.CodeInvalidArgument}, // the disk of the server
+		{f.callers["admin"], slices.DeleteFunc(slices.Clone(storage.ChannelEvents), func(e string) bool { return e == storage.EventServerDiskLow }), ""},
 		{only, []string{}, ""},
 		{only, []string{storage.EventHostPending}, apierror.CodeForbidden},
 	} {

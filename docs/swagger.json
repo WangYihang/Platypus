@@ -3007,6 +3007,47 @@
                 ]
             }
         },
+        "/api/v1/admin/storage": {
+            "get": {
+                "description": "The disks that the server writes to, with their free space, and the sizes of what is in\nits data directory, which can be a minute old. With several servers they are of the one that\nanswers. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the disks of the server and what takes the space",
+                "operationId": "get_server_storage",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerStorage"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
         "/api/v1/auth/bootstrap": {
             "post": {
                 "description": "Works once, on a server without users, with the secret from its data\ndirectory. Signs the new administrator in.",
@@ -34245,7 +34286,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -34355,7 +34397,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -44861,7 +44904,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -44896,6 +44940,75 @@
                 },
                 "name": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerDisk": {
+            "type": "object",
+            "required": [
+                "free_bytes",
+                "holds",
+                "level",
+                "path",
+                "total_bytes",
+                "warn_below_bytes"
+            ],
+            "properties": {
+                "free_bytes": {
+                    "type": "integer"
+                },
+                "holds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "data",
+                            "database",
+                            "recordings"
+                        ]
+                    }
+                },
+                "level": {
+                    "description": "Level is empty while there is enough room.",
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "low",
+                        "critical"
+                    ]
+                },
+                "path": {
+                    "description": "Path is a directory of the server on it.",
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "warn_below_bytes": {
+                    "description": "WarnBelowBytes is the free space below which level is low.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerStorage": {
+            "type": "object",
+            "required": [
+                "disks",
+                "parts"
+            ],
+            "properties": {
+                "disks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerDisk"
+                    }
+                },
+                "parts": {
+                    "description": "Parts are what is in the data directory, the largest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.StoragePart"
+                    }
                 }
             }
         },
@@ -45101,6 +45214,31 @@
                 "start_command": {
                     "description": "StartCommand is run on the host, by the user RunAs.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.StoragePart": {
+            "type": "object",
+            "required": [
+                "bytes",
+                "name"
+            ],
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "Name: files are those of bulk tasks, agents the downloads for hosts.",
+                    "type": "string",
+                    "enum": [
+                        "database",
+                        "recordings",
+                        "backups",
+                        "agents",
+                        "plugins",
+                        "files",
+                        "other"
+                    ]
                 }
             }
         },
@@ -47263,7 +47401,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },

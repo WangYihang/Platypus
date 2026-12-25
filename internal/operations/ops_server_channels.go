@@ -29,7 +29,7 @@ type ServerChannelView struct {
 	Kind          string   `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email,ntfy,gotify,bark,discord"`
 	LeastSeverity string   `json:"least_severity,omitempty" enums:"critical,high,medium,low,info"`
 	HostEvents    bool     `json:"host_events"`
-	Events        []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
+	Events        []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low"`
 }
 
 // SameAddress is another channel that sends to the same address.

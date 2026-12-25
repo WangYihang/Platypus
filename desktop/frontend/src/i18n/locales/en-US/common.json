@@ -425,6 +425,7 @@
         "connecting": "Connecting to {{server}}",
         "connected": "Connected<to> to {{server}}</to>",
         "answerTime": "The server's answer time",
+        "diskLow": "Disk of the server: {{free}} free",
         "backupDue": "Time for a server backup",
         "newVersion": "{{version}} is out",
         "securityFix": "{{version}}: security update"

@@ -264,14 +264,14 @@ describe("a channel of the server", () => {
         expect(sentBody()).toEqual({ name: "Pager", least_severity: "", host_events: true, events: [], time_zone: "Europe/Berlin", language: "en-US", settings: {} });
     });
 
-    it("tells at first only of hosts that go online or offline", async () => {
+    it("tells at first of hosts that go online or offline, and of the disk of the server", async () => {
         send.mockResolvedValue({});
         renderWithQueryClient(<AlertChannelDialog projectID={ALL_PROJECTS} channel={null} onClose={vi.fn()} onSaved={vi.fn()} />);
         await userEvent.type(screen.getByLabelText(/Name/), "Ops");
         await userEvent.type(screen.getByLabelText(/URL/), "https://hooks.example/x");
         await userEvent.click(screen.getByRole("button", { name: "Add channel" }));
         await waitFor(() => expect(saves()).toHaveLength(1));
-        expect(sentBody()).toEqual({ name: "Ops", kind: "slack", least_severity: "", host_events: true, events: [], time_zone: ownZone(), language: "en-US", settings: { url: "https://hooks.example/x" } });
+        expect(sentBody()).toEqual({ name: "Ops", kind: "slack", least_severity: "", host_events: true, events: ["server.disk_low"], time_zone: ownZone(), language: "en-US", settings: { url: "https://hooks.example/x" } });
     });
 
     it("tells of others with the same address", async () => {

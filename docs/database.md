@@ -37,11 +37,14 @@ data that is left: one in the folder for temporary files, one beside the
 database. In a test, a file of 1.3 GB with 0.5 GB free inside became 0.7 GB in 4
 seconds.
 
-<a id="disk-full"></a>
-
 ### When the disk of the server is full
 
-The web UI then shows a notice on every page, and administrators see how much is free. The log has one
+The server warns before: when a disk that it writes to has less than a tenth free (at least 1 GB, at most 10 GB;
+less on a very small disk), and again below 200 MB. Administrators see it in the status bar, and under
+*Administration → Server status* what takes the space. New [server-wide channels](alerts.md#other-events) are told of
+it, unless you switch `server.disk_low` off.
+
+When it is full, the web UI shows a notice on every page, and administrators see how much is free. The log has one
 line, `database.cannot_save`, and `/readyz` fails.
 
 - **Goes on**: the agents stay connected, and their hosts online. Terminals, commands and downloads work.
@@ -58,8 +61,8 @@ server:
 - Old backups in the data directory, after you copied them elsewhere.
 
 **Never delete `platypus.db` or `platypus.db-wal`**, nor empty them: they are the database, and the second has its
-newest changes. Do not delete files of recordings by hand either: remove recordings in the web UI, once there is a
-little room.
+newest changes. Do not delete files of recordings by hand either: an administrator who is still signed in can delete recordings in the web UI, also while the
+disk is full, one at a time.
 
 A server that is started while its disk is full can fail with `the disk of the database is full`. Make room and start it
 again.

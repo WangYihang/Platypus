@@ -442,6 +442,18 @@ Production：2 次巡检已结束
 [巡检已结束] Baseline：12 台主机中有 2 台未通过，没有检查完所有主机就放弃了，05:12
 (查看活动)
 
+## event server.disk_low
+
+2 disks almost full in Production
+[disk of the server almost full] /data has 3.0 GB free of 40.0 GB, 05:12 (UTC)
+[disk of the server almost full] /data has 180 MB free of 40.0 GB, 05:12
+(Open activity)
+
+Production：2 个磁盘空间不足
+[服务端磁盘空间不足] /data 剩余 3.0 GB，共 40.0 GB，05:12（UTC）
+[服务端磁盘空间不足] /data 剩余 180 MB，共 40.0 GB，05:12
+(查看活动)
+
 ## weekly summary
 
 Production: weekly summary, Dec 15 to Dec 22

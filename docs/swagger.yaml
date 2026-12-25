@@ -2708,6 +2708,7 @@ definitions:
           - plugin.upgraded
           - enrollment_token.created
           - inspection.ended
+          - server.disk_low
           type: string
         type: array
       host_events:
@@ -2806,6 +2807,7 @@ definitions:
           - plugin.upgraded
           - enrollment_token.created
           - inspection.ended
+          - server.disk_low
           type: string
         type: array
       host_events:
@@ -10804,6 +10806,7 @@ definitions:
           - plugin.upgraded
           - enrollment_token.created
           - inspection.ended
+          - server.disk_low
           type: string
         type: array
       host_events:
@@ -10837,6 +10840,56 @@ definitions:
     - host_events
     - kind
     - name
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ServerDisk:
+    properties:
+      free_bytes:
+        type: integer
+      holds:
+        items:
+          enum:
+          - data
+          - database
+          - recordings
+          type: string
+        type: array
+      level:
+        description: Level is empty while there is enough room.
+        enum:
+        - ""
+        - low
+        - critical
+        type: string
+      path:
+        description: Path is a directory of the server on it.
+        type: string
+      total_bytes:
+        type: integer
+      warn_below_bytes:
+        description: WarnBelowBytes is the free space below which level is low.
+        type: integer
+    required:
+    - free_bytes
+    - holds
+    - level
+    - path
+    - total_bytes
+    - warn_below_bytes
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ServerStorage:
+    properties:
+      disks:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerDisk'
+        type: array
+      parts:
+        description: Parts are what is in the data directory, the largest first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.StoragePart'
+        type: array
+    required:
+    - disks
+    - parts
     type: object
   github_com_WangYihang_Platypus_internal_operations.ServiceUsage:
     properties:
@@ -11001,6 +11054,26 @@ definitions:
         type: string
     required:
     - start_command
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.StoragePart:
+    properties:
+      bytes:
+        type: integer
+      name:
+        description: 'Name: files are those of bulk tasks, agents the downloads for
+          hosts.'
+        enum:
+        - database
+        - recordings
+        - backups
+        - agents
+        - plugins
+        - files
+        - other
+        type: string
+    required:
+    - bytes
+    - name
     type: object
   github_com_WangYihang_Platypus_internal_operations.TakeAlertsRequest:
     properties:
@@ -12622,6 +12695,7 @@ definitions:
           - plugin.upgraded
           - enrollment_token.created
           - inspection.ended
+          - server.disk_low
           type: string
         type: array
       host_events:
@@ -20467,6 +20541,35 @@ paths:
       - settings
       x-example:
         value: 30
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/storage:
+    get:
+      description: |-
+        The disks that the server writes to, with their free space, and the sizes of what is in
+        its data directory, which can be a minute old. With several servers they are of the one that
+        answers. Needs admin:settings.
+      operationId: get_server_storage
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerStorage'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the disks of the server and what takes the space
+      tags:
+      - settings
       x-permissions:
       - admin:settings
   /api/v1/auth/bootstrap:

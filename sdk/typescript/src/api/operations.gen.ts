@@ -1481,6 +1481,16 @@ export class Operations {
     }
 
     /**
+     * Get the disks of the server and what takes the space
+     * The disks that the server writes to, with their free space, and the sizes of what is in
+     * its data directory, which can be a minute old. With several servers they are of the one that
+     * answers. Needs admin:settings.
+     */
+    getServerStorage(): Promise<t.ServerStorage> {
+        return this.#http.json("GET", `/api/v1/admin/storage`);
+    }
+
+    /**
      * Read the port forwarding settings of a project
      * The switch and the targets that tunnels may reach. A target marked metadata
      * opens a cloud metadata service, and with it the machine's cloud credentials.

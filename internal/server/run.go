@@ -189,6 +189,8 @@ func Run(cfg *config.Options) {
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
 	newVersions := &releaseCheck{db: db, settings: settingsReg, releaseURL: cfg.ReleaseURL, running: version.Version, now: time.Now}
 	cl.elector.Add("release-check", newVersions.Run)
+	disks := &diskWatch{db: db, disks: ownDisks(cfg).Now, now: time.Now}
+	cl.elector.Add("disk-watch", disks.Run)
 	cl.Start(ctx, rest)
 
 	httpSrv := &http.Server{

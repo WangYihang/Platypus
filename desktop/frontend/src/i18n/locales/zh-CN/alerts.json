@@ -57,6 +57,9 @@
         "program": "程序"
     },
     "event": {
+        "server": {
+            "disk_low": "服务端磁盘空间不足"
+        },
         "host": {
             "pending": "有主机等待批准",
             "approved": "主机被批准"

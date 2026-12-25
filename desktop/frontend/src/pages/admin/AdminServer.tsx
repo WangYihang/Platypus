@@ -17,6 +17,7 @@ import { locale, useT } from "@/i18n";
 
 import NewVersionAlert from "./NewVersionAlert";
 import ServerBackupCard from "./ServerBackupCard";
+import StorageCard from "./StorageCard";
 
 const POLL_MS = 1_000;
 // One minute of history.
@@ -56,6 +57,7 @@ export default function AdminServer() {
                     <InlineError error={query.error} what={t("admin:server.refreshFailed")} onRetry={query.refetch} />
                     <NewVersionAlert />
                     <Metrics info={info} at={query.dataUpdatedAt} series={series} />
+                    <StorageCard />
                     <ServerBackupCard />
                     <Card header={t("admin:server.build")}>
                         <Build info={info} />
