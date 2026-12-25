@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -33,7 +34,11 @@ const (
 )
 
 // SSHRequest names the host of an SSH connection.
-type SSHRequest struct{ HostTarget }
+type SSHRequest struct {
+	HostTarget
+	// User is the one that the person gave to ssh, or empty.
+	User string
+}
 
 func (r *SSHRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
@@ -71,7 +76,23 @@ func (s *Service) needSSH() (*SSHHosts, error) {
 	return s.ssh, nil
 }
 
-func (s *Service) openSSH(ctx context.Context, c *Call, _ *SSHRequest) (*SSH, error) {
+// openSSH returns once the agent speaks SSH. So the activity log has a
+// connection only if there is one, and else the reason, as a code for the page.
+func (s *Service) openSSH(ctx context.Context, c *Call, req *SSHRequest) (*SSH, error) {
+	conn, err := s.newSSH(ctx, c)
+	if err == nil {
+		err = conn.connect(ctx, req.User)
+	}
+	if err != nil {
+		if e, ok := errors.AsType[*Error](err); ok {
+			c.setMeta("refused", string(e.Kind))
+		}
+		return nil, err
+	}
+	return conn, nil
+}
+
+func (s *Service) newSSH(ctx context.Context, c *Call) (*SSH, error) {
 	hosts, err := s.needSSH()
 	if err != nil {
 		return nil, err

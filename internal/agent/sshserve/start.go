@@ -135,6 +135,7 @@ func (h Host) ownProgram(ctx context.Context) (*exec.Cmd, error) {
 		}
 	}
 	cmd := exec.Command(self, Command) //nolint:gosec // G204: this program
+	hide(cmd)
 	cmd.Args[0] = "platypus-agent"
 	if h.NoForwarding {
 		cmd.Args = append(cmd.Args, noPorts)

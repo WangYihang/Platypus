@@ -36,6 +36,8 @@ The page of a host has both commands under **SSH tools**.
 - **It leaves out** hosts whose name you use already in your SSH configuration,
   that two hosts have, or that SSH cannot take, and says so. `--prefix shop-` puts
   something before every name: `ssh shop-web-01`.
+- **A name with capitals** works in small letters too: `ssh win-01` for `WIN-01`, unless another
+  host has that name.
 - **For another project** run it once more with `--project NAME`.
 - `platypus-cli ssh setup --remove` takes everything out again.
 
@@ -73,7 +75,11 @@ the page *Files* do not apply to them.
 takes paths as `win-01:C:/logs/app.log`; within `sftp` write `/C:/logs`. There is no `rsync`, unless
 you install one. A role that names a user of the hosts is refused, as for terminals.
 
-VS Code works too. It looks on Windows for a process with the name `sshd`, so the agent runs a
+Commands without a terminal read and write UTF-8. A program that always writes in another encoding
+is not converted, and files and other bytes arrive as they are.
+
+VS Code opened a folder on Windows Server 2022. It waits only a few seconds for its server on the host to start.
+Our test machine was very slow and took longer, so it worked only after we raised that limit. VS Code looks on Windows for a process with the name `sshd`, so the agent runs a
 connection as `ssh\sshd.exe` in its data directory. That is a copy of the agent, made at the first
 connection and deleted with the agent. It listens on no port. Security software may ask about it.
 

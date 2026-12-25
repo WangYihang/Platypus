@@ -34,6 +34,15 @@
         "hostUser": "User on the host",
         "what": "What",
         "open": "Connected",
+        "refused": "Connection refused",
+        "notOpen": "Not connected",
+        "why": {
+            "off": "SSH tools are off in this project",
+            "agent": "The agent of this host is too old: upgrade it",
+            "user": "The user given to ssh is not the one that the role names: leave out the user",
+            "hostUser": "The agent cannot become the user of the host that the role names",
+            "denied": "Not allowed: this needs hosts:exec"
+        },
         "close": "Disconnected after {{time}}",
         "shell": "Opened a shell",
         "command": "Ran <code>{{command}}</code>",

@@ -70,8 +70,9 @@ would each need a way of their own to the host, and still a new agent.
 | An agent of today | Refused. The real text will be "upgrade the agent" |
 
 **Windows** (Server 2022 in a virtual machine). As a host: command, exit code, terminal, new window size, Ctrl+C, a recording, `scp`, `sftp`
-and VS Code work, and nothing is left after a cut. VS Code walks up from its script to a process named `sshd` and waits for ever without one: so
+and VS Code work, and nothing is left after a cut. (VS Code waits a few seconds for its server to start; this slow machine needed a longer limit.) VS Code walks up from its script to a process named `sshd` and waits for ever without one: so
 the agent runs a connection there from a copy of itself with that name. As the user's computer: `ssh` and `scp` of Windows work.
+The programs of a connection share a hidden console with the code page of UTF-8, so no text of a command and no byte of its output is changed for that.
 
 **Not tried**: macOS as the user's computer, macOS and BSD as a host (it compiles), VS Code that runs on Windows, losing a tag while connected (the code is that of terminals).
 
@@ -92,6 +93,7 @@ the agent runs a connection there from a copy of itself with that name. As the u
   `rsync --server … /srv/site/`; that a file transfer (SFTP) was opened; each forwarded port. Secrets are masked as in other commands.
 - **Nowhere**: names and content of files sent by `scp`, and what happens in VS Code, which appears as `bash` and a port.
 - The agent ends the encryption, so it says what is started and sends picture and input of a terminal. It starts nothing before the server has answered.
+- What a connection started ends with it. Only if its process on the host is killed by force, as when memory runs out, programs stay on Linux and macOS.
 
 ![The page of a host](ssh-tools/1-host-1440.webp)
 

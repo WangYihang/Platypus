@@ -2611,7 +2611,7 @@ export class Operations {
      * reason "turned_off" if a project admin turned ssh off.
      * The activity log has the connection, each command, and that a shell, files or a port
      * were opened. What has a terminal is recorded if the server records terminals; if
-     * the recording cannot begin, it does not start. Needs hosts:exec.
+     * the recording cannot begin, it starts all the same, and the activity log has "shell.unrecorded". Needs hosts:exec.
      */
     openSsh(pid: string, agentId: string, query?: OpenSshQuery): Promise<void> {
         return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/ssh/ws`, { query });

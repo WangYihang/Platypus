@@ -3714,7 +3714,7 @@ type OpenSSHQuery struct {
 // reason "turned_off" if a project admin turned ssh off.
 // The activity log has the connection, each command, and that a shell, files or a port
 // were opened. What has a terminal is recorded if the server records terminals; if
-// the recording cannot begin, it does not start. Needs hosts:exec.
+// the recording cannot begin, it starts all the same, and the activity log has "shell.unrecorded". Needs hosts:exec.
 func (c *Client) OpenSSH(ctx context.Context, pid string, agentID string, q *OpenSSHQuery) error {
 	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/ssh/ws", query: query(q)})
 }

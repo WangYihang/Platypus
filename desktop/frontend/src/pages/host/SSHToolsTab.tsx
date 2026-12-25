@@ -153,10 +153,26 @@ const recentColumns = (t: T): CompleteColumn<ActivityItem>[] => [
     { id: "at", header: t("sshTools:recent.at"), phone: "right", cell: (it) => <RelativeTime value={it.at} /> },
 ];
 
+/** Why there was no connection, by the code that the server gives. Another
+ *  reason is shown as it is. */
+const REFUSED = {
+    conflict: "sshTools:recent.why.off",
+    needs_agent_upgrade: "sshTools:recent.why.agent",
+    invalid_argument: "sshTools:recent.why.user",
+    host_user: "sshTools:recent.why.hostUser",
+    forbidden: "sshTools:recent.why.denied",
+} as const;
+const refusalOf = (item: ActivityItem) => {
+    if (item.action !== "ssh.open" || item.outcome === "success") return undefined;
+    const code = word(metaOf(item).refused) || (item.outcome === "denied" ? "forbidden" : "");
+    return code in REFUSED ? REFUSED[code as keyof typeof REFUSED] : undefined;
+};
+
 /** What was done, and why not if it was refused. */
 function What({ item }: { item: ActivityItem }) {
     const t = useT();
     const meta = metaOf(item);
+    const refusal = refusalOf(item);
     return (
         <span className="grid min-w-0 gap-0.5 font-normal">
             <span className="wrap-anywhere">
@@ -165,7 +181,7 @@ function What({ item }: { item: ActivityItem }) {
                     <span className="text-text-secondary">{t(meta.recorded ? "sshTools:recent.recorded" : "sshTools:recent.notRecorded")}</span>
                 )}
             </span>
-            {item.outcome !== "success" && <span className="text-xs text-danger">{item.error || t("sshTools:recent.failed")}</span>}
+            {item.outcome !== "success" && <span className="text-xs text-danger">{refusal ? t(refusal) : item.error || t("sshTools:recent.failed")}</span>}
         </span>
     );
 }
@@ -186,6 +202,7 @@ function Done({ item }: { item: ActivityItem }) {
         case "ssh.close":
             return t("sshTools:recent.close", { time: formatDuration(item.duration_ms ?? 0) });
         default:
-            return t("sshTools:recent.open");
+            if (item.outcome === "success") return t("sshTools:recent.open");
+            return t(refusalOf(item) ? "sshTools:recent.refused" : "sshTools:recent.notOpen");
     }
 }

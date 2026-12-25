@@ -9,6 +9,9 @@ import (
 	"strings"
 
 	"github.com/coder/websocket"
+
+	platypus "github.com/WangYihang/Platypus/sdk/go/v2"
+	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
 // sshCmd makes a person's own ssh, scp, rsync and editors work with hosts
@@ -36,11 +39,11 @@ func (c *sshProxyCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	host, err := client.Host(rc, strings.TrimPrefix(c.Host, c.Prefix))
+	agent, err := c.agent(rc, client, project)
 	if err != nil {
 		return err
 	}
-	u := a.server + "/api/v1/projects/" + url.PathEscape(project) + "/agents/" + url.PathEscape(host.AgentID) + "/ssh/ws?" + url.Values{"user": {c.User}}.Encode()
+	u := a.server + "/api/v1/projects/" + url.PathEscape(project) + "/agents/" + url.PathEscape(agent) + "/ssh/ws?" + url.Values{"user": {c.User}}.Encode()
 	ws, resp, err := websocket.Dial(rc, u, &websocket.DialOptions{
 		HTTPClient: &http.Client{
 			Transport: a.transport,
@@ -62,6 +65,31 @@ func (c *sshProxyCmd) Run(rc *runContext) error {
 	}()
 	_, err = io.Copy(rc.out, conn)
 	return sshEnd(err)
+}
+
+// agent is the ID of the agent of the host, of which setup may have written the
+// name in small letters too.
+func (c *sshProxyCmd) agent(ctx context.Context, client *platypus.Client, project string) (string, error) {
+	name := strings.TrimPrefix(c.Host, c.Prefix)
+	host, err := client.Host(ctx, name)
+	if err == nil {
+		return host.AgentID, nil
+	}
+	if errors.Is(err, platypus.ErrNotFound) {
+		hosts, listErr := listHosts(ctx, client, project, sshHosts())
+		if listErr != nil {
+			return "", listErr
+		}
+		if h := hostInSmall(hosts, name); h != nil {
+			return h.AgentID, nil
+		}
+	}
+	return "", err
+}
+
+// sshHosts are the hosts that setup writes.
+func sshHosts() *api.ListHostsQuery {
+	return &api.ListHostsQuery{Status: []string{"online", "offline"}}
 }
 
 // sshEnd says why the server ended the connection, for ssh knows only that it

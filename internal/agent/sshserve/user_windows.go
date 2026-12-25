@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"os/signal"
 	"os/user"
 	"syscall"
 
@@ -65,8 +66,29 @@ func shellCommand(command string) (*exec.Cmd, error) {
 	return cmd, cmd.Err
 }
 
-// detach starts cmd without a window; the agent, a service, has no console.
+// utf8 is the number of the code page.
+const utf8 = 65001
+
+// detach starts cmd on the console of this process, which hide gave it, with
+// UTF-8 for what it reads and writes. Windows PowerShell and cmd.exe take the
+// code page of their console for that, else an old one such as 437. It is set
+// each time, as any program can change it. No byte is converted here.
 func detach(cmd *exec.Cmd) {
+	if errors.Join(windows.SetConsoleOutputCP(utf8), windows.SetConsoleCP(utf8)) != nil {
+		hide(cmd) // there is no console: cmd gets one of its own, without a window
+	}
+}
+
+// ignoreInterrupt: a program can send Ctrl+C to all on its console, and this
+// process is on it.
+func ignoreInterrupt() { signal.Notify(make(chan os.Signal, 1), os.Interrupt) }
+
+// stopSignals are those that end the connection: here none, as the end of its
+// input does.
+var stopSignals []os.Signal
+
+// hide starts cmd with a console of its own that has no window.
+func hide(cmd *exec.Cmd) {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}

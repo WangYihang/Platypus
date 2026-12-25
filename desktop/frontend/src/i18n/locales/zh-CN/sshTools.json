@@ -34,6 +34,15 @@
         "hostUser": "主机上的用户",
         "what": "内容",
         "open": "已连接",
+        "refused": "连接被拒绝",
+        "notOpen": "没有连上",
+        "why": {
+            "off": "本项目没有开启 SSH 工具",
+            "agent": "这台主机的 agent 版本太旧，需要升级",
+            "user": "ssh 命令里的用户名与角色指定的用户不同：请去掉用户名",
+            "hostUser": "agent 不能使用角色指定的主机用户",
+            "denied": "没有权限，需要 hosts:exec"
+        },
         "close": "已断开，时长 {{time}}",
         "shell": "打开了 shell",
         "command": "运行了 <code>{{command}}</code>",

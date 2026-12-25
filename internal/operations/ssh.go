@@ -64,9 +64,8 @@ type SSH struct {
 	over       bool
 }
 
-// Connect has the agent begin, within ctx, which comes from WatchAccess. named is
-// the user that the person gave to ssh.
-func (s *SSH) Connect(ctx context.Context, named string) error {
+// connect has the agent begin. named is the user that the person gave to ssh.
+func (s *SSH) connect(ctx context.Context, named string) error {
 	stream, err := core.Streams(s.sess, s.as).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_SSH, nil, "ssh-"+s.agentID)
 	if err != nil {
 		return streamCut(ctx, err)
@@ -114,12 +113,13 @@ func sshRefused(frame *v2pb.SshFrame) error {
 func (s *SSH) Drop() { link.EndStream(s.stream) }
 
 // Serve carries what the SSH client and the agent say to each other until
-// either ends, or ctx. Call Connect first.
+// either ends, or ctx, which comes from WatchAccess.
 func (s *SSH) Serve(ctx context.Context, client io.ReadWriter) error {
 	defer s.hosts.tunnels.watch(s.poke)()
 	s.poke.ask() // what changed since it was opened had nobody to tell
 	defer s.endRecordings()
 	defer link.EndStream(s.stream)
+	defer context.AfterFunc(ctx, func() { link.EndStream(s.stream) })()
 	left := make(chan struct{})
 	go func() {
 		defer close(left)
