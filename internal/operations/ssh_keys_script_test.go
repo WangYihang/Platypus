@@ -428,6 +428,9 @@ func TestSSHKeysScriptAdd(t *testing.T) {
 	if code != 0 || h.has(t) != "# mine\n"+strings.TrimSuffix(h.leaver, " leaver")+"\n"+h.stays+"\n" || !strings.HasPrefix(out, "there\tada\t") {
 		t.Fatalf("exit %d: %s: %q", code, out, h.has(t))
 	}
+	if out, code = h.run(t, "add", "ada", h.stays); code != 0 || !strings.HasPrefix(out, "there\tada\t") {
+		t.Fatalf("again: exit %d: %s", code, out)
+	}
 	if err := os.RemoveAll(filepath.Dir(h.file)); err != nil {
 		t.Fatal(err)
 	}
