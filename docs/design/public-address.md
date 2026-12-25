@@ -79,12 +79,12 @@ where a STUN server does listen.
 
 ## Settings and storage
 
-- Admin settings `public_address.websites` (on) and
-  `public_address.stun_servers` (none; `host:port`, at most 5). None by default:
-  no more third parties than today. They count for all hosts, without a restart.
+- Admin settings `public_address.websites` (on) and `public_address.stun_servers`
+  (`host:port`, at most 5; none, so no more third parties than today).
 - `hosts.public_addresses` (migration 000153), a JSON list of address, source
-  and who said it. `public_ipv4` and `public_ipv6` stay, with the first hit.
-- API: `public_addresses` of a host, beside the fields of today.
+  and who said it. `public_ipv4` and `public_ipv6` stay (the first hit).
+- Before the merge: 000153 creates the trigger `host_list_rev_host_update` anew.
+  If another migration changes it as well, the later one needs the columns of both.
 - `egress_ip` behind a trusted proxy becomes the client's address, not the proxy's.
 
 ## Host page
