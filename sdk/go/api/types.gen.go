@@ -3699,6 +3699,9 @@ type HostResponse struct {
 	// been scanned; UI distinguishes that from "scanned, all clean"
 	// (counts present, all zero).
 	SecuritySeverityCounts *SeverityCounts `json:"security_severity_counts,omitzero"`
+	// ServesSSH: the agent is new enough for ssh, scp and the like. Its
+	// terminals plugin has to be there too.
+	ServesSSH bool `json:"serves_ssh"`
 	// Tags are the host's tags, ordered by key (list only).
 	Tags []HostTagView `json:"tags,omitzero"`
 	// TakesFiles: a file can be sent to it with others (files_send): it runs

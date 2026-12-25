@@ -14219,6 +14219,11 @@ definitions:
           without an N+1 fan-out. Absent (nil pointer) = host has never
           been scanned; UI distinguishes that from "scanned, all clean"
           (counts present, all zero).
+      serves_ssh:
+        description: |-
+          ServesSSH: the agent is new enough for ssh, scp and the like. Its
+          terminals plugin has to be there too.
+        type: boolean
       tags:
         description: Tags are the host's tags, ordered by key (list only).
         items:
@@ -14248,6 +14253,7 @@ definitions:
     - last_seen_at
     - online
     - project_id
+    - serves_ssh
     - takes_files
     type: object
   internal_api.incompatibleJSON:

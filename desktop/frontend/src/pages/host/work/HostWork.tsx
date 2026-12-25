@@ -21,7 +21,7 @@ import { useHostWork } from "@/lib/queries/hostWork";
 import { workList } from "./others";
 
 const ICONS: Record<HostWorkItem["kind"], LucideIcon> = {
-    terminal: SquareTerminal, shared_terminal: SquareTerminal, desktop: MonitorUp, shared_desktop: MonitorUp, download: FolderDown, upload: FolderUp, command: SquareChevronRight, tunnel: Cable, task: ListChecks,
+    terminal: SquareTerminal, shared_terminal: SquareTerminal, desktop: MonitorUp, shared_desktop: MonitorUp, download: FolderDown, upload: FolderUp, command: SquareChevronRight, ssh: SquareTerminal, tunnel: Cable, task: ListChecks,
 };
 
 // HostWork is who works on the host now. Nothing when nobody does, and one

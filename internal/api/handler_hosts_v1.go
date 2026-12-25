@@ -129,6 +129,9 @@ type hostResponse struct {
 	// ForwardsPorts: the agent is new enough for port forwarding and was
 	// not started with --no-forwarding.
 	ForwardsPorts bool `json:"forwards_ports"`
+	// ServesSSH: the agent is new enough for ssh, scp and the like. Its
+	// terminals plugin has to be there too.
+	ServesSSH bool `json:"serves_ssh"`
 	// TakesFiles: a file can be sent to it with others (files_send): it runs
 	// Linux, and the agent is new enough.
 	TakesFiles bool `json:"takes_files"`
@@ -233,6 +236,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 	}
 	return hostResponse{
 		ForwardsPorts:       plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureTCPConnect),
+		ServesSSH:           plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureSSH),
 		TakesFiles:          operations.TakesFiles(h),
 		ID:                  h.ID,
 		ProjectID:           h.ProjectID,

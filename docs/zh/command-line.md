@@ -62,6 +62,7 @@ Secret Service（GNOME Keyring、KWallet）。如果没有密钥库，例如没�
 | `exec` | 在一台或多台主机上[运行命令](#运行命令) |
 | `cp` | [复制文件](#复制文件) |
 | `terminal HOST` | [打开终端](#打开终端) |
+| `ssh setup` | [使用自己的 `ssh`、`scp`、`rsync` 和 VS Code](ssh-tools.md) |
 | `task list`、`show`、`follow`、`cancel`、`retry` | 在多台主机上运行的任务 |
 | `alert list`、`show`、`ack`、`take` | [告警](alerts.md) |
 | `problem list` | 主机上现在有哪些问题 |

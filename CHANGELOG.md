@@ -3,6 +3,20 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## Unreleased
+
+### Added (v2.5.0)
+
+- (ssh) **Your own SSH tools** (#669): after `platypus-cli ssh setup`, `ssh web-01`, `scp`, `sftp`, `rsync`, `git` and
+  VS Code Remote-SSH work with every host of the project, also Windows hosts, as the user that the role names. The host needs no SSH
+  server and no open port, and nobody a key: the agent answers the connection. `ssh -L` and `-D` reach the ports of the host itself only,
+  also where port forwarding is off or the agent runs with `--no-forwarding`. Needs `hosts:exec`, a new `platypus-cli` and a new agent.
+  A shell and a command with a terminal are recorded where terminals are, and do not start if the recording cannot begin; VS Code, `scp` and
+  commands without a terminal are not recorded. The activity log has `ssh.open`, `ssh.close`, `ssh.shell`, `ssh.command`, `ssh.files`
+  and `ssh.connect`. **It is on in every project**; *Settings → SSH tools* turns it off and ends open connections. API: `serves_ssh` of a
+  host, `GET` and `PUT /api/v1/projects/{pid}/ssh_policy`, and the WebSocket `/api/v1/projects/{pid}/agents/{agent_id}/ssh/ws`.
+  See [the guide](docs/ssh-tools.md). Migration 000154.
+
 ## v2.2.0 (2026-12-25)
 
 ### Added (v2.2.0)

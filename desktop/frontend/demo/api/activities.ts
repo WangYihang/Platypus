@@ -61,6 +61,7 @@ const ACTIONS: Record<string, (c: Call, body: Record<string, unknown>) => What> 
     [`POST ${P}/agents/bulk/exec`]: (_, { command, agent_ids: ids }) => ({ category: "command", action: "command.exec.bulk", meta: { command, hosts: (ids as string[]).length } }),
     [`POST ${HOST}/reports`]: (c) => ({ category: "agent", action: "host.report.create", ...on(hostByID(c.at.host)!) }),
     [`PUT ${P}/tunnel_policy`]: (_, meta) => ({ category: "project", action: "tunnel.policy.set", meta }),
+    [`PUT ${P}/ssh_policy`]: (_, meta) => ({ category: "project", action: "ssh.policy.set", meta }),
     "POST /api/v1/account/pat": (_, { name }) => ({ category: "admin", action: "pat.issue", target_label: String(name) }),
     "DELETE /api/v1/account/pat/:token": (c) => ({ category: "admin", action: "pat.revoke", target_id: c.at.token }),
     [`PUT ${P}/problems/expected`]: (_, meta) => ({ category: "project", action: "problems.expect", meta }),
@@ -130,6 +131,21 @@ for (const project of world.projects) {
             note(who, at + 400 + Math.floor(pick(84) * 5 * HOUR), { category: "file", action: "file.read", ...on(host), meta: { path: lookedAt(host, pick(85)) } });
         }
     }
+}
+
+/** Somebody copies files to a host with their own rsync. */
+function copied(host: Host, who: Person, at: number, dir: string) {
+    const ssh = (action: string, more: Record<string, unknown> = {}): What => ({ category: "session", ...on(host), action, session_id: `ssh-${host.facts.name}-${at}`, meta: { host_user: "root", ...more } });
+    note(who, at, ssh("ssh.open"));
+    note(who, at + 1, { ...ssh("ssh.command", { command: `rsync --server -logDtpre.iLsfxCIvu . ${dir}/` }), category: "command" });
+    note(who, at + 9, ssh("ssh.files"));
+    note(who, at + 41, { ...ssh("ssh.close", { reason: "closed" }), duration_ms: 41_260 });
+}
+
+for (const project of world.projects) {
+    const who = project.people.find((p) => p.role !== "viewer");
+    const host = hostsIn(project.id).find((h) => h.os === "linux");
+    if (who && host) copied(host, who, world.clock.workday(1, "10:42:07"), "/etc/cron.d");
 }
 
 const SOURCES: Record<string, string> = { user: "human", agent: "agent", system: "system" };

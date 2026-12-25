@@ -3895,6 +3895,11 @@ export interface HostResponse {
      * (counts present, all zero).
      */
     security_severity_counts?: SeverityCounts;
+    /**
+     * ServesSSH: the agent is new enough for ssh, scp and the like. Its
+     * terminals plugin has to be there too.
+     */
+    serves_ssh: boolean;
     /** Tags are the host's tags, ordered by key (list only). */
     tags?: HostTagView[];
     /**

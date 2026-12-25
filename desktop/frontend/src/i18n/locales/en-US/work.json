@@ -11,6 +11,7 @@
         "download": "download",
         "upload": "upload",
         "command": "command",
+        "ssh": "SSH",
         "tunnel": "tunnel",
         "task": "task"
     },

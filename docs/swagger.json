@@ -48309,6 +48309,7 @@
                 "last_seen_at",
                 "online",
                 "project_id",
+                "serves_ssh",
                 "takes_files"
             ],
             "properties": {
@@ -48522,6 +48523,10 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
                         }
                     ]
+                },
+                "serves_ssh": {
+                    "description": "ServesSSH: the agent is new enough for ssh, scp and the like. Its\nterminals plugin has to be there too.",
+                    "type": "boolean"
                 },
                 "tags": {
                     "description": "Tags are the host's tags, ordered by key (list only).",

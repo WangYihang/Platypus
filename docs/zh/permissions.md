@@ -39,7 +39,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `activity:export` | 下载活动日志 | ✓ | ✓ | ✓ |
 | `recordings:read` | 列出和播放终端和[远程桌面](remote-desktop.md#录像)的录像，内容是屏幕上显示过的；下载终端录像；和 `hosts:read` 一起，查看共享的[终端](terminal.md#共享终端)或[桌面](remote-desktop.md#共享桌面) | ✓ | ✓ | ✓ |
 | `inventory:read` | 查看环境变量（值已脱敏），在所有主机上搜索环境变量；查看 SSH 审计、自启动项和容器（命令已脱敏）；查看凭据文件、网络安全、更新、开发工具、Git 仓库、服务、备份和[已知漏洞](inventory/software.md#已知漏洞)；查看[网络中的机器](inventory/network.md#网络中的机器)；查看硬件（序列号已脱敏）；搜索 SSH 密钥；[对比主机](inventory/changes.md#对比主机) | ✓ | ✓ | ✓ |
-| `hosts:exec` | 打开终端，包括[容器里的终端](inventory/software.md#container-terminal)，运行命令，启动和停止服务和[容器](inventory/software.md#container-actions)，更换主机的控制权证明令牌，**批量运行命令**，检查连接，[安装软件包更新](inventory/software.md#安装更新)，在多台主机上[添加和移除 SSH 公钥](inventory/access.md#添加和移除公钥)；查看、编写、运行、定时和删除[脚本](scripts.md)；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
+| `hosts:exec` | 打开终端，包括[容器里的终端](inventory/software.md#container-terminal)，使用[自己的 SSH 工具](ssh-tools.md)，运行命令，启动和停止服务和[容器](inventory/software.md#container-actions)，更换主机的控制权证明令牌，**批量运行命令**，检查连接，[安装软件包更新](inventory/software.md#安装更新)，在多台主机上[添加和移除 SSH 公钥](inventory/access.md#添加和移除公钥)；查看、编写、运行、定时和删除[脚本](scripts.md)；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
 | `files:write` | 上传、编辑、重命名文件，修改文件权限，包括用 [`rz`](terminal.md#用-rz-和-sz-传文件) 上传 | | ✓ | ✓ |
 | `files:delete` | 删除文件 | | ✓ | ✓ |
 | `rpc:invoke` | 批量读取系统信息，[按 ID 和方法调用插件](#按-id-和方法调用插件)；取消可续传的任务；读取软件包、服务和监听的端口用于对比主机，并查看对比结果；查看主机监听了哪些端口 | | ✓ | ✓ |
@@ -62,7 +62,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `plugins:read` | 列出主机上的插件，查看插件的日志和兼容情况 | | | ✓ |
 | `plugins:manage` | **安装**（单台主机、从文件或批量）、升级、删除、启用和停用插件；查看项目里所有的批量安装和升级（不管是谁启动的），并取消和重试；刷新插件市场的索引 | | | ✓ |
 | `inventory:policy` | 修改主机资产的策略，以及[监控哪些文件](inventory/changes.md#文件完整性)和[备份检查](inventory/health.md#备份) | | | ✓ |
-| `projects:settings` | 修改项目的设置和成员，也包括远程桌面和端口转发的开关，以及允许的端口和目标（所有成员都能查看）；查看和结束其他人的隧道；[查看和结束](terminal.md#共享终端)其他人的终端和桌面 | | | ✓ |
+| `projects:settings` | 修改项目的设置和成员，也包括远程桌面、端口转发和 [SSH 工具](ssh-tools.md#在项目里关闭)的开关，以及允许的端口和目标（所有成员都能查看）；查看和结束其他人的隧道；[查看和结束](terminal.md#共享终端)其他人的终端和桌面 | | | ✓ |
 | `projects:secrets` | 项目的机密信息 | | | ✓ |
 | `projects:pki` | 项目 CA、已签发的证书（可吊销）、CRL | | | ✓ |
 | `projects:create` | 创建项目（服务端权限） | | | ✓ |
@@ -216,7 +216,7 @@ agent 通常以 root 运行，通过它执行的命令也是如此。用于项�
 `deploy`：*管理 → 访问控制*，打开角色，填写*主机上的用户*。之后，使用这个角色的人在主机上运行的一切，
 都以这个用户的身份进行，否则就不执行。
 
-- **以这个用户的身份**：终端（包括容器里的）；命令；脚本，包括定时运行的（以最后保存它的人的用户为准）；
+- **以这个用户的身份**：终端（包括容器里的）；[自己的 SSH 工具](ssh-tools.md)；命令；脚本，包括定时运行的（以最后保存它的人的用户为准）；
   容器的启动、停止、重启和日志。更新软件包时会提示需要 root。
 - **Linux 上的文件，以这个用户的身份**：列出、读取、下载、上传、编辑、重命名和删除这个用户有权操作的文件，
   包括通过 `platypus cp` 和 MCP。新文件属于这个用户。

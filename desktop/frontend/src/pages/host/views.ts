@@ -46,6 +46,7 @@ const TABLE = [
     { key: "usage", group: "overview", plugins: [] },
     { key: "reports", group: "overview", plugins: [] },
     { key: "desktop", group: "overview", plugins: [], needs: "desktops:open" },
+    { key: "ssh-tools", group: "overview", plugins: [], needs: "hosts:exec" },
 
     {
         key: "files",

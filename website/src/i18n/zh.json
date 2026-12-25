@@ -156,7 +156,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/command-line.md": {
-    "hash": "f6e31f7db5445a42",
+    "hash": "2653f3f94a124a4c",
     "date": "2026-12-25"
   },
   "docs/zh/configuration.md": {
@@ -252,7 +252,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/permissions.md": {
-    "hash": "cee4b78b44085b46",
+    "hash": "0988467ab76e1c9b",
     "date": "2026-12-25"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -272,8 +272,8 @@
     "date": "2026-12-24"
   },
   "docs/zh/port-forwarding.md": {
-    "hash": "2b82e855374f7f57",
-    "date": "2026-12-24"
+    "hash": "210e4e21927bea6d",
+    "date": "2026-12-25"
   },
   "docs/zh/remote-desktop.md": {
     "hash": "502d24d3cf31e5c1",
@@ -287,8 +287,12 @@
     "hash": "c58bcfed6118c0be",
     "date": "2026-12-24"
   },
+  "docs/zh/ssh-tools.md": {
+    "hash": "aad88f9caa784281",
+    "date": "2026-12-25"
+  },
   "docs/zh/terminal.md": {
-    "hash": "7332141a058eaf24",
+    "hash": "471f01adbe20fe03",
     "date": "2026-12-25"
   },
   "docs/zh/transfers.md": {

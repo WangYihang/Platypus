@@ -45,6 +45,11 @@ $env:PLATYPUS_AGENT_NO_FORWARDING = 'true'
 
 The service keeps the option when you run a later install command without it.
 
+**The ports of the host itself stay reachable by `ssh`.** Whoever may open a terminal can use
+`ssh -L` of [their own SSH tools](ssh-tools.md#ports-of-the-host) to `localhost` of the host, also where port forwarding
+is off or the agent runs with `--no-forwarding`: a shell there reaches those ports anyway. The switch
+for it is *Settings → SSH tools* in the project. No other address can be reached in this way.
+
 ## Allowed targets
 
 An entry is an address or a name, and its ports:
