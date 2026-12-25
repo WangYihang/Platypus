@@ -12,8 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -158,20 +156,22 @@ func (t turns) take(ctx context.Context, do func()) bool {
 // startHostBookkeeping launches the per-link background work and
 // returns the function that ends it.
 func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session, peer AgentLinkPeer) func() {
-	linkCtx, endLink := context.WithCancel(ctx)
 	dr := drain.FromContext(ctx)
+	// A server that stops need not look after its hosts: it would hold up the
+	// end of their links, and the database.
+	workCtx, endWork := dr.UntilBegin(ctx)
 	connected, told := dr.TrackLink(), dr.TrackLink()
 	go func() {
 		defer connected()
 		_ = log.Guard("the work after an agent's connect", func() error {
-			l.afterConnect(linkCtx, sess)
+			l.afterConnect(workCtx, sess)
 			return nil
 		})
 	}()
 	go func() {
 		defer told()
 		_ = log.Guard("the hosts that carry others", func() error {
-			l.tellRelayHosts(linkCtx, sess, peer.ClientIP)
+			l.tellRelayHosts(workCtx, sess, peer.ClientIP)
 			return nil
 		})
 	}()
@@ -181,15 +181,15 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		sessionID = l.heartbeat(linkCtx, sess, peer, sessionID)
+		sessionID = l.heartbeat(workCtx, sess, peer, sessionID)
 	}()
 	return func() {
-		endLink()
+		endWork()
 		// A ping that waits for its answer ends with the session.
 		_ = sess.Close()
 		<-stopped
 		if sessionID != "" {
-			l.endLiveSession(sessionID)
+			l.endLiveSession(ctx, sessionID)
 		}
 	}
 }
@@ -204,7 +204,7 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	defer sess.SetPreparing(false)
 	var host *storage.Host
-	if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
+	if !l.s.refreshing.take(ctx, func() { host = l.refreshHost(ctx) }) || !l.admitted(sess, host) {
 		return
 	}
 	fn := l.s.agentLinks.SystemPlugins
@@ -213,23 +213,23 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	}
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
-	if !collect(func() { l.reconcile(sess, host, fn) }) {
+	if !collect(func() { l.reconcile(ctx, sess, host, fn) }) {
 		return
 	}
 	sess.SetPreparing(false)
 	// On Linux only the sys-info plugin knows the machine id, and a new host
 	// has the plugin only now.
 	if host == nil || host.MachineID == "" {
-		if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
+		if !l.s.refreshing.take(ctx, func() { host = l.refreshHost(ctx) }) || !l.admitted(sess, host) {
 			return
 		}
 	}
 	if collect(func() {
 		hooks := NewHostHooks(l.s.db, l.s.links)
-		hooks.WriteControlProof(agentID, projectID)
-		hooks.InstallCronReboot(agentID, projectID)
+		hooks.WriteControlProof(ctx, agentID, projectID)
+		hooks.InstallCronReboot(ctx, agentID, projectID)
 	}) {
-		inventory.CollectOnConnect(l.s.db, l.s.links, settings.New(l.s.db, nil), agentID, projectID, collect)
+		inventory.CollectOnConnect(ctx, l.s.db, l.s.links, settings.New(l.s.db, nil), agentID, projectID, collect)
 	}
 }
 
@@ -237,8 +237,8 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 const pluginSyncTimeout = 5 * time.Minute
 
 // reconcile runs the system plugin reconciler for the agent's host.
-func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(context.Context, *core.AgentStreams, *storage.Host)) {
-	ctx, cancel := context.WithTimeout(context.Background(), pluginSyncTimeout)
+func (l *AgentLink) reconcile(ctx context.Context, sess *link.Session, host *storage.Host, fn func(context.Context, *core.AgentStreams, *storage.Host)) {
+	ctx, cancel := context.WithTimeout(ctx, pluginSyncTimeout)
 	defer cancel()
 	if host == nil {
 		h, err := l.s.db.Hosts().GetByAgentID(ctx, l.agent.AgentID)
@@ -350,53 +350,6 @@ func (l *AgentLink) recordAgentEvent(ctx context.Context, in activity.Input) {
 	in.Category = storage.CategorySession
 	in.TargetType, in.TargetID = "agent", l.agent.AgentID
 	activity.RecordWithContext(ctx, in)
-}
-
-// startLiveSession records the link as a session of the host, for its tabs and
-// the sessions list, and the address it came from. It returns "" when the host
-// has no row yet or the insert failed; the heartbeat tries again.
-func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer) string {
-	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
-	defer cancel()
-	host, err := l.s.db.Hosts().GetByAgentID(ctx, l.agent.AgentID)
-	if err != nil {
-		if !errors.Is(err, storage.ErrNotFound) {
-			log.Warn("agent link: lookup host for session insert (agent=%s): %v", l.agent.AgentID, err)
-		}
-		return ""
-	}
-	sess := &storage.Session{
-		ID: uuid.NewString(), ProjectID: l.agent.ProjectID, IngressAddr: peer.IngressAddr,
-		HostID: host.ID, RemoteAddr: peer.RemoteAddr, Version: "v2", ConnectedAt: time.Now().UTC(),
-	}
-	if err := l.s.db.Sessions().Insert(ctx, sess); err != nil {
-		log.Warn("agent link: insert session (agent=%s host=%s): %v", l.agent.AgentID, host.ID, err)
-		return ""
-	}
-	if egress := stripRemotePort(peer.RemoteAddr); egress != "" {
-		if err := l.s.db.Hosts().SetEgressIP(ctx, host.ID, egress); err != nil && !errors.Is(err, storage.ErrNotFound) {
-			log.Debug("agent link: set egress ip (host=%s): %v", host.ID, err)
-		}
-	}
-	l.recordAgentEvent(ctx, activity.Input{
-		ActorIP: peer.ClientIP, ActorUA: peer.UserAgent, Action: "session.start",
-		TargetLabel: host.ID, SessionID: sess.ID, At: sess.ConnectedAt,
-	})
-	return sess.ID
-}
-
-// endLiveSession stamps the session's disconnect, with a context of
-// its own so a quick shutdown still records it.
-func (l *AgentLink) endLiveSession(sessionID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	closedAt := time.Now().UTC()
-	if err := l.s.db.Sessions().MarkDisconnected(ctx, sessionID); err != nil {
-		log.L.Warn("link.session_record.close_failed", "session_record_id", sessionID, "error", err.Error())
-		return
-	}
-	log.L.Info("link.session_record.closed", "session_record_id", sessionID)
-	l.recordAgentEvent(ctx, activity.Input{Action: "session.end", SessionID: sessionID, At: closedAt})
 }
 
 // recentPings are the last round trips measured on a link, the newest
@@ -522,8 +475,8 @@ func (l *AgentLink) logStreamContext(ctx context.Context) (logingest.Labels, log
 // its host row, the row's metrics snapshot and its runtime
 // advertisement. Bounded, so a wedged agent leaks no goroutine.
 // Returns the host row, nil if it could not be written.
-func (l *AgentLink) refreshHost() *storage.Host {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+func (l *AgentLink) refreshHost(ctx context.Context) *storage.Host {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	resp, err := core.CallAgentRPC(ctx, l.s.links, authz.AsAgent(), agentID, &v2pb.RpcRequest{

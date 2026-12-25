@@ -245,8 +245,20 @@ func (s *Session) Close() error {
 	if s.client {
 		notifyState(StateDisconnected)
 	}
+	// yamux tells the streams first, and until it has closed the connection and
+	// noticed that, each Read that waits runs in circles. With many links that
+	// takes the processor from what is to end it.
+	_ = s.counted.Close()
+	select {
+	case <-s.sess.CloseChan():
+	case <-time.After(closeNotice):
+	}
 	return s.sess.Close()
 }
+
+// closeNotice is how long a session may take to notice that its connection is
+// closed.
+const closeNotice = time.Second
 
 // Open starts a stream and writes its StreamHeader. metadata is the marshalled
 // request of the type of stream, see marshalMeta.

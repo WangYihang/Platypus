@@ -217,6 +217,9 @@ type systemReconcile struct {
 // anything. One of somebody else on the host is not missing there.
 func (r *systemReconcile) all(ctx context.Context, ids []string, cat *systemPluginCatalog) (changed bool) {
 	for _, id := range ids {
+		if ctx.Err() != nil {
+			return false // the link ended, or the server stops
+		}
 		if info, ok := cat.latestByID[id]; ok {
 			changed = r.one(ctx, id, info) || changed
 		} else if r.haveInfo[id] == nil || !operations.ChosenPlugin(id) {
