@@ -17,6 +17,7 @@ const (
 	mouseWheel       = 0x0200
 	mouseWheelAcross = 0x0400
 	mouseNegative    = 0x0100
+	mouseOthers      = 0xf800 // a move, and buttons
 )
 
 // The buttons as in recordings: those of RFB.
@@ -62,7 +63,7 @@ func (s *Session) event(kind, flags int, r *reader) bool {
 	case eventCharacter:
 		s.key(s.keys.character(r.u16()), flags)
 	case eventMouse:
-		s.pointer(r.u16(), r.u16(), r.u16())
+		return s.pointer(r.u16(), r.u16(), r.u16())
 	case eventMouseMore:
 		s.sideButtons(r.u16(), r.u16(), r.u16())
 	case eventLocks:
@@ -81,8 +82,13 @@ func (s *Session) key(k key, flags int) {
 	}
 }
 
-func (s *Session) pointer(flags, x, y int) {
+// pointer is false for a turn of the wheel with something else, as the recording
+// would have only one of them.
+func (s *Session) pointer(flags, x, y int) bool {
 	if flags&(mouseWheel|mouseWheelAcross) != 0 { // which has no place of its own
+		if flags&mouseOthers != 0 {
+			return false
+		}
 		turn := wheelUp
 		switch {
 		case flags&mouseWheelAcross != 0 && flags&mouseNegative != 0:
@@ -94,10 +100,11 @@ func (s *Session) pointer(flags, x, y int) {
 		}
 		s.recordPointer(turn)
 		s.recordPointer(0)
-		return
+		return true
 	}
 	s.mouse.x, s.mouse.y = x, y
 	s.press(flags, [][2]int{{0x1000, buttonLeft}, {0x2000, buttonRight}, {0x4000, buttonMiddle}})
+	return true
 }
 
 func (s *Session) sideButtons(flags, x, y int) {

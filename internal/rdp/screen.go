@@ -43,10 +43,22 @@ func (s *screen) resize(size rfb.Screen) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.across = (size.Width + tileSize - 1) / tileSize
-	s.size, s.pixels = size, make([]uint16, size.Width*size.Height)
-	s.tiles = make([]box, s.across*((size.Height+tileSize-1)/tileSize))
+	s.size = size
+	// Often the size is the same, and a desktop may begin again at any time.
+	s.pixels = blank(s.pixels, size.Width*size.Height)
+	s.tiles = blank(s.tiles, s.across*((size.Height+tileSize-1)/tileSize))
 	s.resized, s.wantFull = true, true
 	return nil
+}
+
+// blank is n zeros, in p if it is large enough.
+func blank[T any](p []T, n int) []T {
+	if cap(p) < n {
+		return make([]T, n)
+	}
+	p = p[:n]
+	clear(p)
+	return p
 }
 
 // paint draws rows of width pixels, the lowest first, with the upper left corner

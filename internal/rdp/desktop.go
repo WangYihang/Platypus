@@ -114,7 +114,10 @@ func (s *Session) demand(body []byte) error {
 		if s.recorder == nil {
 			return screen.Check()
 		}
-		return s.updates.screen.resize(screen)
+		if err := s.updates.screen.resize(screen); err != nil {
+			return err
+		}
+		return s.updates.pace.spend(screen.Width * screen.Height)
 	}
 	return broken("the desktop did not say how large it is")
 }

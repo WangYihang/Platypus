@@ -210,3 +210,23 @@ func TestScreenSize(t *testing.T) {
 		t.Error("a screen of 6K was taken")
 	}
 }
+
+// A desktop may begin again as often as it likes, but each time costs as much as
+// the picture that it clears, and no new memory.
+func TestBeginAgain(t *testing.T) {
+	s := NewSession(nil, nil, nil)
+	s.Record(&watcher{t: t})
+	s.updates.pace = newPace(t.Context())
+	s.updates.pace.limit.SetLimit(0) // so that nothing comes back with time
+	f, err := readFrame(bufReader(demandMessage(3840, 2160)), desktopSide)
+	must(t, err)
+	must(t, s.checkDesktop(f))
+	s.updates.screen.pixels[7], s.updates.screen.tiles[7] = 1, box{x1: 1}
+	before := &s.updates.screen.pixels[0]
+	left := s.updates.pace.limit.Tokens()
+	must(t, s.checkDesktop(f))
+	same(t, true, before == &s.updates.screen.pixels[0], "the same memory")
+	same(t, uint16(0), s.updates.screen.pixels[7])
+	same(t, box{}, s.updates.screen.tiles[7])
+	same(t, true, s.updates.pace.limit.Tokens() <= left-3840*2160)
+}

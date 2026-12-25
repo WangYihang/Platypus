@@ -4,12 +4,12 @@ import "encoding/binary"
 
 const browserSide = "the browser"
 
-// Kinds of data that a browser may send, beside the input on the fast path.
+// Kinds of data that a browser may send, beside the input on the fast path. Not
+// 0x23, which stops the pictures, and with them those of the recording.
 const (
 	dataControl      = 0x14
 	dataSynchronize  = 0x1f
 	dataRefresh      = 0x21
-	dataSuppress     = 0x23
 	dataShutdown     = 0x24
 	dataFonts        = 0x27
 	dataBitmapCaches = 0x2b
@@ -96,7 +96,7 @@ func checkData(body []byte) error {
 	}
 	if d.packed == 0 {
 		switch d.kind {
-		case dataControl, dataSynchronize, dataRefresh, dataSuppress, dataShutdown, dataFonts, dataBitmapCaches:
+		case dataControl, dataSynchronize, dataRefresh, dataShutdown, dataFonts, dataBitmapCaches:
 			return nil
 		}
 	}

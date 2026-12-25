@@ -312,6 +312,7 @@ func TestInput(t *testing.T) {
 		"13,21 132",
 	}, r.lines)
 	for name, err := range map[string]error{
+		"the wheel with a button": fast(1, []byte{1 << 5}, le16(0x9200, 1, 1)), "the wheel with a move": fast(1, []byte{1 << 5}, le16(0x0a00, 1, 1)),
 		"a relative move": fast(1, []byte{5 << 5}, le16(0, 1, 1)), "more than it says": fast(1, []byte{0, 0x1e, 0}), "less": fast(2, []byte{0, 0x1e}),
 	} {
 		if err == nil {
@@ -353,6 +354,7 @@ func TestBrowserMessages(t *testing.T) {
 		"on another channel":        {elsewhere},
 		"behind something else":     {onChannel(mcsFromBrowser, slices.Concat(shared(dataFonts, 0, nil), keys))},
 		"as a license":              {confirmMessage, license},
+		"to stop the pictures":      {onChannel(mcsFromBrowser, shared(0x23, 0, make([]byte, 4)))},
 		"packed":                    {onChannel(mcsFromBrowser, shared(dataFonts, packPacked, nil))},
 		"with flags of another use": {onChannel(mcsFromBrowser, slices.Concat(le16(signInLicense, 7), keys))},
 		"another first message":     {connectMessage(1, 1, 0)},
