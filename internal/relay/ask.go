@@ -168,7 +168,10 @@ func (r *Relay) server() *tls.Config {
 		}
 		return host.VerifyConnection(s)
 	}
-	host.GetConfigForClient = func(*tls.ClientHelloInfo) (*tls.Config, error) {
+	host.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		if c, err := r.joinConfig(hello); c != nil || err != nil {
+			return c, err
+		}
 		if r.invites() {
 			return guests, nil
 		}

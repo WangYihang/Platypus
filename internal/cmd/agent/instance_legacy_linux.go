@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // legacyAgentPID finds an agent of a release without the instance lock
@@ -84,28 +82,12 @@ func procDataDir(proc string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	for i, a := range args {
-		if v, ok := strings.CutPrefix(a, "--data-dir="); ok {
-			return v, true
-		}
-		if a == "--data-dir" && i+1 < len(args) {
-			return args[i+1], true
-		}
-	}
 	environ, err := procStrings(proc, "environ")
 	if err != nil {
 		return "", false
 	}
-	env := map[string]string{}
-	for _, kv := range environ {
-		k, v, _ := strings.Cut(kv, "=")
-		env[k] = v
-	}
-	if v := env[options.EnvDataDir]; v != "" {
-		return v, true
-	}
-	home := env["HOME"]
-	return filepath.Join(home, ".platypus", "agent"), home != ""
+	dir := dataDirOf(args, environ)
+	return dir, dir != ""
 }
 
 func procStrings(proc, name string) ([]string, error) {

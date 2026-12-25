@@ -2,6 +2,7 @@ package ways
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -38,18 +39,24 @@ import (
 
 // lab is a server and a project. Its hosts are agents without plugins.
 type lab struct {
-	heard chan string // when set, gets the addresses that hosts hear
-	t     *testing.T
-	ca    *x509.Certificate
-	caKey ed25519.PrivateKey
-	caPEM []byte
-	key   link.StaticKey
-	addr  string
+	before string      // the address of the server that hosts start with, "" for addr
+	heard  chan string // when set, gets the addresses that hosts hear
+	t      *testing.T
+	ca     *x509.Certificate
+	caKey  ed25519.PrivateKey
+	caPEM  []byte
+	key    link.StaticKey
+	addr   string
 
 	mu    sync.Mutex
 	list  *v2pb.RelayHosts
 	hosts map[string]*seenLink
 	far   time.Duration // the server is from its hosts
+
+	// Of new hosts with a join key: their requests, and how many of the next
+	// get no answer or a refusal.
+	requests     []joinRequest
+	lose, refuse atomic.Int64
 }
 
 type seenLink struct {
@@ -116,7 +123,11 @@ func (l *lab) enroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	der := l.sign(req.GetHostname(), csr.PublicKey)
-	b, _ = proto.Marshal(&v2pb.EnrollResponse{AgentId: req.GetHostname(), CertPem: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), CaPem: l.caPEM})
+	resp := &v2pb.EnrollResponse{AgentId: req.GetHostname(), CertPem: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), CaPem: l.caPEM}
+	if !l.joinAnswer(w, req, resp) {
+		return
+	}
+	b, _ = proto.Marshal(resp)
 	b, _ = sealer.Seal(b)
 	_, _ = w.Write(b)
 }
@@ -217,7 +228,7 @@ func (l *lab) enrolled(name string) string {
 func (l *lab) startIn(root, name string, port int, direct *atomic.Bool, through string) *host {
 	h := &host{root: root}
 	var err error
-	h.Ways, err = New(Options{Through: through, Root: root, Server: l.addr, TLSCAPEM: l.caPEM, Port: port, OffAfter: time.Second, Rest: 2 * time.Second, Log: slog.Default().With("on", name),
+	h.Ways, err = New(Options{Through: through, Root: root, Server: cmp.Or(l.before, l.addr), TLSCAPEM: l.caPEM, Port: port, OffAfter: time.Second, Rest: 2 * time.Second, Log: slog.Default().With("on", name),
 		Dial: func(ctx context.Context, addr string) (net.Conn, error) {
 			if addr == l.addr && !direct.Load() {
 				return nil, errors.New("not reached")
@@ -232,6 +243,7 @@ func (l *lab) startIn(root, name string, port int, direct *atomic.Bool, through 
 	if err != nil {
 		l.t.Fatal(err)
 	}
+	h.Use(l.addr)
 	if l.heard != nil {
 		h.OnServer(func(addr string) {
 			select {

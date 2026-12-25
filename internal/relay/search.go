@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"golang.org/x/net/ipv4"
+
+	"github.com/WangYihang/Platypus/internal/joinkey"
 )
 
 // A host without a way asks the networks it is in who else is there. The
@@ -94,6 +96,7 @@ func (s *searcher) each(question bool) {
 func (s *searcher) answer(ctx context.Context) error {
 	b := make([]byte, 64)
 	left, second := 0, time.Time{}
+	var asked questions
 	var own []*net.IPNet // asked for once a second and not for each packet
 	for {
 		n, _, from, err := s.p.ReadFrom(b)
@@ -104,19 +107,30 @@ func (s *searcher) answer(ctx context.Context) error {
 			return err
 		}
 		if time.Since(second) > time.Second {
-			left, second, own = answersASec, time.Now(), networks()
+			left, second, own, asked = answersASec, time.Now(), networks(), questions{}
 		}
 		a, ok := from.(*net.UDPAddr)
 		if err != nil || !ok || !near(own, a.IP) {
 			continue
 		}
 		text := string(b[:n])
-		if port, said := strings.CutPrefix(text, searchSay); said {
+		port, said := strings.CutPrefix(text, searchSay)
+		switch {
+		case joinkey.Asks(b[:n]):
+			s.answerJoin(&asked, a, b[:n])
+		case said:
 			s.found(a.IP, port)
-		} else if text == searchAsk && left > 0 && s.r.carries() {
+		case text == searchAsk && left > 0 && s.r.carries():
 			left--
 			_, _ = s.p.WriteTo([]byte(searchSay+strconv.Itoa(s.port)), nil, a)
 		}
+	}
+}
+
+// answerJoin answers the question of a new host with a key, if it is to be.
+func (s *searcher) answerJoin(asked *questions, a *net.UDPAddr, question []byte) {
+	if say := asked.answer(s.r, a.IP, question, s.port); say != nil {
+		_, _ = s.p.WriteTo(say, nil, a)
 	}
 }
 

@@ -64,6 +64,7 @@ func printUsage(err error) {
 	fmt.Fprintln(os.Stderr, "First-run bootstrap needs an install token, the server address and the")
 	fmt.Fprintln(os.Stderr, "server's link key (all three are in the install command from the Web UI).")
 	fmt.Fprintln(os.Stderr, "Pass them as: platypus-agent --server HOST:PORT --server-key=KEY <install-token>")
+	fmt.Fprintln(os.Stderr, "Or with a join key, which needs no address: platypus-agent join pjoin_...")
 	fmt.Fprintln(os.Stderr, "Or as a single install bundle: platypus-agent pinst_...")
 	fmt.Fprintln(os.Stderr, "Or as a single token from the Web UI: platypus-agent <HOST:PORT@token>")
 	fmt.Fprintln(os.Stderr, "Or via env: "+options.EnvServerAddr+" + "+options.EnvInstallToken)

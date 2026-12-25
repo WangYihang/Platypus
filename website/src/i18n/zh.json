@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
   "docs/zh/install.md": "6bd4a44f54d8f41b",
   "docs/zh/quickstart.md": "c5bb659d7924b59c",
-  "website/data/changelog.yaml#zh": "11e9cd772a8342de",
+  "website/data/changelog.yaml#zh": "5a0f7ce18b89c6c3",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -142,7 +142,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "31c442392615f306",
+    "hash": "7dc533e843f5d1aa",
     "date": "2026-12-25"
   },
   "docs/zh/alerts.md": {
@@ -166,7 +166,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/configuration.md": {
-    "hash": "a922cc4269e277ac",
+    "hash": "6f8b1686e736215c",
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
@@ -182,7 +182,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/hardening.md": {
-    "hash": "ea3ba1a45fdb0774",
+    "hash": "2b51ea17306ece4b",
     "date": "2026-12-25"
   },
   "docs/zh/host-inventory.md": {
@@ -202,7 +202,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/hosts.md": {
-    "hash": "ba162df8c8c81038",
+    "hash": "2a941586748011b0",
     "date": "2026-12-25"
   },
   "docs/zh/inspections.md": {
@@ -233,6 +233,10 @@
     "hash": "68288b23de6ebc1e",
     "date": "2026-12-25"
   },
+  "docs/zh/join-key.md": {
+    "hash": "3b52c17250a6dd14",
+    "date": "2026-12-25"
+  },
   "docs/zh/keyboard.md": {
     "hash": "71c8c118a6f33095",
     "date": "2026-12-25"
@@ -258,7 +262,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/permissions.md": {
-    "hash": "f3b781744f11e907",
+    "hash": "59c06c1c1c3aa9d8",
     "date": "2026-12-25"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -306,11 +310,11 @@
     "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {
-    "hash": "a34ac64cbeeea794",
+    "hash": "aea0bb30c092270c",
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
-    "hash": "43dbb7ea9f428725",
+    "hash": "79915d4cdb9d87a3",
     "date": "2026-12-25"
   }
 }

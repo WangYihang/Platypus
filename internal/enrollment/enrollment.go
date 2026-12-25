@@ -339,6 +339,15 @@ type RedeemResult struct {
 	// link; the enroll handler stores them on the host. nil for a token that
 	// was made without one: the host then gets the system plugins.
 	PluginSpecs []storage.PluginSpec
+
+	// Join is what the token has more if it is a join key, else nil.
+	Join *storage.JoinKey
+}
+
+// Repeated tells whether the agent sent the same request before: it gets its
+// certificate again, and no use was counted.
+func (r *RedeemResult) Repeated() bool {
+	return r.Outcome == string(storage.EnrollmentOutcomeRepeated) && r.AgentID != ""
 }
 
 // RedeemContext is the per-request metadata the enrollment code needs
@@ -352,6 +361,9 @@ type RedeemContext struct {
 	// AgentPubKey is the agent's Ed25519 key. With it, and with a PKI, the
 	// result has a certificate for that key; without it none.
 	AgentPubKey []byte
+	// KeyHash names the key of the CSR, so that a join key knows a request that
+	// is sent again.
+	KeyHash string
 }
 
 // GiveBackToken returns the use of the token behind res: the server could
@@ -361,7 +373,7 @@ func (s *Service) GiveBackToken(ctx context.Context, res *RedeemResult) error {
 	if !s.mayGiveBack(res.TokenID, time.Now()) {
 		return ErrGivenBackOften
 	}
-	return s.db.EnrollmentTokens().GiveBack(ctx, res.TokenID)
+	return s.db.EnrollmentTokens().GiveBack(ctx, res.TokenID, res.AgentID)
 }
 
 func (s *Service) mayGiveBack(tokenID string, now time.Time) bool {
@@ -391,21 +403,27 @@ func (s *Service) RedeemEnrollmentToken(ctx context.Context, raw string, rctx Re
 		return &RedeemResult{Outcome: "malformed"}, ErrMalformed
 	}
 
-	tok, outcome, err := s.db.EnrollmentTokens().TryConsume(ctx,
-		parsed.ID, parsed.Secret, rctx.MachineID, time.Now().UTC())
+	// The caller signs the CSR and returns the certificate for this new id.
+	agentID := "agent-" + uuid.NewString()
+	tok, outcome, err := s.db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{
+		TokenID: parsed.ID, Secret: parsed.Secret, MachineID: rctx.MachineID, Now: time.Now().UTC(),
+		IP: rctx.ClientIP, KeyHash: rctx.KeyHash, AgentID: agentID,
+	})
 	if err != nil {
 		s.logRedemption(ctx, parsed.ID, rctx, "", "error", err.Error())
 		return &RedeemResult{Outcome: "error"}, err
 	}
+	if outcome == storage.EnrollmentOutcomeRepeated && tok.Before != "" {
+		return &RedeemResult{Outcome: string(outcome), TokenID: tok.TokenID, AgentID: tok.Before, ProjectID: tok.ProjectID, Join: tok.Join}, nil
+	}
 	if outcome != storage.EnrollmentOutcomeSuccess {
 		s.logRedemption(ctx, parsed.ID, rctx, "", string(outcome), "")
-		return &RedeemResult{Outcome: string(outcome)}, nil
+		refused := &RedeemResult{Outcome: string(outcome)}
+		if tok != nil {
+			refused.Join = tok.Join
+		}
+		return refused, nil
 	}
-
-	// PAT accepted — mint a brand-new agent_id. The caller (v2
-	// enrollment handler) signs the CSR and returns the cert; we don't
-	// need any server-side state bound to agent_id here.
-	agentID := "agent-" + uuid.NewString()
 	s.logRedemption(ctx, parsed.ID, rctx, agentID, "success", "")
 
 	certPEM, caPEM := s.maybeIssueCert(ctx, tok.ProjectID, agentID, rctx.AgentPubKey, "enroll")
@@ -429,6 +447,7 @@ func (s *Service) RedeemEnrollmentToken(ctx context.Context, raw string, rctx Re
 		CAPem:       caPEM,
 		AutoApprove: tok.AutoApprove,
 		PluginSpecs: pluginSpecs,
+		Join:        tok.Join,
 	}, nil
 }
 

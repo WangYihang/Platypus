@@ -52,6 +52,12 @@ func servicePaths() (program, data string, err error) {
 	return filepath.Join(programs, "Platypus"), filepath.Join(shared, "Platypus", "agent"), nil
 }
 
+// installAgain installs the service with its data as they are.
+func installAgain(opts *options.Options) error {
+	opts.Service = "install"
+	return manageService(opts)
+}
+
 // manageService does --service.
 func manageService(opts *options.Options) error {
 	if !windows.GetCurrentProcessToken().IsElevated() {
@@ -84,8 +90,9 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 		}
 	}
 	lock := newInstanceLock(log.L, data)
-	_, same := forSameServer(opts, data)
+	o, same := forSameServer(opts, data)
 	if same {
+		opts = &o
 		// It runs, and gets the new address by being installed again.
 		if err := stopInstalled(m); err != nil {
 			return err
@@ -118,7 +125,11 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 		}
 		defer oldLock.release()
 	}
-	pending, err := enrollForService(opts, data, func() { taken, same = false, false })
+	pending := false
+	joins, err := leaveJoinKey(opts, data)
+	if err == nil && !joins {
+		pending, err = enrollForService(opts, data, func() { taken, same = false, false })
+	}
 	if err != nil {
 		if taken {
 			// Not to be in the way of the next try.
@@ -161,8 +172,11 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 	}
 	fmt.Printf("platypus-agent: installed as the service %s, which starts with Windows. Log: %s\n",
 		serviceName, filepath.Join(data, serviceLogDir, "agent.log"))
+	if joins {
+		fmt.Println("platypus-agent: the service joins with the join key now, and goes on until that works. Its log says what it tries")
+	}
 	if same {
-		fmt.Printf("platypus-agent: this host already had an agent of this server. It keeps its record and now uses the address %s. The install token was not used.\n", serverOf(opts))
+		fmt.Printf("platypus-agent: this host already had an agent of this server. It keeps its record and now uses the address %s. The %s was not used.\n", serverOf(opts), given(opts))
 	}
 	if pending {
 		fmt.Println("platypus-agent: an administrator has to approve this host in the web UI")
@@ -225,13 +239,6 @@ func startService(s *mgr.Service) error {
 		return err
 	}
 	return s.Start()
-}
-
-// sameDir reports whether a and b are one existing file or directory.
-func sameDir(a, b string) bool {
-	x, errA := os.Stat(a)
-	y, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(x, y)
 }
 
 // enrollForService links once with the identity in data, enrolling first

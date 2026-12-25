@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/i18n";
 import { hostHref } from "@/layout/nav";
-import { getRelayPolicy, listHosts, setHostRelay, setRelayPolicy } from "@/lib/api";
+import { getRelayPolicy, listHosts, listJoinKeys, setHostRelay, setRelayPolicy } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
@@ -84,9 +84,25 @@ export default function RelayCard({ project }: { project: { id: string; slug: st
                 confirmLabel={t("settings:relay.turnOffButton")}
                 destructive
                 onConfirm={() => turn(false)}
-            />
+            >
+                {turningOff && <KeysThatSearch projectID={project.id} />}
+            </ConfirmDialog>
         </Card>
     );
+}
+
+// KeysThatSearch names the join keys that work only while hosts carry others:
+// those without the server's address (#680).
+function KeysThatSearch({ projectID }: { projectID: string }) {
+    const t = useT();
+    const { data, error, refetch } = useQuery({
+        queryKey: qk.joinKeysThatSearch(projectID),
+        queryFn: async () => (await listJoinKeys(projectID, false)).items.filter((k) => !k.includes_server),
+        enabled: useAccess(projectID).can("hosts:enroll"),
+    });
+    if (error) return <InlineError error={error} onRetry={refetch} />;
+    if (!data?.length) return null;
+    return <Alert tone="warning">{t("settings:relay.joinKeys", { keys: data.map((k) => k.description || k.key_id).join(", ") })}</Alert>;
 }
 
 interface NeverHostsProps {

@@ -117,4 +117,9 @@ message EnrollResponse {
   // Unix seconds at which the cert expires. Agents should schedule
   // a renewal before this.
   int64 cert_expires_unix = 5;
+
+  // Only for a join key (#680), whose host may know neither: host:port of the
+  // server, and the CA of its HTTPS, "" if the system's are enough.
+  string server_endpoint = 6;
+  string tls_ca_pem = 7;
 }

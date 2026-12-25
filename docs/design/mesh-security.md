@@ -103,6 +103,8 @@ stores and sends only the SHA-256. All connections of a ticket end with it.
 | Which switch | Without a ticket that is good, a relay ends a connection without a certificate in the TLS handshake, before it reads anything |
 | On the new host | The ticket and the link are in the arguments of `curl` for as long as that runs, so its other users can see them. The link works once by default |
 
+With a [join key](join-key.md) a new host needs no ticket: its neighbour takes one sealed request and sends it to the server itself.
+
 A host that waits for approval has a certificate, so neighbours carry it. The server
 refuses its link, as it does without this.
 

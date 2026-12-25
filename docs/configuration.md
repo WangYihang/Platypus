@@ -166,7 +166,10 @@ Go's 100: less memory for a little more CPU.
 | Flag | Environment variable | Default | Description |
 | --- | --- | --- | --- |
 | `--install-token` | `PLATYPUS_INSTALL_TOKEN` |  | **secret** Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@&lt;token&gt;', or be a 'pinst_' install bundle. Takes precedence over the positional alias. |
-| `<token>` (positional) |  |  | **secret** Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN. |
+| `<token>` (positional) |  |  | **secret** Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN. 'join', to join with the key that follows, or a join key itself. |
+| `<key>` (positional) |  |  | **secret** With 'join': the join key. |
+| `--join-key` | `PLATYPUS_JOIN_KEY` |  | **secret** Join key (pjoin_...) from the web UI: the agent finds a host of the project in its network, or the server, and joins by itself, as often as it takes. The same as 'platypus-agent join KEY'. Ignored after that. |
+| `--join-key-file` | `PLATYPUS_JOIN_KEY_FILE` |  | Read the join key from this file, e.g. in an image. Not needed after the host has joined. Mutually exclusive with --join-key. |
 | `--install-token-file` | `PLATYPUS_INSTALL_TOKEN_FILE` |  | Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN. |
 | `--server` | `PLATYPUS_SERVER` |  | Server endpoint. Falls back to the embedded prefix in --install-token (when present) or persisted state. |
 | `--server-key` | `PLATYPUS_SERVER_KEY` |  | The server's link public key (base64url), as printed in the install command. Write --server-key=KEY: a key may start with a hyphen. Pinned at first enrollment: the agent only enrolls with, and links to, a server holding this key, whatever TLS proxy sits in between. Not needed after enrollment. |

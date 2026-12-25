@@ -51,6 +51,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	// for enrollment/retry.
 	_ = os.Unsetenv(options.EnvInstallToken)
 	_ = os.Unsetenv(options.EnvEnrollThrough)
+	_ = os.Unsetenv(options.EnvJoinKey)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(logTo, opts.LogFormat, hostname)
 	for _, name := range opts.WithoutEffect {
@@ -76,6 +77,9 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	prepareInstallToken(logger, opts)
 
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
+	if !readyIdentity(ctx, logger, opts, identityDir) {
+		return &ending.Ender{}
+	}
 	servers := knownServers(logger, opts, identityDir)
 	// Persist (and, for a bootstrap temp binary, install a local copy
 	// of) the agent before --self-delete unlinks the temp file.
@@ -89,11 +93,6 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 
 	limitHeapGrowth()
 
-	// Migrate any pre-multi-CA flat layout so the active pointer
-	// becomes meaningful before we read it.
-	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
-		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
-	}
 	promoteAgentID(identityDir)
 	endpoint := servers.current()
 	// Never the token itself: this line is forwarded to the server
@@ -158,7 +157,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	end.HoldUpgrades, end.DropUploads = upgrades.Hold, pluginRegistry.DropUploads
 	end.FreezePlugins = pluginRegistry.Freeze
 	end.Lock = lock.info()
-	go watchNewServer(ctx, logger, servers, upgrades.Hold, restartSelf(opts, installedBin))
+	go watchNewServer(ctx, logger, opts, servers, upgrades.Hold, restartSelf(opts, installedBin))
 	end.CloseFiles = func() { lock.close(); closeLogs(logTo) }
 
 	var connectAttempt int

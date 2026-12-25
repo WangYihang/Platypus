@@ -117,6 +117,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1SSHRoutes(r, rbac, operations.NewSSHHosts(links, tunnels, nil))
 	RegisterV1RelayRoutes(r, rbac, nil)
 	RegisterV1DirectPolicyRoutes(r, rbac, reg)
+	RegisterV1JoinKeyRoutes(r, rbac, JoinKeyDeps{DB: db, Enrollment: enroll})
 	RegisterV1RecordingRoutes(r, NewRecordingsHandler(nil), rbac)
 	RegisterV2FileRoutes(r, links, rbac, nil)
 	cancels := NewTransferCancelRegistry()

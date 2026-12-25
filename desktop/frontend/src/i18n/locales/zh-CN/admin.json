@@ -85,7 +85,7 @@
         "delete": {
             "done": "已删除 {{user}}",
             "title": "删除用户 {{user}}？",
-            "description": "刷新令牌会被吊销，这个用户不能再登录。"
+            "description": "刷新令牌会被吊销，这个用户不能再登录。该用户创建的加入密钥仍然有效：不再需要的密钥，请在项目的“加入密钥”页面吊销。"
         },
         "secondFactor": {
             "do": "移除第二步验证",
@@ -397,7 +397,7 @@
             "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。",
             "desktops.enabled": "允许已开启此功能的项目在浏览器中显示主机的桌面。关闭后，所有打开的桌面都会结束。",
             "server.addresses": "每行一个 HOST:PORT。新的安装命令使用第一个地址，agent 可以通过其中任意一个地址连接。--external-addr 中的地址始终有效。Cloudflare 快速隧道（trycloudflare.com）的地址被其他地址取代后会自动移除，因为该名称不会再次分配给这台服务端，但可能分配给他人。移除某个地址后，只记录了该地址的主机在下次连接时将无法连接服务端。",
-            "relay.enabled": "允许已开启此功能的项目中的主机，为无法连接服务端的主机转接。关闭后，这些主机会离线。",
+            "relay.enabled": "允许已开启此功能的项目中的主机，为无法连接服务端的主机转接。关闭后，这些主机会离线，不包含服务端地址的加入密钥也会停止生效。",
             "direct.enabled": "在开启此功能的项目中，用 platypus-cli 复制大文件时，如果用户电脑与主机直连更快，就不经过服务端。权限仍由服务端检查，操作仍有记录。双方会知道对方的 IP 地址。",
             "public_address.websites": "无法从 agent 的连接或通过 STUN 得到主机的公网地址时，agent 会向 api.ipify.org 查询，失败后再向 ident.me 查询。关闭后，部分主机可能没有公网地址。",
             "public_address.stun_servers": "agent 还会通过 UDP 向这些服务器查询公网地址，例如 stun.example.com:3478。每行一个，最多 5 个。这些服务器会看到主机的地址。",

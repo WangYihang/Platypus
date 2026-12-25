@@ -36,22 +36,58 @@ const (
 type newServer struct {
 	Address  string `json:"address"`
 	TLSCAPEM []byte `json:"tls_ca,omitempty"`
+	// JoinKey is for an agent that has no good identity.
+	JoinKey string `json:"join_key,omitempty"`
 }
 
-// forSameServer returns opts with what is in its install bundle, and whether it
-// names the server that the agent of dir belongs to.
+// forSameServer returns opts with what is in its install bundle or join key, and
+// whether it names the server that the agent of dir belongs to. A join key may
+// have no address.
 func forSameServer(opts *options.Options, dir string) (options.Options, bool) {
 	o := *opts
-	if expandInstallBundle(&o) != nil || o.ServerKey == "" || serverOf(&o) == "" {
+	if givesJoinKey(&o) {
+		key, err := readJoinKey(&o, dir)
+		if err != nil {
+			return o, false
+		}
+		o.ServerKey = key.ServerKey
+		useServerOf(&o, key, dir)
+	} else if expandInstallBundle(&o) != nil || o.ServerKey == "" || serverOf(&o) == "" {
 		return o, false
 	}
 	return o, !enrolls(&o, dir)
 }
 
-// handOver gives the running agent of dir the address in opts. It is false if
-// the agent did not take it.
-func handOver(opts *options.Options, dir string) (bool, error) {
-	data, err := json.Marshal(newServer{Address: serverOf(opts), TLSCAPEM: opts.TLSCAPEM})
+// handKey gives the join key of opts to the agent that runs in dir and waits
+// without a good identity: its certificate has expired, or it tries with a key
+// that has ended. That agent stays the one that runs here. It is false if there
+// is none, or if it did not take the key.
+func handKey(opts *options.Options, dir string) bool {
+	if !givesJoinKey(opts) || hasGoodIdentity(dir) || !runsIn(dir) {
+		return false
+	}
+	key, err := joinKeyWithServer(opts, dir)
+	if err != nil {
+		return false // the start says it
+	}
+	taken, err := handOver(newServer{JoinKey: key.Text()}, dir)
+	// An agent older than this drops the key.
+	if err != nil || !taken || !fileExists(filepath.Join(dir, joinKeyFile)) && !hasGoodIdentity(dir) {
+		return false
+	}
+	fmt.Fprintf(os.Stderr, "platypus-agent: the agent that runs with the data directory %s joins with the key now.\n", dir)
+	if waitUntil(linkWait, func() bool { return hasGoodIdentity(dir) }) {
+		fmt.Fprintln(os.Stderr, "platypus-agent: it has joined.")
+	} else {
+		fmt.Fprintf(os.Stderr, "platypus-agent: it has not joined yet and goes on trying. Its log says why: %s\n", logOf(dir))
+	}
+	return true
+}
+
+// handOver gives s to the running agent of dir. It is false if the agent did
+// not take it.
+func handOver(s newServer, dir string) (bool, error) {
+	data, err := json.Marshal(s)
 	if err != nil {
 		return false, err
 	}
@@ -90,31 +126,38 @@ func waitUntil(most time.Duration, ok func() bool) bool {
 // started, and that nothing else would start again.
 func replaceable(pid int) bool { return pid > 1 && startedDetached(pid) }
 
-// takeNewServer returns the address handed over in dir, "" if there is none,
-// after it added its CA to those of the identity.
-func takeNewServer(logger *slog.Logger, dir string) string {
+// takeNewServer returns what was handed over in dir, nothing if keysToo is false
+// and it is a key, after it stored the key, or the CA with those of the identity.
+func takeNewServer(logger *slog.Logger, dir string, keysToo bool) (s newServer) {
 	path := filepath.Join(dir, newServerFile)
 	data, err := os.ReadFile(path) //nolint:gosec // G304: the agent's own directory
 	if err != nil {
-		return ""
+		return newServer{}
 	}
-	var s newServer
 	if err := json.Unmarshal(data, &s); err != nil {
 		logger.Warn("the new address of the server cannot be read", slog.String("error", err.Error()))
+	} else if s.JoinKey != "" && !keysToo {
+		return newServer{}
+	} else if s.JoinKey != "" {
+		if err := writeFileAtomic0600(filepath.Join(dir, joinKeyFile), []byte(s.JoinKey)); err != nil {
+			logger.Warn("the new join key is not stored", slog.String("error", err.Error()))
+			return newServer{}
+		}
 	} else if err := agent.AddTLSCA(dir, s.TLSCAPEM); err != nil {
 		logger.Warn("the CA of the new address is not stored", slog.String("error", err.Error()))
 	}
 	if err := os.Remove(path); err != nil { //nolint:gosec // G703: the agent's own directory
 		logger.Warn("the file with the new address is not removed", slog.String("error", err.Error()))
-		return "" // or it would be taken again and again
+		return newServer{} // or it would be taken again and again
 	}
-	return s.Address
+	return s
 }
 
-// watchNewServer makes the agent use an address that is handed over, by
+// watchNewServer makes the agent use an address or a key that is handed over, by
 // restarting it: its CA, its link and what it carries for others all depend on
-// it. hold keeps upgrades away meanwhile. Without restart it does nothing.
-func watchNewServer(ctx context.Context, logger *slog.Logger, servers *serverAddrs, hold func() (func(), bool), restart func() error) {
+// it. hold keeps upgrades away meanwhile. Without restart it does nothing. The
+// command "join" takes no other key, as it would start again with its own.
+func watchNewServer(ctx context.Context, logger *slog.Logger, opts *options.Options, servers *serverAddrs, hold func() (func(), bool), restart func() error) {
 	if restart == nil {
 		return
 	}
@@ -133,23 +176,51 @@ func watchNewServer(ctx context.Context, logger *slog.Logger, servers *serverAdd
 		if !ok {
 			continue // it restarts after the upgrade, and takes it then
 		}
-		if addr := takeNewServer(logger, servers.dir); addr != "" {
-			servers.prefer(addr)
-			logger.Info("the server has a new address; starting again", slog.String("endpoint", addr))
+		if startsWith(logger, servers, takeNewServer(logger, servers.dir, !opts.Join)) {
 			if err := restart(); err != nil {
-				logger.Error("not started again; the new address is used from the next start", slog.String("error", err.Error()))
+				logger.Error("not started again; it is used from the next start", slog.String("error", err.Error()))
 			}
 		}
 		release()
 	}
 }
 
+// startsWith notes what a command gave, and reports whether that was anything.
+func startsWith(logger *slog.Logger, servers *serverAddrs, given newServer) bool {
+	if given.Address == "" && given.JoinKey == "" {
+		return false
+	}
+	if given.Address != "" {
+		servers.prefer(given.Address)
+	}
+	logger.Info("starting again with what a command gave", slog.String("endpoint", given.Address), slog.Bool("join_key", given.JoinKey != ""))
+	return true
+}
+
 // sayHandedOver tells who ran the install command what became of it.
-func sayHandedOver(pid int, dir, addr string) {
+func sayHandedOver(pid int, dir, addr, given string) {
 	fmt.Fprintf(os.Stderr, "platypus-agent: this host already has an agent of this server (pid %d). It keeps its record and now uses the address %s.\n", pid, addr)
 	if !waitLinked(dir, addr) {
-		fmt.Fprintf(os.Stderr, "platypus-agent: it has not connected by that address yet and goes on trying. Its log says why: %s\n", filepath.Join(dir, "agent.log"))
+		fmt.Fprintf(os.Stderr, "platypus-agent: it has not connected by that address yet and goes on trying. Its log says why: %s\n", logOf(dir))
 		return
 	}
-	fmt.Fprintln(os.Stderr, "platypus-agent: it is connected. The install token was not used.")
+	fmt.Fprintf(os.Stderr, "platypus-agent: it is connected. The %s was not used.\n", given)
+}
+
+// logOf is the log of the agent of dir, which a service has elsewhere.
+func logOf(dir string) string {
+	if path := filepath.Join(dir, serviceLogDir, "agent.log"); fileExists(path) {
+		return path
+	}
+	return filepath.Join(dir, "agent.log")
+}
+
+func fileExists(path string) bool { _, err := os.Stat(path); return err == nil }
+
+// given is by what opts would enroll.
+func given(opts *options.Options) string {
+	if givesJoinKey(opts) {
+		return "join key"
+	}
+	return "install token"
 }

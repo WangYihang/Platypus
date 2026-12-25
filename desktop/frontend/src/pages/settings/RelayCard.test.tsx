@@ -9,7 +9,7 @@ import ThroughHosts from "@/pages/enrollment/install/ThroughHosts";
 import { accessAs } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
-const api = vi.hoisted(() => ({ getRelayPolicy: vi.fn(), setRelayPolicy: vi.fn(), setHostRelay: vi.fn(), listHosts: vi.fn() }));
+const api = vi.hoisted(() => ({ getRelayPolicy: vi.fn(), setRelayPolicy: vi.fn(), setHostRelay: vi.fn(), listHosts: vi.fn(), listJoinKeys: vi.fn() }));
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), ...api }));
 const as = vi.hoisted(() => ({ role: "admin" }));
 vi.mock("@/lib/useAccess", async () => {
@@ -34,6 +34,10 @@ beforeEach(async () => {
     api.setRelayPolicy.mockImplementation(async (_: string, enabled: boolean) => policy({ enabled }));
     api.setHostRelay.mockResolvedValue(undefined);
     api.listHosts.mockResolvedValue([host]);
+    api.listJoinKeys.mockResolvedValue({ items: [
+        { key_id: "plt_a", description: "Search only", includes_server: false },
+        { key_id: "plt_b", description: "With address", includes_server: true },
+    ] });
 });
 
 const card = () => renderWithQueryClient(<MemoryRouter><RelayCard project={{ id: "p1", slug: "shop" }} /></MemoryRouter>);
@@ -50,6 +54,7 @@ it("turns on at once, and off only after a question, as hosts go offline", async
     expect(api.setRelayPolicy).toHaveBeenCalledTimes(1);
     const question = await screen.findByRole("alertdialog");
     expect(question).toHaveTextContent("go offline now");
+    expect(await within(question).findByText(/until this is on again: Search only\.$/)).toBeInTheDocument();
     await userEvent.click(within(question).getByRole("button", { name: "Turn off" }));
     expect(api.setRelayPolicy).toHaveBeenLastCalledWith("p1", false);
 });

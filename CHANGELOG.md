@@ -44,6 +44,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (files) On a host with drives, *Files* returns to the folder that was open in this tab of the browser, also after the page was
   loaded again. It went back to the list of drives.
 
+## v2.6.0 (Unreleased)
+
+### Added (v2.6.0)
+
+- (hosts) **New hosts join by themselves with a join key** (#680): `platypus-agent join <key>`, or `--join-key-file` in an image. No server address and no
+  approval: the new host finds a host of the project in its network and enrolls through it, or uses the server's address if the key has one. A key has an end and
+  a number of hosts (30 days and 100 if nothing else is chosen; either can be without limit), and optionally networks and tags; it is made, listed and revoked under *Hosts → Enrollment → Join keys*, and shown once. Off by default, a switch for each
+  project. Routes `/projects/{pid}/join_policy` and `/projects/{pid}/join-keys`. See [the guide](docs/join-key.md). Migration 000151.
+- (agent) `platypus-agent join` on a host that already has an agent of the server adds no second host, also when it runs as root or administrator and that agent
+  has another data directory, as the Windows service does: the agent takes the address in the key. If its certificate has expired, or its own key has ended, it takes
+  the key and joins. The same goes for an install command that names no data directory; an agent of another server is left alone, and the command refused (#680).
+
 ## v2.5.0 (Unreleased)
 
 ### Added (v2.5.0)

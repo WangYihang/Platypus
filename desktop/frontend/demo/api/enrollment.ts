@@ -34,6 +34,22 @@ const installsIn = perProject(installsOf);
 
 const tokensIn = perProject(({ id }) => newest(id).map((h): api.EnrollmentTokenListItem => ({ token_id: `enroll-${h.facts.name}`, description: h.facts.name, issued_by_user: USER.id, issued_at: iso(joined(h) - 24), expires_at: iso(joined(h) - 24 + HOUR), max_uses: 1, uses: 1, revoked: false, status: "consumed" })));
 
+const keysIn = perProject(({ id }) => newest(id).slice(0, 1).map((h): api.JoinKey => ({
+    key_id: "plt_imageofthewebserver2", description: "Image of the web servers", created_by_user: USER.id, created_at: iso(joined(h) - DAY), expires_at: iso(OPENED + 21 * DAY),
+    max_uses: 20, uses: 1, status: "pending", server_endpoint: ENDPOINT, includes_server: true, hosts: [], networks: ["10.0.0.0/8"], tags: [{ key: "role", value: "web" }],
+})));
+
+function newKey(project: string, asked: api.CreateJoinKeyRequest): api.CreatedJoinKey {
+    const keys = keysIn(project);
+    const key: api.JoinKey = {
+        key_id: `plt_demo${keys.length + 1}`, description: asked.description, created_by_user: USER.id, created_at: iso(now()), expires_at: asked.no_end ? undefined : iso(now() + (asked.ttl_seconds || 30 * DAY)),
+        max_uses: asked.no_limit ? undefined : asked.max_uses || 100, uses: 0, status: "pending", server_endpoint: asked.server_endpoint, includes_server: !!asked.include_server,
+        hosts: asked.hosts ?? [], networks: asked.networks ?? [], tags: asked.tags ?? [],
+    };
+    keys.unshift(key);
+    return { text: "pjoin_only-in-the-demo", key };
+}
+
 /** Those that every project starts with. */
 const presets = (project_id = "") => ([["Linux x86_64", "linux", "amd64", "Linux servers / containers"], ["Windows x64", "windows", "amd64", "Windows hosts"], ["macOS Apple Silicon", "darwin", "arm64", "macOS arm64 (M-series)"]] as const).map(
     ([name, os, arch, what], i): api.EnrollmentPresetItem => ({ preset_id: `preset-${i + 1}`, project_id, name, target_os: os, target_arch: arch, description: `Default seed: ${what}.`, is_seed: true, auto_approve: false, skip_tls_verification: false, ttl_seconds: 300, max_uses: 1, created_at: iso(STARTED), updated_at: iso(STARTED) }),
@@ -74,6 +90,18 @@ export const enrollmentRoutes: Routes = {
     },
     [`POST ${P}/install-artifacts`]: async (c) => issue(c.at.project!, await c.json<api.IssueInstallRequest>()),
     [`DELETE ${P}/install-artifacts/:install`]: ({ at }) => revoke(installsIn(at.project).find((i) => i.download_id === at.install)),
+    [`GET ${P}/join_policy`]: (): api.JoinPolicy => ({ enabled: true, search: false }),
+    [`GET ${P}/join-keys`]: ({ at, query }) => {
+        const { items, next_cursor } = page(keysIn(at.project).filter(() => !query.has("host") || newest(at.project!)[0]?.id === query.get("host")).filter((k) => k.created_by_user === (query.get("made_by") ?? k.created_by_user)).filter((k) => k.status === "pending" || query.get("include_inactive") === "true"), query);
+        return { keys: items, next_cursor };
+    },
+    [`POST ${P}/join-keys`]: async (c) => newKey(c.at.project!, await c.json<api.CreateJoinKeyRequest>()),
+    [`DELETE ${P}/join-keys/:key`]: ({ at }) => {
+        const key = keysIn(at.project).find((k) => k.key_id === at.key);
+        if (!key) throw notFound("join key");
+        key.status = "revoked";
+        return undefined;
+    },
     [`GET ${P}/pat-tokens`]: ({ at, query }) => {
         const { items, next_cursor } = listed(tokensIn(at.project), query);
         return { tokens: items, next_cursor };

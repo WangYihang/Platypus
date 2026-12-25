@@ -30,19 +30,23 @@ func setupLinkKeys(ctx context.Context, db *storage.DB) *linkkey.Store {
 	return store
 }
 
-// agentHostAllowlist returns the predicate for the hostname agents
-// bind into the link and enrollment handshakes: the loopback names, every
-// --agent-hostname, and the hosts of addresses, which may change.
-func agentHostAllowlist(cfg *config.Options, addresses func(context.Context) []string) func(string) bool {
-	allowed := map[string]struct{}{}
+// ownHostnames returns the predicate for the names that always mean this
+// server, whatever its addresses: the loopback ones and every --agent-hostname.
+func ownHostnames(cfg *config.Options) func(string) bool {
+	own := map[string]bool{}
 	for _, h := range append([]string{"localhost", "127.0.0.1", "::1"}, cfg.AgentHostnames...) {
 		if n := link.NormalizeHost(h); n != "" {
-			allowed[n] = struct{}{}
+			own[n] = true
 		}
 	}
+	return func(host string) bool { return own[link.NormalizeHost(host)] }
+}
+
+// agentHostAllowlist returns the predicate for the hostname agents
+// bind into the link and enrollment handshakes: the server's own names and the
+// hosts of addresses, which may change.
+func agentHostAllowlist(own func(string) bool, addresses func(context.Context) []string) func(string) bool {
 	return func(host string) bool {
-		host = link.NormalizeHost(host)
-		_, ok := allowed[host]
-		return ok || slices.ContainsFunc(addresses(context.Background()), func(a string) bool { return link.NormalizeHost(a) == host })
+		return own(host) || slices.ContainsFunc(addresses(context.Background()), func(a string) bool { return link.NormalizeHost(a) == link.NormalizeHost(host) })
 	}
 }

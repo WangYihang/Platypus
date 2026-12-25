@@ -433,7 +433,10 @@ type RelayHosts struct {
 	RevokedCerts []int64 `protobuf:"varint,5,rep,packed,name=revoked_certs,json=revokedCerts,proto3" json:"revoked_certs,omitempty"`
 	// New hosts, which have no certificate yet, that this host lets through to
 	// the server.
-	Tickets       []*RelayTicket `protobuf:"bytes,6,rep,name=tickets,proto3" json:"tickets,omitempty"`
+	Tickets []*RelayTicket `protobuf:"bytes,6,rep,name=tickets,proto3" json:"tickets,omitempty"`
+	// Join keys of the project (#680, docs/design/join-key.md): a new host that
+	// proves to have one may enroll through this host.
+	Doors         []*RelayDoor `protobuf:"bytes,7,rep,name=doors,proto3" json:"doors,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -510,6 +513,66 @@ func (x *RelayHosts) GetTickets() []*RelayTicket {
 	return nil
 }
 
+func (x *RelayHosts) GetDoors() []*RelayDoor {
+	if x != nil {
+		return x.Doors
+	}
+	return nil
+}
+
+// RelayDoor follows from the secret of a join key, not the other way round.
+type RelayDoor struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Door          []byte                 `protobuf:"bytes,1,opt,name=door,proto3" json:"door,omitempty"`
+	SecondsLeft   uint32                 `protobuf:"varint,2,opt,name=seconds_left,json=secondsLeft,proto3" json:"seconds_left,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelayDoor) Reset() {
+	*x = RelayDoor{}
+	mi := &file_common_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelayDoor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelayDoor) ProtoMessage() {}
+
+func (x *RelayDoor) ProtoReflect() protoreflect.Message {
+	mi := &file_common_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelayDoor.ProtoReflect.Descriptor instead.
+func (*RelayDoor) Descriptor() ([]byte, []int) {
+	return file_common_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RelayDoor) GetDoor() []byte {
+	if x != nil {
+		return x.Door
+	}
+	return nil
+}
+
+func (x *RelayDoor) GetSecondsLeft() uint32 {
+	if x != nil {
+		return x.SecondsLeft
+	}
+	return 0
+}
+
 // RelayTicket is in an install command.
 type RelayTicket struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -523,7 +586,7 @@ type RelayTicket struct {
 
 func (x *RelayTicket) Reset() {
 	*x = RelayTicket{}
-	mi := &file_common_proto_msgTypes[3]
+	mi := &file_common_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -535,7 +598,7 @@ func (x *RelayTicket) String() string {
 func (*RelayTicket) ProtoMessage() {}
 
 func (x *RelayTicket) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[3]
+	mi := &file_common_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -548,7 +611,7 @@ func (x *RelayTicket) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayTicket.ProtoReflect.Descriptor instead.
 func (*RelayTicket) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{3}
+	return file_common_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RelayTicket) GetHash() string {
@@ -576,7 +639,7 @@ type RelayHost struct {
 
 func (x *RelayHost) Reset() {
 	*x = RelayHost{}
-	mi := &file_common_proto_msgTypes[4]
+	mi := &file_common_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -588,7 +651,7 @@ func (x *RelayHost) String() string {
 func (*RelayHost) ProtoMessage() {}
 
 func (x *RelayHost) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[4]
+	mi := &file_common_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +664,7 @@ func (x *RelayHost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayHost.ProtoReflect.Descriptor instead.
 func (*RelayHost) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{4}
+	return file_common_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RelayHost) GetAgentId() string {
@@ -631,7 +694,7 @@ type LinkDrain struct {
 
 func (x *LinkDrain) Reset() {
 	*x = LinkDrain{}
-	mi := &file_common_proto_msgTypes[5]
+	mi := &file_common_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -643,7 +706,7 @@ func (x *LinkDrain) String() string {
 func (*LinkDrain) ProtoMessage() {}
 
 func (x *LinkDrain) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[5]
+	mi := &file_common_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -656,7 +719,7 @@ func (x *LinkDrain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkDrain.ProtoReflect.Descriptor instead.
 func (*LinkDrain) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{5}
+	return file_common_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *LinkDrain) GetReconnectWithinMs() uint32 {
@@ -708,7 +771,7 @@ type StreamHeader struct {
 
 func (x *StreamHeader) Reset() {
 	*x = StreamHeader{}
-	mi := &file_common_proto_msgTypes[6]
+	mi := &file_common_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +783,7 @@ func (x *StreamHeader) String() string {
 func (*StreamHeader) ProtoMessage() {}
 
 func (x *StreamHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[6]
+	mi := &file_common_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +796,7 @@ func (x *StreamHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamHeader.ProtoReflect.Descriptor instead.
 func (*StreamHeader) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{6}
+	return file_common_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *StreamHeader) GetType() StreamType {
@@ -782,7 +845,7 @@ type StreamAccept struct {
 
 func (x *StreamAccept) Reset() {
 	*x = StreamAccept{}
-	mi := &file_common_proto_msgTypes[7]
+	mi := &file_common_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +857,7 @@ func (x *StreamAccept) String() string {
 func (*StreamAccept) ProtoMessage() {}
 
 func (x *StreamAccept) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[7]
+	mi := &file_common_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +870,7 @@ func (x *StreamAccept) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamAccept.ProtoReflect.Descriptor instead.
 func (*StreamAccept) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{7}
+	return file_common_proto_rawDescGZIP(), []int{8}
 }
 
 // StreamReject is the receiver's negative acknowledgement. The
@@ -826,7 +889,7 @@ type StreamReject struct {
 
 func (x *StreamReject) Reset() {
 	*x = StreamReject{}
-	mi := &file_common_proto_msgTypes[8]
+	mi := &file_common_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -838,7 +901,7 @@ func (x *StreamReject) String() string {
 func (*StreamReject) ProtoMessage() {}
 
 func (x *StreamReject) ProtoReflect() protoreflect.Message {
-	mi := &file_common_proto_msgTypes[8]
+	mi := &file_common_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -851,7 +914,7 @@ func (x *StreamReject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamReject.ProtoReflect.Descriptor instead.
 func (*StreamReject) Descriptor() ([]byte, []int) {
-	return file_common_proto_rawDescGZIP(), []int{8}
+	return file_common_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *StreamReject) GetCode() string {
@@ -879,7 +942,7 @@ const file_common_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12+\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x17.platypus.v2.StreamTypeR\x04type\x12\x1a\n" +
 	"\bmetadata\x18\x03 \x01(\fR\bmetadata\x12\x1b\n" +
-	"\tsigned_in\x18\x04 \x01(\bR\bsignedIn\"\xd3\x01\n" +
+	"\tsigned_in\x18\x04 \x01(\bR\bsignedIn\"\x81\x02\n" +
 	"\n" +
 	"RelayHosts\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x14\n" +
@@ -887,7 +950,11 @@ const file_common_proto_rawDesc = "" +
 	"\x05hosts\x18\x03 \x03(\v2\x16.platypus.v2.RelayHostR\x05hosts\x12\x18\n" +
 	"\arevoked\x18\x04 \x03(\tR\arevoked\x12#\n" +
 	"\rrevoked_certs\x18\x05 \x03(\x03R\frevokedCerts\x122\n" +
-	"\atickets\x18\x06 \x03(\v2\x18.platypus.v2.RelayTicketR\atickets\"D\n" +
+	"\atickets\x18\x06 \x03(\v2\x18.platypus.v2.RelayTicketR\atickets\x12,\n" +
+	"\x05doors\x18\a \x03(\v2\x16.platypus.v2.RelayDoorR\x05doors\"B\n" +
+	"\tRelayDoor\x12\x12\n" +
+	"\x04door\x18\x01 \x01(\fR\x04door\x12!\n" +
+	"\fseconds_left\x18\x02 \x01(\rR\vsecondsLeft\"D\n" +
 	"\vRelayTicket\x12\x12\n" +
 	"\x04hash\x18\x01 \x01(\tR\x04hash\x12!\n" +
 	"\fseconds_left\x18\x02 \x01(\rR\vsecondsLeft\"<\n" +
@@ -953,31 +1020,33 @@ func file_common_proto_rawDescGZIP() []byte {
 }
 
 var file_common_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_common_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_common_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_common_proto_goTypes = []any{
 	(StreamType)(0),         // 0: platypus.v2.StreamType
 	(*ServerAddresses)(nil), // 1: platypus.v2.ServerAddresses
 	(*AsUserRequest)(nil),   // 2: platypus.v2.AsUserRequest
 	(*RelayHosts)(nil),      // 3: platypus.v2.RelayHosts
-	(*RelayTicket)(nil),     // 4: platypus.v2.RelayTicket
-	(*RelayHost)(nil),       // 5: platypus.v2.RelayHost
-	(*LinkDrain)(nil),       // 6: platypus.v2.LinkDrain
-	(*StreamHeader)(nil),    // 7: platypus.v2.StreamHeader
-	(*StreamAccept)(nil),    // 8: platypus.v2.StreamAccept
-	(*StreamReject)(nil),    // 9: platypus.v2.StreamReject
-	nil,                     // 10: platypus.v2.StreamHeader.TraceContextEntry
+	(*RelayDoor)(nil),       // 4: platypus.v2.RelayDoor
+	(*RelayTicket)(nil),     // 5: platypus.v2.RelayTicket
+	(*RelayHost)(nil),       // 6: platypus.v2.RelayHost
+	(*LinkDrain)(nil),       // 7: platypus.v2.LinkDrain
+	(*StreamHeader)(nil),    // 8: platypus.v2.StreamHeader
+	(*StreamAccept)(nil),    // 9: platypus.v2.StreamAccept
+	(*StreamReject)(nil),    // 10: platypus.v2.StreamReject
+	nil,                     // 11: platypus.v2.StreamHeader.TraceContextEntry
 }
 var file_common_proto_depIdxs = []int32{
 	0,  // 0: platypus.v2.AsUserRequest.type:type_name -> platypus.v2.StreamType
-	5,  // 1: platypus.v2.RelayHosts.hosts:type_name -> platypus.v2.RelayHost
-	4,  // 2: platypus.v2.RelayHosts.tickets:type_name -> platypus.v2.RelayTicket
-	0,  // 3: platypus.v2.StreamHeader.type:type_name -> platypus.v2.StreamType
-	10, // 4: platypus.v2.StreamHeader.trace_context:type_name -> platypus.v2.StreamHeader.TraceContextEntry
-	5,  // [5:5] is the sub-list for method output_type
-	5,  // [5:5] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	6,  // 1: platypus.v2.RelayHosts.hosts:type_name -> platypus.v2.RelayHost
+	5,  // 2: platypus.v2.RelayHosts.tickets:type_name -> platypus.v2.RelayTicket
+	4,  // 3: platypus.v2.RelayHosts.doors:type_name -> platypus.v2.RelayDoor
+	0,  // 4: platypus.v2.StreamHeader.type:type_name -> platypus.v2.StreamType
+	11, // 5: platypus.v2.StreamHeader.trace_context:type_name -> platypus.v2.StreamHeader.TraceContextEntry
+	6,  // [6:6] is the sub-list for method output_type
+	6,  // [6:6] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_common_proto_init() }
@@ -991,7 +1060,7 @@ func file_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_common_proto_rawDesc), len(file_common_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

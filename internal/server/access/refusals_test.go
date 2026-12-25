@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"encoding/base64"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -17,8 +18,7 @@ import (
 // and no text in it or in the log of the server is as long as they like.
 func TestRefusalsWithoutAnAccountLeaveLittle(t *testing.T) {
 	s := newAccessServer(t)
-	core.SetInstallTrust(core.InstallTrust{ServerKey: func(context.Context) (string, error) { return "key", nil }})
-	t.Cleanup(func() { core.SetInstallTrust(core.InstallTrust{}) })
+	knowServerKey(t)
 	long := strings.Repeat("é", 4000)
 	var logged lockedBuffer
 	log.SetHandler(slog.NewJSONHandler(&logged, nil))
@@ -66,4 +66,12 @@ func TestRefusalsWithoutAnAccountLeaveLittle(t *testing.T) {
 			t.Errorf("no %s in the log", want)
 		}
 	}
+}
+
+// knowServerKey lets the server make install commands and join keys.
+func knowServerKey(t *testing.T) {
+	t.Helper()
+	key := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	core.SetInstallTrust(core.InstallTrust{ServerKey: func(context.Context) (string, error) { return key, nil }})
+	t.Cleanup(func() { core.SetInstallTrust(core.InstallTrust{}) })
 }

@@ -251,6 +251,14 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	must(t, s.db.EnrollmentTokens().Create(ctx, &storage.EnrollmentToken{
 		TokenID: id("pat-tokens/:tid"), SecretHash: sum[:], ProjectID: p.id, IssuedByUser: s.root.ID, IssuedAt: now, ExpiresAt: &future,
 	}))
+	uses := 5
+	must(t, s.db.Projects().SetJoinEnabled(ctx, p.id, true))
+	must(t, s.db.EnrollmentTokens().CreateJoinKey(ctx, &storage.JoinToken{
+		EnrollmentToken: &storage.EnrollmentToken{
+			TokenID: id("join-keys/:kid"), SecretHash: sum[:], ProjectID: p.id, IssuedByUser: s.root.ID, IssuedAt: now, ExpiresAt: &future, MaxUses: &uses,
+		},
+		JoinKey: storage.JoinKey{Door: []byte(p.mark), ServerEndpoint: "server.example:443"},
+	}))
 	must(t, s.db.InstallDownloadTokens().Create(ctx, &storage.InstallDownloadToken{
 		DownloadID: id("install-artifacts/:did"), SecretHash: sum[:], ProjectID: p.id, IssuedByUser: s.root.ID, IssuedAt: now, ExpiresAt: future, MaxUses: 1, PATTTLSeconds: 60, PATMaxUses: 1, ServerEndpoint: "server.example:443",
 	}))

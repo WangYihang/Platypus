@@ -136,10 +136,9 @@ type Deps struct {
 	// PKI signs agent certificates and CRLs. Nil makes those
 	// operations unavailable.
 	PKI *pki.Service
-	// AgentHostAllowed vets the server hostname of an install link
-	// (the hostnames agents may bind into the link handshake). Nil
-	// accepts any.
-	AgentHostAllowed func(host string) bool
+	// OwnHost reports the names that always mean this server, whatever the port
+	// and its addresses in Settings: loopback and --agent-hostname. Nil: any.
+	OwnHost func(host string) bool
 	// Settings is the admin settings registry. Nil makes the settings
 	// operations unavailable.
 	Settings *settings.Registry
@@ -243,17 +242,17 @@ type Service struct {
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
 	accessRecheck        time.Duration
 	// workAfter is workShownAfter, but in tests.
-	workAfter        time.Duration
-	enrollment       *enrollment.Service
-	pki              *pki.Service
-	agentHostAllowed func(string) bool
-	settings         *settings.Registry
-	agentLinks       AgentLinkDeps
-	backups          *ServerBackups
-	disks            *datadisk.Disks
-	restores         *backup.Incoming
-	chain            []Interceptor
-	specs            []Spec
+	workAfter  time.Duration
+	enrollment *enrollment.Service
+	pki        *pki.Service
+	ownHost    func(string) bool
+	settings   *settings.Registry
+	agentLinks AgentLinkDeps
+	backups    *ServerBackups
+	disks      *datadisk.Disks
+	restores   *backup.Incoming
+	chain      []Interceptor
+	specs      []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 	// started is since when this server runs.
@@ -583,6 +582,12 @@ type Service struct {
 	GetDirectPolicy *Op[ProjectRequest, DirectPolicy]
 	SetDirectPolicy *Op[SetDirectPolicyRequest, DirectPolicy]
 
+	GetJoinPolicy *Op[ProjectRequest, JoinPolicy]
+	SetJoinPolicy *Op[SetJoinPolicyRequest, JoinPolicy]
+	CreateJoinKey *Op[CreateJoinKeyRequest, CreatedJoinKey]
+	ListJoinKeys  *Op[ListJoinKeysRequest, JoinKeys]
+	RevokeJoinKey *Op[JoinKeyRequest, Done]
+
 	ListRecordings              *Op[ListRecordingsRequest, RecordingPage]
 	GetRecording                *Op[RecordingRequest, RecordingView]
 	OpenRecordingCast           *Op[RecordingRequest, RecordingCast]
@@ -758,7 +763,7 @@ func New(d Deps) *Service {
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
-		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
+		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
@@ -836,6 +841,7 @@ func New(d Deps) *Service {
 	s.registerSSH()
 	s.registerRelay()
 	s.registerDirect()
+	s.registerJoinKeys()
 	s.registerRecordings()
 
 	s.registerAuth()

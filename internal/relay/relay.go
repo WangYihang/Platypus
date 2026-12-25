@@ -54,6 +54,10 @@ type Config struct {
 	// it may use up, and returns the time of a round trip.
 	Probe func(context.Context, net.Conn) (time.Duration, error)
 
+	// Enroll passes the sealed request of a new host with a join key to the
+	// server, and returns its answer. nil: no such host is answered.
+	Enroll func(ctx context.Context, sealed []byte) (status int, body []byte, err error)
+
 	State string // file for the hosts known; "" keeps none
 	Log   *slog.Logger
 	Dial  func(ctx context.Context, addr string) (net.Conn, error) // nil is TCP
@@ -106,12 +110,15 @@ type Relay struct {
 	revoked    map[string]bool      // names
 	certs      map[int64]bool       // revoked too
 	tickets    map[string]time.Time // of new hosts, by hash: good until then
+	doors      []door               // of join keys
 	carry      bool
 	list       List               // the last one taken
 	askAgain   time.Time          // while resting
 	pipes      map[io.Closer]pipe // carried
 	load       map[string]int     // carried, by neighbour
 	waiting    map[string]int     // questions open, by neighbour
+
+	joins *joins
 }
 
 // Port is where hosts carry others.
@@ -126,6 +133,7 @@ func New(cfg Config) *Relay {
 		cfg: cfg, log: cfg.Log, dial: cfg.Dial,
 		news: make(chan struct{}), needed: make(chan struct{}, 1), peers: map[string]*peer{}, strikes: map[string]*mark{},
 		pipes: map[io.Closer]pipe{}, load: map[string]int{}, waiting: map[string]int{},
+		joins: newJoins(),
 	}
 	if r.log == nil {
 		r.log = slog.New(slog.DiscardHandler)

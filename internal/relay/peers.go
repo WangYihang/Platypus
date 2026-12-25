@@ -24,6 +24,8 @@ type List struct {
 	Certs []int64 `json:"certs"`
 	// Tickets let new hosts in. They are not kept: the link tells them again.
 	Tickets []Ticket `json:"-"`
+	// Doors are for new hosts with a join key, and not kept either.
+	Doors []Door `json:"-"`
 	// Resting is set by Rest, and kept over a restart.
 	Resting bool `json:"resting,omitempty"`
 }
@@ -75,7 +77,7 @@ func (r *Relay) Rest() {
 	l := r.list
 	r.askAgain = time.Now().Add(r.rest())
 	r.mu.Unlock()
-	l.Carry, l.Tickets, l.Resting = false, nil, true
+	l.Carry, l.Tickets, l.Doors, l.Resting = false, nil, nil, true
 	r.Learn(l)
 }
 
@@ -131,6 +133,7 @@ func (r *Relay) take(l List) {
 		r.certs[c] = true
 	}
 	r.takeTickets(l.Tickets)
+	r.takeDoors(l.Doors)
 	// The list is the truth: who is not on it any more is forgotten.
 	old := r.peers
 	r.peers = map[string]*peer{}

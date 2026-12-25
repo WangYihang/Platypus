@@ -63,8 +63,14 @@ func enrollTestIdentity(t *testing.T, root string, notAfter time.Time) ed25519.P
 // enrolledDir is the data directory of an agent that pins serverKey.
 func enrolledDir(t *testing.T, serverKey string) string {
 	t.Helper()
+	return enrolledUntil(t, serverKey, time.Hour)
+}
+
+// enrolledUntil is enrolledDir with a certificate that ends after d.
+func enrolledUntil(t *testing.T, serverKey string, d time.Duration) string {
+	t.Helper()
 	root := t.TempDir()
-	enrollTestIdentity(t, root, time.Now().Add(time.Hour))
+	enrollTestIdentity(t, root, time.Now().Add(d))
 	id, err := agent.LoadActiveIdentity(root)
 	if err == nil {
 		err = agent.SaveServerTrust(id.Dir, []string{serverKey}, nil)

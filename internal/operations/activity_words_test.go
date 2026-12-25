@@ -21,7 +21,7 @@ var notOfAHost = []string{
 	"account_link.", "activities.", "backup.", "bulk_task.", "ca.", "cert.", "command.dispatch", "enrollment_preset.",
 	"file.hold", "host.relay.set", "inspection.", "inspection_run.", "install.", "inventory.auth.export", "inventory.auth.search",
 	"inventory.compare", "inventory.compare.", "inventory.env.export", "inventory.env.search", "inventory.history.export",
-	"inventory.history.search", "inventory.machines.", "inventory.policy.update", "inventory.ssh.search", "marketplace.",
+	"inventory.history.search", "inventory.machines.", "inventory.policy.update", "inventory.ssh.search", "join_key.", "marketplace.",
 	"new_version.", "pat.", "plugin.publisher.", "project.", "project_secret.", "resumable_schedule.create", "role.", "script.",
 	"server.", "server_channel.", "server_delivery.", "settings.", "user.",
 	// prepare.json has their words.

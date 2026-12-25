@@ -136,6 +136,8 @@
         "inspection_other": "inspections",
         "install command_one": "install command",
         "install command_other": "install commands",
+        "join key_one": "join key",
+        "join key_other": "join keys",
         "job_one": "job",
         "job_other": "jobs",
         "key_one": "key",
@@ -278,6 +280,8 @@
         "inspection_other": "{{n}} inspections",
         "install command_one": "{{n}} install command",
         "install command_other": "{{n}} install commands",
+        "join key_one": "{{n}} join key",
+        "join key_other": "{{n}} join keys",
         "job_one": "{{n}} job",
         "job_other": "{{n}} jobs",
         "key_one": "{{n}} key",
@@ -774,6 +778,12 @@
         "which_one": "The display {{names}} goes dark: its link, which {{user}} made, ends for good. Make a new one for it.",
         "which_other": "These displays go dark: {{names}}. Their links, which {{user}} made, end for good. Make new ones for them.",
         "changeRole": "Change role"
+    },
+    "keysStay": {
+        "title_one": "A join key stays valid",
+        "title_other": "{{count}} join keys stay valid",
+        "which_one": "The join key {{names}}, which {{user}} made, stays valid, as images may need it. Whoever has it can still add hosts to the project. <to>Revoke it</to> if it is no longer needed.",
+        "which_other": "These join keys, which {{user}} made, stay valid, as images may need them: {{names}}. Whoever has one can still add hosts to the project. <to>Revoke those</to> that are no longer needed."
     },
     "hostLimit": {
         "label": "Hosts they can access",

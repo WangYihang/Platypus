@@ -25,6 +25,7 @@
         "enrollment": "注册",
         "approvals": "待批准",
         "installCommands": "安装命令",
+        "joinKeys": "加入密钥",
         "enrollmentTokens": "注册令牌",
         "archived": "已归档",
         "alerts": "告警",

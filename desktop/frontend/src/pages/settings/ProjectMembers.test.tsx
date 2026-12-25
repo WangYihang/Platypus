@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
     addProjectMember: vi.fn(),
     removeProjectMember: vi.fn(),
     listDisplays: vi.fn(),
+    joinKeysMadeBy: vi.fn(),
+    listProjects: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => api);
@@ -61,6 +63,8 @@ describe("<ProjectMembers>", () => {
         ]);
         api.addProjectMember.mockResolvedValue(undefined);
         api.listDisplays.mockResolvedValue([]);
+        api.joinKeysMadeBy.mockResolvedValue([]);
+        api.listProjects.mockResolvedValue([{ id: "p1", slug: "test", name: "Test" }]);
         api.listHostFilters.mockResolvedValue({ tag: [{ value: "role=web", count: 2 }] });
         api.listHostPage.mockResolvedValue({ items: [{ id: "h1", hostname: "web-1" }, { id: "h2", hostname: "web-2" }], total: 2 });
     });
@@ -161,6 +165,26 @@ describe("<ProjectMembers>", () => {
         expect(screen.queryByText(/goes dark/)).toBeNull();
         await user.click(screen.getByRole("radio", { name: "Only hosts with these tags" }));
         expect(await screen.findByText(/The display Hall goes dark/)).toBeInTheDocument();
+    });
+
+    it("tells before a removal, a lesser role and a limit which join keys stay valid", async () => {
+        as.role = PROJECT_ADMIN;
+        api.joinKeysMadeBy.mockImplementation((_project: string, user: string) => Promise.resolve(user === "u1" ? [{ key_id: "plt_1", description: "Web image" }, { key_id: "plt_2" }] : []));
+        const user = open();
+        await user.click((await screen.findAllByRole("button", { name: "Remove" }))[0]!);
+        expect(await screen.findByTestId("keys-stay")).toHaveTextContent("These join keys, which ada made, stay valid, as images may need them: Web image, plt_2.");
+        expect(await screen.findByRole("link", { name: "Revoke those" })).toHaveAttribute("href", "/projects/test/hosts/enrollment/join-keys");
+        await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+        await user.click(screen.getByRole("combobox", { name: "Role of ada" }));
+        await user.click(await screen.findByRole("option", { name: /^Viewer/ }));
+        const dialog = await screen.findByRole("alertdialog", { name: "2 join keys stay valid" });
+        expect(api.addProjectMember).not.toHaveBeenCalled();
+        await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+        await user.click(screen.getAllByRole("button", { name: "Change hosts" })[0]!);
+        await user.click(screen.getByRole("radio", { name: "Only hosts with these tags" }));
+        expect(await screen.findByTestId("keys-stay")).toBeInTheDocument();
     });
 
     it("shows custom roles by name, and fixes one the caller may not take away", async () => {

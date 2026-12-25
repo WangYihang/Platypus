@@ -9,6 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
+func installAgain(*options.Options) error { return nil }
+
 func manageService(*options.Options) error {
 	return errors.New("--service is for Windows; elsewhere, let the service manager of the system start the agent (docs/agent-link.md has a systemd unit)")
 }

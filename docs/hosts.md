@@ -10,6 +10,8 @@ Who may do what is in [permissions](permissions.md). Scripts can do the same wit
 
 ## A new host
 
+**Enroll agent** makes an install command for a host. Hosts from an image, or many at once, can [join by themselves](join-key.md) with a key.
+
 When the agent of a new host connects, the server installs its plugins: about 30 on Linux and
 half as many on Windows and macOS. On a fast network this takes a few seconds. Until then the
 host says *Preparing* in the list, and its page has a bar with the parts that are ready: first

@@ -41,7 +41,7 @@ sidebar:
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]
   - title: Use
     zh: 使用
-    pages: [hosts.md, big-screen.md, keyboard.md, scripts.md, terminal.md, ssh-tools.md, transfers.md, remote-desktop.md, port-forwarding.md, hosts-behind-hosts.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, sdk.md, api.md]
+    pages: [hosts.md, big-screen.md, keyboard.md, scripts.md, terminal.md, ssh-tools.md, transfers.md, remote-desktop.md, port-forwarding.md, hosts-behind-hosts.md, join-key.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, sdk.md, api.md]
   - title: Host inventory
     zh: 主机资产
     pages: [host-inventory.md, inventory/health.md, inventory/access.md, inventory/software.md, inventory/network.md, inventory/changes.md, inventory/environment.md]
@@ -70,7 +70,8 @@ related:
   transfers.md: [terminal.md#sending-files-with-rz-and-sz, hosts.md#disk-space, permissions.md#reading-files]
   remote-desktop.md: [port-forwarding.md, terminal.md, hardening.md, permissions.md]
   port-forwarding.md: [terminal.md, inventory/network.md#network, api.md#tokens]
-  hosts-behind-hosts.md: [port-forwarding.md, performance.md, hardening.md]
+  hosts-behind-hosts.md: [join-key.md, port-forwarding.md, performance.md, hardening.md]
+  join-key.md: [hosts-behind-hosts.md, agent-link.md, hardening.md, permissions.md]
   host-report.md: [host-timeline.md, inspections.md, permissions.md]
   host-timeline.md: [host-report.md, inspections.md, terminal.md#recordings]
   alert-webhook.md: [inspections.md#telling-channels, notifications.md, permissions.md]

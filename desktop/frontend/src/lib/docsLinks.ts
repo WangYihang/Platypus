@@ -5,6 +5,7 @@ export const GUIDES = {
     accessJSON: "api/#tokens-for-chosen-projects",
     backup: "backup/",
     diskFull: "database/#when-the-disk-of-the-server-is-full",
+    joinKey: "join-key/#in-an-image",
     marketplace: "plugins/users/#setting-up-a-marketplace",
     mcp: "mcp/",
     roleJSON: "permissions/#roles-as-json",

@@ -306,6 +306,9 @@ func relayHostsFor(p *storage.RelayProject, agentID string, addrs []string) *v2p
 			}
 		}
 	}
+	if out.Carry {
+		out.Doors = joinDoorsFor(p)
+	}
 	for _, h := range pickRelayHosts(p.Hosts, agentID, relayNets(addrs)) {
 		out.Hosts = append(out.Hosts, &v2pb.RelayHost{AgentId: h.AgentID, Addrs: h.Addrs})
 	}

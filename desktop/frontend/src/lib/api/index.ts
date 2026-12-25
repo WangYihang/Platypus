@@ -58,6 +58,7 @@ export * from "./listeners";
 export * from "./desktops";
 export * from "./sshTools";
 export * from "./tunnels";
+export * from "./joinKeys";
 export * from "./relay";
 export * from "./direct";
 export * from "./alerts";

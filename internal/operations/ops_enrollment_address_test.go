@@ -8,7 +8,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/enrollment"
-	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
@@ -18,9 +17,7 @@ import (
 func TestInstallCommandForANewAddress(t *testing.T) {
 	f, ctx := newFixture(t), context.Background()
 	reg := settings.New(f.db, &config.Options{ExternalAddr: "old.test:443"})
-	f.svc = New(Deps{DB: f.db, Settings: reg, Enrollment: enrollment.New(f.db), AgentHostAllowed: func(host string) bool {
-		return slices.ContainsFunc(reg.Addresses(ctx), func(a string) bool { return link.NormalizeHost(a) == host })
-	}})
+	f.svc = New(Deps{DB: f.db, Settings: reg, Enrollment: enrollment.New(f.db), OwnHost: func(string) bool { return false }})
 	issue := func(caller, addr string) error {
 		_, err := f.svc.IssueInstallArtifact.Do(ctx, f.callers[caller], &IssueInstallArtifactRequest{Project: "A", ServerEndpoint: addr})
 		return err
@@ -39,5 +36,8 @@ func TestInstallCommandForANewAddress(t *testing.T) {
 	}
 	if err := issue("admin", "new.test:443"); err != nil {
 		t.Fatalf("an address that is known now: %v", err)
+	}
+	if err := issue("admin", "new.test:8443"); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Fatalf("a known name with another port: %v", err)
 	}
 }

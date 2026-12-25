@@ -261,26 +261,38 @@ func enrollAndPersist(ctx context.Context, opts BootstrapV2Options) (*Identity, 
 	if opts.EnrollURL == "" {
 		return nil, errors.New("agent: BootstrapV2: EnrollURL required when enrolling")
 	}
-	serverKey, err := link.ParseServerKey(opts.ServerKey)
-	if err != nil {
-		return nil, fmt.Errorf("agent: BootstrapV2: --server-key: %w", err)
-	}
-	tlsCfg, err := OuterTLSConfig(opts.TLSCAPEM)
+	eopts, err := EnrollOptionsOf(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	// Capture a warm system snapshot once so the enrollment record
-	// carries hardware / OS / network details. The server persists
-	// these into the hosts row; future on-demand refreshes go via
-	// the SysInfo RPC.
+	if opts.Reach != nil {
+		eopts.HTTPClient = &http.Client{Timeout: enrollTimeout, Transport: opts.Reach.Transport(eopts.TLSConfig)}
+	}
+	res, err := Enroll(ctx, eopts)
+	if err != nil {
+		return nil, err
+	}
+	id, err := PersistEnrollment(opts, res)
+	if err == nil && opts.OnEnrolled != nil {
+		opts.OnEnrolled()
+	}
+	return id, err
+}
+
+// EnrollOptionsOf is what opts say about enrolling, with a snapshot of this
+// host that the server keeps: a refresh later is the SysInfo RPC.
+func EnrollOptionsOf(ctx context.Context, opts BootstrapV2Options) (EnrollOptions, error) {
+	serverKey, err := link.ParseServerKey(opts.ServerKey)
+	if err != nil {
+		return EnrollOptions{}, fmt.Errorf("agent: BootstrapV2: --server-key: %w", err)
+	}
+	tlsCfg, err := OuterTLSConfig(opts.TLSCAPEM)
+	if err != nil {
+		return EnrollOptions{}, err
+	}
 	snap := CollectSysInfo(ctx)
 	snap.AgentSupport = opts.AgentSupport
-	var client *http.Client
-	if opts.Reach != nil {
-		client = &http.Client{Timeout: enrollTimeout, Transport: opts.Reach.Transport(tlsCfg)}
-	}
-	res, err := Enroll(ctx, EnrollOptions{
-		HTTPClient:      client,
+	return EnrollOptions{
 		ServerURL:       opts.EnrollURL,
 		PAT:             opts.PAT,
 		Hostname:        opts.Hostname,
@@ -292,20 +304,12 @@ func enrollAndPersist(ctx context.Context, opts BootstrapV2Options) (*Identity, 
 		ServerKey:       serverKey,
 		TLSConfig:       tlsCfg,
 		SysInfo:         snap,
-	})
-	if err != nil {
-		return nil, err
-	}
-	id, err := persistEnrollment(opts, res)
-	if err == nil && opts.OnEnrolled != nil {
-		opts.OnEnrolled()
-	}
-	return id, err
+	}, nil
 }
 
-// persistEnrollment writes a fresh enrollment to disk and points the
+// PersistEnrollment writes a fresh enrollment to disk and points the
 // active pointer at it.
-func persistEnrollment(opts BootstrapV2Options, res *EnrollResult) (*Identity, error) {
+func PersistEnrollment(opts BootstrapV2Options, res *EnrollResult) (*Identity, error) {
 	fp, err := CAFingerprint(res.Identity.CAPEM)
 	if err != nil {
 		return nil, fmt.Errorf("agent: BootstrapV2 enroll: response CA fingerprint: %w", err)

@@ -30,6 +30,20 @@ versions:
         - "直连复制需要[服务端端口开放 UDP](docs/upgrading.md#from-v260-to-v270)（默认 9443），或者在服务端设置里填写 STUN 服务器。"
       breaking:
         - "预设和安装链接的 `plugin_specs` 不能再引用密钥，服务端会拒绝。"
+  - heading: v2.6.0
+    slug: v2.6.0
+    en:
+      new:
+        - "[Hosts join by themselves with a join key](docs/join-key.md): `platypus-agent join <key>`, or the key in a file of an image. A new host finds a host of the project in its network and enrolls through it, or uses the server's address. It is off by default."
+      upgrade:
+        - "Upgrade the agents before you use join keys: only an agent of v2.6.0 answers new hosts."
+        - "Before you go back to v2.5.0, [revoke all join keys](docs/upgrading.md#from-v250-to-v260)."
+    zh:
+      new:
+        - "[主机可以凭加入密钥自动加入](docs/join-key.md)：运行 `platypus-agent join <key>`，或者把密钥放在镜像的文件中。新主机会在所在网络中查找项目的主机并通过它注册，也可以直接使用服务端地址。默认关闭。"
+      upgrade:
+        - "使用加入密钥之前，请先升级 agent：只有 v2.6.0 的 agent 会应答新主机。"
+        - "退回 v2.5.0 之前，请先[吊销所有加入密钥](docs/upgrading.md#from-v250-to-v260)。"
   - heading: v2.5.0
     slug: v2.5.0
     en:

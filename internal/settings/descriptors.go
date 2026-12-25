@@ -310,7 +310,7 @@ var allDescriptors = []descriptorMeta{
 		Type:        typeBool,
 		Section:     "relay",
 		Label:       "Reach hosts through other hosts",
-		Description: "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
+		Description: "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off, and join keys without the server's address stop working.",
 	},
 	{
 		Key:         KeyDirectEnabled,

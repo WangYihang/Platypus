@@ -3,7 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 
-import DisplaysEnd, { useDisplaysEnd } from "@/components/DisplaysEnd";
+import AccessEnds, { useAccessEnds } from "@/components/AccessEnds";
 import EndDialog from "@/components/EndDialog";
 import HostsDialog from "@/components/HostsDialog";
 import HostLimitText from "@/components/HostLimitText";
@@ -229,7 +229,7 @@ function MemberRole({
 }) {
     const t = useT();
     const memberChange = useMemberChange();
-    const { ask, dialog } = useDisplaysEnd();
+    const { ask, dialog } = useAccessEnds();
     const change = async (role: string) => {
         try {
             await memberChange(
@@ -244,8 +244,9 @@ function MemberRole({
         }
     };
     const choose = (role: string) => {
-        if (roles?.find((r) => r.slug === role)?.displays) return change(role);
-        return ask(projectID, { id: member.user_id, username: member.username }, t("common:displaysEnd.changeRole"), () => change(role));
+        const next = roles?.find((r) => r.slug === role);
+        const lost = { displays: !next?.displays, enrolls: !next?.enrolls };
+        return ask(projectID, { id: member.user_id, username: member.username }, t("common:displaysEnd.changeRole"), lost, () => change(role));
     };
     return (
         <>
@@ -293,7 +294,7 @@ function RemoveMemberDialog({
                     {warning}
                 </Alert>
             )}
-            {member && <DisplaysEnd projectID={project.id} person={{ id: member.user_id, username: member.username }} />}
+            {member && <AccessEnds projectID={project.id} person={{ id: member.user_id, username: member.username }} />}
         </ConfirmDialog>
     );
 }

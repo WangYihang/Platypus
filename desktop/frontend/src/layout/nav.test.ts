@@ -22,7 +22,7 @@ describe("navigation", () => {
         const hidden = (role: string | Permission[]) =>
             [...allPages(PROJECT_NAV), ...allPages(GLOBAL_NAV)].filter((p) => !mayOpen(accessAs(role), p)).map((p) => p.label);
         const admins = ["Admin", "Users", "Access control", "Server settings", "Server channels", "Plugin publishers", "Server status"];
-        const enroll = ["Install commands", "Enrollment tokens"];
+        const enroll = ["Install commands", "Join keys", "Enrollment tokens"];
         expect(hidden("admin")).toEqual([]);
         expect(hidden("operator")).toEqual([...enroll, "Channels", "Data collection", "Displays", ...admins]);
         expect(hidden("viewer")).toEqual([...enroll, "Channels", "Logs", "Tasks", "Scripts", "Data collection", "Displays", ...admins]);

@@ -35,7 +35,8 @@ Whatever the deployment:
 4. After the server, [upgrade the agents](#upgrading-agents).
 
 **Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.7.0
-[to v2.6.0](#from-v260-to-v270), from v2.5.0
+[to v2.6.0](#from-v260-to-v270), from v2.6.0
+[to v2.5.0](#from-v250-to-v260), after its join keys are revoked, from v2.5.0
 [to v2.4.0](#from-v240-to-v250), from v2.4.0 [to v2.3.0](#from-v230-to-v240) and from v2.2.0 [to v2.1.0](#from-v210-to-v220) you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
 go back between other versions, restore the backup. The version to start is the
@@ -205,6 +206,24 @@ hosts that are connected to it.
 
 **Back to v2.6.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost. Plugins get no settings and secrets while the old
 version runs, and copies go through the server. An agent that is not restarted keeps the secrets it has in memory. If that is not wanted, revoke them before you go back.
+
+## From v2.5.0 to v2.6.0
+
+The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. Nothing changes until you turn something on.
+
+**[Join keys](join-key.md) are off.** To use them, turn them on in the project under *Settings → General → Join keys*. For new hosts to find the others in
+their network, [hosts behind other hosts](hosts-behind-hosts.md#turn-it-on) has to be on too, for the server and the project.
+[Upgrade the agents](#upgrading-agents) first: only an agent of v2.6.0 answers new hosts, and only such a program can join with a key.
+
+**Keys outlive the person who made them**, as images depend on them. *Hosts → Enrollment → Join keys* lists all of a project. The dialogs that
+remove a member, change their role or limit their hosts name the keys of that person.
+
+**With several replicas**, update them one after the other. Make no join keys until all are new.
+
+**The database**: migration 000151 adds a column and two tables; other data stays as it is.
+
+**Back to v2.5.0**: revoke all join keys first, then start the old version on the same database. Hosts that have joined stay. The old version takes a key that
+is not revoked for an install token that needs no approval: its end and number of hosts still count, but not its allowed networks, its tags or the switch of the project.
 
 ## From v2.4.0 to v2.5.0
 

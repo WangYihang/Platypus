@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 
-import { useDisplaysEnd } from "@/components/DisplaysEnd";
+import { useAccessEnds } from "@/components/AccessEnds";
 import EndDialog from "@/components/EndDialog";
 import FormDialog from "@/components/FormDialog";
 import HostsDialog from "@/components/HostsDialog";
@@ -107,7 +107,7 @@ function Membership({ user, project, onMoveEnd, onHosts }: { user: UserRow; proj
     const { data: roles } = useProjectRoles(project.id);
     const memberChange = useMemberChange();
     const [busy, setBusy] = useState(false);
-    const { ask, dialog } = useDisplaysEnd();
+    const { ask, dialog } = useAccessEnds();
 
     async function save(change: () => Promise<void>, done: string) {
         setBusy(true);
@@ -126,10 +126,11 @@ function Membership({ user, project, onMoveEnd, onHosts }: { user: UserRow; proj
                 () => addProjectMember(project.id, { user_id: user.id }, role, project.ends_at, project.host_tags),
                 t("admin:users.projects.roleSaved", { user: user.username, project: project.name }),
             );
-        return roles?.find((r) => r.slug === role)?.displays ? change() : ask(project.id, user, t("common:displaysEnd.changeRole"), change);
+        const next = roles?.find((r) => r.slug === role);
+        return ask(project.id, user, t("common:displaysEnd.changeRole"), { displays: !next?.displays, enrolls: !next?.enrolls }, change);
     }
     const remove = () =>
-        ask(project.id, user, t("common:actions.remove"), () =>
+        ask(project.id, user, t("common:actions.remove"), { displays: true, enrolls: true }, () =>
             save(() => removeProjectMember(project.id, user.id), t("admin:users.projects.removed", { user: user.username, project: project.name })),
         );
 

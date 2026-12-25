@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/joinkey"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
@@ -47,7 +48,7 @@ func TestMain(m *testing.M) {
 		}
 		s := knownServers(quietLogger(), &options.Options{}, dir)
 		fmt.Println("ready")
-		watchNewServer(context.Background(), quietLogger(), s, func() (func(), bool) { return func() {}, true }, func() error {
+		watchNewServer(context.Background(), quietLogger(), &options.Options{}, s, func() (func(), bool) { return func() {}, true }, func() error {
 			rememberServer(quietLogger(), serverOpts(s.current()), dir)
 			return nil
 		})
@@ -216,5 +217,65 @@ func TestInstallCommandOnAHostWithAnAgent(t *testing.T) {
 				t.Error("the file for the agent is still there")
 			}
 		})
+	}
+}
+
+// The same with a join key: this host is not enrolled a second time.
+func TestJoinOnAHostWithAnAgent(t *testing.T) {
+	key, other := testJoinKey(t), testJoinKey(t)
+	withServer := *key
+	withServer.Server = "new.test:443"
+	for name, c := range map[string]struct {
+		key     *joinkey.Key
+		exit    int
+		say     string
+		servers []string
+	}{
+		"with an address":   {key: &withServer, say: "The join key was not used", servers: []string{"new.test:443"}},
+		"without one":       {key: key, say: "Nothing was changed"},
+		"of another server": {key: other, exit: 1, say: "already runs"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := enrolledDir(t, key.ServerKey)
+			startHelper(t, "take", nil, dir)
+			cmd := exec.Command(os.Args[0], "join", c.key.Text(), "--data-dir", dir) //nolint:gosec // G204: this test binary
+			cmd.Env = append(os.Environ(), helperEnv+"=lock")
+			out, err := cmd.CombinedOutput()
+			if cmd.ProcessState.ExitCode() != c.exit || !strings.Contains(string(out), c.say) {
+				t.Fatalf("exit %v: %s; want %d and %q", err, out, c.exit, c.say)
+			}
+			if got := readServers(dir); !slices.Equal(got, c.servers) {
+				t.Errorf("servers = %q, want %q", got, c.servers)
+			}
+		})
+	}
+}
+
+// The agent of root has a data directory that root's "join" does not name: it is
+// found, and no second one is made in root's own.
+func TestJoinBesideTheAgentOfRoot(t *testing.T) {
+	if os.Geteuid() != 0 || runtime.GOOS != "linux" {
+		t.Skip("needs root on Linux")
+	}
+	key := testJoinKey(t)
+	key.Server = "new.test:443"
+	dir, home := enrolledDir(t, key.ServerKey), t.TempDir()
+	startHelper(t, "take", nil, "--data-dir", dir)
+	file := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(file, []byte(key.Text()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "join", "--join-key-file", file) //nolint:gosec // G204: this test binary
+	cmd.Env = append(os.Environ(), helperEnv+"=lock", "HOME="+home, "PLATYPUS_DATA_DIR=")
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "The join key was not used") {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if got := readServers(dir); !slices.Equal(got, []string{"new.test:443"}) {
+		t.Errorf("servers = %q", got)
+	}
+	if left, _ := os.ReadDir(home); len(left) != 0 {
+		t.Errorf("made %v in the home directory", left)
 	}
 }

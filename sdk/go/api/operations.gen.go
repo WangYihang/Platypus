@@ -542,6 +542,14 @@ func (c *Client) CreateInvitation(ctx context.Context, body *CreateInvitationReq
 	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/account-links", body: body})
 }
 
+// CreateJoinKey: Create a join key
+// A new host that has it joins the project by itself, approved, with
+// platypus-agent join. The key is in the answer and is shown only this once.
+// Needs hosts:enroll, and projects:settings for a tag that decides which hosts a member sees.
+func (c *Client) CreateJoinKey(ctx context.Context, pid string, body *CreateJoinKeyRequest) (*CreatedJoinKey, error) {
+	return call[CreatedJoinKey](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/join-keys", body: body})
+}
+
 // CreatePasswordLink: Let a user set a new password with a link
 // It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
 // is used; then the user is signed out everywhere and their tokens are revoked. A
@@ -1635,6 +1643,13 @@ func (c *Client) GetInventoryPolicy(ctx context.Context, pid string) (*Inventory
 // collector held back because the agent is too old.
 func (c *Client) GetInventoryStatus(ctx context.Context, pid string, hid string) (*InventoryStatusResult, error) {
 	return call[InventoryStatusResult](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/inventory/status"})
+}
+
+// GetJoinPolicy: Whether hosts can join a project with a key
+// Needs projects:read. search says whether the hosts of the project answer new
+// hosts in their network; without it a key needs the server's address.
+func (c *Client) GetJoinPolicy(ctx context.Context, pid string) (*JoinPolicy, error) {
+	return call[JoinPolicy](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/join_policy"})
 }
 
 // GetNewVersion: Get the newer version of the server, if one is out
@@ -2993,6 +3008,34 @@ func (c *Client) ListIssuedCerts(ctx context.Context, pid string, q *ListIssuedC
 	return call[ListIssuedCertsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/certs", query: query(q)})
 }
 
+// ListJoinKeysQuery is what ListJoinKeys can be asked for.
+type ListJoinKeysQuery struct {
+	// Also revoked, used up and expired ones
+	IncludeInactive *bool `url:"include_inactive"`
+	// Host id: only keys that it joined with
+	Host string `url:"host"`
+	// User id: only keys that they made
+	MadeBy string `url:"made_by"`
+	// Page size (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ListJoinKeysAnswer is the answer of ListJoinKeys.
+type ListJoinKeysAnswer struct {
+	Keys       []JoinKey `json:"keys,omitzero"`
+	NextCursor string    `json:"next_cursor,omitzero"`
+}
+
+func (p *ListJoinKeysAnswer) nextCursor() string { return p.NextCursor }
+
+// ListJoinKeys: List join keys
+// Those that can be used, newest first, without the keys themselves. Needs hosts:enroll.
+func (c *Client) ListJoinKeys(ctx context.Context, pid string, q *ListJoinKeysQuery) (*ListJoinKeysAnswer, error) {
+	return call[ListJoinKeysAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/join-keys", query: query(q)})
+}
+
 // ListMyPermissionsAnswer is the answer of ListMyPermissions.
 type ListMyPermissionsAnswer struct {
 	Permissions []string `json:"permissions,omitzero"`
@@ -4215,6 +4258,12 @@ func (c *Client) RevokeIssuedCert(ctx context.Context, pid string, serial string
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/certs/" + url.PathEscape(serial), query: query(q)})
 }
 
+// RevokeJoinKey: Revoke a join key
+// No host can join with it any more; those that did stay. Needs hosts:enroll.
+func (c *Client) RevokeJoinKey(ctx context.Context, pid string, kid string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/join-keys/" + url.PathEscape(kid)})
+}
+
 // RevokePAT: Revoke one of your personal access tokens
 // Also answers 204 when there is no such token. Needs a signed-in session: a
 // token can revoke only itself.
@@ -4541,6 +4590,13 @@ func (c *Client) SetHostTag(ctx context.Context, pid string, hid string, body *S
 // that the default applies. Needs inventory:policy.
 func (c *Client) SetInventoryPolicy(ctx context.Context, pid string, body *SetInventoryPolicyRequest) (*InventoryPolicyView, error) {
 	return call[InventoryPolicyView](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/policy", body: body})
+}
+
+// SetJoinPolicy: Let hosts join a project with a key
+// Switching it off refuses all join keys; they work again when it is switched on.
+// Needs projects:settings.
+func (c *Client) SetJoinPolicy(ctx context.Context, pid string, body *JoinPolicyRequest) (*JoinPolicy, error) {
+	return call[JoinPolicy](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/join_policy", body: body})
 }
 
 // SetRelayPolicy: Let hosts of a project reach the server through others

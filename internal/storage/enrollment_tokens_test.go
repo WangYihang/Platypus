@@ -58,8 +58,7 @@ func TestEnrollmentTokens_TryConsume_Success(t *testing.T) {
 	secret := []byte("correct-horse")
 	seedEnrollmentToken(t, db, "plt_good", proj.ID, admin.ID, secret, time.Hour, 1)
 
-	got, outcome, err := db.EnrollmentTokens().TryConsume(
-		context.Background(), "plt_good", secret, "machine-x", time.Now())
+	got, outcome, err := db.EnrollmentTokens().TryConsume(context.Background(), storage.TokenUse{TokenID: "plt_good", Secret: secret, MachineID: "machine-x", Now: time.Now()})
 	if err != nil {
 		t.Fatalf("TryConsume: %v", err)
 	}
@@ -81,7 +80,7 @@ func TestEnrollmentTokens_TryConsume_Classifications(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("unknown_token", func(t *testing.T) {
-		_, outcome, err := db.EnrollmentTokens().TryConsume(ctx, "plt_nope", []byte("x"), "", time.Now())
+		_, outcome, err := db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{TokenID: "plt_nope", Secret: []byte("x"), MachineID: "", Now: time.Now()})
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -92,7 +91,7 @@ func TestEnrollmentTokens_TryConsume_Classifications(t *testing.T) {
 
 	t.Run("invalid_secret", func(t *testing.T) {
 		seedEnrollmentToken(t, db, "plt_bad_secret", proj.ID, admin.ID, []byte("right"), time.Hour, 1)
-		_, outcome, err := db.EnrollmentTokens().TryConsume(ctx, "plt_bad_secret", []byte("wrong"), "", time.Now())
+		_, outcome, err := db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{TokenID: "plt_bad_secret", Secret: []byte("wrong"), MachineID: "", Now: time.Now()})
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -103,7 +102,7 @@ func TestEnrollmentTokens_TryConsume_Classifications(t *testing.T) {
 
 	t.Run("expired", func(t *testing.T) {
 		seedEnrollmentToken(t, db, "plt_old", proj.ID, admin.ID, []byte("x"), -time.Minute, 1)
-		_, outcome, err := db.EnrollmentTokens().TryConsume(ctx, "plt_old", []byte("x"), "", time.Now())
+		_, outcome, err := db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{TokenID: "plt_old", Secret: []byte("x"), MachineID: "", Now: time.Now()})
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -117,7 +116,7 @@ func TestEnrollmentTokens_TryConsume_Classifications(t *testing.T) {
 		if err := db.EnrollmentTokens().Revoke(ctx, "plt_rev", admin.ID, "leaked", time.Now()); err != nil {
 			t.Fatalf("Revoke: %v", err)
 		}
-		_, outcome, err := db.EnrollmentTokens().TryConsume(ctx, "plt_rev", []byte("x"), "", time.Now())
+		_, outcome, err := db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{TokenID: "plt_rev", Secret: []byte("x"), MachineID: "", Now: time.Now()})
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -129,11 +128,11 @@ func TestEnrollmentTokens_TryConsume_Classifications(t *testing.T) {
 	t.Run("max_uses_reached", func(t *testing.T) {
 		seedEnrollmentToken(t, db, "plt_used", proj.ID, admin.ID, []byte("x"), time.Hour, 1)
 		// consume once
-		_, outcome, _ := db.EnrollmentTokens().TryConsume(ctx, "plt_used", []byte("x"), "", time.Now())
+		_, outcome, _ := db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{TokenID: "plt_used", Secret: []byte("x"), MachineID: "", Now: time.Now()})
 		if outcome != storage.EnrollmentOutcomeSuccess {
 			t.Fatalf("first consume outcome = %q", outcome)
 		}
-		_, outcome, _ = db.EnrollmentTokens().TryConsume(ctx, "plt_used", []byte("x"), "", time.Now())
+		_, outcome, _ = db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{TokenID: "plt_used", Secret: []byte("x"), MachineID: "", Now: time.Now()})
 		if outcome != storage.EnrollmentOutcomeMaxUsesReached {
 			t.Fatalf("second outcome = %q; want max_uses_reached", outcome)
 		}
@@ -155,12 +154,12 @@ func TestEnrollmentTokens_TryConsume_Classifications(t *testing.T) {
 		if err := db.EnrollmentTokens().Create(ctx, p); err != nil {
 			t.Fatalf("Create: %v", err)
 		}
-		_, outcome, _ := db.EnrollmentTokens().TryConsume(ctx, "plt_bound", []byte("x"), "host-xyz", time.Now())
+		_, outcome, _ := db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{TokenID: "plt_bound", Secret: []byte("x"), MachineID: "host-xyz", Now: time.Now()})
 		if outcome != "binding_machine_mismatch" {
 			t.Fatalf("outcome = %q", outcome)
 		}
 		// matching machine_id works
-		_, outcome, _ = db.EnrollmentTokens().TryConsume(ctx, "plt_bound", []byte("x"), "host-abc", time.Now())
+		_, outcome, _ = db.EnrollmentTokens().TryConsume(ctx, storage.TokenUse{TokenID: "plt_bound", Secret: []byte("x"), MachineID: "host-abc", Now: time.Now()})
 		if outcome != storage.EnrollmentOutcomeSuccess {
 			t.Fatalf("matched outcome = %q; want success", outcome)
 		}
@@ -188,8 +187,7 @@ func TestEnrollmentTokens_TryConsume_Concurrent(t *testing.T) {
 		go func(idx int) {
 			defer wg.Done()
 			<-start
-			_, o, err := db.EnrollmentTokens().TryConsume(
-				context.Background(), "plt_race", secret, "machine", time.Now())
+			_, o, err := db.EnrollmentTokens().TryConsume(context.Background(), storage.TokenUse{TokenID: "plt_race", Secret: secret, MachineID: "machine", Now: time.Now()})
 			outcomes[idx] = o
 			errs[idx] = err
 		}(i)
@@ -260,8 +258,8 @@ func TestEnrollmentTokens_Unlimited(t *testing.T) {
 		t.Fatalf("Status far future = %q; want pending", st)
 	}
 	for i := range 3 {
-		consumed, outcome, err := db.EnrollmentTokens().TryConsume(
-			ctx, tok.TokenID, secret, "", time.Now().Add(time.Duration(i)*time.Hour))
+		consumed, outcome, err := db.EnrollmentTokens().TryConsume(ctx,
+			storage.TokenUse{TokenID: tok.TokenID, Secret: secret, Now: time.Now().Add(time.Duration(i) * time.Hour)})
 		if err != nil {
 			t.Fatalf("TryConsume %d: %v", i, err)
 		}

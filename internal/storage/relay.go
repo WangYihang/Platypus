@@ -26,6 +26,7 @@ type RelayProject struct {
 	Barred       []string
 	RevokedCerts []int64
 	Tickets      []RelayTicket // good ones, the newest first
+	Doors        []JoinDoor    // of the good join keys, the newest first
 }
 
 // RelayTicket lets the new hosts of one install command through others.
@@ -221,7 +222,10 @@ func (r *RelayRepo) Project(ctx context.Context, projectID string, since, now ti
 	if err != nil {
 		return nil, err
 	}
-	p.Tickets, err = r.tickets(ctx, projectID, now)
+	if p.Tickets, err = r.tickets(ctx, projectID, now); err != nil {
+		return nil, err
+	}
+	p.Doors, err = joinDoors(ctx, r.db, projectID, now)
 	return p, err
 }
 

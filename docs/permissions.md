@@ -79,7 +79,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `hosts:annotate` | **Edit host notes and tags**, except tags that [give access](#only-some-hosts-of-a-project); mark machines on the networks as expected | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore, replace and remove hosts, stop their agents | | | ✓ |
 | `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
-| `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |
+| `hosts:enroll` | Issue and revoke enrollment tokens, install links and [join keys](join-key.md); enrollment presets | | | ✓ |
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
 | `plugins:read` | List a host's plugins and its plugin compatibility; read how its plugins were installed | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |

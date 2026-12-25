@@ -3,11 +3,13 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -457,6 +459,8 @@ type roleChoice struct {
 	Assignable bool `json:"assignable"`
 	// Displays says whether a member with the role may have links for displays.
 	Displays bool `json:"displays"`
+	// Enrolls says whether a member with the role may make join keys.
+	Enrolls bool `json:"enrolls"`
 }
 
 func writeRoleChoices(c *gin.Context, res *operations.AssignableRoles, err error) {
@@ -466,7 +470,7 @@ func writeRoleChoices(c *gin.Context, res *operations.AssignableRoles, err error
 	}
 	out := make([]roleChoice, 0, len(res.Roles))
 	for _, r := range res.Roles {
-		out = append(out, roleChoice{Slug: r.Role.Slug, Name: r.Role.Name, Description: r.Role.Description, Assignable: r.Assignable, Displays: r.Role.GivesDisplays()})
+		out = append(out, roleChoice{Slug: r.Role.Slug, Name: r.Role.Name, Description: r.Role.Description, Assignable: r.Assignable, Displays: r.Role.GivesDisplays(), Enrolls: slices.Contains(r.Role.Permissions, string(authz.HostsEnroll))})
 	}
 	c.JSON(http.StatusOK, gin.H{"roles": out})
 }

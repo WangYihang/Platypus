@@ -161,6 +161,8 @@ network you trust.
   and a project, a user who may copy a file learns the IP addresses of the host, and
   the host sends a few small UDP packets to the addresses that the user's computer names. Nobody else can
   connect: the keys are for one copy. An agent started with `--no-direct` never does it.
+- [Join keys](join-key.md) are off. Once they are on for a project, whoever has a good key can add
+  machines to it without approval. Limit a key to your networks and to few days and hosts, and revoke it afterwards.
 - *Admin → Settings → Recordings* sets whether terminals and
   [desktops](remote-desktop.md#the-recording) are recorded. Changes are in the activity log; it can be downloaded.
 

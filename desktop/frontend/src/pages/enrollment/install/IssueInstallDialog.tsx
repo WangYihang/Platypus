@@ -5,11 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Mono from "../../../components/Mono";
 import {
     IssueInstallResponse,
-    getServerInfo,
     issueInstallArtifact,
 } from "../../../lib/api";
-import { getSession } from "../../../lib/auth";
-import { withPort } from "../../../lib/serverAddress";
 import { formatSeconds } from "../../../lib/time";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -17,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import PlatformPickerField from "../PlatformPickerField";
 import { useInstallPlatforms } from "../platforms";
 import { InstallFormValues, installSchema } from "../schemas";
+import { usualEndpoint } from "../usualEndpoint";
 import FormDialog from "@/components/FormDialog";
 import NumberInput from "@/components/NumberInput";
 import CheckboxLabel from "@/components/CheckboxLabel";
@@ -61,28 +59,10 @@ export default function IssueInstallDialog({
         },
     });
 
-    // Live (os, arch) list from the active channel's manifest.
-
-    // Pre-fill server_endpoint with the server's public_addr and load
-    // the platform list whenever the dialog opens. Both are best-effort
-    // — when /info or public_addr are unavailable we fall back to the
-    // address one signed in at so the user isn't staring at an empty
-    // field. They can still edit it before submitting.
+    // The address can still be changed.
     useEffect(() => {
         if (!open) return;
-        // Not the page's own address: that of the desktop app is no server.
-        const session = getSession();
-        const signedInAt = session ? withPort(new URL(session.serverURL)) : "";
-        getServerInfo()
-            .then((info) => {
-                const endpoint = info.public_addr || signedInAt;
-                if (endpoint) form.setValue("server_endpoint", endpoint);
-            })
-            .catch(() => {
-                if (signedInAt) {
-                    form.setValue("server_endpoint", signedInAt);
-                }
-            });
+        void usualEndpoint().then((at) => at && form.setValue("server_endpoint", at));
     }, [open, form]);
 
     const ttl = useWatch({ control: form.control, name: "ttl_seconds" });

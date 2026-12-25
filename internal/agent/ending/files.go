@@ -26,7 +26,7 @@ var identity = strings.Repeat("[0-9a-f]", 16)
 // stays on the host and is reported as not the agent's: whoever adds a file
 // to the agent adds it here.
 var made = []string{
-	"active", "server", "servers", "new-server", "reboot-command", "reboot-ca.crt", "relay-hosts.json", "relay-hosts.json.new",
+	"active", "server", "servers", "new-server", "join-key", "reboot-command", "reboot-ca.crt", "relay-hosts.json", "relay-hosts.json.new",
 	// The identity. The first versions had it in the data directory itself; it
 	// is moved before the agent connects, so what is there now is not ours.
 	identity + "/client.key", identity + "/client.crt", identity + "/project_ca.crt",

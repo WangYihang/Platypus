@@ -198,11 +198,13 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	accessDocumentsH := api.NewAccessDocumentsHandler(db)
 	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole).WithPasswords(authH.PasswordThrottle())
 
-	allowAgentHost := agentHostAllowlist(cfg, settingsReg.Addresses)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
+	ownHost := ownHostnames(cfg)
+	allowAgentHost := agentHostAllowlist(ownHost, settingsReg.Addresses)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, dist).WithOwnHosts(ownHost).WithSettings(settingsReg)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).
+		WithSettings(settingsReg, ownHost).
 		WithApprovalPolicy(settingsReg)
 
 	// The system plugins of <data-dir>/system-plugins/ if it has a
@@ -437,6 +439,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1SSHRoutes(rest, rbac, operations.NewSSHHosts(agentLinkSvc, tunnels, recMgr))
 	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
 	api.RegisterV1DirectPolicyRoutes(rest, rbac, settingsReg)
+	api.RegisterV1JoinKeyRoutes(rest, rbac, api.JoinKeyDeps{DB: db, Enrollment: enrollSvc, Settings: settingsReg, OwnHosts: ownHost})
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,

@@ -42,7 +42,7 @@ type serverAddrs struct {
 
 // knownServers returns the addresses that opts and dir have, and sets that of
 // opts to the first. An address that opts names and dir does not is new, and so
-// the first; one that is known may just be an old setting. Before an enrollment
+// the first; one that is known may just be an old setting. LastServer comes last. Before an enrollment
 // only the one of opts counts: the others may be of another server.
 func knownServers(logger *slog.Logger, opts *options.Options, dir string) *serverAddrs {
 	s := &serverAddrs{dir: dir, logger: logger}
@@ -52,6 +52,9 @@ func knownServers(logger *slog.Logger, opts *options.Options, dir string) *serve
 	}
 	if named != "" && !hasServer(s.list, named) {
 		s.list = slices.Insert(s.list, 0, named)
+	}
+	if last := opts.LastServer; link.CheckEndpoint(last) == nil && !hasServer(s.list, last) {
+		s.list = append(s.list, last)
 	}
 	s.use(opts)
 	return s
@@ -65,7 +68,7 @@ func enrolls(opts *options.Options, dir string) bool {
 		return true
 	}
 	_, expired := agent.IdentityExpired(dir, time.Now())
-	return opts.ServerKey != "" && !id.PinsServerKey(opts.ServerKey) || expired && opts.Token != ""
+	return opts.ServerKey != "" && !id.PinsServerKey(opts.ServerKey) || expired && (opts.Token != "" || givesJoinKey(opts))
 }
 
 func readServers(dir string) (list []string) {

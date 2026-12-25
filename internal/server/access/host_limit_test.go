@@ -202,6 +202,7 @@ var noHostRow = map[string]string{
 	"channel_events":          "a message between servers",
 	"host_addresses":          "from the columns of hosts, by a trigger",
 	"host_notices":            "waiting messages, which no route reads",
+	"join_uses":               "which request a join key was used for, no route reads it",
 	"host_inventory_findings": "one table for all kinds, no route reads it without a kind that has its own row",
 }
 
@@ -413,7 +414,7 @@ func TestNothingOfAHiddenHost(t *testing.T) {
 // refusedReads are what a limit takes away of a project, as it is about all hosts.
 var refusedReads = strings.Fields(`
 	alert_channels alert_channels/:id/deliveries alert_rules
-	ca certs crl displays enrollment-presets enrollment-presets/:rid install-artifacts install-artifacts/:did pat-tokens pat-tokens/:tid
+	ca certs crl displays enrollment-presets enrollment-presets/:rid install-artifacts install-artifacts/:did join-keys pat-tokens pat-tokens/:tid
 	inventory/policy secrets
 	`)
 
@@ -598,7 +599,7 @@ func (s *accessServer) rowsOf(t *testing.T, p *accessProject) map[string]string 
 // comparisons, which TestAHiddenHostInAQueryOrABody asks for, the export of what
 // a search shows, and those that need a connected agent or a newer release.
 var sameWithAnotherHost = strings.Fields(`
-	desktop_policy direct_policy displays members ssh_policy tunnel_policy roles ready_scripts inventory/file-watch inventory/policy
+	desktop_policy direct_policy displays join_policy members ssh_policy tunnel_policy roles ready_scripts inventory/file-watch inventory/policy
 	inventory/compare inventory/compare/export
 	inventory/env/export
 	agent_upgrades/summary topology/traffic

@@ -69,6 +69,10 @@ func (s *Service) enrollAgent(ctx context.Context, c *Call, req *EnrollAgentRequ
 	}
 	red := req.Redeemed
 	c.setTarget("agent", red.AgentID, req.Enroll.GetHostname())
+	if red.Repeated() {
+		c.skipAudit() // the first one is in the log
+		return s.enrolledBefore(ctx, req)
+	}
 	issued, err := svc.IssueAgentLeafFromCSR(ctx, pki.CSRInput{
 		ProjectID: red.ProjectID, AgentID: red.AgentID, CSRPEM: req.Enroll.CsrPem, Reason: "enroll",
 	})
@@ -152,6 +156,9 @@ func UpsertEnrolledHost(ctx context.Context, db *storage.DB, red *enrollment.Red
 		if err := db.Hosts().SetPluginSpecs(ctx, host.ID, red.PluginSpecs); err != nil {
 			log.Warn("enroll: store plugin specs failed: agent=%s err=%v", red.AgentID, err)
 		}
+	}
+	if red.Join != nil {
+		setJoinTags(ctx, db, red, host.ID)
 	}
 	return nil
 }

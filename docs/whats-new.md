@@ -56,6 +56,21 @@ Direct copies are off, and tabs appear only once you open a host in one.
   once the server and the host are back.
 - [A download in the browser goes on](transfers.md#downloads-that-go-on) after a restart or a broken connection. An archive of a folder starts again.
 
+## What is new in 2.6.0
+
+v2.6.0 follows v2.5.0. [Upgrading](upgrading.md#from-v250-to-v260) has the steps.
+
+### Hosts that join by themselves
+
+- With a [join key](join-key.md), a new host joins its project by itself: `platypus-agent join <key>`, or the key in a file of an image. It needs no server
+  address, and nobody has to approve it. It finds a host of the project in its network and enrolls through it, or uses the server's address if the key has one.
+- **It is off by default.** Turn it on in each project under *Settings → General → Join keys*. For the search in the network, also turn on
+  [hosts behind other hosts](hosts-behind-hosts.md#turn-it-on), for the server and the project.
+- The hosts that answer, and the new ones, need an agent of v2.6.0.
+- A key ends after 30 days or 100 hosts, unless you choose otherwise. Make, list and revoke keys under *Hosts → Enrollment → Join keys*.
+- **Keys stay valid when the person who made them leaves.** The dialogs that remove a member, change their role or limit their hosts show that person's
+  keys, so that you can revoke them.
+
 ## If you know version 1
 
 Version 1 was a reverse shell manager. Version 2 is a different program, for

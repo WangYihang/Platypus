@@ -96,6 +96,7 @@
         "turnOff": "Stop connecting hosts through other hosts?",
         "turnOffText": "Hosts that do not reach the server themselves go offline now, and you cannot manage them from here until this is on again. Then they come back within about a minute, and a minute more for each further host in between. Port 7420 is closed.",
         "turnOffButton": "Turn off",
+        "joinKeys": "These join keys do not contain the server's address, so no host can join with them until this is on again: {{keys}}.",
         "never": "Hosts that connect no others",
         "allow": "Allow",
         "refuses": "Its agent refuses, as it was started with --no-relay",
@@ -107,6 +108,17 @@
         "what": "platypus-cli cp copies a large file directly between the user's computer and the host when that is faster, and through the server otherwise. The server still decides who may, and logs it. The user's computer and the host learn each other's IP addresses.",
         "on": "Large files can be copied directly now",
         "off": "Files are copied only through the server now"
+    },
+    "join": {
+        "title": "Join keys",
+        "switch": "Let hosts join with a key",
+        "what": "A new host that has a join key joins this project by itself, without approval. It finds the other hosts of this project in its network, or uses the server's address.",
+        "on": "Hosts can now join with a key",
+        "off": "Hosts can no longer join with a key",
+        "keys": "Manage keys",
+        "turnOff": "No longer let hosts join with a key?",
+        "turnOffText": "All join keys of this project stop working until you turn this on again. Hosts that have joined stay.",
+        "turnOffButton": "Turn off"
     },
     "displays": {
         "title": "the displays",

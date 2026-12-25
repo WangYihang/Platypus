@@ -362,8 +362,12 @@ type EnrollResponse struct {
 	// Unix seconds at which the cert expires. Agents should schedule
 	// a renewal before this.
 	CertExpiresUnix int64 `protobuf:"varint,5,opt,name=cert_expires_unix,json=certExpiresUnix,proto3" json:"cert_expires_unix,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Only for a join key (#680), whose host may know neither: host:port of the
+	// server, and the CA of its HTTPS, "" if the system's are enough.
+	ServerEndpoint string `protobuf:"bytes,6,opt,name=server_endpoint,json=serverEndpoint,proto3" json:"server_endpoint,omitempty"`
+	TlsCaPem       string `protobuf:"bytes,7,opt,name=tls_ca_pem,json=tlsCaPem,proto3" json:"tls_ca_pem,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *EnrollResponse) Reset() {
@@ -431,6 +435,20 @@ func (x *EnrollResponse) GetCertExpiresUnix() int64 {
 	return 0
 }
 
+func (x *EnrollResponse) GetServerEndpoint() string {
+	if x != nil {
+		return x.ServerEndpoint
+	}
+	return ""
+}
+
+func (x *EnrollResponse) GetTlsCaPem() string {
+	if x != nil {
+		return x.TlsCaPem
+	}
+	return ""
+}
+
 var File_enroll_proto protoreflect.FileDescriptor
 
 const file_enroll_proto_rawDesc = "" +
@@ -472,14 +490,17 @@ const file_enroll_proto_rawDesc = "" +
 	"\fbios_version\x18- \x01(\tR\vbiosVersion\x12>\n" +
 	"\ragent_support\x182 \x01(\v2\x19.platypus.v2.AgentSupportR\fagentSupport\x12(\n" +
 	"\x10token_machine_id\x183 \x01(\tR\x0etokenMachineId\x128\n" +
-	"\bhardware\x184 \x01(\v2\x1c.platypus.v2.MachineHardwareR\bhardware\"\xa8\x01\n" +
+	"\bhardware\x184 \x01(\v2\x1c.platypus.v2.MachineHardwareR\bhardware\"\xef\x01\n" +
 	"\x0eEnrollResponse\x12\x19\n" +
 	"\bcert_pem\x18\x01 \x01(\fR\acertPem\x12\x15\n" +
 	"\x06ca_pem\x18\x02 \x01(\fR\x05caPem\x12\x19\n" +
 	"\bagent_id\x18\x03 \x01(\tR\aagentId\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x04 \x01(\tR\tprojectId\x12*\n" +
-	"\x11cert_expires_unix\x18\x05 \x01(\x03R\x0fcertExpiresUnixB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x11cert_expires_unix\x18\x05 \x01(\x03R\x0fcertExpiresUnix\x12'\n" +
+	"\x0fserver_endpoint\x18\x06 \x01(\tR\x0eserverEndpoint\x12\x1c\n" +
+	"\n" +
+	"tls_ca_pem\x18\a \x01(\tR\btlsCaPemB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_enroll_proto_rawDescOnce sync.Once

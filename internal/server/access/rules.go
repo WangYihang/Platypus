@@ -236,6 +236,9 @@ hosts:enroll
 	POST /api/v1/projects/:pid/install-artifacts
 	DELETE /api/v1/projects/:pid/install-artifacts/:did
 	GET /api/v1/projects/:pid/install-artifacts/:did
+	GET /api/v1/projects/:pid/join-keys
+	POST /api/v1/projects/:pid/join-keys
+	DELETE /api/v1/projects/:pid/join-keys/:kid
 	GET /api/v1/projects/:pid/pat-tokens
 	POST /api/v1/projects/:pid/pat-tokens
 	DELETE /api/v1/projects/:pid/pat-tokens/:tid
@@ -464,6 +467,7 @@ projects:read
 	GET /api/v1/projects/:pid
 	GET /api/v1/projects/:pid/members
 	GET /api/v1/projects/:pid/desktop_policy
+	GET /api/v1/projects/:pid/join_policy
 	GET /api/v1/projects/:pid/relay_policy
 	GET /api/v1/projects/:pid/direct_policy
 	GET /api/v1/projects/:pid/roles
@@ -486,6 +490,7 @@ projects:settings
 	DELETE /api/v1/projects/:pid/members/:uid
 	DELETE /api/v1/projects/:pid/shared/:id
 	PUT /api/v1/projects/:pid/hosts/:hid/relay
+	PUT /api/v1/projects/:pid/join_policy
 	PUT /api/v1/projects/:pid/relay_policy
 	PUT /api/v1/projects/:pid/direct_policy
 	PUT /api/v1/projects/:pid/desktop_policy

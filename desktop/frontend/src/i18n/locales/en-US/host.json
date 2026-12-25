@@ -64,6 +64,10 @@
         "tooOld": "The agent on this host is too old to be stopped from here. Upgrade it, or stop it on the host.",
         "noAnswer": "The agent did not answer. It may have ended: look whether the host goes offline."
     },
+    "rejoin": {
+        "what": "It joined with a join key that can still be used: {{keys}}. With this key it can join again as a new host, without approval.",
+        "revoke": "Revoke the key too. No more hosts can join with it; hosts that have joined stay."
+    },
     "remove": {
         "do": "Remove host…",
         "title": "Remove {{host}}?",
