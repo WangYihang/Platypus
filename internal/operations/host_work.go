@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,24 +30,41 @@ const (
 // says who opened a terminal there already.
 const seeHostWork = authz.ActivityRead
 
-// noteWork lists call c as work of this kind on its host until ctx ends.
-func (s *Service) noteWork(ctx context.Context, c *Call, kind string) {
-	// Who has a signed URL is not known.
-	if kind == "" || c.Caller.Grant != nil || c.Caller.UserID == "" {
+// work is call c as work of this kind on its host. Of a signed URL it is of
+// nobody: who has it is not known.
+func (c *Call) work(kind string) *storage.HostWork {
+	w := &storage.HostWork{ID: uuid.NewString(), ProjectID: c.Host.ProjectID, HostID: c.Host.ID, Kind: kind, HostUser: c.hostAs().Name()}
+	if c.Caller.Grant == nil {
+		w.UserID = c.Caller.UserID
+	}
+	return w
+}
+
+// noteWork lists w until ctx ends, if it has a kind and a user.
+func (s *Service) noteWork(ctx context.Context, w *storage.HostWork) {
+	if w.Kind == "" || w.UserID == "" {
 		return
 	}
-	w := &storage.HostWork{
-		ID: uuid.NewString(), ProjectID: c.Host.ProjectID, HostID: c.Host.ID, UserID: c.Caller.UserID,
-		Kind: kind, HostUser: c.hostAs().Name(), StartedAtMs: time.Now().UnixMilli(),
+	w.StartedAtMs = time.Now().UnixMilli()
+	begin := func() {
+		once, cancel := context.WithTimeout(ctx, workDBTimeout)
+		defer cancel()
+		if err := s.db.HostWork().Begin(once, w); err != nil && ctx.Err() == nil {
+			log.L.WarnContext(ctx, "host_work.not_noted", "error", err.Error())
+		}
+	}
+	atOnce := slices.Contains([]string{storage.WorkTerminal, storage.WorkSharedTerminal, storage.WorkDesktop, storage.WorkSharedDesktop}, w.Kind)
+	if atOnce {
+		begin() // before anybody has a link to it: this row is how it is found
 	}
 	go func() {
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(s.workAfter):
-		}
-		if err := s.db.HostWork().Begin(ctx, w); err != nil && ctx.Err() == nil {
-			log.L.WarnContext(ctx, "host_work.not_noted", "error", err.Error())
+		if !atOnce {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(s.workAfter):
+			}
+			begin()
 		}
 		<-ctx.Done()
 		s.endWork(context.WithoutCancel(ctx), w.ID)
@@ -85,7 +103,7 @@ type HostWorkItem struct {
 	// ID tells the entries apart.
 	ID     string `json:"id"`
 	HostID string `json:"host_id"`
-	Kind   string `json:"kind" enums:"terminal,desktop,download,upload,command,tunnel,task" jsonschema:"terminal, desktop, download, upload, command, tunnel or task."`
+	Kind   string `json:"kind" enums:"terminal,shared_terminal,desktop,shared_desktop,download,upload,command,tunnel,task" jsonschema:"terminal, shared_terminal (may type in the terminal of somebody else), desktop, shared_desktop, download, upload, command, tunnel or task."`
 	UserID string `json:"user_id"`
 	// Username is empty for a user that was deleted.
 	Username string `json:"username"`

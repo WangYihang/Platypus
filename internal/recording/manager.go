@@ -146,6 +146,7 @@ type BeginInput struct {
 	HostID    string
 	AgentID   string
 	UserID    string
+	Username  string
 	HostUser  string // as whom the shell runs, "" for the agent's own user
 	Shell     string
 	Title     string
@@ -183,6 +184,7 @@ func (m *Manager) Begin(ctx context.Context, in BeginInput) (*Session, error) {
 		Timestamp: in.StartedAt.Unix(),
 		Title:     in.Title,
 		Command:   in.Shell,
+		Typist:    in.Username,
 	})
 	if err != nil {
 		return nil, err
@@ -253,12 +255,12 @@ func (s *Session) WriteOutput(data []byte) {
 	_ = s.writer.WriteOutput(data)
 }
 
-// WriteInput records bytes the operator typed.
-func (s *Session) WriteInput(data []byte) {
+// WriteInput records what somebody typed.
+func (s *Session) WriteInput(name string, data []byte) {
 	if s == nil || s.disabled || s.writer == nil {
 		return
 	}
-	_ = s.writer.WriteInput(data)
+	_ = s.writer.WriteInput(name, data)
 }
 
 // WriteResize records a pty resize event.

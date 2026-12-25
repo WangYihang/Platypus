@@ -3,9 +3,12 @@ import { create } from "zustand";
 
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
+import type { HostActPayload } from "@/lib/notify";
 import type { Access } from "@/lib/permissions";
 import { DEFAULT_SHELL, rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { hostOnline } from "@/lib/time";
+import { withAct } from "@/share/acts";
+import type { OwnShare } from "@/share/owner";
 import { t } from "@/i18n";
 
 const MAX_SHELLS = 8;
@@ -33,6 +36,12 @@ export interface ShellEntry {
     // What the server says of the recording: "on", "off" or "failed". A server
     // before v2.2.0 says nothing.
     recording?: string;
+    // Who looks on. Nothing while the server cannot be asked.
+    share?: OwnShare;
+    // What others did to the host meanwhile, until it is closed.
+    acts?: HostActPayload[];
+    /** The user of the host that it runs as, if the role names one. */
+    hostUser?: string;
 }
 
 export interface OpenShellInput {
@@ -63,6 +72,10 @@ interface TerminalsState {
     takeInitialDir: (id: string) => string | undefined;
     setStartedShell: (id: string, shell: string) => void;
     setRecording: (id: string, recording: string) => void;
+    setShare: (id: string, share: OwnShare | undefined) => void;
+    addAct: (act: HostActPayload) => void;
+    closeActs: (id: string) => void;
+    setHostUser: (id: string, hostUser: string) => void;
 }
 
 let counter = 0;
@@ -122,6 +135,13 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
         patch(set, id, { startedShell });
     },
     setRecording: (id, recording) => patch(set, id, { recording }),
+    setShare: (id, share) => patch(set, id, { share }),
+    addAct: (act) =>
+        set(({ shells }) => ({
+            shells: shells.map((s) => (s.host.id === act.host_id ? { ...s, acts: withAct(s.acts, act) } : s)),
+        })),
+    closeActs: (id) => patch(set, id, { acts: undefined }),
+    setHostUser: (id, hostUser) => patch(set, id, { hostUser }),
 }));
 
 function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void, id: string, change: Partial<ShellEntry>) {

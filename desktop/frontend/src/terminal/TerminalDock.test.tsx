@@ -211,6 +211,15 @@ describe("<TerminalDock>", () => {
         expect(await screen.findByText(text)).toBeInTheDocument();
     });
 
+    it("says as which user of the host a terminal runs", async () => {
+        renderDock();
+        open();
+        await waitFor(() => expect(events.has("terminal:hostUser:t1")).toBe(true));
+        await started("t1", "/bin/bash");
+        act(() => events.get("terminal:hostUser:t1")?.("deploy"));
+        expect(await screen.findByTitle(/Runs as the user deploy of the host/)).toHaveTextContent("deploy");
+    });
+
     it("numbers the terminals of a host and never twice the same", async () => {
         renderDock();
         open();

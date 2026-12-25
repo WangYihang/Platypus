@@ -28,7 +28,8 @@
         "recording": "Recording",
         "operator": "Operator",
         "duration": "Duration",
-        "kind": "Kind"
+        "kind": "Kind",
+        "hostUser": "Ran as"
     },
     "recording": "the recording",
     "preview": "Preview recording",
@@ -69,6 +70,7 @@
         "incomplete": "In the marked stretches the picture is thinned out or missing.",
         "terminalGap": "Something is missing here: the server could not write it",
         "terminalIncomplete": "Something is missing where the time line has a mark: the server could not write it.",
-        "broken": "The file of this recording is damaged."
+        "broken": "The file of this recording is damaged.",
+        "typing": "{{name}} types"
     }
 }

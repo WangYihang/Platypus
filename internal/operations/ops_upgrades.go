@@ -226,6 +226,7 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
+	s.tellWorkers(ctx, c, ActUpgradeAgent, "")
 	// Detached from the request: the upgrade must not abort because the
 	// caller went away.
 	out, err := s.upg.run(context.WithoutCancel(ctx), c.Resource.ProjectID, agentID, req.UpgradeTarget, c.Caller, s.upg.recorder(c.Caller, nil), nil)
@@ -530,7 +531,7 @@ func (u *AgentUpgrades) recorder(caller *Caller, extra map[string]string) func(a
 // bulkKind is agent upgrades as bulk tasks.
 func (u *AgentUpgrades) bulkKind() bulkKind {
 	return bulkKind{
-		action: authz.HostsUpgrade, category: storage.CategoryAdmin,
+		action: authz.HostsUpgrade, category: storage.CategoryAdmin, act: ActUpgradeAgent,
 		prepare: func(_ context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
 			var target UpgradeTarget
 			if err := json.Unmarshal([]byte(t.Request), &target); err != nil {

@@ -23,11 +23,7 @@ type Recorder interface {
 	EndUpdate(full bool)
 	// WantsFull says whether to ask the desktop for a full picture now.
 	WantsFull() bool
-	// Key has the scancode too if the browser sent one, else 0: a desktop may go
-	// by it, whatever the keysym says.
-	Key(down bool, keysym, scancode uint32, text string)
-	Pointer(x, y, buttons int)
-	Paste(text []byte)
+	Input
 }
 
 // Record keeps the session with r. Call it before Run.
@@ -251,7 +247,7 @@ func (s *Session) record(t *tape) error {
 	if !s.recorder.WantsFull() {
 		return nil
 	}
-	return s.send(s.fullRequest())
+	return s.send(fullRequest(s.screen))
 }
 
 // sizeMessage tells a player the size of the screen, wherever it starts.
@@ -262,8 +258,8 @@ func sizeMessage(s Screen) []byte {
 	return binary.BigEndian.AppendUint32(msg, uint32(size)) //nolint:gosec // G115: signed by the protocol
 }
 
-func (s *Session) fullRequest() []byte {
-	return appendSize([]byte{msgRequest, 0, 0, 0, 0, 0}, s.screen)
+func fullRequest(size Screen) []byte {
+	return appendSize([]byte{msgRequest, 0, 0, 0, 0, 0}, size)
 }
 
 func appendSize(to []byte, s Screen) []byte {

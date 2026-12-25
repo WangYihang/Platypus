@@ -75,14 +75,37 @@ func (r *Recording) WantsFull() bool { return r.pictures.wantsFull(r.ms()) }
 
 // Key implements rfb.Recorder.
 func (r *Recording) Key(down bool, keysym, scancode uint32, text string) {
-	r.input.key(r.ms(), down, keysym, scancode, text)
+	r.input.key(r.ms(), byOwner, down, keysym, scancode, text)
 }
 
 // Pointer implements rfb.Recorder.
-func (r *Recording) Pointer(x, y, buttons int) { r.input.pointer(r.ms(), x, y, buttons) }
+func (r *Recording) Pointer(x, y, buttons int) { r.input.pointer(r.ms(), byOwner, x, y, buttons) }
 
 // Paste implements rfb.Recorder.
-func (r *Recording) Paste(text []byte) { r.input.paste(r.ms(), text) }
+func (r *Recording) Paste(text []byte) { r.input.paste(r.ms(), byOwner, text) }
+
+// GuestBegins and GuestEnds say whose the input of Guest is.
+func (r *Recording) GuestBegins(name string) { r.input.event(r.ms(), byGuest, inputBegin, name) }
+
+// GuestEnds follows GuestBegins.
+func (r *Recording) GuestEnds() { r.input.event(r.ms(), byGuest, inputEnd) }
+
+// Guest records what a guest does. It is a rfb.Input.
+type Guest struct{ r *Recording }
+
+// Guest returns that of r.
+func (r *Recording) Guest() Guest { return Guest{r} }
+
+// Key implements rfb.Input.
+func (g Guest) Key(down bool, keysym, scancode uint32, text string) {
+	g.r.input.key(g.r.ms(), byGuest, down, keysym, scancode, text)
+}
+
+// Pointer implements rfb.Input.
+func (g Guest) Pointer(x, y, buttons int) { g.r.input.pointer(g.r.ms(), byGuest, x, y, buttons) }
+
+// Paste implements rfb.Input.
+func (g Guest) Paste(text []byte) { g.r.input.paste(g.r.ms(), byGuest, text) }
 
 // Close ends the files. The recording takes nothing afterwards.
 func (r *Recording) Close() (Stats, error) {

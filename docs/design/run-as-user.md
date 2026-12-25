@@ -1,6 +1,6 @@
-# Terminals and commands as a chosen user of the host (#618)
+# Terminals, commands and files as a chosen user of the host (#618)
 
-**Status: accepted, for v2.2.0.** The decisions are at the end. Built: step 1, the agent, and step 2, the server. Files are refused with such a role until step 3. "Tried" means: as root on Linux.
+**Status: accepted, for v2.2.0.** The decisions are at the end. Built: steps 1 to 4. "Tried" means: as root on Linux.
 
 **In one sentence: a role can name a user of the host, such as `deploy`, and whatever people with this role run or open on a host happens as that
 user, or not at all.**
@@ -38,18 +38,20 @@ A new field `user` in the request would be dangerous: an old agent, and an old v
 know and would run the command **as root**. So the server wraps the request in a stream of a new kind, `AS_USER {user, type, request}`. An agent that does not know
 it answers `unsupported_type` and starts nothing (tried with 2.0.0). The server makes "upgrade the agent" of that answer. In the agent the user belongs to the **call**, not to the plugin's request. The host functions read it there, so no plugin has to pass it on and none can change it. No plugin changed.
 
-The agent refuses twice: only terminals and commands may be wrapped, and in such a call a plugin gets only the host functions that start programs as the user or touch nothing of the host.
+The agent refuses twice: only terminals, commands and files may be wrapped, and in such a call a plugin gets only the host functions that start programs or open files as the user, or touch nothing of the host.
 A new host function is refused until somebody adds it to that list.
 
 ## Files
 
 Whoever may write files as root writes a cron job and is root. So files follow.
 
-- **Linux**: the file functions of plugins go through one function in the agent (`route`). For the length of a call it gives its thread the user's rights
-  (`setfsuid`, made for file servers). Tried: new files belong to the user, root's files stay closed, 4,000 mixed calls without a mistake. The thread is thrown away afterwards.
-- **Not through `route`**: uploads in parts, whose journal stays root's while the target is the user's. And the agent keeps listings of directories for paging:
+- **Linux**: a call of a file function gets a thread of its own with the user's rights (`setfsuid`, made for file servers) and without capabilities
+  (`runas.Do`). It is thrown away afterwards. Tried: new files belong to the user, root's files stay closed, calls beside it keep the agent's rights.
+- **Uploads in parts** run in it too; only their journal stays the agent's. An upload goes on only as the user that began it. And the agent keeps listings of directories for paging:
   one that root read must never answer the user, so the user goes into the key.
-- **The trap**: work that a call hands to another goroutine is root again (tried). So a test calls every function with a file that only root can read.
+- **The trap**: work that a call hands to another goroutine is root again (tried). So a test finds goroutines in the file functions, and others try every way to a file with files that only root may open.
+- **`/proc`**: the kernel shows a thread of the agent what the agent has open, whatever rights the thread has. So the agent's own entries in `/proc` are refused.
+- **A preview link** has no session, so the user is signed in it.
 - **macOS, BSD, Windows**: refused, with the reason. `sz` and `rz` run in the shell, so they work on macOS and BSD.
 
 ## Every place that must follow
@@ -88,7 +90,7 @@ are stored in a place of their own: the old server sees a role without them and 
 |---|---|---|
 | 1 | Agent: find the user, switch, environment, terminal, the wrapped request; Linux, then macOS and BSD on real machines | 700 |
 | 2 | Server: the user in roles and `Authorize`, wrapping, refusals, the test over all routes, activity log | 1200 |
-| 3 | Files on Linux; until then refused | 500 |
+| 3 | Files on Linux | 500 |
 | 4 | Role form (it says that desktops, port forwarding and reports are not affected), terminal, bulk results, guide | 500 |
 | 5 | Windows, if wanted | 900 |
 

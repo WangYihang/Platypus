@@ -66,7 +66,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			badRequest(c, "path query param required")
 			return
 		}
-		d := &fileDownload{c: c, deps: deps.by(caller), files: files, path: path, userID: caller.UserID}
+		d := &fileDownload{c: c, deps: deps.by(caller).on(files), files: files, path: path, userID: caller.UserID}
 		if caller.Grant != nil {
 			d.userID = caller.Grant.MadeBy
 		}

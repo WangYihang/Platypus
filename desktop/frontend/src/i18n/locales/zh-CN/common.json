@@ -413,7 +413,8 @@
         "notLoggedIn": "未登录",
         "notConnected": "未连接，先登录",
         "noServerUrl": "没有设置服务端地址",
-        "noTerminal": "终端的 WebSocket 连接不上"
+        "noTerminal": "终端的 WebSocket 连接不上",
+        "serverTooOldForRole": "服务端版本太旧，不支持在角色里指定主机上的用户。角色没有创建。"
     },
     "errorByCode": {
         "already_running": "已经有一个这样的任务在运行。",
@@ -447,6 +448,7 @@
         "noAnswer": "容器在 30 秒内没有启动 shell。"
     },
     "terminalClosed": {
+        "endedBy": "{{name}} 结束了这个终端",
         "moved": "连接已迁移：服务端正在重启升级。重新打开终端即可继续。",
         "shellFailed": "shell 无法启动：{{error}}",
         "reconnected": "主机的 agent 重新连接了，这个终端随之结束",
@@ -600,5 +602,6 @@
         "saved": "已保存 {{user}} 的结束时间",
         "role": "{{project}}：{{role}}",
         "roleUntil": "{{project}}：{{role}}，到 {{time}}"
-    }
+    },
+    "asHostUser": "以 <user>{{user}}</user> 的身份"
 }

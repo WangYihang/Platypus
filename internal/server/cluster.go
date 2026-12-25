@@ -149,6 +149,14 @@ type clusterHooks struct {
 	agentLink *api.AgentLinkHandler
 }
 
+// forwarder sends requests to the other replicas; nil without --cluster.
+func (cl *Cluster) forwarder() api.ReplicaForwarder {
+	if cl.node == nil {
+		return nil
+	}
+	return cl.node
+}
+
 // previewSigner returns the file-preview URL signer: per process on a
 // single server, derived from the replica secret with --cluster so a
 // URL minted by one replica verifies on all.
@@ -191,7 +199,7 @@ func (cl *Cluster) wire(h clusterHooks) {
 // under the node's identity, whose heartbeat tells the other replicas
 // it is alive. The plugin builds of its tasks are kept in objects.
 func (cl *Cluster) wireBulkTasks(b *operations.BulkTasks, hub *api.NotifyHub, objects objstore.Store) *operations.BulkTasks {
-	b.Drain, b.Notify, b.Builds = cl.dr, api.BulkTaskNotifier(hub), objects
+	b.Drain, b.Notify, b.Builds, b.HostActs = cl.dr, api.BulkTaskNotifier(hub), objects, api.HostActNotifier(hub)
 	if cl.node != nil {
 		b.Runner, b.LiveSince = cl.node.Holder(), cl.node.LiveSince
 	}

@@ -25,6 +25,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/recording"
+	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -121,7 +122,7 @@ func (r *fakeRuntime) open(t *testing.T) (*websocket.Conn, *agentRouteFixture) {
 	links := fakeStreamAgent(t, f.AgentID, func(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) { r.serve(t, stream, hdr.Metadata) })
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
-	RegisterV2TerminalRoute(engine, links, f.RBAC, recording.New(f.DB, t.TempDir(), true))
+	RegisterV2TerminalRoute(engine, links, f.RBAC, recording.New(f.DB, t.TempDir(), true), share.NewHub())
 	srv := httptest.NewServer(engine)
 	t.Cleanup(srv.Close)
 	ws, _, err := websocket.Dial(t.Context(), strings.Replace(srv.URL, "http", "ws", 1)+f.URL("/terminal/ws?container="+shopWeb),

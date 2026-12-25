@@ -86,7 +86,12 @@
         "host_rejected": "Not started: the host was rejected.",
         "plugin_not_installed": "The plugin is not installed on this host.",
         "stopped": "Not started, because other hosts failed.",
-        "needs_agent_upgrade": "The agent of this host is too old for this. Upgrade it first."
+        "needs_agent_upgrade": "The agent of this host is too old for this. Upgrade it first.",
+        "no_such_user": "Not started: the user of the role was not found on this host, or its directory did not answer.",
+        "user_is_root": "Not started: on this host the user of the role is root under another name.",
+        "cannot_switch_user": "Not started: the agent of this host cannot work as another user. It must run as root, on Linux, macOS or BSD.",
+        "bad_user_name": "Not started: the role names no valid user.",
+        "user_lookup_failed": "Not started: the host could not look up the user of the role."
     },
     "offline": "The agent was not connected. Nothing was sent.",
     "installedVersion": "Installed {{version}}. The agent restarts with it.",
@@ -257,7 +262,7 @@
         "code": {
             "unsupported": "Only Linux hosts with apt or dnf can be updated here.",
             "busy": "Another program is installing packages on the host. Try again later.",
-            "not_root": "The agent does not run as root, so it cannot install packages.",
+            "not_root": "Only root can install packages. The agent does not run as root, or your role works as another user.",
             "no_security_list": "The repositories of this host do not say which updates are for security. Choose all updates for it.",
             "interrupted": "It ended halfway, as when the host restarts. A retry repairs that first.",
             "not_back": "The updates are installed, but the host was not back 10 minutes after its restart."

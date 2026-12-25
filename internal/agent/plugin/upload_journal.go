@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/log"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -27,7 +28,8 @@ const (
 // know to go on with an upload, or to clean it up, after a restart.
 type upload struct {
 	ID       string `json:"id"`
-	Path     string `json:"path"` // as asked for
+	User     string `json:"user,omitempty"` // of the host who writes; "" is the agent
+	Path     string `json:"path"`           // as asked for
 	Target   string `json:"target"`
 	PartFile string `json:"part_file"`
 	PartID   string `json:"part_id,omitempty"` // fileID of PartFile
@@ -74,8 +76,20 @@ func (r *Registry) uploadFile(id string) string {
 	return filepath.Join(r.paths.UploadsDir(), id+".json")
 }
 
+// checkUser refuses to go on with an upload as another user of the host.
+func (u *upload) checkUser(ctx context.Context) error {
+	if now := userName(ctx); now != u.User {
+		return uploadErr("denied", "this upload began as another user of the host")
+	}
+	return nil
+}
+
 func (r *Registry) loadUpload(id string) (*upload, error) {
-	b, err := os.ReadFile(r.uploadFile(id))
+	var (
+		b   []byte
+		err error
+	)
+	runas.AsAgent(func() { b, err = os.ReadFile(r.uploadFile(id)) })
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, uploadErr("unknown_upload", "no such upload on this host")
 	}
@@ -91,7 +105,12 @@ func (r *Registry) loadUpload(id string) (*upload, error) {
 
 // saveUpload replaces the entry in one step. It is flushed to disk: a
 // part file without an entry would never be deleted.
-func (r *Registry) saveUpload(u *upload) error {
+func (r *Registry) saveUpload(u *upload) (err error) {
+	runas.AsAgent(func() { err = r.writeUpload(u) })
+	return err
+}
+
+func (r *Registry) writeUpload(u *upload) error {
 	b, err := json.Marshal(u)
 	if err != nil {
 		return err
@@ -118,7 +137,11 @@ func (r *Registry) saveUpload(u *upload) error {
 }
 
 func (r *Registry) uploads() []*upload {
-	entries, err := os.ReadDir(r.paths.UploadsDir())
+	var (
+		entries []fs.DirEntry
+		err     error
+	)
+	runas.AsAgent(func() { entries, err = os.ReadDir(r.paths.UploadsDir()) })
 	if err != nil {
 		return nil // none yet
 	}
@@ -161,10 +184,11 @@ func (r *Registry) dropUpload(u *upload) error {
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if err := os.Remove(r.uploadFile(u.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	runas.AsAgent(func() { err = os.Remove(r.uploadFile(u.ID)) })
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
 	}
-	return nil
+	return err
 }
 
 func (u *upload) removePart() error {

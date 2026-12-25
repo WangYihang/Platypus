@@ -124,6 +124,14 @@ describe("a finished command", () => {
         expect(screen.queryByRole("button", { name: "Cancel task…" })).toBeNull();
     });
 
+    it("says as which user of the hosts it ran, and why one refused", async () => {
+        vi.mocked(getBulkTask).mockResolvedValue({ ...exec, host_user: "deploy" });
+        vi.mocked(listBulkTaskHosts).mockResolvedValue({ items: [row(0, "alpha", { state: "failed", code: "no_such_user", error: "english" })] });
+        show();
+        expect((await screen.findByText("deploy")).parentElement).toHaveTextContent("as deploy");
+        expect(await screen.findByText(/the user of the role was not found on this host/)).toBeInTheDocument();
+    });
+
     it("loads the whole output of a host when it is opened", async () => {
         vi.mocked(getBulkTaskHost).mockResolvedValue({
             ...rows[1]!,

@@ -49,9 +49,13 @@ settings, is in the [changelog](../CHANGELOG.md).
 - [Invite somebody with a link](permissions.md#links-to-join-and-for-a-new-password): whoever opens
   it chooses their own name and password. A forgotten password is set the same way.
 - [Access that ends by itself](permissions.md#access-that-ends), for somebody who helps for a week.
+- [A role can name a user of the hosts](permissions.md#a-user-of-the-hosts-for-a-role), such as `deploy`: its people then
+  run commands and open files as that user, or not at all.
 
 ### Working together
 
+- [Share a terminal](terminal.md#sharing-a-terminal) or [a desktop](remote-desktop.md#sharing-a-desktop):
+  up to 10 people look on with a link, and one of them types after you allow it.
 - [Who works on a host](hosts.md#who-works-on-a-host): its page shows open terminals, transfers and
   tasks, and a restart or a stop asks first and names the others.
 - [*Take* an alert](alerts.md#who-works-on-an-alert), so that the others need not look, and write what

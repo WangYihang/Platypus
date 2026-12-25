@@ -127,6 +127,7 @@ const roleColumns = (
         className: "text-text-secondary",
         cell: (r) => [r.is_global && t("admin:access.role.slot.global"), r.is_project && t("admin:access.role.slot.project")].filter(Boolean).join(" · "),
     },
+    { id: "host_user", header: t("admin:access.role.hostUser"), phone: "left", cell: (r) => (r.host_user ? <Mono>{r.host_user}</Mono> : "—") },
     {
         id: "type",
         header: t("admin:access.role.type"),

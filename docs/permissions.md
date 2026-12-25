@@ -59,7 +59,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); [search the logs](hosts.md#search-logs) of many hosts; the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log, [long commands shortened](#commands-in-the-activity-log) | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
-| `recordings:read` | List and play recordings of terminals and [desktops](remote-desktop.md#the-recording), as the screen showed them, and download those of terminals | ✓ | ✓ | ✓ |
+| `recordings:read` | List and play recordings of terminals and [desktops](remote-desktop.md#the-recording), as the screen showed them, and download those of terminals; with `hosts:read`, look on at a [shared terminal](terminal.md#sharing-a-terminal) or [desktop](remote-desktop.md#sharing-a-desktop) | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, also [in containers](inventory/software.md#container-terminal), run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates), [add and remove SSH keys](inventory/access.md#adding-and-removing-keys) on many hosts; read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
@@ -84,7 +84,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy and [which files are watched](inventory/changes.md#file-integrity), and the [backup checks](inventory/health.md#backups) | | | ✓ |
-| `projects:settings` | Change the project's settings and members, also the switches of remote desktop and port forwarding, with their ports and targets (every member may see them); see and end the tunnels of others | | | ✓ |
+| `projects:settings` | Change the project's settings and members, also the switches of remote desktop and port forwarding, with their ports and targets (every member may see them); see and end the tunnels of others; [look on at and end](terminal.md#sharing-a-terminal) the terminals and desktops of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |
@@ -255,6 +255,41 @@ A link to join comes from **New user**, one for a forgotten password from
 - A new user name cannot differ from another one only in upper and lower case. Users who have such
   names already keep them.
 
+## A user of the hosts for a role
+
+An agent often runs as root, and so does what people run through it. A role in
+projects can name a user of the hosts instead, such as `deploy`: *Admin → Access
+control*, the role, *User of the hosts*. Whatever people with the role run on a
+host then runs as this user, or not at all.
+
+- **As the user**: terminals, also in a container; commands; scripts, also on a
+  schedule (the user of whoever saved it last); start, stop, restart and logs of
+  containers. An update of packages says that it needs root.
+- **Files on Linux, as the user**: list, read, download, upload, edit, rename and
+  delete what the user may, also with `platypus cp` and MCP. New files belong to the user.
+- **Refused**: files on macOS and BSD (`sz` and `rz` in a terminal work there);
+  what changed in watched files, and the space on a disk; services; SSH keys and files to many hosts; the search in logs; saving scripts; plugin methods that do such things.
+  `sudo systemctl` in a terminal works if the host allows it.
+- **As without it**: port forwarding, VPN mode, remote desktops, reports, the
+  inventory and alerts. Global admins too: their own role counts.
+
+Platypus does not create the user. A host that does not have it refuses, and never
+uses root instead. So do a host whose agent does not run as root, one with Windows,
+and one whose agent is older than v2.2.0: upgrade it first. Hosts with LDAP or
+the like find their users if `getent` does.
+
+The role is only as strong as the user. Somebody who may run any command with
+`sudo`, or is in the group `docker`, can still become root. The role does not hide
+what the agent collects either: that is what the `inventory:*` permissions are for.
+
+When a role gets another user, open terminals of its people end within 15
+seconds, and tasks that they started go to no more hosts. The activity log,
+recordings and tasks say as which user something ran.
+
+Upgrade every server to v2.2.0 before a role names a user. Until then do not
+change such a role on an older server: it does not know the user, and its people
+would run commands there as root.
+
 ## Roles as JSON
 
 A role can be written as a document, to keep it in Git or to copy it to
@@ -278,7 +313,8 @@ paste one:
 it takes `admin:roles`, and you cannot give a permission that you do not hold. How
 to check a document first, and what `files:*` means, is in the
 [API guide](api.md#tokens-for-chosen-projects). The document only allows: to
-forbid something, leave it out.
+forbid something, leave it out. `"host_user": "deploy"` names the
+[user of the hosts](#a-user-of-the-hosts-for-a-role); only a document can.
 
 ## Where they are described
 

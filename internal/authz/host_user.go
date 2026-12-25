@@ -21,6 +21,10 @@ type HostUser struct {
 // names nobody, and the server's own work.
 func AsAgent() HostUser { return HostUser{decided: true} }
 
+// AsSigned is the user of the host that a URL signed by the server names, "" for
+// the agent's own.
+func AsSigned(name string) HostUser { return HostUser{decided: true, name: name} }
+
 // Decided is false for the zero value.
 func (h HostUser) Decided() bool { return h.decided }
 

@@ -9,7 +9,7 @@ import { fetchRecordingCastBlob } from "@/lib/api";
 import { useAccess } from "@/lib/useAccess";
 import KeyStrip from "@/playback/KeyStrip";
 import { type Caption, captionsAt, captionsOf } from "@/playback/keys";
-import { terminalGaps, terminalKeys } from "@/playback/terminalKeys";
+import { type Typist, terminalKeys, terminalMarks } from "@/playback/terminalKeys";
 
 interface Props {
     projectId: string;
@@ -32,6 +32,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
     const { known } = access;
     const withKeys = access.can("recordings:read-input");
     const [captions, setCaptions] = useState<Caption[]>([]);
+    const [typists, setTypists] = useState<Typist[]>([]);
     const [incomplete, setIncomplete] = useState(false);
     const [showKeys, setShowKeys] = useState(true);
     // The element that the player shows in full screen: the keys belong into it.
@@ -59,13 +60,18 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
                 // The poster shows the first half second before play, usually the prompt.
                 // Without it the area is black and the duration unknown, as the player
                 // starts only at the first click.
-                const gaps = terminalGaps(text);
+                const marks = terminalMarks(text);
+                const labels: [number, string][] = [
+                    ...marks.gaps.map((seconds): [number, string] => [seconds, translate("recordings:playback.terminalGap")]),
+                    ...marks.typists.map(({ seconds, name }): [number, string] => [seconds, translate("recordings:playback.typing", { name })]),
+                ];
                 created = api.create(
                     { data: text },
                     containerRef.current,
-                    { autoPlay, poster: "npt:0:0.5", markers: gaps.map((seconds) => [seconds, translate("recordings:playback.terminalGap")]) },
+                    { autoPlay, poster: "npt:0:0.5", markers: labels.sort(([a], [b]) => a - b) },
                 );
-                setIncomplete(gaps.length > 0);
+                setIncomplete(marks.gaps.length > 0);
+                setTypists(marks.typists);
                 playerRef.current = created;
                 setScreen(containerRef.current.querySelector(".ap-wrapper"));
                 setCaptions(captionsOf(terminalKeys(text)));
@@ -100,7 +106,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
     }, [projectId, recordingId, autoPlay, known, withKeys]);
 
     return (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
             <div style={{ position: "relative", width: "100%" }}>
                 {loading && (
                     <div className="absolute inset-0 grid place-items-center">
@@ -115,7 +121,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
                         minHeight: 360,
                     }}
                 />
-                {showKeys && screen && createPortal(<Keys captions={captions} player={playerRef} />, screen)}
+                {showKeys && screen && createPortal(<Keys captions={captions} typists={typists} player={playerRef} />, screen)}
             </div>
             {incomplete && <p className="text-xs text-warning">{t("recordings:playback.terminalIncomplete")}</p>}
             {withKeys ? (
@@ -130,7 +136,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
 }
 
 /** The player tells nobody its time, so it is asked for each frame. */
-function Keys({ captions, player }: { captions: Caption[]; player: RefObject<AsciinemaPlayer | null> }) {
+function Keys({ captions, typists, player }: { captions: Caption[]; typists: Typist[]; player: RefObject<AsciinemaPlayer | null> }) {
     const [ms, setMs] = useState(0);
     useEffect(() => {
         let next = 0;
@@ -142,5 +148,5 @@ function Keys({ captions, player }: { captions: Caption[]; player: RefObject<Asc
         return () => cancelAnimationFrame(next);
     }, [player]);
     // Above the bar of the player.
-    return <KeyStrip shown={captionsAt(captions, ms)} className="bottom-10" />;
+    return <KeyStrip shown={captionsAt(captions, ms)} by={typists.findLast(({ seconds }) => seconds * 1000 <= ms)?.name} className="bottom-10" />;
 }

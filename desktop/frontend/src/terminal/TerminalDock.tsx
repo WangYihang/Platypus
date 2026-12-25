@@ -25,7 +25,7 @@ import { useT, withTexts } from "@/i18n";
 import { useTerminals, whyNoTerminal } from "./terminals";
 
 // Most visits open no terminal, and see only the bar.
-const loadTabs = withTexts(() => import("./DockTabs"), "terminal");
+const loadTabs = withTexts(() => import("./DockTabs"), "share", "terminal");
 const DockTabs = lazyPart(loadTabs);
 const loadOpen = withTexts(() => import("./OpenTerminal"), "terminal", "transfers");
 const loadTerminal = () => Promise.all([loadTabs(), loadOpen()]);

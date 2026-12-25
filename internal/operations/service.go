@@ -76,6 +76,9 @@ type Deps struct {
 	// Channels checks the addresses of alert channels and sends tests.
 	// Nil disables changing and testing them.
 	Channels *alerts.Channels
+	// HostActs is told of what somebody does to a host while others have a
+	// terminal there (api.HostActNotifier in production). Nil tells nobody.
+	HostActs func(HostAct)
 	// Hooks are told about changes other parts of the server must
 	// follow at once.
 	Hooks Hooks
@@ -518,6 +521,9 @@ type Service struct {
 	ListHostSessions *Op[ListHostSessionsRequest, Sessions]
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]
+	LookOn           *Op[SharedRequest, Viewer]
+	ShareTerminal    *Op[SharedOwnerRequest, Done]
+	EndTerminal      *Op[SharedRequest, Done]
 
 	OpenDesktop      *Op[DesktopRequest, Desktop]
 	GetDesktopPolicy *Op[ProjectRequest, DesktopPolicyView]
@@ -683,12 +689,13 @@ type Service struct {
 	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
 	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]
 	RenewAgentCert  *Op[RenewAgentCertRequest, RenewedCert]
+	hostActs        func(HostAct)
 }
 
 // New registers every operation.
 func New(d Deps) *Service {
 	s := &Service{
-		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
+		db: d.DB, links: d.Links, authz: authz.New(d.DB), hostActs: d.HostActs, limiter: d.Limiter, nameLimiter: d.NameLimiter,
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
@@ -762,6 +769,7 @@ func New(d Deps) *Service {
 	s.registerServerBackups()
 	s.registerRestore()
 	s.registerTerminal()
+	s.registerShared()
 	s.registerDesktops()
 	s.registerTunnels()
 	s.registerRelay()

@@ -58,6 +58,8 @@
         "ctrlAltDel": "Ctrl+Alt+Del",
         "paste": "Paste",
         "pasteFailed": "The browser did not give the clipboard: allow it for this page.",
+        "pasteTooLong": "This text is too long to paste: at most 1 MiB at once. Upload it as a file under Files instead.",
+        "pasteLatin": "The VNC server of this host takes only Latin characters from the clipboard, so this text was not pasted. Try the box for typing text.",
         "type": "Type text",
         "typeHint": "For input methods: type here, Enter sends it",
         "typeLayout": "Text from this box may arrive only as far as the desktop's keyboard layout has the characters. With Caps Lock on, some desktops swap small and capital letters.",
@@ -84,7 +86,8 @@
         "lost": "The connection to the server was lost. What was open on the host is still there: connect again.",
         "cut": "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open.",
         "desktop_unrecorded": "The desktop does not open, as it cannot be recorded: {{text}}",
-        "recording_changed": "Recording was turned on or off on this server just now. Read the notice again, then connect."
+        "recording_changed": "Recording was turned on or off on this server just now. Read the notice again, then connect.",
+        "ended_by": "{{name}} ended this desktop."
     },
     "certificate": {
         "title": "Is this the right host?",

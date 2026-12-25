@@ -202,6 +202,7 @@ type TransferAudit struct {
 	rec    *activity.Recorder
 	caller *Caller // nil: only the user of the transfer is known
 	parts  *partReads
+	as     string // the user of the host, "" for the agent
 }
 
 // NewTransferAudit returns a TransferAudit writing through rec.
@@ -215,7 +216,16 @@ func (a *TransferAudit) By(caller *Caller) *TransferAudit {
 	if a == nil {
 		return nil
 	}
-	return &TransferAudit{rec: a.rec, caller: caller, parts: a.parts}
+	return &TransferAudit{rec: a.rec, caller: caller, parts: a.parts, as: a.as}
+}
+
+// On returns a for what is done with files: its rows then name the user of the
+// host, if it is done as one.
+func (a *TransferAudit) On(files *HostFiles) *TransferAudit {
+	if a == nil {
+		return nil
+	}
+	return &TransferAudit{rec: a.rec, caller: a.caller, parts: a.parts, as: files.as.Name()}
 }
 
 // Access records that the caller did action (download.file, upload.file) with
@@ -229,14 +239,23 @@ func (a *TransferAudit) Access(host *storage.Host, action, path, failure string,
 		TargetType: "host", TargetID: host.ID, TargetLabel: path,
 		Outcome: storage.OutcomeSuccess, Error: failure,
 	}
-	if meta != nil {
-		in.Meta = meta
+	if meta != nil || a.as != "" {
+		in.Meta = a.withUser(meta)
 	}
 	if failure != "" {
 		in.Outcome = storage.OutcomeError
 	}
 	setActor(&in, a.caller)
 	a.rec.Record(in)
+}
+
+func (a *TransferAudit) withUser(meta map[string]any) map[string]any {
+	if a.as == "" {
+		return meta
+	}
+	out := map[string]any{"host_user": a.as}
+	maps.Copy(out, meta)
+	return out
 }
 
 // Finished records ft's outcome (its status, bytes, error and finish
@@ -256,6 +275,7 @@ func (a *TransferAudit) Finished(ft *storage.FileTransfer, action, label string,
 		"status":            ft.Status,
 	}
 	maps.Copy(meta, extra)
+	meta = a.withUser(meta)
 	pid := ft.ProjectID
 	in := activity.Input{
 		ProjectID:   &pid,

@@ -679,6 +679,14 @@ export class Operations {
     }
 
     /**
+     * End the terminal or desktop of somebody else
+     * Who has it open reads your user name. Needs projects:settings.
+     */
+    endTerminal(pid: string, id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/shared/${encodeURIComponent(id)}`);
+    }
+
+    /**
      * End a tunnel
      * Cuts it and every connection in it. Somebody else's needs projects:settings; a
      * token needs tunnels:open or projects:settings.
@@ -2351,6 +2359,29 @@ export class Operations {
     }
 
     /**
+     * Look on at a terminal or desktop that somebody shares
+     * A WebSocket for the web UI, with the token as for open_terminal. A binary message
+     * from the server is output, first the screen as it is; one to the server is what
+     * the guest types, which is dropped unless the owner allowed it. A text message is
+     * JSON: the server sends "about" (whose terminal it is), "size" and "state" (who
+     * types, and what you may do); the guest sends {"type": "ask"} to ask to type and
+     * {"type": "stop"} to give that back, and {"type": "redraw"} for the whole screen
+     * again. It closes with code 4010 and the reason
+     * "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
+     * invited, and the page of the owner is gone), and with 4004 when your access ends.
+     * Without a WebSocket it says why you may not look on.
+     * Of a desktop, a binary message is one update of the picture: messages of RFB,
+     * each after its length in 32 bits (little-endian), as one frame of zstd. What the
+     * guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
+     * {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+     * Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
+     * To type needs hosts:exec too, and at a desktop desktops:open instead.
+     */
+    lookOnTerminal(pid: string, id: string, query?: LookOnTerminalQuery): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/shared/${encodeURIComponent(id)}/ws`, { query });
+    }
+
+    /**
      * Say that a machine is expected
      * Marks a machine as expected, with a note of what it is, or takes the mark away. A
      * marked machine is not deleted by the retention. Needs hosts:annotate.
@@ -3183,6 +3214,18 @@ export class Operations {
      */
     setTunnelPolicy(pid: string, body: t.TunnelPolicyRequest): Promise<t.TunnelPolicyResponse> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/tunnel_policy`, { body });
+    }
+
+    /**
+     * Share your terminal or desktop
+     * A WebSocket for the page of the web UI that opened the terminal or desktop, with the same
+     * sign-in. All messages are JSON. The server sends "state": whether it is shared,
+     * who looks on, asks to type and may type. The page sends {"type": "share"},
+     * "unshare", "take_back", and "allow" or "refuse" with the "guest". While it is
+     * not open, nobody else can type.
+     */
+    shareTerminal(id: string): Promise<void> {
+        return this.#http.none("GET", `/api/v1/shared/${encodeURIComponent(id)}/owner/ws`);
     }
 
     /**
@@ -4732,10 +4775,18 @@ export interface ListWatchedFilesQuery {
     cursor?: string;
 }
 
+/** What lookOnTerminal can be asked for. */
+export interface LookOnTerminalQuery {
+    /** Also if it is not shared; the owner sees your name */
+    uninvited?: boolean;
+}
+
 /** What openDesktop can be asked for. */
 export interface OpenDesktopQuery {
     /** What the user was told about the recording: another value than it is ends the desktop */
     recorded?: boolean;
+    /** Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal */
+    tell_id?: boolean;
     /** For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256> */
     certificate?: string;
 }

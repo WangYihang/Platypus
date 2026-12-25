@@ -28,7 +28,8 @@
         "recording": "录像",
         "operator": "操作者",
         "duration": "时长",
-        "kind": "类型"
+        "kind": "类型",
+        "hostUser": "运行身份"
     },
     "recording": "录像",
     "preview": "预览录像",
@@ -67,6 +68,7 @@
         "incomplete": "标出的时间段里，画面不完整或者缺失。",
         "terminalGap": "这里缺了一段：服务端当时无法写入",
         "terminalIncomplete": "时间轴上有标记的地方缺了一段内容：服务端当时无法写入。",
-        "broken": "这份录像的文件已损坏。"
+        "broken": "这份录像的文件已损坏。",
+        "typing": "{{name}} 开始输入"
     }
 }

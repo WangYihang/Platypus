@@ -21,6 +21,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -312,6 +313,7 @@ func notifyProducers(db *storage.DB, hub *NotifyHub) map[string]func(pid string)
 		},
 		BulkTaskNotifyEvent: func(pid string) { BulkTaskNotifier(hub)(pid, "bt-"+pid, "exec") },
 		AlertsNotifyEvent:   func(pid string) { AlertsNotifier(hub)(pid) },
+		HostActNotifyEvent:  func(pid string) { HostActNotifier(hub)(operations.HostAct{ProjectID: pid, HostID: "h-" + pid}) },
 	}
 }
 

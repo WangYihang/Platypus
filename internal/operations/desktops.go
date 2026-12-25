@@ -125,6 +125,11 @@ type desktopSession interface {
 	Record(r rfb.Recorder)
 	Run() error
 	StopClipboard()
+	Unicode() bool
+	// For guests: a full picture, who may act, and what they do.
+	AskFull() error
+	LetGuest(may bool, r rfb.Input) error
+	Guest(p []byte) error
 }
 
 // Desktop is an authorized handle on one desktop. Closed must follow.
@@ -184,9 +189,9 @@ func (e *DesktopEnd) Error() string {
 	return e.Reason + ": " + e.Text
 }
 
-// Serve shows the desktop to browser until either ends, or ctx, which comes from
-// WatchAccess. The error is nil if the browser left, or a *DesktopEnd.
-func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter) error {
+// Serve shows the desktop to browser, and to its guests, until either ends, or
+// ctx, which comes from WatchAccess. The error is nil if the browser left, or a *DesktopEnd.
+func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter, to Guests) error {
 	if d.told != "" && d.told != strconv.FormatBool(d.recorded) {
 		return &DesktopEnd{Reason: DesktopMistold}
 	}
@@ -201,10 +206,18 @@ func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter) error {
 	d.session.Store(&s)
 	d.poke.ask() // what changed since it was opened had nobody to tell
 	screen, err := s.Handshake()
-	if err == nil {
-		err = d.record(ctx, s, screen)
+	if err != nil {
+		return d.end(err, host.ended())
 	}
-	return d.end(err, host.ended())
+	over, err := d.record(ctx, s, screen, to)
+	if err != nil {
+		return d.end(err, host.ended())
+	}
+	err = s.Run()
+	ended := host.ended()
+	_ = conn.Close() // before over, as the input of a guest may wait for it
+	over(err)
+	return d.end(err, ended)
 }
 
 func (d *Desktop) newSession(browser io.ReadWriter, host io.ReadWriteCloser) desktopSession {
@@ -247,28 +260,32 @@ func (d *Desktop) checkCertificate(ctx context.Context, c *x509.Certificate) err
 	return &DesktopEnd{DesktopCertificate, "changed:" + sum}
 }
 
-// record runs the session after its sign-in, which is not recorded.
-func (d *Desktop) record(ctx context.Context, s desktopSession, screen rfb.Screen) error {
-	if !d.recorded {
-		return s.Run()
+// record has the session read along after its sign-in, for a recording if there
+// is one and for guests. over follows the session.
+func (d *Desktop) record(ctx context.Context, s desktopSession, screen rfb.Screen, to Guests) (over func(error), err error) {
+	var rec *recording.DesktopSession
+	if d.recorded {
+		rec, err = d.ds.recs.BeginDesktop(ctx, recording.BeginInput{
+			ProjectID: d.Host.ProjectID, HostID: d.Host.ID, AgentID: d.Host.AgentID, UserID: d.caller.UserID,
+			Shell: desktopPort(d.protocol, d.port), Cols: uint32(screen.Width), Rows: uint32(screen.Height), //nolint:gosec // G115: from 16 bits
+		})
+		if err != nil {
+			return nil, &unrecordedError{err}
+		}
+		d.recording = rec.ID
 	}
-	rec, err := d.ds.recs.BeginDesktop(ctx, recording.BeginInput{
-		ProjectID: d.Host.ProjectID, HostID: d.Host.ID, AgentID: d.Host.AgentID, UserID: d.caller.UserID,
-		Shell: desktopPort(d.protocol, d.port), Cols: uint32(screen.Width), Rows: uint32(screen.Height), //nolint:gosec // G115: from 16 bits
-	})
-	if err != nil {
-		return &unrecordedError{err}
-	}
-	d.recording = rec.ID
-	s.Record(rec)
-	err = s.Run()
-	var bad *rfb.Error
-	failure := ""
-	if errors.As(err, &bad) {
-		failure = bad.Error()
-	}
-	rec.Finish(failure)
-	return err
+	unshare := d.openToGuests(s, rec, screen, to)
+	return func(err error) {
+		unshare()
+		if rec == nil {
+			return
+		}
+		failure := ""
+		if bad, ok := errors.AsType[*rfb.Error](err); ok {
+			failure = bad.Error()
+		}
+		rec.Finish(failure)
+	}, nil
 }
 
 // unrecordedError is a recording that cannot begin.
