@@ -1,6 +1,6 @@
 # When a disk will be full (#670)
 
-**Status: proposed.** "At this rate `/var/lib/pgsql` on mes-01 is full in about 6 days", while it is at 87% and before anything fails.
+**Status: accepted** for v2.3.0; the owner's decisions are at the end. "At this rate `/var/lib/pgsql` on mes-01 is full in about 6 days", while it is at 87% and before anything fails.
 The rule is silent rather than wrong: it speaks only about disks that have grown steadily for more than two weeks.
 
 | Picture | 1440 | 390 |
@@ -57,7 +57,7 @@ A later jump or cleanup does not count against what was said before it. *Announc
 
 What it cannot do:
 
-- **Sudden growth.** A log that fills a disk in two days gets no estimate. That is the job of *High usage* (question 2).
+- **Sudden growth.** A log that fills a disk in two days gets no estimate. That is the job of *High usage* (decision 2).
 - **A limit it does not know.** New logs that are kept for 30 days grow like any others until day 30.
 - After a jump or a cleanup it is silent for up to 17 days, and so is a new host.
 - The series are invented and the rule was chosen on others of the same kinds, so real disks will differ. The order of the rules is more certain than the percentages.
@@ -102,9 +102,9 @@ What it cannot do:
 
 **Stays out:** a dotted line into the future, estimates for memory or inodes, "at this rate full in 5 hours", estimates over 14 days, a setting for the rule itself, machine learning.
 
-## Questions for the owner
+## Decisions of the owner
 
-1. **On by default?** Recommended: **yes**. Example: mes-01 is at 87% and gets one alert on 25 December, "full around 31 December". On disks that grow, 2 of 1,366 alerts were false.
-2. **Switch on *High usage* (90%) by default too, for new projects?** It is off today. Recommended: **yes**. Example: a debug log fills `/` from 40% to 100% in two days. This rule says nothing, and
-   without *High usage* nobody hears of it.
-3. **Look ahead 14 days, or 30?** Recommended: **14**. Example: a new service that keeps its logs for 30 days. With 30 days about 4 in 10 such hosts would get a wrong estimate, with 14 days 1 in 10.
+1. **On by default.** On disks that grow, 2 of 1,366 alerts were false.
+2. ***High usage* (90%) is on by default too, for new projects only.** Existing projects keep what they have. Example: a debug log fills `/` from 40% to 100% in two days. This rule
+   says nothing, and without *High usage* nobody hears of it.
+3. **14 days ahead, not 30.** Example: a new service that keeps its logs for 30 days. With 30 days about 4 in 10 such hosts would get a wrong estimate, with 14 days 1 in 10.
