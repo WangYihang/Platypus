@@ -259,6 +259,16 @@ says what the project needs, each with a link:
 It names three hosts of each and counts the rest. What there is nothing to tell of is left out, and when all is well one
 line says so. Hosts whose disks or updates are not known are named, so that nobody takes them for healthy.
 
+**In a mail** the summary has the numbers, the first three things to do and a PDF with the whole lists: what to do first, the disks and how they
+changed in a week, the updates, the alerts by day and by rule, all that are still open and who works on them, and the hosts that
+are offline or without data. *Attach a PDF report* is on when you switch on the summary.
+
+- The PDF names all hosts concerned, up to 200 in a list. Think of who gets the mail, and to whom it may be forwarded.
+- Without the PDF the mail names the hosts as other channels do. So it does when the PDF cannot be made or is larger than 5 MB; it then says so.
+- A week with nothing to report has no PDF. The server does not keep the PDFs.
+
+For all channels:
+
 - ntfy, Gotify and Bark get only the counts, without a sound where the app can do that.
 - If the server is off at that time, the summary comes later, up to a day. After that it is left out until the next week.
 - It is off at first. To switch it on you also need `hosts:read` and `inventory:read`.
@@ -351,6 +361,7 @@ The operator sets the mail server, then admins of projects can enter recipients:
 always checked, and a server without STARTTLS gets no mail with `starttls`.
 
 - A channel sends at most one mail in 5 minutes.
+- The pictures come with the mail. Nothing is fetched when somebody opens it, so nobody learns of it.
 - Each recipient counts as one mail, and tests count too. At the limit the channel shows until when it waits;
   the alerts come in the next mail.
 - Recipients see each other and are not asked before.

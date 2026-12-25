@@ -46,6 +46,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the alerts of the week and hosts that are gone, at a weekday and time of your choice and in the language of the channel.
   Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
   [the guide](docs/alerts.md#weekly-summary). Migration 000138.
+  **A mail has the whole lists as a PDF**, in the style of the host report, with what to do first. API: the setting
+  `weekly_report` of a mail channel.
+- (alerts) **Mails have a designed page** (#654), also in dark mode. Nothing is fetched when a mail is opened, and the plain text
+  stays for programs without HTML.
 
 ### Added (v2.2.0)
 
