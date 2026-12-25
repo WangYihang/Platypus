@@ -295,7 +295,9 @@ A webhook sends each message as a `POST`:
 }
 ```
 
-An alert may also have `detail`, and `resolved_at` and `resolved_reason`
+The `event` of an alert is `opened`, `resolved`, or `taken` or `released` when somebody
+[takes it or gives it back](alerts.md#who-works-on-an-alert). The message counts those two as `taken` and `released`, if there
+are any. `taken_by` is the name of whoever has the alert. An alert may also have `detail`, and `resolved_at` and `resolved_reason`
 when it is over. A test has `"event": "test"` and no alerts. `total` can be
 larger than the list. The links use `--web-url`. An alert about a
 [script](scripts.md) (`script_failed`) is about no single host: `id` and `name` of its `host` are empty.
