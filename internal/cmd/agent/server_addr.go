@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -108,8 +109,11 @@ func (s *serverAddrs) all() []string {
 	return append(slices.Clone(s.list), s.heard)
 }
 
-// failed goes on to the next address.
-func (s *serverAddrs) failed() {
+// failed goes on to the next address, unless the server answered at this one.
+func (s *serverAddrs) failed(err error) {
+	if errors.Is(err, link.ErrPendingApproval) {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.at++; s.at >= len(s.all()) {
@@ -186,6 +190,15 @@ func serverOf(opts *options.Options) string {
 
 func hasServer(list []string, addr string) bool {
 	return slices.ContainsFunc(list, func(a string) bool { return link.SameEndpoint(a, addr) })
+}
+
+// rememberLinked keeps the address of the link that was just made, also for the
+// next start.
+func rememberLinked(logger *slog.Logger, opts *options.Options, servers *serverAddrs) {
+	rememberServer(logger, opts, servers.dir)
+	if servers.linked() {
+		persistRebootCommand(logger, opts)
+	}
 }
 
 // rememberServer keeps the server the agent is connected to.

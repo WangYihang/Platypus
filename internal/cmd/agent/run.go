@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -153,9 +152,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	end.HoldUpgrades, end.DropUploads = upgrades.Hold, pluginRegistry.DropUploads
 	end.FreezePlugins = pluginRegistry.Freeze
 	end.Lock = lock.info()
-	if restart := restartSelf(opts, installedBin); restart != nil {
-		go watchNewServer(ctx, logger, servers, upgrades.Hold, restart)
-	}
+	go watchNewServer(ctx, logger, servers, upgrades.Hold, restartSelf(opts, installedBin))
 	end.CloseFiles = func() { lock.close(); closeLogs(logTo) }
 
 	var connectAttempt int
@@ -188,16 +185,11 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 		sess, err := agent.BootstrapV2(ctx, bootstrap)
 		expiry.attempted(err)
 		if err != nil {
-			if !errors.Is(err, link.ErrPendingApproval) {
-				servers.failed()
-			}
+			servers.failed(err)
 			return 0, expiry.failed(err, connectAttempt, time.Since(dialStart))
 		}
 		defer sess.Close()
-		rememberServer(logger, opts, identityDir)
-		if servers.linked() {
-			persistRebootCommand(logger, opts)
-		}
+		rememberLinked(logger, opts, servers)
 		promoteAgentID(identityDir)
 		stopLogShipping := startLogShipping(ctx, sess, logShipper)
 		defer stopLogShipping()

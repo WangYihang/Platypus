@@ -2,6 +2,7 @@ package agent
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -53,7 +54,7 @@ func TestServersAreTriedInTurnLastGoodFirst(t *testing.T) {
 	s.told([]string{"new.test:443", "OLD.test:443", "lan.test:9443", "no port", "x\ny:1"})
 	wantServers(t, s, "old.test:443", "new.test:443", "lan.test:9443")
 
-	s.failed()
+	s.failed(io.EOF)
 	if s.current() != "new.test:443" {
 		t.Fatalf("after a failure: %q", s.current())
 	}
@@ -83,18 +84,18 @@ func TestHeardServerIsKeptOnlyAfterALink(t *testing.T) {
 	s := knownServers(quietLogger(), serverOpts("old.test:443"), dir)
 	s.linked()
 	s.hear("bad.test:443")
-	s.failed()
+	s.failed(io.EOF)
 	s.hear("later.test:443") // not while the other is tried
 	if s.current() != "bad.test:443" {
 		t.Fatalf("tries %q", s.current())
 	}
-	s.failed()
+	s.failed(io.EOF)
 	if s.current() != "old.test:443" {
 		t.Fatalf("tries %q", s.current())
 	}
 	wantServers(t, s, "old.test:443")
 	s.hear("new.test:443")
-	s.failed()
+	s.failed(io.EOF)
 	s.linked()
 	wantServers(t, s, "new.test:443", "old.test:443")
 }

@@ -104,7 +104,7 @@ func takeNewServer(logger *slog.Logger, dir string) string {
 	} else if err := agent.AddTLSCA(dir, s.TLSCAPEM); err != nil {
 		logger.Warn("the CA of the new address is not stored", slog.String("error", err.Error()))
 	}
-	if err := os.Remove(path); err != nil {
+	if err := os.Remove(path); err != nil { //nolint:gosec // G703: the agent's own directory
 		logger.Warn("the file with the new address is not removed", slog.String("error", err.Error()))
 		return "" // or it would be taken again and again
 	}
@@ -113,8 +113,11 @@ func takeNewServer(logger *slog.Logger, dir string) string {
 
 // watchNewServer makes the agent use an address that is handed over, by
 // restarting it: its CA, its link and what it carries for others all depend on
-// it. hold keeps upgrades away meanwhile.
+// it. hold keeps upgrades away meanwhile. Without restart it does nothing.
 func watchNewServer(ctx context.Context, logger *slog.Logger, servers *serverAddrs, hold func() (func(), bool), restart func() error) {
+	if restart == nil {
+		return
+	}
 	t := time.NewTicker(handOverPoll)
 	defer t.Stop()
 	for {
@@ -123,7 +126,7 @@ func watchNewServer(ctx context.Context, logger *slog.Logger, servers *serverAdd
 			return
 		case <-t.C:
 		}
-		if _, err := os.Stat(filepath.Join(servers.dir, newServerFile)); err != nil {
+		if _, err := os.Stat(filepath.Join(servers.dir, newServerFile)); err != nil { //nolint:gosec // G703: the agent's own directory
 			continue
 		}
 		release, ok := hold()
