@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package platypus.v2;
+
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+import "process.proto";
+
+// SshFrame is all that goes over a STREAM_TYPE_SSH. The agent ends the
+// encryption of SSH, so it says what the person starts, and the server says
+// whether it may. The numbers begin after those of StreamReject, which the
+// server may get as the first frame.
+message SshFrame {
+  oneof payload {
+    // agent->server, once and first: SSH is spoken from now on.
+    SshReady ready = 16;
+    // Both ways: what the SSH client and the SSH server say to each other.
+    bytes data = 17;
+    // agent->server. The agent waits for the SshAnswer before it starts it.
+    SshStart start = 18;
+    // server->agent.
+    SshAnswer answer = 19;
+    // agent->server. Only of what the answer said to record.
+    SshTerminal terminal = 20;
+    // agent->server. What a start named has ended.
+    SshEnd end = 21;
+  }
+}
+
+message SshReady {
+  // As whom everything runs on the host.
+  string user = 1;
+}
+
+message SshStart {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // The usual shell of the user; text is its path.
+    KIND_SHELL = 1;
+    // text is the command.
+    KIND_COMMAND = 2;
+    // Files, for scp, sftp and editors.
+    KIND_SFTP = 3;
+    // The first connection to a port or socket of the host itself; text is
+    // which.
+    KIND_CONNECT = 4;
+  }
+  uint32 id = 1;
+  Kind kind = 2;
+  string text = 3;
+  // On a terminal, of this size.
+  bool terminal = 4;
+  uint32 cols = 5;
+  uint32 rows = 6;
+}
+
+message SshAnswer {
+  uint32 id = 1;
+  // Not empty: it may not start, and this is why.
+  string refused = 2;
+  // Send the picture and the input of the terminal.
+  bool record = 3;
+  // What the person is told in the terminal before it starts.
+  string notice = 4;
+}
+
+message SshTerminal {
+  uint32 id = 1;
+  oneof what {
+    bytes output = 2;
+    bytes input = 3;
+    WindowSize resize = 4;
+  }
+}
+
+message SshEnd {
+  uint32 id = 1;
+}

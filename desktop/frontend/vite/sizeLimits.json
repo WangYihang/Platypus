@@ -14,6 +14,7 @@
         "src/pages/host/PortForwardingTab.tsx": 172,
         "src/pages/host/ReachabilityView.tsx": 174,
         "src/pages/host/ReportDialog.tsx": 170,
+        "src/pages/host/SSHToolsTab.tsx": 170,
         "src/pages/host/UsageTab.tsx": 292,
         "src/pages/host/diskspace/DiskSpaceView.tsx": 172,
         "src/pages/host/files/FileEditor.tsx": 354,

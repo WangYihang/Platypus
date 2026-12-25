@@ -16,3 +16,8 @@ func Lookup(context.Context, string) (*User, error) { return nil, errUnsupported
 
 // Prepare always fails on Windows.
 func (*User) Prepare(*exec.Cmd, map[string]string) error { return errors.New(errUnsupported.Message) }
+
+// PrepareToBecome always fails on Windows.
+func (*User) PrepareToBecome(*exec.Cmd) ([]string, error) {
+	return nil, errors.New(errUnsupported.Message)
+}

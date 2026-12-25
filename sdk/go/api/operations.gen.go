@@ -1694,6 +1694,11 @@ func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error)
 	return call[ServerInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/info"})
 }
 
+// GetSSHPolicy: Read whether ssh is on in a project
+func (c *Client) GetSSHPolicy(ctx context.Context, pid string) (*SshPolicyResponse, error) {
+	return call[SshPolicyResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_policy"})
+}
+
 // GetTunnelPolicy: Read the port forwarding settings of a project
 // The switch and the targets that tunnels may reach. A target marked metadata
 // opens a cloud metadata service, and with it the machine's cloud credentials.
@@ -3690,6 +3695,28 @@ func (c *Client) OpenRecordingCastWithInput(ctx context.Context, pid string, id 
 	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/cast_with_input"})
 }
 
+// OpenSSHQuery is what OpenSSH can be asked for.
+type OpenSSHQuery struct {
+	// The user that was given to ssh. Another one than the role decides is refused
+	User string `url:"user"`
+}
+
+// OpenSSH: Open an SSH connection to a host
+// A WebSocket that speaks SSH in binary messages, with the agent as the SSH server.
+// It is what "platypus-cli ssh proxy" gives to ssh, scp, rsync and editors. SSH asks
+// for no key and no password. Shells, commands and files are those of the user that
+// the role of the caller names on the host. Ports can be forwarded to localhost of
+// the host only.
+// Close codes: 1000 it ended, 1012 the server restarts, 4002 the agent connected
+// again, 4003 the connection to the host was lost, 4004 the access ended, with the
+// reason "turned_off" if a project admin turned ssh off.
+// The activity log has the connection, each command, and that a shell, files or a port
+// were opened. What has a terminal is recorded if the server records terminals; if
+// the recording cannot begin, it does not start. Needs hosts:exec.
+func (c *Client) OpenSSH(ctx context.Context, pid string, agentID string, q *OpenSSHQuery) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/ssh/ws", query: query(q)})
+}
+
 // OpenTunnel: Open a tunnel
 // Forwards ports through a host. The answer has a code that connects the
 // tunnel once, within a minute, at /api/v1/tunnels/{id}/ws. Needs tunnels:open.
@@ -4476,6 +4503,12 @@ type SetSettingBody struct {
 // Needs admin:settings, and for auth.require_second_factor a signed-in session.
 func (c *Client) SetSetting(ctx context.Context, key string, body *SetSettingBody) error {
 	return c.none(ctx, request{method: "PUT", path: "/api/v1/admin/settings/" + url.PathEscape(key), body: body})
+}
+
+// SetSSHPolicy: Turn ssh on or off in a project
+// Off ends the open connections. It is on by default. Needs projects:settings.
+func (c *Client) SetSSHPolicy(ctx context.Context, pid string, body *SshPolicyRequest) (*SshPolicyResponse, error) {
+	return call[SshPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_policy", body: body})
 }
 
 // SetTunnelPolicy: Change the port forwarding settings of a project

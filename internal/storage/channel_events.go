@@ -129,7 +129,7 @@ func activityEvent(a *Activity) (event string, data EventData, agentID string) {
 		return "", data, ""
 	}
 	switch a.Action {
-	case "shell.open":
+	case "shell.open", "ssh.shell":
 		return EventTerminalOpened, data, a.TargetID
 	case "plugin.install", "plugin.upgrade":
 		event, data.Plugin = pluginEvent(a)

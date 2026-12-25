@@ -125,6 +125,9 @@ const (
 	// commands, and on Linux for files (docs/design/run-as-user.md). Not on Windows. That it can
 	// become a user, it says only when asked: it has to run as root.
 	FeatureRunAsUser = "run_as_user"
+	// FeatureSSH: the agent serves STREAM_TYPE_SSH, also as a user of the host
+	// (docs/design/ssh-tools.md).
+	FeatureSSH = "ssh"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

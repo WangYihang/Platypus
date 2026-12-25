@@ -61,7 +61,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List and play recordings of terminals and [desktops](remote-desktop.md#the-recording), as the screen showed them, and download those of terminals; with `hosts:read`, look on at a [shared terminal](terminal.md#sharing-a-terminal) or [desktop](remote-desktop.md#sharing-a-desktop) | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, also [in containers](inventory/software.md#container-terminal), run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates), [add and remove SSH keys](inventory/access.md#adding-and-removing-keys) on many hosts; read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `hosts:exec` | Open terminals, use [your own SSH tools](ssh-tools.md), also [in containers](inventory/software.md#container-terminal), run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates), [add and remove SSH keys](inventory/access.md#adding-and-removing-keys) on many hosts; read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
@@ -84,7 +84,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `plugins:read` | List a host's plugins and its plugin compatibility; read how its plugins were installed | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy and [which files are watched](inventory/changes.md#file-integrity), and the [backup checks](inventory/health.md#backups) | | | ✓ |
-| `projects:settings` | Change the project's settings and members, also its [displays](big-screen.md#a-display-on-a-wall) and the switches of remote desktop and port forwarding, with their ports and targets (every member may see them); see and end the tunnels of others; [look on at and end](terminal.md#sharing-a-terminal) the terminals and desktops of others | | | ✓ |
+| `projects:settings` | Change the project's settings and members, also its [displays](big-screen.md#a-display-on-a-wall) and the switches of remote desktop, port forwarding and [SSH tools](ssh-tools.md#turn-it-off-for-a-project), with their ports and targets (every member may see them); see and end the tunnels of others; [look on at and end](terminal.md#sharing-a-terminal) the terminals and desktops of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |
@@ -296,7 +296,7 @@ projects can name a user of the hosts instead, such as `deploy`: *Admin → Acce
 control*, the role, *User of the hosts*. Whatever people with the role run on a
 host then runs as this user, or not at all.
 
-- **As the user**: terminals, also in a container; commands; scripts, also on a
+- **As the user**: terminals, also in a container; [your own SSH tools](ssh-tools.md); commands; scripts, also on a
   schedule (the user of whoever saved it last); start, stop, restart and logs of
   containers. An update of packages says that it needs root.
 - **Files on Linux, as the user**: list, read, download, upload, edit, rename and

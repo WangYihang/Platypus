@@ -1,6 +1,6 @@
 //go:build !windows
 
-package plugin
+package ptyproc
 
 import (
 	"os"
@@ -19,9 +19,9 @@ type unixPTY struct {
 	ptmx *os.File
 }
 
-// startPTY starts cmd attached to a new pseudo-terminal of the given size,
+// Start starts cmd attached to a new pseudo-terminal of the given size,
 // which belongs to u, or to the agent if u is nil.
-func startPTY(cmd *exec.Cmd, u *runas.User, cols, rows uint16) (ptySession, error) {
+func Start(cmd *exec.Cmd, u *runas.User, cols, rows uint16) (Session, error) {
 	cmd.Env = withTerm(cmd.Environ())
 	ptmx, tty, err := pty.Open()
 	if err != nil {
@@ -76,5 +76,8 @@ func (u *unixPTY) Resize(cols, rows uint16) error {
 
 func (u *unixPTY) Wait() (int32, error) {
 	err := u.cmd.Wait()
-	return waitInfoFor(u.cmd, err).GetCode(), err
+	if u.cmd.ProcessState == nil {
+		return -1, err
+	}
+	return int32(u.cmd.ProcessState.ExitCode()), err //nolint:gosec // G115: 0 to 255, or -1
 }

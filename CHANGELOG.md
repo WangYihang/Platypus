@@ -14,6 +14,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   of the server, 9443, **for UDP too**: add `"9443:9443/udp"` to `ports` of your Compose file, or set `service.stun` in the
   Helm chart. Without it hosts keep working as before. `--stun-listen` (`PLATYPUS_STUN_LISTEN`) chooses another
   address or `off`. API: `public_addresses` of a host. See [the guide](docs/hosts.md#the-public-address). Migration 000148.
+- (ssh) **Your own SSH tools** (#669): after `platypus-cli ssh setup`, `ssh web-01`, `scp`, `sftp`, `rsync`, `git` and
+  VS Code Remote-SSH work with every host of the project, also Windows hosts, as the user that the role names. The host needs no SSH
+  server and no open port, and nobody a key: the agent answers the connection. `ssh -L` and `-D` reach the ports of the host itself only,
+  also where port forwarding is off for the project; an agent with `--no-forwarding` refuses them, and VS Code does not work there. Needs `hosts:exec`, a new `platypus-cli` and a new agent.
+  A shell and a command with a terminal are recorded where terminals are, by the same rules; VS Code, `scp` and
+  commands without a terminal are not recorded. The activity log has `ssh.open`, `ssh.close`, `ssh.shell`, `ssh.command`, `ssh.files`
+  and `ssh.connect`. **It is on in every project**; *Settings → SSH tools* turns it off and ends open connections. API: `serves_ssh` of a
+  host, `GET` and `PUT /api/v1/projects/{pid}/ssh_policy`, and the WebSocket `/api/v1/projects/{pid}/agents/{agent_id}/ssh/ws`.
+  See [the guide](docs/ssh-tools.md). Migration 000149.
 
 ### Changed (v2.5.0)
 

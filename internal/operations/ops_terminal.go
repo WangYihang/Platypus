@@ -79,7 +79,11 @@ func (t *Terminal) Recorded(id string, err error) {
 	if err == nil {
 		return
 	}
-	in := t.row("shell.unrecorded")
+	unrecorded(t.row("shell.unrecorded"))
+}
+
+// unrecorded writes the row in, that a shell goes on without its recording.
+func unrecorded(in activity.Input) {
 	in.Outcome, in.Error = storage.OutcomeError, "the recording cannot be written"
 	activity.Record(in)
 }

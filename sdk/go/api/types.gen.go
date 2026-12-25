@@ -3944,6 +3944,9 @@ type HostResponse struct {
 	// been scanned; UI distinguishes that from "scanned, all clean"
 	// (counts present, all zero).
 	SecuritySeverityCounts *SeverityCounts `json:"security_severity_counts,omitzero"`
+	// ServesSSH: the agent is new enough for ssh, scp and the like. Its
+	// terminals plugin has to be there too.
+	ServesSSH bool `json:"serves_ssh"`
 	// Tags are the host's tags, ordered by key (list only).
 	Tags []HostTagView `json:"tags,omitzero"`
 	// TakesFiles: a file can be sent to it with others (files_send): it runs
@@ -4088,7 +4091,7 @@ type HostWorkItem struct {
 	HostUser string `json:"host_user,omitzero"`
 	// ID tells the entries apart.
 	ID string `json:"id"`
-	// One of: terminal, shared_terminal, desktop, shared_desktop, download, upload, command, tunnel, task
+	// One of: terminal, shared_terminal, desktop, shared_desktop, download, upload, command, ssh, tunnel, task
 	Kind        string `json:"kind"`
 	Mine        bool   `json:"mine"`
 	StartedAtMs int64  `json:"started_at_ms"`
@@ -7387,6 +7390,17 @@ type SeverityCounts struct {
 	Info     int64 `json:"info"`
 	Low      int64 `json:"low"`
 	Medium   int64 `json:"medium"`
+}
+
+type SshPolicyRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+type SshPolicyResponse struct {
+	Enabled bool `json:"enabled"`
+	// Recorded: a terminal of ssh that is opened now is recorded, as the terminals
+	// of the web UI are.
+	Recorded bool `json:"recorded"`
 }
 
 type SshauditFile struct {

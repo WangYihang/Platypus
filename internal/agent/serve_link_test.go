@@ -184,11 +184,15 @@ func TestServeLink_RejectsUnknownStreamType(t *testing.T) {
 func TestServeLink_AStreamWithoutItsPlugin(t *testing.T) {
 	for typ, plugin := range map[v2pb.StreamType]string{
 		v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN: "com.platypus.sys-process",
+		v2pb.StreamType_STREAM_TYPE_SSH:          "com.platypus.sys-process", // no terminals, no SSH
 		v2pb.StreamType_STREAM_TYPE_FILE_READ:    "com.platypus.sys-files-read",
 		v2pb.StreamType_STREAM_TYPE_FILE_WRITE:   "com.platypus.sys-files-write",
 	} {
 		server, agent := net.Pipe()
-		go dispatchAgentStream(t.Context(), &v2pb.StreamHeader{Type: typ}, agent, AgentHandlerDeps{})
+		go dispatchAgentStream(t.Context(), &v2pb.StreamHeader{Type: typ}, agent, AgentHandlerDeps{
+			SSH:       func(context.Context, io.ReadWriteCloser) error { t.Error("ssh began"); return nil },
+			Terminals: func() bool { return false },
+		})
 		var got v2pb.StreamReject
 		if err := link.ReadFrame(server, &got); err != nil || got.GetCode() != "plugin_not_installed" || got.GetMessage() != "plugin_not_installed: "+plugin {
 			t.Errorf("%s: %v, %v", typ, &got, err)

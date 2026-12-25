@@ -240,6 +240,26 @@ test("port forwarding", async ({ page }) => {
     await shoot(page, "port-forwarding-host", page.getByTestId("one-time-code"), page.getByText("omar"));
 });
 
+test("SSH tools", async ({ page }) => {
+    const event = (id: number, minutes: number, action: string, more: object, duration_ms?: number) => ({
+        id, action, category: "session", outcome: "success", count: 1, actor_type: "user", actor_user: "u-vera", actor_name: "vera", duration_ms,
+        ...Object.fromEntries(["at", "first_at", "last_at"].map((k) => [k, new Date(Date.now() - minutes * 60_000).toISOString()])),
+        target_type: "agent", target_id: "agent-web", meta: { host_user: "deploy", ...more },
+    });
+    const items = [
+        event(5, 3, "ssh.command", { command: "rsync --server -logDtpre.iLsfxCIvu . /srv/shop/" }),
+        event(4, 5, "ssh.connect", { target: "localhost:8080" }),
+        event(3, 12, "ssh.close", { reason: "closed" }, 14 * 60_000),
+        event(2, 26, "ssh.shell", { shell: "/bin/bash", terminal: true, recorded: true }),
+        event(1, 26, "ssh.open", {}),
+    ];
+    await page.route("**/ssh_policy", (r) => r.fulfill({ json: { enabled: true, recorded: true } }));
+    await page.route("**/activities?*", (r) => r.fulfill({ json: { items } }));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${HOST}/ssh-tools`);
+    await shoot(page, "ssh-tools-host", page.getByText("ssh web-fra-01", { exact: true }), page.getByText("localhost:8080"));
+});
+
 test("transfers on a phone", async ({ page }) => {
     await fakeTransfers(page);
     await page.setViewportSize({ width: 390, height: 844 });

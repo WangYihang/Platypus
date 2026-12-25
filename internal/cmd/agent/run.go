@@ -17,6 +17,7 @@ import (
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/agent/publicip"
+	"github.com/WangYihang/Platypus/internal/agent/sshserve"
 	"github.com/WangYihang/Platypus/internal/agent/usage"
 	"github.com/WangYihang/Platypus/internal/agent/ways"
 	"github.com/WangYihang/Platypus/internal/forward"
@@ -231,6 +232,8 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
 			TCPConnect:   forwarding(opts),
+			SSH:          sshserve.Host{Data: identityDir, NoForwarding: opts.NoForwarding}.Serve,
+			Terminals:    pluginRegistry.HasTerminals,
 			DiskSpace:    disks.Handle,
 			End:          end.Handle,
 			OnRelayHosts: reach.Take,

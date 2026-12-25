@@ -34,6 +34,7 @@ type commands struct {
 	Exec     execCmd     `cmd:"" help:"Run a command on hosts."`
 	Cp       cpCmd       `cmd:"" help:"Copy files and directories to a host, or from hosts."`
 	Terminal terminalCmd `cmd:"" help:"Open a terminal on a host."`
+	SSH      sshCmd      `cmd:"" name:"ssh" help:"Work with hosts by your own ssh, scp, rsync and editors."`
 	Task     taskCmd     `cmd:"" help:"List, follow, cancel and repeat what runs on many hosts."`
 	Forward  forwardCmd  `cmd:"" help:"Forward ports, or a SOCKS proxy, through a host."`
 	Plugin   pluginCmd   `cmd:"" help:"Plugin author tooling: keygen, sign, verify, validate."`

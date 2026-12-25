@@ -27,6 +27,8 @@ func serveAsUser(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWrit
 	switch t := req.GetType(); {
 	case t == v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, isFileStream(t):
 		only.PluginStream = deps.PluginStream
+	case t == v2pb.StreamType_STREAM_TYPE_SSH:
+		only.SSH, only.Terminals = deps.SSH, deps.Terminals
 	case t == v2pb.StreamType_STREAM_TYPE_RPC:
 		h := deps.RPC
 		only.RPC = AgentRPCHandlers{Exec: h.Exec, ListDir: h.ListDir, Stat: h.Stat, Delete: h.Delete, Rename: h.Rename, Mkdir: h.Mkdir, Chmod: h.Chmod}

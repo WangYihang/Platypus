@@ -4176,6 +4176,11 @@ export interface HostResponse {
      * (counts present, all zero).
      */
     security_severity_counts?: SeverityCounts;
+    /**
+     * ServesSSH: the agent is new enough for ssh, scp and the like. Its
+     * terminals plugin has to be there too.
+     */
+    serves_ssh: boolean;
     /** Tags are the host's tags, ordered by key (list only). */
     tags?: HostTagView[];
     /**
@@ -4334,7 +4339,7 @@ export interface HostWorkItem {
     host_user?: string;
     /** ID tells the entries apart. */
     id: string;
-    kind: "terminal" | "shared_terminal" | "desktop" | "shared_desktop" | "download" | "upload" | "command" | "tunnel" | "task";
+    kind: "terminal" | "shared_terminal" | "desktop" | "shared_desktop" | "download" | "upload" | "command" | "ssh" | "tunnel" | "task";
     mine: boolean;
     started_at_ms: number;
     /** TaskID is there only for who may open the task. */
@@ -7801,6 +7806,19 @@ export interface SeverityCounts {
     info: number;
     low: number;
     medium: number;
+}
+
+export interface SshPolicyRequest {
+    enabled: boolean;
+}
+
+export interface SshPolicyResponse {
+    enabled: boolean;
+    /**
+     * Recorded: a terminal of ssh that is opened now is recorded, as the terminals
+     * of the web UI are.
+     */
+    recorded: boolean;
 }
 
 export interface SshauditFile {

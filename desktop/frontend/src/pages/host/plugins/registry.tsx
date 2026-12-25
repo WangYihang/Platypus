@@ -38,6 +38,7 @@ import { withTexts } from "@/i18n";
 // The only view with charts, whose library is as large as all the others.
 const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport", "plugins"));
 const DesktopTab = lazyPart(withTexts(() => import("../DesktopTab"), "desktop", "share", "tasks", "work"));
+const SSHToolsTab = lazyPart(withTexts(() => import("../SSHToolsTab"), "activities", "sshTools"));
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));
@@ -85,6 +86,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     usage: UsageTab,
     reports: ReportsTab,
     desktop: DesktopTab,
+    "ssh-tools": SSHToolsTab,
     files: FilesTab,
     processes: ProcessesTab,
     services: (p) => (systemOf(p.hostOS).linux ? <LinuxServices {...p} /> : <Services {...p} />),

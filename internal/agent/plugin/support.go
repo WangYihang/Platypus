@@ -91,6 +91,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureWindowsSecurity,
 		// ConnectCheckRequest (internal/forward).
 		plugincompat.FeatureConnectCheck,
+		// STREAM_TYPE_SSH (internal/agent/sshserve).
+		plugincompat.FeatureSSH,
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)

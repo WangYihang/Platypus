@@ -54,6 +54,7 @@ export * from "./containers";
 export * from "./auth_events";
 export * from "./listeners";
 export * from "./desktops";
+export * from "./sshTools";
 export * from "./tunnels";
 export * from "./relay";
 export * from "./alerts";

@@ -1,6 +1,6 @@
 //go:build windows
 
-package plugin
+package ptyproc
 
 import (
 	"errors"
@@ -37,10 +37,10 @@ type conPTY struct {
 	job     windows.Handle
 }
 
-// startPTY starts cmd attached to a new pseudo console of the given
+// Start starts cmd attached to a new pseudo console of the given
 // size, always as the agent: no call has a user on Windows. It uses cmd's resolved Path, Args, Dir and Env; cmd itself is
 // never started.
-func startPTY(cmd *exec.Cmd, _ *runas.User, cols, rows uint16) (ptySession, error) {
+func Start(cmd *exec.Cmd, _ *runas.User, cols, rows uint16) (Session, error) {
 	if cmd.Err != nil {
 		return nil, cmd.Err
 	}
@@ -115,7 +115,11 @@ func createConsoleProcess(cmd *exec.Cmd, console windows.Handle) (*windows.Proce
 	if err != nil {
 		return nil, 0, err
 	}
-	cmdLine, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(cmd.Args))
+	line := windows.ComposeCommandLine(cmd.Args)
+	if cmd.SysProcAttr != nil && cmd.SysProcAttr.CmdLine != "" {
+		line = cmd.SysProcAttr.CmdLine
+	}
+	cmdLine, err := windows.UTF16PtrFromString(line)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -143,7 +147,7 @@ func createConsoleProcess(cmd *exec.Cmd, console windows.Handle) (*windows.Proce
 	}
 	defer closeHandles(pi.Thread)
 
-	job := newJob(pi.Process, windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+	job := NewJob(pi.Process, windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
 	if _, err := windows.ResumeThread(pi.Thread); err != nil {
 		if job != 0 {
 			_ = windows.TerminateJobObject(job, 1)
@@ -156,9 +160,9 @@ func createConsoleProcess(cmd *exec.Cmd, console windows.Handle) (*windows.Proce
 	return pi, job, nil
 }
 
-// newJob returns a job object with these limits that holds process and
+// NewJob returns a job object with these limits that holds process and
 // what it starts, or zero if one cannot be set up.
-func newJob(process windows.Handle, limits uint32) windows.Handle {
+func NewJob(process windows.Handle, limits uint32) windows.Handle {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
 		return 0

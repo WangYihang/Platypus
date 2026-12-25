@@ -112,7 +112,7 @@ func (a *AgentStreams) callOnce(ctx context.Context, req *v2pb.RpcRequest, corre
 var streamsAsUser = []v2pb.StreamType{
 	v2pb.StreamType_STREAM_TYPE_RPC, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN,
 	v2pb.StreamType_STREAM_TYPE_FILE_READ, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE,
-	v2pb.StreamType_STREAM_TYPE_FILE_WRITE, v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD,
+	v2pb.StreamType_STREAM_TYPE_FILE_WRITE, v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD, v2pb.StreamType_STREAM_TYPE_SSH,
 }
 
 func rpcAsUser(req *v2pb.RpcRequest) bool {
@@ -258,4 +258,14 @@ func refusalIn(frame []byte) error {
 		return nil
 	}
 	return &HostUserError{Code: rej.GetCode(), Message: rej.GetMessage()}
+}
+
+// Rejected is the code and the message of a StreamReject that was read as
+// answer, if that is what it was.
+func Rejected(answer proto.Message) (code, message string) {
+	var rej v2pb.StreamReject
+	if raw, err := proto.Marshal(answer); err != nil || proto.Unmarshal(raw, &rej) != nil {
+		return "", ""
+	}
+	return rej.GetCode(), rej.GetMessage()
 }

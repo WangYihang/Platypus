@@ -1,0 +1,46 @@
+{
+    "policy": {
+        "title": "SSH 工具",
+        "switch": "允许 SSH 工具",
+        "what": "成员通过 platypus-cli，用自己的 ssh、scp、rsync、git 和 VS Code 操作本项目的主机。关闭后，本项目所有打开的连接都会结束。",
+        "who": "谁可以连接",
+        "whoText": "可以打开终端的每个成员，也就是有 hosts:exec 权限的人。他们在主机上的用户由角色指定，能连接的主机与在这里能看到的相同。谁连接了哪台主机都会记入活动日志。",
+        "on": "SSH 工具已开启",
+        "off": "SSH 工具已关闭",
+        "turnOff": "关闭 SSH 工具？",
+        "turnOffText": "本项目所有打开的连接会立即结束，其中的 shell、命令和文件复制也会结束。网页终端不受影响。",
+        "turnOffButton": "关闭"
+    },
+    "use": {
+        "title": "用自己的 SSH 工具",
+        "what": "在你的电脑上使用 ssh、scp、rsync、git 和 VS Code。主机不需要 SSH 服务，你也不需要密钥。你在主机上的用户与 Platypus 终端里的相同。",
+        "stepSetup": "1. 把主机写入 SSH 配置，每台电脑一次",
+        "signIn": "需要先<cli>登录 platypus-cli</cli>。有新主机后再运行一次。",
+        "stepConnect": "2. 连接",
+        "also": "用法相同：scp file {{host}}:folder/，或在 VS Code Remote-SSH 的列表中选择 {{host}}。",
+        "alsoNoPorts": "用法相同：scp file {{host}}:folder/。VS Code 和 ssh -L 在这里不能使用：这台主机的 agent 启动时用了 --no-forwarding。",
+        "name": "SSH 不能使用 {{host}} 这个名称，所以 platypus-cli 会跳过这台主机。SSH 名称只能包含字母、数字、点、- 和 _：请给主机设置这样的别名。",
+        "recorded": "会录像：shell 和带终端的命令，包括画面和输入，规则与这里的终端相同。不会录像：VS Code、scp 和不带终端的命令。这些会记入活动日志，但不包括文件名和在 VS Code 里的操作。",
+        "notRecorded": "不会录像：服务端管理员关闭了录像。活动日志会记录连接、命令和转发的端口，但不包括在 shell 里输入的内容、文件名和在 VS Code 里的操作。",
+        "agent": "这台主机的 agent 版本太旧，不支持 SSH 工具。管理员可以升级 agent。",
+        "projectOff": "本项目没有开启 SSH 工具。项目管理员可以在项目设置中开启。",
+        "settings": "项目设置"
+    },
+    "recent": {
+        "title": "最近的 SSH 活动",
+        "none": "还没有人通过 SSH 连接",
+        "at": "时间",
+        "who": "用户",
+        "hostUser": "主机上的用户",
+        "what": "内容",
+        "open": "已连接",
+        "close": "已断开，时长 {{time}}",
+        "shell": "打开了 shell",
+        "command": "运行了 <code>{{command}}</code>",
+        "files": "打开了文件传输（SFTP）",
+        "connect": "转发端口到 <code>{{target}}</code>",
+        "recorded": "，已录像",
+        "notRecorded": "，未录像",
+        "failed": "失败"
+    }
+}

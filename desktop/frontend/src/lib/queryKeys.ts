@@ -235,6 +235,7 @@ export const qk = {
     enrollment: (projectId: string) =>
         ["enrollment", projectId] as const,
 
+    sshPolicy: (projectId: string) => ["sshPolicy", projectId] as const,
     desktopPolicy: (projectId: string) => ["desktopPolicy", projectId] as const,
     tunnels: (projectId: string) => ["tunnels", projectId] as const,
     tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,

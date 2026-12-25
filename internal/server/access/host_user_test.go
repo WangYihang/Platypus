@@ -202,7 +202,7 @@ func (s *agentServer) writesDown(t *testing.T) *arrivals {
 	t.Helper()
 	a := &arrivals{seen: map[string]bool{}}
 	features := []string{
-		plugincompat.FeatureRunAsUser, plugincompat.FeatureTCPConnect, "file_upload_parts", "disk_space", "agent_end",
+		plugincompat.FeatureRunAsUser, plugincompat.FeatureTCPConnect, plugincompat.FeatureSSH, "file_upload_parts", "disk_space", "agent_end",
 	}
 	sess := s.connect(t, s.here)
 	must(t, s.db.Hosts().SetAgentSupport(t.Context(), s.here.host.AgentID, &plugincompat.Advertisement{Features: features}))
@@ -355,6 +355,7 @@ var mustReach = map[string]string{
 	"POST /api/v1/projects/:pid/agents/bulk/exec":                      "RPC exec",
 	"POST /api/v1/projects/:pid/scripts/:id/run":                       "RPC exec",
 	"POST /api/v1/projects/:pid/package_updates/check":                 "RPC exec",
+	"GET /api/v1/projects/:pid/agents/:agent_id/ssh/ws":                "SSH",
 	"GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws":           "PROCESS_OPEN",
 	"GET /api/v1/projects/:pid/hosts/:hid/containers/:cid/logs":        "PROCESS_OPEN",
 	"DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove":          "RPC delete",
@@ -371,6 +372,7 @@ var arriveAs = map[string]string{
 	"POST /api/v1/projects/:pid/agents/bulk/exec":                   "RPC exec",
 	"POST /api/v1/projects/:pid/scripts/:id/run":                    "RPC exec",
 	"POST /api/v1/projects/:pid/package_updates/check":              "RPC exec",
+	"GET /api/v1/projects/:pid/agents/:agent_id/ssh/ws":             "SSH",
 	"GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws":        "PROCESS_OPEN",
 	"GET /api/v1/projects/:pid/hosts/:hid/containers/:cid/logs":     "PROCESS_OPEN",
 	"POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/restart": "RPC exec",

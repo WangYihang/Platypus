@@ -205,6 +205,20 @@ func (u *User) Prepare(cmd *exec.Cmd, env map[string]string) error {
 	return nil
 }
 
+// PrepareToBecome is Prepare for a program that becomes u by itself, as the user
+// may not be allowed to start it: it starts as the agent. ids are the uid, the
+// gid and the groups, or nothing if the agent is u already.
+func (u *User) PrepareToBecome(cmd *exec.Cmd) (ids []string, err error) {
+	if err := u.Prepare(cmd, nil); err != nil || u.self {
+		return nil, err
+	}
+	cmd.SysProcAttr.Credential = nil
+	for _, id := range append([]uint32{u.uid, u.gid}, u.groups...) {
+		ids = append(ids, strconv.FormatUint(uint64(id), 10))
+	}
+	return ids, nil
+}
+
 // startDir is the home, or / when the user cannot enter it: some accounts
 // have none, and then the start of the program would fail.
 func (u *User) startDir() string {
