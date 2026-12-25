@@ -28,7 +28,7 @@ func remember(t *testing.T, r *settings.Registry, addr string) {
 }
 
 func TestAddresses(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, storage.SystemUserID)
 	ctx := context.Background()
 	start := func(external string) *settings.Registry {
@@ -73,7 +73,7 @@ func TestAddresses(t *testing.T) {
 
 // The random name of a quick tunnel goes when another address takes its place.
 func TestQuickTunnelIsForgotten(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, storage.SystemUserID)
 	ctx := context.Background()
 	start := func(external string) *settings.Registry {
@@ -101,7 +101,7 @@ func TestQuickTunnelIsForgotten(t *testing.T) {
 
 // A new quick tunnel is accepted also while a full disk keeps it from being stored.
 func TestQuickTunnelOnFullDisk(t *testing.T) {
-	db := newTestDB(t)
+	db := storagetest.OpenDB(t)
 	seedAdminUser(t, db, storage.SystemUserID)
 	ctx := context.Background()
 	r := settings.New(db, &config.Options{ExternalAddr: "a.trycloudflare.com:443"})

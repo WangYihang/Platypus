@@ -87,8 +87,11 @@ func startHelper(t *testing.T, role string, env []string, args ...string) *exec.
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	if line, _ := bufio.NewReader(out).ReadString('\n'); line != "ready\n" {
+	line, _ := bufio.NewReader(out).ReadString('\n')
+	ended := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(ended) }() // at once, or it stays as a zombie
+	t.Cleanup(func() { _ = cmd.Process.Kill(); <-ended })
+	if line != "ready\n" {
 		t.Fatalf("helper %s said %q", role, line)
 	}
 	return cmd
@@ -195,8 +198,7 @@ func TestInstallCommandOnAHostWithAnAgent(t *testing.T) {
 				t.Skip("only Linux tells how a process was started")
 			}
 			dir := enrolledDir(t, "key")
-			running := startHelper(t, c.role, c.env, dir)
-			go func() { _ = running.Wait() }()
+			startHelper(t, c.role, c.env, dir)
 			cmd := exec.Command(os.Args[0], "--data-dir", dir, "--server", "new.test:443", "--server-key="+c.key, "token") //nolint:gosec // G204: this test binary
 			cmd.Env = append(os.Environ(), helperEnv+"=lock")
 			out, err := cmd.CombinedOutput()
