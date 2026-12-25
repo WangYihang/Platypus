@@ -371,6 +371,7 @@ func (r *Relay) compare(ctx context.Context, v view, o offer) seen {
 	case w.RTT < v.rtt && v.slow && faster:
 		r.strike(v.way.next(), "it became slow")
 		return seen{now: &w}
+	case cost(w.RTT, w.Path) > v.alike(): // its hosts and load are only a word, this is measured
 	case shorter:
 		return seen{twice: &w}
 	case !faster:
