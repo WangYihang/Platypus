@@ -84,7 +84,8 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 		}
 	}
 	lock := newInstanceLock(log.L, data)
-	if _, same := forSameServer(opts, data); same {
+	_, same := forSameServer(opts, data)
+	if same {
 		// It runs, and gets the new address by being installed again.
 		if err := stopInstalled(m); err != nil {
 			return err
@@ -115,7 +116,7 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 		}
 		defer oldLock.release()
 	}
-	pending, err := enrollForService(opts, data, func() { taken = false })
+	pending, err := enrollForService(opts, data, func() { taken, same = false, false })
 	if err != nil {
 		if taken {
 			// Not to be in the way of the next try.
@@ -158,6 +159,9 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 	}
 	fmt.Printf("platypus-agent: installed as the service %s, which starts with Windows. Log: %s\n",
 		serviceName, filepath.Join(data, serviceLogDir, "agent.log"))
+	if same {
+		fmt.Printf("platypus-agent: this host already had an agent of this server. It keeps its record and now uses the address %s. The install token was not used.\n", serverOf(opts))
+	}
 	if pending {
 		fmt.Println("platypus-agent: an administrator has to approve this host in the web UI")
 	}

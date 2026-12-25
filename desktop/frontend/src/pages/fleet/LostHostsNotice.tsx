@@ -21,6 +21,8 @@ function Command({ what, text }: { what: string; text?: string }) {
     ) : null;
 }
 
+const offlineOf = (v: HostFilterValues) => v.status.find((s) => s.value === "offline")?.count ?? 0;
+
 // LostHostsNotice is for hosts that are all offline because they only know an
 // address that the server had before.
 export default function LostHostsNotice({ projectID, values }: { projectID: string; values?: HostFilterValues }) {
@@ -32,18 +34,16 @@ export default function LostHostsNotice({ projectID, values }: { projectID: stri
         mutationFn: async (v: HostFilterValues) => {
             // The next install command needs it too.
             if (addresses.missing) await addresses.use();
-            const all = v.os.reduce((n, os) => n + os.count, 0);
-            const windows = v.os.find((os) => os.value === "windows")?.count ?? 0;
+            const windows = v.windows ?? 0;
             const make = async (target_os: string, hosts: number) =>
                 hosts > 0
                     ? (await issueInstallArtifact(projectID, { server_endpoint: here, target_os, max_uses: hosts, ttl_seconds: DAY_S })).install_command
                     : undefined;
-            return { unix: await make("", all - windows), windows: await make("windows", windows) };
+            return { unix: await make("", offlineOf(v) - windows), windows: await make("windows", windows) };
         },
     });
-    const offline = values?.status.find((s) => s.value === "offline")?.count ?? 0;
     const known = values?.last_address;
-    if (!values || offline === 0 || !known || !here || sameAddress(known, here)) return null;
+    if (!values || offlineOf(values) === 0 || !known || !here || sameAddress(known, here)) return null;
     return (
         <Alert
             tone="warning"

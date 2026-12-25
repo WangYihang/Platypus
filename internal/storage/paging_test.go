@@ -382,7 +382,7 @@ func TestHostFacets(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 
-	// Where the hosts connected last, once none is online.
+	// Where the hosts connected last and how many have Windows, once none is online.
 	hosts, err := db.Hosts().ListByProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -394,9 +394,9 @@ func TestHostFacets(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for after, want := range map[time.Time]string{now.Add(-time.Minute): "", now.Add(time.Minute): "old.test:443"} {
-		if got, err := db.Hosts().Facets(ctx, storage.AllHosts(), proj.ID, after); err != nil || got.LastAddress != want {
-			t.Fatalf("last address = %q, %v; want %q", got.LastAddress, err, want)
+	for after, want := range map[time.Time]storage.HostFacets{now.Add(-time.Minute): {}, now.Add(time.Minute): {LastAddress: "old.test:443", Windows: 1}} {
+		if got, err := db.Hosts().Facets(ctx, storage.AllHosts(), proj.ID, after); err != nil || got.LastAddress != want.LastAddress || got.Windows != want.Windows {
+			t.Fatalf("got %+v, %v; want %+v", got, err, want)
 		}
 	}
 }

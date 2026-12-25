@@ -3721,6 +3721,11 @@ export interface HostFacets {
     shared_machine: number;
     status: HostFacet[];
     tag: HostFacet[];
+    /**
+     * Windows is how many hosts run Windows, while none is online: they need
+     * another install command. OS has names like "Microsoft Windows 11 Pro".
+     */
+    windows?: number;
 }
 
 export interface HostFact {
