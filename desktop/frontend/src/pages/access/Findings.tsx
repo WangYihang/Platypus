@@ -5,7 +5,7 @@ import type { AccessProblem } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { listWords } from "@/lib/listWords";
 
-import { matching, patternsIn } from "./document";
+import { type AccessDocument, matching, patternsIn } from "./document";
 import { isUnfilled } from "./problems";
 import type { CheckedText } from "./useAccessCheck";
 
@@ -18,14 +18,15 @@ interface Props {
     explain: (problem: AccessProblem) => string;
     /** Whether hosts:exec is given that was not there before. */
     exec: boolean;
-    /** The user of the hosts as whom a role works. */
-    hostUser: string | undefined;
+    /** Null while the text is nothing the form can show. */
+    doc: AccessDocument | null;
 }
 
 // Findings are the mistakes, the warnings and the notes about a document.
-export default function Findings({ text, check, asText, allPermissions, explain, exec, hostUser }: Props) {
+export default function Findings({ text, check, asText, allPermissions, explain, exec, doc }: Props) {
     const t = useT();
     const { answer, current } = check;
+    const hostUser = doc?.host_user;
     const patterns = asText ? patternsIn(text) : [];
     return (
         <>
