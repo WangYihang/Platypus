@@ -4,7 +4,7 @@
 type, and wanglei allows it. The recording and the activity log say who typed when. A remote desktop (#645) is shared by the same rules:
 what is said of a terminal below holds for it too, and [Remote desktops](#remote-desktops) has what is different. Terminals are built first.
 
-| Drawing | 1440 | 390 |
+| Terminals: the built page. Desktops: a drawing | 1440 | 390 |
 |---|---|---|
 | Sharing: the link, and who is there | ![](share-terminal/1-share-1440.webp) | ![](share-terminal/1-share-390.webp) |
 | Lina asks to type; zhaomin restarts nginx | ![](share-terminal/2-ask-1440.webp) | ![](share-terminal/2-ask-390.webp) |
@@ -61,6 +61,7 @@ into a root shell. The owner's terminal keeps its user.
   If the owner's browser does not answer in 3 seconds, the guest begins with an empty screen and a line that says so.
 - **Not chosen:** keeping the last output on the server. It costs memory for every terminal, breaks in the middle of vim, and shows what the owner no longer sees.
 - **Size.** The owner's window decides. A guest gets the same columns and rows, in a smaller font down to 8 px, and then scrolls. A guest never changes the size.
+  A window that grows shows again lines that scrolled out of it. If the guest does not have as many, their page asks for the screen again (`redraw`).
 - **What was typed** never goes to guests, with or without `recordings:read-input`: they get output only, so a password that the terminal does not show stays unseen. The owner
   does not get the guest's keys either. File transfers (`sz`, `rz`) stay between the host and the owner's browser.
 - **A slow guest** never holds back the terminal. With 1 MiB waiting they are cut, and their page joins again with a new screen.
