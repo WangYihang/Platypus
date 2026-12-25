@@ -80,6 +80,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
   [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
 
+## v2.2.0 (2026-12-25)
+
 ### Added (v2.2.0)
 
 - (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some
@@ -301,10 +303,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Needs updated agents.
 - (inventory) A host that only connects again, such as by another way, is no longer collected from anew. It is
   when the data is older than its interval, after a restart of the host, a failure, or an update of the plugin.
-- (alerts) Changing where an existing alert channel sends now re-checks that the editor may read everything the
-  channel is told of — its events, host details and weekly summary — not only when a switch is first turned on. An
-  editor with `alerts:manage` but without the matching read, or a token scoped that way, is refused, and the message
-  names the missing permission. Renaming, turning a channel on or off, and its language are unaffected.
+- (alerts) A new address of an alert channel asks for the rights to all that the channel tells. A new name, language or
+  *off* does not. Servers with roles or tokens of their own that manage alert channels should upgrade soon.
 
 ### Removed (v2.2.0)
 

@@ -31,8 +31,8 @@ LEFT_OUT = {
     "list_hosts_by_tag": "list_hosts does more",
 }
 
-# Words that Python reserves, or that the generator renames otherwise.
-NAMES = ["async=async_", "from=from_"]
+# Words that Python or pydantic uses, or that the generator renames otherwise.
+NAMES = ["async=async_", "from=from_", "copy=copy_"]
 
 
 def spec_hash() -> str:

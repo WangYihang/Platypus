@@ -47,7 +47,7 @@ gh auth status                              # "Logged in to github.com", scope r
    [what is new](whats-new.md): first what an operator must do.
    **If this release fixes a security problem**, write its version into
    `scripts/secure-from`: servers with an older one then tell their administrators
-   so. Otherwise leave the file as it is. It says v2.1.0 now.
+   so. Otherwise leave the file as it is. It says v2.2.0 now.
 5. **An upgrade from the release before works**, server and agent, with a copy
    of real data ([upgrading](upgrading.md)).
 6. **Name the version** everywhere, then look at the difference:

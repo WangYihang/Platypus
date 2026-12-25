@@ -8,9 +8,9 @@
   "website/src/i18n/plugins.zh.yaml": "39931f6cc0002178",
   "website/src/i18n/pages.zh.yaml": "23ed40fda5a466cc",
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
-  "docs/zh/install.md": "b79dffb872ad1679",
-  "docs/zh/quickstart.md": "7fc3b7ce96cf3f9b",
-  "website/data/changelog.yaml#zh": "707ce900cb79b4ef",
+  "docs/zh/install.md": "559ceb964d5a7f0b",
+  "docs/zh/quickstart.md": "c5bb659d7924b59c",
+  "website/data/changelog.yaml#zh": "2cdba384e6173cf0",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -172,11 +172,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "87f4c5fe1b27294c",
+    "hash": "384e5c55e4fa69e4",
     "date": "2026-12-25"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "3f2fc8a4f8e2d71a",
+    "hash": "ab02e84960039876",
     "date": "2026-12-25"
   },
   "docs/zh/hardening.md": {
@@ -300,11 +300,11 @@
     "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {
-    "hash": "b044bd8280888145",
+    "hash": "0bd6a5bb16c52783",
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
-    "hash": "9bc5500a02f5c571",
+    "hash": "c0429c5288018590",
     "date": "2026-12-25"
   }
 }

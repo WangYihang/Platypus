@@ -6,6 +6,56 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: v2.2.0
+    slug: v2.2.0
+    en:
+      new:
+        - "[Remote desktop](docs/remote-desktop.md) in the browser: over RDP on Windows, elsewhere over a VNC server that already runs. Every desktop is recorded. It is off until an administrator turns it on. It was tried with Windows Server 2022, and not with macOS yet."
+        - "Share a [terminal](docs/terminal.md#sharing-a-terminal) or a [desktop](docs/remote-desktop.md#sharing-a-desktop) with a link: up to 10 people look on, and one of them types after you allow it."
+        - "[Invite somebody with a link](docs/permissions.md#links-to-join-and-for-a-new-password): they choose their own name and password. A forgotten password is set the same way."
+        - "Access to a project can [end by itself](docs/permissions.md#access-that-ends), or be limited to [some of its hosts](docs/permissions.md#only-some-hosts-of-a-project) by tag. A role can name [a user of the hosts](docs/permissions.md#a-user-of-the-hosts-for-a-role), as which its people work."
+        - "Many hosts at once: [add or remove SSH keys](docs/inventory/access.md#adding-and-removing-keys), [send a file](docs/transfers.md#one-file-to-many-hosts) and [search the logs](docs/hosts.md#search-logs)."
+        - "The page of a host shows [who works on it](docs/hosts.md#who-works-on-a-host), and a restart or a stop names the others first."
+        - "Alerts: [take one](docs/alerts.md#who-works-on-an-alert) and comment on it, get [messages in Chinese](docs/alerts.md#channels) and a [weekly summary](docs/alerts.md#weekly-summary), by mail with a PDF."
+        - "[Ready-made scripts](docs/scripts.md#ready-made-scripts) for ten common tasks, and scripts that run once on [each new host](docs/scripts.md#new-hosts)."
+        - "A [terminal in a container](docs/inventory/software.md#container-terminal) of Docker or Podman, in the web UI and with `platypus-cli`."
+        - "The guides and an [API reference](https://platypus.overflow.host/docs/api-reference/) are in the web UI under Help, in English and Chinese, also without internet access."
+        - "[Keyboard shortcuts](docs/keyboard.md) for every page: `?` shows those that work there."
+      upgrade:
+        - "Upgrade soon if roles or access tokens of your own manage alert channels: this release repairs a security problem with them."
+        - "Back up first. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
+        - "The agents go on working as they are. Only a file to many hosts, a role that names a user of the hosts, and shorter ways between hosts behind other hosts need upgraded ones."
+        - "With several replicas, upgrade all of them before you use shared terminals or the new limits of access: [older ones do not know them](docs/upgrading.md#from-v210-to-v220)."
+        - "Alert channels stay English until you choose Chinese in the channel."
+      breaking:
+        - "In the API, a command that the host could not run is an error, 409 with the code [`not_run`](docs/api.md#errors), and no longer a 200 with a field `error`."
+        - "The Swagger UI of the server is gone. Its address leads to the API reference under Help, after a sign-in. `/swagger/doc.json` stays."
+        - "In a JSON webhook, the `event` of an alert can also be `taken` or `released`."
+        - "In the browser, a new folder is `Alt+N`, and only `Alt` with a number switches servers. The desktop app takes `Ctrl` as well."
+    zh:
+      new:
+        - "在浏览器里使用[远程桌面](docs/remote-desktop.md)：Windows 使用 RDP，其他系统使用已经在运行的 VNC 服务。每次使用都会录像。默认关闭，需由管理员开启。已在 Windows Server 2022 上测试，尚未在 macOS 上测试。"
+        - "通过链接共享[终端](docs/terminal.md#sharing-a-terminal)或[桌面](docs/remote-desktop.md#sharing-a-desktop)：最多 10 人可以观看；经你允许后，其中一人可以输入。"
+        - "[用链接邀请他人](docs/permissions.md#links-to-join-and-for-a-new-password)：对方自己选择用户名和密码。忘记密码时，也用这样的链接设置新密码。"
+        - "对项目的访问可以[自动结束](docs/permissions.md#access-that-ends)，也可以按标签限定为[部分主机](docs/permissions.md#only-some-hosts-of-a-project)。角色可以指定[主机上的用户](docs/permissions.md#a-user-of-the-hosts-for-a-role)，使用这个角色的人以该用户的身份操作。"
+        - "同时操作多台主机：[添加或移除 SSH 公钥](docs/inventory/access.md#adding-and-removing-keys)、[发送文件](docs/transfers.md#one-file-to-many-hosts)和[搜索日志](docs/hosts.md#search-logs)。"
+        - "主机页面会显示[谁正在操作这台主机](docs/hosts.md#who-works-on-a-host)；重启或停止之前会先列出其他人。"
+        - "告警：可以[由某人处理](docs/alerts.md#who-works-on-an-alert)并添加评论，支持[中文消息](docs/alerts.md#channels)和[每周摘要](docs/alerts.md#weekly-summary)，邮件中的摘要附有 PDF。"
+        - "十个[现成脚本](docs/scripts.md#ready-made-scripts)，用于常见工作；脚本还可以在[每台新主机](docs/scripts.md#new-hosts)上运行一次。"
+        - "可以在网页界面里或用 `platypus-cli` 打开 Docker 和 Podman [容器里的终端](docs/inventory/software.md#container-terminal)。"
+        - "网页界面的“帮助”里有使用指南和 [API 参考](https://platypus.overflow.host/zh/docs/api-reference/)，提供中文和英文，没有互联网时也能查看。"
+        - "每个页面都有[键盘快捷键](docs/keyboard.md)：按 `?` 查看当前页面可用的快捷键。"
+      upgrade:
+        - "如果你自定义的角色或访问令牌可以管理告警渠道，请尽快升级：此版本修复了与之相关的一个安全问题。"
+        - "请先备份。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自己导出数据库。"
+        - "已有的 agent 可以继续使用。只有向多台主机发送文件、指定了主机用户的角色，以及经由其他主机连接时选择较短的路径，需要升级 agent。"
+        - "有多个副本时，请先升级所有副本，再使用共享终端和新的访问限制：[旧副本不认识它们](docs/upgrading.md#from-v210-to-v220)。"
+        - "告警渠道仍然使用英文，需要中文时请在渠道里选择。"
+      breaking:
+        - "主机无法运行命令时，API 返回 409 和错误代码 [`not_run`](docs/api.md#errors)，不再返回带有 `error` 字段的 200。"
+        - "服务端不再有 Swagger UI。原来的地址会转到“帮助”里的 API 参考，需要先登录。`/swagger/doc.json` 保留。"
+        - "JSON webhook 中，告警的 `event` 还可能是 `taken` 或 `released`。"
+        - "在浏览器里，新建文件夹是 `Alt+N`；切换服务端只能用 `Alt` 加数字。桌面应用里仍然可以用 `Ctrl`。"
   - heading: v2.1.0
     slug: v2.1.0
     en:

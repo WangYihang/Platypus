@@ -108,6 +108,7 @@ func TestChannelAddressAndUnsentMessages(t *testing.T) {
 	for _, q := range []string{
 		`INSERT INTO alert_deliveries (id, channel_id, state, next_attempt_at, created_at) VALUES ('d', ?, 'failed', 0, 0)`,
 		`INSERT INTO event_notices (id, channel_id, event, at, data, due_at, delivery_id) VALUES ('e', ?, 'terminal.opened', 0, '{}', 0, 'd')`,
+		`INSERT INTO alert_deliveries (id, channel_id, state, next_attempt_at, created_at, summary) VALUES ('w', ?, 'failed', 0, 0, '{}')`,
 	} {
 		if _, err := f.db.ExecContext(t.Context(), q, ch.ID); err != nil {
 			t.Fatal(err)
@@ -118,10 +119,11 @@ func TestChannelAddressAndUnsentMessages(t *testing.T) {
 		_, err := f.svc.UpdateAlertChannel.Do(t.Context(), caller, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: map[string]string{"url": "https://hooks.example/y"}}})
 		return err
 	}
-	if err := move(); KindOf(err) != apierror.CodeForbidden {
-		t.Errorf("one failed: %v", err)
+	// An event and a weekly summary.
+	if err := move(); KindOf(err) != apierror.CodeForbidden || !strings.Contains(err.Error(), "activity:read, hosts:read, inventory:read") {
+		t.Errorf("two failed: %v", err)
 	}
-	if _, err := f.db.ExecContext(t.Context(), `UPDATE alert_deliveries SET state = 'sent' WHERE id = 'd'`); err != nil {
+	if _, err := f.db.ExecContext(t.Context(), `UPDATE alert_deliveries SET state = 'sent'`); err != nil {
 		t.Fatal(err)
 	}
 	if err := move(); err != nil {
