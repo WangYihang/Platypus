@@ -39,9 +39,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Changed (v2.3.0)
 
 - (activity) While the database is busy or away, the server tries to write a row of the activity log again until it
-  succeeds, in order, and writes what is waiting before it ends. Up to 4096 rows wait; then each action waits up to 3
-  seconds more. A row that is not written after all is named in the server's log as `activity.lost`, with the action, the
-  host and the user, and counted in the metric `platypus_activity_lost_total`.
+  succeeds, in order, together with the messages to channels about it. It writes what is waiting before it ends. Up to
+  4096 rows wait; then each action waits up to 3 seconds more. A row that is not written after all is named in the
+  server's log as `activity.lost`, with the action, the host and the user, and counted in the metric
+  `platypus_activity_lost_total`.
 
 ### Removed (v2.3.0)
 

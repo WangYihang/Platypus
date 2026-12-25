@@ -17,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 func TestMain(m *testing.M) { pgtest.Main(m) }
@@ -163,48 +164,61 @@ func TestTheServerEndsWhileTheDatabaseIsAway(t *testing.T) {
 	})
 }
 
+// The lock opens right when the time of the first try is up. The row and what
+// channels are told of it come together then, each once.
 func TestARealLock(t *testing.T) {
+	t.Setenv("PLATYPUS_CA_KEK", strings.Repeat("ab", 32)) // what a channel has is sealed
 	open, where, lock := storage.Open, filepath.Join(t.TempDir(), "platypus.db"), `DELETE FROM activities`
 	if pgtest.Enabled() {
 		open, where, lock = storage.OpenURL, pgtest.NewDatabase(t, ""), `LOCK TABLE activities`
 	}
-	var dbs [2]*storage.DB // as two servers have them
-	for i := range dbs {
-		db, err := open(where)
+	must := func(err error) {
+		t.Helper()
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+	var dbs [2]*storage.DB // as two servers have them
+	for i := range dbs {
+		db, err := open(where)
+		must(err)
 		t.Cleanup(func() { _ = db.Close() })
 		dbs[i] = db
 	}
+	must(dbs[0].Users().Create(t.Context(), &user.User{ID: "u", Username: "lina", PasswordHash: "x", Role: "admin"}))
+	project := &storage.Project{ID: "p", Name: "p", Slug: "p", CreatedBy: "u"}
+	must(dbs[0].Projects().Create(t.Context(), project))
+	must(dbs[0].Alerts().CreateChannel(t.Context(), &storage.AlertChannel{
+		ID: "c", ProjectID: "p", Name: "c", Kind: "json", Enabled: true, Events: []string{storage.EventTerminalOpened},
+	}, nil, 10, "u", time.Now()))
 	other, err := dbs[0].BeginTx(t.Context(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(err)
 	defer func() { _ = other.Rollback() }()
-	if _, err := other.Exec(lock); err != nil {
-		t.Fatal(err)
-	}
-	failed := make(chan error, 100)
+	_, err = other.Exec(lock)
+	must(err)
+
+	var tries []error
 	r := start(func(ctx context.Context, ev *storage.Activity) error {
+		context.AfterFunc(ctx, func() { _ = other.Rollback() })
 		err := dbs[1].Activities().Record(ctx, ev)
-		if err != nil {
-			failed <- err
-		}
+		tries = append(tries, err)
 		return err
 	}, 10, 100*time.Millisecond)
-	record(r, "a", "b")
-	for range 2 {
-		if err := <-failed; storage.IsRefused(err) {
-			t.Fatalf("a lock counts as a refusal: %v", err)
-		}
-	}
-	if err := other.Rollback(); err != nil {
-		t.Fatal(err)
-	}
+	r.Record(Input{Category: storage.CategorySession, Action: "shell.open", ProjectID: &project.ID})
+	record(r, "after")
 	r.Close()
+
+	if len(tries) < 3 || tries[0] == nil || storage.IsRefused(tries[0]) {
+		t.Errorf("tries: %v", tries)
+	}
 	rows, _, err := dbs[0].Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{})
-	if err != nil || len(rows) != 2 || rows[0].Action != "b" || rows[1].Action != "a" {
-		t.Errorf("%d rows, %v", len(rows), err)
+	must(err)
+	if len(rows) != 2 || rows[0].Action != "after" || rows[1].Action != "shell.open" {
+		t.Errorf("%d rows", len(rows))
+	}
+	told := 0
+	must(dbs[0].QueryRow(`SELECT COUNT(*) FROM event_notices WHERE event = ?`, storage.EventTerminalOpened).Scan(&told))
+	if told != 1 {
+		t.Errorf("channels are told %d times", told)
 	}
 }
