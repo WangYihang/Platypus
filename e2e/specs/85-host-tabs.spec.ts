@@ -1,11 +1,11 @@
 import type { Page } from "@playwright/test";
 
 import { loginAsAdmin } from "../fixtures/auth";
-import { expectAccessible } from "../fixtures/axe";
+import { barriers, expectAccessible } from "../fixtures/axe";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/test";
 
-// Work on several hosts at once (#681): a tab for each.
+// Work on several hosts at once (#681): a tab for each, and two side by side.
 const HOSTS = "/projects/default/hosts";
 const strip = (page: Page) => page.getByRole("navigation", { name: "Open hosts" });
 const tabs = (page: Page) => strip(page).getByRole("link");
@@ -75,4 +75,36 @@ test("each host keeps its page in a tab, and is not asked for behind another", a
     await expect(page).toHaveURL(/host-web-fra-02/);
     await expect(tabs(page)).toHaveCount(3);
     await expectAccessible(page);
+});
+
+test("two hosts side by side show the same page", async ({ page }) => {
+    await openTwo(page);
+    await page.getByRole("button", { name: "Show side by side" }).click();
+    await page.getByRole("menuitem", { name: "web-fra-02" }).click();
+    await expect(shown(page)).toHaveCount(2);
+    await view(page, "Usage").click();
+    const [left, right] = [shown(page).nth(0), shown(page).nth(1)];
+    await expect(left.getByRole("heading", { name: "CPU" })).toBeVisible();
+    await expect(right.getByRole("heading", { name: "CPU" })).toBeVisible();
+    await expect(page).toHaveURL(`${HOSTS}/host-web/usage`);
+
+    // The time is that of both, and the address goes with the one in use.
+    const week = (side: typeof left) => side.getByRole("tab", { name: "7 days" });
+    await week(right).click();
+    await expect(page).toHaveURL(`${HOSTS}/host-web-fra-02/usage`);
+    await expect(week(left)).toHaveAttribute("aria-selected", "true");
+
+    const width = async () => (await right.boundingBox())!.width;
+    const before = await width();
+    await page.getByRole("separator", { name: "Widths of the two hosts" }).press("ArrowLeft");
+    expect(await width()).toBeGreaterThan(before);
+    // Both have the same parts, each within a region with the name of its host.
+    await expect(page.getByRole("region", { name: "web-fra-02", exact: true })).toBeVisible();
+    expect((await barriers(page)).filter((b) => !b.startsWith("landmark-unique"))).toEqual([]);
+
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await expect(shown(page)).toHaveCount(1);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("button", { name: "Show one host only" }).click();
+    await expect(shown(page)).toHaveCount(1);
 });
