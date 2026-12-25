@@ -268,7 +268,3 @@ sha256sum -c SHA256SUMS
 `backup.json` has the version, the time and what was left out; `platypus.db` is the
 SQLite database, `files/` the data directory, and `keys/` the KEK and the
 TLS key.
-
-## Versions without the command
-
-v2.0.0 and older have no `backup`: [back up by hand](upgrading.md#back-up-v200-by-hand).

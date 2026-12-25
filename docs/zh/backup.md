@@ -223,7 +223,3 @@ sha256sum -c SHA256SUMS
 
 `backup.json` 里有版本、时间和没有包含的内容；`platypus.db` 是 SQLite 数据库，`files/` 是数据目录，
 `keys/` 是 KEK 和 TLS 密钥。
-
-## 没有这条命令的版本
-
-v2.0.0 和更早的版本没有 `backup`，请[手动备份](upgrading.md#手动备份-v200)。

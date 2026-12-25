@@ -40,7 +40,7 @@ Before you start:
 
 - Back up the database and the key that encrypts the CA. Without a backup you cannot go back to rc.1.
 - Upgrade the server first and let its first start finish. It changes the database. With 1,000 hosts and a year of data this took 3 to 8 minutes on SQLite and about 1 minute on PostgreSQL.
-- Replace each agent within 30 days of the day it was enrolled. Their certificates last 30 days and cannot be renewed. For most of them **Upgrade…** in the web interface fails. The guide has [a command for Linux and macOS](../../docs/upgrading.md#agents-of-v200-rc1). On Windows, stop the agent and run a new install command.
+- Replace each agent within 30 days of the day it was enrolled. Their certificates last 30 days and cannot be renewed. For most of them **Upgrade…** in the web interface fails. The guide has [a command for Linux and macOS](/docs/v2.2/upgrading/#agents-of-v200-rc1). On Windows, stop the agent and run a new install command.
 - If the server is behind a reverse proxy, set `--trusted-proxy`. The Helm chart does this when an Ingress is enabled.
 - Reading files on hosts now needs the role Operator. Viewer is not enough.
 - Sign your own plugins again before you upgrade the server.

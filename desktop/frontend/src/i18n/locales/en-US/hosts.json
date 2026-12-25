@@ -114,10 +114,6 @@
         "title": "No hosts yet",
         "hint": "A host appears here once its agent enrolls into this project. Generate an install command or an enrollment token, then run the agent on the target machine."
     },
-    "rc1": {
-        "note": "An agent of v2.0.0-rc.1 that the install command started cannot upgrade itself. Run this on its Linux or macOS host instead:",
-        "docs": "Agents of v2.0.0-rc.1"
-    },
     "approve": {
         "done": "Host approved",
         "conflictHint": "Approve as a new host, or let it replace the host it conflicts with",

@@ -6,7 +6,6 @@ export const GUIDES = {
     backup: "backup/",
     marketplace: "plugins/users/#setting-up-a-marketplace",
     mcp: "mcp/",
-    rc1Agents: "upgrading/#agents-of-v200-rc1",
     roleJSON: "permissions/#roles-as-json",
     upgrade: "upgrading/",
     webhook: "alert-webhook/",

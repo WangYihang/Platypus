@@ -16,15 +16,17 @@ export const published = new Set(sidebar.flatMap((s) => s.pages));
 /** The ids that GitHub and the website give the headings of a Markdown file. */
 export const idsOf = (text: string) => headingsOf(text).map((h) => h.id);
 
-/** What does not add up in "corrections": the release, its pages, and the section of main they lead to. */
+/** What does not add up in "corrections": the release, its pages, and the section they lead to, of main or of the release "in". */
 export function wrongCorrections(list: Correction[], has: (v: Version, file: string) => boolean): string[] {
-    return list.flatMap(({ version, pages, link }) => {
-        const v = versions.find((x) => x.id === version && x.tag), [file = "", id] = link.split("#");
+    return list.flatMap(({ version, pages, link, in: target = main.id }) => {
+        const v = versions.find((x) => x.id === version && x.tag), to = versions.find((x) => x.id === target), [file = "", id] = link.split("#");
         const say = (what: string) => `data/docs.yaml: corrections: ${what}`;
         if (!v) return [say(`"${version}" is no release in "versions"`)];
+        if (!to) return [say(`"${target}" is no version in "versions"`)];
         const wrong = pages.filter((p) => !has(v, p)).map((p) => say(`${version} has no page ${p}`));
-        if (!has(main, file)) wrong.push(say(`${link}: main has no such page`));
-        else if (id !== undefined && !idsOf(read(`docs/${file}`)).includes(id)) wrong.push(say(`${link}: the page has no such heading`));
+        const text = path.join(rootOf(to), "docs", file); // a release is only there after scripts/prepare.ts
+        if (!has(to, file)) wrong.push(say(`${link}: ${to.id} has no such page`));
+        else if (id !== undefined && existsSync(text) && !idsOf(read(text)).includes(id)) wrong.push(say(`${link}: the page has no such heading`));
         return wrong;
     });
 }

@@ -352,8 +352,8 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 
 ### 升级 agent
 
-把选中的 agent 升级到最新版本，每次四个。v2.0.0-rc.1 的 agent [要用另一种方法](upgrading.md#v200-rc1-的-agent)，
-还有一些 agent [不能升级](agent-link.md#重启后自动运行和自我升级)。
+把选中的 agent 升级到最新版本，每次四个。有些 agent
+[不能升级](agent-link.md#重启后自动运行和自我升级)。
 
 每个 agent 下载大约 11 MB；很多 agent 同时下载时是 25 MB。服务端等待结果 5 分钟。网络慢时，agent 最多会继续 30 分钟，
 在它报告之前，结果是未知的。

@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
   "docs/zh/install.md": "559ceb964d5a7f0b",
   "docs/zh/quickstart.md": "c5bb659d7924b59c",
-  "website/data/changelog.yaml#zh": "2cdba384e6173cf0",
+  "website/data/changelog.yaml#zh": "13c841e9095a675c",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -136,7 +136,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "1618b92f340e7daf",
+    "hash": "7d13f0a180df3e33",
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
@@ -148,11 +148,11 @@
     "date": "2026-12-25"
   },
   "docs/zh/api.md": {
-    "hash": "e52e327a9ef911df",
+    "hash": "47c62080fd35068a",
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
-    "hash": "f56ed71bb3b74ed3",
+    "hash": "d2ffb3b5040557c3",
     "date": "2026-12-25"
   },
   "docs/zh/big-screen.md": {
@@ -172,7 +172,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "384e5c55e4fa69e4",
+    "hash": "2391cfd2db884e39",
     "date": "2026-12-25"
   },
   "docs/zh/deploy-kubernetes.md": {
@@ -200,7 +200,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/hosts.md": {
-    "hash": "3556a42e58bc90d3",
+    "hash": "45ea301945a34da3",
     "date": "2026-12-25"
   },
   "docs/zh/inspections.md": {
@@ -252,11 +252,11 @@
     "date": "2026-12-25"
   },
   "docs/zh/performance.md": {
-    "hash": "131744fdc05501bd",
-    "date": "2026-12-24"
+    "hash": "97541b52436b15aa",
+    "date": "2026-12-25"
   },
   "docs/zh/permissions.md": {
-    "hash": "b9f7a746a152faba",
+    "hash": "7b7b32289bbe356e",
     "date": "2026-12-25"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -276,8 +276,8 @@
     "date": "2026-12-24"
   },
   "docs/zh/port-forwarding.md": {
-    "hash": "2b82e855374f7f57",
-    "date": "2026-12-24"
+    "hash": "6c48e843d8706eee",
+    "date": "2026-12-25"
   },
   "docs/zh/remote-desktop.md": {
     "hash": "502d24d3cf31e5c1",
@@ -300,7 +300,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {
-    "hash": "0bd6a5bb16c52783",
+    "hash": "31e8d5cc01d78108",
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
