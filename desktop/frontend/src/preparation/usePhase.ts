@@ -8,6 +8,8 @@ export type Phase = "running" | "ready" | "failed";
 // A host that is ready within a second is not announced.
 const QUIET_MS = 1000;
 const READY_MS = 5000;
+// A server may be set to install nothing.
+const AWAITED_MS = 60_000;
 
 /** What the bar shows: nothing in the first second, and at the end for a
  *  moment that the host is ready, if it was seen running. */
@@ -26,6 +28,21 @@ export function usePhase(p: Preparation | undefined): Phase | undefined {
     if (!round || seen !== round) return undefined;
     if (state === "running") return "running";
     return state === "done" ? "ready" : undefined;
+}
+
+/** Whether the first round of a host may still begin: bare is that it has no
+ *  plugin and had no round. That is not expected for longer than a minute. */
+export function useAwaited(bare: boolean): boolean {
+    const [over, setOver] = useState(false);
+    useEffect(() => {
+        if (!bare) return;
+        const timer = setTimeout(() => setOver(true), AWAITED_MS);
+        return () => {
+            clearTimeout(timer);
+            setOver(false);
+        };
+    }, [bare]);
+    return bare && !over;
 }
 
 /** Reads what failed on the page of a host again whenever more of it works,
