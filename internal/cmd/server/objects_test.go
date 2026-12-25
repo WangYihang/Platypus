@@ -30,7 +30,8 @@ func TestObjectsMigrate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	prefix := "migrate-" + filepath.Base(dataDir)
+	// The last part is 001 in every run, and a bucket may outlive one.
+	prefix := "migrate-" + filepath.Base(filepath.Dir(dataDir))
 	cfg := &config.Options{
 		DataDir: dataDir, ObjectsS3Endpoint: endpoint, ObjectsS3Bucket: bucket, ObjectsS3Prefix: prefix,
 		ObjectsS3PathStyle: true, ObjectsS3AccessKeyID: user, ObjectsS3SecretAccessKey: secret,
