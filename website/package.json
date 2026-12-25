@@ -7,7 +7,8 @@
   },
   "scripts": {
     "dev": "node scripts/prepare.ts && ASTRO_TELEMETRY_DISABLED=1 astro dev",
-    "build": "node scripts/prepare.ts && ASTRO_TELEMETRY_DISABLED=1 astro build && mv dist/zh/404/index.html dist/zh/404.html && pagefind --site dist",
+    "build": "node scripts/prepare.ts && ASTRO_TELEMETRY_DISABLED=1 astro build && mv dist/zh/404/index.html dist/zh/404.html && pagefind --site dist && pnpm run build:demo",
+    "build:demo": "cd ../desktop/frontend && pnpm install --frozen-lockfile && pnpm exec vite build -c vite.demo.config.ts --outDir ../../website/dist/demo --emptyOutDir",
     "preview": "astro preview",
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check && tsc -b && node scripts/check-data.ts && node scripts/zh.ts && node scripts/check-install.ts && node scripts/check-links.ts && node scripts/release.ts --check",
     "zh:done": "node scripts/zh.ts --done",

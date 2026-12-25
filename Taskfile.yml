@@ -851,6 +851,14 @@ tasks:
       - task: _e2e
         vars: { SCRIPT: screenshots }
 
+  e2e:browser-demo:
+    desc: Build the demo in the browser (desktop/frontend/demo) and test its files
+    cmds:
+      - task: _deps:frontend
+      - task: e2e:deps
+      - cd desktop/frontend && pnpm run build:demo
+      - cd e2e && pnpm run browser-demo {{.CLI_ARGS}}
+
   perf:web:
     desc: How fast the web UI is, on a slow line and with 1,000 hosts
     summary: |

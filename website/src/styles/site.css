@@ -95,10 +95,10 @@ dialog.search p { padding: 16px; color: var(--color-text-secondary); font-size: 
     .page { padding-block: 36px 64px; }
     .btn kbd, .bar .wide { display: none; }
 }
-/* On a phone the tabs take two rows; the name above them leads to the first page. */
+/* On a phone the tabs take up to two rows; the name above them leads to the first page. */
 @media (max-width: 540px) {
-  .tabs { display: grid; grid-template-columns: repeat(3, max-content); column-gap: 16px; }
-  .tabs a { padding-block: 5px 6px; }
+  .tabs { flex-wrap: wrap; margin-inline: -6px; }
+  .tabs a { padding: 5px 6px 6px; }
   .tabs a:first-child { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

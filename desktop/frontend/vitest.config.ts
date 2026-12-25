@@ -38,7 +38,7 @@ export default defineConfig({
                 test: {
                     name: "node",
                     environment: "node",
-                    include: ["src/**/*.{test,spec}.ts", "vite/**/*.test.ts"],
+                    include: ["{src,demo}/**/*.{test,spec}.ts", "vite/**/*.test.ts"],
                 },
             },
             {
