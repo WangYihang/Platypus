@@ -65,6 +65,8 @@ func Run(cfg *config.Options) {
 	// ops listener serving /readyz), ends only once the drain is done.
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	through := func() bool { return true } // that of forceStop; called behind the defers below
+	defer func() { through() }()
 	ctx, stopRun := context.WithCancel(context.Background())
 	defer stopRun()
 
@@ -225,7 +227,7 @@ func Run(cfg *config.Options) {
 	stopAt := time.Now()
 	flushBy = stopAt.Add(cfg.ShutdownGrace + stopRest + stopFlushed)
 	if sigCtx.Err() != nil { // nobody waits for the end before a restore
-		forceStop(stopAt, cfg.ShutdownGrace)
+		through = forceStop(stopAt, cfg.ShutdownGrace)
 	}
 	log.L.Info("shutdown_draining", "grace", cfg.ShutdownGrace.String(),
 		"hint", "/readyz answers 503; in-flight requests and streams get the grace to finish")

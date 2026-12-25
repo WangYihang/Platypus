@@ -65,9 +65,10 @@ func (s stopping) run(start time.Time) {
 	})
 }
 
-// forceStop ends the process stopForced after the time of a stop is up.
-func forceStop(start time.Time, grace time.Duration) {
-	time.AfterFunc(time.Until(start.Add(grace+stopRest+stopForced)), func() {
+// forceStop ends the process stopForced after the time of a stop is up, unless
+// through is called before: when nothing is left to do.
+func forceStop(start time.Time, grace time.Duration) (through func() bool) {
+	return time.AfterFunc(time.Until(start.Add(grace+stopRest+stopForced)), func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		defer cancel()
 		drain.Within(ctx, func(context.Context) {
@@ -75,5 +76,5 @@ func forceStop(start time.Time, grace time.Duration) {
 				"hint", "the next start closes what is left open")
 		})
 		os.Exit(1)
-	})
+	}).Stop
 }
