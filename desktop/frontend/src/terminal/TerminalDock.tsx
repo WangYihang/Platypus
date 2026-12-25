@@ -7,6 +7,7 @@ import {
     useRef,
 } from "react";
 
+import LoadLater from "@/components/LoadLater";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,9 @@ import { useT, withTexts } from "@/i18n";
 import { useTerminals, whyNoTerminal } from "./terminals";
 
 // Most visits open no terminal, and see only the bar.
-const DockTabs = lazyPart(withTexts(() => import("./DockTabs"), "terminal"));
+const loadTabs = withTexts(() => import("./DockTabs"), "terminal");
+const DockTabs = lazyPart(loadTabs);
+const loadTerminal = () => Promise.all([loadTabs(), import("./OpenTerminal")]);
 const DockOffer = lazyPart(withTexts(() => import("./DockOffer"), "terminal"));
 
 // Below this an open terminal has fewer rows than the shell is told (see
@@ -67,7 +70,10 @@ export default function TerminalDock() {
         >
             {open && !maximized && <DockSeam dock={dock} height={height} setHeight={setHeight} />}
             {empty ? (
-                <EmptyDock host={host} why={why} open={open} toggle={toggle} />
+                <>
+                    {offered && !why && <LoadLater load={loadTerminal} />}
+                    <EmptyDock host={host} why={why} open={open} toggle={toggle} />
+                </>
             ) : (
                 <Suspense fallback={<StateView state="loading" what={t("layout:terminal.title")} />}>
                     <DockTabs toggle={toggle} />
