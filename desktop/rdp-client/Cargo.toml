@@ -1,0 +1,33 @@
+[package]
+name = "platypus-rdp-client"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "RDP for the page with the desktop of a host: IronRDP, without its own page"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ironrdp-connector = "=0.14.0"
+ironrdp-core = "=0.3.1"
+ironrdp-graphics = "=0.12.0"
+ironrdp-pdu = "=0.12.0"
+ironrdp-rdcleanpath = "=0.3.1"
+ironrdp-session = "=0.15.0"
+wasm-bindgen = "=0.2.130" # as WASM_BINDGEN_VERSION in Taskfile.yml
+x509-cert = { version = "0.3", default-features = false, features = ["std"] }
+
+# Random numbers of the browser, for the libraries above.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
+getrandom03 = { package = "getrandom", version = "0.3", features = ["wasm_js"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

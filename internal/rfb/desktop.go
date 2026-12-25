@@ -237,6 +237,10 @@ func (s *Session) resize(r rect) error {
 		return err
 	}
 	s.screen = size
+	s.watch.size.Store(&size)
+	if s.recorder != nil && s.watch.continuous.Load() {
+		return s.askChanges() // its area is still that of the old size
+	}
 	return nil
 }
 

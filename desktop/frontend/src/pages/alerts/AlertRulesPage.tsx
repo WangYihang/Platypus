@@ -82,7 +82,7 @@ export default function AlertRulesPage() {
                     />
                 }
             />
-            {access.known && !mayChange && <p className="text-xs text-text-muted">{access.need("alerts:manage")}.</p>}
+            {access.known && !mayChange && <p className="text-xs text-text-muted">{access.need("alerts:manage")}{t("common:fullStop")}</p>}
             {dialog?.do === "edit" && (
                 <AlertRuleDialog projectID={project.id} rule={dialog.rule} onClose={() => setDialog(null)} onSaved={reload} />
             )}

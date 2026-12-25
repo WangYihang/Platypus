@@ -13,7 +13,7 @@ export default function ApiFields({ fields, request = false }: { fields: Field[]
                     <span className="note">
                         {f.type}
                         {f.nullable && ` ${t("help:api.nullable")}`}
-                        {f.required === request && `, ${t(request ? "help:api.required" : "help:api.optional")}`}
+                        {f.required === request && `${t("common:comma")}${t(request ? "help:api.required" : "help:api.optional")}`}
                     </span>
                     {f.description && <p lang="en">{f.description}</p>}
                     <Values values={f.values} />
@@ -27,5 +27,5 @@ export default function ApiFields({ fields, request = false }: { fields: Field[]
 export function Values({ values, label }: { values: string[]; label?: string }) {
     const t = useT();
     if (values.length === 0) return null;
-    return <p className="note">{label ?? t("help:api.values")} {values.map((v, i) => [i > 0 && ", ", <code key={v}>{v}</code>])}</p>;
+    return <p className="note">{label ?? t("help:api.values")} {values.map((v, i) => [i > 0 && t("common:listComma"), <code key={v}>{v}</code>])}</p>;
 }

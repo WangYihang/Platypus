@@ -5,6 +5,7 @@ import { create } from "zustand";
 
 import { palette } from "../layout/theme";
 import { t } from "@/i18n";
+import { inDesktopApp } from "@/platform/desktop";
 import { nth } from "./list";
 
 export interface ServerProfile {
@@ -208,6 +209,13 @@ export function onServersChange(fn: () => void): () => void {
         }
     };
     return useServersStore.subscribe(wrapped);
+}
+
+/** Whether this client can use several servers. A server that serves the page
+ *  allows it no connection to another one (internal/api/security_headers.go). */
+export function severalServers(): boolean {
+    const here = window.location.origin;
+    return inDesktopApp() || !listServers().some(({ url }) => `${url.toLowerCase()}/`.startsWith(`${here}/`));
 }
 
 // --- Function-export API ---------------------------------------------

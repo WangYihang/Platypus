@@ -17,6 +17,7 @@ import { type AlertChannel, deleteAlertChannel, testAlertChannel, updateAlertCha
 import { humanizeError } from "@/lib/humanizeError";
 import { useAlertChannels } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
+import { scheduleText } from "@/lib/schedule";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertChannelDialog from "./AlertChannelDialog";
@@ -24,6 +25,7 @@ import ChannelMessages from "./ChannelMessages";
 import { eventLabel } from "./kinds";
 import { type T, useT, word } from "@/i18n";
 import Trans from "@/i18n/Trans";
+import { reasonText } from "@/lib/detailText";
 
 // What is open over the page; a channel of null is a new one.
 type Dialog = { do: "edit"; channel: AlertChannel | null } | { do: "turn off" | "delete"; channel: AlertChannel };
@@ -177,6 +179,12 @@ function channelColumns(t: T, { testing, test, turn, open }: Actions): CompleteC
                             · {t("alerts:message.events", { count: w.events.length })}
                         </span>
                     )}
+                    {w.weekly_summary && (
+                        <span className="text-text-secondary" title={scheduleText(w.weekly_summary)}>
+                            {" "}
+                            · {t("alerts:message.weeklySummary")}
+                        </span>
+                    )}
                 </>
             ),
         },
@@ -222,7 +230,7 @@ function LastMessage({ channel: w }: { channel: AlertChannel }) {
             <span className="text-danger">
                 <Trans
                     k="alerts:channels.failed"
-                    values={{ error: w.last_error }}
+                    values={{ error: reasonText(w.last_error) }}
                     parts={{ time: <RelativeTime value={new Date(w.last_error_at_ms)} /> }}
                 />
             </span>

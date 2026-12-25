@@ -1,9 +1,9 @@
 # Working together: alerts (#655) and hosts (#656)
 
-**Status: the part about hosts (#656) is built, the part about alerts (#655) is proposed.** At 3 a.m. five people get the same message: one takes the alert, the others see
+**Status: accepted and built.** At 3 a.m. five people get the same message: one takes the alert, the others see
 it and go on sleeping. Before somebody restarts nginx on web-01, they see that a colleague has a terminal open there.
 
-| Drawing | 1440 | 390 |
+| Picture | 1440 | 390 |
 |---|---|---|
 | Alerts: who has which | ![](working-together/1-alerts-1440.webp) | ![](working-together/1-alerts-390.webp) |
 | One alert: who has it, comments, last time | ![](working-together/2-alert-1440.webp) | ![](working-together/2-alert-390.webp) |
@@ -121,13 +121,10 @@ No new permission.
 - Reserving or locking a host, who works in the list of hosts, how long a terminal has been idle.
 - SSH logins that do not go through Platypus: the page of logins shows those.
 
-## Questions for the owner
+## Decisions of the owner
 
-1. **Two buttons, *take* and *acknowledge*?** Recommended: yes. Lina takes "disk 97%" at 3:00, and acknowledges only what
-   needs no work. Cost: people learn one more word, and a row has one more button.
-2. **May giving back wake people?** Recommended: yes, with the urgency of the alert. Lina gives a critical alert back at 4:00
-   and nobody else would know. Cost: now and then a second message at night for the same alert.
-3. **May viewers see who works on a host?** Recommended: yes, as they can read it in the activity log today. A viewer sees "wanglei,
-   terminal, 42 minutes". Cost: it is easier to see than before; to hide it, a role must lose the activity log too.
-4. **Tell the colleague that a restart is coming?** Recommended: later, with #619. Wanglei would read "admin restarts nginx" in
-   their terminal. Cost of waiting: until then, whoever restarts has to call or write to them.
+1. **Two buttons, *take* and *acknowledge*:** yes. Lina takes "disk 97%" at 3:00, and acknowledges only what needs no work.
+2. **Giving back may wake people:** yes, with the urgency of the alert. Lina gives a critical alert back at 4:00 and nobody
+   else would know.
+3. **Viewers see who works on a host:** yes, as they can read it in the activity log.
+4. **Telling the colleague that a restart is coming:** with #619. Until then, whoever restarts calls or writes to them.

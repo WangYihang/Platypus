@@ -35,7 +35,7 @@ export default function RemoteDesktopSettings() {
     };
     return (
         <div className="grid max-w-180 gap-4">
-            {access.known && !canChange && <Alert>{access.need("projects:settings")}.</Alert>}
+            {access.known && !canChange && <Alert>{access.need("projects:settings")}{t("common:fullStop")}</Alert>}
             {!policy.server_enabled && <ServerOff>{t("desktop:policy.serverOff")}</ServerOff>}
             <Card header={t("desktop:policy.title")}>
                 <FeatureSwitch

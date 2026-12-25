@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // AuditItem is an item of a kind that has its items in host_audit_items.
@@ -48,6 +49,26 @@ func (r *HostAuditsRepo) store() snapshotStore {
 // collection.
 func (r *HostAuditsRepo) Get(ctx context.Context, hostID string) (*HostSnapshot, error) {
 	return r.store().get(ctx, hostID)
+}
+
+// OneOfEach returns the item of typ, of which a host has one, of each host of
+// a project whose collection is from since or later, as JSON by host id.
+func (r *HostAuditsRepo) OneOfEach(ctx context.Context, projectID, typ string, since time.Time) (map[string]json.RawMessage, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT i.host_id, i.details FROM host_audits a JOIN host_audit_items i ON i.host_id = a.host_id AND i.kind = a.kind
+		WHERE a.project_id = ? AND a.kind = ? AND i.type = ? AND a.collected_at_unix >= ?`, projectID, r.kind, typ, since.Unix())
+	if err != nil {
+		return nil, fmt.Errorf("host_audit_items: of each host: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]json.RawMessage{}
+	for rows.Next() {
+		var id, raw string
+		if err := rows.Scan(&id, &raw); err != nil {
+			return nil, err
+		}
+		out[id] = json.RawMessage(raw)
+	}
+	return out, rows.Err()
 }
 
 // Save replaces the host's snapshot, items and findings. The snapshot's

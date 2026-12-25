@@ -74,6 +74,13 @@ func TestAlertRoutes(t *testing.T) {
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?seen_from_ms=x", status: 400},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?limit=x", status: 400},
 		routeCase{role: "operator", method: "GET", path: base + "/alerts?seen_before_ms=1", status: 200, want: `{"alerts":[]}`},
+		routeCase{role: "viewer", method: "POST", path: base + "/alerts/take", body: ack(finding), status: 403},
+		routeCase{role: "operator", method: "POST", path: base + "/alerts/take", body: `[]`, status: 400},
+		routeCase{role: "operator", method: "POST", path: base + "/alerts/take", body: ack(finding), status: 200, want: `{"taken":1,"others":[]}`},
+		routeCase{role: "operator", method: "POST", path: base + "/alerts/release", body: ack(finding), status: 200, want: `{"released":1}`},
+		routeCase{role: "viewer", method: "POST", path: base + "/alerts/" + finding + "/comments", body: `{"body":"x"}`, status: 403},
+		routeCase{role: "operator", method: "POST", path: base + "/alerts/" + finding + "/comments", body: `{"body":"x"}`, status: 201},
+		routeCase{role: "operator", method: "DELETE", path: base + "/alerts/" + finding + "/comments/x", status: 404},
 		routeCase{role: "viewer", method: "POST", path: base + "/alerts/acknowledge", body: ack(finding), status: 403},
 		routeCase{role: "operator", method: "POST", path: base + "/alerts/acknowledge", body: `[]`, status: 400},
 		routeCase{role: "operator", method: "POST", path: base + "/alerts/acknowledge", body: ack(finding, "x"), status: 404},
@@ -102,7 +109,7 @@ func TestAlertRoutes(t *testing.T) {
 		routeCase{role: "admin", method: "POST", path: base + "/alert_deliveries/x/retry", status: 404},
 		routeCase{role: "admin", method: "PATCH", path: base + "/alert_rules/x", body: `{"enabled":false}`, status: 404},
 	))
-	if changed != 4 {
-		t.Fatalf("%d changes announced, want one for the acknowledgement, the rule turned off, the new one and the channel", changed)
+	if changed != 7 {
+		t.Fatalf("%d changes announced, want one for taking, giving back, the comment, the acknowledgement, the rule turned off, the new one and the channel", changed)
 	}
 }

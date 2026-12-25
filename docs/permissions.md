@@ -71,7 +71,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used; [complete commands](#commands-in-the-activity-log) in the activity log | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | | ✓ | ✓ |
-| `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
+| `alerts:ack` | Acknowledge, take and mute alerts, comment on them | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | ✓ | ✓ |
 | `recordings:read-input` | With `recordings:read`, see in recordings [what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
 | `desktops:open` | Open the [remote desktop](remote-desktop.md) of any host of the project, with mouse and keyboard; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |

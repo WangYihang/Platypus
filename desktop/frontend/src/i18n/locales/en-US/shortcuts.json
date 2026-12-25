@@ -40,7 +40,7 @@
             "search": "Go to the search field of the page",
             "terminal": "Open or close the terminal",
             "closeTransfers": "Close the list of transfers",
-            "server": "Switch to the server with this number"
+            "server": "Switch to the server with this number (desktop app)"
         }
     }
 }

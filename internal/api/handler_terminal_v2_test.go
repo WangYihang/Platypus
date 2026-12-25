@@ -518,7 +518,9 @@ func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
 			time.Sleep(20 * time.Millisecond)
 		}
 		if len(rows) == 0 || !strings.Contains(rows[0].Meta, `"recorded":`+strconv.FormatBool(want == "5on")) || (len(rows) == 2) != (want == "5failed") {
-			t.Errorf("%s: rows %+v", want, rows)
+			for _, row := range rows {
+				t.Errorf("%s: %+v", want, *row)
+			}
 		}
 	}
 }

@@ -132,6 +132,18 @@ func bothExamples(t *testing.T) []oneMessage {
 	late := alert(storage.AlertOomKill, storage.AlertEventOpened, "web-01")
 	late.State = storage.AlertResolved
 	add("alert told late", message{total: map[string]int{storage.AlertEventOpened: 1}, listed: []storage.NoticedAlert{late}})
+	const taken, released = storage.AlertEventTaken, storage.AlertEventReleased
+	has := func(name string, a storage.NoticedAlert) storage.NoticedAlert {
+		a.TakenBy, a.TakenByName = "u", name
+		return a
+	}
+	add("alert with somebody on it", message{total: map[string]int{storage.AlertEventOpened: 1},
+		listed: []storage.NoticedAlert{has("lina", alert(storage.AlertUsageHigh, storage.AlertEventOpened, "web-01"))}})
+	add("alerts taken", message{total: map[string]int{taken: 2}, listed: []storage.NoticedAlert{
+		has("lina", alert(storage.AlertUsageHigh, taken, "web-01")), has("", alert(storage.AlertServiceFailed, taken, "web-02"))}})
+	add("alert given back", message{total: map[string]int{released: 1}, listed: []storage.NoticedAlert{alert(storage.AlertUsageHigh, released, "web-01")}})
+	add("many hosts taken", many(func(_ int, a *storage.NoticedAlert) { *a = has("lina", *a) }, storage.AlertHostOffline, taken))
+	add("many hosts given back", many(same, storage.AlertHostOffline, released))
 	add("alerts deleted since", message{})
 
 	hosts := []storage.NoticedHost{{ID: "1", Name: "web-01", Online: true, At: ms}, {ID: "2", Name: "web-02", At: ms}, {ID: "3", Name: "web-03", At: ms - 9e5, ChangedAt: ms}}
@@ -172,6 +184,14 @@ func bothExamples(t *testing.T) []oneMessage {
 		}
 		add("event "+event, m)
 	}
+	add("weekly summary", message{summary: exampleSummary(now)})
+	quiet := storage.WeeklySummary{From: now.Add(-week), To: now, TimeZone: "Asia/Shanghai", Hosts: 18}
+	add("weekly summary, nothing to do", message{summary: &quiet})
+	over := quiet
+	over.Alerts = storage.WeekAlerts{Opened: 1, BySeverity: map[string]int{"high": 1}, MostFrequent: &storage.WeekRule{Name: "My rule", Kind: storage.AlertUsageHigh, Count: 1}}
+	add("weekly summary, all alerts over", message{summary: &over})
+	add("weekly summary, no hosts", message{summary: &storage.WeeklySummary{From: quiet.From, To: now, TimeZone: "UTC"}})
+	add("weekly summary, only its counts", message{summary: exampleSummary(now), brief: true})
 	add("test", message{test: true})
 	return out
 }
@@ -189,7 +209,7 @@ func TestWordsInBothLanguages(t *testing.T) {
 			text := m.text(5_000, plain)
 			fmt.Fprintf(&b, "\n%s\n%s\n(%s)\n", m.title(), text, label)
 			for _, line := range append(strings.Split(text, "\n"), m.title(), label) {
-				if line != "" && said[line] {
+				if line != "" && said[line] && !strings.HasPrefix(line, m.web) {
 					t.Errorf("%s: not translated: %s", e.name, line)
 				}
 			}

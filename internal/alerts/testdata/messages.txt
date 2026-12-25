@@ -240,6 +240,58 @@ Production：1 条新告警
 [中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 2026-12-22 05:12 UTC 终止了它，当时它占用 3072 MB。已于 2026-12-22 05:12 UTC 结束。
 (查看告警)
 
+## alert with somebody on it
+
+1 new alert in Production
+[medium] web-01: Disk /var is 93% full. At 90% or more for 15 min, up to 2026-12-22 05:12 UTC. lina is working on it.
+(Open alerts)
+
+Production：1 条新告警
+[中] web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 2026-12-22 05:12 UTC。lina 正在处理。
+(查看告警)
+
+## alerts taken
+
+2 alerts taken in Production
+[taken] web-01: Disk /var is 93% full. lina is working on it.
+[taken] web-02: 4 new problems. Somebody is working on it.
+(Open alerts)
+
+Production：2 条告警开始处理
+[处理中] web-01：磁盘 /var 已用 93%。lina 正在处理。
+[处理中] web-02：4 个新的故障。有人正在处理。
+(查看告警)
+
+## alert given back
+
+1 alert given back in Production
+[medium] web-01: Disk /var is 93% full. It was given back: nobody is working on it now.
+(Open alerts)
+
+Production：1 条告警无人处理
+[中] web-01：磁盘 /var 已用 93%。处理人已放弃处理，目前无人处理。
+(查看告警)
+
+## many hosts taken
+
+5 alerts taken in Production
+[taken] 5 hosts offline: web-01, web-02, web-03 and 2 more. lina is working on it.
+(Open alerts)
+
+Production：5 条告警开始处理
+[处理中] 5 台主机离线：web-01、web-02、web-03 等。lina 正在处理。
+(查看告警)
+
+## many hosts given back
+
+5 alerts given back in Production
+[medium] 5 hosts offline: web-01, web-02, web-03 and 2 more. It was given back: nobody is working on it now.
+(Open alerts)
+
+Production：5 条告警无人处理
+[中] 5 台主机离线：web-01、web-02、web-03 等。处理人已放弃处理，目前无人处理。
+(查看告警)
+
 ## alerts deleted since
 
 Alerts in Production that have been deleted since
@@ -375,6 +427,120 @@ Production：2 次巡检已结束
 [巡检已结束] Baseline：40 台主机中有 2 台未通过，1 项新增未通过，3 项已修复，2026-12-22 05:12 UTC
 [巡检已结束] Baseline：12 台主机中有 2 台未通过，没有检查完所有主机就放弃了，2026-12-22 05:12 UTC
 (查看活动)
+
+## weekly summary
+
+Production: weekly summary, Dec 15 to Dec 22
+Disks nearly full: 2 hosts
+db-fra-01: /var is 96% full
+web-fra-01: / is 91% full
+https://platypus.example.com/projects/production/hosts
+
+Security updates not installed: 5 hosts
+web-ams-01: 23 updates
+db-sjc-01: 18 updates
+mail-fra-01: 1 update, and 2 more
+https://platypus.example.com/projects/production/security
+
+Alerts of the week: 14, still active: 3
+1 critical, 5 high, 8 medium
+Most frequent: High usage, 6
+https://platypus.example.com/projects/production/alerts/list
+
+Offline for more than a day: 1 host
+files-ams-01: last seen Dec 20, 15:12
+https://platypus.example.com/projects/production/hosts?status=offline
+
+No data on disks or updates: 2 of 18 hosts
+build-mac-01, ci-ams-03
+
+(Open overview)
+
+Production：12月15日至12月22日的每周摘要
+磁盘将满：2 台主机
+db-fra-01：/var 已用 96%
+web-fra-01：/ 已用 91%
+https://platypus.example.com/projects/production/hosts
+
+安全更新未安装：5 台主机
+web-ams-01：23 个
+db-sjc-01：18 个
+mail-fra-01：1 个，另有 2 台
+https://platypus.example.com/projects/production/security
+
+本周告警：14 条，其中 3 条仍未结束
+严重 1 条，高 5 条，中 8 条
+最多的是“用量过高”：6 条
+https://platypus.example.com/projects/production/alerts/list
+
+离线超过 1 天：1 台主机
+files-ams-01：最后在线 12月20日 15:12
+https://platypus.example.com/projects/production/hosts?status=offline
+
+没有磁盘或更新数据：18 台主机中的 2 台
+build-mac-01、ci-ams-03
+
+(查看概览)
+
+## weekly summary, nothing to do
+
+Production: weekly summary, Dec 15 to Dec 22
+Everything is in order, 18 hosts checked
+
+(Open overview)
+
+Production：12月15日至12月22日的每周摘要
+一切正常，已检查 18 台主机
+
+(查看概览)
+
+## weekly summary, all alerts over
+
+Production: weekly summary, Dec 15 to Dec 22
+Alerts of the week: 1, all of them over
+1 high
+Most frequent: My rule, 1
+https://platypus.example.com/projects/production/alerts/list
+
+(Open overview)
+
+Production：12月15日至12月22日的每周摘要
+本周告警：1 条，均已结束
+高 1 条
+最多的是“My rule”：1 条
+https://platypus.example.com/projects/production/alerts/list
+
+(查看概览)
+
+## weekly summary, no hosts
+
+Production: weekly summary, Dec 15 to Dec 22
+The project has no hosts.
+
+(Open overview)
+
+Production：12月15日至12月22日的每周摘要
+项目中没有主机。
+
+(查看概览)
+
+## weekly summary, only its counts
+
+Production: weekly summary, Dec 15 to Dec 22
+Disks nearly full: 2 hosts
+Security updates not installed: 5 hosts
+Alerts of the week: 14, still active: 3
+Offline for more than a day: 1 host
+No data on disks or updates: 2 of 18 hosts
+(Open overview)
+
+Production：12月15日至12月22日的每周摘要
+磁盘将满：2 台主机
+安全更新未安装：5 台主机
+本周告警：14 条，其中 3 条仍未结束
+离线超过 1 天：1 台主机
+没有磁盘或更新数据：18 台主机中的 2 台
+(查看概览)
 
 ## test
 

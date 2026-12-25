@@ -330,6 +330,15 @@ export class Operations {
     }
 
     /**
+     * Comment on an alert
+     * Needs alerts:ack. Whoever may read the alert reads the comment. It is plain
+     * text and cannot be changed, only deleted. An alert may have 100.
+     */
+    commentAlert(pid: string, id: string, body: t.CommentAlertRequest): Promise<t.AlertCommentView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/${encodeURIComponent(id)}/comments`, { body });
+    }
+
+    /**
      * Compare hosts side by side
      * One section of 2 to 10 hosts of the project, from what is stored about
      * them, one row per item and one cell per host. A row is different, missing
@@ -523,6 +532,14 @@ export class Operations {
      */
     deleteAlertChannel(pid: string, id: string): Promise<t.DeletedAlertChannel> {
         return this.#http.json("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/alert_channels/${encodeURIComponent(id)}`);
+    }
+
+    /**
+     * Delete a comment on an alert
+     * Needs alerts:ack for the caller's own, alerts:manage for that of somebody else.
+     */
+    deleteAlertComment(pid: string, id: string, cid: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/${encodeURIComponent(id)}/comments/${encodeURIComponent(cid)}`);
     }
 
     /**
@@ -2360,8 +2377,8 @@ export class Operations {
 
     /**
      * Open the desktop of a host
-     * A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
-     * the host itself. A program sends its token in the Authorization header; a browser
+     * A WebSocket that speaks RFB, the protocol of VNC, or RDP beginning with
+     * RDCleanPath, with a desktop on a port of the host itself. A program sends its token in the Authorization header; a browser
      * cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
      * Both switches must be on, and the project must list the port. Whoever opens it
      * signs in at the desktop as with any VNC viewer; the server never learns the password.
@@ -2372,7 +2389,7 @@ export class Operations {
      * @param protocol The protocol
      * @param port The port on the host
      */
-    openDesktop(pid: string, agentId: string, protocol: "vnc" | (string & {}), port: number, query?: OpenDesktopQuery): Promise<void> {
+    openDesktop(pid: string, agentId: string, protocol: "vnc" | "rdp" | (string & {}), port: number, query?: OpenDesktopQuery): Promise<void> {
         return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/desktop/ws`, { query: { protocol: protocol, port: port, ...query } });
     }
 
@@ -2719,6 +2736,17 @@ export class Operations {
     }
 
     /**
+     * Give alerts back
+     * Needs alerts:ack. Nobody works on these alerts any more, and channels that
+     * were told of them hear so, with the urgency of the alert. Only open alerts that
+     * the caller has are changed and counted. An id that names no alert is a 404, as
+     * when taking them.
+     */
+    releaseAlerts(pid: string, body: t.ReleaseAlertsRequest): Promise<t.ReleasedAlerts> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/release`, { body });
+    }
+
+    /**
      * Remove a host and its agent
      * The agent deletes what it made on the host and ends. Its certificates are
      * revoked and the host is archived, also when the agent is offline or too old
@@ -3016,7 +3044,7 @@ export class Operations {
     /**
      * Change the remote desktop settings of a project
      * Replaces all of them, also for open desktops: one that is not allowed any more
-     * ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+     * ends. A desktop is named by protocol and port, such as vnc:5900 or rdp:3389. Needs
      * projects:settings.
      */
     setDesktopPolicy(pid: string, body: t.DesktopPolicyRequest): Promise<t.DesktopPolicyResponse> {
@@ -3191,6 +3219,18 @@ export class Operations {
      */
     stopContainer(pid: string, hid: string, cid: string, query?: StopContainerQuery): Promise<t.ContainerActionResult> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/${encodeURIComponent(cid)}/stop`, { query });
+    }
+
+    /**
+     * Take alerts
+     * Needs alerts:ack. The caller works on these alerts now, and channels that were
+     * told of them hear so. All or none: an id that names no alert of the project, or
+     * one of a kind the caller may not read, is a 404. Alerts that are not open or that
+     * the caller has already are not counted. One that somebody else has stays theirs
+     * and is in others, unless take_over is set.
+     */
+    takeAlerts(pid: string, body: t.TakeAlertsRequest): Promise<t.TakenAlerts> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/take`, { body });
     }
 
     /**
@@ -4653,6 +4693,8 @@ export interface ListWatchedFilesQuery {
 export interface OpenDesktopQuery {
     /** What the user was told about the recording: another value than it is ends the desktop */
     recorded?: boolean;
+    /** For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256> */
+    certificate?: string;
 }
 
 /** What pluginLogs can be asked for. */

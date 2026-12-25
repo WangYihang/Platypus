@@ -179,6 +179,24 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
+## From v2.2.0 to v2.3.0
+
+The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
+them. No setting has to change, and the agents need no upgrade.
+
+**Webhook (JSON)**: an alert in a message can now also have the `event` `taken` or `released`, when somebody
+[takes it or gives it back](alerts.md#who-works-on-an-alert). Change a program that takes everything but
+`opened` for the end of an alert.
+
+**Viewers see who works on a host**, on its page, because they may read the activity log. To hide it, use a role without
+[`activity:read`](permissions.md).
+
+**With several replicas**, set no [end of access](permissions.md#access-that-ends) and send no
+[link to join](permissions.md#links-to-join-and-for-a-new-password) until all of them are upgraded: an older one ignores the
+end without saying so, and does not know the link.
+
+**The database**: the migrations add tables and columns and change no data that is there.
+
 ## From v2.1.0 to v2.2.0
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
@@ -192,7 +210,7 @@ without a sign-in.
 **Alert channels** stay English until you choose Chinese in the channel. The Feishu bot of the
 server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` makes it English.
 
-**The database**: migrations 000127 to 000130 add columns, a table and indexes, and the permission
+**The database**: migrations 000127 to 000131 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel
 and scripts for new hosts, and turn on remote desktop, only when all of them are upgraded.
 

@@ -58,6 +58,7 @@ dist/
 examples/plugins/*/target/
 plugins/system/*/target/
 plugins/shared/*/target/
+desktop/rdp-client/target/
 
 # Wails desktop — un-ignore project scaffold under desktop/build/
 # (global build/ rule above would otherwise hide platform configs).

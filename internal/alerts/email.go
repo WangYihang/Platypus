@@ -171,6 +171,11 @@ func (m message) emailText() string {
 func (m message) emailHTML() string {
 	href, label := m.link()
 	lines := strings.Split(m.text(emailText, html.EscapeString), "\n")
+	for i, l := range lines {
+		if m.summary != nil && strings.HasPrefix(l, m.web+"/") {
+			lines[i] = `<a href="` + html.EscapeString(l) + `">` + html.EscapeString(l) + `</a>`
+		}
+	}
 	return "<!DOCTYPE html><html lang=\"" + string(m.language) + "\"><body style=\"font-family:sans-serif;font-size:14px\">\n<h3>" + html.EscapeString(m.title()) +
 		"</h3>\n<p>" + m.lateLine("</p>\n<p>") + strings.Join(lines, "<br>\n") + "</p>\n<p><a href=\"" + html.EscapeString(href) + "\">" + label +
 		"</a></p>\n<p style=\"color:#666;font-size:12px\">" + html.EscapeString(m.why()) + "</p>\n</body></html>\n"

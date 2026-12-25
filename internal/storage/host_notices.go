@@ -184,8 +184,12 @@ type ChannelDelivery struct {
 	CreatedAt int64
 	Opened    int
 	Resolved  int
+	Taken     int
+	Released  int
 	Hosts     HostCounts
 	Events    int
+	// Summary: it is a weekly summary, which tells nothing else.
+	Summary bool
 }
 
 // ChannelDeliveries returns one page of a channel's messages, the latest
@@ -195,8 +199,9 @@ func (r *AlertsRepo) ChannelDeliveries(ctx context.Context, channelID string, pa
 	const alerts, hosts = `(SELECT COUNT(*) FROM alert_notices n WHERE n.delivery_id = alert_deliveries.id AND n.event = `,
 		`(SELECT COUNT(*) FROM host_notices h WHERE h.delivery_id = alert_deliveries.id AND h.online = `
 	q, args := `SELECT id, channel_id, state, attempts, next_attempt_at, error, COALESCE(finished_at, 0), created_at,
-		`+alerts+`'`+AlertEventOpened+`'), `+alerts+`'`+AlertEventResolved+`'), `+hosts+`1), `+hosts+`0),
-		(SELECT COUNT(*) FROM event_notices e WHERE e.delivery_id = alert_deliveries.id)
+		`+alerts+`'`+AlertEventOpened+`'), `+alerts+`'`+AlertEventResolved+`'), `+alerts+`'`+AlertEventTaken+`'), `+alerts+`'`+AlertEventReleased+`'),
+		`+hosts+`1), `+hosts+`0),
+		(SELECT COUNT(*) FROM event_notices e WHERE e.delivery_id = alert_deliveries.id), CASE WHEN summary = '' THEN 0 ELSE 1 END
 		FROM alert_deliveries WHERE channel_id = ?`, []any{channelID}
 	after, afterArgs, err := by.after(page.Cursor)
 	if err != nil {
@@ -209,7 +214,7 @@ func (r *AlertsRepo) ChannelDeliveries(ctx context.Context, channelID string, pa
 	out, next, err := queryPage(ctx, r.db, q+by.sql(), args, page.Size(), func(s rowScanner) (*ChannelDelivery, error) {
 		d := &ChannelDelivery{}
 		return d, s.Scan(&d.ID, &d.ChannelID, &d.State, &d.Attempts, &d.NextAttemptAt, &d.Error, &d.FinishedAt, &d.CreatedAt,
-			&d.Opened, &d.Resolved, &d.Hosts.Online, &d.Hosts.Offline, &d.Events)
+			&d.Opened, &d.Resolved, &d.Taken, &d.Released, &d.Hosts.Online, &d.Hosts.Offline, &d.Events, &d.Summary)
 	}, func(d *ChannelDelivery) []string { return by.cursor(intKey(d.CreatedAt), d.ID) })
 	if err != nil {
 		return nil, "", fmt.Errorf("alert_deliveries: of a channel: %w", err)

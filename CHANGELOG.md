@@ -42,9 +42,29 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
   `GET /api/v1/projects/{pid}/host_work`; MCP: `list_host_work`. See
   [the guide](docs/hosts.md#who-works-on-a-host). Migration 000135.
+- (alerts) **Who works on an alert, and comments** (#655): *Take* shows the others your name in place of the state,
+  *Take over* and *Give back* are in the details. Comments say what was wrong and what was done, and are shown again
+  when the same happens on that host. A channel that told of the alert also tells when it is taken, silently, and
+  when it is given back. **The JSON of a webhook has two new values of an alert's `event`, `taken` and `released`**, and
+  `taken_by`. In Chinese the open state is now 未确认. API: `POST alerts/take`, `alerts/release` and
+  `alerts/{id}/comments`; command line: `alert take`. During a rolling update a server that is not upgraded yet can send such a
+  message without its proper text. See [the guide](docs/alerts.md#who-works-on-an-alert). Migration 000136.
+- (alerts) **A weekly summary to a channel** (#654): disks that are nearly full, security updates that are not installed,
+  the alerts of the week and hosts that are gone, at a weekday and time of your choice and in the language of the channel.
+  Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
+  [the guide](docs/alerts.md#weekly-summary). Migration 000138.
 
 ### Added (v2.2.0)
 
+- (ui) **A browser no longer offers to add a second server**, which its page may not
+  connect to. It says to open the address of the other server instead; the desktop app
+  still connects to several, and `Alt+1` to `Alt+9` belong to it.
+- (ui) **The keyboard is led back** after the command palette, the preview of a recording,
+  a remote desktop and *Show more*. The preview of a recording is a dialog now.
+- (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
+  containers takes them in turn, and names each one that the time did not reach.
+- (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
+  message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
   for its messages, mails and tests. Existing channels stay English, and so does
   *Webhook (JSON)*. The server's Feishu bot stays Chinese; `--notify-language`
@@ -67,6 +87,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   permission `desktops:open` belongs to administrators only. The clipboard has a
   switch of its own, off. The activity log has who opened which desktop and for how
   long. See [remote desktop](docs/remote-desktop.md). Migration 000129.
+- (server, ui) **Windows desktops over RDP** (#645): list `rdp:3389` in the project to open
+  them. The password goes to Windows encrypted, so the server cannot read it, and a desktop
+  without Network Level Authentication is refused for that reason. The certificate of the
+  desktop is shown the first time and remembered for the host. No clipboard and no sound
+  yet. Migration 000131.
 - (server, ui) **Every desktop is recorded** (#645), with all keys, clicks and pasted
   texts, and the page says so before it opens. *Activity → Recordings* plays it, with the
   pointer, a ring at each click and the keys at the lower edge. What was typed takes

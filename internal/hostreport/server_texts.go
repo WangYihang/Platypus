@@ -23,11 +23,11 @@ func (w writer) findingText(f *operations.ReportFinding) findingText {
 	return w.chinese(id, "", findingText{f.Title, f.Description, f.Remediation})
 }
 
-// evidence of hardware and services is written by the server, a detail in
+// evidence of hardware, services and packages is written by the server, a detail in
 // each line. That of other checks is what stands on the host.
 func (w writer) evidence(f *operations.ReportFinding) string {
 	kind, _, _ := strings.Cut(f.CheckID, ".")
-	if kind != "hardware" && kind != "services" {
+	if kind != "hardware" && kind != "services" && kind != "package_audit" {
 		return f.Evidence
 	}
 	lines := strings.Split(f.Evidence, "\n")

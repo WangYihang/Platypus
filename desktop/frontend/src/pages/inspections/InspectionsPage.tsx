@@ -57,7 +57,7 @@ export default function InspectionsPage() {
                         icon={<ClipboardCheck />}
                         title={t("inspections:none")}
                         description={t("inspections:noneWhy")}
-                        action={add || (access.known && <p className="text-xs text-text-muted">{access.need("alerts:manage")}.</p>)}
+                        action={add || (access.known && <p className="text-xs text-text-muted">{access.need("alerts:manage")}{t("common:fullStop")}</p>)}
                     />
                 }
             />
