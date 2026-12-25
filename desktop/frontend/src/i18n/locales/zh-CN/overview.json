@@ -97,7 +97,7 @@
         "approval": "主机审批",
         "agentUpgrade": "agent 升级",
         "pluginUpdate": "插件更新",
-        "noAlert": "没有未处理的告警。",
+        "noAlert": "没有未确认的告警。",
         "allOnline": "所有主机都在线。",
         "someAway_other": "{{count}} 台主机离线超过 {{days}} 天，其余都在线。",
         "allAway_other": "所有主机都已离线超过 {{count}} 天。",

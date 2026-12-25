@@ -236,6 +236,8 @@
         "title": "Sent to channels",
         "opened": "Alert to {{channel}}",
         "resolved": "End of the alert to {{channel}}",
+        "taken": "Who works on it to {{channel}}",
+        "released": "That nobody works on it to {{channel}}",
         "last": "The last {{n}} of {{total}}."
     },
     "detail": {
@@ -366,6 +368,10 @@
         "opened_other": "{{count}} new alerts",
         "resolved_one": "{{count}} alert over",
         "resolved_other": "{{count}} alerts over",
+        "taken_one": "{{count}} alert taken",
+        "taken_other": "{{count}} alerts taken",
+        "released_one": "{{count}} alert given back",
+        "released_other": "{{count}} alerts given back",
         "offline_one": "{{count}} host offline",
         "offline_other": "{{count}} hosts offline",
         "online_one": "{{count}} host online",
@@ -462,5 +468,42 @@
         "hostLine": "Alerts are muted until {{time}}",
         "hostRuleLine": "Alerts of “{{rule}}” are muted until {{time}}",
         "because": "{{who}}: {{reason}}"
+    },
+    "people": {
+        "take": "Take",
+        "takeFree": "Take {{n}} that nobody has",
+        "takeOver": "Take over",
+        "giveBack": "Give back",
+        "has": "{{who}} is on it",
+        "works": "{{who}} is working on it",
+        "youWork": "You are working on it",
+        "had": "{{who}} worked on it",
+        "since": "Since <time/>",
+        "taken_one": "You are working on {{count}} alert now",
+        "taken_other": "You are working on {{count}} alerts now",
+        "theyHave_one": "{{who}} is already working on it",
+        "theyHave_other": "{{who}} is already working on {{count}} of them",
+        "othersHave_one": "Someone else is already working on {{count}} of them",
+        "othersHave_other": "Others are already working on {{count}} of them",
+        "givenBack": "Given back: nobody is working on it now",
+        "changed": "Nothing changed: the alert is not open any more, or someone else has it",
+        "failed": "Could not change who works on it: {{error}}"
+    },
+    "comments": {
+        "title": "Comments",
+        "number_one": "{{count}} comment",
+        "number_other": "{{count}} comments",
+        "lastTime": "Comments from last time",
+        "same": "Alerts like this one",
+        "span": "{{from}} to {{to}}",
+        "spanBy": "{{from}} to {{to}}, {{who}} worked on it",
+        "placeholder": "What was the cause, and what was done",
+        "post": "Comment",
+        "whoReads": "Everyone who may see this alert can read it. Do not enter passwords.",
+        "tooLong": "{{n}} characters, {{most}} at most",
+        "failed": "Could not save the comment",
+        "delete": "Delete comment",
+        "deleteTitle": "Delete this comment?",
+        "deleteNote": "It cannot be restored."
     }
 }

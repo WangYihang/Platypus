@@ -14,6 +14,10 @@ export type AlertState = api.AlertView["state"];
 
 export type Alert = api.AlertView;
 
+export type AlertComment = api.AlertCommentView;
+
+export type TakenAlerts = api.TakenAlerts;
+
 export type AlertDelivery = api.AlertDeliveryView;
 
 /** A message to a channel, with how much it told. */
@@ -45,7 +49,7 @@ export interface AlertQuery {
     host_id?: string;
 }
 
-/** The most alerts one request may acknowledge. */
+/** The most alerts one request may acknowledge or take. */
 export const MAX_ACKNOWLEDGE = 200;
 
 const base = (pid: string) => `/api/v1/projects/${encodeURIComponent(pid)}`;
@@ -71,6 +75,32 @@ export async function acknowledgeAlerts(pid: string, ids: readonly string[]): Pr
         done += j.acknowledged;
     }
     return done;
+}
+
+/** takeAlerts gives open alerts to the caller, with over also those that somebody else has. */
+export async function takeAlerts(pid: string, ids: readonly string[], over: boolean): Promise<TakenAlerts> {
+    const all: TakenAlerts = { taken: 0, others: [] };
+    for (let i = 0; i < ids.length; i += MAX_ACKNOWLEDGE) {
+        const j = await postJSON<TakenAlerts>(`${base(pid)}/alerts/take`, { ids: ids.slice(i, i + MAX_ACKNOWLEDGE), take_over: over });
+        all.taken += j.taken;
+        all.others.push(...j.others);
+    }
+    return all;
+}
+
+/** releaseAlert returns how many alerts, 0 or 1, the caller had and gave back. */
+export async function releaseAlert(pid: string, id: string): Promise<number> {
+    return (await postJSON<api.ReleasedAlerts>(`${base(pid)}/alerts/release`, { ids: [id] })).released;
+}
+
+const commentsPath = (pid: string, id: string) => `${base(pid)}/alerts/${encodeURIComponent(id)}/comments`;
+
+export function commentAlert(pid: string, id: string, body: string): Promise<AlertComment> {
+    return postJSON(commentsPath(pid, id), { body });
+}
+
+export function deleteAlertComment(pid: string, id: string, comment: string): Promise<void> {
+    return authJSON(`${commentsPath(pid, id)}/${encodeURIComponent(comment)}`, { method: "DELETE" });
 }
 
 export type AlertRules = Pick<api.AlertRulesPage, "rules" | "collection_interval_sec">;

@@ -204,13 +204,13 @@
     "turnOff": {
         "title": "停用“{{name}}”？",
         "channel": "还没有发出的消息会作废，停用期间发生的事以后也不会补发。告警仍保留在列表里。",
-        "rule": "它的未处理告警会结束。停用期间发生的事，以后重新启用也不会补发告警。",
+        "rule": "它尚未恢复的告警会结束。停用期间发生的事，以后重新启用也不会补发告警。",
         "do": "停用"
     },
     "delete": {
         "title": "删除“{{name}}”？",
         "channel": "规则不再向它发送，它的发送记录也会删除。告警仍保留在列表里。",
-        "rule": "它的未处理告警会结束。它产生过的告警仍保留在列表里。",
+        "rule": "它尚未恢复的告警会结束。它产生过的告警仍保留在列表里。",
         "doChannel": "删除渠道",
         "doRule": "删除规则",
         "done": "“{{name}}”已删除",
@@ -229,6 +229,8 @@
         "title": "发送到的渠道",
         "opened": "告警发到 {{channel}}",
         "resolved": "告警结束的消息发到 {{channel}}",
+        "taken": "开始处理的消息发到 {{channel}}",
+        "released": "无人处理的消息发到 {{channel}}",
         "last": "共 {{total}} 条，这里是最近的 {{n}} 条。"
     },
     "detail": {
@@ -241,7 +243,7 @@
         "openScript": "打开脚本"
     },
     "state": {
-        "open": "未处理",
+        "open": "未确认",
         "acknowledged": "已确认",
         "resolved": "已恢复"
     },
@@ -299,7 +301,7 @@
             "items": "一次采集中同一类超过 10 个，合成一条告警。",
             "files": "这些不会产生告警，之后的变化才会。一次扫描中超过 10 处，合成一条告警。",
             "keys": "这些是基线，不会产生告警，之后新出现的才会。以前的审计结果没有保存，所以无法推算过去的告警。",
-            "past": "告警未处理期间再次发生的，只增加它的次数，不另外告警。",
+            "past": "告警未恢复期间再次发生的，只增加它的次数，不另外告警。",
             "scripts": "这些不会产生告警，之后的运行才会。每个脚本一条告警，在新主机上失败时另有一条。"
         },
         "covers_other": "规则适用于 {{count}} 台主机。",
@@ -328,14 +330,14 @@
         "row": "{{host}} 上的“{{title}}”",
         "none": "还没有告警",
         "noneWhy": "主机上出现新情况时产生告警。第一次检查时主机上已有的内容只作为基线。",
-        "noneOpen": "没有未处理的告警",
+        "noneOpen": "没有未确认的告警",
         "noneOpenWhy": "没有需要查看的新情况。第一次检查时主机上已有的内容只作为基线，不会告警。",
         "showPast": "显示以前的告警",
         "rules": "查看规则"
     },
     "acknowledge": {
         "do": "确认",
-        "doOpen": "确认 {{n}} 条未处理的",
+        "doOpen": "确认其中未确认的 {{n}} 条",
         "done_other": "已确认 {{count}} 条告警",
         "already": "别人已经确认过了",
         "failed": "无法确认：{{error}}"
@@ -344,6 +346,8 @@
     "message": {
         "opened_other": "{{count}} 条新告警",
         "resolved_other": "{{count}} 条告警已结束",
+        "taken_other": "{{count}} 条告警开始处理",
+        "released_other": "{{count}} 条告警无人处理",
         "offline_other": "{{count}} 台主机离线",
         "online_other": "{{count}} 台主机上线",
         "events_other": "{{count}} 个其他事件",
@@ -405,7 +409,7 @@
         "moved": "现在到 {{time}} 结束",
         "end": "立即结束",
         "endTitle": "现在结束这条静音？",
-        "endNote": "期间出现、现在仍未处理的告警会马上发送。",
+        "endNote": "期间出现、现在仍未确认的告警会马上发送。",
         "ended": "静音已结束",
         "cancel": "取消静音",
         "cancelTitle": "取消这条静音？",
@@ -433,5 +437,38 @@
         "hostLine": "告警已静音，到 {{time}}",
         "hostRuleLine": "“{{rule}}”的告警已静音，到 {{time}}",
         "because": "{{who}}：{{reason}}"
+    },
+    "people": {
+        "take": "由我处理",
+        "takeFree": "由我处理无人处理的 {{n}} 条",
+        "takeOver": "接手",
+        "giveBack": "放弃处理",
+        "has": "{{who}} 处理中",
+        "works": "{{who}} 正在处理",
+        "youWork": "你正在处理",
+        "had": "由 {{who}} 处理",
+        "since": "开始时间：<time/>",
+        "taken_other": "{{count}} 条告警现在由你处理",
+        "theyHave_other": "{{who}} 已在处理其中 {{count}} 条",
+        "othersHave_other": "其中 {{count}} 条已有其他人处理",
+        "givenBack": "已放弃处理，目前无人处理",
+        "changed": "没有变化：告警的状态或处理人刚刚改变",
+        "failed": "无法更改处理人：{{error}}"
+    },
+    "comments": {
+        "title": "评论",
+        "number_other": "{{count}} 条评论",
+        "lastTime": "上次发生时的评论",
+        "same": "查看同类告警",
+        "span": "{{from}} 至 {{to}}",
+        "spanBy": "{{from}} 至 {{to}}，由 {{who}} 处理",
+        "placeholder": "原因是什么，做了什么处理",
+        "post": "发表评论",
+        "whoReads": "有权查看此告警的人都能看到。请勿填写密码。",
+        "tooLong": "共 {{n}} 个字符，最多 {{most}} 个",
+        "failed": "无法保存评论",
+        "delete": "删除评论",
+        "deleteTitle": "删除这条评论？",
+        "deleteNote": "删除后无法恢复。"
     }
 }
