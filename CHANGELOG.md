@@ -73,6 +73,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.3.0)
 
+- (ui) Screen readers read the name of the downloader in the dialog that adds a host, and the terminals in the panel as a list of tabs only.
 - (server) **A server with hundreds of hosts stops within its grace period.** With 272 hosts it took up to 107 s, longer than
   Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of
   each link kept a processor busy for nothing; the server went on collecting from its hosts and telling them of relays; and
