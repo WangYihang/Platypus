@@ -54,7 +54,7 @@ groups:
     small:
       - h: Installation
         p: The server is one program with the web interface and a database in it. It also runs with Docker, Docker Compose or Helm.
-        more: '<a href="/quickstart/">Quick start</a>, <a href="/try/">demo</a>, <a href="/download/">download</a>'
+        more: '<a href="/quickstart/">Quick start</a>, <a href="/try/">local demo</a>, <a href="/download/">download</a>'
       - h: Systems
         p: There are agents for Linux, macOS and Windows. The tests ran on {distributions} Linux distributions.
         more: '<a href="/platforms/">Which feature works on which system</a>'

@@ -6,7 +6,9 @@ h1: Platypus
 sub: 开源主机管理系统
 lead: Platypus 由服务端和安装在各主机上的 agent 组成。部署后，可在浏览器中使用终端、传输文件、查看主机信息并接收告警。
 start: 快速开始
-look: 本地演示
+demo: 在线演示
+demoIs: 在线演示直接在浏览器中运行，所有数据均为虚构。
+local: 在容器中运行本地演示
 version: 当前版本 {version}
 test: 当前版本 {version}，测试版
 # 用在快速开始和下载页的命令旁边。

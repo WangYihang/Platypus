@@ -109,7 +109,7 @@ func TestRenderInstallScriptPS1_ServerCA(t *testing.T) {
 		"[PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
 		"$AgentToken = '",
 		"$AgentServerKey = '" + testServerKey + "'",
-		"--server-key $AgentServerKey",
+		`"--server-key=$AgentServerKey" $AgentToken`,
 		"/v1/artifacts/windows/$Arch/latest",
 		// Windows PowerShell 5.1 defaults to TLS 1.0, which the
 		// ingress listener rejects.
@@ -126,7 +126,7 @@ func TestRenderInstallScriptPS1_SystemTrustByDefault(t *testing.T) {
 	if strings.Contains(got, "ServerCertificateValidationCallback") {
 		t.Errorf("PS1 script overrides certificate validation without a server CA\n%s", got)
 	}
-	if !strings.Contains(got, "--server-key $AgentServerKey") {
+	if !strings.Contains(got, `"--server-key=$AgentServerKey" $AgentToken`) {
 		t.Errorf("PS1 script does not pass --server-key\n%s", got)
 	}
 }

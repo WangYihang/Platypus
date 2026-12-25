@@ -19,6 +19,8 @@ settings, is in the [changelog](../CHANGELOG.md).
   sign-in. Programs still get the description at `/swagger/doc.json`.
 - **Two keys changed in the browser**: a new folder is `Alt+N`, and only `Alt` with a number
   switches servers. The desktop app takes `Ctrl` as well.
+- **No desktop app to download yet.** Use the web UI, or
+  [build the app](../desktop/README.md#build) from the source.
 - **The agents need no upgrade** for anything on this page. A terminal in a container from the
   command line needs the new `platypus-cli`.
 

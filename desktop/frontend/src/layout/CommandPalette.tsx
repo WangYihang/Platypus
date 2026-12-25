@@ -1,7 +1,7 @@
 import { Monitor, Plus, Server, Settings2, TerminalSquare } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useDeferredValue, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { switchServer } from "@/lib/auth";
 import type { Host } from "@/lib/api";
@@ -75,9 +75,10 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
     const guides = useGuideCommands(query, go);
     const { hosts, more } = useHostSuggestions(project?.id, typed);
 
+    const { pathname } = useLocation();
+
     const commands = useMemo((): Command[] => {
         const slug = project?.slug;
-        const at = window.location.pathname;
         const server = t("layout:palette.server");
         const hostCommands = slug ? hosts.map((h) => hostCommand(h, t("layout:nav.hosts"), go(hostHref(slug, h.id)))) : [];
         const near = hosts.filter((h) => h.id === hostID || (query && mentions(h, query))).slice(0, HOSTS_WITH_VIEWS);
@@ -115,7 +116,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
                     label: p.name,
                     hint: t("layout:palette.project"),
                     keywords: p.slug,
-                    run: go(sameSectionHref(p.slug, at)),
+                    run: go(sameSectionHref(p.slug, pathname)),
                 })),
             ...pageCommands(t, GLOBAL_NAV, server, access, (p) => go(`/${p.path}`)),
             { id: "page-account", group: server, label: t("layout:user.account"), keywords: "password tokens", run: go("/account") },
@@ -156,7 +157,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
         ];
         // The callbacks only change with the shell around them.
         // oxlint-disable-next-line react/exhaustive-deps
-    }, [t, project, projects, access, hosts, hostID, servers, activeServer, query]);
+    }, [t, project, projects, access, hosts, hostID, servers, activeServer, query, pathname]);
 
     return (
         <CommandMenu

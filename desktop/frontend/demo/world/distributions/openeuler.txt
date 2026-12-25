@@ -1,0 +1,150 @@
+[base]
+acl 2.3.1-7.oe2403sp3
+audit 1:3.1.2-13.oe2403sp3
+basesystem 12-3.oe2403sp3 all
+bash 5.2.15-19.oe2403sp3
+bash-completion 1:2.12.0-4.oe2403sp3 all
+bind-utils 32:9.18.21-15.oe2403sp3 32:9.18.21-17.oe2403sp3!
+bpftool 7.2.0-1.oe2403sp3 7.2.0-2.oe2403sp3
+bzip2 1.0.8-9.oe2403sp3
+ca-certificates 2023.2.64-8.oe2403sp3 all
+chrony 4.3-4.oe2403sp3
+coreutils 9.4-23.oe2403sp3
+cracklib 2.9.11-3.oe2403sp3
+cronie 1.6.1-6.oe2403sp3
+crypto-policies 20230614-4.git5f3458e.oe2403sp3 all
+curl 8.4.0-37.oe2403sp3 8.4.0-38.oe2403sp3!
+dbus 1:1.14.8-3.oe2403sp3 1:1.14.8-6.oe2403sp3!
+device-mapper 8:1.02.195-23.oe2403sp3 8:1.02.195-28.oe2403sp3!
+dnf 4.16.2-9.oe2403sp3 all
+dracut 059-18.oe2403sp3
+e2fsprogs 1.47.0-12.oe2403sp3
+elfutils-libs 0.190-10.oe2403sp3
+expat 2.5.0-29.oe2403sp3 2.5.0-37.oe2403sp3!
+file 5.45-4.oe2403sp3
+filesystem 3.16-8.oe2403sp3
+findutils 2:4.9.0-1.oe2403sp3
+firewalld 1.2.6-9.oe2403sp3 all
+gawk 5.2.2-3.oe2403sp3
+glibc 2.38-130.oe2403sp3 2.38-144.oe2403sp3!
+glibc-common 2.38-130.oe2403sp3 2.38-144.oe2403sp3!
+gmp 1:6.3.0-4.oe2403sp3
+gnupg2 2.4.3-17.oe2403sp3
+gnutls 3.8.2-16.oe2403sp3 3.8.2-17.oe2403sp3!
+grep 3.11-5.oe2403sp3
+grub2-common 1:2.12-56.oe2403sp3 1:2.12-59.oe2403sp3! all
+grub2-pc 1:2.12-56.oe2403sp3 1:2.12-59.oe2403sp3!
+grub2-tools 1:2.12-56.oe2403sp3 1:2.12-59.oe2403sp3!
+gzip 1.12-7.oe2403sp3 1.12-8.oe2403sp3
+iproute 1:6.6.0-10.oe2403sp3
+iptables 1.8.9-13.oe2403sp3
+iptables-nft 1.8.9-13.oe2403sp3
+kernel 6.6.0-145.3.36.167.oe2403sp3 6.6.0-145.3.45.176.oe2403sp3!
+kernel-tools 6.6.0-145.3.36.167.oe2403sp3 6.6.0-145.3.45.176.oe2403sp3!
+kmod 30-11.oe2403sp3
+krb5-libs 1.21.2-23.oe2403sp3 1.21.2-25.oe2403sp3!
+less 633-5.oe2403sp3
+libacl 2.3.1-7.oe2403sp3
+libcap 2.69-7.oe2403sp3
+libcurl 8.4.0-37.oe2403sp3 8.4.0-38.oe2403sp3!
+libdnf 0.70.2-6.oe2403sp3
+libffi 3.4.4-7.oe2403sp3
+libgcc 12.3.1-111.oe2403sp3 12.3.1-112.oe2403sp3!
+libgcrypt 1.10.2-4.oe2403sp3
+libselinux 3.5-7.oe2403sp3
+libsolv 0.7.24-5.oe2403sp3
+libssh 0.10.5-15.oe2403sp3
+libstdc++ 12.3.1-111.oe2403sp3 12.3.1-112.oe2403sp3!
+libtirpc 1.3.4-4.oe2403sp3 1.3.4-6.oe2403sp3!
+libxcrypt 4.4.36-3.oe2403sp3
+libxml2 2.11.9-20.oe2403sp3
+linux-firmware 20260309-1.oe2403sp3 all
+logrotate 3.21.0-1.oe2403sp3
+lsof 4.99.3-3.oe2403sp3
+lua 5.4.6-4.oe2403sp3
+lz4 1.9.4-5.oe2403sp3
+man-db 2.11.2-2.oe2403sp3
+ncurses 6.4-12.oe2403sp3
+ncurses-libs 6.4-12.oe2403sp3
+net-tools 2.10-5.oe2403sp3
+NetworkManager 1:1.44.2-9.oe2403sp3 1:1.44.2-10.oe2403sp3
+NetworkManager-libnm 1:1.44.2-9.oe2403sp3 1:1.44.2-10.oe2403sp3
+nftables 1:1.0.8-11.oe2403sp3
+openEuler-gpg-keys 1.0-5.4.oe2403sp3
+openeuler-lsb 5.0-1.oe2403sp3
+openEuler-release 24.03LTS_SP3-57.oe2403sp3
+openEuler-repos 1.0-5.4.oe2403sp3
+openldap 2.6.5-7.oe2403sp3
+openssh 9.6p1-23.oe2403sp3 9.6p1-31.oe2403sp3!
+openssh-clients 9.6p1-23.oe2403sp3 9.6p1-31.oe2403sp3!
+openssh-server 9.6p1-23.oe2403sp3 9.6p1-31.oe2403sp3!
+openssl 1:3.0.12-55.oe2403sp3 1:3.0.12-59.oe2403sp3!
+openssl-libs 1:3.0.12-55.oe2403sp3 1:3.0.12-59.oe2403sp3!
+p11-kit 0.25.0-3.oe2403sp3 0.25.0-4.oe2403sp3!
+pam 1.5.3-12.oe2403sp3 1.5.3-13.oe2403sp3
+pciutils 3.10.0-3.oe2403sp3
+pcre 8.45-6.oe2403sp3
+pcre2 10.42-21.oe2403sp3
+perl 4:5.38.0-18.oe2403sp3 4:5.38.0-19.oe2403sp3!
+perl-libs 4:5.38.0-18.oe2403sp3 4:5.38.0-19.oe2403sp3!
+policycoreutils 3.5-5.oe2403sp3
+polkit 123-5.oe2403sp3 123-6.oe2403sp3
+popt 1.19-7.oe2403sp3
+procps-ng 4.0.4-8.oe2403sp3
+psmisc 23.6-2.oe2403sp3
+python3 3.11.6-44.oe2403sp3 3.11.6-47.oe2403sp3!
+python3-dnf 4.16.2-9.oe2403sp3 all
+python3-rpm 4.18.2-42.oe2403sp3 4.18.2-47.oe2403sp3!
+readline 8.2-5.oe2403sp3
+rpm 4.18.2-42.oe2403sp3 4.18.2-47.oe2403sp3!
+rpm-libs 4.18.2-42.oe2403sp3 4.18.2-47.oe2403sp3!
+rsync 3.2.7-12.oe2403sp3 3.2.7-13.oe2403sp3!
+rsyslog 8.2312.0-13.oe2403sp3 8.2312.0-15.oe2403sp3!
+security-tool 2.0-1.88.oe2403sp3
+sed 4.9-5.oe2403sp3
+selinux-policy 40.7-7.oe2403sp3 all
+selinux-policy-targeted 40.7-7.oe2403sp3 all
+setup 2.14.5-3.oe2403sp3 all
+shadow 2:4.14.3-8.oe2403sp3 2:4.14.3-10.oe2403sp3!
+sqlite 3.42.0-8.oe2403sp3 3.42.0-9.oe2403sp3!
+sudo 1.9.15p5-9.oe2403sp3 1.9.15p5-10.oe2403sp3
+systemd 255-61.oe2403sp3 255-71.oe2403sp3
+systemd-libs 255-61.oe2403sp3 255-71.oe2403sp3
+systemd-udev 255-61.oe2403sp3 255-71.oe2403sp3
+tar 2:1.35-8.oe2403sp3
+tuned 2.24.1-4.oe2403sp3 2.24.1-6.oe2403sp3!
+tzdata 2024a-9.oe2403sp3 all
+unzip 6.0-54.oe2403sp3
+util-linux 2.39.1-46.oe2403sp3
+vim-common 2:9.0.2092-45.oe2403sp3
+vim-enhanced 2:9.0.2092-45.oe2403sp3
+vim-minimal 2:9.0.2092-45.oe2403sp3
+wget 1.21.4-5.oe2403sp3
+which 2.21-17.oe2403sp3
+xfsprogs 6.6.0-14.oe2403sp3 6.6.0-18.oe2403sp3!
+xz 5.4.7-8.oe2403sp3
+xz-libs 5.4.7-8.oe2403sp3
+zip 3.0-32.oe2403sp3 3.0-33.oe2403sp3!
+zlib 1.2.13-5.oe2403sp3
+zstd 1.5.5-3.oe2403sp3 1.5.5-5.oe2403sp3!
+[oa]
+nginx 1:1.24.0-15.oe2403sp3 1:1.24.0-21.oe2403sp3!
+nginx-filesystem 1:1.24.0-15.oe2403sp3 1:1.24.0-21.oe2403sp3! all
+redis 7.2.16-2.oe2403sp3
+java-17-openjdk-headless 1:17.0.20.8-4.oe2403sp3 1:17.0.21.9-7.oe2403sp3!
+tzdata-java 2024a-9.oe2403sp3 all
+lksctp-tools 1.0.19-3.oe2403sp3
+[finance]
+nginx 1:1.24.0-15.oe2403sp3 1:1.24.0-21.oe2403sp3!
+nginx-filesystem 1:1.24.0-15.oe2403sp3 1:1.24.0-21.oe2403sp3! all
+java-1.8.0-openjdk-headless 1:1.8.0.502.b07-0.oe2403sp3 1:1.8.0.512.b09-1.oe2403sp3!
+tomcat 1:9.0.123-1.oe2403sp3 1:9.0.124-1.oe2403sp3! all
+tzdata-java 2024a-9.oe2403sp3 all
+lksctp-tools 1.0.19-3.oe2403sp3
+[findb]
+postgresql 15.19-1.oe2403sp3 15.20-1.oe2403sp3!
+postgresql-server 15.19-1.oe2403sp3 15.20-1.oe2403sp3!
+postgresql-private-libs 15.19-1.oe2403sp3 15.20-1.oe2403sp3!
+libicu 74.1-5.oe2403sp3
+mdadm 4.2-21.oe2403sp3
+smartmontools 1:7.3-2.oe2403sp3

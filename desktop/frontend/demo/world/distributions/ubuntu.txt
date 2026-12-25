@@ -1,0 +1,367 @@
+[base]
+adduser 3.137ubuntu1 all
+apparmor 4.0.1really4.0.1-0ubuntu0.24.04.9
+apt 2.8.4ubuntu0.1
+apt-utils 2.8.4ubuntu0.1
+base-files 13ubuntu10.5
+base-passwd 3.6.3build1
+bash 5.2.21-2ubuntu4
+bash-completion 1:2.11-8 all
+bind9-dnsutils 1:9.18.39-0ubuntu0.24.04.9
+bind9-host 1:9.18.39-0ubuntu0.24.04.9
+bind9-libs 1:9.18.39-0ubuntu0.24.04.9
+bsdextrautils 2.39.3-9ubuntu6.7
+bsdutils 1:2.39.3-9ubuntu6.7
+bzip2 1.0.8-5.1ubuntu0.1
+ca-certificates 20261130ubuntu0.24.04.1 all
+console-setup 1.226ubuntu1.1 all
+console-setup-linux 1.226ubuntu1.1 all
+coreutils 9.4-3ubuntu6.3
+curl 8.5.0-2ubuntu10.17
+dash 0.5.12-6ubuntu5
+dbus 1.14.10-4ubuntu4.2
+dbus-bin 1.14.10-4ubuntu4.2
+dbus-daemon 1.14.10-4ubuntu4.2
+dbus-session-bus-common 1.14.10-4ubuntu4.2 all
+dbus-system-bus-common 1.14.10-4ubuntu4.2 all
+dbus-user-session 1.14.10-4ubuntu4.2
+debconf 1.5.86ubuntu1 all
+debconf-i18n 1.5.86ubuntu1 all
+debianutils 5.17build1
+dhcpcd-base 1:10.0.6-1ubuntu3.2
+diffutils 1:3.10-1ubuntu0.1
+dirmngr 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7
+distro-info 1.7ubuntu0.1
+distro-info-data 2026.10.12-0ubuntu0.24.04.1 all
+dmidecode 3.5-3ubuntu0.2
+dmsetup 2:1.02.185-3ubuntu3.2
+dnsutils 1:9.18.39-0ubuntu0.24.04.9 all
+dosfstools 4.2-1.1build1
+dpkg 1.22.6ubuntu6.7
+e2fsprogs 1.47.0-2.4~exp1ubuntu4.1
+eject 2.39.3-9ubuntu6.7
+file 1:5.45-3build1
+findutils 4.9.0-5build1
+gawk 1:5.2.1-2ubuntu0.1
+gcc-14-base 14.2.0-4ubuntu2~24.04.2
+gir1.2-girepository-2.0 1.80.1-1
+gir1.2-glib-2.0 2.80.0-6ubuntu3.9 2.80.0-6ubuntu3.10
+git 1:2.43.0-1ubuntu7.5
+git-man 1:2.43.0-1ubuntu7.5 all
+gnupg 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7 all
+gnupg-utils 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7
+gpg 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7
+gpg-agent 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7
+gpgconf 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7
+gpgsm 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7
+gpgv 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7
+grep 3.11-4build1
+groff-base 1.23.0-3build2
+gzip 1.12-1ubuntu3.2
+hostname 3.23+nmu2ubuntu2
+htop 3.3.0-4build1
+init 1.66ubuntu1
+init-system-helpers 1.66ubuntu1 all
+iproute2 6.1.0-1ubuntu6.4
+iptables 1.8.10-3ubuntu2
+iputils-ping 3:20240117-1ubuntu0.1
+iso-codes 4.16.0-1 all
+jq 1.7.1-3ubuntu0.24.04.4
+kbd 2.6.4-2ubuntu2
+keyboard-configuration 1.226ubuntu1.1 all
+keyboxd 2.4.4-2ubuntu17.6 2.4.4-2ubuntu17.7
+kmod 31+20240202-2ubuntu7.2
+krb5-locales 1.20.1-6ubuntu2.13 all
+less 590-2ubuntu2.1
+libacl1 2.3.2-1build1.1
+libapparmor1 4.0.1really4.0.1-0ubuntu0.24.04.9
+libapt-pkg6.0t64 2.8.4ubuntu0.1
+libargon2-1 0~20190702+dfsg-4build1
+libassuan0 2.5.6-1build1
+libatm1t64 1:2.5.1-5.1build1
+libattr1 1:2.5.2-1ubuntu0.1
+libaudit-common 1:3.1.2-2.1ubuntu0.1 all
+libaudit1 1:3.1.2-2.1ubuntu0.1
+libblkid1 2.39.3-9ubuntu6.7
+libbpf1 1:1.3.0-2ubuntu0.1
+libbrotli1 1.1.0-2ubuntu0.1
+libbsd0 0.12.1-1build1.1
+libbz2-1.0 1.0.8-5.1ubuntu0.1
+libc-bin 2.39-0ubuntu8.14
+libc6 2.39-0ubuntu8.14
+libcap-ng0 0.8.4-2build2
+libcap2 1:2.66-5ubuntu2.4
+libcap2-bin 1:2.66-5ubuntu2.4
+libcbor0.10 0.10.2-1.2ubuntu2
+libcom-err2 1.47.0-2.4~exp1ubuntu4.1
+libcrypt1 1:4.4.36-4build1
+libcryptsetup12 2:2.7.0-1ubuntu4.2
+libcurl3t64-gnutls 8.5.0-2ubuntu10.17
+libcurl4t64 8.5.0-2ubuntu10.17
+libdb5.3t64 5.3.28+dfsg2-7
+libdbus-1-3 1.14.10-4ubuntu4.2
+libdebconfclient0 0.271ubuntu3
+libdevmapper1.02.1 2:1.02.185-3ubuntu3.2
+libedit2 3.1-20230828-1build1
+libelf1t64 0.190-1.1ubuntu0.2
+liberror-perl 0.17029-2ubuntu0.1 all
+libestr0 0.1.11-1build1
+libevent-core-2.1-7t64 2.1.12-stable-9ubuntu2.3
+libexpat1 2.6.1-2ubuntu0.9
+libext2fs2t64 1.47.0-2.4~exp1ubuntu4.1
+libfastjson4 1.2304.0-1build1
+libfdisk1 2.39.3-9ubuntu6.7
+libffi8 3.4.6-1build1
+libfido2-1 1.14.0-1build3
+libfribidi0 1.0.13-3build1
+libgcc-s1 14.2.0-4ubuntu2~24.04.2
+libgcrypt20 1.10.3-2ubuntu0.2
+libgdbm-compat4t64 1.23-5.1build1
+libgdbm6t64 1.23-5.1build1
+libgirepository-1.0-1 1.80.1-1
+libglib2.0-0t64 2.80.0-6ubuntu3.9 2.80.0-6ubuntu3.10
+libglib2.0-data 2.80.0-6ubuntu3.9 2.80.0-6ubuntu3.10 all
+libgmp10 2:6.3.0+dfsg-2ubuntu6.1
+libgnutls30t64 3.8.3-1.1ubuntu3.6
+libgpg-error0 1.47-3build2.1
+libgssapi-krb5-2 1.20.1-6ubuntu2.13
+libhogweed6t64 3.9.1-2.2build1.1
+libibverbs1 50.0-2ubuntu0.2
+libicu74 74.2-1ubuntu3.3
+libidn2-0 2.3.7-2build1.1
+libip4tc2 1.8.10-3ubuntu2
+libip6tc2 1.8.10-3ubuntu2
+libjansson4 2.14-2build2
+libjq1 1.7.1-3ubuntu0.24.04.4
+libjson-c5 0.17-1build1
+libk5crypto3 1.20.1-6ubuntu2.13
+libkeyutils1 1.6.3-3build1
+libkmod2 31+20240202-2ubuntu7.2
+libkrb5-3 1.20.1-6ubuntu2.13
+libkrb5support0 1.20.1-6ubuntu2.13
+libksba8 1.6.6-1build1
+libldap2 2.6.10+dfsg-0ubuntu0.24.04.1
+liblmdb0 0.9.31-1build1
+liblocale-gettext-perl 1.07-6ubuntu5
+liblz4-1 1.9.4-1build1.1
+liblzma5 5.6.1+really5.4.5-1ubuntu0.4
+libmagic-mgc 1:5.45-3build1
+libmagic1t64 1:5.45-3build1
+libmaxminddb0 1.9.1-1build1
+libmd0 1.1.0-2build1.1
+libmnl0 1.0.5-2build1
+libmount1 2.39.3-9ubuntu6.7
+libmpfr6 4.2.1-1build1.1
+libncursesw6 6.4+20240113-1ubuntu2.2
+libnetfilter-conntrack3 1.0.9-6build1
+libnetplan1 1.0-2ubuntu1.2 1.1.2-8ubuntu1~24.04.3
+libnettle8t64 3.9.1-2.2build1.1
+libnewt0.52 0.52.24-2ubuntu2
+libnfnetlink0 1.0.2-2build1
+libnftables1 1.0.9-1ubuntu0.2
+libnftnl11 1.2.6-2build1
+libnghttp2-14 1.59.0-1ubuntu0.5
+libnl-3-200 3.7.0-0.3build1.1
+libnl-genl-3-200 3.7.0-0.3build1.1
+libnl-route-3-200 3.7.0-0.3build1.1
+libnpth0t64 1.6-3.1build1
+libnss-systemd 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+libonig5 6.9.9-1build1
+libp11-kit0 0.25.3-4ubuntu2.2
+libpam-cap 1:2.66-5ubuntu2.4
+libpam-modules 1.5.3-5ubuntu5.7
+libpam-modules-bin 1.5.3-5ubuntu5.7
+libpam-runtime 1.5.3-5ubuntu5.7 all
+libpam-systemd 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+libpam0g 1.5.3-5ubuntu5.7
+libparted2t64 3.6-4ubuntu0.1
+libpcap0.8t64 1.10.4-4.1ubuntu3.2
+libpci3 1:3.10.0-2build1
+libpcre2-8-0 10.42-4ubuntu2.2
+libperl5.38t64 5.38.2-3.2ubuntu0.9
+libpipeline1 1.5.7-2
+libpopt0 1.19+dfsg-1ubuntu0.1
+libproc2-0 2:4.0.4-4ubuntu3.3
+libpsl5t64 0.21.2-1.1build1
+libpython3-stdlib 3.12.3-0ubuntu2.1
+libpython3.12-minimal 3.12.3-1ubuntu0.19
+libpython3.12-stdlib 3.12.3-1ubuntu0.19
+libreadline8t64 8.2-4build1
+librtmp1 2.4+20151223.gitfa8646d.1-2build7
+libsasl2-2 2.1.28+dfsg1-5ubuntu3.2
+libsasl2-modules-db 2.1.28+dfsg1-5ubuntu3.2
+libseccomp2 2.5.5-1ubuntu3.1
+libselinux1 3.5-2ubuntu2.1
+libsemanage-common 3.5-1build5 all
+libsemanage2 3.5-1build5
+libsepol2 3.5-2build1
+libsigsegv2 2.14-1ubuntu2
+libslang2 2.3.3-3ubuntu0.1
+libsmartcols1 2.39.3-9ubuntu6.7
+libsqlite3-0 3.45.1-1ubuntu2.12
+libss2 1.47.0-2.4~exp1ubuntu4.1
+libssh-4 0.10.6-2ubuntu0.6
+libssl3t64 3.0.13-0ubuntu3.18
+libstdc++6 14.2.0-4ubuntu2~24.04.2
+libsystemd-shared 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+libsystemd0 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+libtasn1-6 4.19.0-3ubuntu0.24.04.2
+libtext-charwidth-perl 0.04-11build3
+libtext-iconv-perl 1.7-8build3
+libtext-wrapi18n-perl 0.06-10 all
+libtinfo6 6.4+20240113-1ubuntu2.2
+libtirpc-common 1.3.4+ds-1.1build1 all
+libtirpc3t64 1.3.4+ds-1.1build1
+libuchardet0 0.0.8-1build1
+libudev1 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+libunistring5 1.1-2build1.1
+libusb-1.0-0 2:1.0.27-1
+libutempter0 1.2.1-3build1
+libuuid1 2.39.3-9ubuntu6.7
+libuv1t64 1.48.0-1.1build1
+libwrap0 7.6.q-33
+libxml2 2.9.14+dfsg-1.3ubuntu3.10
+libxtables12 1.8.10-3ubuntu2
+libxxhash0 0.8.2-2build1
+libyaml-0-2 0.2.5-1build1
+libzstd1 1.5.5+dfsg2-2ubuntu0.1
+locales 2.39-0ubuntu8.14 all
+login 1:4.13+dfsg1-4ubuntu3.4
+logrotate 3.21.0-2build1
+logsave 1.47.0-2.4~exp1ubuntu4.1
+lsb-base 11.6 all
+lsb-release 12.0-2 all
+lsof 4.95.0-1build3
+man-db 2.12.0-4build2
+mawk 1.3.4.20240123-1build1
+media-types 10.1.0 all
+mount 2.39.3-9ubuntu6.7
+ncurses-base 6.4+20240113-1ubuntu2.2 all
+ncurses-bin 6.4+20240113-1ubuntu2.2
+netbase 6.4 all
+netcat-openbsd 1.226-1ubuntu2
+netplan-generator 1.0-2ubuntu1.2 1.1.2-8ubuntu1~24.04.3
+netplan.io 1.0-2ubuntu1.2 1.1.2-8ubuntu1~24.04.3
+networkd-dispatcher 2.2.4-1 all
+nftables 1.0.9-1ubuntu0.2
+openssh-client 1:9.6p1-3ubuntu13.20
+openssh-server 1:9.6p1-3ubuntu13.20
+openssh-sftp-server 1:9.6p1-3ubuntu13.20
+openssl 3.0.13-0ubuntu3.18
+parted 3.6-4ubuntu0.1
+passwd 1:4.13+dfsg1-4ubuntu3.4
+pci.ids 0.0~2024.03.31-1ubuntu0.1 all
+pciutils 1:3.10.0-2build1
+perl 5.38.2-3.2ubuntu0.9
+perl-base 5.38.2-3.2ubuntu0.9
+perl-modules-5.38 5.38.2-3.2ubuntu0.9 all
+pinentry-curses 1.2.1-3ubuntu5
+procps 2:4.0.4-4ubuntu3.3
+python-apt-common 2.7.7ubuntu5.1 2.7.7ubuntu5.3 all
+python3 3.12.3-0ubuntu2.1
+python3-apt 2.7.7ubuntu5.1 2.7.7ubuntu5.3
+python3-cffi-backend 1.16.0-2build1
+python3-dbus 1.3.2-5build3
+python3-distro-info 1.7ubuntu0.1 all
+python3-gi 3.48.2-1
+python3-markdown-it 3.0.0-2 all
+python3-mdurl 0.1.2-1 all
+python3-minimal 3.12.3-0ubuntu2.1
+python3-netifaces 0.11.0-2build3
+python3-netplan 1.0-2ubuntu1.2 1.1.2-8ubuntu1~24.04.3
+python3-pkg-resources 68.1.2-2ubuntu1.3 all
+python3-pygments 2.17.2+dfsg-1 all
+python3-rich 13.7.1-1 all
+python3-yaml 6.0.1-2build2
+python3.12 3.12.3-1ubuntu0.19
+python3.12-minimal 3.12.3-1ubuntu0.19
+readline-common 8.2-4build1 all
+rsync 3.2.8-0ubuntu0.24.04.2
+rsyslog 8.2312.0-3ubuntu9.7
+sed 4.9-2ubuntu0.24.04.1
+sensible-utils 0.0.22 all
+shared-mime-info 2.4-4
+sudo 1.9.15p5-3ubuntu5.24.04.5
+systemd 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+systemd-dev 255.4-1ubuntu8.18 255.4-1ubuntu8.19 all
+systemd-hwe-hwdb 255.1.7 all
+systemd-resolved 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+systemd-sysv 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+systemd-timesyncd 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+sysvinit-utils 3.08-6ubuntu3
+tar 1.35+dfsg-3ubuntu0.5
+tcpdump 4.99.4-3ubuntu4.24.04.1
+tmux 3.4-1ubuntu0.3
+tzdata 2026f-0ubuntu0.24.04.1 all
+ubuntu-keyring 2023.11.28.1 all
+ubuntu-minimal 1.539.2
+ubuntu-pro-client 37.2ubuntu~24.04.1 38ubuntu0~24.04
+ubuntu-pro-client-l10n 37.2ubuntu~24.04.1 38ubuntu0~24.04
+ucf 3.0043+nmu1 all
+udev 255.4-1ubuntu8.18 255.4-1ubuntu8.19
+unattended-upgrades 2.9.1+nmu4ubuntu1 all
+usbutils 1:017-3build1
+util-linux 2.39.3-9ubuntu6.7
+vim-common 2:9.1.0016-1ubuntu7.22 all
+vim-tiny 2:9.1.0016-1ubuntu7.22
+wget 1.21.4-1ubuntu4.6
+whiptail 0.52.24-2ubuntu2
+xdg-user-dirs 0.18-1build1
+xkb-data 2.41-2ubuntu1.1 all
+xxd 2:9.1.0016-1ubuntu7.22
+xz-utils 5.6.1+really5.4.5-1ubuntu0.4
+zlib1g 1:1.3.dfsg-3.1ubuntu2.3
+[web]
+containerd 2.2.1-0ubuntu1~24.04.3 2.2.1-0ubuntu1~24.04.4
+docker.io 29.1.3-0ubuntu3~24.04.2
+nginx 1.24.0-2ubuntu7.23
+nginx-common 1.24.0-2ubuntu7.23 all
+runc 1.3.3-0ubuntu1~24.04.3 1.3.4-0ubuntu1~24.04.1
+[api]
+containerd 2.2.1-0ubuntu1~24.04.3 2.2.1-0ubuntu1~24.04.4
+docker.io 29.1.3-0ubuntu3~24.04.2
+runc 1.3.3-0ubuntu1~24.04.3 1.3.4-0ubuntu1~24.04.1
+[metrics]
+fonts-glyphicons-halflings 1.009~3.4.1+dfsg-3+deb12u2build0.24.04.1 all
+libjs-bootstrap4 4.6.1+dfsg1-4+deb12u1build0.24.04.1 all
+libjs-jquery 3.6.1+dfsg+~3.5.14-1 all
+prometheus 2.45.3+ds-2ubuntu0.3
+[ci]
+binutils 2.42-4ubuntu2.12
+binutils-common 2.42-4ubuntu2.12
+binutils-x86-64-linux-gnu 2.42-4ubuntu2.12
+containerd 2.2.1-0ubuntu1~24.04.3 2.2.1-0ubuntu1~24.04.4
+cpp 4:13.2.0-7ubuntu1
+cpp-13 13.3.0-6ubuntu2~24.04.2
+cpp-13-x86-64-linux-gnu 13.3.0-6ubuntu2~24.04.2
+cpp-x86-64-linux-gnu 4:13.2.0-7ubuntu1
+docker.io 29.1.3-0ubuntu3~24.04.2
+gcc 4:13.2.0-7ubuntu1
+gcc-13 13.3.0-6ubuntu2~24.04.2
+gcc-13-base 13.3.0-6ubuntu2~24.04.2
+gcc-13-x86-64-linux-gnu 13.3.0-6ubuntu2~24.04.2
+gcc-x86-64-linux-gnu 4:13.2.0-7ubuntu1
+golang-1.22-go 1.22.2-2ubuntu0.5
+golang-1.22-src 1.22.2-2ubuntu0.5 all
+golang-go 2:1.22~2build1
+golang-src 2:1.22~2build1 all
+libasan8 14.2.0-4ubuntu2~24.04.2
+libatomic1 14.2.0-4ubuntu2~24.04.2
+libbinutils 2.42-4ubuntu2.12
+libcc1-0 14.2.0-4ubuntu2~24.04.2
+libctf-nobfd0 2.42-4ubuntu2.12
+libctf0 2.42-4ubuntu2.12
+libgcc-13-dev 13.3.0-6ubuntu2~24.04.2
+libgomp1 14.2.0-4ubuntu2~24.04.2
+libgprofng0 2.42-4ubuntu2.12
+libhwasan0 14.2.0-4ubuntu2~24.04.2
+libisl23 0.26-3build1.1
+libitm1 14.2.0-4ubuntu2~24.04.2
+liblsan0 14.2.0-4ubuntu2~24.04.2
+libmpc3 1.3.1-1build1.1
+libquadmath0 14.2.0-4ubuntu2~24.04.2
+libsframe1 2.42-4ubuntu2.12
+libtsan2 14.2.0-4ubuntu2~24.04.2
+libubsan1 14.2.0-4ubuntu2~24.04.2
+make 4.3-4.1build2
+runc 1.3.3-0ubuntu1~24.04.3 1.3.4-0ubuntu1~24.04.1

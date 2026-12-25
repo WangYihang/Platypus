@@ -31,6 +31,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/`, `/zh/` | What Platypus is, one look at it, and who is behind it | The words in `src/i18n`; the globe from the web UI; the pictures from `docs/screenshots` |
 | `/features/`, `/zh/features/` | What one can do with it, with links to the docs | The words in `src/i18n`; the pictures from `docs/screenshots`; the number of tested distributions from the results |
 | `/quickstart/`, `/zh/quickstart/` | Start the server, create the first admin, add a host | The words in `src/i18n`; the commands from `docs/install.md` |
+| `/demo/` | Try the web UI in the browser, on invented data | `desktop/frontend/demo`, from the same commit; see [below](#the-demo-in-the-browser) |
 | `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/`, `/zh/platforms/` (Compatibility) | Does it run on my system, which versions work together, what does each feature do there | `.goreleaser.yaml`, `desktop.yaml`, `.release.json`, manifests, `platforms.yaml`, `results.json`, `since.json`; the words in `src/i18n` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
@@ -44,7 +45,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
 | `/v1/`, 404, and both below `/zh/` | Where people with old links end up | The words in `src/i18n`. The build moves the Chinese one to `zh/404.html`, where Cloudflare looks for it |
 
-The navigation is seven tabs, Overview, Features, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take two rows, and Overview is left out: the name above them leads there.
+The navigation is eight tabs, Overview, Features, Demo, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take up to two rows, and Overview is left out: the name above them leads there.
 
 The first page has, in this order: the first screen with the buttons and the figures, the pictures, the comments, the contributors and sponsors.
 
@@ -93,7 +94,7 @@ Names, links and pictures come from strangers. Pictures are taken from `avatars.
 
 ## Install
 
-The first page has no commands, only buttons to the quick start, the demo and the docs, and a line with the present version, which says when that is a test version.
+The first page has no commands, only buttons to the quick start, the demo in the browser and the docs, a line that says what this demo is, with a link to the one in containers, and a line with the present version, which says when that is a test version.
 
 `docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
 
@@ -105,9 +106,18 @@ The Compose way downloads `compose.yaml` of the newest release, which is `deploy
 
 `scripts/check-install.ts`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, when the page names a file or a setting that does not exist, and when the built quick start shows other commands than the page. It runs none of the commands: at a release, run them once from an empty folder.
 
+## The demo in the browser
+
+`/demo/` is the web UI itself, without a server; [browser-demo.md](browser-demo.md) has its world. `pnpm build` ends with `pnpm build:demo`, which installs the packages of the web UI and writes the demo into `dist/demo/`. Nothing of it is committed, and `pnpm dev` does not have it. `pnpm check` fails when it is missing, as every page links to it.
+
+- There is one copy for both languages. The link says which one, `?lang=zh` or `?lang=en`, and without that the browser decides. The canonical address has neither, so search engines see one page. The search of the site does not have it.
+- It is of the commit that the site is built from, so between two releases it can show what the newest release does not have.
+- Measured on two processors with empty caches: the build of the site takes 44 seconds instead of 31, and 41 MB in 1,100 files instead of 32 MB in 720. No file is larger than 1.3 MB; Cloudflare allows 25 MB. A visitor loads about 700 KB, compressed, and only after the click.
+- The files have no rule in `_headers` that keeps them for long: Cloudflare would send it with a 404 too, and a browser would then miss that file for as long.
+
 ## The demo in containers
 
-`/try/` is for visitors who want to look, and who do not want to run an unknown program on their machine. It has a page of its own, because none of the three steps of the quick start applies to it, and because it says what the containers may do and what leaves the computer. The first page and the quick start link to it; the navigation does not. Its commands are the `sh` blocks of `docs/install.md`; the `bash` ones there are the ways to install.
+`/try/` is for visitors who want to look, and who do not want to run an unknown program on their machine. It has a page of its own, because none of the three steps of the quick start applies to it, and because it says what the containers may do and what leaves the computer. The first page and the quick start link to it; the navigation does not. The pages call it the local demo. Its commands are the `sh` blocks of `docs/install.md`; the `bash` ones there are the ways to install.
 
 `deploy/compose/demo/compose.yaml` should stay short enough to read before running it. Decisions in it:
 

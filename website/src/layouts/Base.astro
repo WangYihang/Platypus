@@ -2,7 +2,7 @@
 import "../styles/site.css";
 import { tokens } from "../lib/tokens.ts";
 import { shownPosts } from "../lib/blog.ts";
-import { type Lang, ZH, inLang, isTranslated, langOf, ui } from "../lib/i18n.ts";
+import { type Lang, ZH, demoIn, inLang, isTranslated, langOf, ui } from "../lib/i18n.ts";
 import { BASE, REPOSITORY, SITE } from "../../site.config.ts";
 
 interface Props { title: string; description: string; crumb?: string; index?: boolean; feed?: string }
@@ -82,7 +82,7 @@ const chooseLanguage = `(function (base, lang) {
     });
   });
 })(${JSON.stringify(BASE)}, ${JSON.stringify(lang)});`;
-const tabs = ["/", "/features/", "/quickstart/", "/platforms/", "/plugins/", "/docs/install/", "/download/"];
+const tabs = ["/", "/features/", demoIn(lang), "/quickstart/", "/platforms/", "/plugins/", "/docs/install/", "/download/"];
 const current = (href: string) => (href === "/" ? page === "/" : page.startsWith(`/${href.split("/")[1]}/`));
 ---
 <!doctype html>
@@ -119,7 +119,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
           </div>
         </div>
         <nav class="tabs" aria-label={t.main}>
-          {tabs.map((href, i) => <a href={inLang(lang, href)} aria-current={current(href) ? "page" : undefined}>{t.tabs[i]}</a>)}
+          {tabs.map((href, i) => <a href={inLang(lang, href)} hreflang={href === demoIn(lang) ? lang : undefined} aria-current={current(href) ? "page" : undefined}>{t.tabs[i]}</a>)}
         </nav>
       </div>
     </header>

@@ -20,8 +20,9 @@ agent talks only to that server. Every token works once.
   run one that differs.
 - For an agent that you start by hand, `GET /api/v1/install/trust` has the
   values of `--server-key` (`PLATYPUS_SERVER_KEY`) and `--tls-ca`
-  (`PLATYPUS_TLS_CA`; or `--tls-ca-file`). The CA is there only when the host
-  would not trust the server's certificate by itself.
+  (`PLATYPUS_TLS_CA`; or `--tls-ca-file`). Write `--server-key=KEY` with an
+  equals sign, as a key may start with a hyphen. The CA is there only when the
+  host would not trust the server's certificate by itself.
 
 ### One agent per data directory
 

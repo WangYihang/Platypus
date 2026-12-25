@@ -102,7 +102,7 @@ type cli struct {
 
 	Server string `name:"server" env:"PLATYPUS_SERVER" placeholder:"HOST:PORT" help:"Server endpoint. Falls back to the embedded prefix in --install-token (when present) or persisted state."`
 
-	ServerKey string `name:"server-key" env:"PLATYPUS_SERVER_KEY" placeholder:"KEY" help:"The server's link public key (base64url), as printed in the install command. Pinned at first enrollment: the agent only enrolls with, and links to, a server holding this key, whatever TLS proxy sits in between. Not needed after enrollment."`
+	ServerKey string `name:"server-key" env:"PLATYPUS_SERVER_KEY" placeholder:"KEY" help:"The server's link public key (base64url), as printed in the install command. Write --server-key=KEY: a key may start with a hyphen. Pinned at first enrollment: the agent only enrolls with, and links to, a server holding this key, whatever TLS proxy sits in between. Not needed after enrollment."`
 
 	TLSCA string `name:"tls-ca" env:"PLATYPUS_TLS_CA" placeholder:"BASE64-PEM" help:"Extra CA certificate(s) for the HTTPS connection to the server, base64-encoded PEM, trusted in addition to the system roots. Only needed when the server (or a proxy in front of it) uses a private CA. Persisted at enrollment."`
 

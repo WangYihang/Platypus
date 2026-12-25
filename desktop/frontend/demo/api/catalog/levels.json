@@ -1,0 +1,104 @@
+{
+    "levels": [
+        {
+            "kind": "projects",
+            "view": [
+                "projects:read"
+            ],
+            "change": [
+                "projects:settings"
+            ]
+        },
+        {
+            "kind": "hosts",
+            "view": [
+                "hosts:read"
+            ],
+            "change": [
+                "hosts:annotate",
+                "hosts:enroll",
+                "hosts:manage",
+                "hosts:upgrade"
+            ]
+        },
+        {
+            "kind": "files",
+            "view": [
+                "files:read"
+            ],
+            "change": [
+                "files:write",
+                "files:delete"
+            ]
+        },
+        {
+            "kind": "inventory",
+            "view": [
+                "inventory:read"
+            ],
+            "change": [
+                "inventory:refresh",
+                "inventory:accept",
+                "inventory:policy"
+            ]
+        },
+        {
+            "kind": "alerts",
+            "view": [],
+            "change": [
+                "alerts:ack",
+                "alerts:manage",
+                "hosts:scan"
+            ]
+        },
+        {
+            "kind": "plugins",
+            "view": [
+                "plugins:read",
+                "hosts:logs"
+            ],
+            "change": [
+                "plugins:manage"
+            ]
+        },
+        {
+            "kind": "recordings",
+            "view": [
+                "recordings:read"
+            ],
+            "change": [
+                "recordings:manage"
+            ]
+        },
+        {
+            "kind": "activity",
+            "view": [
+                "activity:read",
+                "activity:export"
+            ],
+            "change": []
+        }
+    ],
+    "one_by_one": [
+        "hosts:exec",
+        "rpc:invoke",
+        "desktops:open",
+        "tunnels:open",
+        "inventory:secrets",
+        "inventory:history",
+        "recordings:read-input",
+        "projects:secrets",
+        "projects:pki"
+    ],
+    "server": [
+        "projects:create",
+        "projects:delete",
+        "admin:users",
+        "admin:roles",
+        "admin:settings"
+    ],
+    "unused": [
+        "enrollment:issue",
+        "enrollment:revoke"
+    ]
+}
