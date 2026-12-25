@@ -6,6 +6,31 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  # v2.5.0. The entry below is that of v2.3.0, and gets its heading with that release.
+  - heading: Unreleased
+    slug: next
+    en:
+      new:
+        - "[Your own SSH tools](docs/ssh-tools.md): `ssh`, `scp`, `rsync`, `git` and VS Code work with every host of a project, Windows hosts too. The host needs no SSH server and no open port, and you need no key."
+        - "[Drag files and folders](docs/transfers.md#drag-files-in) onto a terminal, a remote desktop or *Files*. They go to the folder that the shell is in, or to the downloads folder, and belong to the user who works there."
+        - "[The public address of a host](docs/hosts.md#the-public-address) comes from the connection of its agent or from your own server where possible, and the page says how it was found. You can turn off that agents ask websites."
+      upgrade:
+        - "SSH tools are on in every project. A shell is recorded like a terminal, but `scp`, VS Code and commands without a terminal [are not](docs/ssh-tools.md#what-is-recorded-and-what-is-not). *Settings → SSH tools* turns them off."
+        - "[Open the port of the server for UDP too](docs/upgrading.md#from-v240-to-v250), 9443 by default. If it stays closed, hosts work as before."
+        - "Upgrade the agents after the server. The ones you have go on working, but the new features need new ones."
+      breaking:
+        - "Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is its own address, no longer that of the proxy."
+    zh:
+      new:
+        - "[用自己的 SSH 工具](docs/ssh-tools.md)：`ssh`、`scp`、`rsync`、`git` 和 VS Code 可以用于项目里的所有主机，包括 Windows 主机。主机不需要 SSH 服务，也不需要开放端口；你也不需要密钥。"
+        - "[把文件和文件夹拖到](docs/transfers.md#drag-files-in)终端、远程桌面或*文件*页面上即可上传。文件传到 shell 当前所在的文件夹，或桌面用户的下载文件夹，并属于正在那里操作的用户。"
+        - "[主机的公网地址](docs/hosts.md#the-public-address)优先从 agent 的连接或你自己的服务端得到，页面会说明是怎样得到的。可以禁止 agent 询问网站。"
+      upgrade:
+        - "所有项目都会开启 SSH 工具。shell 会像终端一样录像，`scp`、VS Code 和不带终端的命令[不会录像](docs/ssh-tools.md#what-is-recorded-and-what-is-not)。可以在*设置 → SSH 工具*里关闭。"
+        - "[服务端端口还需要开放 UDP](docs/upgrading.md#from-v240-to-v250)，默认 9443。不开放时，主机仍和以前一样工作。"
+        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用，但新功能需要新版 agent。"
+      breaking:
+        - "服务端前面有 `--trusted-proxy` 里的代理时，主机的 `egress_ip` 是主机自己的地址，不再是代理的地址。"
   - heading: Unreleased
     slug: next
     en:

@@ -37,7 +37,8 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.2.0
+**Going back.** Always make the backup: a migration cannot be undone. From v2.5.0
+[to v2.4.0](#from-v240-to-v250) you do not need it unless the data is damaged. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.2.0
 [to v2.1.0](#from-v210-to-v220), from v2.1.0 [to v2.0.0](#from-v200-to-v210), from v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
 [to v2.0.0-rc.2](#from-v200-rc2-to-v200-rc3), you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
@@ -182,6 +183,46 @@ sudo systemctl start platypus-server
 Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
+
+## From v2.4.0 to v2.5.0
+
+The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. The agents go on working as they are, but
+[upgrade them](#upgrading-agents) after the server: [SSH tools](ssh-tools.md) and STUN need new ones, and with an older one the page asks for
+the folder of [dropped files](transfers.md#drag-files-in). For SSH tools, `platypus-cli` has to be new as well.
+
+**SSH tools are on in every project.** Who has `hosts:exec` can then connect with their own `ssh`, `scp` and VS Code to hosts with a new agent, as the same
+user as in a terminal. A shell is recorded as terminals are; `scp`, VS Code and commands without a terminal
+[are not](ssh-tools.md#what-is-recorded-and-what-is-not). To keep them out, turn them off under *Settings → SSH tools* of the project after the server is
+upgraded and before its agents are. By the API it is `PUT /api/v1/projects/{pid}/ssh_policy` with `{"enabled": false}`.
+
+**Open the port for UDP too**, 9443 by default, in the firewall and where the port is published. Agents then ask your server for their
+[public address](hosts.md#the-public-address) in place of a website. If it stays closed nothing breaks.
+
+- **Compose**: [one command](#with-one-command) does not change your Compose file. Add a line to `ports`, then run `docker compose up -d`:
+
+  ```yaml
+      ports:
+        - "9443:9443"
+        - "9443:9443/udp"
+  ```
+
+- **`docker run`**: add `-p 9443:9443/udp`.
+- **Helm**: set `service.stun` to `true`, if your `Service` can take TCP and UDP. An Ingress carries no UDP.
+- **systemd**: only the firewall.
+
+To have no UDP port, set [`--stun-listen=off`](configuration.md). To have no agent ask a website, turn off *Ask websites* under *Admin → Server settings →
+Public address of hosts*; agents from before v2.5.0 ask them all the same.
+
+**Behind a proxy in `--trusted-proxy`**, `egress_ip` of a host is now its own address, no longer that of the proxy. Change scripts that compare it.
+
+**With several replicas**, update them one after the other. Until all are new, drop no files and use no SSH tools: an older replica
+knows neither SSH tools nor the user whom a dropped file belongs to.
+
+**The database**: migrations 000148 to 000150 add columns; other data stays as it is.
+
+**Back to v2.4.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost. Let uploads of dropped files end before, or
+cancel them: the old version would go on with them as the user of the agent. SSH tools end; what `platypus-cli ssh setup` wrote is taken out with
+`platypus-cli ssh setup --remove`.
 
 ## From v2.2.0 to v2.3.0
 
