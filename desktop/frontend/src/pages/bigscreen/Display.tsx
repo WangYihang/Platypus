@@ -31,7 +31,7 @@ const ends = (e: unknown) => e instanceof ApiError && e.code === "display_ended"
 // anybody who is signed in (docs/design/wall-display.md).
 export default function Display() {
     const t = useT();
-    const { hash } = useLocation();
+    const { hash, search } = useLocation();
     const navigate = useNavigate();
     const [secret, setSecret] = useState(hash.slice(1) || kept);
     // Another link in the same tab only changes the hash.
@@ -40,8 +40,8 @@ export default function Display() {
     useEffect(() => {
         if (!hash) return;
         keep(hash.slice(1));
-        void navigate("/display", { replace: true });
-    }, [hash, navigate]);
+        void navigate({ pathname: "/display", search }, { replace: true });
+    }, [hash, search, navigate]);
     if (!secret) return <Message>{t("bigScreen:ended")}</Message>;
     return <Linked key={secret} secret={secret} />;
 }

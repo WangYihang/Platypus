@@ -12,6 +12,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   tool, and the permissions about the whole project do not count. Setting a tag that such a limit uses needs `projects:settings`, and the page says before
   who gets or loses the host. API: `host_tags` and `all_hosts` of a member; `GET /account/access` tells the caller their own. Set no limit until all
   servers are upgraded. See [the guide](docs/permissions.md#only-some-hosts-of-a-project). Migration 000139.
+- (ui) **Big screen** (#676): a project in large numbers, which takes turns between the map, the open alerts and the usage. *Big screen* on
+  the overview opens it. A display on a wall opens it without a sign-in, with a link from *Settings → Displays* that reads only this. It has no
+  addresses, no people and no texts of alerts, and names of hosts only if the link says so. The link ends when it is removed, when its maker may no
+  longer change the project, or after 90 days without use. The display says when the server does not answer any more. API:
+  `/projects/{pid}/display`, `/projects/{pid}/displays` and `/display`, the error `display_ended`. Upgrade all servers before you make a
+  link. See [the guide](docs/big-screen.md). Migration 000150.
 - (ui) **The hosts on the project overview** (#675): the map is of the area where the hosts are, and beside it is each place with its hosts,
   how many are offline and their open alerts, those with a problem first. A click on a place moves the map there and lists its hosts. The first view is
   the flat map, or the topology if all hosts are in one place or more than half of them are connected through others; what is chosen instead stays. With up to

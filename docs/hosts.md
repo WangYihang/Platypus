@@ -211,6 +211,8 @@ with a problem first. Click a place to move the map there and list its hosts. **
 without a known place. The alerts are the open ones that you may read, as on the *Alerts* page:
 muted ones count, acknowledged ones do not.
 
+**Big screen** shows the project in large numbers, also [on a wall without a sign-in](big-screen.md).
+
 The topology has a card for each host with a line to the server.
 
 | Line | Meaning |

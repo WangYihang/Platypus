@@ -84,7 +84,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy and [which files are watched](inventory/changes.md#file-integrity), and the [backup checks](inventory/health.md#backups) | | | ✓ |
-| `projects:settings` | Change the project's settings and members, also the switches of remote desktop and port forwarding, with their ports and targets (every member may see them); see and end the tunnels of others | | | ✓ |
+| `projects:settings` | Change the project's settings and members, also its [displays](big-screen.md#a-display-on-a-wall) and the switches of remote desktop and port forwarding, with their ports and targets (every member may see them); see and end the tunnels of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |

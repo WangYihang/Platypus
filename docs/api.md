@@ -201,7 +201,8 @@ Every error is JSON with two fields that are always there:
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
 | `second_factor_required` | 401 | Signing in with a password: it is right, and a code of the [second factor](hardening.md#a-second-factor) is needed too. `reason` says `missing`, `wrong`, `used` or `locked`. | with a code; programs use an access token |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
-| `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one, or who is an administrator, or the account of one, or it backs up the server. | after signing in |
+| `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one, or who is an administrator, or the account of one, or it backs up the server, or it makes the link of a [display](big-screen.md#a-display-on-a-wall). | after signing in |
+| `display_ended` | 403 | The link of a [display](big-screen.md#a-display-on-a-wall) does not work, or not any more. | no |
 | `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. Send both in the body; for a role, `{"document": …, "account_password": …, "code": …}`. | with account_password, and code if the answer has a reason |
 | `second_factor_setup_required` | 403 | The server requires a second factor and the signed-in user has none. Not for access tokens. | after setting one up on the account page |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
@@ -289,6 +290,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | Calls that work on hosts or read much at once: commands, file changes, bulk calls, collecting and exporting the inventory | 30 at once, then 10 a second, per user. All tokens of a user and MCP count together. |
 | Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. Wrong sign-in codes count in the same way, per address. |
 | Wrong [links to join or for a new password](permissions.md#links-to-join-and-for-a-new-password), and user names that are taken there | as failed sign-ins, per address. At most 200 links are open at a time. |
+| `GET /api/v1/display`, with the link of a [display](big-screen.md#a-display-on-a-wall) | 30 a minute per link. Links that do not work: 60 per address, then one each 10 seconds. A project has at most 20 displays. |
 | Wrong current passwords when changing the password | 5 a minute per session |
 | Wrong codes of the second factor | 5 in a row per user. Then they are locked, for 30 seconds at first and up to 24 hours. A recovery code still works, and ends the lock; a new password does not. |
 | Hosts in one bulk call | 500 |
