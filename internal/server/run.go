@@ -325,15 +325,15 @@ func ConfigureKEK(cfg *config.Options) error {
 }
 
 // openSettings returns the settings, with the address of --external-addr as the
-// current one if it was changed.
+// current one if it was changed. The server starts also when that cannot be
+// stored, as on a full disk: agents may use the address anyway.
 func openSettings(ctx context.Context, db *storage.DB, cfg *config.Options) *settings.Registry {
 	reg := settings.New(db, cfg)
 	if cfg.ExternalAddrDefaulted() {
 		return reg
 	}
 	if err := reg.ExternalAddrGiven(ctx); err != nil {
-		log.Error("--external-addr: %v", err)
-		os.Exit(1)
+		log.L.Warn("external_addr_not_stored", "external_addr", cfg.ExternalAddr, "error", err.Error())
 	}
 	return reg
 }
