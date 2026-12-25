@@ -226,3 +226,26 @@ func (r *AlertsRepo) ChannelDeliveries(ctx context.Context, channelID string, pa
 	}
 	return out, next, nil
 }
+
+// UnsentMessages is what the messages of a channel that did not arrive, or not
+// yet, tell of.
+type UnsentMessages struct {
+	Alerts, Hosts, Summary bool
+	Events                 []string
+}
+
+// Unsent returns what a channel has not sent, and could send again.
+func (r *AlertsRepo) Unsent(ctx context.Context, channelID string) (UnsentMessages, error) {
+	var out UnsentMessages
+	var events string
+	const unsent = ` FROM alert_deliveries d WHERE d.channel_id = ? AND d.state <> '` + DeliverySent + `'`
+	const of = `n WHERE n.delivery_id IN (SELECT d.id` + unsent + `)`
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM alert_notices `+of+`), EXISTS (SELECT 1 FROM host_notices `+of+`),
+		EXISTS (SELECT 1`+unsent+` AND d.summary <> ''), COALESCE((SELECT string_agg(event, ',') FROM (SELECT DISTINCT n.event FROM event_notices `+of+`) e), '')`,
+		channelID, channelID, channelID, channelID).Scan(&out.Alerts, &out.Hosts, &out.Summary, &events)
+	if err != nil {
+		return out, fmt.Errorf("alert_deliveries: not sent: %w", err)
+	}
+	out.Events = splitNames(events)
+	return out, nil
+}

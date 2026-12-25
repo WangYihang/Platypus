@@ -193,6 +193,9 @@ When the mute ends:
 A project can have 20 channels. **Messages name hosts, accounts, IP addresses and
 key fingerprints.** When messages do not arrive, a red note over the alerts tells everybody.
 
+To change where a channel sends to, or a key of it, you need the rights for all that it tells and for its messages that did
+not arrive, whoever chose that. Without them you can still change its name, language and time zone, or turn it off.
+
 Each channel has a language, English or Chinese, for all its messages, mails and tests too. A new one starts with the language you use
 the web UI in; one made through the API without a `language` is in English. Names and text of programs on the host
 stay as they are. Webhook (JSON) is for programs and always in English.

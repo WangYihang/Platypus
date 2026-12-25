@@ -99,14 +99,6 @@ func (s *Service) serverObject(ctx context.Context, c *Call, kind, id string) er
 	return nil
 }
 
-// tellsOf is what a channel may tell: of its project, or of all of them.
-func tellsOf(c *Call) authz.Resource {
-	if c.Resource.Server {
-		return authz.Resource{Global: true}
-	}
-	return c.Resource
-}
-
 // applyServerOnly sets what only a channel of the server has, and refuses what
 // it has not.
 func (s *Service) applyServerOnly(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
@@ -126,7 +118,7 @@ func (s *Service) applyServerOnly(ctx context.Context, c *Call, f *AlertChannelF
 		if !slices.Contains(alerts.Severities, *f.LeastSeverity) {
 			return Errorf(apierror.CodeInvalidArgument, "least_severity must be empty or one of %v", alerts.Severities)
 		}
-		if err := s.mayTell(ctx, c, authz.AlertsManage, "least_severity"); err != nil {
+		if err := s.mayTell(ctx, c, "least_severity", authz.AlertsManage); err != nil {
 			return err
 		}
 	}

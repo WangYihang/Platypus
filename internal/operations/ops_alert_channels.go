@@ -463,32 +463,14 @@ func without(list, other []string) []string {
 	return slices.DeleteFunc(slices.Clone(list), func(v string) bool { return slices.Contains(other, v) })
 }
 
-// mayTell refuses a caller who may not read what a channel is to be told.
-func (s *Service) mayTell(ctx context.Context, c *Call, needs authz.Action, what string) error {
-	may, err := s.authz.Authorize(ctx, &c.Caller.Principal, needs, tellsOf(c))
-	if _, ok := errors.AsType[*authz.Denied](err); err != nil && !ok {
-		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
-	}
-	if err != nil {
-		return Errorf(apierror.CodeForbidden, "missing %s, which %s needs", needs, what)
-	}
-	if may.Hosts.Limited() { // a channel tells of all hosts
-		return fromAuthz(authz.NotForChosenHosts())
-	}
-	return nil
-}
-
 // applyEvents sets the events w is told of. Who adds one, or the details of
 // hosts, has to be allowed to read where it comes from.
 func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
-	for name, needs := range map[string]authz.Action{
-		alerts.SettingHostDetails: authz.HostsRead, alerts.SettingAddresses: authz.HostsRead, alerts.SettingNote: authz.HostsRead,
-		alerts.SettingPeople: authz.ActivityRead,
-	} {
+	for name, needs := range settingNeeds {
 		if f.Settings[name] == "" || slices.Contains(w.Settings, name) {
 			continue
 		}
-		if err := s.mayTell(ctx, c, needs, name); err != nil {
+		if err := s.mayTell(ctx, c, name, needs...); err != nil {
 			return err
 		}
 	}
@@ -500,29 +482,11 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 		if !slices.Contains(storage.ChannelEvents, event) {
 			return Errorf(apierror.CodeInvalidArgument, "events: no such event; there are %s", strings.Join(storage.ChannelEvents, ", "))
 		}
-		needs := authz.ActivityRead
-		switch event {
-		case storage.EventEnrollmentTokenCreated:
-			needs = authz.HostsEnroll
-		case storage.EventInspectionEnded: // it counts the results of every check
-			needs = authz.InventoryRead
-		}
-		if err := s.mayTell(ctx, c, needs, "the event "+event); err != nil {
+		if err := s.mayTell(ctx, c, "the event "+event, eventNeeds(event)); err != nil {
 			return err
 		}
 	}
 	w.Events = chosen
-	return nil
-}
-
-// mayTellHosts refuses a caller who may not read what a weekly summary, or a
-// message about a host, says.
-func (s *Service) mayTellHosts(ctx context.Context, c *Call, what string) error {
-	for _, needs := range []authz.Action{authz.HostsRead, authz.InventoryRead} {
-		if err := s.mayTell(ctx, c, needs, what); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
@@ -534,7 +498,7 @@ func (s *Service) wantSummary(ctx context.Context, c *Call, wanted storage.Sched
 		return Errorf(apierror.CodeInvalidArgument, "weekly_summary: it has the time_zone of the channel")
 	}
 	if w.Summary == (storage.Schedule{}) && wanted != w.Summary {
-		if err := s.mayTellHosts(ctx, c, "weekly_summary"); err != nil {
+		if err := s.mayTell(ctx, c, "weekly_summary", aboutHosts...); err != nil {
 			return err
 		}
 	}
@@ -544,11 +508,6 @@ func (s *Service) wantSummary(ctx context.Context, c *Call, wanted storage.Sched
 
 // applySummary sets when w is told the weekly summary, and the next time.
 func (s *Service) applySummary(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
-	if f.Settings[alerts.SettingWeeklyReport] != "" && !slices.Contains(w.Settings, alerts.SettingWeeklyReport) {
-		if err := s.mayTellHosts(ctx, c, alerts.SettingWeeklyReport); err != nil {
-			return err
-		}
-	}
 	if f.WeeklySummary != nil {
 		if err := s.wantSummary(ctx, c, *f.WeeklySummary, w); err != nil {
 			return err
@@ -574,7 +533,7 @@ func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields,
 	}
 	if f.HostEvents != nil {
 		if *f.HostEvents && !w.HostEvents {
-			if err := s.mayTellHosts(ctx, c, "host_events"); err != nil {
+			if err := s.mayTell(ctx, c, "host_events", aboutHosts...); err != nil {
 				return err
 			}
 		}
@@ -639,6 +598,9 @@ func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAl
 		return nil, err
 	}
 	if err := s.applyTold(ctx, c, &req.AlertChannelFields, w); err != nil {
+		return nil, err
+	}
+	if err := s.mayMove(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
 	if err := s.db.Alerts().UpdateChannel(ctx, w, req.Settings, c.Caller.UserID, s.now()); err != nil {
