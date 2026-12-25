@@ -146,8 +146,10 @@ var (
 
 // What only mails say.
 var (
-	mailLate = translate.Both("This mail is late: the first of what it tells was due at %s.", "这封邮件晚到了：其中最早的内容本应在 %s 发送。")
-	mailWhy  = translate.Both("You get this because an admin of the project %s on Platypus entered your address in the channel %s. They can remove it.",
+	seeAttached = translate.Both("The attached PDF has the details.", "详情见附件。")
+	reportName  = translate.Both("Weekly report %s %s to %s.pdf", "每周报告-%s-%s至%s.pdf")
+	mailLate    = translate.Both("This mail is late: the first of what it tells was due at %s.", "这封邮件晚到了：其中最早的内容本应在 %s 发送。")
+	mailWhy     = translate.Both("You get this because an admin of the project %s on Platypus entered your address in the channel %s. They can remove it.",
 		"你收到这封邮件，是因为 Platypus 上项目“%s”的管理员在渠道“%s”里填写了你的地址。他们可以删除它。")
 )
 

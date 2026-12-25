@@ -165,15 +165,8 @@ func (w *bookWriter) with(sentence string, parts ...line) line {
 	return pdfbook.With(w.t(sentence), parts...)
 }
 
-// ref refers to a place, with its page. The number of the page comes from the
-// layout.
-func (w *bookWriter) ref(id string) line {
-	out := leadsTo(w.with("%s, page %s", text(w.names[id]), line{{PageOf: id}}), id)
-	for i := range out {
-		out[i].Whole = true
-	}
-	return out
-}
+// ref refers to a place, with its page.
+func (w *bookWriter) ref(id string) line { return pdfbook.Ref(w.t("%s, page %s"), w.names[id], id) }
 
 // refs refers to the first few places.
 func (w *bookWriter) refs(ids []string) line {

@@ -70,7 +70,7 @@ func (p *paper) chapter(c *Chapter) {
 		p.size = smallSize
 	}
 	// A short list in the appendix does not take a page of its own.
-	if c.NewPage || p.y > pageHeight/2 {
+	if c.NewPage || !p.follows(c) {
 		p.newPage()
 		p.gap(26)
 	} else {
@@ -89,6 +89,18 @@ func (p *paper) chapter(c *Chapter) {
 		p.gap(9)
 		p.limited(h)
 	}
+}
+
+// follows reports whether a chapter begins on the page of the one before.
+func (p *paper) follows(c *Chapter) bool {
+	if !c.Flows {
+		return p.y <= pageHeight/2
+	}
+	h := 95 + p.opening(c.Blocks, mostKept)
+	if len(c.Parts) > 0 {
+		h += 75 + p.opening(c.Parts[0].Blocks, mostKept)
+	}
+	return p.y+h <= pageEnd
 }
 
 // title is that of a chapter or a section.
@@ -145,6 +157,10 @@ func (p *paper) block(b *Block) {
 		p.columns(b)
 	case Facts:
 		p.facts(b)
+	case Figures:
+		p.figures(b.Figures)
+	case Stacks:
+		p.stacks(b)
 	case Table:
 		p.table(b.Caption, b.Columns, b.Rows)
 	}

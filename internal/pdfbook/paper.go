@@ -17,9 +17,9 @@ type paper struct {
 	cutHere           string
 	serif, sans, mono *face
 	y                 float64
-	// size is that of the text in tables, tables how many there are.
-	size   float64
-	tables int
+	// size is that of the text in tables, tables and charts how many there are.
+	size           float64
+	tables, charts int
 	// running is the chapter, runs what the head of each page has.
 	running string
 	runs    map[int]string

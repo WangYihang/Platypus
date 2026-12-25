@@ -25,6 +25,8 @@ type (
 		Link, PageOf string
 		// Whole is for one that does not break over lines.
 		Whole bool
+		// Meter, from 0 to 1, is a bar at the left of a text in a table.
+		Meter float64
 	}
 	Line []Span
 )
@@ -47,6 +49,10 @@ const (
 	Facts BlockKind = "facts"
 	// Finding has Blocks that belong together.
 	Finding BlockKind = "finding"
+	// Figures are a few numbers side by side, Stacks columns of parts. Only
+	// the PDF draws these.
+	Figures BlockKind = "figures"
+	Stacks  BlockKind = "stacks"
 )
 
 type Block struct {
@@ -59,6 +65,8 @@ type Block struct {
 	// Only the PDF has these. ID and Number are for a finding: refer to it
 	// by them. Caption is that of a table.
 	ID, Number, Caption string
+	Figures             []Figure
+	Chart               Chart
 }
 
 type Column struct {

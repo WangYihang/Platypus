@@ -26,6 +26,7 @@ type message struct {
 	details  map[string]*HostDetails // by host, nil when the channel does not want them
 	summary  *storage.WeeklySummary  // the message is this and nothing else, nil for others
 	brief    bool                    // a summary has only its counts
+	report   []byte                  // the PDF that a mail with a summary has, nil without
 	now      time.Time
 }
 

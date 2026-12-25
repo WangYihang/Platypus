@@ -108,8 +108,13 @@ func (g *grid) kept(rows [][]Cell) float64 {
 
 func (p *paper) caption(s string) {
 	p.tables++
+	p.numbered(tableNumber.In(p.language, p.tables), s)
+}
+
+// numbered is a caption, in the middle.
+func (p *paper) numbered(number, s string) {
 	const size = 9.5
-	for _, gs := range p.wrap(Line{{Text: tableNumber.In(p.language, p.tables) + "  ", Style: Strong}, {Text: s}}, size, textWidth, false) {
+	for _, gs := range p.wrap(Line{{Text: number + "  ", Style: Strong}, {Text: s}}, size, textWidth, false) {
 		p.set(marginX+(textWidth-widthOf(gs))/2, p.y, gs, size)
 		p.gap(size * leading)
 	}
@@ -201,7 +206,11 @@ func (g *grid) cell(lines [][]glyph, x, width float64, number bool) {
 		if number {
 			left += width - widthOf(gs)
 		}
-		g.set(left, g.y+float64(i)*g.size*leading, gs, g.size)
+		y := g.y + float64(i)*g.size*leading
+		if len(gs) > 0 && gs[0].of.Meter > 0 {
+			g.meter(x, y+g.size*leading/2, width-meterText, gs[0].of.Meter)
+		}
+		g.set(left, y, gs, g.size)
 	}
 }
 

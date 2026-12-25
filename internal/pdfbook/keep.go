@@ -44,6 +44,10 @@ func (p *paper) tall(b *Block) float64 {
 		return lines(b.Line, codeSize, textWidth-2*boxPad, true) + 25
 	case Finding:
 		return 60 + p.opening(b.Blocks[1:], mostKept)
+	case Figures:
+		return figuresHeight
+	case Stacks:
+		return chartHeight + 84
 	case List:
 		return min(70, float64(len(b.Items))*20)
 	}

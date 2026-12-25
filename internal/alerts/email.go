@@ -3,9 +3,11 @@ package alerts
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
@@ -128,27 +130,84 @@ func (m message) email(server *notify.SMTP, to, earlier []string) ([]byte, error
 	}
 	header("Auto-Submitted", "auto-generated")
 	header("MIME-Version", "1.0")
-	header("Content-Type", `multipart/alternative; boundary="`+parts.Boundary()+`"`)
+	if m.report == nil {
+		header("Content-Type", `multipart/alternative; boundary="`+parts.Boundary()+`"`)
+		b.WriteString("\r\n")
+		if err := m.writeTexts(parts); err != nil {
+			return nil, err
+		}
+		return b.Bytes(), nil
+	}
+	header("Content-Type", `multipart/mixed; boundary="`+parts.Boundary()+`"`)
 	b.WriteString("\r\n")
+	m.brief = true
+	if err := m.writeMixed(parts); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+// writeTexts writes the mail twice, for programs with and without HTML.
+func (m message) writeTexts(parts *multipart.Writer) error {
 	for _, part := range [][2]string{{"text/plain", m.emailText()}, {"text/html", m.emailHTML()}} {
 		w, err := parts.CreatePart(textproto.MIMEHeader{
 			"Content-Type": {part[0] + "; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"},
 		})
 		if err != nil {
-			return nil, err
+			return err
 		}
 		q := quotedprintable.NewWriter(w)
 		if _, err := q.Write([]byte(part[1])); err != nil {
-			return nil, err
+			return err
 		}
 		if err := q.Close(); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if err := parts.Close(); err != nil {
-		return nil, err
+	return parts.Close()
+}
+
+// writeMixed writes the texts and the report.
+func (m message) writeMixed(parts *multipart.Writer) error {
+	var texts bytes.Buffer
+	both := multipart.NewWriter(&texts)
+	if err := m.writeTexts(both); err != nil {
+		return err
 	}
-	return b.Bytes(), nil
+	w, err := parts.CreatePart(textproto.MIMEHeader{"Content-Type": {`multipart/alternative; boundary="` + both.Boundary() + `"`}})
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(texts.Bytes()); err != nil {
+		return err
+	}
+	name := map[string]string{"filename": m.reportName()}
+	w, err = parts.CreatePart(textproto.MIMEHeader{
+		"Content-Type": {"application/pdf"}, "Content-Transfer-Encoding": {"base64"}, "Content-Disposition": {mime.FormatMediaType("attachment", name)},
+	})
+	if err != nil {
+		return err
+	}
+	encoded := base64.StdEncoding.EncodeToString(m.report)
+	for len(encoded) > 0 {
+		n := min(76, len(encoded)) // the most that a line of a mail has
+		if _, err := io.WriteString(w, encoded[:n]+"\r\n"); err != nil {
+			return err
+		}
+		encoded = encoded[n:]
+	}
+	return parts.Close()
+}
+
+// reportName is that of the file, without characters that a system refuses.
+func (m message) reportName() string {
+	project := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return '_'
+		}
+		return r
+	}, shorten(m.project.Name, 100, plain))
+	return reportName.In(m.language, project, m.localTime(m.summary.From, time.DateOnly), m.localTime(m.summary.To, time.DateOnly))
 }
 
 // why tells a recipient where the mail comes from.
@@ -163,14 +222,22 @@ func (m message) lateLine(end string) string {
 	return m.late + end
 }
 
+// emailBody has only the counts when the report has the rest.
+func (m message) emailBody(clean func(string) string) string {
+	if m.report != nil {
+		return m.text(emailText, clean) + "\n\n" + clean(seeAttached.In(m.language))
+	}
+	return m.text(emailText, clean)
+}
+
 func (m message) emailText() string {
 	href, label := m.link()
-	return m.title() + "\n\n" + m.lateLine("\n\n") + m.text(emailText, plain) + "\n\n" + label + colon.In(m.language) + href + "\n\n-- \n" + m.why() + "\n"
+	return m.title() + "\n\n" + m.lateLine("\n\n") + m.emailBody(plain) + "\n\n" + label + colon.In(m.language) + href + "\n\n-- \n" + m.why() + "\n"
 }
 
 func (m message) emailHTML() string {
 	href, label := m.link()
-	lines := strings.Split(m.text(emailText, html.EscapeString), "\n")
+	lines := strings.Split(m.emailBody(html.EscapeString), "\n")
 	for i, l := range lines {
 		if m.summary != nil && strings.HasPrefix(l, m.web+"/") {
 			lines[i] = `<a href="` + html.EscapeString(l) + `">` + html.EscapeString(l) + `</a>`

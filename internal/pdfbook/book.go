@@ -16,6 +16,7 @@ import (
 // The words of the layout itself.
 var (
 	tableNumber = translate.Both("Table %d", "表 %d")
+	chartNumber = translate.Both("Figure %d", "图 %d")
 	cutOnPage   = translate.Both("cut on page %d", "在第 %d 页截断")
 	cutSections = translate.Both("Sections that were cut in this PDF: %d. See the table of contents.", "有 %d 节在 PDF 中被截断，见目录。")
 )
@@ -48,6 +49,8 @@ type Chapter struct {
 	Part
 	Parts             []Part
 	NewPage, Appendix bool
+	// Flows is for a short one, which follows on a page as long as it fits.
+	Flows bool
 }
 
 // With is a sentence with other lines in the places of its %s.
@@ -59,4 +62,14 @@ func With(sentence string, parts ...Line) Line {
 		sentence = after
 	}
 	return append(out, Span{Text: sentence})
+}
+
+// Ref refers to a place, with the page that the layout finds: format has a %s
+// for its name and one for the page.
+func Ref(format, name, id string) Line {
+	out := LeadsTo(With(format, Text(name), Line{{PageOf: id}}), id)
+	for i := range out {
+		out[i].Whole = true
+	}
+	return out
 }
