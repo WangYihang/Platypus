@@ -4717,6 +4717,71 @@ type ListenerOwner struct {
 	User             string `json:"user"`
 }
 
+type LogEntry struct {
+	// Cut: it was longer.
+	Cut bool `json:"cut,omitzero"`
+	// Source is the program, the file or the container.
+	Source string `json:"source"`
+	Text   string `json:"text"`
+	// Time is by the clock of the host, RFC 3339, or "" when it has none.
+	Time string `json:"time,omitzero"`
+}
+
+type LogSearchBody struct {
+	AgentIDs []string `json:"agent_ids"`
+	// Name is a service of the journal (may be empty), the path of a file, or the
+	// name of a container.
+	Name *string `json:"name,omitzero"`
+	// Selector is how the hosts were chosen, for the activity log only.
+	Selector *string `json:"selector,omitzero"`
+	Since    string  `json:"since"`
+	// One of: journal, file, container
+	Source string `json:"source"`
+	Text   string `json:"text"`
+	Until  string `json:"until"`
+}
+
+type LogSearchEnd struct {
+	Entries int64 `json:"entries"`
+	Hosts   int64 `json:"hosts"`
+	// MaskedValues is how many secrets the inventory policy masked.
+	MaskedValues int64 `json:"masked_values"`
+}
+
+type LogSearchEvent struct {
+	Code   string         `json:"code,omitzero"`
+	Error  string         `json:"error,omitzero"`
+	Host   *LogSearchHost `json:"host,omitzero"`
+	Result *LogSearchEnd  `json:"result,omitzero"`
+}
+
+type LogSearchHost struct {
+	AgentID string `json:"agent_id"`
+	// Code is no_journal, no_file, not_a_file, not_readable, no_container,
+	// no_tool, not_reached (the search ended before its turn), or that of an error.
+	Code string `json:"code,omitzero"`
+	// Entries are the newest first; those without a time come last.
+	Entries []LogEntry `json:"entries"`
+	Error   string     `json:"error,omitzero"`
+	// From and Until are what was searched of a partial host, where known.
+	From     string `json:"from,omitzero"`
+	HostID   string `json:"host_id"`
+	Hostname string `json:"hostname"`
+	// OwnOnly: the agent may not read the entries of others in the journal.
+	OwnOnly bool `json:"own_only,omitzero"`
+	// Skipped: there are files compressed in another way than gzip.
+	Skipped bool `json:"skipped,omitzero"`
+	// State is done; partial, when Stopped says why not everything was
+	// searched; or failed, when Code says why.
+	// One of: done, partial, failed
+	State string `json:"state"`
+	// Stopped is entries or bytes (there are more), read (the files are too
+	// large), time or error.
+	// One of: entries, bytes, read, time, error
+	Stopped string `json:"stopped,omitzero"`
+	Until   string `json:"until,omitzero"`
+}
+
 type LoginRequest struct {
 	// Code is of the second factor, if the user has one: the six digits of the
 	// app, or a recovery code.

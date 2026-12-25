@@ -133,6 +133,41 @@ informs you. You can still go on.
 - Work without Platypus is not in it, such as an SSH login. Those are under *Logins*.
 - API: `GET /api/v1/projects/{pid}/host_work`. For AI clients: [`list_host_work`](mcp.md#tools).
 
+## Search logs
+
+*Activity → Logs* looks for a text in the logs of up to 100 hosts at once, such as the number of an order on
+all web servers and databases in the last hour. The hosts are a tag, chosen ones, or those ticked in the
+list of hosts. What is found is one list by time, the newest first.
+
+| Where | What is read |
+|---|---|
+| System journal | all of it, or one service such as `nginx.service` |
+| File | one path, with its rotated files (`app.log.1`, `app.log-20260131`), also those compressed with gzip |
+| Container | the log of the container with this name, in Docker or Podman |
+
+- The text is found as it is, in upper or lower case. It is not a regular expression. An entry of
+  several lines, such as a stack trace, stays whole.
+- The logs are read on the hosts when you search, and the server stores nothing of them. **Stop**, or closing
+  the page, ends the search on the hosts too.
+- It needs `files:read`. Secrets are masked as the [inventory policy](host-inventory.md#policy)
+  says, and cannot be found by their value then; others stay. The activity log keeps who searched, where, and
+  [the text](permissions.md#commands-in-the-activity-log).
+- Times are by the clock of each host. If one is wrong, its entries are in the wrong place.
+- Only Linux so far. A host without systemd, such as Alpine, has no journal: search its files.
+
+A host reads for at most 30 seconds and the newest 256 MiB of files (32 MiB with BusyBox). All hosts
+together give at most 5000 entries, one host 500, and a search covers at most 7 days. The page says
+which hosts were not searched to the end, and how far they got. Two things to know:
+
+- A file compressed with gzip is read from its start and counts as ten times its size. If the time is over
+  before its end, the page counts the file as not searched, even if some of its entries are listed.
+- With a [policy](host-inventory.md#policy) that masks secrets, an entry is masked as a whole before the
+  page cuts it. An entry is left out without a note if the text is only within a masked secret, or if the
+  text comes after more than its first 64 KiB, which is too long to check. Older entries can then be
+  missing too. A note would tell that the text is in a secret.
+
+In the API: `POST /api/v1/projects/{pid}/logs/search`.
+
 ## The host map
 
 *Hosts → Map* shows where the hosts are, on a flat map or a **globe**. Each marker has

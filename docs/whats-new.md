@@ -64,6 +64,7 @@ settings, is in the [changelog](../CHANGELOG.md).
   *Restore…* brings the old files back.
 - [Send one file to many hosts](transfers.md#one-file-to-many-hosts), five at a time and none after a
   failure. The old file is kept beside it.
+- [Search the logs of many hosts](hosts.md#search-logs) for a text: the journal, a file or a container.
 
 ### Help and the API
 

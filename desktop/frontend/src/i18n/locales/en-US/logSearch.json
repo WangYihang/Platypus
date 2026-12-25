@@ -1,0 +1,121 @@
+{
+    "form": {
+        "title": "Search logs",
+        "text": "Text",
+        "kept": "The text is kept in the activity log.",
+        "hosts": "Hosts",
+        "allHosts": "All hosts",
+        "chosen_one": "Chosen hosts ({{count}})",
+        "chosen_other": "Chosen hosts ({{count}})",
+        "choose": "Choose hosts",
+        "tag_one": "Tag {{tag}} ({{count}} host)",
+        "tag_other": "Tag {{tag}} ({{count}} hosts)",
+        "time": "Time",
+        "last": {
+            "quarter": "Last 15 minutes",
+            "hour": "Last hour",
+            "hours6": "Last 6 hours",
+            "day": "Last 24 hours",
+            "week": "Last 7 days"
+        },
+        "between": "Between…",
+        "from": "From",
+        "until": "Until",
+        "source": "Where",
+        "sources": {
+            "journal": "System journal",
+            "file": "File",
+            "container": "Container"
+        },
+        "search": "Search",
+        "stop": "Stop",
+        "how": "Finds the text as it is, in upper or lower case. It is not a regular expression. Logs are read on the hosts and not stored on the server.",
+        "noHosts": "There is no host to search",
+        "tooMany": "{{n}} hosts are chosen, and a search can have {{max}} at most",
+        "names": {
+            "journal": "Service (optional)",
+            "file": "Path of the file",
+            "container": "Name of the container"
+        }
+    },
+    "progress_one": "{{done}} of {{count}} host done. If you stop, what was found stays.",
+    "progress_other": "{{done}} of {{count}} hosts done. If you stop, what was found stays.",
+    "found_one": "{{count}} entry found on {{hosts}} of the hosts.",
+    "found_other": "{{count}} entries found, on {{hosts}} of the hosts, newest first.",
+    "clocks": "Times are in your time zone, by the clock of each host.",
+    "masked_one": "{{count}} secret is masked.",
+    "masked_other": "{{count}} secrets are masked.",
+    "copy": "Copy all",
+    "nothing": {
+        "title": "Nothing found",
+        "hint": "Try a longer time, or check where to look."
+    },
+    "incomplete": {
+        "title_one": "{{count}} host was not searched to the end",
+        "title_other": "{{n}} of {{count}} hosts were not searched to the end",
+        "stopped_one": "Stopped: {{count}} host was not searched to the end",
+        "stopped_other": "Stopped: {{n}} of {{count}} hosts were not searched to the end",
+        "colon": ": ",
+        "more_one": "{{count}} more",
+        "more_other": "{{count}} more"
+    },
+    "hosts": {
+        "title": "State of each host",
+        "host": "Host",
+        "state": "State",
+        "entries": "Entries",
+        "note": "Note",
+        "show": "Show hosts",
+        "hide": "Hide hosts"
+    },
+    "state": {
+        "running": "Searching",
+        "stopped": "Stopped",
+        "done": "Done",
+        "nothing": "Nothing found",
+        "partial": "Incomplete",
+        "failed": "Not searched",
+        "offline": "Offline"
+    },
+    "failed": {
+        "offline": "Offline, not searched.",
+        "unsupported": "Only Linux hosts can be searched so far.",
+        "notReached": "The time was over before its turn.",
+        "noJournal": "It has no systemd journal. Search its files instead.",
+        "noFile": "There is no file {{name}}.",
+        "notAFile": "{{name}} is not a regular file.",
+        "notReadable": "The agent may not read {{name}}.",
+        "noContainer": "There is no container named {{name}}.",
+        "noTool": "It lacks the command setsid.",
+        "noPlugin": "The process plugin is not installed on it.",
+        "other": "Not searched: {{error}}"
+    },
+    "stopped": {
+        "entries_one": "Too much was found: only the newest entry is kept.",
+        "entries_other": "Too much was found: only the newest {{count}} entries are kept.",
+        "bytes_one": "The entries are too long: only the newest one is kept.",
+        "bytes_other": "The entries are too long: only the newest {{count}} are kept.",
+        "read_one": "The files are too large: only the newest part was read.",
+        "read_other": "The files are too large: only the newest part was read.",
+        "time_one": "Not done within {{seconds}} seconds.",
+        "time_other": "Not done within {{seconds}} seconds.",
+        "error": "Reading failed: {{error}}.",
+        "from": "Searched back to {{time}}.",
+        "until": "Not searched after {{time}}.",
+        "ownOnly": "The agent may read only its own journal.",
+        "skipped": "Some old files are not compressed with gzip and were not searched.",
+        "byUser": "Not done when the search was stopped.",
+        "between": " ",
+        "format": "D MMM HH:mm"
+    },
+    "entries": {
+        "time": "Time",
+        "host": "Host",
+        "source": "Source",
+        "text": "Text",
+        "noTime": "No time",
+        "cut": "cut",
+        "more_one": "Show {{count}} more",
+        "more_other": "Show {{count}} more"
+    }
+}

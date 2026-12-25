@@ -41,6 +41,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   7 days after the task ended (`bulk-files/` in the object store; not in a backup). Needs `files:write` and an
   updated agent (`file_upload_exact`). API: `POST files/held` and `files/send` of a project; hosts have `takes_files`. See
   [the guide](docs/transfers.md#one-file-to-many-hosts).
+- (hosts, files) **Search the logs of many hosts** (#652): *Activity → Logs* looks for a text in the journal, a file with
+  its rotated ones, or a container, on up to 100 Linux hosts at once, and shows what is found in one list by time.
+  The server stores no logs. Needs `files:read`. API: `POST logs/search` of a project. See
+  [the guide](docs/hosts.md#search-logs).
+- (inventory) **Secrets in JSON and private keys over several lines are masked** in logs too, and a pattern
+  of the policy without `_` also matches names with `_` or `-`.
 - (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
   and staged.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
