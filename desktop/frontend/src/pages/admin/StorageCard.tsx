@@ -44,7 +44,7 @@ function Storage({ storage: { disks, parts } }: { storage: ServerStorage }) {
                     value: t("admin:storage.free", { free: formatBytes(disk.free_bytes), total: formatBytes(disk.total_bytes) }),
                 }))}
             />
-            <h3 className="mt-2 text-sm font-medium text-text-primary">{t("admin:storage.parts")}</h3>
+            <h2 className="mt-2 text-sm font-medium text-text-primary">{t("admin:storage.parts")}</h2>
             <DataList items={parts.map((part) => ({ label: t(`admin:storage.part.${part.name}`), value: formatBytes(part.bytes) }))} />
         </div>
     );
