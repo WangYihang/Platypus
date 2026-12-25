@@ -69,7 +69,7 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 
 ## The PDF of a mail (proposed)
 
-**Status: a sample, not sent yet.** A mail has only the numbers, and a PDF has the whole lists. Without the PDF (switched off, a quiet
+**Status: built; the look and the texts wait for the owner.** A mail has only the numbers, and a PDF has the whole lists. Without the PDF (switched off, a quiet
 week, or it could not be made) the mail stays as it is now. The other kinds of channels stay as they are.
 
 [The sample](weekly-summary/sample.pdf) has made-up data of 18 hosts.
@@ -84,4 +84,11 @@ week, or it could not be made) the mail stays as it is now. The other kinds of c
 - **What to do first** has six tasks at most: critical alerts, disks from 95%, alerts of severity high, hosts that are offline, other full disks, updates.
 - **Changes** need nothing new in the database: the alerts of the week before and the use of a disk 7 days ago are there already.
 - A chapter without anything is left out; a list has 200 rows at most and says how many there are.
-- Layout: `internal/pdfbook`, shared with the [host report](host-report.md). Content: `internal/weeklyreport`.
+- **Open alerts** are all that are not over, also of earlier weeks, so that an old critical one is not missing. The number of the mail counts
+  those of this week, and the chapter says how many are older.
+- **The box** is a setting of the channel, `weekly_report`, as `host_details` is of a webhook. So the database stays as it is. The dialog ticks
+  it with the summary; the API has it off unless it is given. It needs `hosts:read` and `inventory:read`.
+- **Made when the mail is sent**, from the same data as the numbers of the mail, one at a time, and not kept. 10,000 hosts give less than 1 MB; more
+  than 5 MB is not sent. If the PDF fails, the mail goes out with the names and says that the PDF is missing.
+- **Changes** are left out for a project younger than two weeks, and where alerts are kept for less than two weeks.
+- Layout: `internal/pdfbook`, shared with the [host report](host-report.md). Content: `internal/weeklyreport`. Data: `internal/alerts/weekly_report.go`.
