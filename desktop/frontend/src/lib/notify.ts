@@ -409,9 +409,6 @@ export function disconnectServer(serverId: string): void {
 // --- Event constants ------------------------------------------------
 
 export const NotifyEvent = {
-    HostSeen: "host.seen",
-    SessionOpened: "session.opened",
-    SessionClosed: "session.closed",
     FileTransferUpdated: "file_transfer_updated",
     // A project's host list changed (a host row, its latest scan, or
     // who is online); data is ProjectPayload.
@@ -480,11 +477,4 @@ export interface HostOnlinePayload {
     public_ipv6?: string;
     public_ipv6_info?: RemoteIpInfo;
     online_at?: string;
-}
-
-export interface HostSeenPayload {
-    project_id: string;
-    host_id: string;
-    hostname?: string;
-    fingerprint_fallback?: boolean;
 }

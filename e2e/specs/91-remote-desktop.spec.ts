@@ -130,6 +130,7 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await page.getByLabel("Password").fill("anything");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(desktop).toBeVisible();
+    await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible(); // its own connection is there
     await serverSwitch(false);
     await expect(page.getByText("The desktop ended: remote desktop was turned off")).toBeVisible();
     await expect(desktop).toBeHidden();

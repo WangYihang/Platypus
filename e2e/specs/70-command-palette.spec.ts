@@ -46,7 +46,8 @@ test("finds hosts outside of a project", async ({ page }) => {
     await page.goto("/projects");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await search(page, name);
-    await page.getByRole("option", { name }).first().click();
+    // The host itself: a guide with the same word may be there sooner.
+    await page.locator('[role=option][data-value^="host-"]').filter({ hasText: name }).first().click();
     await expect(page).toHaveURL(new RegExp(`${H}/[^/]+/info`));
 });
 
