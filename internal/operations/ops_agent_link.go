@@ -97,6 +97,8 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 	}
 	defer func() { _ = sess.Close() }()
 
+	// Before anybody can use the link: a new agent has no plugins yet.
+	sess.SetPreparing(l.s.db != nil && l.s.agentLinks.SystemPlugins != nil)
 	linkSessionID, prev := l.s.links.RegisterPeer(agentID, sess, core.LinkPeer{ProjectID: projectID, ClientIP: peer.ClientIP})
 	if prev != nil {
 		_ = prev.Close()
@@ -199,6 +201,7 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 // restart, and slow hosts must not hold up the others. It stops waiting when
 // ctx, the link's, ends; the next connect queues again.
 func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
+	defer sess.SetPreparing(false)
 	var host *storage.Host
 	if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
 		return
@@ -212,6 +215,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	if !collect(func() { l.reconcile(sess, host, fn) }) {
 		return
 	}
+	sess.SetPreparing(false)
 	// On Linux only the sys-info plugin knows the machine id, and a new host
 	// has the plugin only now.
 	if host == nil || host.MachineID == "" {

@@ -83,6 +83,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
   *not read: belongs to another user*, and the collection goes on. Files that you open
   in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
+- (api, cli, sdk, mcp) A command that the host could not run is an error in every case, never a result with
+  `exit_code` 0: `POST …/exec` answers `not_run` (409), or `plugin_not_installed`, in place of a 200 with
+  `error`, and that field is gone. The SDKs still have `NotRun`, now with the code and the status. A session
+  dispatch says it too, where it gave an empty output.
+
+### Fixed (v2.3.0)
+
+- (terminal, api, scripts) In the first seconds of a new host, while its plugins are being installed, a terminal said that
+  the agent is too old. Terminals, commands and files now wait up to 8 seconds for the plugins, also in bulk tasks and
+  scheduled scripts. If they are not there by then, the error is `host_preparing` (503) and nothing was done; a bulk task has
+  `not_sent`. Without the plugin on another host a terminal says `plugin_not_installed`.
 
 ### Added (v2.2.0)
 

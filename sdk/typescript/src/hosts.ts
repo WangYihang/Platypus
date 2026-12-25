@@ -1,6 +1,6 @@
 import type { Client } from "./client.ts";
 import { type CopyOptions, download } from "./download.ts";
-import { NotRun, PlatypusError } from "./errors.ts";
+import { PlatypusError } from "./errors.ts";
 import { pages } from "./api/http.ts";
 import type * as t from "./api/types.gen.ts";
 import type { Result } from "./tasks.ts";
@@ -64,7 +64,6 @@ export class Host {
      */
     async exec(command: string, ...args: string[]): Promise<Result> {
         const r = await this.#client.api.exec(await this.#client.projectId(), this.agentId, { command, args, timeout_ms: EXEC_TIMEOUT_MS });
-        if (r.error) throw new NotRun(`${this.name}: the command did not run: ${r.error}`);
         const exitCode = r.exit_code ?? 0;
         return {
             host: this.name, hostId: this.id, state: exitCode === 0 ? "succeeded" : "failed", ok: exitCode === 0, exitCode,

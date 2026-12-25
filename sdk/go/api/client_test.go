@@ -136,9 +136,9 @@ func TestRedirectAndCertificate(t *testing.T) {
 }
 
 func TestErrorsIs(t *testing.T) {
-	kinds := []error{ErrNotFound, ErrOffline, ErrForbidden, fs.ErrExist}
+	kinds := []error{ErrNotFound, ErrOffline, ErrForbidden, ErrNotRun, fs.ErrExist}
 	for code, want := range map[Code]error{
-		CodeNotFound: ErrNotFound, CodeOffline: ErrOffline, CodeForbidden: ErrForbidden, CodeAlreadyExists: fs.ErrExist, CodeInternal: nil, "": nil,
+		CodeNotFound: ErrNotFound, CodeOffline: ErrOffline, CodeForbidden: ErrForbidden, CodeAlreadyExists: fs.ErrExist, CodeNotRun: ErrNotRun, CodeInternal: nil, "": nil,
 	} {
 		err := fmt.Errorf("around it: %w", &Error{Code: code})
 		for _, kind := range kinds {

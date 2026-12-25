@@ -725,9 +725,8 @@ func (c *Client) ExchangeToken(ctx context.Context, body *TokenRequest) (*TokenR
 }
 
 // Exec: Run a command on a host
-// Runs one command and waits for it. Answers 200 when the agent answered:
-// exit_code is that of the command, and error says why one could not be
-// started. The output is text: a byte that is none is lost, unless raw asks for
+// Runs one command and waits for it. Answers 200 when it ran, with its
+// exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for
 // all of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;
 // more is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is
 // 30000 by default and at most 300000. Needs hosts:exec.

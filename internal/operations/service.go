@@ -795,7 +795,7 @@ func (s *Service) callAgent(ctx context.Context, c *Call, agentID string, req *v
 	}
 	resp, err := core.CallAgentRPC(ctx, s.links, c.hostAs(), agentID, req)
 	if err != nil {
-		if refused := hostUserRefusal(err); refused != nil {
+		if refused := refusal(err); refused != nil {
 			return nil, refused
 		}
 		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {
@@ -812,9 +812,15 @@ func (s *Service) callAgent(ctx context.Context, c *Call, agentID string, req *v
 	return resp, nil
 }
 
-// hostUserRefusal is the error of an agent that could not become the user of
-// the host that the caller's role names, or nil. Nothing ran there.
-func hostUserRefusal(err error) *Error {
+// refusal is the error of an agent that could not become the user of the host
+// that the caller's role names, or lacks the plugin, or nil. Nothing ran there.
+func refusal(err error) *Error {
+	if missing, ok := errors.AsType[*core.PluginMissingError](err); ok {
+		if !missing.Coming {
+			return AgentError(missing.Message)
+		}
+		return &Error{Kind: apierror.CodeHostPreparing, Msg: missing.Error(), Err: err}
+	}
 	refused, ok := errors.AsType[*core.HostUserError](err)
 	switch {
 	case !ok:

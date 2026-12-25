@@ -326,7 +326,8 @@ func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
 	var ack v2pb.ProcessOpenResponse
 	if err := link.ReadFrame(st, &ack); err != nil {
 		_ = st.Close()
-		if _, refused := errors.AsType[*core.HostUserError](err); refused {
+		_, noUser := errors.AsType[*core.HostUserError](err)
+		if _, noPlugin := errors.AsType[*core.PluginMissingError](err); noUser || noPlugin {
 			return nil, "", &shellOpenError{msg: err.Error()} // no other shell helps
 		}
 		return nil, "", &linkLostError{err}

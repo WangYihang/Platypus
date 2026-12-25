@@ -107,9 +107,9 @@ func (s *Service) runContainer(ctx context.Context, c *Call, ct *storage.Contain
 		}
 		return "", err
 	}
-	e := resp.GetExec()
-	if e.GetError() != "" {
-		return "", AgentError(e.GetError())
+	e, err := execAnswerOf(resp)
+	if err != nil {
+		return "", err
 	}
 	if what[0] != "inspect" { // The row is about the action.
 		c.setMeta("exit_code", e.GetExitCode())

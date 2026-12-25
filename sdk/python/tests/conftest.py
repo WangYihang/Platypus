@@ -109,11 +109,12 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
                     env=agent_env, stdout=out, stderr=out,
                 )
             )
-            # Online comes before its system plugins, which run the commands.
+            # The first command waits for the plugin that runs it. The host is
+            # listed as online shortly before its link is there.
             def runs_commands() -> bool:
                 try:
                     return any(h.exec("true").ok for h in client.hosts(status="online"))
-                except (errors.NotRun, errors.ApiError):
+                except errors.Offline:
                     return False
 
             wait("the agent", runs_commands, started[1], log)
