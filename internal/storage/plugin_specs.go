@@ -10,8 +10,8 @@ import (
 // PluginSpec is a plugin to install: which, in what version, with which grants
 // and config. Presets, install links and hosts all store it in this form.
 //
-// ConfigOverrides goes to the agent as it is: a reference to a project secret,
-// {"$secret": "sec_<id>"}, is stored and sent, never resolved.
+// ConfigOverrides goes to the agent as it is, and may name no secret of the
+// project: see HostPluginSettings for those.
 type PluginSpec struct {
 	PluginID string `json:"plugin_id"`
 	Version  string `json:"version,omitempty"`

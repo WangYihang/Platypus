@@ -12,11 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 )
 
-// ErrSecretRevoked is returned by Reveal when the row exists but
-// has been marked revoked. Distinct from ErrNotFound so callers
-// can render a "rotate this plugin's config" message rather than
-// "secret never existed". Defined as a sentinel so resolver code
-// can errors.Is() it without string-matching.
+// ErrSecretRevoked: the secret was revoked and no other has its name.
 var ErrSecretRevoked = errors.New("project_secrets: secret revoked")
 
 // ProjectSecret is a named value of a project, sealed with the server's key
@@ -40,9 +36,8 @@ type ProjectSecret struct {
 
 // ProjectSecretRedacted is the safe-for-API view: identifies the
 // secret and reports metadata without ever surfacing nonce or
-// ciphertext bytes. Every list / get response uses this; the only
-// path that materialises plaintext is the resolver, which logs a
-// secret.use audit event each time.
+// ciphertext bytes. Every list / get response uses this; the value goes only
+// into the settings of a plugin on their way to an agent.
 type ProjectSecretRedacted struct {
 	SecretID      string
 	ProjectID     string
@@ -137,8 +132,7 @@ func (r *ProjectSecretRepo) Create(ctx context.Context, projectID, name, descrip
 
 // Get fetches the encrypted row by id, including ciphertext + nonce
 // for callers that need to decrypt. Use sparingly — most call sites
-// should go through Reveal which folds in the decryption + audit
-// stamp.
+// want Current.
 func (r *ProjectSecretRepo) Get(ctx context.Context, secretID string) (*ProjectSecret, error) {
 	row := r.db.QueryRowContext(ctx, `
 		SELECT secret_id, project_id, name, description,
@@ -153,30 +147,41 @@ func (r *ProjectSecretRepo) Get(ctx context.Context, secretID string) (*ProjectS
 	return s, err
 }
 
-// Reveal looks up a secret, decrypts it, stamps last_used_at, and
-// returns the plaintext. Refuses revoked rows — callers should
-// surface "secret has been revoked, update plugin config" rather than
-// silently using a stale value. The plaintext slice belongs to the
-// caller; clear it as soon as the resolution step is done.
-func (r *ProjectSecretRepo) Reveal(ctx context.Context, secretID string) ([]byte, error) {
+// Current is the secret that a choice of secretID means: itself, or after it
+// was revoked the active one of the same name in its project. ErrSecretRevoked
+// without one.
+func (r *ProjectSecretRepo) Current(ctx context.Context, secretID string) (*ProjectSecret, error) {
 	s, err := r.Get(ctx, secretID)
+	if err != nil || !s.Revoked {
+		return s, err
+	}
+	var id string
+	err = r.db.QueryRowContext(ctx, `SELECT secret_id FROM project_secrets WHERE project_id = ? AND name = ? AND revoked = 0`, s.ProjectID, s.Name).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrSecretRevoked
+	}
 	if err != nil {
 		return nil, err
 	}
+	return r.Get(ctx, id)
+}
+
+// Value opens a secret without a note that it was used.
+func (s *ProjectSecret) Value() ([]byte, error) {
 	if s.Revoked {
 		return nil, ErrSecretRevoked
 	}
-	plaintext, err := cryptobox.Open(s.Nonce, s.Ciphertext)
-	if err != nil {
-		return nil, err
+	return cryptobox.Open(s.Nonce, s.Ciphertext)
+}
+
+// Used notes that the values of these secrets were sent to a plugin.
+func (r *ProjectSecretRepo) Used(ctx context.Context, secretIDs []string) error {
+	for _, id := range secretIDs {
+		if _, err := r.db.ExecContext(ctx, `UPDATE project_secrets SET last_used_at = ? WHERE secret_id = ?`, time.Now().UTC(), id); err != nil {
+			return err
+		}
 	}
-	// Best-effort last_used_at — failure here doesn't fail the
-	// resolution. The audit log is the authoritative use trail.
-	_, _ = r.db.ExecContext(ctx, `
-		UPDATE project_secrets SET last_used_at = ? WHERE secret_id = ?`,
-		time.Now().UTC(), secretID,
-	)
-	return plaintext, nil
+	return nil
 }
 
 // ListByProject returns redacted views, newest first. Includes

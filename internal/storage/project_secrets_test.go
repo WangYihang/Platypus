@@ -23,7 +23,7 @@ func setKEKForTest(t *testing.T) {
 		"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 }
 
-func TestProjectSecrets_CreateAndReveal(t *testing.T) {
+func TestProjectSecrets_CreateAndValue(t *testing.T) {
 	setKEKForTest(t)
 	db := newTestDB(t)
 	admin := seedUser(t, db, "admin", user.RoleAdmin)
@@ -47,25 +47,40 @@ func TestProjectSecrets_CreateAndReveal(t *testing.T) {
 		t.Fatalf("nonce length = %d, want %d", len(s.Nonce), cryptobox.NonceLen)
 	}
 
-	// Reveal round-trips back to the original plaintext.
-	got, err := db.ProjectSecrets().Reveal(context.Background(), s.SecretID)
-	if err != nil {
-		t.Fatalf("Reveal: %v", err)
+	if got := secretValue(t, db, s.SecretID); got != string(plain) {
+		t.Fatalf("the value is %q, want %q", got, plain)
 	}
-	if string(got) != string(plain) {
-		t.Fatalf("Reveal returned %q, want %q", got, plain)
+	if err := db.ProjectSecrets().Used(t.Context(), []string{s.SecretID}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = db.ProjectSecrets().Get(t.Context(), s.SecretID); err != nil || s.LastUsedAt == nil {
+		t.Fatalf("the use of the secret is not noted: %+v, %v", s, err)
 	}
 }
 
-func TestProjectSecrets_Reveal_Missing(t *testing.T) {
+// secretValue is the value that a choice of the secret means now.
+func secretValue(t *testing.T, db *storage.DB, id string) string {
+	t.Helper()
+	s, err := db.ProjectSecrets().Current(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.Value()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(v)
+}
+
+func TestProjectSecrets_Current_Missing(t *testing.T) {
 	setKEKForTest(t)
 	db := newTestDB(t)
-	if _, err := db.ProjectSecrets().Reveal(context.Background(), "sec_nope"); err != storage.ErrNotFound {
+	if _, err := db.ProjectSecrets().Current(context.Background(), "sec_nope"); err != storage.ErrNotFound {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
 }
 
-func TestProjectSecrets_Reveal_RefusesRevoked(t *testing.T) {
+func TestProjectSecrets_Current_RefusesRevoked(t *testing.T) {
 	setKEKForTest(t)
 	db := newTestDB(t)
 	admin := seedUser(t, db, "admin", user.RoleAdmin)
@@ -82,11 +97,13 @@ func TestProjectSecrets_Reveal_RefusesRevoked(t *testing.T) {
 	); err != nil {
 		t.Fatalf("Revoke: %v", err)
 	}
-	// Revealing a revoked secret refuses — callers should surface
-	// "rotate the plugin config to use the new id" rather than
-	// silently using a stale value.
-	if _, err := db.ProjectSecrets().Reveal(context.Background(), s.SecretID); err == nil {
-		t.Fatalf("Reveal on revoked secret should fail")
+	if _, err := db.ProjectSecrets().Current(context.Background(), s.SecretID); err != storage.ErrSecretRevoked {
+		t.Fatalf("Current of a revoked secret: %v", err)
+	}
+	if revoked, err := db.ProjectSecrets().Get(t.Context(), s.SecretID); err != nil {
+		t.Fatal(err)
+	} else if _, err := revoked.Value(); err != storage.ErrSecretRevoked {
+		t.Fatalf("Value of a revoked secret: %v", err)
 	}
 	// Revoking again is idempotent.
 	if err := db.ProjectSecrets().Revoke(
@@ -180,11 +197,10 @@ func TestProjectSecrets_ReuseNameAfterRevoke(t *testing.T) {
 	if second.SecretID == first.SecretID {
 		t.Fatalf("rotation produced same secret_id")
 	}
-	got, err := db.ProjectSecrets().Reveal(context.Background(), second.SecretID)
-	if err != nil {
-		t.Fatalf("Reveal new: %v", err)
-	}
-	if string(got) != "v2" {
-		t.Fatalf("Reveal new = %q, want %q", got, "v2")
+	// A choice of the old one means the new one.
+	for _, id := range []string{first.SecretID, second.SecretID} {
+		if got := secretValue(t, db, id); got != "v2" {
+			t.Fatalf("the value of %s is %q, want v2", id, got)
+		}
 	}
 }
