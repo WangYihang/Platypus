@@ -218,6 +218,12 @@
             "windows": "Only PowerShell keeps a history, without times. It leaves out lines with words such as password or token."
         }
     },
+    "dock": {
+        "parts": "Panel",
+        "log": "Log",
+        "collapse": "Collapse the panel",
+        "expand": "Expand the panel"
+    },
     "terminal": {
         "title": "Terminal",
         "blocked": "Unavailable while the host is offline",

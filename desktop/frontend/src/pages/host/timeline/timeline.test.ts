@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { TimelineEvent, TimelineSource } from "@/lib/api";
 
-import { countOf, entryTime, entryTitle, entryUsers, eventTime, fold, hoursAround, missingSources, reach, titleOf } from "./timeline";
+import { hoursAround } from "./around";
+import { countOf, entryTime, entryTitle, entryUsers, eventTime, fold, missingSources, reach, titleOf } from "./timeline";
 
 // By the clock of the browser: the headings are its days.
 const at = (h: number, m = 0, day = 9) => new Date(2026, 11, day, h, m).getTime() * 1000;
@@ -54,6 +55,20 @@ describe("fold", () => {
         const all = [failed(at(9), "a"), failed(at(8), "b")];
         expect(fold(all)[0]!.id).toBe(fold(all.slice(0, 1))[0]!.id);
     });
+});
+
+it("says how the plugins of a host were installed (#677)", () => {
+    const entry = (action: string, meta: object, outcome = "success") =>
+        titleOf(event("platypus", at(9), { activity: { id: `a${n++}`, action, outcome, meta, target_label: "web-1" } }));
+    const round = { round: "r1", kind: "first", total: 31, done: 31, duration_ms: 9200 };
+    expect(entry("host.prepared", round)).toBe("The host is ready: 31 plugins in 9.2s");
+    expect(entry("host.prepared", { ...round, kind: "upgrade", total: 1, done: 1 })).toBe("1 plugin updated in 9.2s");
+    expect(entry("host.prepared", { ...round, done: 30 }, "error")).toBe("30 of 31 plugins installed in 9.2s");
+    expect(entry("host.prepare_failed", { plugin_id: "org.db", code: "sha256_mismatch" }, "error")).toBe(
+        "“org.db” could not be installed: it did not arrive as it was sent.",
+    );
+    expect(entry("host.prepare_retry", {})).toBe("Installation of the missing plugins started again");
+    expect(entry("host.stop", {})).toBe("host.stop web-1");
 });
 
 describe("events", () => {

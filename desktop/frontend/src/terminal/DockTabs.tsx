@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Container, Maximize2, Minimize2, TerminalSquare, X } from "lucide-react";
+import { Container, TerminalSquare, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useState } from "react";
 
@@ -12,11 +12,12 @@ import { listRecordings } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { qk } from "@/lib/queryKeys";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
-import { keyLabel } from "@/lib/shortcuts";
 import { shellName } from "@/lib/terminalShells";
 import { useT, withTexts } from "@/i18n";
 
+import DockControls from "./DockControls";
 import NewTerminalButton from "./NewTerminalButton";
+import PanelTabs, { PanelDivider } from "./PanelTabs";
 import ShellShare from "./ShellShare";
 import ShellStrips from "./ShellStrips";
 import { type ShellEntry, useTerminals } from "./terminals";
@@ -28,9 +29,11 @@ const OpenTerminal = lazyPart(withTexts(() => import("./OpenTerminal"), "termina
 // DockTabs are the open terminals, a tab for each.
 export default function DockTabs({ toggle }: { toggle: () => void }) {
     const t = useT();
-    const { shells, activeID, open, maximized, focus, activate, closeShell } = useTerminals();
+    const { shells, activeID, open: dockOpen, part, focus, activate, closeShell } = useTerminals();
     const [closing, setClosing] = useState<ShellEntry | null>(null);
     const active = shells.find((s) => s.id === activeID);
+    const log = dockOpen && part === "log";
+    const open = dockOpen && !log;
     useHostActs();
     return (
         <Tabs
@@ -39,16 +42,19 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
             // The arrow keys move along the tabs without taking the keyboard
             // into each terminal on the way.
             activationMode="manual"
-            className="min-h-0 flex-1 gap-0"
+            // Under the log they go on running.
+            className={cn("min-h-0 flex-1 gap-0", log && "hidden")}
         >
             <div className="flex h-9 shrink-0 items-center gap-1 px-2 md:px-6">
-                <TabsList aria-label={t("terminal:terminals")} className="h-9 min-w-0 gap-0 rounded-none border-0 p-0">
+                <PanelTabs />
+                <PanelDivider />
+                <TabsList aria-label={t("terminal:terminals")} className="h-7 min-w-0 gap-1 rounded-none border-0 p-0">
                     {shells.map((s) => (
-                        <span key={s.id} role="presentation" className="flex h-full shrink-0 items-center border-b-2 border-transparent pr-1 has-data-[state=active]:border-text-primary">
+                        <span key={s.id} role="presentation" className="flex h-full shrink-0 items-center rounded-sm pr-1 has-data-[state=active]:bg-border">
                             <TabsTrigger
                                 value={s.id}
                                 onClick={() => activate(s.id)}
-                                className="rounded-none px-2 data-[state=active]:bg-transparent"
+                                className="px-2 data-[state=active]:bg-transparent"
                             >
                                 {s.container ? <Container /> : <TerminalSquare />}
                                 {s.label}
@@ -84,7 +90,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                     {active && <RecordingNote key={active.id} shell={active} />}
                 </span>
                 {active?.share && <ShellShare shell={active} share={active.share} />}
-                <DockControls open={open} maximized={maximized} toggle={toggle} />
+                <DockControls toggle={toggle} />
             </div>
             <div className={cn("relative min-h-0 flex-1 border-t border-border bg-main", !open && "hidden")}>
                 {shells.map((s) => (
@@ -134,37 +140,4 @@ function RecordingNote({ shell }: { shell: ShellEntry }) {
     if (shell.recording) return shell.recording === "on" ? t("terminal:recorded") : t("terminal:notRecorded");
     if (data?.recording_enabled === undefined) return null;
     return data.recording_enabled ? t("terminal:recorded") : t("terminal:notRecorded");
-}
-
-function DockControls({ open, maximized, toggle }: { open: boolean; maximized: boolean; toggle: () => void }) {
-    const t = useT();
-    const setMaximized = useTerminals((s) => s.setMaximized);
-    const Size = maximized ? Minimize2 : Maximize2;
-    const Arrow = open ? ChevronDown : ChevronUp;
-    const keys = keyLabel("general.terminal");
-    return (
-        <>
-            <Button
-                variant="ghost"
-                size="icon-xs"
-                className="size-7 text-text-secondary"
-                aria-label={maximized ? t("terminal:restoreLong") : t("terminal:maximizeLong")}
-                title={maximized ? t("terminal:restore") : t("terminal:maximize")}
-                onClick={() => setMaximized(!maximized)}
-            >
-                <Size className="size-3.5!" />
-            </Button>
-            <Button
-                variant="ghost"
-                size="icon-xs"
-                className="size-7 text-text-secondary"
-                aria-expanded={open}
-                aria-label={open ? t("terminal:collapseLong") : t("terminal:expandLong")}
-                title={open ? t("terminal:collapse", { keys }) : t("terminal:expand", { keys })}
-                onClick={toggle}
-            >
-                <Arrow className="size-4!" />
-            </Button>
-        </>
-    );
 }

@@ -7,6 +7,7 @@ import type { HostActPayload } from "@/lib/notify";
 import type { Access } from "@/lib/permissions";
 import { DEFAULT_SHELL, rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { hostOnline } from "@/lib/time";
+import { isPhone } from "@/lib/useMediaQuery";
 import { withAct } from "@/share/acts";
 import type { OwnShare } from "@/share/owner";
 import { t } from "@/i18n";
@@ -54,9 +55,36 @@ export interface OpenShellInput {
     shell?: string;
 }
 
+/** The two parts of the dock. */
+export type DockPart = "terminal" | "log";
+
+/** A host whose log the dock can show. */
+export interface LogHost {
+    id: string;
+    projectID: string;
+    name: string;
+}
+
+export const logHost = (h: Host): LogHost => ({ id: h.id, projectID: h.project_id, name: hostName(h) });
+
+/** The log that the dock shows. */
+export interface ShownLog {
+    /** The host whose page was open last, or the one chosen since. */
+    host?: LogHost;
+    /** One of logs/channels. */
+    channel: string;
+    /** The preparation to begin at, instead of at the end. */
+    round?: string;
+}
+
+/** The first of the channels: what was installed on the host. */
+export const PREPARATION = "preparation";
+
 interface TerminalsState {
     shells: ShellEntry[];
     activeID: string | null;
+    part: DockPart;
+    log: ShownLog;
     // The dock shows its content, not only its bar.
     open: boolean;
     maximized: boolean;
@@ -66,6 +94,11 @@ interface TerminalsState {
     closeShell: (id: string) => void;
     closeAll: () => void;
     activate: (id: string) => void;
+    // Shows a part of the dock.
+    showPart: (part: DockPart) => void;
+    showLog: (log?: Partial<ShownLog>) => void;
+    // The page of a host is open: the log is that host's from now on.
+    seeHost: (host: LogHost) => void;
     setOpen: (open: boolean) => void;
     setMaximized: (maximized: boolean) => void;
     // The directory a shell is to go to, which it then forgets.
@@ -87,6 +120,8 @@ let counter = 0;
 export const useTerminals = create<TerminalsState>((set, get) => ({
     shells: [],
     activeID: null,
+    part: "terminal",
+    log: { channel: PREPARATION },
     open: false,
     maximized: false,
     focus: 0,
@@ -104,22 +139,31 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
         set({
             shells: [...shells, { id, projectID, host, container, label, initialDir, shell }],
             activeID: id,
+            part: "terminal",
             open: true,
             focus: focus + 1,
         });
     },
     closeShell: (id) =>
-        set(({ shells, activeID, open, maximized }) => {
+        set(({ shells, activeID, open, maximized, part }) => {
             const rest = shells.filter((s) => s.id !== id);
+            const shows = rest.length > 0 || part === "log";
             return {
                 shells: rest,
                 activeID: activeID === id ? (rest.at(-1)?.id ?? null) : activeID,
-                open: open && rest.length > 0,
-                maximized: maximized && rest.length > 0,
+                open: open && shows,
+                maximized: maximized && shows,
             };
         }),
-    closeAll: () => set({ shells: [], activeID: null, open: false, maximized: false }),
-    activate: (id) => set(({ focus }) => ({ activeID: id, open: true, focus: focus + 1 })),
+    closeAll: () => set({ shells: [], activeID: null, part: "terminal", log: { channel: PREPARATION }, open: false, maximized: false }),
+    activate: (id) => set(({ focus }) => ({ activeID: id, part: "terminal", open: true, focus: focus + 1 })),
+    // On a phone half of the page would hold six lines.
+    showPart: (part) => set(({ focus, maximized }) => ({ part, open: true, maximized: maximized || (part === "log" && isPhone()), focus: focus + 1 })),
+    showLog: (log = {}) => {
+        set({ log: { channel: PREPARATION, ...log } });
+        get().showPart("log");
+    },
+    seeHost: (host) => set(({ log }) => ({ log: log.host?.id === host.id ? { ...log, host } : { host, channel: log.channel } })),
     setOpen: (open) => set(({ focus, maximized }) => ({ open, maximized: open && maximized, focus: focus + 1 })),
     setMaximized: (maximized) => set(({ focus }) => ({ maximized, open: true, focus: focus + 1 })),
     takeInitialDir: (id) => {

@@ -246,6 +246,18 @@ describe("<HostsView>", () => {
         expect(screen.queryByRole("searchbox")).toBeNull();
     });
 
+    it("says how far a new host is, and nothing of an upgrade (#677)", async () => {
+        const preparing = { kind: "first", state: "running", total: 31, done: 18, failed: 0 } as const;
+        vi.mocked(listHostPage).mockResolvedValue({
+            items: [host("alpha", { preparing }), host("beta", { preparing: { ...preparing, kind: "upgrade" } })],
+            total: 2,
+        });
+        show();
+        expect(await screen.findByText("Preparing")).toBeInTheDocument();
+        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "18 / 31");
+        expect(within(screen.getByRole("link", { name: "beta" }).closest("tr")!).getByText("Online")).toBeInTheDocument();
+    });
+
     it("marks an agent with an update", async () => {
         vi.mocked(getAgentUpgradeSummary).mockResolvedValue({
             affected_hosts: 1,

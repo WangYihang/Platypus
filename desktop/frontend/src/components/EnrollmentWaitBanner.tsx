@@ -1,81 +1,28 @@
-import { useEffect, useState } from "react";
 import { Clock, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { type Host, listHostPage } from "../lib/api";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import StateSign from "@/components/StateSign";
 import { Alert } from "@/components/ui/alert";
 import { hostHref } from "@/layout/nav";
 import { hostName } from "@/lib/hostName";
+import { useArrivals } from "@/pages/fleet/enroll/useArrivals";
 import { useT } from "@/i18n";
 
-// EnrollmentWaitBanner tells whether the agent of a new install command has shown up. With
-// `?await=enroll` it asks for the newest hosts every 3 s and reports one that was not there
-// on mount; after 90 s it says that it still waits.
-//
-// It shows no errors of its own: the page behind it has the same.
-
-const POLL_MS = 3000;
-const STALE_AFTER_MS = 90_000;
+// EnrollmentWaitBanner tells with `?await=enroll` whether the agent of a new install command
+// has shown up, for who closed the wizard before.
 
 interface Props {
     projectID: string;
     projectSlug: string;
 }
 
-type State = { kind: "waiting" | "stale" } | { kind: "arrived"; first: Host; count: number };
-
-const NEWEST = { sort: "first_seen", desc: true };
-
 export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) {
     const t = useT();
     const [params, setParams] = useSearchParams();
     const active = params.get("await") === "enroll";
 
-    const [state, setState] = useState<State | null>(null);
-
-    useEffect(() => {
-        if (!active) {
-            // Synchronising with a polling loop. The reset is the teardown half.
-            // oxlint-disable-next-line react/set-state-in-effect
-            setState(null);
-            return;
-        }
-        let cancelled = false;
-        const startedAt = Date.now();
-        // When the newest host there on mount was first seen.
-        let newest: number | undefined;
-        const tick = async () => {
-            try {
-                const { items } = await listHostPage(projectID, NEWEST);
-                if (cancelled) return;
-                const seen = (h: Host) => Date.parse(h.first_seen_at);
-                if (newest === undefined) {
-                    newest = items[0] ? seen(items[0]) : 0;
-                    setState({ kind: "waiting" });
-                    return;
-                }
-                const since = newest;
-                const newHosts = items.filter((h) => seen(h) > since);
-                const [first] = newHosts;
-                if (first) {
-                    setState({ kind: "arrived", first, count: newHosts.length });
-                    window.clearInterval(id);
-                } else if (Date.now() - startedAt > STALE_AFTER_MS) {
-                    setState({ kind: "stale" });
-                }
-            } catch {
-                /* network blip — next tick will retry */
-            }
-        };
-        const id = window.setInterval(() => void tick(), POLL_MS);
-        void tick();
-        return () => {
-            cancelled = true;
-            window.clearInterval(id);
-        };
-    }, [active, projectID]);
+    const state = useArrivals(projectID, active);
 
     if (!active || !state) return null;
 
@@ -121,7 +68,7 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
     return (
         <Frame
             tone="info"
-            icon={<Spinner className="text-info" />}
+            icon={<StateSign state="running" className="size-4" />}
             title={t("enrollment:wait.waiting")}
             description={t("enrollment:wait.waitingHint")}
             onDismiss={dismiss}

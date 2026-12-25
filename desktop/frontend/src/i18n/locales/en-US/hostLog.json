@@ -1,0 +1,22 @@
+{
+    "of": "Log of {{host}}",
+    "toEnd": "Go to the newest",
+    "copy": "Copy the log",
+    "host": "Host",
+    "noHost": "Open the page of a host to see its log.",
+    "none": "No log",
+    "noneRound": "There is no record of this host's preparation.",
+    "gone": "The log of this entry is gone: those of the last 5 rounds are kept.",
+    "step": {
+        "began": "Started",
+        "resumed": "Tried again",
+        "downloading": "Downloading",
+        "downloaded": "Downloaded",
+        "installing": "Installing",
+        "installed": "Installed",
+        "failed": "Failed",
+        "done": "Ready",
+        "partly": "Ended",
+        "interrupted": "Interrupted"
+    }
+}

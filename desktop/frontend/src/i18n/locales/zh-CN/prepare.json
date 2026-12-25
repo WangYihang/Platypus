@@ -1,0 +1,76 @@
+{
+    "title": "正在准备主机",
+    "upgrading": "正在更新主机上的插件",
+    "ready": "主机已准备就绪",
+    "upgraded": "主机上的插件已更新",
+    "partly_other": "{{count}} 个插件未能安装",
+    "left": "约剩 {{n}} 秒",
+    "took": "用时 {{time}}",
+    "short": "< 0.1 秒",
+    "starting": "正在开始。",
+    "collecting": "正在首次收集主机信息。",
+    "now": {
+        "downloading": "正在下载 {{what}}",
+        "installing": "正在安装 {{what}}",
+        "installed": "已安装 {{what}}",
+        "failed": "未能安装 {{what}}"
+    },
+    "failedOne": "“{{name}}”未能安装：{{reason}}",
+    "failedMany_other": "“{{name}}”未能安装：{{reason}}另有 {{count}} 个插件未能安装。",
+    "missing": "{{count}} 个未安装",
+    "log": "查看日志",
+    "retry": "重试",
+    "connected": "已连接",
+    "group": {
+        "terminal": "终端和命令",
+        "files": "文件",
+        "system": "系统和日志",
+        "services": "服务和软件",
+        "security": "安全和网络"
+    },
+    "reason": {
+        "no_space": "主机的磁盘空间不足，无法写入文件。",
+        "extract_failed": "无法在主机上写入插件文件。",
+        "catalog_write_failed": "无法在主机上写入插件文件。",
+        "load_failed": "agent 无法加载这个插件。",
+        "publisher_key_invalid": "插件的签名无效。",
+        "publisher_key_conflict": "主机信任的是该发布者的另一个密钥。",
+        "publisher_key_persist_failed": "无法在主机上写入插件文件。",
+        "sha256_mismatch": "收到的文件与发送的不一致。",
+        "agent_ending": "agent 正在停止。",
+        "interrupted": "连接中断。",
+        "timeout": "用时过长。",
+        "not_sent": "服务端无法发送这个插件。",
+        "needs_agent_upgrade": "agent 的版本过低。",
+        "capability_overgrant": "插件请求了不允许授予的权限。",
+        "other": "agent 拒绝安装这个插件。"
+    },
+    "hostState": "准备中",
+    "hostCount": "{{done}} / {{total}}",
+    "waiting": {
+        "terminal": "终端准备好后自动打开。",
+        "typed": "现在输入的内容会在终端打开后发送。",
+        "view": "“{{view}}”所需的插件安装完成后自动显示。",
+        "viewWhy": "服务端正在这台主机上安装插件，无需操作。"
+    },
+    "arrived": {
+        "hint": "安装命令已在主机上运行，主机已连接到服务端。",
+        "waiting": "正在等待主机连接。运行安装命令后，这里会显示进度。",
+        "others_other": "另有 {{count}} 台主机已连接。",
+        "pending": "主机正在等待批准，批准后开始安装插件。",
+        "open": "查看主机",
+        "terminal": "打开终端",
+        "terminalWhat": "在这台主机上运行命令",
+        "tags": "标签",
+        "tagsWhat": "按用途或环境分组，便于筛选和批量操作",
+        "more": "继续添加主机",
+        "moreWhat": "生成新的安装命令"
+    },
+    "event": {
+        "first_other": "主机已准备就绪：{{count}} 个插件，用时 {{time}}",
+        "upgrade_other": "更新了 {{count}} 个插件，用时 {{time}}",
+        "partly": "已安装 {{total}} 个插件中的 {{done}} 个，用时 {{time}}",
+        "failed": "插件“{{name}}”未能安装：{{reason}}",
+        "retry": "重新安装了缺少的插件"
+    }
+}

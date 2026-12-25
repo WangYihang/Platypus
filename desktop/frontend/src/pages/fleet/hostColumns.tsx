@@ -11,6 +11,7 @@ import { publicAddress } from "@/lib/ipinfo";
 import { osName } from "@/lib/os";
 import { HOST_SORTS } from "@/lib/queries/hosts";
 import { hostOnline, hostState } from "@/lib/time";
+import PrepareLine from "@/preparation/PrepareLine";
 import { formatBytes, latencyText } from "@/pages/host/format";
 import { MACHINE_TYPES } from "@/pages/host/pills";
 
@@ -53,11 +54,27 @@ const STATUS = { online: "common:host.online", offline: "common:host.offline", r
 
 function HostStatus({ host }: { host: Host }) {
     const t = useT();
+    // An upgrade is only on the host's page: everything works meanwhile.
+    if (host.preparing?.state === "running" && host.preparing.kind === "first") return <Preparing of={host.preparing} />;
     const { tone, label } = hostState(host);
     return (
         <Badge tone={tone} dot className="text-sm font-normal">
             {host.approval_status === "rejected" ? t(STATUS.rejected) : label}
         </Badge>
+    );
+}
+
+function Preparing({ of: { done, total } }: { of: NonNullable<Host["preparing"]> }) {
+    const t = useT();
+    const count = t("prepare:hostCount", { done, total });
+    return (
+        <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
+            <Badge tone="success" dot className="text-sm font-normal">
+                {t("prepare:hostState")}
+            </Badge>
+            <PrepareLine percent={(done / Math.max(total, 1)) * 100} label={t("prepare:title")} value={count} className="w-12" />
+            <span className="text-xs text-text-muted tabular-nums">{count}</span>
+        </span>
     );
 }
 

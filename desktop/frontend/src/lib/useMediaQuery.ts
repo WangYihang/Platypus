@@ -12,5 +12,8 @@ export function useMediaQuery(query: string): boolean {
     return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
 }
 
+const PHONE = "(max-width: 767px)";
+
 /** Narrower than the md: breakpoint. */
-export const useIsPhone = () => useMediaQuery("(max-width: 767px)");
+export const useIsPhone = () => useMediaQuery(PHONE);
+export const isPhone = () => window.matchMedia(PHONE).matches;

@@ -25,17 +25,19 @@ const host = (over: Partial<Host> = {}): Host => ({
     ...over,
 });
 
-const state = vi.hoisted(() => ({ role: "admin", hosts: [] as unknown[], server: "s1" }));
+const state = vi.hoisted(() => ({ role: "admin" as string | string[], hosts: [] as unknown[], server: "s1", preparation: undefined as unknown }));
 vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
-    getHost: vi.fn(() => Promise.resolve(state.hosts[0])),
+    getHost: vi.fn((_: string, id: string) => Promise.resolve(state.hosts.find((h) => (h as Host).id === id) ?? state.hosts[0])),
     listHostPage: vi.fn(() => Promise.resolve({ items: state.hosts, total: state.hosts.length })),
     listProjectMembers: vi.fn(() => Promise.resolve([{ user_id: "u1", role: state.role }])),
+    getPreparation: vi.fn(() => Promise.resolve(state.preparation)),
+    listPreparations: vi.fn(() => Promise.resolve([{ host_id: "h2", name: "db-1", round: {} }])),
     listRecordings: vi.fn().mockResolvedValue({ items: [], total: 0, recording_enabled: true }),
 }));
 vi.mock("@/lib/useAccess", async () => {
     const { accessAs } = await import("@/testing/access");
-    return { useAccess: () => accessAs(state.role) };
+    return { useAccess: () => accessAs(state.role as never) };
 });
 vi.mock("@/lib/auth", async (original) => ({
     ...(await original<typeof import("@/lib/auth")>()),
@@ -71,6 +73,8 @@ vi.mock("@/platform/runtime.web", () => ({
 
 import { rememberShell, rememberedShell } from "@/lib/terminalShells";
 
+import { START, milestone, plugin, preparation } from "@/preparation/testing";
+
 import TerminalDock from "./TerminalDock";
 import { useTerminals } from "./terminals";
 
@@ -78,6 +82,7 @@ function renderDock(path = "/projects/x/hosts/h1/info") {
     return renderWithQueryClient(
         <MemoryRouter initialEntries={[path]}>
             <Link to="/projects/x/overview">leave</Link>
+            <Link to="/projects/x/hosts/h2/info">other host</Link>
             <main id="main" tabIndex={-1} />
             <TerminalDock />
         </MemoryRouter>,
@@ -96,6 +101,7 @@ beforeEach(() => {
     events.clear();
     state.role = "admin";
     state.hosts = [host()];
+    state.preparation = preparation({ state: "none" });
     let n = 0;
     OpenTerminal.mockReset().mockImplementation(() => Promise.resolve(`t${++n}`));
     CloseTerminal.mockReset().mockResolvedValue(undefined);
@@ -135,7 +141,7 @@ describe("<TerminalDock>", () => {
         expect(OpenTerminal).not.toHaveBeenCalled();
         press({ key: "`", ctrlKey: true });
         expect(dock()).toHaveAttribute("data-open", "false");
-        await userEvent.click(screen.getByRole("button", { name: /^Terminal/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Expand the panel" }));
         expect(OpenTerminal).not.toHaveBeenCalled();
 
         await userEvent.click(await screen.findByRole("button", { name: "Open terminal on web-1" }));
@@ -175,7 +181,7 @@ describe("<TerminalDock>", () => {
         fireEvent.click(screen.getByText("leave"));
         press({ key: "`", ctrlKey: true });
         expect(dock()).toHaveAttribute("data-open", "false");
-        expect(screen.getAllByRole("tab")).toHaveLength(2);
+        expect(within(screen.getByRole("tablist", { name: "Terminals" })).getAllByRole("tab")).toHaveLength(2);
         press({ key: "`", ctrlKey: true });
         expect([...container.querySelectorAll(".xterm")]).toEqual(before);
         expect(CloseTerminal).not.toHaveBeenCalled();
@@ -332,6 +338,109 @@ describe("<TerminalDock>", () => {
         await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(1));
         unmount();
         expect(useTerminals.getState().shells).toEqual([]);
+    });
+});
+
+describe("the log in the dock (#677)", () => {
+    const tab = (name: string) => screen.getByRole("tab", { name });
+    const lines = () => [...document.querySelectorAll("[data-line]")].map((l) => l.textContent);
+
+    it("is that of the page's host, without a choice, and follows the page", async () => {
+        state.hosts = [host(), host({ id: "h2", hostname: "db-1" })];
+        state.preparation = preparation({ state: "done", plugins: [plugin("com.platypus.sys-files-read")] });
+        renderDock();
+        await screen.findByText("No open sessions");
+        await userEvent.click(tab("Log"));
+        await screen.findByRole("log", { name: "Log of web-1" });
+        expect(lines()).toHaveLength(3);
+        expect(lines()[2]).toMatch(/Installed.*1\.0\.0.*Files.*0\.2s/);
+        expect(screen.queryByRole("combobox", { name: "Host" })).toBeNull();
+        fireEvent.click(screen.getByText("other host"));
+        expect(await screen.findByRole("log", { name: "Log of db-1" })).toBeInTheDocument();
+        // Only where the panel covers the page does it name the host.
+        expect(screen.queryByText("db-1")).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Maximize the panel" }));
+        expect(screen.getByText("db-1")).toBeInTheDocument();
+    });
+
+    it("has a choice of the host on other pages, first the one seen last", async () => {
+        state.preparation = preparation({ state: "done" });
+        renderDock();
+        await screen.findByText("No open sessions");
+        fireEvent.click(screen.getByText("leave"));
+        await userEvent.click(tab("Log"));
+        expect(await screen.findByRole("log", { name: "Log of web-1" })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("combobox", { name: "Host" }));
+        await userEvent.click(await screen.findByRole("option", { name: "db-1" }));
+        expect(await screen.findByRole("log", { name: "Log of db-1" })).toBeInTheDocument();
+    });
+
+    it("leaves the terminals running, and the shortcut leads back to them", async () => {
+        renderDock();
+        open();
+        await started("t1", "/bin/bash");
+        await userEvent.click(tab("Log"));
+        expect(await screen.findByText("There is no record of this host's preparation.")).toBeInTheDocument();
+        expect(CloseTerminal).not.toHaveBeenCalled();
+        press({ key: "`", ctrlKey: true });
+        expect(tab("Terminal")).toHaveAttribute("aria-selected", "true");
+        expect(dock()).toHaveAttribute("data-open", "true");
+        press({ key: "`", ctrlKey: true });
+        expect(dock()).toHaveAttribute("data-open", "false");
+        expect(OpenTerminal).toHaveBeenCalledTimes(1);
+    });
+
+    it("moves between its parts with the arrow keys", async () => {
+        renderDock();
+        await screen.findByText("No open sessions");
+        act(() => tab("Terminal").focus());
+        await userEvent.keyboard("{ArrowRight}");
+        expect(tab("Log")).toHaveFocus();
+        await userEvent.keyboard("{ArrowRight}");
+        expect(tab("Terminal")).toHaveFocus();
+    });
+
+    it("is there for who may read plugins but open no terminal", async () => {
+        state.role = ["plugins:read"];
+        renderDock();
+        await userEvent.click(await screen.findByRole("tab", { name: "Log" }));
+        expect(screen.queryByRole("tab", { name: "Terminal" })).toBeNull();
+        expect(await screen.findByText("No log")).toBeInTheDocument();
+    });
+
+    it("begins at the round that an entry of the timeline is of, or says that it is gone", async () => {
+        state.preparation = preparation({ state: "done" });
+        renderDock();
+        await screen.findByText("No open sessions");
+        act(() => useTerminals.getState().showLog({ host: { id: "h1", projectID: "p1", name: "web-1" }, round: "r0" }));
+        expect(await screen.findByText(/those of the last 5 rounds are kept/)).toBeInTheDocument();
+        act(() => useTerminals.getState().showLog({ host: { id: "h1", projectID: "p1", name: "web-1" }, round: "r1" }));
+        await waitFor(() => expect(document.querySelector("[data-from]")).toHaveTextContent(/Started/));
+        expect(document.querySelector("time")).toHaveAttribute("datetime", new Date(START).toISOString());
+    });
+});
+
+describe("a terminal on a host that is being prepared (#677)", () => {
+    const at = (done: number, state: "running" | "failed" = "running") => preparation({ state, milestones: [{ ...milestone("terminal", 2, 1), done }] });
+    const preparing = { kind: "first", state: "running", total: 31, done: 0, failed: 0 } as const;
+
+    it("waits, keeps what is typed, and goes on by itself", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        state.hosts = [host({ preparing })];
+        state.preparation = at(0);
+        renderDock();
+        open({ preparing });
+        expect(await screen.findByText("The terminal opens when the host can start one.")).toBeInTheDocument();
+        await waitFor(() => expect(document.querySelector(".xterm-helper-textarea")).not.toBeNull());
+        fireEvent.paste(document.querySelector(".xterm-helper-textarea")!, { clipboardData: { getData: () => "ls" } });
+        expect(OpenTerminal).not.toHaveBeenCalled();
+        state.preparation = at(1);
+        await act(() => vi.advanceTimersByTimeAsync(1100));
+        vi.useRealTimers();
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(1));
+        await started("t1", "/bin/bash");
+        expect(screen.queryByText("The terminal opens when the host can start one.")).toBeNull();
+        expect(SendTerminalInput).toHaveBeenCalledTimes(1);
     });
 });
 

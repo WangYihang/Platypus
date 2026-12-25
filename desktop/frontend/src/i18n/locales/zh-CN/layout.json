@@ -216,6 +216,12 @@
             "windows": "只有 PowerShell 会保存历史，而且没有时间。含有 password、token 等词的命令不会保存。"
         }
     },
+    "dock": {
+        "parts": "面板",
+        "log": "日志",
+        "collapse": "收起面板",
+        "expand": "展开面板"
+    },
     "terminal": {
         "title": "终端",
         "blocked": "主机离线时不可用",

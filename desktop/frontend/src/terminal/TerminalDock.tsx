@@ -1,8 +1,7 @@
-import { ChevronDown, ChevronUp, TerminalSquare } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import {
     type KeyboardEvent as ReactKeyboardEvent,
     Suspense,
-    useCallback,
     useEffect,
     useRef,
 } from "react";
@@ -15,6 +14,7 @@ import { useShell } from "@/layout/ProjectShell";
 import { useRouteHost } from "@/layout/useRouteHost";
 import type { Host } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import type { Access } from "@/lib/permissions";
 import { preferenceDefaults, usePreference } from "@/lib/preferences";
 import { focusOr, lastUsed } from "@/lib/returnFocus";
 import { keyLabel, useShortcuts } from "@/lib/shortcuts";
@@ -22,7 +22,8 @@ import { useAccess } from "@/lib/useAccess";
 import { useSeamDrag } from "@/lib/useSeamDrag";
 import { useT, withTexts } from "@/i18n";
 
-import { useTerminals, whyNoTerminal } from "./terminals";
+import PanelTabs, { PanelDivider, showPart, useDockParts } from "./PanelTabs";
+import { type DockPart, logHost, useTerminals, whyNoTerminal } from "./terminals";
 
 // Most visits open no terminal, and see only the bar.
 const loadTabs = withTexts(() => import("./DockTabs"), "share", "terminal");
@@ -30,6 +31,7 @@ const DockTabs = lazyPart(loadTabs);
 const loadOpen = withTexts(() => import("./OpenTerminal"), "terminal", "transfers");
 const loadTerminal = () => Promise.all([loadTabs(), loadOpen()]);
 const DockOffer = lazyPart(withTexts(() => import("./DockOffer"), "terminal"));
+const LogPart = lazyPart(withTexts(() => import("./log/LogPart"), "hostLog", "plugins", "prepare", "terminal"));
 
 // Below this an open terminal has fewer rows than the shell is told (see
 // MIN_TERM_ROWS in pages/Terminal).
@@ -37,26 +39,29 @@ const MIN_HEIGHT = 230;
 const KEY_STEP = 24;
 const clampHeight = (h: number) => Math.round(Math.max(MIN_HEIGHT, Math.min(window.innerHeight * 0.8, h)));
 
-// TerminalDock is the bar at the bottom with the open terminals. It sits
-// beside the page, not in it, so a shell outlives navigation; collapsing
-// it hides the terminals and keeps them running. Opening it starts no
-// shell. On a page without a host it shows only while it has something.
+// TerminalDock is the bar at the bottom with the open terminals and the logs
+// of hosts. It sits beside the page, not in it, so a shell outlives navigation;
+// collapsing it hides the terminals and keeps them running. Opening it starts
+// no shell. The log follows the page from host to host.
 export default function TerminalDock() {
     const t = useT();
-    const { shells, open, maximized, closeAll } = useTerminals();
+    const { shells, open, maximized, log, seeHost, closeAll } = useTerminals();
     const { project } = useShell();
     const { host } = useRouteHost();
     const access = useAccess(project?.id);
+    const parts = useDockParts();
     const [height, setHeight] = usePreference("terminal.dockHeight");
     const dock = useRef<HTMLElement>(null);
-    const { toggle, onFocus } = useDockToggle(dock);
+    const { toggle, onFocus } = useDockToggle(dock, parts);
 
     // Without the dock there are no connections: signed out, say.
     useEffect(() => closeAll, [closeAll]);
 
-    const offered = host && access.can("hosts:exec") && host.approval_status !== "pending";
-    if (!open && shells.length === 0 && !offered) return null;
-    const empty = shells.length === 0;
+    useEffect(() => {
+        if (host) seeHost(logHost(host));
+    }, [host, seeHost]);
+
+    if (!open && shells.length === 0 && !offers(host, access, !!log.host)) return null;
     const why = host && whyNoTerminal(host, access);
 
     return (
@@ -70,15 +75,34 @@ export default function TerminalDock() {
             style={open && !maximized ? { height, maxHeight: "80%" } : undefined}
         >
             {open && !maximized && <DockSeam dock={dock} height={height} setHeight={setHeight} />}
-            {empty ? (
-                <EmptyDock host={host} why={why} open={open} toggle={toggle} />
-            ) : (
+            {shells.length > 0 && (
                 <Suspense fallback={<StateView state="loading" what={t("layout:terminal.title")} />}>
                     <DockTabs toggle={toggle} />
                 </Suspense>
             )}
+            <UnderTheTabs shells={shells.length} toggle={toggle} host={host} why={why} />
         </section>
     );
+}
+
+// offers says whether there is something to open: on the page of a host, and
+// after that the log of the host on every page.
+const offers = (host: Host | undefined, { can }: Access, seen: boolean) =>
+    host ? host.approval_status !== "pending" && (can("hosts:exec") || can("plugins:read")) : seen && can("plugins:read");
+
+// UnderTheTabs is what the dock shows in the place of the terminals: a log, or
+// that there are none.
+function UnderTheTabs({ shells, toggle, host, why }: { shells: number; toggle: () => void; host: Host | undefined; why: string | undefined }) {
+    const t = useT();
+    const { open, part } = useTerminals();
+    if (open && part === "log") {
+        return (
+            <Suspense fallback={<StateView state="loading" what={t("layout:dock.log")} />}>
+                <LogPart toggle={toggle} />
+            </Suspense>
+        );
+    }
+    return shells === 0 && <EmptyDock host={host} why={why} open={open} toggle={toggle} />;
 }
 
 // DockSeam is the upper edge, which sets the dock's height.
@@ -134,26 +158,28 @@ function EmptyDock({
     toggle: () => void;
 }) {
     const t = useT();
-    const blocked = !open && !!why;
+    const canOpen = useDockParts().includes("terminal");
+    const blocked = !open && canOpen && !!why;
     const Arrow = open ? ChevronDown : ChevronUp;
     return (
         <>
             {host && !why && <LoadLater load={loadTerminal} />}
-            <Button
-                variant="ghost"
-                aria-expanded={open}
-                disabled={blocked}
-                onClick={toggle}
-                title={keyLabel("general.terminal")}
-                className="h-9 w-full shrink-0 justify-start rounded-none px-4 font-normal text-text-secondary hover:bg-transparent has-[>svg]:px-4 md:px-8 md:has-[>svg]:px-8"
-            >
-                <TerminalSquare className="size-3.5!" />
-                {t("layout:terminal.title")}
-                <span className="text-xs text-text-muted">
-                    {blocked ? t("layout:terminal.blocked") : t("layout:terminal.noSessions")}
-                </span>
-                <Arrow className="ml-auto" />
-            </Button>
+            <div className="flex h-9 shrink-0 items-center gap-1 px-2 md:px-6">
+                <PanelTabs />
+                <PanelDivider />
+                <Button
+                    variant="ghost"
+                    aria-expanded={open}
+                    aria-label={t(open ? "layout:dock.collapse" : "layout:dock.expand")}
+                    disabled={blocked}
+                    onClick={toggle}
+                    title={keyLabel("general.terminal")}
+                    className="h-full min-w-0 flex-1 justify-start rounded-none px-1 text-xs font-normal text-text-muted hover:bg-transparent has-[>svg]:px-1"
+                >
+                    {blocked ? t("layout:terminal.blocked") : canOpen && t("layout:terminal.noSessions")}
+                    <Arrow className="ml-auto text-text-secondary" />
+                </Button>
+            </div>
             {open && (
                 <div className="flex min-h-0 flex-1 flex-col justify-center overflow-auto border-t border-border bg-main">
                     <Suspense fallback={<StateView state="loading" />}>
@@ -166,18 +192,21 @@ function EmptyDock({
 }
 
 // useDockToggle opens and closes the dock, also by its shortcut from anywhere.
-// Closing it from inside gives the keyboard back to where it was.
-function useDockToggle(dock: React.RefObject<HTMLElement | null>) {
+// Closing it from inside gives the keyboard back to where it was. The shortcut
+// is that of the terminals: from the log it leads to them.
+function useDockToggle(dock: React.RefObject<HTMLElement | null>, parts: readonly DockPart[]) {
     const cameFrom = useRef<HTMLElement | null>(null);
-    const toggle = useCallback(() => {
-        const { open, setOpen } = useTerminals.getState();
+    const act = (byKey: boolean) => {
+        const { open, part, setOpen } = useTerminals.getState();
+        const next = parts.includes("terminal") && (byKey || part === "terminal") ? "terminal" : "log";
+        if (part !== next && (byKey || !open)) return showPart(next);
         const inside = dock.current?.contains(document.activeElement);
         setOpen(!open);
         if (open && inside) focusOr(cameFrom.current);
-    }, [dock]);
-    useShortcuts({ "general.terminal": (e) => e.repeat || toggle() });
+    };
+    useShortcuts({ "general.terminal": (e) => e.repeat || act(true) });
     const onFocus = ({ relatedTarget }: React.FocusEvent) => {
         if (!dock.current?.contains(relatedTarget)) cameFrom.current = lastUsed(dock.current);
     };
-    return { toggle, onFocus };
+    return { toggle: () => act(false), onFocus };
 }

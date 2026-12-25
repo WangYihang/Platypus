@@ -33,6 +33,7 @@ export * from "./inventory_views";
 export * from "./inventory_changes";
 export * from "./file_integrity";
 export * from "./timeline";
+export * from "./preparation";
 export * from "./inventory_compare";
 export * from "./host_report";
 export * from "./ssh_audit";

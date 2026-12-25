@@ -1,0 +1,22 @@
+{
+    "of": "{{host}} 的日志",
+    "toEnd": "跳到最新",
+    "copy": "复制日志",
+    "host": "选择主机",
+    "noHost": "打开一台主机的页面后可查看它的日志。",
+    "none": "没有日志",
+    "noneRound": "没有这台主机的准备记录。",
+    "gone": "这一条目的日志已不在：只保留最近 5 轮的日志。",
+    "step": {
+        "began": "开始准备",
+        "resumed": "再次尝试",
+        "downloading": "正在下载",
+        "downloaded": "已下载",
+        "installing": "正在安装",
+        "installed": "已安装",
+        "failed": "未能安装",
+        "done": "准备就绪",
+        "partly": "已结束",
+        "interrupted": "已中断"
+    }
+}

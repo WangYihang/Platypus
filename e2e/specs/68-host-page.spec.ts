@@ -97,7 +97,7 @@ test("an offline host keeps its stored data and offers nothing live", async ({ p
     await expect(page.getByText(/Offline, last seen 2h.* ago\. Showing data from .*\d\d:\d\d/)).toBeVisible();
     await expect(page.getByText("6.12.13-0-virt")).toBeVisible();
     await expect(page.getByRole("button", { name: "Open terminal", exact: true })).toBeDisabled();
-    await expect(page.getByRole("button", { name: /Terminal Unavailable while the host is offline/ })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Expand the panel" })).toBeDisabled();
 
     await page.getByTestId("host-view-ssh").click();
     await expect(page.getByText("Root can log in with a password")).toBeVisible();
