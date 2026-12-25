@@ -2857,11 +2857,13 @@ definitions:
         type: array
       next_cursor:
         type: string
-      server_bot:
+      old_bot_settings:
         description: |-
-          ServerBot: the server has a bot of its own that is told of the hosts
-          of all projects.
-        type: boolean
+          OldBotSettings, in the list of the server's: these settings of the Feishu
+          bot that v2.3.0 removed are still there. They do nothing.
+        items:
+          type: string
+        type: array
       server_channels:
         description: |-
           ServerChannels are those of the server that also tell of the project;
@@ -2882,7 +2884,6 @@ definitions:
         type: object
     required:
     - channels
-    - server_bot
     - unavailable
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertCollecting:

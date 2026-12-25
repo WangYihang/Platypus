@@ -90,7 +90,6 @@ export default function ChannelTable({ projectID }: { projectID: string }) {
                 <AlertChannelDialog
                     projectID={projectID}
                     channel={dialog.channel}
-                    serverBot={data?.server_bot}
                     serverZone={data?.time_zone}
                     unavailableKinds={data?.unavailable}
                     onClose={() => setDialog(null)}

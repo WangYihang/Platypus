@@ -428,45 +428,30 @@ func TestPyroscopeSettings(t *testing.T) {
 	}
 }
 
-func TestFeishuNotificationConfig(t *testing.T) {
-	secretFile := writeTemp(t, "feishu.secret", "s3cret\n")
-	opts, err := parseFromEnv(t, map[string]string{
-		"PLATYPUS_FEISHU_WEBHOOK":             "https://open.feishu.cn/open-apis/bot/v2/hook/test",
-		"PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE": secretFile,
-		"PLATYPUS_WEB_URL":                    "https://ui.example.com/",
-		"PLATYPUS_NOTIFY_TITLE_TEMPLATE":      "{{if .Online}}UP{{else}}DOWN{{end}} {{.Host}}",
-		"PLATYPUS_NOTIFY_BODY_TEMPLATE":       "{{.Event}} {{.URL}}",
-	})
+func TestWebURL(t *testing.T) {
+	for given, want := range map[string]string{"": "https://a:1", "https://ui.example.com/": "https://ui.example.com"} {
+		opts, err := parseFromEnv(t, map[string]string{"PLATYPUS_EXTERNAL_ADDR": "a:1", "PLATYPUS_WEB_URL": given})
+		if err != nil || opts.WebURL != want {
+			t.Errorf("%q gives %q, %v; want %q", given, opts.WebURL, err, want)
+		}
+	}
+	if _, err := parseFromEnv(t, map[string]string{"PLATYPUS_WEB_URL": "not-a-url"}); err == nil {
+		t.Error("not a URL, and taken")
+	}
+}
+
+// A server that still has the settings of the removed bot starts and names them.
+func TestOldBotSettings(t *testing.T) {
+	opts, err := parseFromEnv(t, map[string]string{"PLATYPUS_NOTIFY_BODY_TEMPLATE": "{{.Bogus}}"})
+	if err != nil || opts.OldBotSettings() != nil {
+		t.Fatalf("without an address: %v, %v", opts.OldBotSettings(), err)
+	}
+	opts, err = parseFromEnv(t, map[string]string{"PLATYPUS_FEISHU_WEBHOOK_FILE": "/not/there"}) // and the template above
 	if err != nil {
-		t.Fatalf("parse feishu env: %v", err)
+		t.Fatal(err)
 	}
-	if opts.FeishuWebhook != "https://open.feishu.cn/open-apis/bot/v2/hook/test" ||
-		opts.FeishuWebhookSecret != "s3cret" ||
-		opts.WebURL != "https://ui.example.com" ||
-		opts.NotifyTitleTemplate != "{{if .Online}}UP{{else}}DOWN{{end}} {{.Host}}" ||
-		opts.NotifyBodyTemplate != "{{.Event}} {{.URL}}" {
-		t.Errorf("feishu options = %+v", opts)
-	}
-	defaults, err := parseFromEnv(t, map[string]string{"PLATYPUS_EXTERNAL_ADDR": "a:1"})
-	if err != nil {
-		t.Fatalf("parse default web url: %v", err)
-	}
-	if defaults.WebURL != "https://a:1" {
-		t.Errorf("default WebURL = %q; want https://a:1", defaults.WebURL)
-	}
-	for name, env := range map[string]map[string]string{
-		"secret without webhook": {"PLATYPUS_FEISHU_WEBHOOK_SECRET": "s"},
-		"invalid webhook URL":    {"PLATYPUS_FEISHU_WEBHOOK": "not-a-url"},
-		"invalid web URL":        {"PLATYPUS_WEB_URL": "not-a-url"},
-		"unknown language":       {"PLATYPUS_NOTIFY_LANGUAGE": "fr"},
-		"bad title template":     {"PLATYPUS_NOTIFY_TITLE_TEMPLATE": "{{.Bogus}}"},
-		"broken body template":   {"PLATYPUS_NOTIFY_BODY_TEMPLATE": "{{if .Online}}"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if _, err := parseFromEnv(t, env); err == nil {
-				t.Fatalf("expected validation error for %s", name)
-			}
-		})
+	if got := strings.Join(opts.OldBotSettings(), " "); got != "--feishu-webhook-file --notify-body-template" {
+		t.Errorf("named %q", got)
 	}
 }
 

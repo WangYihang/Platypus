@@ -237,11 +237,11 @@ func (m message) slack(host string) string {
 }
 
 func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
-	encode := func() ([]byte, error) { return notify.FeishuMessage(m.feishu(), settings[settingSigningKey], m.now) }
+	card := m.feishu()
 	if m.hostsAbout != nil {
-		encode = func() ([]byte, error) { return m.aboutFeishu().Encode(settings[settingSigningKey], m.now) }
+		card = m.aboutFeishu()
 	}
-	body, err := encode()
+	body, err := card.Encode(settings[settingSigningKey], m.now)
 	if err != nil {
 		return errUnwritten
 	}
@@ -252,12 +252,12 @@ func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettin
 	return feishuError(answer)
 }
 
-func (m message) feishu() notify.Notification {
-	href, label := m.link()
-	return notify.Notification{
-		Title: m.title(), Body: m.text(feishuText, plain), Plain: true,
-		URL: href, LinkText: label,
+func (m message) feishu() notify.FeishuCard {
+	card := notify.FeishuCard{Title: m.title(), Colour: "blue", Sections: []string{m.text(feishuText, plain)}, Plain: true}
+	if href, label := m.link(); href != "" {
+		card.Buttons = []notify.FeishuLink{{Text: label, URL: href}}
 	}
+	return card
 }
 
 // feishuError reads the answer of a Feishu bot, which refuses a message

@@ -177,8 +177,7 @@ When the mute ends:
 
 - To stop a rule for good, switch it off instead. That also ends its alerts.
 - You can end a mute early or move its end. When several are for an alert, it is quiet until the last one ends.
-- Only a mute of all rules holds back [hosts going online and offline](#hosts-online-and-offline), also those that the
-  [bot for the whole server](notifications.md) tells of. Tests and [other events](#other-events) are always sent.
+- Only a mute of all rules holds back [hosts going online and offline](#hosts-online-and-offline). Tests and [other events](#other-events) are always sent.
 - Mutes stay in the list for 90 days after their end. A project can have 100 that are not over.
 
 ## Channels
@@ -226,8 +225,7 @@ approved hosts of the project.
   channel, you are told twice.
 - When a host comes and goes, you get two messages, and then at most one every 10 minutes.
 - To switch it on you also need `hosts:read` and `inventory:read`.
-- [Channels for all projects](#for-all-projects) and the older [bot](notifications.md) tell of the hosts of all projects. If a channel has the same URL as
-  that bot, it cannot have these messages.
+- [Channels for all projects](#for-all-projects) tell of the hosts of all projects. They take the place of the [Feishu bot](notifications.md) of earlier versions.
 
 A message about one or two hosts says what the server knows:
 
@@ -261,9 +259,9 @@ Tick *Use a template of your own* in the channel to write the title (200 charact
 link to your runbook. The preview beside it shows an example, or one of your hosts with its data of now.
 
 ```
-{{if .Bad}}Problems: {{.Bad}}
-{{end}}Last seen: {{.LastSeenText}}
-Runbook: https://wiki.example.com/hosts/{{.Host}}
+{{.Host}} ({{.Project}}), {{.LastSeenText}}
+{{if .Bad}}{{.Bad}}
+{{end}}https://wiki.example.com/hosts/{{.Host}}
 ```
 
 - **It is for messages about one or two hosts.** When more change together, the built-in summary is sent. JSON channels have no template.

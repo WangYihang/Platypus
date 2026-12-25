@@ -193,7 +193,6 @@
         "zoneHint": "All times of the channel are in this time zone, such as Europe/Berlin.",
         "hostEvents": "Tell when a host goes online or offline",
         "hostEventsHint": "Offline is told after a minute without contact. The message has the usage before, failed services, open alerts, what was done through Platypus, the system and the hardware. If the alerts of a rule for offline hosts come here too, an outage is told twice: at once, and as an alert after the minutes of the rule.",
-        "serverBot": "This server also has its own bot, which is told of all hosts.",
         "otherEvents": "Tell also when",
         "otherEventsHint": "These name who did it, but never commands, output or reasons.",
         "weeklySummary": "Send a weekly summary",
@@ -221,6 +220,8 @@
         "noMessage": "None yet"
     },
     "serverChannels": {
+        "oldBot": "The Feishu bot of the server is gone",
+        "oldBotWhat": "Since v2.3.0 the server does not send through the settings {{settings}} any more. Add a Feishu channel here with the same webhook URL, and tick “Tell when a host goes online or offline”. Then remove the settings.",
         "title": "Channels of the server",
         "inProject": "An administrator of the server set these up for all projects. They are told of this one too.",
         "subtitle": "Where messages about all projects go, also about those made later",

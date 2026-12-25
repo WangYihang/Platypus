@@ -24,6 +24,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   preview about an example or a real host. It has fields, `if` and the usual conditions, nothing that loops or calls. Fields on addresses
   and the note need their switch. In the API `host_template`, and `POST .../alert_channels/preview`. Migration 000143.
 
+### Removed (v2.3.0)
+
+- (alerts) **The Feishu bot of the whole server** (#673): `--feishu-webhook` and its file and secret, `--notify-language`, `--notify-title-template` and
+  `--notify-body-template` do nothing any more. **If you use it, add a Feishu channel under *Admin → Server channels* after the update; until then nothing is sent to that group.**
+  The log and that page name the old settings that are still there. [The guide](docs/notifications.md) has the steps. `--web-url` stays. In the API
+  `server_bot` is gone from the list of channels. Migration 000144.
+
 ### Added (v2.2.0)
 
 - (terminal) **Share a running terminal** (#619): *Share* in the bar of the terminals makes a

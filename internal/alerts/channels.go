@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -33,9 +32,9 @@ type Channels struct {
 	OnChange func(projectID string)
 	// Proxies are the proxies to send through. Set it before Run.
 	Proxies notify.Proxies
-	// ServerBot is the URL of the server-wide bot, which is told of the
-	// hosts of all projects, "" without one.
-	ServerBot string
+	// OldBot are the settings of the removed Feishu bot that this server
+	// still has.
+	OldBot []string
 	// TelegramAPI is a Bot API server the operator chose instead of
 	// DefaultTelegramAPI, "" for none.
 	TelegramAPI string
@@ -73,25 +72,6 @@ func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, lo
 
 func (w *Channels) clientFor(kind string) *notify.WebhookClient {
 	return w.client.Through(w.Proxies.For(kind), kind)
-}
-
-// IsServerBot reports whether ch, with the settings in changed, sends to
-// where the server-wide bot does.
-func (w *Channels) IsServerBot(ctx context.Context, ch *storage.AlertChannel, changed storage.ChannelSettings) (bool, error) {
-	if w.ServerBot == "" {
-		return false, nil
-	}
-	to := changed[settingURL]
-	if to == "" && ch.ID != "" {
-		stored, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
-		if err != nil && !errors.Is(err, storage.ErrChannelSettings) {
-			return false, err
-		}
-		to = stored[settingURL]
-	}
-	a, errA := url.Parse(strings.TrimSpace(w.ServerBot))
-	b, errB := url.Parse(to)
-	return errA == nil && errB == nil && strings.EqualFold(a.Host, b.Host) && strings.Trim(a.Path, "/") == strings.Trim(b.Path, "/"), nil
 }
 
 // Run sends until ctx is cancelled.

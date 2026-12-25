@@ -1,7 +1,6 @@
 # One way out for messages (#673)
 
-**Status: accepted for v2.3.0.** [Section 1](#1-a-channel-for-the-whole-server),
-[2](#2-a-message-that-says-enough-about-a-host) and [3](#3-a-template-of-ones-own) are built, [section 4](#4-the-old-bot-goes) follows. Before, a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
+**Status: built for v2.3.0.** Before, a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
 same hosts, with separate code. The bot has three things that channels lack: it covers all projects, its card says a lot about a host, and
 its text can be changed. Channels get these three, then the bot goes.
 
@@ -17,6 +16,7 @@ its text can be changed. Channels get these three, then the bot goes.
 | The switches in the dialog of a channel | ![](unified-messages/2-dialog-1440.webp) | ![](unified-messages/2-dialog-390.webp) |
 | A template of one's own | ![](unified-messages/3-template-1440.webp) | ![](unified-messages/3-template-390.webp) |
 | What a project sees of them | ![](unified-messages/4-project-1440.webp) | ![](unified-messages/4-project-390.webp) |
+| Settings of the old bot that are still there | ![](unified-messages/5-old-bot-1440.webp) | ![](unified-messages/5-old-bot-390.webp) |
 
 The messages are what the server sends, with every switch on. The mail is itself; the others are drawn from their content, as a service shows it
 in its own way.
@@ -31,7 +31,7 @@ in its own way.
   Its button opens the host, the page of the one project, or the list of projects.
 - **What a project sees:** whoever manages its alerts sees the name, kind and events of these channels, not where they send to, and cannot
   change them. So nobody is surprised that messages leave the project.
-- **The same address in a project's channel:** both send. Saving the second one shows a warning with the name of the first, and allows it, as with several events and severities the two can differ on purpose. The old bot is still refused, until it goes.
+- **The same address in a project's channel:** both send. Saving the second one shows a warning with the name of the first, and allows it, as with several events and severities the two can differ on purpose.
 - **What it may tell** is what whoever saves it may read in all projects, which are the global admins.
 - **Access by tag (#612):** a channel always tells of all hosts. So a member who is limited to some hosts can neither manage channels nor see
   this list.

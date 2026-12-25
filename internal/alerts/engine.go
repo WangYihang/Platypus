@@ -11,7 +11,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/log"
-	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -19,7 +18,10 @@ import (
 const (
 	pollInterval  = 10 * time.Second
 	timerInterval = time.Minute
-	settle        = notify.Settle
+	// settle is how long a new leader waits before it calls a host offline.
+	// After an outage of the server every host looks offline until its agent
+	// has reconnected, which it tries once a minute.
+	settle = 5 * time.Minute
 	// onlineWindow: a host seen this recently is online.
 	onlineWindow = time.Minute
 	// retryFailed is when a source that could not be evaluated is tried

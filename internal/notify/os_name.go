@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"strings"
@@ -23,7 +24,7 @@ var osNames = func() (names map[string]string) {
 
 // OSName is the name of a host's system as the web UI writes it, or "".
 func OSName(platform, os string) string {
-	reported := nonEmpty(platform, os)
+	reported := cmp.Or(strings.TrimSpace(platform), strings.TrimSpace(os))
 	if name, ok := osNames[strings.ToLower(reported)]; ok {
 		return name
 	}

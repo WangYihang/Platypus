@@ -437,9 +437,9 @@ type AlertChannelView struct {
 type AlertChannelsPage struct {
 	Channels   []AlertChannelView `json:"channels"`
 	NextCursor string             `json:"next_cursor,omitzero"`
-	// ServerBot: the server has a bot of its own that is told of the hosts
-	// of all projects.
-	ServerBot bool `json:"server_bot"`
+	// OldBotSettings, in the list of the server's: these settings of the Feishu
+	// bot that v2.3.0 removed are still there. They do nothing.
+	OldBotSettings []string `json:"old_bot_settings,omitzero"`
 	// ServerChannels are those of the server that also tell of the project;
 	// absent in the list of the server's.
 	ServerChannels []ServerChannelView `json:"server_channels,omitzero"`

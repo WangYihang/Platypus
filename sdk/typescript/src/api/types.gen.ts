@@ -513,10 +513,10 @@ export interface AlertChannelsPage {
     channels: AlertChannelView[];
     next_cursor?: string;
     /**
-     * ServerBot: the server has a bot of its own that is told of the hosts
-     * of all projects.
+     * OldBotSettings, in the list of the server's: these settings of the Feishu
+     * bot that v2.3.0 removed are still there. They do nothing.
      */
-    server_bot: boolean;
+    old_bot_settings?: string[];
     /**
      * ServerChannels are those of the server that also tell of the project;
      * absent in the list of the server's.

@@ -39,7 +39,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/translate"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/internal/webui"
 	"github.com/WangYihang/Platypus/pkg/version"
@@ -88,40 +87,18 @@ func resolvePluginIndex(cfg *config.Options) string {
 	return url
 }
 
-// startHostPresenceNotifications wires the Feishu host online/offline
-// notifier. It runs only on the elected leader so a multi-replica
-// deployment sends one message per transition.
-func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *Cluster) {
-	if cfg.FeishuWebhook == "" {
-		return
-	}
-	feishu := notify.NewFeishuWebhook(cfg.FeishuWebhook, cfg.FeishuWebhookSecret, nil)
-	language, _ := translate.Parse(cmp.Or(cfg.NotifyLanguage, string(translate.Chinese))) // checked by config.Options.Check
-	monitor, err := notify.NewHostPresenceMonitor(db, feishu, notify.HostPresenceConfig{
-		Language:      language,
-		WebURL:        cfg.WebURL,
-		TitleTemplate: cfg.NotifyTitleTemplate,
-		BodyTemplate:  cfg.NotifyBodyTemplate,
-	})
-	if err != nil {
-		log.L.Error("feishu_host_notifications_disabled", "error", err.Error())
-		return
-	}
-	cl.elector.Add("feishu-host-presence", monitor.Run)
-	log.L.Info("feishu_host_notifications_enabled",
-		"events", []string{notify.EventHostOnline, notify.EventHostOffline},
-		"web_url", cfg.WebURL)
-}
-
 // newAlertChannels builds the sender of alert channels. config.Options.Check
 // has checked the settings.
 func newAlertChannels(cfg *config.Options, db *storage.DB, settingsReg *settings.Registry) *alerts.Channels {
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress)
 	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
 	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
-	channels.Proxies, channels.ServerBot, channels.TelegramAPI = proxies, cfg.FeishuWebhook, cfg.TelegramAPIURL
+	channels.Proxies, channels.OldBot, channels.TelegramAPI = proxies, cfg.OldBotSettings(), cfg.TelegramAPIURL
 	channels.SMTP, channels.MailsPerHour = cfg.SMTP(), cfg.SMTPHourlyLimit
 	channels.AlertDays, channels.DefaultZone = settingsReg.AlertRetentionDays, settingsReg.AlertTimeZone
+	if len(channels.OldBot) > 0 {
+		log.L.Warn("feishu_bot_removed", "ignored", channels.OldBot, "hint", "no host is reported through these settings any more; add a channel under Admin, Server channels, and remove them: docs/notifications.md")
+	}
 	if channels.SMTP != nil && channels.SMTP.TLS == notify.SMTPNoTLS {
 		log.L.Warn("smtp_without_tls", "address", channels.SMTP.Address, "hint", "mails can be read on the way to the mail server; --smtp-tls=starttls or implicit encrypts them")
 	}
@@ -311,7 +288,6 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// a creator who lost access gets the schedule disabled.
 	resumableRunner.SetScheduledStart(operations.New(operations.Deps{DB: db, Resumable: resumableRunner}).ScheduledStart)
 	cl.elector.Add("resumable-runner", resumableRunner.Run)
-	startHostPresenceNotifications(cfg, db, cl)
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	alertsChanged := api.AlertsNotifier(notifyHub)

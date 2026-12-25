@@ -83,9 +83,9 @@ type AlertChannelsPage struct {
 	// ServerChannels are those of the server that also tell of the project;
 	// absent in the list of the server's.
 	ServerChannels []ServerChannelView `json:"server_channels,omitempty"`
-	// ServerBot: the server has a bot of its own that is told of the hosts
-	// of all projects.
-	ServerBot bool `json:"server_bot"`
+	// OldBotSettings, in the list of the server's: these settings of the Feishu
+	// bot that v2.3.0 removed are still there. They do nothing.
+	OldBotSettings []string `json:"old_bot_settings,omitempty"`
 	// TimeZone is that of a new channel that names none, absent when nobody
 	// chose one for the server; then it is UTC.
 	TimeZone string `json:"time_zone,omitempty"`
@@ -345,13 +345,15 @@ func (s *Service) listAlertChannels(ctx context.Context, c *Call, req *ListAlert
 	names := map[string]string{}
 	out := &AlertChannelsPage{Channels: make([]AlertChannelView, len(rows)), NextCursor: next, Unavailable: map[string]string{}}
 	if s.channels != nil {
-		out.ServerBot, out.TimeZone, out.Unavailable = s.channels.ServerBot != "", s.channels.DefaultZone(), s.channels.Unavailable()
+		out.TimeZone, out.Unavailable = s.channels.DefaultZone(), s.channels.Unavailable()
 	}
 	for i, w := range rows {
 		out.Channels[i] = s.alertChannelView(ctx, w, names)
 	}
 	if c.Resource.ProjectID != "" {
 		out.ServerChannels, err = s.serverChannels(ctx)
+	} else if s.channels != nil {
+		out.OldBotSettings = s.channels.OldBot
 	}
 	return out, err
 }
@@ -424,21 +426,6 @@ func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *st
 		return Errorf(apierror.CodeInvalidArgument, "%v", err)
 	}
 	w.Target = cmp.Or(target, w.Target)
-	return nil
-}
-
-// notTwice refuses to tell an address of hosts that the server's bot tells.
-func (s *Service) notTwice(ctx context.Context, f *AlertChannelFields, w *storage.AlertChannel) error {
-	if !w.HostEvents || !w.Enabled {
-		return nil
-	}
-	twice, err := s.channels.IsServerBot(ctx, w, f.Settings)
-	if err != nil {
-		return &Error{Kind: apierror.CodeInternal, Msg: "read channel", Err: err}
-	}
-	if twice {
-		return Errorf(apierror.CodeInvalidArgument, "host_events: the server's own bot sends these to the same address already")
-	}
 	return nil
 }
 
@@ -591,9 +578,6 @@ func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields,
 		w.HostEvents = *f.HostEvents
 	}
 	if err := s.applyEvents(ctx, c, f, w); err != nil {
-		return err
-	}
-	if err := s.notTwice(ctx, f, w); err != nil {
 		return err
 	}
 	if err := applyTemplate(f, w); err != nil {

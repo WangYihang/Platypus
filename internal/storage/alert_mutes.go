@@ -123,22 +123,6 @@ func (r *AlertsRepo) MutedUntil(ctx context.Context, alertIDs []string, now time
 	return out, nil
 }
 
-// MutedHosts returns the hosts of all projects that a mute of all rules
-// covers now.
-func (r *AlertsRepo) MutedHosts(ctx context.Context, now time.Time) (map[string]bool, error) {
-	ms := now.UnixMilli()
-	ids, err := queryRows(ctx, r.db, `SELECT DISTINCT h.id FROM hosts h JOIN alert_mutes m ON m.project_id = h.project_id AND m.rule_id = '' AND `+
-		muteHasHost("h.id")+` WHERE `+muteRuns, []any{ms, ms}, 0, func(row rowScanner) (id string, err error) { return id, row.Scan(&id) })
-	if err != nil {
-		return nil, fmt.Errorf("alert_mutes: hosts: %w", err)
-	}
-	out := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
-	}
-	return out, nil
-}
-
 // ---------- the mutes themselves ----------
 
 const mutesFrom = `SELECT m.id, m.project_id, m.host_id, m.tag, m.rule_id, m.starts_at, m.ends_at, m.reason, m.created_by, m.created_at, m.ended_by,

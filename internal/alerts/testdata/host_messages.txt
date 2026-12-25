@@ -259,6 +259,7 @@ Production · 离线 6 分钟，12:31 至 12:37
 {
   "Title": "web-fra-01 离线",
   "Colour": "red",
+  "Plain": false,
   "Sections": [
     "<font color='grey'>Production · 最后在线 13:02（UTC+8），1 分钟前</font>",
     "<font color='red'>●</font> 磁盘 /var 已满：100%\n<font color='red'>●</font> 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束\n<font color='red'>●</font> 交换空间已用 93%\n<font color='red'>●</font> 服务 nginx.service 运行失败\n<font color='red'>●</font> 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理",

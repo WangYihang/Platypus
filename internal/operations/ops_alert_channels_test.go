@@ -139,13 +139,7 @@ func TestAlertChannels(t *testing.T) {
 		t.Fatalf("messages %+v, %v", messages, err)
 	}
 
-	// Host events are not for a channel to where the server's own bot sends.
-	f.svc.channels.ServerBot = good
 	hostEvents := AlertChannelFields{Name: new("Hosts"), HostEvents: new(true)}
-	if v, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: hostEvents}); KindOf(err) != apierror.CodeInvalidArgument || strings.Contains(err.Error(), "token") {
-		t.Fatalf("told twice: %+v, %v", v, err)
-	}
-	f.svc.channels.ServerBot = good + "-of-another-group"
 	if v := update(hostEvents); !v.HostEvents {
 		t.Fatalf("host events %+v", v)
 	}

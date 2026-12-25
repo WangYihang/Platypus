@@ -210,18 +210,3 @@ func TestHostEventsLate(t *testing.T) {
 		t.Fatalf("%d messages deleted, want 2", n)
 	}
 }
-
-func TestChannelIsServerBot(t *testing.T) {
-	r := newReceiver(newWorld(t, 1))
-	ch := r.ch(ChannelFeishu, "")
-	is := func(bot string, changed storage.ChannelSettings) bool {
-		r.sender.ServerBot = bot
-		same, err := r.sender.IsServerBot(t.Context(), ch, changed)
-		r.must(err)
-		return same
-	}
-	other := storage.ChannelSettings{settingURL: "https://open.feishu.cn/x"}
-	if is("", nil) || !is(r.url+"/ ", nil) || is(r.url, other) || !is("https://OPEN.feishu.cn/x", other) || is("https://open.feishu.cn/X", other) {
-		t.Fatal("the server's bot is not recognised, or another one is taken for it")
-	}
-}

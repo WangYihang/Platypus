@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguage } from "@/i18n";
 import { ownZone } from "@/components/ScheduleFields";
+import AdminChannels from "@/pages/admin/AdminChannels";
 import { ALL_PROJECTS, type AlertChannel } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
 import { nth } from "@/lib/list";
@@ -229,12 +230,18 @@ describe("a template of one's own", () => {
 
 describe("a channel of the server", () => {
     const { project_id: _, ...ofServer } = { ...stored, kind: "slack" as const, settings: ["url"], least_severity: "high" as const };
-    beforeEach(() => send.mockReset().mockResolvedValue({ channels: [ofServer], unavailable: {}, server_bot: false }));
+    beforeEach(() => send.mockReset().mockResolvedValue({ channels: [ofServer], unavailable: {} }));
 
     it("is listed with the severity of its alerts", async () => {
         renderWithQueryClient(<MemoryRouter><ChannelTable projectID={ALL_PROJECTS} /></MemoryRouter>);
         expect(await screen.findByText(/Alerts from high on/)).toBeVisible();
         expect(nth(send.mock.calls, 0)[0]).toMatch(/^\/api\/v1\/admin\/alert_channels/);
+    });
+
+    it("says that settings of the removed bot are still there", async () => {
+        send.mockResolvedValue({ channels: [], unavailable: {}, old_bot_settings: ["--feishu-webhook", "--notify-language"] });
+        renderWithQueryClient(<MemoryRouter><AdminChannels /></MemoryRouter>);
+        expect(await screen.findByRole("alert")).toHaveTextContent("does not send through the settings --feishu-webhook and --notify-language any more");
     });
 
     it("has a severity and no weekly summary", async () => {

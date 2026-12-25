@@ -179,6 +179,17 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
+## From v2.2.0 to v2.3.0
+
+**The Feishu bot of the server is gone.** If you set `--feishu-webhook`, that group gets no message about hosts after the upgrade until you
+[add a channel for all projects](notifications.md) with the same address. The other old settings of the bot do nothing either, and the server starts with
+them.
+
+**Alert channels**: the time zone of the weekly summary is now that of the channel, for all times in its messages. In the API it is
+`time_zone` of the channel; `weekly_summary.time_zone` is refused.
+
+v2.2.0 cannot use the database afterwards: to go back, restore the backup.
+
 ## From v2.1.0 to v2.2.0
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does

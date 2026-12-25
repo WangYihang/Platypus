@@ -32,8 +32,8 @@ const nothingIsSent = () => {
 };
 
 export const alertChannelRoutes: Routes = {
-    [`GET ${P}/alert_channels`]: ({ at }): api.AlertChannelsPage => ({ channels: [{ ...phones(at.project), last_ok_at_ms: deliveries(at.project)[0]?.finished_at_ms }], server_channels: [ofServer()].map(({ name, kind, least_severity, host_events, events }) => ({ name, kind, least_severity, host_events, events })), server_bot: false, unavailable: {} }),
-    [`GET ${ADMIN}`]: (): api.AlertChannelsPage => ({ channels: [ofServer()], server_bot: false, unavailable: {} }),
+    [`GET ${P}/alert_channels`]: ({ at }): api.AlertChannelsPage => ({ channels: [{ ...phones(at.project), last_ok_at_ms: deliveries(at.project)[0]?.finished_at_ms }], server_channels: [ofServer()].map(({ name, kind, least_severity, host_events, events }) => ({ name, kind, least_severity, host_events, events })), unavailable: {} }),
+    [`GET ${ADMIN}`]: (): api.AlertChannelsPage => ({ channels: [ofServer()], unavailable: {} }),
     [`GET ${ADMIN}/:channel/deliveries`]: (): api.AlertChannelDeliveriesPage => ({ deliveries: [] }),
     [`GET ${P}/alert_channels/:channel/deliveries`]: ({ at }): api.AlertChannelDeliveriesPage => ({ deliveries: deliveries(at.project) }),
     [`PATCH ${P}/alert_channels/:channel`]: async (c) => {

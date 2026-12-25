@@ -60,6 +60,16 @@ func TestServerChannels(t *testing.T) {
 		t.Errorf("%+v %v", page, err)
 	}
 
+	// What is left of the removed bot is for whoever manages these channels.
+	f.svc.channels.OldBot = []string{"--feishu-webhook"}
+	ours, err := f.svc.ListServerChannels.Do(ctx, admin, &ServerWide[ListAlertChannelsRequest]{})
+	if err != nil || len(ours.OldBotSettings) != 1 {
+		t.Errorf("%+v %v", ours, err)
+	}
+	if page, err = f.svc.ListAlertChannels.Do(ctx, admin, &ListAlertChannelsRequest{Project: "A"}); err != nil || page.OldBotSettings != nil {
+		t.Errorf("%+v %v", page, err)
+	}
+
 	// Neither is found among those of the other.
 	if _, err := f.svc.DeleteAlertChannel.Do(ctx, admin, &AlertChannelRequest{Project: "A", ID: ch.ID}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("of the server in a project: %v", err)

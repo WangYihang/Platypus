@@ -61,7 +61,6 @@ const fresh = (projectID: string, zone?: string): Start => ({ kind: "slack", nam
 export default function AlertChannelDialog({
     projectID,
     channel,
-    serverBot,
     serverZone,
     unavailableKinds,
     onClose,
@@ -70,8 +69,6 @@ export default function AlertChannelDialog({
     /** ALL_PROJECTS for a channel of the server. */
     projectID: string;
     channel: AlertChannel | null;
-    /** The server has a bot that is told of all hosts. */
-    serverBot?: boolean;
     /** The time zone the server gives a new channel, when somebody chose one. */
     serverZone?: string;
     /** Kinds the server cannot send to, with the reason. */
@@ -162,7 +159,7 @@ export default function AlertChannelDialog({
             )}
             <ZoneField value={zone} hint={t("alerts:channel.zoneHint")} onChange={setZone} />
             {ofServer && <ServerAlerts value={severity} onChange={setSeverity} />}
-            <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
+            <HostEvents checked={hostEvents} onChange={setHostEvents} />
             {saysOfHosts && (
                 <HostMessage projectID={projectID} settings={{ language: messages, time_zone: zone.trim(), ...switchedOn(values) }} template={template} onChange={setTemplate}>
                     {about}
@@ -264,10 +261,9 @@ function Switches({ of, values, onChange }: { of: readonly ChannelSetting[]; val
     ));
 }
 
-function HostEvents({ serverBot, ...box }: Box & { serverBot?: boolean }) {
+function HostEvents(box: Box) {
     const t = useT();
-    const hint = t("alerts:channel.hostEventsHint") + (serverBot ? t("common:space") + t("alerts:channel.serverBot") : "");
-    return <Switchable label={t("alerts:channel.hostEvents")} hint={hint} {...box} />;
+    return <Switchable label={t("alerts:channel.hostEvents")} hint={t("alerts:channel.hostEventsHint")} {...box} />;
 }
 
 function OtherEvents({ chosen, onChange }: { chosen: readonly ChannelEvent[]; onChange: (events: readonly ChannelEvent[]) => void }) {
