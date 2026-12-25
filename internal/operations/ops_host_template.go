@@ -7,7 +7,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/translate"
@@ -77,11 +76,11 @@ func (s *Service) previewedHost(ctx context.Context, c *Call, id string, setting
 	if id == "" {
 		return nil, nil
 	}
-	if err := s.mayTellHosts(ctx, c, "host_id"); err != nil {
+	if err := s.mayTell(ctx, c, "host_id", aboutHosts...); err != nil {
 		return nil, err
 	}
 	if settings[alerts.SettingPeople] != "" {
-		if err := s.mayTell(ctx, c, authz.ActivityRead, alerts.SettingPeople); err != nil {
+		if err := s.mayTell(ctx, c, alerts.SettingPeople, settingNeeds[alerts.SettingPeople]...); err != nil {
 			return nil, err
 		}
 	}

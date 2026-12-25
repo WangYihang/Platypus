@@ -88,6 +88,21 @@ func withAbout(settings map[string]bool) map[string]bool {
 	return settings
 }
 
+// says has the settings that are about what messages have. All others name where
+// they go, or open it.
+var says = map[string]bool{SettingHostDetails: true, SettingWeeklyReport: true, SettingAddresses: true, SettingPeople: true, SettingNote: true}
+
+// AddressChanged reports whether changed gives a channel with the settings
+// stored another address, or another key for it.
+func AddressChanged(stored, changed storage.ChannelSettings) bool {
+	for name, value := range changed {
+		if !says[name] && value != stored[name] {
+			return true
+		}
+	}
+	return false
+}
+
 // ChannelKinds returns the kinds, sorted.
 func ChannelKinds() []string { return slices.Sorted(maps.Keys(channelKinds)) }
 
