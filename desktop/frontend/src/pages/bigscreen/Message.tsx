@@ -6,7 +6,7 @@ import { useWallZoom } from "./wall";
 export default function Message({ children }: { children: ReactNode }) {
     const zoom = useWallZoom();
     return (
-        <main className="fixed inset-0 flex items-center justify-center bg-rail px-8 text-center text-lg text-text-secondary" style={{ zoom }}>
+        <main data-wall className="fixed inset-0 flex items-center justify-center bg-rail px-8 text-center text-lg text-text-secondary" style={{ zoom }}>
             <p role="status" className="max-w-140 text-balance">
                 {children}
             </p>

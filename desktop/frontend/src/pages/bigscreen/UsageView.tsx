@@ -104,7 +104,7 @@ export function lines(hour: Usage["hour"], what: "cpu" | "memory"): string[] {
     for (const p of hour) {
         const value = p[what];
         if (value === undefined) continue;
-        if (p.at_ms - last > 2.5 * step) out.push([]);
+        if (out.length === 0 || p.at_ms - last > 2.5 * step) out.push([]);
         out.at(-1)!.push(`${p.at_ms - end + HOUR_MS},${(100 - value).toFixed(1)}`);
         last = p.at_ms;
     }

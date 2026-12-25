@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({ readDisplay: vi.fn() }));
 vi.mock("@/lib/api", () => api);
 
 import Display from "./Display";
+import Unattended from "./Unattended";
 import { askAgainIn } from "./useDisplay";
 import { lines } from "./UsageView";
 import { viewsOf } from "./Wall";
@@ -101,6 +102,27 @@ describe("<Display>", () => {
     });
 });
 
+describe("<Unattended>", () => {
+    it("loads the page again when it shows nothing of its own", async () => {
+        vi.useFakeTimers();
+        const reload = vi.fn();
+        vi.stubGlobal("location", { reload });
+        vi.stubGlobal("fetch", async () => ({ ok: true }));
+        const Broken = () => {
+            throw new Error("broken");
+        };
+        const router = createMemoryRouter([{ path: "/", element: <Unattended />, children: [{ index: true, element: <Broken />, errorElement: "broken" }] }]);
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
+        render(<RouterProvider router={router} />);
+        await pass(59_000);
+        expect(reload).not.toHaveBeenCalled();
+        await pass(1_000);
+        expect(reload).toHaveBeenCalledTimes(1);
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
+});
+
 describe("the views", () => {
     it("leaves out what says nothing", () => {
         expect(viewsOf(numbers())).toEqual(["hosts"]);
@@ -111,5 +133,7 @@ describe("the views", () => {
     it("breaks a course where nothing was recorded", () => {
         const hour = [0, 1, 2, 8, 9].map((minute) => ({ at_ms: minute * 60_000, cpu: 10 }));
         expect(lines(hour as Numbers["usage"]["hour"], "cpu").map((l) => l.split(" ").length)).toEqual([3, 2]);
+        // The first minute of a new project.
+        expect(lines([{ at_ms: 0, cpu: 10 }] as Numbers["usage"]["hour"], "cpu")).toHaveLength(1);
     });
 });

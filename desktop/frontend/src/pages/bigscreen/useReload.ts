@@ -28,7 +28,7 @@ const outdated = (first: string | undefined, version: string | undefined) => {
     return first !== undefined && version !== undefined && version !== first && Date.now() - before > AGAIN_AFTER_MS;
 };
 
-async function reload() {
+export async function reload() {
     if (!(await pageIsThere())) return;
     sessionStorage.setItem(KEY, String(Date.now()));
     window.location.reload();

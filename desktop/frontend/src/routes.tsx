@@ -13,6 +13,7 @@ import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import { type Namespace, useT, withTexts } from "@/i18n";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
+import Unattended from "@/pages/bigscreen/Unattended";
 import { createRouter } from "@/platform/router";
 import { Button } from "@/components/ui/button";
 
@@ -156,8 +157,8 @@ export const routeTree: RouteObject[] = [
     },
     {
         path: "/display",
-        ...Display,
-        errorElement: <RootErrorBoundary />,
+        element: <Unattended />,
+        children: [{ index: true, ...Display, errorElement: <RootErrorBoundary /> }],
     },
     {
         path: "/onboarding",

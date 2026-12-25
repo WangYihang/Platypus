@@ -74,6 +74,7 @@ function Views({ display, now, lostSince, onExit }: Shown & { display: Display; 
 
     return (
         <main
+            data-wall
             aria-label={t("bigScreen:title")}
             className={cn("fixed inset-0 z-50 overflow-hidden bg-rail select-none", !rotation.attended && "cursor-none")}
             style={{ zoom }}
