@@ -96,7 +96,8 @@
         "terminal": "打开 {{host}} 的终端",
         "goInProject": "查找页面、主机、项目，或执行操作…",
         "go": "查找页面、主机或项目…",
-        "suggestions": "匹配项"
+        "suggestions": "匹配项",
+        "tabs": "打开的标签页"
     },
     "servers": {
         "switchTo": "切换到 {{name}}",
@@ -247,6 +248,10 @@
         "closeOthers": "关闭其他标签页",
         "reopen": "重新打开 {{host}}",
         "moveLeft": "向左移动",
-        "moveRight": "向右移动"
+        "moveRight": "向右移动",
+        "keep": "将 {{host}} 保留为标签页",
+        "openIn": "{{host}}: 在标签页中打开",
+        "openAll": "打开",
+        "openAllHint": "每台主机一个标签页"
     }
 }

@@ -3,6 +3,8 @@ import { Dialog } from "radix-ui";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { tabCommands } from "@/hosttabs/tabCommands";
+import { useTabActions } from "@/hosttabs/useOpenHosts";
 import { switchServer } from "@/lib/auth";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
@@ -77,13 +79,17 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
     const elsewhere = useHostsOfProjects(project ? [] : projects, typed);
 
     const { pathname } = useLocation();
+    const tabActions = useTabActions();
 
     const commands = useMemo((): Command[] => {
         const slug = project?.slug;
         const server = t("layout:palette.server");
         const hostCommands = slug ? hosts.map((h) => hostCommand(h, t("layout:nav.hosts"), go(hostHref(slug, h.id)))) : [];
         const near = hosts.filter((h) => h.id === hostID || (query && mentions(h, query))).slice(0, HOSTS_WITH_VIEWS);
+        const inTabs = tabCommands(t, tabActions, near);
         return [
+            ...inTabs.tabs,
+            ...inTabs.opens,
             ...(slug ? near.flatMap((h) => hostViewCommands(h, access, h.id === hostID, (view) => go(hostHref(slug, h.id, view)))) : []),
             ...(slug ? pageCommands(t, PROJECT_NAV, t("layout:palette.pages"), access, (p) => go(projectHref(slug, p.path))) : []),
             ...(slug && access.can("hosts:enroll")
@@ -108,6 +114,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
                     icon: <TerminalSquare className="size-4 text-text-secondary" />,
                     run: () => project && openShell({ projectID: project.id, host: h }),
                 })),
+            ...inTabs.does,
             ...hostCommands,
             ...elsewhere.flatMap((h) => {
                 const of = projects.find((p) => p.id === h.project_id);

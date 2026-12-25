@@ -98,7 +98,8 @@
         "terminal": "Open terminal on {{host}}",
         "goInProject": "Go to a page, host or project, or run a command…",
         "go": "Go to a page, host or project…",
-        "suggestions": "Suggestions"
+        "suggestions": "Suggestions",
+        "tabs": "Open tabs"
     },
     "servers": {
         "switchTo": "Switch to {{name}}",
@@ -249,6 +250,10 @@
         "closeOthers": "Close the other tabs",
         "reopen": "Reopen {{host}}",
         "moveLeft": "Move left",
-        "moveRight": "Move right"
+        "moveRight": "Move right",
+        "keep": "Keep {{host}} open in a tab",
+        "openIn": "{{host}}: Open in a tab",
+        "openAll": "Open",
+        "openAllHint": "A tab for each host"
     }
 }
