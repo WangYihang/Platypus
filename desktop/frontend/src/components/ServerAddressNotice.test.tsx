@@ -25,7 +25,8 @@ const values = (over: Partial<HostFilterValues>): HostFilterValues => ({
     machines: 3,
     shared_machine: 0,
     status: [{ value: "offline", count: 3 }],
-    os: [{ value: "debian", count: 2 }, { value: "windows", count: 1 }],
+    os: [{ value: "debian", count: 2 }, { value: "Microsoft Windows Server 2022 Standard Evaluation", count: 1 }],
+    windows: 1,
     machine_type: [],
     tag: [],
     last_address: "old.test:443",
@@ -90,6 +91,17 @@ it("gives a command for each kind of lost host, with an address that is then kno
     expect(screen.getByText("install windows")).toBeInTheDocument();
     expect(known[0]).toBe("new.test:443");
     expect(vi.mocked(issueInstallArtifact).mock.calls.map(([, r]) => [r.server_endpoint, r.max_uses])).toEqual([["new.test:443", 2], ["new.test:443", 1]]);
+});
+
+it.each([
+    [undefined, ["install unix", 3]],
+    [3, ["install windows", 3]],
+] as const)("gives one command when all lost hosts have the same system (Windows: %s)", async (windows, [command, uses]) => {
+    renderWithQueryClient(<LostHostsNotice projectID="p1" values={values({ windows })} />);
+    await waitFor(() => expect(listSettings).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole("button", { name: "Make the command" }));
+    expect(await screen.findByText(command)).toBeInTheDocument();
+    expect(vi.mocked(issueInstallArtifact).mock.calls.map(([, r]) => r.max_uses)).toEqual([uses]);
 });
 
 it("is silent while a host is online or the address is the same", () => {
