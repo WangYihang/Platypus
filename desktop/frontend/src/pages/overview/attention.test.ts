@@ -58,6 +58,7 @@ const plugin = (plugin_id: string, behind: number, online = behind): PluginUpdat
 const HOSTS = {
     approved: 18,
     online: 18,
+    waiting: 0,
     offline: 0,
     recently_offline: 0,
     recently_offline_days: 7,

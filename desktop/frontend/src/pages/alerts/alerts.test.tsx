@@ -16,6 +16,8 @@ vi.mock("@/lib/useAccess", async () => {
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), authJSON: vi.fn() }));
 vi.mock("@/lib/notify", () => ({
     NotifyEvent: { AlertsChanged: "alerts_changed" },
+    connectionState: () => "idle",
+    onConnectionStateChange: () => () => {},
     onNotify: (_: string, fn: (data: unknown) => void) => {
         as.listeners.add(fn);
         return () => as.listeners.delete(fn);

@@ -2,7 +2,8 @@ package operations
 
 import (
 	"context"
-	"time"
+	"maps"
+	"slices"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -30,11 +31,16 @@ func (s *Service) registerHostSummary() {
 }
 
 func (s *Service) hostSummary(ctx context.Context, c *Call, req *ProjectRequest) (*HostSummary, error) {
-	now := time.Now()
+	now := s.now()
+	waiting, err := s.waitingHosts(ctx, c.visible(), req.Project, now)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read who waits for the server", Err: err}
+	}
 	sum, err := s.db.Hosts().Summary(ctx, c.visible(), req.Project, storage.HostSummaryOpts{
 		OnlineAfter: now.Add(-HostOnlineWindow),
 		RecentAfter: now.AddDate(0, 0, -HostRecentlyOfflineDays),
 		Names:       hostSummaryNames,
+		Waiting:     slices.Sorted(maps.Keys(waiting)),
 	})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count hosts", Err: err}

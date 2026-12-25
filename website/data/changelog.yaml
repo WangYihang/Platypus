@@ -12,7 +12,7 @@ versions:
       new:
         - "[How the network changed](docs/hosts.md#the-network-in-the-past): go back in the topology to when hosts went offline, play it, and read in words what happened and why."
         - "[When a disk will be full](docs/hosts.md#when-a-disk-will-be-full): a host says it for a disk that has grown steadily. A new rule alerts 7 days before, and the weekly summary lists these disks."
-        - "After a stop of the server, the topology shows hosts as reconnecting and not as offline."
+        - "After a stop of the server, the topology, the host list and the overview show hosts as reconnecting and not as offline."
       upgrade:
         - "Look at Account → Tokens before the upgrade: a few tokens from before v2.0.0 could do more than their permissions say, and now cannot. Add what they need, or revoke them."
         - "The new rule for disks that fill up is on in all projects and can alert at once. No channel sends it until you choose the rule there. High usage is on in new projects only."
@@ -27,7 +27,7 @@ versions:
       new:
         - "[过去的网络](docs/hosts.md#the-network-in-the-past)：在拓扑图中回到主机离线的时间，播放当时的变化，并用文字查看发生了什么、原因是什么。"
         - "[磁盘什么时候写满](docs/hosts.md#when-a-disk-will-be-full)：磁盘用量稳定增长时，主机页面会显示预计写满的时间。新规则提前 7 天告警，每周摘要也会列出这些磁盘。"
-        - "服务端停止运行后，拓扑图将主机显示为“等待重连”，而不是离线。"
+        - "服务端停止运行后，拓扑图、主机列表和概览将主机显示为“等待重连”，而不是离线。"
       upgrade:
         - "请在升级之前查看“账户 → 令牌”：少数在 v2.0.0 之前创建的令牌，实际权限曾超出它们列出的权限，现在不再如此。请加上所需的权限，或者吊销它们。"
         - "磁盘即将写满的新规则在所有项目中开启，可能立即出现告警。在渠道里选择这条规则之前，任何渠道都不会发送。“用量过高”只在新建的项目中开启。"

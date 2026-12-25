@@ -1,5 +1,6 @@
 {
     "online": "{{n}} 台在线",
+    "waiting": "{{n}} 台等待重连",
     "offline": "{{n}} 台离线",
     "list": "列表",
     "worst": {

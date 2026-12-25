@@ -129,7 +129,8 @@ func TestTopologyHistory_ManyOfOneHost(t *testing.T) {
 }
 
 // After a stop a host has a minute, from when the first one is back.
-func TestTopology_Waiting(t *testing.T) {
+// The topology, the list, the page of the host and the counts say the same.
+func TestHosts_Waiting(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
 	ctx := t.Context()
 	at := time.Now().UTC().Truncate(time.Second)
@@ -149,7 +150,29 @@ func TestTopology_Waiting(t *testing.T) {
 		if res.Waiting[f.hostA.ID] {
 			t.Error("the host that is back waits")
 		}
-		return res.Waiting[f.dbA.ID]
+		waiting := res.Waiting[f.dbA.ID]
+		list, err := f.svc.ListHosts.Do(ctx, f.callers["viewer"], &ListHostsRequest{Project: "A"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range list.Hosts {
+			if h.Waiting != (waiting && h.ID == f.dbA.ID) {
+				t.Errorf("list: %s waits: %v", h.ID, h.Waiting)
+			}
+		}
+		one, err := f.svc.GetHost.Do(ctx, f.callers["viewer"], &GetHostRequest{HostTarget{HostID: f.dbA.ID}})
+		if err != nil || one.Waiting != waiting {
+			t.Errorf("host: %+v, %v", one, err)
+		}
+		sum, err := f.svc.HostSummary.Do(ctx, f.callers["viewer"], &ProjectRequest{Project: "A"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		named := slices.ContainsFunc(sum.RecentlyOfflineHosts, func(h storage.HostRef) bool { return h.ID == f.dbA.ID })
+		if (sum.Waiting == 1) != waiting || waiting && named || sum.Online+sum.Waiting+sum.Offline != sum.Approved {
+			t.Errorf("counts: %+v", sum)
+		}
+		return waiting
 	}
 	begin(f.hostA.ID, at.Add(-time.Hour))
 	begin(f.dbA.ID, at.Add(-time.Hour))

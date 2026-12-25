@@ -40453,11 +40453,12 @@
                 "pending_hosts",
                 "recently_offline",
                 "recently_offline_days",
-                "recently_offline_hosts"
+                "recently_offline_hosts",
+                "waiting"
             ],
             "properties": {
                 "approved": {
-                    "description": "Approved = Online + Offline.",
+                    "description": "Approved = Online + Waiting + Offline.",
                     "type": "integer"
                 },
                 "offline": {
@@ -40490,6 +40491,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostRef"
                     }
+                },
+                "waiting": {
+                    "description": "Waiting have not connected again since the server stopped, and still may.",
+                    "type": "integer"
                 }
             }
         },
@@ -50517,6 +50522,10 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
                         }
                     ]
+                },
+                "waiting": {
+                    "description": "Waiting: it has not connected again since the server stopped, and still\nmay. A minute after the first host is back it is offline.",
+                    "type": "boolean"
                 }
             }
         },

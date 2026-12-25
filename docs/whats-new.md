@@ -26,7 +26,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 - **The rule *Disk filling up* is on in all projects**, so a disk can alert right after the upgrade. No channel sends it until you choose the rule there.
 - **The rule *High usage* is on in new projects.** The projects that you have keep what they have.
-- **After a stop of the server the topology says *Reconnecting***, and *Offline* only for hosts that are not back a minute after the first one.
+- **After a stop of the server the topology, the host list and the overview say *Reconnecting***, and *Offline* only for hosts that are not back a minute after the first one.
 
 ## What is new since v2.3.0
 
