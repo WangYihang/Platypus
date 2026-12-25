@@ -223,9 +223,11 @@ test("runs one command on the hosts that are chosen", async ({ page, demo }) => 
 
 test("hears from the hosts without being asked", async ({ page, demo }) => {
     await demo.open("hosts");
-    const row = page.getByRole("row", { name: /pi-store/ });
-    const before = await row.innerText();
-    await expect(row).not.toHaveText(before, { useInnerText: true, timeout: 45_000 });
+    await expect(page.getByRole("row", { name: /pi-store/ })).toBeVisible();
+    // All of them: one host can have the same numbers again.
+    const hosts = page.getByRole("table");
+    const before = await hosts.innerText();
+    await expect(hosts).not.toHaveText(before, { useInnerText: true, timeout: 45_000 });
 });
 
 test("updates the plugins of the newest host, and shows its log", async ({ page, demo }) => {
