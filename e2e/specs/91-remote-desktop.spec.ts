@@ -76,7 +76,11 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
 
     await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/desktop`);
     await expect(page.getByText("This is recorded")).toContainText("passwords too");
-    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    const connect = page.getByRole("button", { name: "Connect", exact: true });
+    await connect.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(connect).toBeFocused();
+    await connect.click();
     await page.getByLabel("Password").fill("anything");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     const desktop = page.getByRole("application", { name: /^Desktop of / });
@@ -93,6 +97,7 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.getByRole("button", { name: "Disconnect" }).click();
     await expect(desktop).toBeHidden();
+    await expect(connect).toBeFocused();
     await playsBack(page);
 
     await serverSwitch(false, "recordings.enabled");

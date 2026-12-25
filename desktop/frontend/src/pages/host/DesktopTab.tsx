@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleDot, CircleOff } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -19,6 +19,7 @@ import { projectHref } from "@/layout/nav";
 import { type DesktopPolicy, getDesktopPolicy } from "@/lib/api";
 import { readText } from "@/lib/clipboard";
 import { qk } from "@/lib/queryKeys";
+import { focusOr } from "@/lib/returnFocus";
 
 import { HostActionButton, useHostContext } from "./HostContext";
 import type { PluginUIProps } from "./plugins/registry";
@@ -77,6 +78,17 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const [quality, setQuality] = useState<Quality>("balanced");
     const [chosen, setChosen] = useState("");
     const { state, viewer, start, stop } = useDesktop(picture, quality);
+    // What was used of an ended desktop is gone.
+    const choice = useRef<HTMLDivElement>(null);
+    const before = useRef(state.at);
+    useEffect(() => {
+        const ended = before.current !== "idle" && state.at === "idle";
+        before.current = state.at;
+        const now = document.activeElement;
+        if (ended && (now === document.body || whole.current?.contains(now))) {
+            focusOr(choice.current?.querySelector<HTMLElement>("[data-slot=button]"));
+        }
+    }, [state.at]);
     // As it was told, also if the switch changes while the desktop is open.
     const [recorded, setRecorded] = useState(policy.recorded);
     const which = policy.ports.includes(chosen) ? chosen : policy.ports[0]!;
@@ -112,7 +124,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                         {t(policy.recorded ? "desktop:open.recorded" : "desktop:open.notRecorded")}
                     </Alert>
                     {state.message && <Alert tone="warning">{state.message}</Alert>}
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div ref={choice} className="flex flex-wrap items-center gap-2">
                         {policy.ports.length > 1 && (
                             <OptionSelect
                                 size="sm"

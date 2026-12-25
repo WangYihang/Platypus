@@ -39,6 +39,15 @@ async function openPalette(page: Page) {
     await expect(page.getByPlaceholder(/^Go to a page/)).toBeFocused();
 }
 
+/** Closing the palette leads back to where the focus was. */
+async function paletteLeadsBack(page: Page, to: Locator) {
+    for (const close of ["Escape", "Control+k"]) {
+        await openPalette(page);
+        await keys(page).press(close);
+        await expect(to).toBeFocused();
+    }
+}
+
 async function goTo(page: Page, what: string) {
     await openPalette(page);
     await keys(page).type(what);
@@ -107,6 +116,7 @@ test("a day's work with the keyboard alone", async ({ page }) => {
     await expect(overview(page)).toHaveCount(0);
     await keys(page).press("Control+Backquote");
     await expect(shell).toBeFocused();
+    await paletteLeadsBack(page, shell);
 
     // Upload a file and rename it.
     await tabTo(page, page.getByRole("tab", { name: "Files" }).or(page.getByRole("link", { name: "Files", exact: true })).first());
