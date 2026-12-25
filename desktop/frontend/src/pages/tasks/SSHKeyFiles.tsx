@@ -6,7 +6,7 @@ const TONE: Partial<Record<SSHKeyFile["state"], string>> = { failed: "text-dange
 // SSHKeyFiles is what an SSH key task did to each file of a host.
 export default function SSHKeyFiles({ changes }: { changes: SSHKeyChanges }) {
     const t = useT();
-    const { files = [], unseen = [] } = changes;
+    const { files = [], unseen = [], unchecked } = changes;
     return (
         <>
             {files.length > 0 && (
@@ -34,6 +34,7 @@ export default function SSHKeyFiles({ changes }: { changes: SSHKeyChanges }) {
             {unseen.length > 0 && (
                 <p className="text-sm text-text-secondary">{t("tasks:keys.unseen", { names: unseen.join(", ") })}</p>
             )}
+            {unchecked && <p className="text-sm text-text-secondary">{t("tasks:keys.unchecked")}</p>}
         </>
     );
 }

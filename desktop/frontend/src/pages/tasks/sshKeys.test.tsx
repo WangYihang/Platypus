@@ -27,6 +27,7 @@ const task = {
     codes: { needs_approval: 1 }, request: { fingerprints: ["SHA256:a", "SHA256:b"], names: ["alice@laptop", ""] },
 } as unknown as BulkTask;
 const next = { id: "t2" } as BulkTask;
+const waits = host({ files: [{ ...file, state: "waiting", code: "no_admin" }] }, { hostname: "web-3", state: "failed", code: "needs_approval" });
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -34,6 +35,8 @@ describe("what is said of a host", () => {
     it.each([
         ["ssh_key_remove", host({ files: [file], last_key: ["ada"], unseen: ["authorizedkeyscommand"] }), "Removed from 1 file · No key left for: ada · Not every source of keys was looked at"],
         ["ssh_key_remove", host({}), "The keys were not on this host"],
+        ["ssh_key_remove", host({ files: [file], unchecked: true }), "Removed from 1 file · Not checked afterwards"],
+        ["ssh_key_remove", waits, "Not changed: only users who cannot become root could sign in by SSH afterwards."],
         ["ssh_key_remove", host({ files: [file, { ...file, state: "failed" }] }, { state: "failed", code: "not_writable" }), "A file could not be changed. It is as it was. · Removed from 1 file"],
         ["ssh_key_remove", host({}, { state: "failed", code: "exit_nonzero", error: "exit status 2: x" }), "exit status 2: x"],
         ["ssh_key_add", host({ files: [{ ...file, state: "there" }] }), "It was there already"],
@@ -58,15 +61,17 @@ it("lists each file with its copy, and what nobody looked at", () => {
 });
 
 it("removes the last way in only when told so", async () => {
-    vi.mocked(listAllBulkTaskHosts).mockResolvedValue([host({}, { state: "failed", code: "needs_approval" })]);
+    vi.mocked(listAllBulkTaskHosts).mockResolvedValue([host({}, { state: "failed", code: "needs_approval" }), waits]);
     vi.mocked(removeSSHKeys).mockResolvedValue(next);
     const started = vi.fn();
     renderWithQueryClient(<LastWayIn projectID="p1" task={task} onStarted={started} />);
     await userEvent.click(await screen.findByRole("button", { name: "Remove there too…" }));
+    expect(screen.getByText(/Without the keys nobody could sign in by SSH on: web-1\./)).toBeInTheDocument();
+    expect(screen.getByText(/only users who cannot become root could sign in by SSH on: web-3\./)).toBeInTheDocument();
     expect(removeSSHKeys).not.toHaveBeenCalled();
-    await confirmWith("Remove on 1 host");
+    await confirmWith("Remove on 2 hosts");
     await waitFor(() => expect(started).toHaveBeenCalledWith(next));
-    expect(removeSSHKeys).toHaveBeenCalledWith("p1", { agent_ids: ["a"], fingerprints: ["SHA256:a", "SHA256:b"], last_way_in: true });
+    expect(removeSSHKeys).toHaveBeenCalledWith("p1", { agent_ids: ["a", "a"], fingerprints: ["SHA256:a", "SHA256:b"], last_way_in: true });
 });
 
 it("restores on the hosts that have a copy", async () => {

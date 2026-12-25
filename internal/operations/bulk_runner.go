@@ -140,8 +140,8 @@ type BulkTasks struct {
 	// needs a restart.
 	packages func(ctx context.Context, h *storage.Host) string
 	// sshKeysNow collects the SSH keys of a host again and returns the files
-	// that have one of the fingerprints.
-	sshKeysNow func(ctx context.Context, h *storage.Host, fingerprints []string) []SSHKeyFile
+	// that have one of the fingerprints; false when it could not.
+	sshKeysNow func(ctx context.Context, h *storage.Host, fingerprints []string) ([]SSHKeyFile, bool)
 	// hosts holds what pushing a plugin to a host needs.
 	hosts *Service
 	// accepted holds the builds of tasks just created here, by task id,

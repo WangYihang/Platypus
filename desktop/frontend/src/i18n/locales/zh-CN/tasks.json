@@ -315,12 +315,15 @@
         },
         "lastKey": "已没有公钥的用户：{{users}}",
         "unseenShort": "有公钥来源未检查",
+        "uncheckedShort": "修改后未复查",
+        "unchecked": "修改后没有重新采集这台主机的公钥，因为采集已关闭或失败，所以没有复查这些公钥是否已移除。",
         "unseen": "sshd 可能还接受来自以下来源的公钥，这些来源未检查：{{names}}。",
         "code": {
             "unsupported": "只能修改 Linux 主机上的 SSH 公钥，且主机需要有常用的系统工具。",
             "busy": "另一个任务正在修改这台主机的 SSH 公钥，请重试。",
             "not_root": "agent 不是以 root 运行，不能修改 SSH 公钥。",
             "needs_approval": "未做改动：移除后没有账号能通过 SSH 登录。",
+            "no_admin": "未做改动：移除后只有无法取得 root 权限的用户能通过 SSH 登录。",
             "still_there": "这台主机上仍有要移除的公钥。",
             "not_writable": "有文件无法修改，保持原样。",
             "changed_since": "有文件在此之后被改过，没有恢复。",
@@ -349,9 +352,11 @@
         "lastWayIn": {
             "title_other": "{{count}} 台主机需要审批",
             "why": "移除后，以下主机上没有账号能通过 SSH 登录：{{names}}。这些主机未做改动。agent 在线时仍可使用 Platypus 的终端。",
+            "whyNoAdmin": "移除后，以下主机上只有无法取得 root 权限的用户能通过 SSH 登录：{{names}}。这些主机未做改动。",
             "open": "仍要移除…",
             "ask_other": "仍要从 {{count}} 台主机移除公钥？",
             "means": "移除后，以下主机无法再通过 SSH 登录：{{names}}。之后只能通过 Platypus 或主机控制台访问。",
+            "meansNoAdmin": "移除后，以下主机上只有无法取得 root 权限的用户能通过 SSH 登录：{{names}}。",
             "confirm_other": "从 {{count}} 台主机移除",
             "notLoaded": "无法加载需要审批的主机"
         }

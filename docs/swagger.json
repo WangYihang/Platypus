@@ -40550,6 +40550,10 @@
                         "type": "string"
                     }
                 },
+                "unchecked": {
+                    "description": "Unchecked says that the keys were not collected again after removing, so\nthat only the change itself says that they are gone.",
+                    "type": "boolean"
+                },
                 "unseen": {
                     "description": "Unseen are the settings by which sshd may take keys that nobody looked at:\nauthorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd\ndoes not say what it is.",
                     "type": "array",
@@ -40567,7 +40571,7 @@
             ],
             "properties": {
                 "code": {
-                    "description": "Code says why it failed: no_user, no_key_file, not_writable or changed_since.",
+                    "description": "Code says why it failed: no_user, no_key_file, not_writable or changed_since;\nor of one that waits no_admin: only accounts that cannot become root could\nsign in afterwards.",
                     "type": "string"
                 },
                 "copy": {

@@ -16,7 +16,7 @@ set -f
 cd /
 
 NOT_ROOT=77 BUSY=75 NO_TOOL=69
-CHANGED=3 UNREADABLE=4
+CHANGED=3 UNREADABLE=4 NOTHING=5
 PATIENCE=60 # seconds for what runs as a user
 TAB=$(printf '\t')
 NL='
@@ -45,13 +45,23 @@ tight() (
 
 # ---- what runs as the owner of a home, so that root follows no link there
 
+# PATH is surely not there. In a home on NFS root may not look.
+absent() {
+    [ ! -e "$1" ] || return 1
+    up=${1%/*}
+    while [ -n "$up" ] && [ ! -e "$up" ]; do up=${up%/*}; done
+    (cd "${up:-/}") 2>/dev/null
+}
+
 # Prints each key of standard input: its line, whether it opens a session from
 # anywhere, its type and itself. As sshd does, it looks for the key at the start
 # of the line, else behind the options, which may have spaces in quotes. It skips
-# these characters in a key, and a line ends for it at a NUL.
+# these characters in a key, and a line ends for it at a NUL. Up to OpenSSH 7.6 a
+# type has a short name too.
 key_lines() {
     tr -d '\r\v\f' | tr '\000' '\001' | awk '
-        function key(s) { return s ~ /^(ssh-|ecdsa-|sk-)[-a-z0-9@.]*[ \t]+[A-Za-z0-9+\/]+=*([ \t]|$)/ }
+        function short(s) { return tolower(s) ~ /^(rsa|dsa|ed25519)[ \t]+[a-z0-9+\/]+=*([ \t]|$)/ }
+        function key(s) { return short(s) || s ~ /^(ssh-|ecdsa-|sk-)[-a-z0-9@.]*[ \t]+[A-Za-z0-9+\/]+=*([ \t]|$)/ }
         {
             sub(/\001.*/, "")
             s = $0; sub(/^[ \t]+/, "", s); plain = 1
@@ -70,18 +80,20 @@ key_lines() {
                 if (!key(s)) next
             }
             split(s, field, /[ \t]+/)
-            if (field[1] == "ssh-dss") plain = 0
+            if (field[1] == "ssh-dss" || short(s)) plain = 0
             print NR, plain, field[1], field[2]
         }'
 }
 
 # look PATH UID HOME SUM...: the sum of the file, then "wanted LINE" for a key with
 # one of the sums, "way" for another one that opens a session, "other" for the rest.
+# NOTHING: there is no file, or a FIFO or a folder, which sshd does not read.
 look() {
     path=$1 uid=$2 home=$3
     shift 3
-    # As sshd, which opens no FIFO: reading one would never end.
-    [ -f "$path" ] && cat -- "$path" >/dev/null || return $UNREADABLE
+    ! absent "$path" || return $NOTHING
+    [ ! -e "$path" ] || [ -f "$path" ] || return $NOTHING
+    cat -- "$path" >/dev/null || return $UNREADABLE
     way=way
     tight "$(readlink -f -- "$path")" "$uid" "$(readlink -f -- "$home")" || way=other
     sum <"$path"
@@ -122,7 +134,7 @@ swap() {
         cp -a -- "$path" "$copy" && [ "$(sum <"$copy")" = "$was" ] ||
             { echo "the copy could not be written in full" >&2; return 1; }
     fi
-    sync "$new" $copy 2>/dev/null
+    sync "$new" ${copy:+"$copy"} 2>/dev/null
     [ "$(sum <"$path")" = "$was" ] || return $CHANGED
     mv -f -- "$new" "$path" || return 1
     report "$now" "${owner% *}" "${owner#* }" "$copy"
@@ -162,6 +174,8 @@ change() {
         ;;
     back)
         from=$3 copy=
+        # Only a copy made here, as its name came from what ran as the user.
+        case $from in "${path%/*}/.${path##*/}.platypus-"*~) ;; *) return $UNREADABLE ;; esac
         [ "$(sum <"$path")" = "$was" ] || return $CHANGED
         swap "$was" copied
         ;;
@@ -238,18 +252,94 @@ at() {
     fi
 }
 
-# Root is sure that PATH is not there. In a home on NFS it may not look.
-absent() {
-    [ ! -e "$1" ] || return 1
-    up=${1%/*}
-    while [ -n "$up" ] && [ ! -e "$up" ]; do up=${up%/*}; done
-    (cd "${up:-/}") 2>/dev/null
-}
-
 sshd=$(command -v sshd)
 setting() { printf '%s\n' "$settings" | sed -n "s/^$1 //p"; }
 
+# config_of FILE PLACE DEPTH: the lines of sshd_config with its includes: setting,
+# PLACE, words, with tabs between them. PLACE is 1 where a Match asks for more than
+# who signs in, such as the address: sshd -T cannot say what holds then.
+config_of() (
+    [ -r "$1" ] && [ "$3" -lt 16 ] || { report unread 1; exit; }
+    depth=$(($3 + 1))
+    awk -v outer="$2" '
+        function words(s,    n, w, q, c, d, i, some) {
+            for (i = 1; i <= length(s); i++) {
+                c = substr(s, i, 1); d = substr(s, i + 1, 1)
+                if (c == "\\" && (d == "\\" || d == "\"" || d == "\047" || (d == " " && q == ""))) { w = w d; some = 1; i++ }
+                else if (q != "") { if (c == q) q = ""; else w = w c }
+                else if (c == "\"" || c == "\047") { q = c; some = 1 }
+                else if (c == " " || c == "\t") { if (some) word[++n] = w; w = ""; some = 0 }
+                else if (c == "#" && !some) break
+                else { w = w c; some = 1 }
+            }
+            if (some) word[++n] = w
+            return n + 0
+        }
+        BEGIN { place = outer }
+        {
+            gsub(/[\r\f]/, ""); s = $0; sub(/^[ \t]+/, "", s)
+            if (s == "" || s ~ /^#/ || !match(s, /^[^ \t="]+/)) next
+            name = tolower(substr(s, 1, RLENGTH)); s = substr(s, RLENGTH + 1)
+            sub(/^[ \t]*=?[ \t]*/, "", s); n = words(s)
+            if (name == "match") {
+                place = outer
+                for (i = 1; i <= n; i += 2) {
+                    c = tolower(word[i])
+                    if (c ~ /=/ || c == "all") i--
+                    if (c !~ /^((invalid-)?user|group)(=|$)/ && c != "all") place = 1
+                }
+                next
+            }
+            out = name "\t" place
+            for (i = 1; i <= n; i++) out = out "\t" word[i]
+            print out
+        }' "$1" | while IFS= read -r line; do
+        case $line in "include$TAB"*) ;; *) printf '%s\n' "$line"; continue ;; esac
+        IFS=$TAB
+        set -- $line
+        inside=$2
+        shift 2
+        for pattern; do
+            case $pattern in /*) ;; *) pattern=${CONFIG%/*}/$pattern ;; esac
+            IFS=
+            set +f
+            for file in $pattern; do
+                set -f
+                [ ! -e "$file" ] || config_of "$file" "$inside" $depth
+            done
+            set -f
+        done
+    done
+)
+
+CONFIG=${PLATYPUS_SSHD_CONFIG:-/etc/ssh/sshd_config}
+[ -e "$CONFIG" ] || CONFIG=/usr/etc/ssh/sshd_config
+config=
+# by_place SETTING: it depends on more than who signs in.
+by_place() { printf '%s\n' "$config" | grep -q "^\($1\|unread\)${TAB}1"; }
+
+# The words of an AuthorizedKeysFile, a line each. sshd -T puts no quotes around one
+# with a space, so they are looked up in sshd_config.
+key_patterns() {
+    printf '%s\n' "$config" | value=$1 awk -F '\t' '
+        $1 == "authorizedkeysfile" {
+            s = $3
+            for (i = 4; i <= NF; i++) s = s " " $i
+            if ($0 ~ / /) spaced = 1
+            if (s != ENVIRON["value"]) next
+            for (i = 3; i <= NF; i++) print $i
+            found = 1; exit
+        }
+        END {
+            if (found) exit
+            if (spaced) { print "?"; exit }
+            n = split(ENVIRON["value"], w, " ")
+            for (i = 1; i <= n; i++) print w[i]
+        }'
+}
+
 # The settings of sshd for $user, and the files it reads their keys from.
+# $known_files is empty if it did not say.
 ask_sshd() {
     settings=
     # Newer ones write PermitRootLogin, older ones permitrootlogin.
@@ -259,7 +349,9 @@ ask_sshd() {
     patterns=$(setting authorizedkeysfile)
     known_files=$patterns
     [ -n "$patterns" ] || patterns='.ssh/authorized_keys .ssh/authorized_keys2'
-    for pattern in $patterns; do
+    IFS=$NL
+    for pattern in $(key_patterns "$patterns"); do
+        [ "$pattern" != '?' ] || { known_files=; continue; }
         [ "$pattern" != none ] || continue
         out=
         while :; do
@@ -284,6 +376,7 @@ ask_sshd() {
         esac
         files=$files$out$NL
     done
+    IFS=$OLD_IFS
 }
 
 # listed SETTING NAME...: whether one of the names fits a pattern of the setting.
@@ -302,7 +395,7 @@ listed() {
 
 # Whether sshd surely lets $user in who has one of $ways: key, password.
 may_sign_in() {
-    [ -n "$settings" ] && [ -n "$ways" ] || return 1
+    [ -n "$settings" ] && [ -n "$ways" ] && [ -z "$unsure" ] || return 1
     case $shell in */nologin | */false) return 1 ;; esac
     [ -x "${shell:-/bin/sh}" ] || return 1
     groups=$(id -Gn "$user" 2>/dev/null)
@@ -331,6 +424,13 @@ may_sign_in() {
         [ "$(setting kbdinteractiveauthentication)$(setting challengeresponseauthentication)$(setting usepam)" = yesyes ]
 }
 
+# Whether $user, whose $groups may_sign_in found, can become root.
+becomes_root() {
+    [ "$uid" != 0 ] || return 0
+    case " $groups " in *' sudo '* | *' wheel '* | *' admin '*) return 0 ;; esac
+    return 1
+}
+
 # The accounts, with those that only their home is known of, as from LDAP:
 # /home/ada or /home/example.com/ada.
 accounts() {
@@ -342,8 +442,11 @@ accounts() {
     } | awk -F: '!seen[$1]++'
 }
 
+real_name() { readlink -f -- "$1" 2>/dev/null || printf '%s\n' "$1"; }
+
 # changed COUNT CODE: reports what a change answered, which is in $said.
 changed() {
+    [ "$2" = 0 ] || kept=$kept$(real_name "$file")$NL
     case $2 in
     0) ;;
     $CHANGED) report failed changed_since "$user" "$file"; return ;;
@@ -408,58 +511,75 @@ everything() { key_lines <"$1" | cut -d' ' -f4; }
 read_sum() { sum <"$1"; }
 there() { [ -e "$1" ]; }
 
+# not_seen SETTING: sshd may take keys by it that nobody looked at. Only its name is
+# told, as a command may hold a secret.
+not_seen() { case $NL$unseen in *"$NL$1$NL"*) ;; *) unseen=$unseen$1$NL ;; esac; }
+
 remove() {
     how=$1
     shift
-    found='' in='' last='' unseen='' shared='' unread=''
-    OLD=$IFS
+    found='' in='' others='' last='' unseen='' shared='' unread='' kept='' unsure=''
+    if [ -n "$sshd" ]; then
+        config=$(config_of "$CONFIG" 0 0)
+        ! by_place '[a-z]*authentication\|permitrootlogin\|authenticationmethods\|authorizedkeysfile\|\(allow\|deny\)\(users\|groups\)' || unsure=yes
+        for source in authorizedkeysfile authorizedkeyscommand trustedusercakeys; do
+            ! by_place $source || not_seen $source
+        done
+    fi
     IFS=$NL
     for entry in $(accounts); do
-        IFS=$OLD
+        IFS=$OLD_IFS
         account "$entry"
         ask_sshd
-        ways=password had=
+        ways=password mine=
         IFS=$NL
         for file in $files; do
-            IFS=$OLD
+            IFS=$OLD_IFS
             ! absent "$file" || continue
-            seen=$(at "$file" look "$file" "$uid" "$home" "$@" 2>/dev/null) || {
+            seen=$(at "$file" look "$file" "$uid" "$home" "$@" 2>/dev/null)
+            code=$?
+            [ $code != $NOTHING ] || continue
+            if [ $code != 0 ]; then
                 # sshd cannot read it as the user either, until they change its mode.
-                case $(user=root uid=0 gid=0; as_owner look "$file" 0 "$home" "$@" 2>/dev/null) in
-                *"${NL}wanted "*) unread=$unread$user$TAB$file$NL ;;
+                seen=$(user=root uid=0 gid=0; as_owner look "$file" 0 "$home" "$@" 2>/dev/null)
+                case $?$seen in
+                0*"${NL}wanted "*) ;;
+                0* | $NOTHING*) continue ;;
                 esac
+                unread=$unread$user$TAB$file$NL
+                kept=$kept$(real_name "$file")$NL
                 continue
-            }
+            fi
             case $seen in *"${NL}way"*) ways="$ways key" ;; esac
             lines=$(printf '%s\n' "$seen" | sed -n 's/^wanted //p' | tr '\n' ' ')
             [ -n "$lines" ] || continue
-            had=yes
             # Accounts may share a file.
-            real=$(readlink -f -- "$file" 2>/dev/null)
+            real=$(real_name "$file")
+            mine=$mine$user$TAB$real$NL
             case $NL$shared in *"$NL$real$NL"*) continue ;; esac
-            [ -z "$real" ] || shared=$shared$real$NL
+            shared=$shared$real$NL
             found="$found$entry$TAB$file$TAB${seen%%"$NL"*}$TAB$lines$NL"
         done
-        case $had$ways in yespassword) last="$last$user$NL" ;; esac
-        ! may_sign_in || in=$user
+        [ "$ways" != password ] || last=$last$mine
+        if may_sign_in; then
+            others=yes
+            ! becomes_root || in=yes
+        fi
         # Then the files are only those that it reads when nothing is set.
-        [ -z "$sshd" ] || [ -n "$known_files" ] || case $unseen in *authorizedkeysfile*) ;; *) unseen=${unseen}authorizedkeysfile$NL ;; esac
+        [ -z "$sshd" ] || [ -n "$known_files" ] || not_seen authorizedkeysfile
         for source in authorizedkeyscommand trustedusercakeys; do
-            value=$(setting $source)
-            # Only its name: the command may hold a secret.
-            case $value in none | '') ;; *) case $unseen in *$source*) ;; *) unseen=$unseen$source$NL ;; esac ;; esac
+            case $(setting $source) in none | '') ;; *) not_seen $source ;; esac
         done
         IFS=$NL
     done
     for line in $unseen; do report unseen "$line"; done
     if [ -n "$found" ] && [ -z "$in" ] && [ "$how" = ask ] && { [ -n "$sshd" ] || have dropbear; }; then
-        for line in $found; do report ask "${line%%:*}" "$(echo "$line" | cut -f2)"; done
+        for line in $found; do report ask "${line%%:*}" "$(echo "$line" | cut -f2)" ${others:+no_admin}; done
         found='' last=''
     fi
     for line in $unread; do report failed not_writable "${line%%"$TAB"*}" "${line#*"$TAB"}" "the user cannot read it"; done
-    for line in $last; do report last "$line"; done
     for line in $found; do
-        IFS=$OLD
+        IFS=$OLD_IFS
         account "$(echo "$line" | cut -f1)"
         file=$(echo "$line" | cut -f2)
         was=$(echo "$line" | cut -f3)
@@ -469,7 +589,14 @@ remove() {
         changed "$(echo $lines | wc -w)" $code
         IFS=$NL
     done
-    IFS=$OLD
+    # Whose key stayed after all still has one.
+    for line in $last; do
+        case $NL$kept in *"$NL${line#*"$TAB"}$NL"*) unread=$unread$line$NL ;; esac
+    done
+    for user in $(printf '%s\n' "$last" | cut -f1 | sort -u); do
+        case $NL$unread in *"$NL$user$TAB"*) ;; *) report last "$user" ;; esac
+    done
+    IFS=$OLD_IFS
 }
 
 restore() {
@@ -487,7 +614,7 @@ restore() {
     done
 }
 
-OLD_IFS=$IFS
+OLD_IFS=$IFS kept=
 verb=$1
 shift
 case $verb in
@@ -495,6 +622,8 @@ look | change | make | everything | read_sum | there) "$verb" "$@" ;;
 add | remove | restore)
     [ "$(id -u)" = 0 ] || exit $NOT_ROOT
     for tool in awk base64 sha256sum stat readlink flock timeout; do have $tool || { echo "$tool is missing" >&2; exit $NO_TOOL; }; done
+    # An old busybox wants -t before the seconds.
+    timeout -s KILL $PATIENCE true || { echo "timeout is too old" >&2; exit $NO_TOOL; }
     exec 9>"${PLATYPUS_KEYS_LOCK:-/run/platypus-ssh-keys.lock}"
     flock -n 9 || exit $BUSY
     setpriv=

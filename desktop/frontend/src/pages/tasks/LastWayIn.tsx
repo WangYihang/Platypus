@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { type BulkTask, listAllBulkTaskHosts, removeSSHKeys } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 
+import { lacksAdmin } from "./sshKeys";
 import { outcomeStates } from "./tasks";
 import { useT } from "@/i18n";
 
@@ -25,11 +26,13 @@ export default function LastWayIn({ projectID, task, onStarted }: { projectID: s
     if (error) return <InlineError error={error} what={t("tasks:keys.lastWayIn.notLoaded")} onRetry={refetch} />;
     if (!hosts?.length) return null;
     const count = hosts.length;
-    const names = hosts.map((h) => h.hostname || h.agent_id).join(", ");
+    const named = (noAdmin: boolean) => hosts.filter((h) => lacksAdmin(h) === noAdmin).map((h) => h.hostname || h.agent_id).join(", ");
+    const [nobody, noAdmin] = [named(false), named(true)];
     return (
         <Alert tone="warning" title={t("tasks:keys.lastWayIn.title", { count })}>
             <div className="grid justify-items-start gap-2">
-                <span className="wrap-anywhere">{t("tasks:keys.lastWayIn.why", { names })}</span>
+                {nobody && <span className="wrap-anywhere">{t("tasks:keys.lastWayIn.why", { names: nobody })}</span>}
+                {noAdmin && <span className="wrap-anywhere">{t("tasks:keys.lastWayIn.whyNoAdmin", { names: noAdmin })}</span>}
                 <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
                     {t("tasks:keys.lastWayIn.open")}
                 </Button>
@@ -38,7 +41,10 @@ export default function LastWayIn({ projectID, task, onStarted }: { projectID: s
                 open={asking}
                 onOpenChange={setAsking}
                 title={t("tasks:keys.lastWayIn.ask", { count })}
-                description={t("tasks:keys.lastWayIn.means", { names })}
+                description={[
+                    nobody && t("tasks:keys.lastWayIn.means", { names: nobody }),
+                    noAdmin && t("tasks:keys.lastWayIn.meansNoAdmin", { names: noAdmin }),
+                ].filter(Boolean).join(t("common:space"))}
                 confirmLabel={t("tasks:keys.lastWayIn.confirm", { count })}
                 destructive
                 onConfirm={async () => {

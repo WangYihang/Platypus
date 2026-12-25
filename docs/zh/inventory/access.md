@@ -69,15 +69,18 @@
 两者都需要 `hosts:exec`，并成为[批量任务](../hosts.md#批量任务)，一次最多 500 台主机、20 个公钥。任务页列出每个文件的结果。
 适用于 agent 以 root 运行的 Linux 主机。
 
-- 按指纹查找公钥，范围是 sshd 读取的文件（`AuthorizedKeysFile`，包括 `Match` 里的设置）。每一处都会移除，不论有没有选项。
+- 按指纹查找公钥，范围是 sshd 读取的文件（`AuthorizedKeysFile`，包括 `Match User` 和 `Match Group` 里的设置）。每一处都会移除，不论有没有选项。
   其他行、文件的所有者、权限和 SELinux 标签保持不变。
-- **保留最后的登录方式。** 如果移除后没有账号能通过 SSH 登录，则不改动该主机，并显示为**需要审批**。
+- **保留最后的登录方式。** 如果移除后没有能取得 root 权限的账号（root，或 `sudo`、`wheel`、`admin` 组的成员）
+  能通过 SSH 登录，则不改动该主机，并显示为**需要审批**。
   点击**仍要移除…**可以照样移除。主机无法判断时，也会要求审批。
 - **已建立的 SSH 连接不会断开**，账号本身及其密码也保留。
 - 原文件保留在新文件旁边，名称如 `.authorized_keys.platypus-20261224-201500~`。任务页的**恢复…**会把它放回去，
   除非文件在此之后又被改过。这些副本不会自动删除。
 - sshd 通过 `AuthorizedKeysCommand` 得到的公钥，以及 `TrustedUserCAKeys` 的证书，不在任何文件里。结果会说明这些来源未检查。
-  `sshd -T` 失败时，结果对 `AuthorizedKeysFile` 也会这样说明；此时只查找了 `~/.ssh/authorized_keys` 和 `authorized_keys2`。
+  如果 `AuthorizedKeysFile` 只对部分连接生效（`Match Address`、`Match LocalPort`），或者 `sshd -T` 失败，结果也会这样说明；
+  `sshd -T` 失败时只查找了 `~/.ssh/authorized_keys` 和 `authorized_keys2`。
+- 修改后会重新采集这台主机的公钥。**修改后未复查**表示没有重新采集，原因是采集已关闭或失败。
 - cloud-init、Ansible 或云厂商的 agent 可能会再次写入公钥，请在那里也移除。公钥重新出现时，[*新的 SSH 密钥*](../alerts.md)告警会通知你。
 - 带选项（`from=`、`command=`）的公钥、证书、DSA 密钥和不足 2048 位的 RSA 密钥不能添加。
 

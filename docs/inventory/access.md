@@ -80,16 +80,20 @@ choose **Add SSH keys…**: paste the content of the `.pub` file and name a user
 Both need `hosts:exec` and become a [bulk task](../hosts.md#bulk-tasks), for at most 500 hosts and 20 keys. The page of the
 task lists each file. For Linux hosts whose agent runs as root.
 
-- A key is found by its fingerprint, in the files that sshd reads (`AuthorizedKeysFile`, also inside `Match`). Every copy
-  goes, with or without options. The other lines stay as they are, and so do owner, rights and SELinux label.
-- **The last way in stays.** Where nobody could sign in by SSH afterwards, the host is not changed and shows as
-  **Needs approval**. **Remove there too…** removes the key all the same. If the host cannot tell, it asks as well.
+- A key is found by its fingerprint, in the files that sshd reads (`AuthorizedKeysFile`, also inside `Match User` and
+  `Match Group`). Every copy goes, with or without options. The other lines stay as they are, and so do owner, rights and SELinux label.
+- **The last way in stays.** Where nobody who can become root could sign in by SSH afterwards, the host is not changed
+  and shows as **Needs approval**: root, or a member of `sudo`, `wheel` or `admin`. **Remove there too…** removes the key
+  all the same. If the host cannot tell, it asks as well.
 - **Open SSH sessions are not ended**, and the account itself stays, with its password.
 - The old file stays beside the new one, as `.authorized_keys.platypus-20261224-201500~`. **Restore…** on the page of the
   task puts it back, unless the file was changed since. Nothing deletes these copies.
 - Keys that sshd gets from an `AuthorizedKeysCommand`, and certificates of a `TrustedUserCAKeys`, are in no file. The
-  result says that they were not looked at. It says the same of `AuthorizedKeysFile` where `sshd -T` fails; then only
-  `~/.ssh/authorized_keys` and `authorized_keys2` were searched.
+  result says that they were not looked at. It says the same of an `AuthorizedKeysFile` that holds only for some
+  connections (`Match Address`, `Match LocalPort`), and where `sshd -T` fails; then only `~/.ssh/authorized_keys` and
+  `authorized_keys2` were searched.
+- Afterwards the keys of the host are collected again. **Not checked afterwards** means that this did not happen, because
+  the collection is off or failed.
 - cloud-init, Ansible or the agent of a cloud may write a key again. Remove it there too. The alert
   [*New SSH key*](../alerts.md) reports a key that comes back.
 - A key with options (`from=`, `command=`), a certificate, a DSA key and RSA under 2048 bits cannot be added.

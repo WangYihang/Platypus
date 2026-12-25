@@ -74,6 +74,9 @@ type SSHKeyChanges struct {
 	// authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
 	// does not say what it is.
 	Unseen []string `json:"unseen,omitempty"`
+	// Unchecked says that the keys were not collected again after removing, so
+	// that only the change itself says that they are gone.
+	Unchecked bool `json:"unchecked,omitempty"`
 }
 
 // SSHKeyFile is a file with keys and what became of it.
@@ -89,7 +92,9 @@ type SSHKeyFile struct {
 	Copy string `json:"copy,omitempty"`
 	// SHA256 is of the new file: only that one is replaced by the copy again.
 	SHA256 string `json:"sha256,omitempty"`
-	// Code says why it failed: no_user, no_key_file, not_writable or changed_since.
+	// Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+	// or of one that waits no_admin: only accounts that cannot become root could
+	// sign in afterwards.
 	Code  string `json:"code,omitempty"`
 	Error string `json:"error,omitempty"`
 }
@@ -197,28 +202,38 @@ func (b *BulkTasks) changeSSHKeys(ctx context.Context, h *storage.Host, args []s
 		out = updateFailed(bulkCodeExitNonzero, fmt.Sprintf("exit status %d: %s", ex.ExitCode, TruncateForAudit(wrote, 300)))
 	}
 	if len(changes.Files) == 0 || changes.Files[0].State != "waiting" {
-		left := b.sshKeysNow(ctx, h, fingerprints)
+		left, checked := b.sshKeysNow(ctx, h, fingerprints)
 		if removing {
+			changes.Unchecked = !checked
 			changes.add(left)
 		}
 	}
-	for _, f := range changes.Files {
-		if out.state != storage.BulkSucceeded {
-			break
-		}
-		switch f.State {
-		case "waiting":
-			out = updateFailed(BulkInstallNeedsApproval, "nobody could sign in by SSH afterwards; nothing was changed")
-		case "left":
-			out = updateFailed(bulkCodeStillThere, "the key is still in "+f.Path)
-		case "failed":
-			out = updateFailed(f.Code, strings.TrimSpace(f.User+" "+f.Path+": "+f.Error))
-		}
+	if out.state == storage.BulkSucceeded {
+		out = changes.outcome()
 	}
 	if raw, err := json.Marshal(changes); err == nil {
 		out.result = string(raw)
 	}
 	return out
+}
+
+// outcome is that of the first file that is not as it should be.
+func (c *SSHKeyChanges) outcome() bulkOutcome {
+	for _, f := range c.Files {
+		switch f.State {
+		case "waiting":
+			who := "nobody"
+			if f.Code != "" {
+				who = "nobody who can become root"
+			}
+			return updateFailed(BulkInstallNeedsApproval, who+" could sign in by SSH afterwards; nothing was changed")
+		case "left":
+			return updateFailed(bulkCodeStillThere, "the key is still in "+f.Path)
+		case "failed":
+			return updateFailed(f.Code, strings.TrimSpace(f.User+" "+f.Path+": "+f.Error))
+		}
+	}
+	return bulkOutcome{state: storage.BulkSucceeded}
 }
 
 // add adds the files of left that nothing is said of yet.
@@ -236,18 +251,18 @@ func (c *SSHKeyChanges) add(left []SSHKeyFile) {
 }
 
 // collectSSHKeys reads the keys of the host again, so that the inventory shows
-// the change, and returns where the fingerprints are. It says nothing when the
-// project does not collect them or the host did not answer.
-func (b *BulkTasks) collectSSHKeys(ctx context.Context, h *storage.Host, fingerprints []string) []SSHKeyFile {
+// the change, and returns where the fingerprints are; false when the project
+// does not collect them or the host did not answer.
+func (b *BulkTasks) collectSSHKeys(ctx context.Context, h *storage.Host, fingerprints []string) ([]SSHKeyFile, bool) {
 	pol, err := b.db.InventoryPolicies().Effective(ctx, h.ProjectID, h.ID)
 	if err != nil || policyMode(pol) == storage.InventoryModeDisabled {
-		return nil
+		return nil, false
 	}
 	cctx, cancel := context.WithTimeout(ctx, sshKeysCheckLimit)
 	defer cancel()
 	if err := inventory.Refresh(cctx, b.links, b.db, h, storage.InventoryKindSSHAudit, storage.InventoryTriggerManual); err != nil {
 		log.Warn("SSH keys: collect the keys of host %s: %v", h.ID, err)
-		return nil
+		return nil, false
 	}
 	var files []SSHKeyFile
 	for _, fp := range fingerprints {
@@ -256,13 +271,13 @@ func (b *BulkTasks) collectSSHKeys(ctx context.Context, h *storage.Host, fingerp
 		}, storage.PageOpts{Limit: 100})
 		if err != nil {
 			log.Warn("SSH keys: read the keys of host %s: %v", h.ID, err)
-			return nil
+			return nil, false
 		}
 		for _, k := range keys {
 			files = append(files, SSHKeyFile{User: k.User, Path: k.Path, State: "left"})
 		}
 	}
-	return files
+	return files, true
 }
 
 // parseSSHKeyChanges reads what ssh_keys.sh reports.
@@ -277,7 +292,7 @@ func parseSSHKeyChanges(out string) *SSHKeyChanges {
 		case "there":
 			c.Files = append(c.Files, SSHKeyFile{State: "there", User: f[1], Path: f[2]})
 		case "ask":
-			c.Files = append(c.Files, SSHKeyFile{State: "waiting", User: f[1], Path: f[2]})
+			c.Files = append(c.Files, SSHKeyFile{State: "waiting", User: f[1], Path: f[2], Code: f[3]})
 		case "failed":
 			c.Files = append(c.Files, SSHKeyFile{State: "failed", Code: f[1], User: f[2], Path: f[3], Error: TruncateForAudit(f[4], 300)})
 		case "last":

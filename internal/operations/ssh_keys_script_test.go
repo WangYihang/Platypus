@@ -45,7 +45,8 @@ func newKeyHome(t *testing.T) *keyHome {
 	if err := os.Chmod(home, 0o700); err != nil { //nolint:gosec // G302: a folder
 		t.Fatal(err)
 	}
-	h.tool(t, "id", "echo 0")
+	h.inGroup(t, "sudo")
+	h.config(t, "")
 	h.tool(t, "setpriv", `while [ "$1" != sh ] && [ "$1" != true ]; do shift; done; exec "$@"`)
 	h.lay(t, h.leaver+"\n")
 	if os.Getuid() == 0 {
@@ -61,6 +62,20 @@ func newKeyHome(t *testing.T) *keyHome {
 func (h *keyHome) tool(t *testing.T, name, text string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(h.bin, name), []byte("#!/bin/sh\n"+text+"\n"), 0o700); err != nil { //nolint:gosec // G306: a program
+		t.Fatal(err)
+	}
+}
+
+// inGroup makes ada a member of a group.
+func (h *keyHome) inGroup(t *testing.T, group string) {
+	t.Helper()
+	h.tool(t, "id", `[ "$1" = -Gn ] && echo 'ada `+group+`' || echo 0`)
+}
+
+// config is what sshd_config has; its included folder is beside it.
+func (h *keyHome) config(t *testing.T, text string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(h.bin, "sshd_config"), []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -96,7 +111,7 @@ func (h *keyHome) run(t *testing.T, args ...string) (string, int) {
 func (h *keyHome) runBy(t *testing.T, shell string, args ...string) (string, int) {
 	t.Helper()
 	cmd := exec.Command("setsid", append([]string{"-w", shell, "-c", `script=$1; shift; eval "$script"`, "platypus-keys", sshKeysScript}, args...)...)
-	cmd.Env = []string{"PATH=" + h.bin + ":" + os.Getenv("PATH"), "PLATYPUS_KEYS_LOCK=" + filepath.Join(h.bin, "lock")}
+	cmd.Env = []string{"PATH=" + h.bin + ":" + os.Getenv("PATH"), "PLATYPUS_KEYS_LOCK=" + filepath.Join(h.bin, "lock"), "PLATYPUS_SSHD_CONFIG=" + filepath.Join(h.bin, "sshd_config")}
 	out, _ := cmd.CombinedOutput()
 	return string(out), cmd.ProcessState.ExitCode()
 }
@@ -163,6 +178,7 @@ func TestSSHKeysScriptReadsKeysAsSSHD(t *testing.T) {
 		"carriage return": h.leaver[:at] + "\r" + h.leaver[at:],
 		"vertical tab":    h.leaver[:at] + "\v" + h.leaver[at:],
 		"form feed":       h.leaver[:at] + "\f" + h.leaver[at:],
+		"short name":      strings.Replace(h.leaver, "ssh-ed25519", "no-pty ED25519", 1),
 		"NUL":             strings.Replace(h.leaver, " leaver", "\x00leaver", 1),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -286,6 +302,107 @@ func TestSSHKeysScriptWhenSSHDDoesNotSay(t *testing.T) {
 		for _, path := range copies {
 			_ = os.Remove(path)
 		}
+	}
+}
+
+// sshd -T says what holds for a user, not for an address.
+func TestSSHKeysScriptMatchByPlace(t *testing.T) {
+	for name, c := range map[string]struct {
+		config string
+		unseen string
+		asks   bool
+	}{
+		"by user":            {"Match User ada,bo Group sudo\n AuthorizedKeysFile .ssh/more", "", false},
+		"by address":         {"Match User=ada Address 10.0.0.0/8\n authorizedkeysfile = .ssh/more", "authorizedkeysfile", true},
+		"by port, a command": {"Match LocalPort 2222\n AuthorizedKeysCommand /bin/keys", "authorizedkeyscommand", false},
+		"passwords":          {"Match Address 10.0.0.0/8\n PasswordAuthentication no", "", true},
+		"another setting":    {"Match Address 10.0.0.0/8\n X11Forwarding no\nMatch all\n PasswordAuthentication no", "", false},
+		"included":           {"Match Address 10.0.0.0/8\n Include \"more.d/*.conf\"", "authorizedkeysfile", true},
+		"a file in circles":  {"Include sshd_config", "authorizedkeysfile authorizedkeyscommand trustedusercakeys", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newKeyHome(t)
+			h.host(t, "*", "passwordauthentication no")
+			h.config(t, c.config+"\n")
+			if err := os.Mkdir(filepath.Join(h.bin, "more.d"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(h.bin, "more.d", "a.conf"), []byte("Match User ada\nAuthorizedKeysFile .ssh/more\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			h.lay(t, h.leaver+"\n"+h.stays+"\n")
+			out, _ := h.run(t, "remove", "ask", h.sum)
+			got := parseSSHKeyChanges(out)
+			if strings.Join(got.Unseen, " ") != c.unseen || len(got.Files) != 1 || (got.Files[0].State == "waiting") != c.asks {
+				t.Fatalf("%s", out)
+			}
+		})
+	}
+}
+
+// sshd -T puts no quotes around a path with a space.
+func TestSSHKeysScriptPathWithSpaces(t *testing.T) {
+	for config, unseen := range map[string]int{
+		`AuthorizedKeysFile ".ssh/my keys" .ssh/authorized_keys`: 0,
+		`AuthorizedKeysFile .ssh/my\ keys .ssh/authorized_keys`:  0,
+		`AuthorizedKeysFile ".ssh/no keys"`:                      1, // not what sshd says
+	} {
+		h := newKeyHome(t)
+		h.host(t, "*", "")
+		h.config(t, config+"\n")
+		h.tool(t, "sshd", "echo 'authorizedkeysfile .ssh/my keys .ssh/authorized_keys'")
+		h.lay(t, "")
+		h.file = filepath.Join(filepath.Dir(h.file), "my keys")
+		h.lay(t, h.leaver+"\n")
+		if os.Getuid() == 0 {
+			if err := os.Chown(h.file, 12345, 12345); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, _ := h.run(t, "remove", "always", h.sum)
+		if c := parseSSHKeyChanges(out); len(c.Unseen) != unseen || (h.has(t) == "") != (unseen == 0) {
+			t.Fatalf("%s: %s: %q", config, out, h.has(t))
+		}
+	}
+}
+
+// Without sudo, who is left could sign in but not repair the host.
+func TestSSHKeysScriptAsksForAnAdministrator(t *testing.T) {
+	h := newKeyHome(t)
+	h.host(t, "*", "")
+	h.inGroup(t, "users")
+	h.lay(t, h.leaver+"\n"+h.stays+"\n")
+	out, _ := h.run(t, "remove", "ask", h.sum)
+	if c := parseSSHKeyChanges(out); len(c.Files) != 1 || c.Files[0].State != "waiting" || c.Files[0].Code != "no_admin" {
+		t.Fatalf("%s", out)
+	}
+}
+
+// What could not be read or changed is never passed over, nor called gone.
+func TestSSHKeysScriptSaysWhatStayed(t *testing.T) {
+	const as = `AS=$2; export AS; while [ "$1" != sh ] && [ "$1" != true ]; do shift; done; `
+	for name, tools := range map[string]map[string]string{
+		"nothing runs as the user": {"setpriv": as + `[ "$AS" = 0 ] || exit 1; exec "$@"`},
+		"nobody can read it":       {"setpriv": as + `exec "$@"`, "cat": "exit 1"},
+		"the disk is full":         {"cp": "exit 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newKeyHome(t)
+			h.host(t, "*", "")
+			for tool, text := range tools {
+				h.tool(t, tool, text)
+			}
+			out, _ := h.run(t, "remove", "always", h.sum)
+			if c := parseSSHKeyChanges(out); len(c.Files) != 1 || c.Files[0].State != "failed" || len(c.LastKey) != 0 || h.has(t) != h.leaver+"\n" {
+				t.Fatalf("%s", out)
+			}
+		})
+	}
+	h := newKeyHome(t)
+	h.host(t, "*", "")
+	h.tool(t, "timeout", `[ "$1" != -s ]`)
+	if out, code := h.run(t, "remove", "always", h.sum); code != 69 {
+		t.Fatalf("an old timeout: exit %d: %s", code, out)
 	}
 }
 

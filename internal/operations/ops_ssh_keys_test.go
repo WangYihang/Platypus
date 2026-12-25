@@ -49,6 +49,8 @@ type keyHosts struct {
 	asked map[string][]string
 	// left are the files that have the key after all.
 	left []SSHKeyFile
+	// uncollected says that nobody looked.
+	uncollected bool
 }
 
 func newKeyHosts(t *testing.T) *keyHosts {
@@ -64,7 +66,7 @@ func newKeyHosts(t *testing.T) *keyHosts {
 		f.asked[agent] = req.GetExec().GetArgs()[4:]
 		return execReply(f.exit[agent], f.says[agent])
 	}, agentsOf(f.hosts)...), "s/1", "").svc
-	f.svc.bulk.sshKeysNow = func(context.Context, *storage.Host, []string) []SSHKeyFile { return f.left }
+	f.svc.bulk.sshKeysNow = func(context.Context, *storage.Host, []string) ([]SSHKeyFile, bool) { return f.left, !f.uncollected }
 	return f
 }
 
@@ -103,7 +105,7 @@ func TestRemoveSSHKeysAndRestore(t *testing.T) {
 	f.says[a] = "unseen\tauthorizedkeyscommand\nlast\tada\n" +
 		"file\tada\t/home/ada/.ssh/authorized_keys\t2\t/home/ada/.ssh/.copy~\tabc\n" +
 		"failed\tnot_writable\tbo\t/home/bo/.ssh/authorized_keys\tRead-only file system\n"
-	f.says[last] = "ask\troot\t/root/.ssh/authorized_keys\n"
+	f.says[last] = "ask\troot\t/root/.ssh/authorized_keys\tno_admin\n"
 	v, err := f.svc.RemoveSSHKeys.Do(ctx, as, &RemoveSSHKeysRequest{BulkRequest: f.all(), Fingerprints: []string{fp, strings.TrimPrefix(fp, "SHA256:")}})
 	task, hosts := f.done(t, v, err)
 	if task.Title != fp || !slices.Equal(f.asked[a], []string{"remove", "ask", sum}) {
@@ -115,16 +117,16 @@ func TestRemoveSSHKeysAndRestore(t *testing.T) {
 		got.SSHKeys.Files[0] != (SSHKeyFile{User: "ada", Path: "/home/ada/.ssh/authorized_keys", State: "changed", Keys: 2, Copy: "/home/ada/.ssh/.copy~", SHA256: "abc"}) {
 		t.Errorf("host %+v %+v", got, got.SSHKeys)
 	}
-	if hosts[1].State != storage.BulkSucceeded || hosts[2].Code != "needs_approval" || task.Codes["needs_approval"] != 1 {
+	if hosts[1].State != storage.BulkSucceeded || hosts[2].Code != "needs_approval" || !strings.HasPrefix(hosts[2].Error, "nobody who can become root") || task.Codes["needs_approval"] != 1 {
 		t.Errorf("hosts %+v, codes %v", hosts, task.Codes)
 	}
 
 	// With the word that it may be the last way in.
-	f.says[last] = ""
+	f.says[last], f.uncollected = "", true
 	one := f.all()
 	one.Agents = []string{last}
 	v, err = f.svc.RemoveSSHKeys.Do(ctx, as, &RemoveSSHKeysRequest{BulkRequest: one, Fingerprints: []string{fp}, LastWayIn: true})
-	if _, hosts = f.done(t, v, err); hosts[0].State != storage.BulkSucceeded || f.asked[last][1] != "always" {
+	if _, hosts = f.done(t, v, err); hosts[0].State != storage.BulkSucceeded || !hosts[0].SSHKeys.Unchecked || f.asked[last][1] != "always" {
 		t.Errorf("host %+v, asked %q", hosts[0], f.asked[last])
 	}
 

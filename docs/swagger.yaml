@@ -9246,6 +9246,11 @@ definitions:
         items:
           type: string
         type: array
+      unchecked:
+        description: |-
+          Unchecked says that the keys were not collected again after removing, so
+          that only the change itself says that they are gone.
+        type: boolean
       unseen:
         description: |-
           Unseen are the settings by which sshd may take keys that nobody looked at:
@@ -9258,8 +9263,10 @@ definitions:
   github_com_WangYihang_Platypus_internal_operations.SSHKeyFile:
     properties:
       code:
-        description: 'Code says why it failed: no_user, no_key_file, not_writable
-          or changed_since.'
+        description: |-
+          Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+          or of one that waits no_admin: only accounts that cannot become root could
+          sign in afterwards.
         type: string
       copy:
         description: Copy is the old file, beside the new one.

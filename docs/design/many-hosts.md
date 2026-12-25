@@ -22,7 +22,7 @@ New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_s
 
 **Finding a key.** By fingerprint, never by comment. The script reads each line, skips options (with quotes), decodes the key and compares its SHA256. Every copy goes, with or without options. All other lines, comments included, stay byte for byte.
 
-**Which files.** Those sshd reads: `AuthorizedKeysFile` from `sshd -T`, asked per user if there are `Match` blocks, with `%h` and `%u` and several paths. A file that sshd does not read is left alone.
+**Which files.** Those sshd reads: `AuthorizedKeysFile` from `sshd -T`, asked per user, with `%h` and `%u` and several paths. What a `Match` sets for an address or a port only, `sshd -T` cannot say: the result names the setting as not looked at. A file that sshd does not read is left alone.
 
 **Writing.**
 
@@ -35,11 +35,11 @@ New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_s
 
 **Shown before.** The keys with fingerprints; the known places (host, user, file) from the inventory; how many other hosts are looked at too; that open SSH sessions are not ended. Then the number of hosts is typed, as for other bulk tasks. Several keys can go at once (`alice@laptop`, `alice@home`).
 
-**The last way in.** The host decides just before it writes, since the inventory may be old. If no account could sign in by SSH afterwards, nothing changes there and the result is `needs_approval`, with the reason and *Remove there too* on the task page. A way in is an account with a login shell that sshd lets in, and either an unrestricted key or a password while password sign-in is on. `AllowUsers`, `DenyUsers` and the same for groups count. If it cannot tell (`sshd -T` fails, `AuthenticationMethods`, a pattern with a host), it asks as well. A host without sshd does not ask. An account that merely loses its own last key is named in the result.
+**The last way in.** The host decides just before it writes, since the inventory may be old. If no account that can become root could sign in by SSH afterwards, nothing changes there and the result is `needs_approval`, with the reason and *Remove there too* on the task page. A way in is an account with a login shell that sshd lets in, and either an unrestricted key or a password while password sign-in is on. Only root and members of `sudo`, `wheel` or `admin` count, as the others could not repair the host. `AllowUsers`, `DenyUsers` and the same for groups count. If it cannot tell (`sshd -T` fails, `AuthenticationMethods`, a pattern with a host, a sign-in setting inside `Match Address`), it asks as well. A host without sshd does not ask. An account that merely loses its own last key is named in the result.
 
 **Copy and going back.** `.authorized_keys.platypus-YYYYMMDD-HHMMSS~` stays beside the file. *Restore* on the task page starts a new task that puts the copy back only while the file is still what the first task wrote; otherwise that host answers `changed_since`. Where adding made a new file, *Restore* does nothing: remove the key instead.
 
-**Tools that write keys again** (cloud-init, Ansible, a cloud's agent). We do not fight them. The SSH audit is collected again after the change, and the existing alert *New SSH key* reports a key that comes back. Keys that sshd gets from `AuthorizedKeysCommand`, and certificates of a `TrustedUserCAKeys`, are not in a file: the result names the setting, not its value, which may hold a secret.
+**Tools that write keys again** (cloud-init, Ansible, a cloud's agent). We do not fight them. The SSH audit is collected again after the change (where that is off or fails, the result says *not checked*), and the existing alert *New SSH key* reports a key that comes back. Keys that sshd gets from `AuthorizedKeysCommand`, and certificates of a `TrustedUserCAKeys`, are not in a file: the result names the setting, not its value, which may hold a secret.
 
 **Order.** 32 hosts at a time, no stop after failures: a leaver's key should go from as many hosts as possible.
 
@@ -91,7 +91,7 @@ The runner checks the creator's right again before each host (`admit`). It also 
 
 ## 5. Plugins and older agents
 
-No plugin and no agent changes, so **there is nothing for the owner to sign**. Keys work with any agent that runs commands. Files need `sys-files-write` and an agent with uploads in parts (`file_upload_parts`); on an older one the result is `needs_agent_upgrade`. Every failed host counts for the stop, so the dialog names such hosts and leaves them out before the task starts.
+No agent changes. One plugin does, so **v2.3.0 needs a signature by the owner**: `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does, so that audit, search and removal agree on what a key is. Until it is signed, hosts keep 1.0.3, and removing works all the same. Keys work with any agent that runs commands. Files need `sys-files-write` and an agent with uploads in parts (`file_upload_parts`); on an older one the result is `needs_agent_upgrade`. Every failed host counts for the stop, so the dialog names such hosts and leaves them out before the task starts.
 
 ## 6. Not in the first version
 
@@ -118,6 +118,7 @@ The script of the keys ran on Rocky 9 (SELinux enforcing, in a virtual machine),
 - The SELinux label was kept, and a new `.ssh` got the right one.
 - A home on NFS with `root_squash` works, since the user writes (Rocky 9, SELinux enforcing with `use_nfs_home_dirs`). A home that several hosts share is changed by whichever comes first; the others find nothing to do, or say `changed_since`.
 - A link to a file of root was refused, for removing and for adding.
+- About 50 ways to write a key line or to name its file, each tried with a real sign-in before and after, on nine systems from OpenSSH 7.2 (Ubuntu 16.04) to 10.6 (Arch, Alpine edge) and on Rocky 9: whatever sshd took before was refused after, or the result says what was not looked at. Alpine 3.8 is too old: its `timeout` differs, so the task fails there and says so.
 
 For the copy of a file, tried on Rocky 9 and Ubuntu 24.04, each time with a visible file as the control: logrotate, sudo, cron, `run-parts`, sshd, nginx and Apache with a pattern (`conf.d/*.conf`) all skip `.platypus`; Apache with a whole folder reads it.
 

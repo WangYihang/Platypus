@@ -6151,6 +6151,9 @@ type SSHKeyChanges struct {
 	Files []SSHKeyFile `json:"files,omitzero"`
 	// LastKey are the users who have no key left.
 	LastKey []string `json:"last_key,omitzero"`
+	// Unchecked says that the keys were not collected again after removing, so
+	// that only the change itself says that they are gone.
+	Unchecked bool `json:"unchecked,omitzero"`
 	// Unseen are the settings by which sshd may take keys that nobody looked at:
 	// authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
 	// does not say what it is.
@@ -6158,7 +6161,9 @@ type SSHKeyChanges struct {
 }
 
 type SSHKeyFile struct {
-	// Code says why it failed: no_user, no_key_file, not_writable or changed_since.
+	// Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+	// or of one that waits no_admin: only accounts that cannot become root could
+	// sign in afterwards.
 	Code string `json:"code,omitzero"`
 	// Copy is the old file, beside the new one.
 	Copy  string `json:"copy,omitzero"`
