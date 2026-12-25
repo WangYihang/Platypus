@@ -233,7 +233,10 @@ test("a long list, of which only the rows in view are drawn", async ({ page }) =
     }
     await keys(page).press("/");
     await expect(table.locator("tr[aria-rowindex='2']")).toBeInViewport();
+    // The list goes on at the first row of those that came last.
     await keys(page).press("ArrowDown");
+    await expect.poll(at).toBe(502);
+    await keys(page).press("Home");
     await expect.poll(at).toBe(2);
     await keys(page).press("End");
     await expect.poll(at).toBe(601);

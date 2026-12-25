@@ -78,7 +78,7 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await expect(page.getByText("This is recorded")).toContainText("passwords too");
     const connect = page.getByRole("button", { name: "Connect", exact: true });
     await connect.click();
-    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(connect).toBeFocused();
     await connect.click();
     await page.getByLabel("Password").fill("anything");
