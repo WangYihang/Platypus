@@ -16,7 +16,6 @@ import {
 } from "../../lib/servers";
 import { ConnectionState } from "../../lib/notify";
 import { forgetAndRemoveServer, forgetServer } from "../../lib/auth";
-import { useUnread } from "../../lib/unread";
 
 import { useConnectionState, useHasPersistedSession } from "./hooks";
 import FormDialog from "@/components/FormDialog";
@@ -47,7 +46,6 @@ export default function SortableServerRow({
         useSortable({ id: profile.id });
     const avatar = avatarFor(profile);
     const state = useConnectionState(profile.id);
-    const unread = useUnread(profile.id);
     const loggedIn = useHasPersistedSession(profile.id);
     const dotColor = dotColorForState(state, loggedIn);
 
@@ -142,14 +140,6 @@ export default function SortableServerRow({
                             >
                                 {profile.name}
                             </span>
-                            {unread > 0 && !active && (
-                                <span
-                                    aria-label={t("layout:servers.unread", { n: unread })}
-                                    className="rounded-full bg-danger-solid px-1 text-xs font-semibold text-on-solid"
-                                >
-                                    {unread > 99 ? "99+" : unread}
-                                </span>
-                            )}
                         </span>
                         <span
                             title={profile.url}

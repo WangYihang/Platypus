@@ -72,6 +72,7 @@ var notifyEvents = map[string]authz.Action{ // type -> permission
 	EventTypeFileTransferUpdated: authz.FilesRead,
 	BulkTaskNotifyEvent:          authz.HostsRead,
 	AlertsNotifyEvent:            authz.HostsRead,
+	InspectionsNotifyEvent:       authz.HostsRead,
 	HostActNotifyEvent:           authz.ActivityRead,
 }
 

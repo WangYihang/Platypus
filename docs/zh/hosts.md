@@ -270,7 +270,7 @@ agent 在连接时询问；有人查看主机时，最多每 5 分钟询问一�
 | 升级 agent | `hosts:upgrade` | `agent.upgrade.bulk`，以及每个 agent 的 `agent.upgrade` |
 | 安装插件 | `plugins:manage` | `plugin.install.bulk` |
 
-Operator 可以执行命令、检查连接和安装更新，Admin 可以使用全部操作，Viewer 都不能使用。
+Operator 可以执行命令、检查连接、安装更新、添加 SSH 公钥和发送文件，Admin 可以使用全部操作，Viewer 都不能使用。
 
 ### 给主机加标签
 

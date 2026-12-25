@@ -9,7 +9,10 @@ import (
 const desktopSide = "the desktop"
 
 // Kinds of data of the desktop that are read here.
-const dataUpdate = 0x02
+const (
+	dataUpdate = 0x02
+	dataEnd    = 0x2f // why it will end
+)
 
 const capabilityBitmap = 2
 
@@ -45,9 +48,11 @@ func (s *Session) checkDesktop(f frame) error {
 		}
 		return s.updates.fast(f.body)
 	}
-	switch f.body[0] {
-	case mcsConnect, mcsAttached, mcsJoined, mcsDisconnect:
+	switch mcsKind(f.body) {
+	case mcsConnect, mcsAttached, mcsJoined:
 		return nil
+	case mcsDisconnect:
+		return &End{}
 	case mcsFromDesktop:
 		data, err := channelData(f.body, desktopSide)
 		if err != nil {
@@ -74,19 +79,29 @@ func (s *Session) desktopControl(kind int, body []byte) error {
 
 func (s *Session) desktopData(body []byte) error {
 	d, err := parseSharedData(body)
-	if err != nil || s.recorder == nil {
-		return err
-	}
-	data, err := s.updates.unpack(d.data, d.packed)
 	if err != nil {
 		return err
 	}
-	if err := s.updates.pace.spend(len(data)); err != nil || d.kind != dataUpdate {
-		return err
+	// Without a recording nothing is unpacked, as that takes every message.
+	if s.recorder != nil {
+		if d.data, err = s.updates.unpack(d.data, d.packed); err != nil {
+			return err
+		}
+		if err := s.updates.pace.spend(len(d.data)); err != nil {
+			return err
+		}
+	} else if d.packed&packPacked != 0 {
+		return nil
 	}
-	r := reader{p: data}
+	switch {
+	case d.kind == dataEnd:
+		return readEnd(d.data)
+	case s.recorder == nil || d.kind != dataUpdate:
+		return nil
+	}
+	r := reader{p: d.data}
 	if kind := r.u16(); kind <= updateSync {
-		return s.updates.update(kind, data)
+		return s.updates.update(kind, d.data)
 	}
 	return errRuns
 }

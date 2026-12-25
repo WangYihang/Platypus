@@ -20684,6 +20684,11 @@ paths:
         in: query
         name: recorded
         type: boolean
+      - description: 'With true, a text message {type: alive} comes every 5 seconds
+          as long as the agent answers; those of the desktop are binary'
+        in: query
+        name: alive
+        type: boolean
       - description: 'Also send one text message, {id}, with the ID by which the desktop
           can be shared: see share_terminal'
         in: query
@@ -36824,7 +36829,8 @@ paths:
         Of a desktop, a binary message is one update of the picture: messages of RFB,
         each after its length in 32 bits (little-endian), as one frame of zstd. What the
         guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
-        {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+        {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+        {"type": "alive"} comes every 5 seconds as long as the agent answers.
         Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
         To type needs hosts:exec too, and at a desktop desktops:open instead.
       operationId: look_on_terminal

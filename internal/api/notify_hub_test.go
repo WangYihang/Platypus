@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -311,9 +312,10 @@ func notifyProducers(db *storage.DB, hub *NotifyHub) map[string]func(pid string)
 				Direction: "download", Kind: "file", Status: "running", StartedAt: time.Now(),
 			}, []string{"/etc/secret-" + pid})
 		},
-		BulkTaskNotifyEvent: func(pid string) { BulkTaskNotifier(hub)(pid, "bt-"+pid, "exec") },
-		AlertsNotifyEvent:   func(pid string) { AlertsNotifier(hub)(pid) },
-		HostActNotifyEvent:  func(pid string) { HostActNotifier(hub)(operations.HostAct{ProjectID: pid, HostID: "h-" + pid}) },
+		BulkTaskNotifyEvent:    func(pid string) { BulkTaskNotifier(hub)(pid, "bt-"+pid, "exec") },
+		AlertsNotifyEvent:      func(pid string) { AlertsNotifier(hub)(pid) },
+		InspectionsNotifyEvent: func(pid string) { InspectionsNotifier(hub)(pid) },
+		HostActNotifyEvent:     func(pid string) { HostActNotifier(hub)(operations.HostAct{ProjectID: pid, HostID: "h-" + pid}) },
 	}
 }
 
@@ -349,6 +351,26 @@ func TestNotify_EveryEventTypeIsScoped(t *testing.T) {
 	alice.wantNothing()
 	bob.wantNothing()
 	legacy.wantNothing()
+}
+
+// Publish drops an event that is not in notifyEvents, and only the log says so:
+// the page that waits for it would never refresh.
+func TestNotify_EveryEventOfThePagesIsDeclared(t *testing.T) {
+	src, err := os.ReadFile("../../desktop/frontend/src/lib/notify.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, list, _ := strings.Cut(string(src), "NotifyEvent = {")
+	list, _, _ = strings.Cut(list, "} as const")
+	names := regexp.MustCompile(`: "([^"]+)",`).FindAllStringSubmatch(list, -1)
+	if len(names) != len(notifyEvents) {
+		t.Errorf("the pages know %d events, the server %d", len(names), len(notifyEvents))
+	}
+	for _, name := range names {
+		if _, ok := notifyEvents[name[1]]; !ok {
+			t.Errorf("%s is not in notifyEvents", name[1])
+		}
+	}
 }
 
 // Publish refuses events whose scope is missing or does not match

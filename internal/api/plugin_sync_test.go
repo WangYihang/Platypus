@@ -481,7 +481,7 @@ func TestReconcileSystemPlugins_MissingFromBundleIsLoggedNotFatal(t *testing.T) 
 
 // TestReconcileSystemPlugins_PrebuiltEmbed installs the plugins embedded in
 // the binary, as a new server does: every mandatory one for the agent's
-// system. An agent that does not say what it supports gets nothing, as
+// system, in the order of their list, whatever was chosen for the host. An agent that does not say what it supports gets nothing, as
 // sys-info needs newer host functions.
 func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	bundle := sysplugins.PrebuiltFS()
@@ -489,11 +489,14 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 		return &pluginGate{support: plugincompat.Resolve(adv), now: time.Now, warnf: t.Logf, reqs: plugincompat.NewCache()}
 	}
 	sess := &fakeSession{installedVersions: nil}
-	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
+	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", specsOf("com.platypus.sys-security"), "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
 	// 1 list + the installs (universal + linux-targeted mandatory entries).
 	wantIDs := []string{
+		"com.platypus.sys-process",
+		"com.platypus.sys-files-read",
+		"com.platypus.sys-files-write",
 		"com.platypus.sys-info",
 		"com.platypus.sys-env-linux",
 		"com.platypus.sys-command-history-linux",
@@ -509,9 +512,6 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 		"com.platypus.sys-logins-linux",
 		"com.platypus.sys-home-proof",
 		"com.platypus.sys-cron-reboot-linux",
-		"com.platypus.sys-files-read",
-		"com.platypus.sys-files-write",
-		"com.platypus.sys-process",
 		"com.platypus.sys-procs-linux",
 		"com.platypus.sys-disk-linux",
 		"com.platypus.sys-net-linux",

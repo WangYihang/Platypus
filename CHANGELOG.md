@@ -85,8 +85,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [the guide](docs/hosts.md#search-logs).
 - (inventory) **Secrets in JSON and private keys over several lines are masked** in logs too, and a pattern
   of the policy without `_` also matches names with `_` or `-`.
-- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
-  and staged.
+- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
   tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
   a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
@@ -115,9 +114,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
   containers takes them in turn, and names each one that the time did not reach.
   A runtime that takes too long is named, and what it had said before is kept. Needs
-  `sys-containers-linux` 1.0.2, which still has to be signed and staged.
+  `sys-containers-linux` 1.0.2.
 - (inventory) **Check files has 4 minutes** instead of 80 seconds, which a desktop with many packages needs, and goes on
-  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1, which still has to be signed and staged.
+  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -222,9 +221,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Fixed (v2.2.0)
 
 - (terminal, api, scripts) In the first seconds of a new host, while its plugins are being installed, a terminal said that
-  the agent is too old. Terminals, commands and files now wait up to 8 seconds for the plugins, also in bulk tasks and
-  scheduled scripts. If they are not there by then, the error is `host_preparing` (503) and nothing was done; a bulk task has
-  `not_sent`. Without the plugin on another host a terminal says `plugin_not_installed`.
+  the agent is too old. The server now installs the plugins for terminals, commands and files first, and these wait up to
+  8 seconds for them, also in bulk tasks and scheduled scripts. If they are not there by then, the error is
+  `host_preparing` (503) and nothing was done; a bulk task has `not_sent`. Without the plugin on another host a terminal
+  says `plugin_not_installed`.
 - (ui) `Ctrl+K` finds hosts outside of a project too, a host keeps the desktop that was chosen, and *Containers* no
   longer says that all could be read when Docker refused the agent.
 - (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of

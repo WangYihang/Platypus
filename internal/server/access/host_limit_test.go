@@ -330,8 +330,11 @@ var gone = []*regexp.Regexp{
 // may be in it.
 var ownExport = regexp.MustCompile(`\{[^\n]*"action":"activities\.export"[^\n]*\n`)
 
+// lastUse of a session is stored beside the call, so it may not be there yet.
+var lastUse = regexp.MustCompile(`,"last_used_at":"[^"]*","last_used_ip":"[^"]*"`)
+
 func sameEverywhere(body string) string {
-	body = ownExport.ReplaceAllString(body, "")
+	body = lastUse.ReplaceAllString(ownExport.ReplaceAllString(body, ""), "")
 	for _, r := range gone {
 		body = r.ReplaceAllString(body, "~")
 	}

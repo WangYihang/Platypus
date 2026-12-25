@@ -13,13 +13,16 @@ function keysymOf(char: string): number {
     return (code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff) ? code : 0x01000000 + code;
 }
 
-/** Presses the keys of a text, one by one. With Shift where it is needed: QEMU looks only for the key of a character. */
-export function typeText(text: string, send: (keysym: number, down: boolean) => void): void {
+/** Presses the keys of a text, one by one, and returns how many went up or down. With Shift where it is needed: QEMU looks only for the key of a character. */
+export function typeText(text: string, send: (keysym: number, down: boolean) => void): number {
+    let keys = 0;
     for (const char of text.replaceAll("\r\n", "\n")) {
         const shifted = SHIFTED.test(char);
         if (shifted) send(SHIFT, true);
         send(keysymOf(char), true);
         send(keysymOf(char), false);
         if (shifted) send(SHIFT, false);
+        keys += shifted ? 4 : 2;
     }
+    return keys;
 }

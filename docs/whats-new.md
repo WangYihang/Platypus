@@ -49,6 +49,8 @@ settings, is in the [changelog](../CHANGELOG.md).
 - [Invite somebody with a link](permissions.md#links-to-join-and-for-a-new-password): whoever opens
   it chooses their own name and password. A forgotten password is set the same way.
 - [Access that ends by itself](permissions.md#access-that-ends), for somebody who helps for a week.
+- [Access to some hosts of a project](permissions.md#only-some-hosts-of-a-project): a member sees only the hosts
+  with the tags that you choose, such as `role=web`.
 - [A role can name a user of the hosts](permissions.md#a-user-of-the-hosts-for-a-role), such as `deploy`: its people then
   run commands and open files as that user, or not at all.
 
