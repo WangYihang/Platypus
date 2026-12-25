@@ -78,12 +78,15 @@ func exampleSummary(now time.Time) *storage.WeeklySummary {
 		return storage.SummaryHost{ID: "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10", Name: name}
 	}
 	db, web, ams, sjc, mail, files := host("db-fra-01"), host("web-fra-01"), host("web-ams-01"), host("db-sjc-01"), host("mail-fra-01"), host("files-ams-01")
-	db.Disk, db.Percent, web.Disk, web.Percent = "/var", 96, "/", 91
+	mes := host("mes-01")
+	db.Disk, db.Percent, db.FullOn, web.Disk, web.Percent = "/var", 96, "2026-12-24", "/", 91
+	mes.Disk, mes.Percent, mes.FullOn = "/var/lib/pgsql", 87, "2026-12-28"
 	ams.Updates, sjc.Updates, mail.Updates = 23, 18, 1
 	files.LastSeenAt = &seen
 	return &storage.WeeklySummary{
 		From: now.Add(-week), To: now, TimeZone: "Asia/Shanghai", Hosts: 18,
 		DisksNearlyFull: storage.SummaryHosts{Count: 2, First: []storage.SummaryHost{db, web}},
+		DisksFilling:    storage.SummaryHosts{Count: 1, First: []storage.SummaryHost{mes}},
 		SecurityUpdates: storage.SummaryHosts{Count: 5, First: []storage.SummaryHost{ams, sjc, mail}},
 		Alerts: storage.WeekAlerts{
 			Opened: 14, Active: 3, BySeverity: map[string]int{"critical": 1, "high": 5, "medium": 8},

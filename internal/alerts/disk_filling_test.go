@@ -1,11 +1,13 @@
 package alerts
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 const day = 24 * time.Hour
@@ -153,5 +155,46 @@ func TestUsageHighOnForNewProjects(t *testing.T) {
 	w.must(w.e.Timer(t.Context()))
 	if w.rule(storage.AlertUsageHigh).Enabled || !w.rule(storage.AlertDiskFilling).Enabled {
 		t.Error("after the upgrade High usage is on, or Disk filling up is not")
+	}
+}
+
+// The weekly summary names each disk once: a nearly full one with its date
+// there, and of the others of a host the one that is full first.
+func TestWeeklySummaryDisksFilling(t *testing.T) {
+	w, midnight, _ := growing(t, 3)
+	other := w.fleet.Hosts[0][1]
+	w.diskAt(other, midnight.Add(-17*day), midnight, func(at time.Time) map[string]float64 {
+		days := at.Sub(midnight).Hours() / 24
+		return map[string]float64{"/full": 92 + 1.5*days, "/later": 80 + 2*days, "/sooner": 85 + 4*days, "/flat": 70}
+	})
+	for _, h := range w.fleet.Hosts[0] {
+		_, err := w.db.ExecContext(t.Context(), `UPDATE hosts SET last_seen_at = ? WHERE id = ?`, w.now, h.ID)
+		w.must(err)
+	}
+	w.must(w.db.HostUsage().Insert(t.Context(), storage.UsageMinutes, []storage.UsageRow{
+		{HostID: w.host.ID, HostUsage: storage.HostUsage{At: w.now, Disks: map[string]float64{"/": 40, "/db": 87}}},
+		{HostID: other.ID, HostUsage: storage.HostUsage{At: w.now, Disks: map[string]float64{"/full": 92, "/later": 80, "/sooner": 85, "/flat": 70}}},
+	}))
+	sender := newReceiver(w).sender
+	project, err := w.db.Projects().GetByID(t.Context(), w.host.ProjectID)
+	w.must(err)
+	s, report, err := sender.gatherReport(t.Context(), message{language: translate.English, project: project, summary: &storage.WeeklySummary{To: w.now, TimeZone: "Asia/Shanghai"}})
+	w.must(err)
+	disks := func(in storage.SummaryHosts) string {
+		out := fmt.Sprint(in.Count)
+		for _, h := range in.First {
+			out += fmt.Sprintf(" %s %d %s", h.Disk, h.Percent, h.FullOn)
+		}
+		return out
+	}
+	if got, want := disks(s.DisksNearlyFull)+"; "+disks(s.DisksFilling), "1 /full 92 2026-12-30; 2 /sooner 85 2026-12-28 /db 87 2026-12-31"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	// The date is the same in the zone of the reader.
+	if d := report.Filling; len(d) != 2 || d[1].FullOn.Format(time.DateOnly) != "2026-12-31" || d[1].WeekAgo == nil || *d[1].WeekAgo != 72 {
+		t.Errorf("report: %+v", d)
+	}
+	if (&storage.WeeklySummary{DisksFilling: storage.SummaryHosts{Count: 1}}).Quiet() {
+		t.Error("a disk that will be full is a quiet week")
 	}
 }

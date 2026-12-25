@@ -38,8 +38,16 @@ func number(n *int, unknown string) pdfbook.Cell {
 }
 
 func (w writer) disks() []pdfbook.Block {
-	return append([]pdfbook.Block{w.intro(disksIntro)}, table(w, w.t(disksCaption), w.r.Disks, len(w.r.Disks),
-		[]pdfbook.Column{w.col(hostColumn, 1.6), w.col(diskColumn, 1.6), w.numbers(usedColumn, 2.4), w.numbers(changeColumn, 1.3)},
+	return append([]pdfbook.Block{w.intro(disksIntro)}, w.diskTable(w.t(disksCaption), w.r.Disks)...)
+}
+
+func (w writer) filling() []pdfbook.Block {
+	return append([]pdfbook.Block{w.intro(fillingIntro)}, w.diskTable(w.t(firstCaption), w.r.Filling)...)
+}
+
+func (w writer) diskTable(caption string, disks []Disk) []pdfbook.Block {
+	return table(w, caption, disks, len(disks),
+		[]pdfbook.Column{w.col(hostColumn, 1.6), w.col(diskColumn, 1.6), w.numbers(usedColumn, 1.9), w.numbers(changeColumn, 1.3), w.numbers(fullColumn, 1.2)},
 		func(d Disk) []pdfbook.Cell {
 			change := pdfbook.CellOf(pdfbook.Span{Text: w.t(notKnown), Style: pdfbook.Soft})
 			if d.WeekAgo != nil {
@@ -48,11 +56,15 @@ func (w writer) disks() []pdfbook.Block {
 					change = pdfbook.TextCell(w.t(changePoints, by))
 				}
 			}
+			full := pdfbook.CellOf(pdfbook.Span{Text: w.t(noEstimate), Style: pdfbook.Soft})
+			if !d.FullOn.IsZero() {
+				full = pdfbook.TextCell(w.date(d.FullOn))
+			}
 			return []pdfbook.Cell{
 				pdfbook.TextCell(d.Host), pdfbook.CodeCell(d.Path),
-				pdfbook.CellOf(pdfbook.Span{Text: strconv.Itoa(d.Percent) + "%", Meter: float64(d.Percent) / 100}), change,
+				pdfbook.CellOf(pdfbook.Span{Text: strconv.Itoa(d.Percent) + "%", Meter: float64(d.Percent) / 100}), change, full,
 			}
-		})...)
+		})
 }
 
 func (w writer) updates() []pdfbook.Block {

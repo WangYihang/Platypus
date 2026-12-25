@@ -27,6 +27,7 @@ var (
 var (
 	overviewTitle = both("Overview", "概览")
 	disksTitle    = both("Disks nearly full", "磁盘将满")
+	fillingTitle  = both("Disks full within 14 days", "预计 14 天内写满的磁盘")
 	updatesTitle  = both("Security updates not installed", "安全更新未安装")
 	alertsTitle   = both("Alerts of the week", "本周告警")
 	offlineTitle  = both("Offline for more than a day", "离线超过 1 天")
@@ -50,6 +51,7 @@ var (
 var (
 	introText     = both("This report covers the %d hosts of the project %s from %s to %s.", "本报告涵盖项目“%[2]s”的 %[1]d 台主机，时间为 %[3]s 至 %[4]s。")
 	disksFigure   = both("Disks nearly full", "磁盘将满")
+	fillingNote   = both("%d full within 14 days", "14 天内写满：%d 台")
 	updatesFigure = both("Updates missing", "缺少安全更新")
 	alertsFigure  = both("Alerts", "本周告警")
 	offlineFigure = both("Offline 1 day +", "离线超过 1 天")
@@ -65,6 +67,7 @@ var (
 	hostColumn    = both("Host", "主机")
 	placeColumn   = both("Details", "详情")
 	diskTask      = both("Free space on %s, %d%% full", "清理磁盘 %s，已用 %d%%")
+	fillingTask   = both("Free space on %s, full around %s", "清理磁盘 %s，预计%s前后写满")
 	alertTask     = both("%[2]s (%[1]s)", "处理告警（%s）：%s")
 	offlineTask   = both("Bring it back online, last seen %s", "恢复连接，最后在线 %s")
 	updatesTask   = both("Install %d security updates", "安装 %d 个安全更新")
@@ -75,9 +78,13 @@ var (
 var (
 	disksIntro    = both("These hosts have a disk that is at least 90% full; the fullest one is shown. The change is that of the last 7 days.", "以下主机有磁盘已用 90% 或以上，每台列出最满的一个。变化是与 7 天前相比。")
 	disksCaption  = both("The fullest disk of each host", "各主机最满的磁盘")
+	fillingIntro  = both("These disks have grown steadily for 17 days and will be full within 14 days at this rate. The date is an estimate. For each host the first one is shown, unless it is in the list above.", "以下磁盘最近 17 天持续增长，按此速度将在 14 天内写满，日期为估计值。每台主机列出最早写满的一个；已在“磁盘将满”中列出的不再重复。")
+	firstCaption  = both("The disks that will be full first", "最早写满的磁盘")
 	diskColumn    = both("Disk", "磁盘")
 	usedColumn    = both("Used", "已用")
 	changeColumn  = both("Change", "一周变化")
+	fullColumn    = both("Full around", "预计写满")
+	noEstimate    = both("no estimate", "无法估计")
 	changePoints  = both("%+d points", "%+d 个百分点")
 	unchanged     = both("none", "无变化")
 	updatesIntro  = both("As the package manager of each host knew them at the time of the check.", "数据来自各主机的软件包管理器，以检查时为准。")

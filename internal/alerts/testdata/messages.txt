@@ -444,8 +444,12 @@ Production：2 次巡检已结束
 
 Production: weekly summary, Dec 15 to Dec 22
 Disks nearly full: 2 hosts
-db-fra-01: /var is 96% full
+db-fra-01: /var is 96% full, full around Dec 24
 web-fra-01: / is 91% full
+https://platypus.example.com/projects/production/hosts
+
+Disks full within 14 days: 1 host
+mes-01: /var/lib/pgsql is 87% full, full around Dec 28
 https://platypus.example.com/projects/production/hosts
 
 Security updates not installed: 5 hosts
@@ -470,8 +474,12 @@ build-mac-01, ci-ams-03
 
 Production：12月15日至12月22日的每周摘要
 磁盘将满：2 台主机
-db-fra-01：/var 已用 96%
+db-fra-01：/var 已用 96%，预计12月24日前后写满
 web-fra-01：/ 已用 91%
+https://platypus.example.com/projects/production/hosts
+
+磁盘预计 14 天内写满：1 台主机
+mes-01：/var/lib/pgsql 已用 87%，预计12月28日前后写满
 https://platypus.example.com/projects/production/hosts
 
 安全更新未安装：5 台主机
@@ -540,6 +548,7 @@ Production：12月15日至12月22日的每周摘要
 
 Production: weekly summary, Dec 15 to Dec 22
 Disks nearly full: 2 hosts
+Disks full within 14 days: 1 host
 Security updates not installed: 5 hosts
 Alerts of the week: 14, still active: 3
 Offline for more than a day: 1 host
@@ -548,6 +557,7 @@ No data on disks or updates: 2 of 18 hosts
 
 Production：12月15日至12月22日的每周摘要
 磁盘将满：2 台主机
+磁盘预计 14 天内写满：1 台主机
 安全更新未安装：5 台主机
 本周告警：14 条，其中 3 条仍未结束
 离线超过 1 天：1 台主机

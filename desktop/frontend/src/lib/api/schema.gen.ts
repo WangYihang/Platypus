@@ -563,7 +563,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -598,7 +598,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     params?: Params;
     scope?: AlertScope;
 }
@@ -619,7 +619,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -690,7 +690,7 @@ export interface AlertView {
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     last_seen_at_ms: number;
     /**
      * LastTime is the newest earlier alert of the same rule about the same thing
@@ -2535,6 +2535,14 @@ export interface Disk {
     vendor?: string;
 }
 
+export interface DiskForecast {
+    /** FullOn is a date and no time: the same one for all readers. */
+    full_on: string;
+    growth_per_day: number;
+    mountpoint: string;
+    used_percent: number;
+}
+
 export interface DiskPartition {
     device?: string;
     fstype?: string;
@@ -2964,6 +2972,7 @@ export interface FileState {
 
 export interface FileSystemSpace {
     device: string;
+    forecast?: DiskForecast;
     inodes: number;
     inodes_used: number;
     last_search?: DiskSpaceSearched;
@@ -3636,6 +3645,8 @@ export interface HostMachineView {
 }
 
 export interface HostMetrics {
+    /** DiskForecasts is about now, whatever since and until are. */
+    disk_forecasts: DiskForecast[];
     host_id: string;
     oom_kills: OomKill[];
     points: HostMetricsPoint[];
@@ -5644,6 +5655,8 @@ export interface Params {
     /** OfflineMin is how many minutes a host must be offline. */
     offline_min?: number;
     window_min?: number;
+    /** WithinDays is how many days ahead a disk must be full. */
+    within_days?: number;
 }
 
 export interface Part {
@@ -5957,7 +5970,7 @@ export interface Preview {
     /**
      * Found counts the alerts a login rule would have opened since
      * FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
-     * the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+     * the limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last
      * two are the baseline: only later ones open alerts.
      */
     found: number;

@@ -66,8 +66,10 @@ func (w *Channels) gatherReport(ctx context.Context, m message) (*storage.Weekly
 	s := hosts.summary()
 	s.TimeZone = m.summary.TimeZone
 	r := &weeklyreport.Report{Project: reportText(m.project.Name), ServerVersion: version.Version, From: s.From, To: s.To, Zone: m.zone(), Hosts: s.Hosts}
-	if r.Disks, err = w.reportDisks(ctx, hosts.full, s.From); err != nil {
-		return nil, nil, err
+	for list, of := range map[*[]weeklyreport.Disk][]weekHost{&r.Disks: hosts.full, &r.Filling: hosts.filling} {
+		if *list, err = w.reportDisks(ctx, of, s.From); err != nil {
+			return nil, nil, err
+		}
 	}
 	for _, h := range hosts.updates {
 		r.Updates = append(r.Updates, weeklyreport.Updates{Host: reportText(h.Name), Security: h.Updates, All: h.updates.Total, CheckedAt: h.checked})
@@ -89,6 +91,9 @@ func (w *Channels) reportDisks(ctx context.Context, full []weekHost, before time
 	out := make([]weeklyreport.Disk, len(full))
 	for i, h := range full {
 		out[i] = weeklyreport.Disk{Host: reportText(h.Name), Path: reportText(h.Disk), Percent: h.Percent}
+		if day, err := time.Parse(time.DateOnly, h.FullOn); err == nil {
+			out[i].FullOn = day
+		}
 		if i >= weeklyreport.MaxRows {
 			continue
 		}

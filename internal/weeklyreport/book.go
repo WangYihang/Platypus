@@ -25,6 +25,7 @@ const (
 const (
 	overviewID = "overview"
 	disksID    = "disks"
+	fillingID  = "filling"
 	updatesID  = "updates"
 	alertsID   = "alerts"
 	openID     = "open"
@@ -42,6 +43,9 @@ func (w writer) t(text translate.Text, args ...any) string { return text.In(w.l,
 func (w writer) at(t time.Time, format translate.Text) string {
 	return t.In(w.r.Zone).Format(format.In(w.l))
 }
+
+// date is a day that is the same in all time zones.
+func (w writer) date(day time.Time) string { return day.Format(dayFormat.In(w.l)) }
 
 func (w writer) book() *pdfbook.Book {
 	r := w.r
@@ -85,6 +89,7 @@ func (w writer) chapters() []pdfbook.Chapter {
 		}
 	}
 	add(len(r.Disks), disksID, disksTitle, w.disks)
+	add(len(r.Filling), fillingID, fillingTitle, w.filling)
 	add(len(r.Updates), updatesID, updatesTitle, w.updates)
 	add(r.Alerts.Opened+r.Alerts.OpenAll, alertsID, alertsTitle, w.alerts, w.alertParts()...)
 	add(len(r.Offline), offlineID, offlineTitle, w.offline)
@@ -145,12 +150,16 @@ func (w writer) numbersOfWeek() []Figure {
 	if len(r.Offline) > 0 {
 		offline = "high"
 	}
+	ofDisks := []string{w.t(ofHosts, r.Hosts)}
+	if n := len(r.Filling); n > 0 {
+		ofDisks = append(ofDisks, w.t(fillingNote, n))
+	}
 	changes := []string{w.t(stillOpen, r.Alerts.Active)}
 	if r.Alerts.WeekBefore != nil {
 		changes = append(changes, w.change())
 	}
 	return []Figure{
-		{len(r.Disks), w.t(disksFigure), []string{w.t(ofHosts, r.Hosts)}, disks},
+		{len(r.Disks), w.t(disksFigure), ofDisks, disks},
 		{len(r.Updates), w.t(updatesFigure), []string{w.t(updatesInAll, updates)}, ""},
 		{r.Alerts.Opened, w.t(alertsFigure), changes, alerts},
 		{len(r.Offline), w.t(offlineFigure), nil, offline},
@@ -200,6 +209,9 @@ func (w writer) tasks() []task {
 			rank = 4
 		}
 		out = append(out, task{rank, w.t(diskTask, d.Path, d.Percent), d.Host, disksID, Alert{}})
+	}
+	for _, d := range r.Filling {
+		out = append(out, task{4, w.t(fillingTask, d.Path, w.date(d.FullOn)), d.Host, fillingID, Alert{}})
 	}
 	for _, h := range r.Offline {
 		out = append(out, task{3, w.t(offlineTask, w.at(h.LastSeenAt, timeFormat)), h.Host, offlineID, Alert{}})
