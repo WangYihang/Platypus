@@ -376,7 +376,7 @@ The names and values are those of the host in the [API](api.md).
 | `os`, `platform`, `platform_version`, `arch`, `kernel_version` | The system |
 | `cpu_model`, `num_cpu`, `mem_total_bytes` | Processor and memory |
 | `primary_ip`, `primary_mac` | The address in its own network |
-| `public_ip`, `public_ipv4`, `public_ipv6` | The address on the internet, as the agent found it out |
+| `public_ip`, `public_ipv4`, `public_ipv6` | The [public address](hosts.md#the-public-address) |
 | `tags` | A list of `key` and `value`, without `value` for a tag that has none |
 | `build_version` | The version of the agent |
 | `first_seen_at`, `last_seen_at` | First and last contact |

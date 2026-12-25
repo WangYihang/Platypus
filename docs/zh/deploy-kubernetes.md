@@ -109,6 +109,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 | `objectStorage.backend`、`objectStorage.s3.*`、`objectStorage.presignTTL` | `local` | 把录像、agent 程序和插件文件存到兼容 S3 的存储桶；凭据来自 `objectStorage.s3.existingSecret` 或 pod 的 AWS 角色。见[对象存储](object-storage.md)。 |
 | `persistence.size`、`.storageClass`、`.existingClaim` | `10Gi` | 数据卷。删除 StatefulSet 时，它的 claim 会保留（`persistence.retentionPolicy`）。 |
 | `service.type` | `ClusterIP` | `LoadBalancer` 会直接对外开放服务端。 |
+| `service.stun` | `false` | 同时开放这个端口的 UDP，让 agent 得到主机的[公网地址](hosts.md#公网地址)。适用于 `NodePort`，以及支持在同一个 Service 里使用 TCP 和 UDP 的 `LoadBalancer`。请同时设置 `service.externalTrafficPolicy: Local`，否则服务端看到的可能是节点的地址。Ingress 不转发 UDP。 |
 | `ingress.*`、`httpRoute.*` | 关闭 | 见[对外开放服务端](#对外开放服务端)。 |
 | `resources` | 请求 100m CPU 和 256Mi 内存，内存上限 2Gi | |
 | `networkPolicy.enabled` | `true` | 主端口对所有来源开放，或只对 `networkPolicy.ingressFrom` 开放。运维端口对本命名空间和 `networkPolicy.metricsFrom` 开放。出站不受限制，除非设置了 `networkPolicy.egress`。 |

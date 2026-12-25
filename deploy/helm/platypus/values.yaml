@@ -190,6 +190,11 @@ service:
   type: ClusterIP
   port: 9443
   nodePort: null
+  # Open the same port for UDP as well, where the server tells agents their
+  # public address (STUN). For NodePort and LoadBalancer, if the load balancer
+  # takes TCP and UDP in one Service; an Ingress carries no UDP. With
+  # externalTrafficPolicy Cluster the server may see a node instead of the host.
+  stun: false
   annotations: {}
   loadBalancerClass: ""
   loadBalancerSourceRanges: []

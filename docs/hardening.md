@@ -20,18 +20,22 @@ commands on every host, so treat it like a jump host.
 5. **Limit who reaches port 9443.** Agents and browsers share it. If all
    your hosts are on one network or VPN, open it only there
    (`--listen 10.0.0.5:9443`, `PLATYPUS_BIND` in Compose,
-   `networkPolicy.ingressFrom` in Helm, or a firewall).
+   `networkPolicy.ingressFrom` in Helm, or a firewall). Where the hosts are, open it
+   for UDP too: there the server only tells agents
+   [their public address](hosts.md#the-public-address).
 
 ## The defaults
 
 | | Default | To do |
 |---|---|---|
 | Port 9443 | every interface, TLS 1.2 or newer | limit it as above |
+| Port 9443, UDP (STUN) | tells whoever asks the address they come from, nothing else. An answer is never longer than the question, and each address gets at most 50 a second | `--stun-listen=off` if you do not need it |
 | Ops port 9464 (metrics, pprof, probes; no sign-in) | single binary: 127.0.0.1. Compose: its own network. Helm: the namespace and `networkPolicy.metricsFrom` | never publish it |
 | User | `install`: an unprivileged system user, sandboxed. Images: uid 65532, no capabilities, read-only root filesystem | do not run a bare `platypus-server` as root |
 | Files | the data directory is created 0700; keys and the one-time secret are 0600 | keep the directory's mode when you restore a backup |
 | New hosts | wait for an admin's approval | keep *Require admin approval* on |
 | Grafana of the Compose profile | `127.0.0.1:3000`, `admin` / `admin` | set `GRAFANA_ADMIN_PASSWORD` in `.env` before the first start |
+| Outgoing, agents | the server; `api.ipify.org` or `ident.me` if a host's [public address](hosts.md#the-public-address) is not found otherwise | turn off *Ask websites* in *Admin → Server settings* |
 | Outgoing | agent binaries, geo data from github.com, checked against the release key | `PLATYPUS_RELEASE_URL=off`, or a mirror |
 
 ## A second factor

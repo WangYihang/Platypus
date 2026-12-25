@@ -7,7 +7,7 @@ a local observability stack and a reverse proxy with automatic HTTPS.
 
 | Service | Profile | Published | Purpose |
 |---|---|---|---|
-| `platypus-server` | always | `${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}` | Web UI, API, agent links, install scripts (TLS) |
+| `platypus-server` | always | `${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}`, TCP and UDP | Web UI, API, agent links, install scripts (TLS); over UDP only [the address of a host](hosts.md#the-public-address) |
 | `prometheus`, `loki`, `tempo`, `pyroscope` | `observability` | no | metrics, logs, traces, profiles |
 | `grafana` | `observability` | `127.0.0.1:${GRAFANA_PORT:-3000}` | dashboards |
 | `caddy` | `proxy` | `80`, `443` | TLS with a publicly trusted certificate |
@@ -332,6 +332,10 @@ PLATYPUS_DOMAIN=platypus.example.com
 PLATYPUS_EXTERNAL_ADDR=platypus.example.com:443
 PLATYPUS_BIND=127.0.0.1        # the server's own port stays private
 ```
+
+Caddy does not pass UDP 443 on, so agents find their
+[public address](hosts.md#the-public-address) from the connection, which needs the trusted
+proxy below, or from the websites.
 
 Install commands generated after the change use the new address;
 reinstall agents enrolled against the old one.

@@ -137,9 +137,7 @@ func (s *Service) sysInfo(classifyUnsupported bool) RunFunc[SysInfoRequest, SysI
 		if err != nil {
 			return nil, err
 		}
-		resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
-			Payload: &v2pb.RpcRequest_SysInfo{SysInfo: &v2pb.SysInfoRequest{}},
-		}, classifyUnsupported)
+		resp, err := s.callAgent(ctx, c, agentID, s.sysInfoRequest(ctx, nil), classifyUnsupported)
 		if err != nil {
 			return nil, err
 		}
@@ -176,9 +174,7 @@ func (s *Service) bulkSysInfo(ctx context.Context, c *Call, req *BulkSysInfoRequ
 		return nil, err
 	}
 	c.setMeta("agents", len(req.Agents))
-	return s.fanOut(ctx, c, &req.BulkRequest, &v2pb.RpcRequest{
-		Payload: &v2pb.RpcRequest_SysInfo{SysInfo: &v2pb.SysInfoRequest{}},
-	})
+	return s.fanOut(ctx, c, &req.BulkRequest, s.sysInfoRequest(ctx, nil))
 }
 
 func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCallRequest) (*BulkResult, error) {

@@ -3524,6 +3524,16 @@ type HostPlacesResult struct {
 	Unknown HostCount   `json:"unknown"`
 }
 
+type HostPublicAddress struct {
+	// The STUN server or website; absent for the Platypus server.
+	By   string `json:"by,omitzero"`
+	Info Info   `json:"info"`
+	IP   string `json:"ip"`
+	// The server saw it, a STUN server or a website said it.
+	// One of: link, stun, website
+	Source string `json:"source"`
+}
+
 type HostRelayRequest struct {
 	// Never: the host carries nobody.
 	Never bool `json:"never"`
@@ -3636,8 +3646,8 @@ type HostResponse struct {
 	// twice, or a copied data directory) and have kept cutting each other's
 	// link in the last minutes. Single host only, not in the list.
 	DuplicateAgent bool `json:"duplicate_agent,omitzero"`
-	// What the server saw as the peer of the agent's connection. public_ipv4
-	// and public_ipv6 are what the agent found out by itself.
+	// The address that the link of the agent comes from, which can be that of
+	// another host or a proxy. public_ipv4 and public_ipv6 are the host's own.
 	EgressIP            string `json:"egress_ip,omitzero"`
 	EgressIPInfo        *Info  `json:"egress_ip_info,omitzero"`
 	Fingerprint         string `json:"fingerprint"`
@@ -3685,6 +3695,9 @@ type HostResponse struct {
 	ProductVendor   string `json:"product_vendor,omitzero"`
 	ProjectID       string `json:"project_id"`
 	ProtocolVersion int64  `json:"protocol_version,omitzero"`
+	// All public addresses with how they were found; the first of a family is
+	// the one above. Absent for agents from before v2.3.
+	PublicAddresses []HostPublicAddress `json:"public_addresses,omitzero"`
 	// legacy single-family field
 	PublicIP              string `json:"public_ip,omitzero"`
 	PublicIPInfo          *Info  `json:"public_ip_info,omitzero"`
@@ -5821,6 +5834,14 @@ type ProofBody struct {
 	Code *string `json:"code,omitzero"`
 }
 
+type PublicAddress struct {
+	// The STUN server or website that said so; "" for the Platypus server.
+	By string `json:"by,omitzero"`
+	IP string `json:"ip,omitzero"`
+	// "link", "stun" or "website".
+	Source string `json:"source,omitzero"`
+}
+
 type PublisherRefusedJSON struct {
 	// Code says it for programs, and is stable.
 	Code Code `json:"code"`
@@ -7197,16 +7218,12 @@ type SysInfoResponse struct {
 	ProductVendor string `json:"product_vendor,omitzero"`
 	// mirrors EnrollRequest.protocol_version
 	ProtocolVersion int64 `json:"protocol_version,omitzero"`
+	// All public addresses found, the two above first of their family.
+	PublicAddresses []PublicAddress `json:"public_addresses,omitzero"`
 	// legacy single-family probe; kept for older agents
 	PublicIP string `json:"public_ip,omitzero"`
-	// Dual-stack public-IP probes. Each is the agent's apparent address
-	// as observed by an external resolver over the corresponding
-	// transport, so both can be populated when the host has working v4
-	// and v6 egress (different addresses, different geo). Empty when the
-	// family has no usable egress or the probe failed within the tight
-	// timeout. New agents fill these instead of public_ip; the server
-	// backfills public_ip as a copy of whichever is set so older clients
-	// still get something.
+	// The public address of each family, "" if none was found. A new agent
+	// fills these; the server copies one of them to public_ip.
 	PublicIPv4 string `json:"public_ipv4,omitzero"`
 	PublicIPv6 string `json:"public_ipv6,omitzero"`
 	// When the snapshot was captured, agent-side wall clock.

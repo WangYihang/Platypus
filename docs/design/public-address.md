@@ -39,9 +39,9 @@ the agent knows it: it asks the host and port that it dials. Direct connections
 warning, not a failed start.
 
 **An old Compose file or firewall loses nothing.** The question gets no answer
-within 0.7 s, and that server is not asked again for an hour, or until the host
-has another network. The websites then answer as today. The delay is in the
-background refresh after a link starts; no link, page or command waits for it.
+within 0.7 s, and that server is not asked again for an hour, or until there is
+a new link or network. The websites then answer as today. The agent looks for
+the address while it collects the rest, where today it does so afterwards.
 
 **The server tells the agent what to ask,** in the request for the system
 information that it sends on each link: the address it sees, whether it answers
@@ -60,8 +60,9 @@ of hosts behind one address still fits after a restart.
 attribute are needed; `pion/stun` brings TLS, DTLS and authentication.
 
 **When it is asked.** At every new link, at once: a new network nearly always
-means a new link. Else when somebody asks for live system information, and then
-at most every 5 minutes, or at once if the host's own outgoing address changed.
+means a new link. Else when somebody asks for live system information. Never
+twice in 5 minutes, unless the address that the server sees, the settings or the
+host's own outgoing address changed.
 No timer. No longer while enrolling: the server cannot say then that the
 websites are off, and the first link follows at once.
 
@@ -88,7 +89,8 @@ where a STUN server does listen.
 
 Each family has its address, where it is, and under it how it was found:
 "Seen by the server", "STUN: this server", "Website: api.ipify.org". Other
-addresses follow in the same way.
+addresses follow in the same way: [wide](public-address/host-1440.webp),
+[narrow](public-address/host-390.webp), [settings](public-address/settings-1440.webp).
 
 ## Helm and Compose
 

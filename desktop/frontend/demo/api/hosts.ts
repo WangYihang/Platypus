@@ -45,6 +45,7 @@ export function hostView(h: Host): api.HostResponse {
         approval_decided_at: iso(joined(h)), first_seen_at: iso(joined(h)), last_seen_at: iso(h.lastSeen()), online: h.online,
         fingerprint: hex(`${h.id} key`, 64), fingerprint_fallback: false, forwards_ports: true, takes_files: h.linux, mem_total_bytes: h.facts.memory,
         egress_ip: publicIP(h), egress_ip_info: info(h), primary_ip_info: info(h), public_ip_info: info(h), public_ipv4_info: info(h),
+        public_addresses: [{ ip: publicIP(h), source: "link", info: info(h) }],
         tags: h.tags, ...(h.online && { latency_ms: Math.round(h.latency()) }),
         usage: { at: h.measuredAt(), cpu: h.cpuPercent(h.measuredAt()), memory: (h.memoryUsed(h.measuredAt()) / h.facts.memory) * 100, disk: percent, disk_mount: outside(disk.mountpoint) },
     };

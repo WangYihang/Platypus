@@ -28,6 +28,7 @@ func (o *Options) Check() error {
 		o.validateExternalAddr,
 		o.validateListen,
 		o.validateMetricsListen,
+		o.validateSTUNListen,
 		o.validateDataDir,
 		o.validateDatabaseURL,
 		o.validateServerCertProject,
@@ -80,6 +81,16 @@ func (o *Options) validateMetricsListen() error {
 	}
 	if err := checkHostPort(addr, false); err != nil {
 		return fmt.Errorf("--metrics-listen (PLATYPUS_METRICS_LISTEN) %q: %w; example: 127.0.0.1:9464, or off to disable", o.MetricsListen, err)
+	}
+	return nil
+}
+
+func (o *Options) validateSTUNListen() error {
+	if o.STUNListen == "" || o.STUNListen == "off" {
+		return nil
+	}
+	if err := checkHostPort(o.STUNListen, false); err != nil {
+		return fmt.Errorf("--stun-listen (PLATYPUS_STUN_LISTEN) %q: %w; example: 0.0.0.0:3478, or off to disable", o.STUNListen, err)
 	}
 	return nil
 }

@@ -48099,6 +48099,35 @@
                 }
             }
         },
+        "internal_api.hostPublicAddress": {
+            "type": "object",
+            "required": [
+                "info",
+                "ip",
+                "source"
+            ],
+            "properties": {
+                "by": {
+                    "description": "The STUN server or website; absent for the Platypus server.",
+                    "type": "string"
+                },
+                "info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "The server saw it, a STUN server or a website said it.",
+                    "type": "string",
+                    "enum": [
+                        "link",
+                        "stun",
+                        "website"
+                    ]
+                }
+            }
+        },
         "internal_api.hostRelayRequest": {
             "type": "object",
             "required": [
@@ -48205,7 +48234,7 @@
                     "type": "boolean"
                 },
                 "egress_ip": {
-                    "description": "What the server saw as the peer of the agent's connection. public_ipv4\nand public_ipv6 are what the agent found out by itself.",
+                    "description": "The address that the link of the agent comes from, which can be that of\nanother host or a proxy. public_ipv4 and public_ipv6 are the host's own.",
                     "type": "string"
                 },
                 "egress_ip_info": {
@@ -48306,6 +48335,13 @@
                 },
                 "protocol_version": {
                     "type": "integer"
+                },
+                "public_addresses": {
+                    "description": "All public addresses with how they were found; the first of a family is\nthe one above. Absent for agents from before v2.3.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.hostPublicAddress"
+                    }
                 },
                 "public_ip": {
                     "description": "legacy single-family field",
@@ -52450,6 +52486,22 @@
                 }
             }
         },
+        "v2pb.PublicAddress": {
+            "type": "object",
+            "properties": {
+                "by": {
+                    "description": "The STUN server or website that said so; \"\" for the Platypus server.",
+                    "type": "string"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "\"link\", \"stun\" or \"website\".",
+                    "type": "string"
+                }
+            }
+        },
         "v2pb.SysInfoResponse": {
             "type": "object",
             "properties": {
@@ -52638,12 +52690,19 @@
                     "description": "mirrors EnrollRequest.protocol_version",
                     "type": "integer"
                 },
+                "public_addresses": {
+                    "description": "All public addresses found, the two above first of their family.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/v2pb.PublicAddress"
+                    }
+                },
                 "public_ip": {
                     "description": "legacy single-family probe; kept for older agents",
                     "type": "string"
                 },
                 "public_ipv4": {
-                    "description": "Dual-stack public-IP probes. Each is the agent's apparent address\nas observed by an external resolver over the corresponding\ntransport, so both can be populated when the host has working v4\nand v6 egress (different addresses, different geo). Empty when the\nfamily has no usable egress or the probe failed within the tight\ntimeout. New agents fill these instead of public_ip; the server\nbackfills public_ip as a copy of whichever is set so older clients\nstill get something.",
+                    "description": "The public address of each family, \"\" if none was found. A new agent\nfills these; the server copies one of them to public_ip.",
                     "type": "string"
                 },
                 "public_ipv6": {

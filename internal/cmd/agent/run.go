@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/agent/publicip"
 	"github.com/WangYihang/Platypus/internal/agent/usage"
 	"github.com/WangYihang/Platypus/internal/agent/ways"
 	"github.com/WangYihang/Platypus/internal/forward"
@@ -146,6 +147,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 
 	reach := newWays(opts, identityDir, endpoint, tlsCAPEM, logger)
 	reconnect.Wait = reach.Wait
+	addresses := publicip.New(endpoint, reach.Direct)
 
 	upgrades := newUpgradeRunner(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin, reach)
 	end := newEnder(opts, identityDir, installedBin, stop)
@@ -215,7 +217,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 				Rename:             pluginbridge.Rename(pluginRegistry),
 				Mkdir:              pluginbridge.Mkdir(pluginRegistry),
 				Chmod:              pluginbridge.Chmod(pluginRegistry),
-				SysInfo:            agent.SysInfoOfHost(pluginbridge.SysInfo(pluginRegistry)),
+				SysInfo:            agent.SysInfoOfHost(addresses.Find, pluginbridge.SysInfo(pluginRegistry)),
 				ProcessList:        pluginbridge.ProcessList(pluginRegistry),
 				SecurityScan:       pluginbridge.SecurityScan(pluginRegistry),
 				ListSecurityChecks: pluginbridge.ListSecurityChecks(pluginRegistry),

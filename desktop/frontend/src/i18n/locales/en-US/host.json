@@ -272,6 +272,13 @@
         "fullest": "<mount/> is the fullest mount",
         "uptime": "Uptime",
         "booted": "Booted {{day}}",
+        "foundBy": {
+            "link": "Seen by the server on the connection of the agent",
+            "server": "Told by the server over STUN",
+            "stun": "Told by the STUN server {{by}}",
+            "website": "Told by the website {{by}}",
+            "several": "The sources tell different addresses. The host may have several ways to the internet."
+        },
         "label": {
             "platform": "Platform",
             "architecture": "Architecture",

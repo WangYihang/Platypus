@@ -6,7 +6,7 @@
 
 | 服务 | Profile | 对外端口 | 用途 |
 |---|---|---|---|
-| `platypus-server` | 始终运行 | `${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}` | 网页界面、API、agent 连接、安装脚本（TLS） |
+| `platypus-server` | 始终运行 | `${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}`，TCP 和 UDP | 网页界面、API、agent 连接、安装脚本（TLS）；UDP 只用来告诉 agent [主机的公网地址](hosts.md#公网地址) |
 | `prometheus`、`loki`、`tempo`、`pyroscope` | `observability` | 无 | 指标、日志、链路追踪、性能剖析 |
 | `grafana` | `observability` | `127.0.0.1:${GRAFANA_PORT:-3000}` | 仪表盘 |
 | `caddy` | `proxy` | `80`、`443` | 用公开受信任的证书提供 TLS |
@@ -274,6 +274,9 @@ PLATYPUS_DOMAIN=platypus.example.com
 PLATYPUS_EXTERNAL_ADDR=platypus.example.com:443
 PLATYPUS_BIND=127.0.0.1        # the server's own port stays private
 ```
+
+Caddy 不转发 UDP 443，所以 agent 只能根据连接（需要按下文设置可信代理）或通过网站得到
+[公网地址](hosts.md#公网地址)。
 
 修改以后生成的安装命令会使用新地址。用旧地址注册的 agent 需要重新安装。
 

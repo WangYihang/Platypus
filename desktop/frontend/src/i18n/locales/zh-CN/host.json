@@ -266,6 +266,13 @@
         "fullest": "使用率最高的是 <mount/>",
         "uptime": "运行时间",
         "booted": "{{day}}启动",
+        "foundBy": {
+            "link": "服务端从 agent 的连接中看到",
+            "server": "服务端通过 STUN 返回",
+            "stun": "由 STUN 服务器 {{by}} 返回",
+            "website": "由网站 {{by}} 返回",
+            "several": "各来源返回的地址不同，主机可能有多个网络出口。"
+        },
         "label": {
             "platform": "平台",
             "architecture": "架构",

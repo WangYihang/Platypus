@@ -31,6 +31,7 @@ import { HostMuted } from "@/pages/alerts/mutes/later";
 import HostProblems from "./HostProblems";
 import { HostWork } from "./work/later";
 import InfoMetrics from "./InfoMetrics";
+import PublicAddresses, { foundAddresses } from "./PublicAddresses";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
 import { formatBytes } from "./format";
 import { BuildVersionValue, MACHINE_TYPES } from "./pills";
@@ -197,6 +198,8 @@ function address(ip: string | undefined, info?: RemoteIpInfo): ReactNode {
 }
 
 function publicAddress(host: Host, info: HostSysInfo | null, v6: boolean): ReactNode {
+    const found = foundAddresses(host, info, v6);
+    if (found.length > 0) return <PublicAddresses host={host} found={found} />;
     // Older agents reported one address of either family.
     const legacy = host.public_ip && host.public_ip.includes(":") === v6 ? host.public_ip : undefined;
     const ip = v6 ? host.public_ipv6 || info?.public_ipv6 || legacy : host.public_ipv4 || info?.public_ipv4 || legacy;

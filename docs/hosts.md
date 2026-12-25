@@ -170,6 +170,39 @@ which hosts were not searched to the end, and how far they got. Two things to kn
 
 In the API: `POST /api/v1/projects/{pid}/logs/search`.
 
+## The public address
+
+*Info* of a host shows its public IPv4 and IPv6 address, and under each how it was found. The
+first one that is found counts, in this order:
+
+1. **The connection of the agent.** The server sees where it comes from. This counts only if the
+   address is public and nothing is between: no [other host](hosts-behind-hosts.md), no HTTP proxy
+   and no proxy in front of the server, except one in `--trusted-proxy` that names the client.
+2. **STUN.** The agent asks the server over UDP, at the address and port that it connects to
+   anyway. An admin can add other STUN servers.
+3. **Websites.** The agent asks `api.ipify.org`, and `ident.me` if that fails. It does so only for
+   IPv4 or IPv6 where the first two gave nothing.
+
+All addresses are shown when they differ. The host may then have several ways to the internet, or
+a load balancer in front of the server hides the clients. The egress IP is always
+the address that the connection comes from, also that of another host or a proxy.
+
+**Open the port for UDP** as well as for TCP, 9443 by default, in the firewall and where the
+port is published. If it stays closed nothing breaks: the agent waits 0.7 seconds in the
+background and takes the websites. `--stun-listen` chooses another address, `off` turns it off. A Cloudflare tunnel, an Ingress and most HTTP proxies
+carry no UDP.
+
+Who gets to know what:
+
+| Asked | Sees | Off with |
+|---|---|---|
+| Your server | the address of the host, which it sees anyway | `--stun-listen=off` |
+| STUN servers that an admin added | the address of the host | none are asked by default |
+| `api.ipify.org`, `v4.ident.me` and the same for IPv6 | the address of the host, and that a Platypus agent asks | *Admin → Server settings → Public address of hosts → Ask websites* |
+
+Agents ask when they connect, and while somebody looks at the host at most every 5 minutes.
+Agents from before v2.3 always ask the websites.
+
 ## The host map
 
 *Hosts → Map* shows where the hosts are, on a flat map or a **globe**. Each marker has

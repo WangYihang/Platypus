@@ -514,6 +514,9 @@ func validate(key, rawJSON string) error {
 				return fmt.Errorf("%w: list entry %d is empty", ErrBadValue, i)
 			}
 		}
+		if key == KeyPublicAddressSTUNServers {
+			return validateSTUNServers(l)
+		}
 	default:
 		return fmt.Errorf("%w: unknown descriptor type %q", ErrBadValue, d.Type)
 	}

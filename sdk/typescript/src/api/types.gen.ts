@@ -3702,6 +3702,15 @@ export interface HostPlacesResult {
     unknown: HostCount;
 }
 
+export interface HostPublicAddress {
+    /** The STUN server or website; absent for the Platypus server. */
+    by?: string;
+    info: Info;
+    ip: string;
+    /** The server saw it, a STUN server or a website said it. */
+    source: "link" | "stun" | "website" | (string & {});
+}
+
 export interface HostRelayRequest {
     /** Never: the host carries nobody. */
     never: boolean;
@@ -3819,8 +3828,8 @@ export interface HostResponse {
      */
     duplicate_agent?: boolean;
     /**
-     * What the server saw as the peer of the agent's connection. public_ipv4
-     * and public_ipv6 are what the agent found out by itself.
+     * The address that the link of the agent comes from, which can be that of
+     * another host or a proxy. public_ipv4 and public_ipv6 are the host's own.
      */
     egress_ip?: string;
     egress_ip_info?: Info;
@@ -3879,6 +3888,11 @@ export interface HostResponse {
     product_vendor?: string;
     project_id: string;
     protocol_version?: number;
+    /**
+     * All public addresses with how they were found; the first of a family is
+     * the one above. Absent for agents from before v2.3.
+     */
+    public_addresses?: HostPublicAddress[];
     /** legacy single-family field */
     public_ip?: string;
     public_ip_info?: Info;
@@ -6147,6 +6161,14 @@ export interface ProofBody {
     code?: string;
 }
 
+export interface PublicAddress {
+    /** The STUN server or website that said so; "" for the Platypus server. */
+    by?: string;
+    ip?: string;
+    /** "link", "stun" or "website". */
+    source?: string;
+}
+
 export interface PublisherRefusedJSON {
     /** Code says it for programs, and is stable. */
     code: Code;
@@ -7597,17 +7619,13 @@ export interface SysInfoResponse {
     product_vendor?: string;
     /** mirrors EnrollRequest.protocol_version */
     protocol_version?: number;
+    /** All public addresses found, the two above first of their family. */
+    public_addresses?: PublicAddress[];
     /** legacy single-family probe; kept for older agents */
     public_ip?: string;
     /**
-     * Dual-stack public-IP probes. Each is the agent's apparent address
-     * as observed by an external resolver over the corresponding
-     * transport, so both can be populated when the host has working v4
-     * and v6 egress (different addresses, different geo). Empty when the
-     * family has no usable egress or the probe failed within the tight
-     * timeout. New agents fill these instead of public_ip; the server
-     * backfills public_ip as a copy of whichever is set so older clients
-     * still get something.
+     * The public address of each family, "" if none was found. A new agent
+     * fills these; the server copies one of them to public_ip.
      */
     public_ipv4?: string;
     public_ipv6?: string;
