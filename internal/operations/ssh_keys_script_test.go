@@ -276,6 +276,20 @@ func TestSSHKeysScriptInAHostileHome(t *testing.T) {
 	})
 }
 
+// A path with a space for some accounts says nothing of the files of the others.
+func TestSSHKeysScriptSpaceInAnotherSetting(t *testing.T) {
+	h := newKeyHome(t)
+	h.host(t, "*", "")
+	config := "Match Group sftp\n AuthorizedKeysFile \"/etc/ssh/my keys/%u\"\n"
+	if err := os.WriteFile(filepath.Join(h.bin, "sshd_config"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := h.run(t, "remove", "always", h.sum)
+	if c := parseSSHKeyChanges(out); h.has(t) != "" || len(c.Unseen) != 1 || c.Unseen[0] != "authorizedkeysfile" {
+		t.Fatalf("%s: %q", out, h.has(t))
+	}
+}
+
 // OpenSSH 10.6 writes the settings so.
 func TestSSHKeysScriptSettingsInCapitals(t *testing.T) {
 	h := newKeyHome(t)

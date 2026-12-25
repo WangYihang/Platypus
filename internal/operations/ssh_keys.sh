@@ -332,7 +332,7 @@ key_patterns() {
         }
         END {
             if (found) exit
-            if (spaced) { print "?"; exit }
+            if (spaced) print "?" # and still what it may mean
             n = split(ENVIRON["value"], w, " ")
             for (i = 1; i <= n; i++) print w[i]
         }'
