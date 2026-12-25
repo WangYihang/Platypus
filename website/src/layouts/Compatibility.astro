@@ -1,11 +1,11 @@
 ---
 // /platforms/ in both languages. The words are in src/i18n/compatibility.*.yaml,
-// the tables of systems and versions in src/lib/compatibility.ts, that of the
+// the tables of systems in src/lib/compatibility.ts, that of the
 // features in src/lib/matrix.ts.
 import Base from "./Base.astro";
 import Mark from "../components/Mark.astro";
 import { lines, texts, words as sentences } from "../lib/cells.ts";
-import { parts, programCell, split, versionCell, versions } from "../lib/compatibility.ts";
+import { parts, programCell, split } from "../lib/compatibility.ts";
 import { pageOf, textsIn } from "../lib/directory.ts";
 import { langOf } from "../lib/i18n.ts";
 import { short } from "../../scripts/plugins.ts";
@@ -22,7 +22,6 @@ const about = sentences();
 const os = parts.os.map((o) => ({ os: o, cells: parts.arch.map((a) => programCell("agent", `${o}/${a}`, t)) }));
 const osName = (id: string) => must(at(t.names, id), `the name of ${id}`);
 const nameOf = (target: string) => `${osName(split(target).os)} ${split(target).arch}`;
-const version = (v: string) => (v === "main" ? t.versions.next : v);
 // The same note on several systems is written once.
 const notes = (row: Row) => {
   const by = new Map<string, Target[]>();
@@ -66,13 +65,6 @@ const passed = (r: Run) => { const all = Object.values(r.results).filter((x) => 
     <section>
       <h2>{t.versions.h2}</h2>
       <p class="soft">{t.versions.p}</p>
-      <table class="grid cells few" role="table">
-        <thead role="rowgroup"><tr role="row"><td role="cell"></td>{versions.map((v) => <th role="columnheader" scope="col">{fill(t.versions.server, { v: version(v) })}</th>)}</tr></thead>
-        <tbody role="rowgroup">{versions.map((a) => (
-          <tr class="row" role="row"><th role="rowheader" scope="row"><span class="name">{fill(t.versions.agent, { v: version(a) })}</span></th>{versions.map((v) => { const c = versionCell(a, v, t); return <td role="cell" data-about={about.code(c.lines)}><span class="on">{fill(t.versions.server, { v: version(v) })}</span><Mark status={c.status} /><span class="status">{t.marks[c.status].word}</span></td>; })}</tr>
-        ))}</tbody>
-      </table>
-      <p class="soft small">{t.versions.nextP}</p>
     </section>
 
     <section class="features">
@@ -237,7 +229,6 @@ const passed = (r: Run) => { const all = Object.values(r.results).filter((x) => 
   .grid .status { display: block; }
   .rest { display: none; }
   .wide .row td { width: 7.4%; }
-  .few { max-width: 720px; }
   .matrix thead th { padding: 6px 4px 10px; color: var(--color-text-secondary); font-size: 13px; text-align: center; }
   .matrix thead tr:first-child th { border-bottom: 1px solid var(--color-border); padding-bottom: 4px; }
   .matrix thead tr:last-child th:first-child { text-align: left; }

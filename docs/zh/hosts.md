@@ -96,6 +96,20 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
   agent 不是以 root 运行时，找到的更少。
 - 在 Btrfs 上，各项大小加起来可能超过实际用量，因为快照会共用空间。
 
+### 谁正在操作主机
+
+主机页面的顶部显示谁正在操作这台主机：打开的终端、远程桌面和隧道，正在进行的文件传输和任务，以及运行超过
+2 秒的命令。没有人操作时不显示；只有你自己时只显示一行。列表每 15 秒更新一次。
+
+在进行可能影响他人的操作之前，确认对话框也会列出其他人：停止或重启服务和容器、安装更新、升级或停止 agent、归档或移除主机。
+它只提供信息，你仍然可以继续。
+
+- 需要 `activity:read` 权限。不会显示具体的命令、文件或端口。
+- 由计划或新主机启动的任务显示为*自动任务*，而不是某个人。
+- 分段上传在最后一段之后的 2 分钟内仍算作正在进行。
+- 不通过 Platypus 的操作不在其中，例如直接用 SSH 登录。这些登录在*登录记录*里查看。
+- API：`GET /api/v1/projects/{pid}/host_work`。AI 客户端使用 [`list_host_work`](mcp.md#工具)。
+
 ## 主机地图
 
 *主机 → 地图*显示主机在哪里，可以用平面地图，也可以用**地球仪**。每个标记上是那个地点的主机数量，圆环的绿色部分是在线的比例。
@@ -184,7 +198,7 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 
 ## 批量操作
 
-在列表里勾选主机，然后选择一种操作：**执行命令…**、**检查连通性…**、**安装更新…**、**标签…**、**升级…**、**安装插件…**。表头的复选框勾选已加载的主机，
+在列表里勾选主机，然后选择一种操作：**执行命令…**、**检查连通性…**、**安装更新…**、**添加 SSH 公钥…**、**发送文件…**、**标签…**、**升级…**、**安装插件…**。表头的复选框勾选已加载的主机，
 **选中全部 N 台主机**则勾选所有符合条件的主机。按标签筛选时，不用勾选，点击**批量操作（N）**，就能对所有符合的主机执行操作。
 
 对话框会再次列出这些主机，你可以去掉其中一些。之后才符合条件的主机不包括在内。离线的主机在结果里显示为离线。
@@ -195,6 +209,8 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 | 执行命令 | `hosts:exec` | `command.exec.bulk` |
 | 检查连通性 | `hosts:exec` | `connection.check` |
 | [安装更新](inventory/software.md#安装更新) | `hosts:exec` | `package_updates.check`、`package_updates.install` |
+| [添加 SSH 公钥](inventory/access.md#添加和移除公钥) | `hosts:exec` | `ssh_keys.add` |
+| [发送文件](transfers.md#向多台主机发送同一个文件) | `files:write` | `file.hold`、`file.send` |
 | 标签 | `hosts:annotate` | `host.tag.bulk` |
 | 升级 agent | `hosts:upgrade` | `agent.upgrade.bulk`，以及每个 agent 的 `agent.upgrade` |
 | 安装插件 | `plugins:manage` | `plugin.install.bulk` |
@@ -253,7 +269,7 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 |---|---|
 | `queued`、`running` | 还没开始；已经开始 |
 | `succeeded` | 命令的退出码是 0；或连接可用；或 agent 已有新版本，正在重启；或插件已安装 |
-| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 报告了错误（`agent_error`），或[连接有问题](#检查连通性)。如果是其他代码，说明什么也没有执行（[安装更新](inventory/software.md#安装更新)除外） |
+| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 报告了错误（`agent_error`），或[连接有问题](#检查连通性)。如果是其他代码，说明什么也没有执行（[安装更新](inventory/software.md#安装更新)、[SSH 公钥](inventory/access.md#添加和移除公钥)和[发送文件](transfers.md#向多台主机发送同一个文件)的任务除外） |
 | `offline` | agent 没有连接，什么也没有发送 |
 | `cancelled` | 什么也没有发送：任务被取消，主机被归档、拒绝或移走，或者发起任务的人失去了权限（`forbidden`） |
 | `unknown` | 服务端停止了（`server_stopped`），或者没有收到结果（`no_reply`）。**命令可能已经运行**，升级或安装也可能仍会完成。请先查看主机 |
@@ -261,12 +277,14 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 | `failed` 的代码 | 怎么办 |
 |---|---|
 | `not_sent` | 重试。 |
-| `busy` | 另一个任务正在升级这个 agent，或主机上另一个程序正在安装软件包，请等待。 |
+| `busy` | 另一个任务正在升级这个 agent，或主机上另一个程序正在安装软件包，或另一个任务正在修改其 SSH 公钥，请等待。 |
 | `incompatible` | 升级 agent，或换一个版本的插件。 |
-| `needs_approval` | 插件想做的事比以前多。先看看是什么，再批准。页面上，这些主机显示为**需要审批**。 |
+| `needs_approval` | 插件想做的事比以前多。先看看是什么，再批准。也可能是移除公钥后没有账号能[通过 SSH 登录](inventory/access.md#添加和移除公钥)。页面上，这些主机显示为**需要审批**。 |
 | `plugin_not_installed` | 先安装插件。 |
 | `publisher_not_trusted`、`publisher_key_conflict`、`manifest_not_signed` | 见[插件](plugins/USERS.md)。 |
 | `not_root`、`unsupported`、`no_security_list`、`interrupted`、`not_back` | 见[安装更新](inventory/software.md#安装更新)。 |
+| `not_writable`、`changed_since`、`still_there`、`no_user`、`no_key_file` | 见 [SSH 公钥](inventory/access.md#添加和移除公钥)。 |
+| `no_folder`、`no_owner`、`target_changed`、`file_gone` 等发送文件的代码 | 见[向多台主机发送同一个文件](transfers.md#向多台主机发送同一个文件)。 |
 | `request_unreadable` | 重新发起一个任务。原因是 [KEK](configuration.md#ca-的密钥加密密钥kek) 换了，或者插件文件已经不在。 |
 
 - **取消任务…**：还没开始的主机不再执行。正在运行的命令无法停止。

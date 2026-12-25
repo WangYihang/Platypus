@@ -114,12 +114,13 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *Clu
 
 // newAlertChannels builds the sender of alert channels. config.Options.Check
 // has checked the settings.
-func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
+func newAlertChannels(cfg *config.Options, db *storage.DB, settingsReg *settings.Registry) *alerts.Channels {
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress)
 	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
 	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
 	channels.Proxies, channels.ServerBot, channels.TelegramAPI = proxies, cfg.FeishuWebhook, cfg.TelegramAPIURL
 	channels.SMTP, channels.MailsPerHour = cfg.SMTP(), cfg.SMTPHourlyLimit
+	channels.AlertDays = settingsReg.AlertRetentionDays
 	if channels.SMTP != nil && channels.SMTP.TLS == notify.SMTPNoTLS {
 		log.L.Warn("smtp_without_tls", "address", channels.SMTP.Address, "hint", "mails can be read on the way to the mail server; --smtp-tls=starttls or implicit encrypts them")
 	}
@@ -195,6 +196,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	logHub := logingest.New(logingest.Options{}, nil)
 	tunnels := operations.NewTunnels(db, cl.links, settingsReg)
 	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel)).WithTunnels(tunnels)
+	cl.elector.Add("member-ends", projectsH.RunMemberEnds)
 
 	// The agent binaries and the installer; for where the binaries come from
 	// see agent_releases.go.
@@ -311,7 +313,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	alertsChanged := api.AlertsNotifier(notifyHub)
-	channels := newAlertChannels(cfg, db)
+	channels := newAlertChannels(cfg, db, settingsReg)
 	channels.OnChange = alertsChanged
 	cl.elector.Add("alert-channels", channels.Run)
 	api.RegisterV1AlertRoutes(rest, rbac, alertsChanged, channels)

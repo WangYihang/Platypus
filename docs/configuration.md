@@ -175,7 +175,7 @@ Go's 100: less memory for a little more CPU.
 | `<token>` (positional) |  |  | **secret** Deprecated positional alias for --install-token; prefer --install-token or PLATYPUS_INSTALL_TOKEN. |
 | `--install-token-file` | `PLATYPUS_INSTALL_TOKEN_FILE` |  | Read the install token from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with the positional token / PLATYPUS_INSTALL_TOKEN. |
 | `--server` | `PLATYPUS_SERVER` |  | Server endpoint. Falls back to the embedded prefix in --install-token (when present) or persisted state. |
-| `--server-key` | `PLATYPUS_SERVER_KEY` |  | The server's link public key (base64url), as printed in the install command. Pinned at first enrollment: the agent only enrolls with, and links to, a server holding this key, whatever TLS proxy sits in between. Not needed after enrollment. |
+| `--server-key` | `PLATYPUS_SERVER_KEY` |  | The server's link public key (base64url), as printed in the install command. Write --server-key=KEY: a key may start with a hyphen. Pinned at first enrollment: the agent only enrolls with, and links to, a server holding this key, whatever TLS proxy sits in between. Not needed after enrollment. |
 | `--tls-ca` | `PLATYPUS_TLS_CA` |  | Extra CA certificate(s) for the HTTPS connection to the server, base64-encoded PEM, trusted in addition to the system roots. Only needed when the server (or a proxy in front of it) uses a private CA. Persisted at enrollment. |
 | `--tls-ca-file` | `PLATYPUS_TLS_CA_FILE` |  | Like --tls-ca, but read PEM from this file. |
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root). |

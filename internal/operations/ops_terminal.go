@@ -52,6 +52,8 @@ type Terminal struct {
 	Container *storage.Container
 	hostLink
 	caller Caller
+	// as is as whom the shell runs, for as long as the terminal is open.
+	as     authz.HostUser
 	opened time.Time
 	// shell is the command that actually started, set by the handler
 	// so the shell.close row records it; empty until then.
@@ -60,6 +62,10 @@ type Terminal struct {
 	recording string
 	*hostAccess
 }
+
+// HostUser is the user of the host that the shell runs as, or "" for the
+// agent's own.
+func (t *Terminal) HostUser() string { return t.as.Name() }
 
 // Started records the shell the agent actually started, for the
 // shell.close audit row.
@@ -103,7 +109,7 @@ func (t *Terminal) OpenShell(ctx context.Context, req *v2pb.ProcessOpenRequest) 
 	if err != nil {
 		return nil, err
 	}
-	return t.sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+t.Host.AgentID)
+	return core.Streams(t.sess, t.as).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+t.Host.AgentID)
 }
 
 // hostLink is the link to an agent that a terminal or a desktop runs on.
@@ -149,6 +155,9 @@ func (t *Terminal) Closed(runErr error) {
 	if ct := t.Container; ct != nil {
 		meta["container"], meta["container_id"], meta["image"], meta["runtime"] = ct.Name, ct.ID, ct.Image, ct.Runtime
 	}
+	if name := t.HostUser(); name != "" {
+		meta["host_user"] = name
+	}
 	if len(meta) > 0 {
 		in.Meta = meta
 	}
@@ -161,7 +170,7 @@ func (t *Terminal) Closed(runErr error) {
 
 func (s *Service) registerTerminal() {
 	s.OpenTerminal = define(s, Spec{
-		Name: "open_terminal", Action: authz.HostsExec, SideEffect: Destructive,
+		Name: "open_terminal", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.open"},
 	}, s.openTerminal)
 }
@@ -198,7 +207,7 @@ func (s *Service) openTerminal(ctx context.Context, c *Call, req *TerminalReques
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.
 	c.setMeta("shell", shells[0])
-	return &Terminal{Host: c.Host, Shells: shells, Container: container, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newUsedAccess(c)}, nil
+	return &Terminal{Host: c.Host, Shells: shells, Container: container, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, as: c.hostAs(), opened: time.Now(), hostAccess: s.newUsedAccess(c, storage.WorkTerminal)}, nil
 }
 
 // resolveShells turns a caller-named shell (or "") and the host's OS

@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -43,6 +44,7 @@ type HostFiles struct {
 	Host    *storage.Host
 	allowed map[v2pb.StreamType]bool
 	sess    *link.Session
+	as      authz.HostUser
 	*hostAccess
 	// StopsOnClose: closing a file or archive stream makes the agent stop
 	// sending at once.
@@ -64,6 +66,13 @@ var streamTypes = map[authz.Action][]v2pb.StreamType{
 	},
 }
 
+// transferWork is what a file operation shows as while it runs.
+var transferWork = map[string]string{
+	"fs_download": storage.WorkDownload,
+	"fs_archive":  storage.WorkDownload,
+	"fs_upload":   storage.WorkUpload,
+}
+
 // OpenContext opens an agent stream of type typ on the handle's host; it
 // ends with ctx. A type the authorized action does not cover is refused.
 func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta []byte, tag string) (io.ReadWriteCloser, error) {
@@ -73,7 +82,7 @@ func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta [
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx)
 	}
-	return h.sess.OpenContext(ctx, typ, meta, tag)
+	return core.Streams(h.sess, h.as).OpenContext(ctx, typ, meta, tag)
 }
 
 // ModTime is when the file at path was last changed, in Unix nanoseconds; most
@@ -81,7 +90,7 @@ func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta [
 func (h *HostFiles) ModTime(ctx context.Context, path string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, modTimeTimeout)
 	defer cancel()
-	resp, err := link.CallRPC(ctx, h.sess, &v2pb.RpcRequest{
+	resp, err := core.Streams(h.sess, h.as).CallRPC(ctx, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_Stat{Stat: &v2pb.StatRequest{Path: path}},
 	}, "fs-read-stat-"+h.Host.AgentID)
 	if err != nil {
@@ -146,8 +155,12 @@ func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (
 	for _, t := range streamTypes[c.Spec.Action] {
 		allowed[t] = true
 	}
+	work := transferWork[c.Spec.Name]
+	if req.GoesOn {
+		work = "" // the upload has a row of its own
+	}
 	return &HostFiles{
-		Host: c.Host, allowed: allowed, sess: sess, hostAccess: s.newHostAccess(c),
+		Host: c.Host, allowed: allowed, sess: sess, as: c.hostAs(), hostAccess: s.newHostAccess(c, work),
 		StopsOnClose: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureFileReadStops),
 	}, nil
 }

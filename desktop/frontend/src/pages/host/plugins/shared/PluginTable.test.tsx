@@ -63,7 +63,7 @@ function show({ active = true, holds, ...extra }: Extra & { active?: boolean; ho
     const access = holds && accessAs(holds);
     return render(
         <MemoryRouter>
-            <HostContextProvider value={access ? ({ access } as HostContextValue) : null}>
+            <HostContextProvider value={access ? ({ access, host: { id: "h1", project_id: "p1" } } as HostContextValue) : null}>
             <QueryClientProvider client={new QueryClient()}>
                 <PluginTable<Answer, Unit>
                     plugin={{ projectID: "p1", agentID: "a1", pluginID: "plug", active }}
@@ -203,7 +203,7 @@ describe("<PluginTable> actions", () => {
     });
 
     it("asks before one that needs it", async () => {
-        show({ actions: ACTIONS });
+        show({ actions: ACTIONS, holds: ["rpc:invoke", "hosts:exec"] });
         await userEvent.click(nth(await menu("nginx"), 1));
         const dialog = await screen.findByRole("alertdialog");
         expect(dialog).toHaveTextContent("Stop nginx?");

@@ -32,6 +32,9 @@ nothing
 	POST /api/v1/auth/bootstrap
 	GET /api/v1/auth/info
 	POST /api/v1/auth/cli-codes/exchange
+	POST /api/v1/auth/link
+	POST /api/v1/auth/link/account
+	POST /api/v1/auth/link/password
 	POST /api/v1/auth/login
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
@@ -116,6 +119,7 @@ activity:export
 	GET /api/v1/projects/:pid/activities/export
 activity:read
 	GET /api/v1/projects/:pid/activities
+	GET /api/v1/projects/:pid/host_work
 admin:roles
 	GET /api/v1/admin/permissions
 	GET /api/v1/admin/roles
@@ -136,17 +140,25 @@ admin:settings
 	DELETE /api/v1/plugins/publishers/:key_id
 	PUT /api/v1/plugins/publishers/:key_id
 admin:users
+	GET /api/v1/account-links
+	POST /api/v1/account-links
+	DELETE /api/v1/account-links/:id
 	GET /api/v1/users
 	POST /api/v1/users
 	DELETE /api/v1/users/:id
 	GET /api/v1/users/:id
 	PATCH /api/v1/users/:id
 	GET /api/v1/users/roles
+	POST /api/v1/users/:id/password-link
 alerts:ack
 	POST /api/v1/projects/:pid/alert_mutes
 	DELETE /api/v1/projects/:pid/alert_mutes/:id
 	PATCH /api/v1/projects/:pid/alert_mutes/:id
+	POST /api/v1/projects/:pid/alerts/:id/comments
+	DELETE /api/v1/projects/:pid/alerts/:id/comments/:cid
 	POST /api/v1/projects/:pid/alerts/acknowledge
+	POST /api/v1/projects/:pid/alerts/release
+	POST /api/v1/projects/:pid/alerts/take
 alerts:manage
 	GET /api/v1/projects/:pid/alert_channels
 	POST /api/v1/projects/:pid/alert_channels
@@ -187,6 +199,8 @@ files:write
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/write
+	POST /api/v1/projects/:pid/files/held
+	POST /api/v1/projects/:pid/files/send
 	POST /api/v1/projects/:pid/transfers/:id/cancel
 hosts:annotate
 	PUT /api/v1/projects/:pid/hosts/:hid/note
@@ -223,9 +237,12 @@ hosts:exec
 	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/stop
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts/:seq
+	POST /api/v1/projects/:pid/bulk_tasks/:id/restore
 	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
 	POST /api/v1/projects/:pid/package_updates/check
 	POST /api/v1/projects/:pid/package_updates/install
+	POST /api/v1/projects/:pid/ssh_keys/add
+	POST /api/v1/projects/:pid/ssh_keys/remove
 	GET /api/v1/projects/:pid/hosts/:hid/new_host_runs
 	GET /api/v1/projects/:pid/ready_scripts
 	GET /api/v1/projects/:pid/script_hosts

@@ -45,6 +45,9 @@ func TestParse(t *testing.T) {
 			Kind: "role", Slug: "deployer", Name: "Deployer", IsProject: true,
 			Permissions: []string{"files:delete", "files:read", "files:write", "hosts:read"},
 		}},
+		{`{"version":1,"kind":"role","slug":"deployer","name":"Deployer","is_project":true,"host_user":"deploy","permissions":["hosts:exec"]}`, accessdoc.Document{
+			Kind: "role", Slug: "deployer", Name: "Deployer", IsProject: true, HostUser: "deploy", Permissions: []string{"hosts:exec"},
+		}},
 		{token, accessdoc.Document{
 			Kind: "token", Name: "deploy-web", Description: "Puts new files on the hosts",
 			Projects: []string{"shop", "web"}, Permissions: []string{"files:read", "hosts:read"}, ExpiresInDays: 30,
@@ -239,4 +242,20 @@ func FuzzParse(f *testing.F) {
 			t.Fatalf("%s\nwas read as %+v, written as %s and read as %+v, %v", text, d, raw, again.Document, again.Err())
 		}
 	})
+}
+
+// A user that cannot be one is a problem and not "no user", which is the user of
+// the agent. A token has none.
+func TestHostUserIsNeverLeftOut(t *testing.T) {
+	for _, value := range []string{`""`, `null`, `0`, `"0"`, `"-u"`, `"a b"`, `["deploy"]`} {
+		text := `{"version":1,"kind":"role","slug":"d","name":"D","is_project":true,"permissions":["hosts:exec"],"host_user":` + value + `}`
+		p := accessdoc.Parse([]byte(text), "role", perms)
+		if len(p.Problems) != 1 || p.Problems[0].Path != "/host_user" || p.Problems[0].Code != accessdoc.CodeWrongType {
+			t.Errorf("%s: %+v", value, p.Problems)
+		}
+	}
+	p := accessdoc.Parse([]byte(strings.Replace(token, `"name"`, `"host_user": "deploy", "name"`, 1)), "token", perms)
+	if len(p.Problems) != 1 || p.Problems[0].Code != accessdoc.CodeUnknownField {
+		t.Errorf("a token: %+v", p.Problems)
+	}
 }

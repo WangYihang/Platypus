@@ -223,7 +223,7 @@ func callPluginJSON(ctx context.Context, links *core.AgentLinkService, agentID, 
 	if err != nil {
 		return fmt.Errorf("marshal plugin request: %w", err)
 	}
-	resp, err := core.CallAgentRPC(ctx, links, agentID, &v2pb.RpcRequest{
+	resp, err := core.CallAgentRPC(ctx, links, authz.AsAgent(), agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
 			PluginId: pluginID, Method: method, Payload: payload, TimeoutMs: pluginCallTimeoutMS,
 		}},

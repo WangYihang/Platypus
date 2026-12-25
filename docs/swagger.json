@@ -159,6 +159,157 @@
                 ]
             }
         },
+        "/api/v1/account-links": {
+            "get": {
+                "description": "Who used a link, and when, is in the activity log. Needs admin:users.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "List the open links for new users and new passwords",
+                "operationId": "list_account_links",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "links": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.openLinkJSON"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:users"
+                ]
+            },
+            "post": {
+                "description": "Whoever opens the link chooses a user name and a password. It works once, for\nseven days, and only while the caller may still give what is in it. The rights\nneeded are those of create_user. It cannot make an administrator.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Invite somebody with a link",
+                "operationId": "create_invitation",
+                "parameters": [
+                    {
+                        "description": "Whom it is for, and what they get",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createInvitationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newLinkJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or role, or the role of an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "too many open links",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "recipient": "Alice",
+                    "role": "operator"
+                },
+                "x-permissions": [
+                    "admin:users"
+                ]
+            }
+        },
+        "/api/v1/account-links/{id}": {
+            "delete": {
+                "description": "Needs admin:users.",
+                "tags": [
+                    "users"
+                ],
+                "summary": "Take back a link",
+                "operationId": "delete_account_link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Link ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no open link has this ID",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:users"
+                ]
+            }
+        },
         "/api/v1/account/access": {
             "get": {
                 "description": "Every permission, and whether the caller holds it on the server or in the\nproject. A project the caller is not in answers like one that does not\nexist: nothing in it is held.",
@@ -2505,6 +2656,183 @@
                     }
                 },
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/auth/link": {
+            "post": {
+                "description": "That does not use it up. The secret is the credential.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "See what a link is for",
+                "operationId": "look_at_account_link",
+                "parameters": [
+                    {
+                        "description": "The secret of the link",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkPurpose"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work: wrong, used, taken back, too old or refused",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-example": {
+                    "secret": "the-part-of-the-link-after-the-hash"
+                }
+            }
+        },
+        "/api/v1/auth/link/account": {
+            "post": {
+                "description": "Uses the link up, and gives no session: sign in afterwards.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Create your account with an invitation",
+                "operationId": "use_invitation",
+                "parameters": [
+                    {
+                        "description": "The secret of the link, and the name and password you choose",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, name or password; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the user name is taken; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links or taken names; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-example": {
+                    "password": "correct-horse-battery-staple",
+                    "secret": "the-part-of-the-link-after-the-hash",
+                    "username": "alice"
+                }
+            }
+        },
+        "/api/v1/auth/link/password": {
+            "post": {
+                "description": "Uses the link up, signs you out everywhere and revokes your tokens. It gives no\nsession: sign in afterwards, with the code if you have a second factor.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Set your new password with a link",
+                "operationId": "use_password_link",
+                "parameters": [
+                    {
+                        "description": "The secret of the link and the new password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkPasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or password; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-example": {
+                    "password": "correct-horse-battery-staple",
+                    "secret": "the-part-of-the-link-after-the-hash"
+                }
             }
         },
         "/api/v1/auth/login": {
@@ -9333,6 +9661,86 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/alerts/release": {
+            "post": {
+                "description": "Needs alerts:ack. Nobody works on these alerts any more, and channels that\nwere told of them hear so, with the urgency of the alert. Only open alerts that\nthe caller has are changed and counted. An id that names no alert is a 404, as\nwhen taking them.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Give alerts back",
+                "operationId": "release_alerts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "1 to 200 alert ids",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReleaseAlertsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReleasedAlerts"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such alert",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "ids": [
+                        "0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21"
+                    ]
+                },
+                "x-permissions": [
+                    "alerts:ack"
+                ],
+                "x-samples": [
+                    {
+                        "lang": "platypus-cli",
+                        "source": "platypus-cli alert take --release ALERT"
+                    }
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/alerts/summary": {
             "get": {
                 "description": "By severity, over the kinds the caller may read.",
@@ -9382,6 +9790,86 @@
                     "hosts:read"
                 ],
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/projects/{pid}/alerts/take": {
+            "post": {
+                "description": "Needs alerts:ack. The caller works on these alerts now, and channels that were\ntold of them hear so. All or none: an id that names no alert of the project, or\none of a kind the caller may not read, is a 404. Alerts that are not open or that\nthe caller has already are not counted. One that somebody else has stays theirs\nand is in others, unless take_over is set.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Take alerts",
+                "operationId": "take_alerts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "1 to 200 alert ids",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TakeAlertsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TakenAlerts"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such alert",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "ids": [
+                        "0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21"
+                    ]
+                },
+                "x-permissions": [
+                    "alerts:ack"
+                ],
+                "x-samples": [
+                    {
+                        "lang": "platypus-cli",
+                        "source": "platypus-cli alert take ALERT"
+                    }
+                ]
             }
         },
         "/api/v1/projects/{pid}/alerts/{id}": {
@@ -9448,9 +9936,156 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/alerts/{id}/comments": {
+            "post": {
+                "description": "Needs alerts:ack. Whoever may read the alert reads the comment. It is plain\ntext and cannot be changed, only deleted. An alert may have 100.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Comment on an alert",
+                "operationId": "comment_alert",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Alert ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The comment",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CommentAlertRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such alert",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the alert has as many comments as it may have",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "body": "logrotate had not run since yesterday; ran it by hand."
+                },
+                "x-permissions": [
+                    "alerts:ack"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/alerts/{id}/comments/{cid}": {
+            "delete": {
+                "description": "Needs alerts:ack for the caller's own, alerts:manage for that of somebody else.",
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Delete a comment on an alert",
+                "operationId": "delete_alert_comment",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Alert ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "5d2e7b90-1f4c-4a86-93be-c70d8a61f2e4",
+                        "description": "Comment ID",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such comment",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "alerts:ack"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/bulk_tasks": {
             "get": {
-                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec, package_check and package_install need hosts:exec, agent_upgrade\nhosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.",
+                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade\nhosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -9470,7 +10105,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore",
                         "name": "kind",
                         "in": "query"
                     },
@@ -9872,6 +10507,83 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/bulk_tasks/{id}/restore": {
+            "post": {
+                "description": "Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on\nthe hosts that kept a copy. A file that was changed since stays as it is, with the code\nchanged_since or target_changed. The answer is a bulk task of kind ssh_key_restore or\nfile_restore. Needs the permission for the kind of the task: hosts:exec for keys,\nfiles:write for a file.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-tasks"
+                ],
+                "summary": "Restore the files a bulk task replaced",
+                "operationId": "bulk_task_restore",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the bulk task to undo",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "a task of this kind keeps no old files",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such task",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the task still runs, or replaced no file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -10921,6 +11633,244 @@
                     "hosts:enroll"
                 ],
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/projects/{pid}/files/held": {
+            "post": {
+                "description": "Keeps the body, encrypted, so that files_send can write it to many hosts. At most 64 MiB,\nor less if the server allows less for uploads. A file that no task takes is deleted after\nan hour, the file of a task 7 days after the end of the last task that sent it. Only who\ngave a file can send it. Needs files:write.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Give the server a file to send",
+                "operationId": "files_hold",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HeldFile"
+                        }
+                    },
+                    "400": {
+                        "description": "the body ended early",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "project not found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the project keeps too many files already",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "413": {
+                        "description": "the file is too large",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server has nowhere to keep files",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "files:write"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/files/send": {
+            "post": {
+                "description": "Writes a file that files_hold keeps to the same path on each host, five hosts at a time.\nA link stays, the file behind it is replaced. The old file stays beside it, in the folder\n.platypus; bulk_task_restore puts it back. A host that has the same file already is not\nchanged. After the first failure no other host is begun. Linux hosts only. The answer is a\nbulk task of kind file_send: its hosts say what was done. Needs files:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Send a file to hosts",
+                "operationId": "files_send",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the file, its path and the hosts",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.FileSend"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, path, owner or mode, no host or more than 500",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the server no longer keeps the file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "agent_ids": [
+                        "a81bc81b-dead-4e5d-abff-90865d1e13b1"
+                    ],
+                    "file_id": "7f3c1f4e-2d0b-4a52-9a39-0f1f8a3f6a11",
+                    "mode": "0640",
+                    "name": "nginx.conf",
+                    "owner": "root:www-data",
+                    "path": "/etc/nginx/nginx.conf"
+                },
+                "x-permissions": [
+                    "files:write"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/host_work": {
+            "get": {
+                "description": "Open terminals, desktops and tunnels, running transfers and tasks, and commands\nthat run for more than 2 seconds, the longest first, at most 500. Look before you\nrestart something. It never says which command, file or port. Needs activity:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Who works on the hosts now",
+                "operationId": "list_host_work",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only on this host",
+                        "name": "host_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkList"
+                        }
+                    },
+                    "403": {
+                        "description": "missing activity:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "activity:read"
+                ]
             }
         },
         "/api/v1/projects/{pid}/hosts": {
@@ -22675,7 +23625,7 @@
                 ]
             },
             "post": {
-                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has. Needs projects:settings.",
+                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has; one whose own access ends gives and changes nothing\nthat lasts longer. With ends_at the access ends by itself. Needs projects:settings.",
                 "consumes": [
                     "application/json"
                 ],
@@ -22685,7 +23635,7 @@
                 "tags": [
                     "projects"
                 ],
-                "summary": "Add a member, or change their role",
+                "summary": "Add a member, or change their role or the end of their access",
                 "operationId": "add_project_member",
                 "parameters": [
                     {
@@ -22711,7 +23661,7 @@
                         "description": "No Content"
                     },
                     "400": {
-                        "description": "invalid body or role, or no user has the username",
+                        "description": "invalid body or role, an end that has passed, or no user has the username",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -22729,7 +23679,7 @@
                         }
                     },
                     "409": {
-                        "description": "a member already, or the last admin of the project",
+                        "description": "a member already, or the last admin whose access has no end",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -26332,6 +27282,161 @@
                 "x-web-ui": true
             }
         },
+        "/api/v1/projects/{pid}/ssh_keys/add": {
+            "post": {
+                "description": "Adds public keys to the first authorized keys file of one user on each host. A key that\nis there already stays as it is. Linux hosts whose agent runs as root. The answer is a\nbulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh-keys"
+                ],
+                "summary": "Add SSH keys on hosts",
+                "operationId": "ssh_keys_add",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the keys, the user and the hosts",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSHKeysAdd"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, a private, weak or unreadable key, no host or more than 500",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "agent_ids": [
+                        "a81bc81b-dead-4e5d-abff-90865d1e13b1"
+                    ],
+                    "keys": [
+                        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHIZCySbVkvz7WepTJAUSURwAQWdltwis1Rns+UyYG4 wei@thinkpad"
+                    ],
+                    "user": "deploy"
+                },
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/ssh_keys/remove": {
+            "post": {
+                "description": "Removes every copy of the keys from the authorized keys files that sshd reads, for all\naccounts of each host. The old file stays beside the new one. A host where nobody could\nsign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in\nremoves them there too. Open sessions are not ended. The answer is a bulk task of kind\nssh_key_remove. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh-keys"
+                ],
+                "summary": "Remove SSH keys from hosts",
+                "operationId": "ssh_keys_remove",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the keys and the hosts",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSHKeysRemove"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, not a fingerprint, no host or more than 500",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "agent_ids": [
+                        "a81bc81b-dead-4e5d-abff-90865d1e13b1"
+                    ],
+                    "fingerprints": [
+                        "SHA256:dWKmZXx5DJBFBIxeiK1/BrW2E4wfewN5EqOvoJDb0X0"
+                    ]
+                },
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/topology": {
             "get": {
                 "description": "The hosts of the project and how they are connected, live and as last\nstored. Needs hosts:read.",
@@ -27954,6 +29059,74 @@
                 ]
             }
         },
+        "/api/v1/users/{id}/password-link": {
+            "post": {
+                "description": "It works once, for 24 hours, and replaces an earlier one. Nothing changes until it\nis used; then the user is signed out everywhere and their tokens are revoked. A\nsecond factor stays. The rights needed are those of a new password by update_user;\nfor an administrator it takes a signed-in session, with account_password (and code).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Let a user set a new password with a link",
+                "operationId": "create_password_link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "For an administrator",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newLinkJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, session_required, or missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the caller, or too many open links",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:users"
+                ]
+            }
+        },
         "/api/v1/users/{id}/second-factor/remove": {
             "post": {
                 "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session, for an administrator with account_password (and code).",
@@ -28297,6 +29470,7 @@
                 "would_delete",
                 "upload_position",
                 "no_space",
+                "host_user_unavailable",
                 "second_factor_required",
                 "second_factor_setup_required"
             ],
@@ -28310,6 +29484,7 @@
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
+                "CodeHostUser": "The host cannot run it as the user that the role names. It did not run.",
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
                 "CodeManifestNotSigned": "The plugin's signature does not cover plugin.yaml.",
@@ -28373,6 +29548,7 @@
                 "A stop would delete this container. Send it again with delete.",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it.",
+                "The host cannot run it as the user that the role names. It did not run.",
                 "The password is right; a code of the second factor is needed too (methods, reason).",
                 "The user must set up a second factor before anything else."
             ],
@@ -28411,6 +29587,7 @@
                 "CodeWouldDelete",
                 "CodeUploadPosition",
                 "CodeNoSpace",
+                "CodeHostUser",
                 "CodeSecondFactorRequired",
                 "CodeSecondFactorSetup"
             ]
@@ -31473,8 +32650,11 @@
                 "hosts_online",
                 "id",
                 "opened",
+                "released",
                 "resolved",
-                "state"
+                "state",
+                "taken",
+                "weekly_summary"
             ],
             "properties": {
                 "attempts": {
@@ -31506,7 +32686,10 @@
                     "type": "integer"
                 },
                 "opened": {
-                    "description": "Opened and Resolved count alerts, without those deleted since.",
+                    "description": "Opened, Resolved, Taken and Released count alerts, without those deleted\nsince. Released ones were given back.",
+                    "type": "integer"
+                },
+                "released": {
                     "type": "integer"
                 },
                 "resolved": {
@@ -31519,6 +32702,13 @@
                         "sent",
                         "failed"
                     ]
+                },
+                "taken": {
+                    "type": "integer"
+                },
+                "weekly_summary": {
+                    "description": "WeeklySummary: it is the weekly summary, which counts none of these.",
+                    "type": "boolean"
                 }
             }
         },
@@ -31561,11 +32751,19 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "weekly_summary": {
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
                 }
             }
         },
@@ -31690,6 +32888,14 @@
                 },
                 "updated_by_name": {
                     "type": "string"
+                },
+                "weekly_summary": {
+                    "description": "WeeklySummary is when it is told what the project needs, absent for\nnever.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
                 }
             }
         },
@@ -31761,6 +32967,33 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AlertCommentView": {
+            "type": "object",
+            "required": [
+                "body",
+                "created_at_ms",
+                "id",
+                "user_id"
+            ],
+            "properties": {
+                "body": {
+                    "type": "string"
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "user_name": {
+                    "description": "UserName is absent when the user is deleted.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView": {
             "type": "object",
             "required": [
@@ -31787,7 +33020,9 @@
                     "type": "string",
                     "enum": [
                         "opened",
-                        "resolved"
+                        "resolved",
+                        "taken",
+                        "released"
                     ]
                 },
                 "finished_at_ms": {
@@ -31808,6 +33043,61 @@
                         "sent",
                         "failed"
                     ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertHolder": {
+            "type": "object",
+            "required": [
+                "id",
+                "taken_by"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "taken_by": {
+                    "type": "string"
+                },
+                "taken_by_name": {
+                    "description": "TakenByName is absent when the user is deleted.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertLastTime": {
+            "type": "object",
+            "required": [
+                "comments",
+                "id",
+                "last_seen_at_ms",
+                "opened_at_ms"
+            ],
+            "properties": {
+                "comments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView"
+                    }
+                },
+                "finished_at_ms": {
+                    "description": "FinishedAtMs is absent while it is not over.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_seen_at_ms": {
+                    "type": "integer"
+                },
+                "opened_at_ms": {
+                    "type": "integer"
+                },
+                "taken_by": {
+                    "type": "string"
+                },
+                "taken_by_name": {
+                    "type": "string"
                 }
             }
         },
@@ -32113,6 +33403,16 @@
                         }
                     ]
                 },
+                "comments": {
+                    "description": "Comments are what people wrote about it, the oldest first. A list of\nalerts has only their number.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCommentView"
+                    }
+                },
+                "comments_total": {
+                    "type": "integer"
+                },
                 "count": {
                     "description": "Count is how often it happened.",
                     "type": "integer"
@@ -32170,6 +33470,14 @@
                 "last_seen_at_ms": {
                     "type": "integer"
                 },
+                "last_time": {
+                    "description": "LastTime is the newest earlier alert of the same rule about the same thing\nthat has comments. A list of alerts leaves it out.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertLastTime"
+                        }
+                    ]
+                },
                 "muted_until_ms": {
                     "description": "MutedUntilMs is set while messages about the alert are held back.",
                     "type": "integer"
@@ -32215,6 +33523,16 @@
                         "acknowledged",
                         "resolved"
                     ]
+                },
+                "taken_at_ms": {
+                    "type": "integer"
+                },
+                "taken_by": {
+                    "description": "TakenBy works on it since TakenAtMs, absent for nobody. Both stay when\nthe alert ends.",
+                    "type": "string"
+                },
+                "taken_by_name": {
+                    "type": "string"
                 },
                 "texts": {
                     "description": "Texts are title, detail and resolved_reason by code, for the web UI in\nother languages; absent for an alert that an older server stored.",
@@ -33613,6 +34931,14 @@
                     "description": "ExitCode and Output are those of a host that ran a command: its exit\ncode and the start of what it printed, for a list. A command that\nfailed shows its stderr, if it wrote any.",
                     "type": "integer"
                 },
+                "file": {
+                    "description": "File is what sending or restoring a file did on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChange"
+                        }
+                    ]
+                },
                 "finished_at_ms": {
                     "type": "integer"
                 },
@@ -33644,6 +34970,14 @@
                 "seq": {
                     "description": "Its place in the task.",
                     "type": "integer"
+                },
+                "ssh_keys": {
+                    "description": "SSHKeys is what an SSH key task changed on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges"
+                        }
+                    ]
                 },
                 "started_at_ms": {
                     "type": "integer"
@@ -33714,8 +35048,16 @@
                 "created_by_name": {
                     "type": "string"
                 },
+                "file_until_ms": {
+                    "description": "FileUntilMs is until when the file of a finished task that sent one can\nbe sent again; then the server deletes it.",
+                    "type": "integer"
+                },
                 "finished_at_ms": {
                     "type": "integer"
+                },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that it runs as, because of the role of\nwho started it; absent for that of the agent.",
+                    "type": "string"
                 },
                 "hosts": {
                     "description": "Hosts is the number of hosts, Counts how many are in each state.",
@@ -33733,7 +35075,12 @@
                         "plugin_install",
                         "plugin_upgrade",
                         "package_check",
-                        "package_install"
+                        "package_install",
+                        "ssh_key_add",
+                        "ssh_key_remove",
+                        "ssh_key_restore",
+                        "file_send",
+                        "file_restore"
                     ]
                 },
                 "max_concurrency": {
@@ -33747,7 +35094,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -33934,6 +35281,19 @@
                 },
                 "total": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CommentAlertRequest": {
+            "type": "object",
+            "required": [
+                "body"
+            ],
+            "properties": {
+                "body": {
+                    "description": "Body is plain text of at most 2,000 characters.",
+                    "type": "string",
+                    "example": "logrotate had not run since yesterday; ran it by hand."
                 }
             }
         },
@@ -34886,6 +36246,41 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.FileChange": {
+            "type": "object",
+            "required": [
+                "path",
+                "sha256",
+                "state"
+            ],
+            "properties": {
+                "copy": {
+                    "description": "Copy is the old file.",
+                    "type": "string"
+                },
+                "old_sha256": {
+                    "type": "string"
+                },
+                "path": {
+                    "description": "Path is the file itself, where the path that was asked for is a link.",
+                    "type": "string"
+                },
+                "sha256": {
+                    "description": "SHA256 is of the file that is there now, OldSHA256 of the copy.",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is replaced, new (there was none), same (nothing was changed) or\nrestored.",
+                    "type": "string",
+                    "enum": [
+                        "replaced",
+                        "new",
+                        "same",
+                        "restored"
+                    ]
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.FileChanges": {
             "type": "object",
             "required": [
@@ -35254,6 +36649,30 @@
                 "version": {
                     "description": "The version held back, not the one installed.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HeldFile": {
+            "type": "object",
+            "required": [
+                "expires_at_ms",
+                "id",
+                "sha256",
+                "size"
+            ],
+            "properties": {
+                "expires_at_ms": {
+                    "description": "ExpiresAtMs is when it is deleted unless a task has taken it.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
                 }
             }
         },
@@ -37201,6 +38620,102 @@
                 },
                 "unknown": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostWorkItem": {
+            "type": "object",
+            "required": [
+                "automatic",
+                "host_id",
+                "id",
+                "kind",
+                "mine",
+                "started_at_ms",
+                "user_id",
+                "username"
+            ],
+            "properties": {
+                "automatic": {
+                    "description": "Automatic: a schedule or a new host began the task, not a person. The user\nis then the one who set it up.",
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_user": {
+                    "description": "HostUser is as whom it is done on the host; absent for the agent's user.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID tells the entries apart.",
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "desktop",
+                        "download",
+                        "upload",
+                        "command",
+                        "tunnel",
+                        "task"
+                    ]
+                },
+                "mine": {
+                    "type": "boolean"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "task_id": {
+                    "description": "TaskID is there only for who may open the task.",
+                    "type": "string"
+                },
+                "task_kind": {
+                    "description": "TaskKind is what a task does.",
+                    "type": "string",
+                    "enum": [
+                        "exec",
+                        "connect_check",
+                        "agent_upgrade",
+                        "plugin_install",
+                        "plugin_upgrade",
+                        "package_check",
+                        "package_install",
+                        "ssh_key_add",
+                        "ssh_key_remove",
+                        "ssh_key_restore",
+                        "file_send",
+                        "file_restore"
+                    ]
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is empty for a user that was deleted.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostWorkList": {
+            "type": "object",
+            "required": [
+                "truncated",
+                "work"
+            ],
+            "properties": {
+                "truncated": {
+                    "description": "Truncated: there is more than the list has.",
+                    "type": "boolean"
+                },
+                "work": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkItem"
+                    }
                 }
             }
         },
@@ -39318,6 +40833,10 @@
                 "host_id": {
                     "type": "string"
                 },
+                "host_user": {
+                    "description": "HostUser is the user of the host that the shell ran as, because of the\nrole; absent for that of the agent.",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -39427,6 +40946,35 @@
                 "server_enabled": {
                     "description": "ServerEnabled is the switch of the server.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReleaseAlertsRequest": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "ids": {
+                    "description": "IDs are 1 to 200 alert ids.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReleasedAlerts": {
+            "type": "object",
+            "required": [
+                "released"
+            ],
+            "properties": {
+                "released": {
+                    "type": "integer"
                 }
             }
         },
@@ -40398,6 +41946,80 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges": {
+            "type": "object",
+            "properties": {
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyFile"
+                    }
+                },
+                "last_key": {
+                    "description": "LastKey are the users who have no key left.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "unchecked": {
+                    "description": "Unchecked says that the keys were not collected again after removing, so\nthat only the change itself says that they are gone.",
+                    "type": "boolean"
+                },
+                "unseen": {
+                    "description": "Unseen are the settings by which sshd may take keys that nobody looked at:\nauthorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd\ndoes not say what it is.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SSHKeyFile": {
+            "type": "object",
+            "required": [
+                "state",
+                "user"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code says why it failed: no_user, no_key_file, not_writable or changed_since;\nor of one that waits no_admin: only accounts that cannot become root could\nsign in afterwards.",
+                    "type": "string"
+                },
+                "copy": {
+                    "description": "Copy is the old file, beside the new one.",
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "keys": {
+                    "description": "Keys is how many copies were added or removed.",
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "description": "SHA256 is of the new file: only that one is replaced by the copy again.",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is changed, there (the key was there already), waiting (for an\napproval), left (the key is there after all) or failed.",
+                    "type": "string",
+                    "enum": [
+                        "changed",
+                        "there",
+                        "waiting",
+                        "left",
+                        "failed"
+                    ]
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SSHKeyLastLogin": {
             "type": "object",
             "properties": {
@@ -41073,6 +42695,47 @@
                 "start_command": {
                     "description": "StartCommand is run on the host, by the user RunAs.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.TakeAlertsRequest": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "ids": {
+                    "description": "IDs are 1 to 200 alert ids.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "0197a1c3-5b7e-7c1a-9f55-3a1d2f0c9b21"
+                    ]
+                },
+                "take_over": {
+                    "description": "TakeOver takes also those that somebody else has.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.TakenAlerts": {
+            "type": "object",
+            "required": [
+                "others",
+                "taken"
+            ],
+            "properties": {
+                "others": {
+                    "description": "Others are those that somebody else has. They stayed as they are.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertHolder"
+                    }
+                },
+                "taken": {
+                    "type": "integer"
                 }
             }
         },
@@ -43215,11 +44878,19 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "weekly_summary": {
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
                 }
             }
         },
@@ -43654,6 +45325,14 @@
                     "description": "ExitCode and Output are those of a host that ran a command: its exit\ncode and the start of what it printed, for a list. A command that\nfailed shows its stderr, if it wrote any.",
                     "type": "integer"
                 },
+                "file": {
+                    "description": "File is what sending or restoring a file did on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChange"
+                        }
+                    ]
+                },
                 "finished_at_ms": {
                     "type": "integer"
                 },
@@ -43693,6 +45372,14 @@
                 "seq": {
                     "description": "Its place in the task.",
                     "type": "integer"
+                },
+                "ssh_keys": {
+                    "description": "SSHKeys is what an SSH key task changed on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges"
+                        }
+                    ]
                 },
                 "started_at_ms": {
                     "type": "integer"
@@ -43818,6 +45505,52 @@
                 },
                 "request": {
                     "type": "object"
+                }
+            }
+        },
+        "internal_api.FileSend": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "file_id",
+                "name",
+                "path"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "file_id": {
+                    "description": "FileID is the id that the server gave the file (files_hold).",
+                    "type": "string",
+                    "example": "7f3c1f4e-2d0b-4a52-9a39-0f1f8a3f6a11"
+                },
+                "mode": {
+                    "description": "Mode is three octal digits. Without it the mode stays; a new file gets 0644.",
+                    "type": "string",
+                    "example": "0640"
+                },
+                "name": {
+                    "description": "Name is what the file is called where it comes from. It is shown only.",
+                    "type": "string",
+                    "example": "nginx.conf"
+                },
+                "owner": {
+                    "description": "Owner is a user or user:group. Without it the owner stays; a new file is\nthat of the agent, root.",
+                    "type": "string",
+                    "example": "root:www-data"
+                },
+                "path": {
+                    "description": "Path is the full path of the file on the hosts. Its folder must exist.",
+                    "type": "string",
+                    "example": "/etc/nginx/nginx.conf"
+                },
+                "selector": {
+                    "description": "Selector is how the hosts were chosen, such as \"tag:env=prod\". It is\nrecorded only.",
+                    "type": "string"
                 }
             }
         },
@@ -44064,6 +45797,73 @@
                 },
                 "request": {
                     "type": "object"
+                }
+            }
+        },
+        "internal_api.SSHKeysAdd": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "keys",
+                "user"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "keys": {
+                    "description": "Keys are lines of .pub files, without options. At most 20.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHIZCySbVkvz7WepTJAUSURwAQWdltwis1Rns+UyYG4 wei@thinkpad"
+                    ]
+                },
+                "selector": {
+                    "description": "Selector is how the hosts were chosen, such as \"tag:env=prod\". It is\nrecorded only.",
+                    "type": "string"
+                },
+                "user": {
+                    "description": "User is the account that the keys let in. It must exist on each host.",
+                    "type": "string",
+                    "example": "deploy"
+                }
+            }
+        },
+        "internal_api.SSHKeysRemove": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "fingerprints"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "fingerprints": {
+                    "description": "Fingerprints are the SHA256 fingerprints of the keys. At most 20.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "SHA256:dWKmZXx5DJBFBIxeiK1/BrW2E4wfewN5EqOvoJDb0X0"
+                    ]
+                },
+                "last_way_in": {
+                    "description": "LastWayIn removes the keys also where nobody can sign in by SSH\nafterwards. Without it such a host stays as it is, with the code\nneeds_approval.",
+                    "type": "boolean"
+                },
+                "selector": {
+                    "type": "string"
                 }
             }
         },
@@ -44506,6 +46306,14 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself. Without it, a member keeps the\nend they have, and a new one has none.",
+                    "type": "string"
+                },
+                "no_end": {
+                    "description": "NoEnd takes the end away.",
+                    "type": "boolean"
+                },
                 "role": {
                     "type": "string",
                     "example": "operator"
@@ -45099,6 +46907,30 @@
                 }
             }
         },
+        "internal_api.createInvitationRequest": {
+            "type": "object",
+            "required": [
+                "recipient",
+                "role"
+            ],
+            "properties": {
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProjectRole"
+                    }
+                },
+                "recipient": {
+                    "description": "Recipient says whom it is for. Only the list and the activity log show it.",
+                    "type": "string",
+                    "example": "Alice"
+                },
+                "role": {
+                    "type": "string",
+                    "example": "operator"
+                }
+            }
+        },
         "internal_api.createProjectRequest": {
             "type": "object",
             "required": [
@@ -45147,12 +46979,19 @@
                 "description": {
                     "type": "string"
                 },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as,\nwithout it that of the agent; only for a role in projects. It needs\nversion 1 and kind role: a server before 2.3.0 then refuses it, where it\nwould leave a field out that it does not know.",
+                    "type": "string"
+                },
                 "is_global": {
                     "type": "boolean"
                 },
                 "is_project": {
                     "type": "boolean",
                     "example": true
+                },
+                "kind": {
+                    "type": "string"
                 },
                 "name": {
                     "type": "string",
@@ -45171,6 +47010,10 @@
                 "slug": {
                     "type": "string",
                     "example": "deployer"
+                },
+                "version": {
+                    "description": "Version and Kind make the body a document.",
+                    "type": "integer"
                 }
             }
         },
@@ -45846,7 +47689,8 @@
                 "id",
                 "last_seen_at",
                 "online",
-                "project_id"
+                "project_id",
+                "takes_files"
             ],
             "properties": {
                 "agent_id": {
@@ -46066,6 +47910,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView"
                     }
+                },
+                "takes_files": {
+                    "description": "TakesFiles: a file can be sent to it with others (files_send): it runs\nLinux, and the agent is new enough.",
+                    "type": "boolean"
                 },
                 "timezone": {
                     "type": "string"
@@ -46950,6 +48798,18 @@
                 }
             }
         },
+        "internal_api.joinedByLink": {
+            "type": "object",
+            "required": [
+                "made_by"
+            ],
+            "properties": {
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.leakResponse": {
             "type": "object",
             "required": [
@@ -47021,6 +48881,29 @@
                 }
             }
         },
+        "internal_api.linkAccountRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "secret",
+                "username"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "example": "correct-horse-battery-staple"
+                },
+                "secret": {
+                    "type": "string",
+                    "example": "the-part-of-the-link-after-the-hash"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice"
+                }
+            }
+        },
         "internal_api.linkBackupRequest": {
             "type": "object",
             "properties": {
@@ -47031,6 +48914,74 @@
                 "code": {
                     "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.linkPasswordRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "secret"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "example": "correct-horse-battery-staple"
+                },
+                "secret": {
+                    "type": "string",
+                    "example": "the-part-of-the-link-after-the-hash"
+                }
+            }
+        },
+        "internal_api.linkPurpose": {
+            "type": "object",
+            "required": [
+                "expires_at",
+                "kind",
+                "made_by",
+                "projects"
+            ],
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "invitation",
+                        "password"
+                    ]
+                },
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProject"
+                    }
+                },
+                "role": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is the user who gets a new password.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.linkRequest": {
+            "type": "object",
+            "required": [
+                "secret"
+            ],
+            "properties": {
+                "secret": {
+                    "type": "string",
+                    "example": "the-part-of-the-link-after-the-hash"
                 }
             }
         },
@@ -47347,6 +49298,10 @@
                 "username"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself, if it does.",
+                    "type": "string"
+                },
                 "role": {
                     "type": "string"
                 },
@@ -47354,6 +49309,26 @@
                     "type": "string"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.newLinkJSON": {
+            "type": "object",
+            "required": [
+                "expires_at",
+                "id",
+                "secret"
+            ],
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "Secret is shown only here. The link is the address of the server with\n/link# and the secret.",
                     "type": "string"
                 }
             }
@@ -47400,6 +49375,68 @@
                 },
                 "until": {
                     "description": "it works until then",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.openLinkJSON": {
+            "type": "object",
+            "required": [
+                "created_at",
+                "expires_at",
+                "id",
+                "kind",
+                "made_by",
+                "other_projects",
+                "projects"
+            ],
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "invitation",
+                        "password"
+                    ]
+                },
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                },
+                "other_projects": {
+                    "description": "that the caller cannot see",
+                    "type": "integer"
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProject"
+                    }
+                },
+                "recipient": {
+                    "type": "string"
+                },
+                "refused": {
+                    "description": "Refused says why the link would not work now: maker, who made it may not\ngive this any more; changed, a role, project or user in it is not what it was.",
+                    "type": "string",
+                    "enum": [
+                        "maker",
+                        "changed"
+                    ]
+                },
+                "role": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is the user who gets a new password.",
                     "type": "string"
                 }
             }
@@ -48133,6 +50170,10 @@
                 "description": {
                     "type": "string"
                 },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as;\nabsent for the agent's own, often root.",
+                    "type": "string"
+                },
                 "is_builtin": {
                     "type": "boolean"
                 },
@@ -48180,6 +50221,10 @@
                 },
                 "document": {
                     "type": "object"
+                },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as;\nabsent for the agent's own, often root.",
+                    "type": "string"
                 },
                 "is_builtin": {
                     "type": "boolean"
@@ -49526,6 +51571,14 @@
                 "id": {
                     "type": "string"
                 },
+                "joined_by_link": {
+                    "description": "JoinedByLink is there for a user who joined with an invitation link.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.joinedByLink"
+                        }
+                    ]
+                },
                 "other_projects": {
                     "description": "OtherProjects counts the user's projects the caller cannot see.",
                     "type": "integer"
@@ -49557,6 +51610,10 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself, if it does.",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -49575,6 +51632,10 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself. Without it, it has no end.",
+                    "type": "string"
+                },
                 "project_id": {
                     "type": "string"
                 },
@@ -50154,6 +52215,11 @@
             "description": "Look for updates of the packages on hosts, and install them.",
             "name": "package-updates",
             "x-title": "Package updates"
+        },
+        {
+            "description": "Add SSH keys on hosts, remove them, and undo that.",
+            "name": "ssh-keys",
+            "x-title": "SSH keys"
         },
         {
             "description": "List, read, write and copy the files of a host.",

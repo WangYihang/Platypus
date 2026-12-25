@@ -82,6 +82,7 @@ function hosts(): FakeHost[] {
         approval_status: "approved",
         online: true,
         forwards_ports: true,
+        takes_files: true,
         last_seen_at: iso(2),
     };
     return [
@@ -1319,6 +1320,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         else of.unexpect(params);
         return route.fulfill({ status: 204 });
     });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/host_work(\?|$)/, (route) => reply(route, { work: [], truncated: false }));
     await page.route(/\/api\/v1\/projects\/[^/]+\/vulnerabilities(\/|\?|$)/, (route) => {
         const { pathname, searchParams } = new URL(route.request().url());
         return reply(route, pathname.endsWith("/hosts") ? vulnerabilities.hosts(searchParams) : vulnerabilities.list(searchParams));

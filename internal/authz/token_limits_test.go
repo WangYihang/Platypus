@@ -17,7 +17,7 @@ func TestTokenWithoutLimitsIsRefused(t *testing.T) {
 		"project": {ProjectID: "p"}, "server": {Server: true}, "all": {Global: true}, "nothing": {},
 	} {
 		for _, action := range []authz.Action{authz.HostsRead, authz.Authenticated, authz.AdminUsers} {
-			if err := az.Authorize(t.Context(), p, action, res); !errors.Is(err, authz.ErrForbidden) {
+			if _, err := az.Authorize(t.Context(), p, action, res); !errors.Is(err, authz.ErrForbidden) {
 				t.Errorf("%s on %s: %v", action, name, err)
 			}
 		}

@@ -30,6 +30,7 @@ type documented struct {
 // needsMore are the examples that a server refuses because it lacks what they
 // name, and what it says.
 var needsMore = map[string]string{
+	"bulk_task_restore":      "a task of this kind keeps no old files",
 	"accept_file_group":      "nothing to accept",
 	"add_project_member":     "No user was added",
 	"inspect_plugin":         "manifest_b64",
@@ -44,18 +45,7 @@ var needsMore = map[string]string{
 // refuses is that something is not there, never what was sent. The ids in an
 // example are those of objects here.
 func TestExamplesAreAccepted(t *testing.T) {
-	raw, err := os.ReadFile("../../../docs/swagger.json")
-	must(t, err)
-	var api struct {
-		Paths map[string]map[string]documented `json:"paths"`
-	}
-	must(t, json.Unmarshal(raw, &api))
-	routes := map[string]documented{}
-	for path, methods := range api.Paths {
-		for method, op := range methods {
-			routes[strings.ToUpper(method)+" "+strings.NewReplacer("{", ":", "}", "").Replace(path)] = op
-		}
-	}
+	routes := documentedRoutes(t)
 	s := newAccessServer(t)
 	rules, refused := parseRules(t, routeRules), maps.Clone(needsMore)
 	for _, name := range routeOrder(rules) {
@@ -77,7 +67,31 @@ func TestExamplesAreAccepted(t *testing.T) {
 	}
 }
 
+// documentedRoutes are the operations of docs/swagger.json by route.
+func documentedRoutes(t *testing.T) map[string]documented {
+	t.Helper()
+	raw, err := os.ReadFile("../../../docs/swagger.json")
+	must(t, err)
+	var api struct {
+		Paths map[string]map[string]documented `json:"paths"`
+	}
+	must(t, json.Unmarshal(raw, &api))
+	routes := map[string]documented{}
+	for path, methods := range api.Paths {
+		for method, op := range methods {
+			routes[strings.ToUpper(method)+" "+strings.NewReplacer("{", ":", "}", "").Replace(path)] = op
+		}
+	}
+	return routes
+}
+
 func (s *accessServer) example(t *testing.T, name string, op documented) *httptest.ResponseRecorder {
+	t.Helper()
+	return s.exampleAs(t, name, op, s.sessionOf(t, s.root.ID))
+}
+
+// exampleAs calls a route as its example does, with token.
+func (s *accessServer) exampleAs(t *testing.T, name string, op documented, token string) *httptest.ResponseRecorder {
 	t.Helper()
 	method, route, _ := strings.Cut(name, " ")
 	query := url.Values{}
@@ -111,5 +125,5 @@ func (s *accessServer) example(t *testing.T, name string, op documented) *httpte
 	const agent, host, otherHost = "a81bc81b-dead-4e5d-abff-90865d1e13b1", "3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53", "b7e2d940-1c5f-4a38-8d06-95f3a2c7e61b"
 	ids := strings.NewReplacer(agent, s.here.host.AgentID, host, s.here.host.ID, otherHost, "ghost", "1798790400000", soon)
 	target := pathOf(t, route, s.here.id, s.here.objects) + "?" + ids.Replace(query.Encode())
-	return s.do(method, target, s.sessionOf(t, s.root.ID), ids.Replace(body))
+	return s.do(method, target, token, ids.Replace(body))
 }

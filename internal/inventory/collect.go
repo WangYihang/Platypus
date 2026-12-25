@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -257,7 +258,7 @@ func callPluginJSON(
 	if err != nil {
 		return fmt.Errorf("marshal plugin request: %w", err)
 	}
-	resp, err := core.CallAgentRPC(ctx, svc, agentID, &v2pb.RpcRequest{
+	resp, err := core.CallAgentRPC(ctx, svc, authz.AsAgent(), agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
 			PluginId:  pluginID,
 			Method:    method,

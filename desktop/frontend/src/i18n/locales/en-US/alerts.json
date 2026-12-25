@@ -116,6 +116,7 @@
         "accessToken": "Access token",
         "applicationToken": "Application token",
         "deviceKey": "Device key",
+        "weeklyReport": "Attach a PDF report",
         "hostDetails": "Include details of the host"
     },
     "hint": {
@@ -127,7 +128,7 @@
         "topicId": "Only for a group with topics: the number in the link to a message, before the last one.",
         "botUrl": "The webhook URL of the bot. It is stored encrypted; later only its host is shown.",
         "dingtalkKey": "The secret of a bot with signing. It starts with SEC.",
-        "recipients": "Up to 10 addresses, separated by commas. They see each other. Mails are at least 5 minutes apart, so an alert can come up to 5 minutes after the one before.",
+        "recipients": "Up to 10 addresses, separated by commas. They see each other. Mails are at least 5 minutes apart, so an alert can come up to 5 minutes after the one before. Somebody who leaves the project gets mails until you remove the address here.",
         "webhookUrl": "The webhook URL. It is stored encrypted; later only its host is shown.",
         "ntfyUrl": "The server alone, without the topic. It is stored encrypted; later only its host is shown.",
         "ntfyTopic": "Letters, digits, - and _. It is stored encrypted and not shown again.",
@@ -136,6 +137,7 @@
         "barkUrl": "The Bark server of the app. It is stored encrypted; later only its host is shown.",
         "jsonUrl": "Gets a POST with JSON. It is stored encrypted; later only its host is shown.",
         "jsonKey": "Optional. Lets the receiver check that a message is from this server.",
+        "weeklyReport": "The mail then has the numbers and the first three things to do. The PDF names all hosts concerned. A week with nothing to report has no PDF.",
         "hostDetails": "Sends the IP addresses, MAC address, tags, operating system, hardware and agent version of a host that goes online or offline, waits for approval or is approved."
     },
     "help": {
@@ -187,6 +189,8 @@
         "serverBot": "This server also has its own bot, which is told of all hosts.",
         "otherEvents": "Tell also when",
         "otherEventsHint": "These name who did it, but never commands, output or reasons.",
+        "weeklySummary": "Send a weekly summary",
+        "weeklySummaryHint": "Once a week: disks that are nearly full, security updates that are not installed, the alerts of the week, and hosts that have been offline for more than a day. It is also sent when everything is in order.",
         "keepTarget": "Leave empty to keep {{target}}.",
         "keepStored": "Leave empty to keep the one that is stored.",
         "removeSetting": "Remove the {{what}}"
@@ -194,7 +198,7 @@
     "channels": {
         "how": "How messages are sent",
         "byRule": "A rule sends its alerts to the channels chosen in it. Without one, alerts are only shown here.",
-        "otherEvents": "A channel can also be told of other events, such as a host that goes offline or a terminal that is opened.",
+        "otherEvents": "A channel can also be told of other events, such as a host that goes offline or a terminal that is opened, and get a summary once a week.",
         "howOften": "A channel gets at most one message in 30 seconds, by email one in 5 minutes. It lists up to 50 alerts and 50 hosts and always gives their number.",
         "over": "That an alert is over is sent once it has been over for 10 minutes. One that comes back sooner sends nothing.",
         "retries": "A message that does not arrive is tried 8 times over about 12 hours.",
@@ -236,6 +240,8 @@
         "title": "Sent to channels",
         "opened": "Alert to {{channel}}",
         "resolved": "End of the alert to {{channel}}",
+        "taken": "Who works on it to {{channel}}",
+        "released": "That nobody works on it to {{channel}}",
         "last": "The last {{n}} of {{total}}."
     },
     "detail": {
@@ -366,12 +372,17 @@
         "opened_other": "{{count}} new alerts",
         "resolved_one": "{{count}} alert over",
         "resolved_other": "{{count}} alerts over",
+        "taken_one": "{{count}} alert taken",
+        "taken_other": "{{count}} alerts taken",
+        "released_one": "{{count}} alert given back",
+        "released_other": "{{count}} alerts given back",
         "offline_one": "{{count}} host offline",
         "offline_other": "{{count}} hosts offline",
         "online_one": "{{count}} host online",
         "online_other": "{{count}} hosts online",
         "events_one": "{{count}} other event",
         "events_other": "{{count}} other events",
+        "weeklySummary": "weekly summary",
         "deleted": "Alerts that have been deleted since",
         "these": "messages",
         "none": "No messages yet. Tests are not listed.",
@@ -462,5 +473,42 @@
         "hostLine": "Alerts are muted until {{time}}",
         "hostRuleLine": "Alerts of “{{rule}}” are muted until {{time}}",
         "because": "{{who}}: {{reason}}"
+    },
+    "people": {
+        "take": "Take",
+        "takeFree": "Take {{n}} that nobody has",
+        "takeOver": "Take over",
+        "giveBack": "Give back",
+        "has": "{{who}} is on it",
+        "works": "{{who}} is working on it",
+        "youWork": "You are working on it",
+        "had": "{{who}} worked on it",
+        "since": "Since <time/>",
+        "taken_one": "You are working on {{count}} alert now",
+        "taken_other": "You are working on {{count}} alerts now",
+        "theyHave_one": "{{who}} is already working on it",
+        "theyHave_other": "{{who}} is already working on {{count}} of them",
+        "othersHave_one": "Someone else is already working on {{count}} of them",
+        "othersHave_other": "Others are already working on {{count}} of them",
+        "givenBack": "Given back: nobody is working on it now",
+        "changed": "Nothing changed: the alert is not open any more, or someone else has it",
+        "failed": "Could not change who works on it: {{error}}"
+    },
+    "comments": {
+        "title": "Comments",
+        "number_one": "{{count}} comment",
+        "number_other": "{{count}} comments",
+        "lastTime": "Comments from last time",
+        "same": "Alerts like this one",
+        "span": "{{from}} to {{to}}",
+        "spanBy": "{{from}} to {{to}}, {{who}} worked on it",
+        "placeholder": "What was the cause, and what was done",
+        "post": "Comment",
+        "whoReads": "Everyone who may see this alert can read it. Do not enter passwords.",
+        "tooLong": "{{n}} characters, {{most}} at most",
+        "failed": "Could not save the comment",
+        "delete": "Delete comment",
+        "deleteTitle": "Delete this comment?",
+        "deleteNote": "It cannot be restored."
     }
 }

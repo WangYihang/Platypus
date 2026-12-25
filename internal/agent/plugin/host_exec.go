@@ -150,12 +150,9 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	cmd.Args[0] = req.Command
 	cmd.Dir = req.CWD
 	cmd.WaitDelay = execWaitDelay
-	if len(req.Env) > 0 {
-		env := make([]string, 0, len(req.Env))
-		for k, v := range req.Env {
-			env = append(env, k+"="+v)
-		}
-		cmd.Env = env
+	if err := surround(ctx, cmd, nil, req.Env); err != nil {
+		returnEnvelope(p, stack, failed("exec: "+err.Error()))
+		return
 	}
 	// Not cmd.Output, which loses stderr when the command succeeds. The end of
 	// each stream is kept, so a command that floods does not fill the agent's

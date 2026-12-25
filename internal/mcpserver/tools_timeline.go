@@ -7,9 +7,19 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// timelineTools reads what happened on a host by time.
+// hostWorkTool reads who works on a host.
+func hostWorkTool(ops *operations.Service) Tool {
+	return toolFor(ops.ListHostWork,
+		"Who works on a host now: open terminals, desktops and tunnels, running file transfers and tasks, and commands that run for more than 2 seconds. "+
+			"Look before you restart or stop something there, and tell the user whom it would disturb. It does not say which command, file or port."+untrusted,
+		func(_ *operations.HostWorkRequest, r *operations.HostWorkList) string {
+			return fmt.Sprintf("%d things are done on the host now", len(r.Work))
+		})
+}
+
+// timelineTools reads what happened on a host and who works on it.
 func timelineTools(ops *operations.Service) []Tool {
-	return []Tool{toolFor(ops.ListHostTimeline,
+	return []Tool{hostWorkTool(ops), toolFor(ops.ListHostTimeline,
 		"What happened on a host and to it, newest first, from several sources: changes, logins, failed_logins (only when asked for), commands, connections of its agent, alerts, and platypus (what people did through Platypus). "+
 			"To look around a time, pass since_unix and until_unix. time says whether at_us is when it happened or when a collection first saw it, clock whose clock it is. "+
 			"sources says which sources you may read and which permission the others need; ahead counts events that a wrong clock dates into the future. Paginated: pass next_cursor back as cursor."+

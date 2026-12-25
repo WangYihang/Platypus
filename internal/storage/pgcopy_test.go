@@ -37,7 +37,7 @@ func TestCopySQLiteToPostgres(t *testing.T) {
 	}
 	for table, min := range map[string]int64{
 		"users": 2, "projects": 1, "hosts": 1, "sessions": 1, "activities": 3, "roles": 4,
-		"role_permissions": 32, "enrollment_tokens": 1, "host_list_revs": 1,
+		"role_permissions": 32, "role_host_user_permissions": 1, "enrollment_tokens": 1, "host_list_revs": 1,
 		"host_security_scans": 1, "host_security_latest_scans": 1,
 	} {
 		if counts[table] < min {
@@ -69,6 +69,10 @@ func seedCopySource(t *testing.T, db *storage.DB) (hostID string, lastActivity i
 	proj := seedProject(t, db, "prod", "Prod", admin)
 	if err := db.Roles().Create(ctx, &storage.Role{Slug: "auditor", Name: "Auditor", IsGlobal: true, IsProject: true},
 		[]string{"activity:read"}); err != nil {
+		t.Fatalf("role: %v", err)
+	}
+	if err := db.Roles().Create(ctx, &storage.Role{Slug: "deployer", Name: "Deployer", IsProject: true, HostUser: "deploy"},
+		[]string{"hosts:exec"}); err != nil {
 		t.Fatalf("role: %v", err)
 	}
 	host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{

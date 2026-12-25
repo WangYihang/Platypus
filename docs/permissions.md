@@ -28,7 +28,8 @@ role's permissions under *Admin → Access control*.
 - **The last admin stays.** The last global admin cannot be deleted or get
   another role. A project keeps at least one member with
   `projects:settings`: the last one cannot be removed, get another role or
-  be deleted, and their role cannot lose that permission.
+  be deleted, and their role cannot lose that permission. A member whose
+  [access ends](#access-that-ends) does not count.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it. It never changes its owner's
   account (password, sessions, tokens, role), a second factor, or who must
@@ -60,7 +61,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List and play recordings of terminals and [desktops](remote-desktop.md#the-recording), as the screen showed them, and download those of terminals | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, also [in containers](inventory/software.md#container-terminal), run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates); read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `hosts:exec` | Open terminals, also [in containers](inventory/software.md#container-terminal), run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates), [add and remove SSH keys](inventory/access.md#adding-and-removing-keys) on many hosts; read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
@@ -70,7 +71,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used; [complete commands](#commands-in-the-activity-log) in the activity log | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | | ✓ | ✓ |
-| `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
+| `alerts:ack` | Acknowledge, take and mute alerts, comment on them | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | ✓ | ✓ |
 | `recordings:read-input` | With `recordings:read`, see in recordings [what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
 | `desktops:open` | Open the [remote desktop](remote-desktop.md) of any host of the project, with mouse and keyboard; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
@@ -185,11 +186,13 @@ shortened, too. A token needs the scope as well.
 A new user:
 
 1. Open *Admin → Users* and choose **New user**.
-2. Enter a name and a first password of at least 8 characters. Leave the
+2. Keep **Send an invitation link** and write whom it is for. To choose the
+   name and a first password for them, take **Set a password myself**. Leave the
    global role at **Viewer**: by itself it shows no project.
 3. Under *Projects* choose **Add project**, then the project and the role
    in it. Repeat for more projects.
-4. **Create**. The user and all of their projects are saved together, or
+4. **Create link**, and send the link to that person. They choose their user
+   name and password. The user and all of their projects are saved together, or
    nothing is.
 
 Signed in, they see that project and no other. To change it later, choose
@@ -204,6 +207,52 @@ possible each minute, and each try is in the project's activity log.
 
 Both offer every role marked for projects, custom ones too, that holds no
 more than you do. A user without a project can sign in and sees none.
+
+## Access that ends
+
+Access to a project can end by itself, for example that of a contractor. Choose when under
+**Access ends**: in *New user*, for each project of an invitation, and when you add a member.
+*Settings → Members* shows the end to everybody in the project; **Change end** moves it or
+takes it away. A new role keeps the end.
+
+- From that moment the server refuses the member in this project, and their tokens too. Their
+  terminals, remote desktops, transfers and tunnels there close within about 15 seconds, and their
+  schedules turn off at the next run. The address of a file preview that is open already
+  works for up to 5 minutes more.
+- **Mails go on**, also after you remove a member: take their address out of the [mail channels](alerts.md#email) of the project.
+- The account stays, with its other projects. The activity log of the project has
+  `project.member_end`.
+- **Nobody gives more time than they have.** Somebody whose own access ends cannot add, change or
+  remove a member whose access lasts longer, nor move their own end further away. The
+  same holds for the password of such a user and for a role that the project uses.
+- A project keeps an admin whose access has no end. Without one, no admin can be added
+  with an end.
+- The role on the server has no end.
+
+## Links to join and for a new password
+
+A link to join comes from **New user**, one for a forgotten password from
+**Reset password** in the same list (`admin:users`).
+
+- **Whoever has the link can use it.** Send it only to the person it is for. Before you
+  make one for a password, make sure who asks. The link is shown once; the server
+  keeps only a hash of it.
+- It **works once**: an invitation for 7 days, a link for a password for 24 hours. A new
+  link for the password of a user replaces the one before, and so does a new password.
+- **It gives what you could give yourself**, and this is checked again when it is
+  used. If you have lost a right that it needs by then, or a role or project in it
+  is gone or now makes an administrator, it does not work. *Links not used yet*
+  below the list of users says so. There you can also **take back** a link.
+- When an administrator resets your password, the links that you made stop working, like your
+  tokens.
+- **No invitation makes an administrator.** Invite first, then change the role. A link for
+  the password of an administrator takes your own password and code when you make it.
+- **A second factor stays.** After a new password, signing in still takes the code. The
+  new password ends the sessions and tokens of the user.
+- Who made, took back or used a link, and when, is in the activity log. The column *Joined* in the
+  list of users says who joined with a link, and who made it.
+- A new user name cannot differ from another one only in upper and lower case. Users who have such
+  names already keep them.
 
 ## Roles as JSON
 

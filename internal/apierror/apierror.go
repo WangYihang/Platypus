@@ -53,6 +53,7 @@ const (
 	CodeWouldDelete              Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
 	CodeUploadPosition           Code = "upload_position"              // The upload is at another place (upload).
 	CodeNoSpace                  Code = "no_space"                     // The host's disk has no room for it.
+	CodeHostUser                 Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired     Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetup        Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
 )
@@ -84,6 +85,7 @@ var Codes = []Info{
 	{CodeAlreadyExists, http.StatusConflict, "no"},
 	{CodeAlreadyRunning, http.StatusConflict, "once that job has ended"},
 	{CodeNeedsAgentUpgrade, http.StatusConflict, "after upgrading the agent"},
+	{CodeHostUser, http.StatusConflict, "after changing the host or the role"},
 	{CodeUnsupportedPlugin, http.StatusConflict, "no"},
 	{CodePublisherNotTrusted, http.StatusConflict, "after trusting the key"},
 	{CodePublisherKeyConflict, http.StatusConflict, "no"},

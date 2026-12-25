@@ -344,10 +344,13 @@ tasks:
       osv-scanner fails on any advisory, reached or not. Needs the network.
       .github/workflows/vulns.yaml runs it every week.
     cmds:
-      - '{{.GO_RUN_TOOL}} github.com/google/osv-scanner/v2/cmd/osv-scanner@{{.OSV_SCANNER_VERSION}} scan source -r .'
-      - '{{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./...'
-      - cmd: '{{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./...'
-        dir: desktop
+      # All of them, so that one finding does not hide the others.
+      - |
+        rc=0
+        {{.GO_RUN_TOOL}} github.com/google/osv-scanner/v2/cmd/osv-scanner@{{.OSV_SCANNER_VERSION}} scan source -r . || rc=1
+        {{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./... || rc=1
+        (cd desktop && {{.GO_RUN_TOOL}} {{.GOVULNCHECK}} -tags {{.WAILS_TAGS}} ./...) || rc=1
+        exit $rc
 
   gen:
     desc: 'Protobuf, swagger, config reference, Helm copies  [-- proto swagger config helm rdp python]'
@@ -852,6 +855,14 @@ tasks:
       - task: _e2e
         vars: { SCRIPT: screenshots }
 
+  e2e:browser-demo:
+    desc: Build the demo in the browser (desktop/frontend/demo) and test its files
+    cmds:
+      - task: _deps:frontend
+      - task: e2e:deps
+      - cd desktop/frontend && pnpm run build:demo
+      - cd e2e && pnpm run browser-demo {{.CLI_ARGS}}
+
   perf:web:
     desc: How fast the web UI is, on a slow line and with 1,000 hosts
     summary: |
@@ -1295,7 +1306,8 @@ tasks:
   _test:python:
     internal: true
     dir: sdk/python
-    deps: [_gen:python]
+    # One test runs the TypeScript client against the same server.
+    deps: [_gen:python, "_deps:sdk-ts"]
     cmds:
       - .venv/bin/python -m pytest -q
 
@@ -1339,6 +1351,8 @@ tasks:
     deps: [_deps:frontend, _deps:e2e]
     cmds:
       - pnpm exec tsc --noEmit
+      # Apart, as the demo reads files outside this folder, which the server image does not have.
+      - pnpm exec tsc --noEmit -p demo
       - pnpm exec tsc --noEmit -p ../../e2e
       - pnpm run lint
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -289,7 +290,7 @@ func (s *Service) searchHostDiskSpace(ctx context.Context, c *Call, req *SearchD
 		return nil, Errorf(apierror.CodeInvalidArgument, "mountpoint is required")
 	}
 	c.setMeta("mountpoint", TruncateForAudit(req.Mountpoint, 256))
-	ctx, stop := s.newHostAccess(c).WatchAccess(ctx)
+	ctx, stop := s.newHostAccess(c, "").WatchAccess(ctx)
 	defer stop()
 	start := s.now()
 	reply, err := s.askDiskSpace(ctx, c, req.Mountpoint, req.OnProgress)
@@ -340,7 +341,7 @@ func (s *Service) askDiskSpace(ctx context.Context, c *Call, mountpoint string, 
 	defer cancel(nil)
 	silent := time.AfterFunc(diskSpaceSilence, func() { cancel(context.DeadlineExceeded) })
 	defer silent.Stop()
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_DISK_SPACE, meta, "disk-space")
+	stream, err := core.Streams(sess, c.hostAs()).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_DISK_SPACE, meta, "disk-space")
 	if err != nil {
 		return nil, streamCut(ctx, err)
 	}

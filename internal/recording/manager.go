@@ -146,6 +146,7 @@ type BeginInput struct {
 	HostID    string
 	AgentID   string
 	UserID    string
+	HostUser  string // as whom the shell runs, "" for the agent's own user
 	Shell     string
 	Title     string
 	Cols      uint32
@@ -209,6 +210,7 @@ func (m *Manager) createRow(ctx context.Context, id, kind, file string, in Begin
 		HostID:    in.HostID,
 		AgentID:   in.AgentID,
 		UserID:    in.UserID,
+		HostUser:  in.HostUser,
 		Cols:      int(in.Cols),
 		Rows:      int(in.Rows),
 		Shell:     in.Shell,

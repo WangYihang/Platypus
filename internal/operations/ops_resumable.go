@@ -160,20 +160,20 @@ func (s *Service) registerResumable() {
 	s.ListResumableJobs = define(s, Spec{Name: "list_resumable_jobs", Action: authz.HostsRead}, s.listResumableJobs)
 	s.GetResumableJob = define(s, Spec{Name: "get_resumable_job", Action: authz.HostsRead}, s.getResumableJob)
 	s.StartResumableJob = define(s, Spec{
-		Name: "start_resumable_job", Action: authz.RPCInvoke, SideEffect: Destructive, RateLimited: true,
+		Name: "start_resumable_job", Action: authz.RPCInvoke, HostUser: HostUserReport, SideEffect: Destructive, RateLimited: true,
 		Audit: resumableAudit("resumable_job.start"),
 	}, s.startResumableJob)
 	s.CancelResumableJob = define(s, Spec{
-		Name: "cancel_resumable_job", Action: authz.RPCInvoke, SideEffect: Destructive,
+		Name: "cancel_resumable_job", Action: authz.RPCInvoke, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: resumableAudit("resumable_job.cancel"),
 	}, s.cancelResumableJob)
 	s.ListResumableSchedules = define(s, Spec{Name: "list_resumable_schedules", Action: authz.HostsRead}, s.listResumableSchedules)
 	s.CreateResumableSchedule = define(s, Spec{
-		Name: "create_resumable_schedule", Action: authz.RPCInvoke, SideEffect: Additive,
+		Name: "create_resumable_schedule", Action: authz.RPCInvoke, HostUser: HostUserReport, SideEffect: Additive,
 		Audit: resumableAudit("resumable_schedule.create"),
 	}, s.createResumableSchedule)
 	s.DeleteResumableSchedule = define(s, Spec{
-		Name: "delete_resumable_schedule", Action: authz.RPCInvoke, SideEffect: Destructive,
+		Name: "delete_resumable_schedule", Action: authz.RPCInvoke, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: resumableAudit("resumable_schedule.delete"),
 	}, s.deleteResumableSchedule)
 }
@@ -259,10 +259,11 @@ func (s *Service) agentInProject(ctx context.Context, c *Call, agentID string) (
 	default:
 		res.Hosts = []authz.Host{{ID: h.ID, ProjectID: h.ProjectID, AgentID: h.AgentID}}
 	}
-	if err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res); err != nil {
+	as, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res)
+	if err != nil {
 		return nil, refuse(fromAuthz(err))
 	}
-	c.Host, c.Resource = h, res
+	c.Host, c.Resource, c.As = h, res, as
 	return h, nil
 }
 

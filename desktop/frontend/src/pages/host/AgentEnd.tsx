@@ -18,6 +18,7 @@ import { ApiError } from "@/lib/apiError";
 import { hostName } from "@/lib/hostName";
 import { useT } from "@/i18n";
 
+import { OthersAtWork } from "./work/later";
 import { cleanupCommand, supervisorCommand } from "./agentEndCommands";
 
 interface Props {
@@ -70,7 +71,9 @@ export function StopAgentDialog({ host, open, onOpenChange, onDone }: Omit<Props
                 confirmLabel={t("host:stop.confirm")}
                 destructive
                 onConfirm={stop}
-            />
+            >
+                <OthersAtWork projectID={host.project_id} hostIDs={[host.id]} />
+            </ConfirmDialog>
             {stopped && (
                 <Outcome title={t("host:stop.done", { host: name })} onClose={() => setStopped(undefined)}>
                     <StartCommand stopped={stopped} windows={host.os === "windows"} />
@@ -135,6 +138,7 @@ export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Pro
                 destructive
                 onConfirm={remove}
             >
+                <OthersAtWork projectID={host.project_id} hostIDs={[host.id]} />
                 <Field label={t("host:remove.type", { host: name })}>
                     <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
                 </Field>

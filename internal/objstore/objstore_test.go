@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -63,7 +64,12 @@ func TestLocalLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Files that are not objects stay invisible.
-	_ = os.WriteFile(filepath.Join(root, "recordings", ".tmp-123"), []byte("partial"), 0o600)
+	fresh, old := filepath.Join(root, "recordings", ".tmp-123"), filepath.Join(root, "recordings", ".tmp-old")
+	for _, f := range []string{fresh, old} {
+		_ = os.WriteFile(f, []byte("partial"), 0o600)
+	}
+	past := time.Now().Add(-25 * time.Hour)
+	_ = os.Chtimes(old, past, past)
 	l, err := objstore.NewLocal(root)
 	if err != nil {
 		t.Fatal(err)
@@ -76,6 +82,13 @@ func TestLocalLayout(t *testing.T) {
 	_ = l.List(context.Background(), "recordings/", func(i objstore.Info) error { keys = append(keys, i.Key); return nil })
 	if strings.Join(keys, ",") != "recordings/old.cast" {
 		t.Fatalf("list = %v", keys)
+	}
+	// Only what no Put can still be writing is deleted.
+	if _, err := os.Stat(fresh); err != nil {
+		t.Error("a file being written was deleted")
+	}
+	if _, err := os.Stat(old); err == nil {
+		t.Error("what a stopped server left is still there")
 	}
 	if err := objstore.PutBytes(context.Background(), l, "release-cache/v1/x", []byte("y"), objstore.PutOptions{}); err != nil {
 		t.Fatal(err)

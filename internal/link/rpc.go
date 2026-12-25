@@ -25,6 +25,12 @@ func (e *NotSentError) Unwrap() error { return e.Err }
 // *NotSentError that the request never left. A failure the peer reports is in
 // RpcResponse.Error, with a nil error.
 func CallRPC(ctx context.Context, sess *Session, req *v2pb.RpcRequest, correlationID string) (*v2pb.RpcResponse, error) {
+	return CallRPCOn(ctx, sess, v2pb.StreamType_STREAM_TYPE_RPC, nil, req, correlationID)
+}
+
+// CallRPCOn is CallRPC on a stream of another type that carries one RPC. If the
+// peer closed it without reading req, the answer says why.
+func CallRPCOn(ctx context.Context, sess *Session, typ v2pb.StreamType, metadata []byte, req *v2pb.RpcRequest, correlationID string) (*v2pb.RpcResponse, error) {
 	if req == nil {
 		return nil, errors.New("link: CallRPC: nil request")
 	}
@@ -33,20 +39,22 @@ func CallRPC(ctx context.Context, sess *Session, req *v2pb.RpcRequest, correlati
 	if err != nil {
 		return nil, &NotSentError{Err: fmt.Errorf("link: CallRPC write: %w", err)}
 	}
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_RPC, nil, correlationID)
+	stream, err := sess.OpenContext(ctx, typ, metadata, correlationID)
 	if err != nil {
 		return nil, &NotSentError{Err: fmt.Errorf("link: CallRPC open: %w", err)}
 	}
 	defer func() { _ = stream.Close() }()
 
+	var resp v2pb.RpcResponse
 	if err := writeFramePayload(stream, payload); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		if ReadFrame(stream, &resp) == nil {
+			return &resp, nil
+		}
 		return nil, fmt.Errorf("link: CallRPC write: %w", err)
 	}
-
-	var resp v2pb.RpcResponse
 	if err := ReadFrame(stream, &resp); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

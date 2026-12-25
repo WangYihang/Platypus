@@ -52,7 +52,7 @@ keys/                ca.kek, cert.pem and key.pem
 SHA256SUMS           last, as it is made while writing; `sha256sum -c` reads it
 ```
 
-- **Files.** Everything in the data directory except a short list, so that a folder that comes later is not forgotten. Left out: what the server fetches or makes again (`release-cache`, `geo`, `spool`), `bootstrap.secret`, and `recordings` unless `--recordings` is given. Plugins and your own `releases/` are in.
+- **Files.** Everything in the data directory except a short list, so that a folder that comes later is not forgotten. Left out: what the server fetches or makes again (`release-cache`, `geo`, `spool`), files sent to many hosts (`bulk-files`, gone after 7 days), `bootstrap.secret`, and `recordings` unless `--recordings` is given. Plugins and your own `releases/` are in.
 - **Order.** The database first, then the files. A file deleted in between is only missing; a recording without its file already answers `410 Gone`.
 - **Space.** The copy of the database lies in the data directory for a moment, because `/tmp` in the container has 64 MB. The command checks the free space first and deletes the copy also after an error.
 - **Keys.** The command reads the KEK from where the server has it, so it works for a Compose secret, a systemd credential and a key in the data directory. Without a password it stops. A forgotten password cannot be recovered; the command says so before and after.
@@ -201,7 +201,7 @@ Few and exact tests in Go: a backup taken during writes and restored; each refus
 
 1. **After v2.0.0**, not before.
 2. **Migration numbers.** `server_state` is 000121. The migration lint fails until 000113 and 000115 to 000120 are on `main`. If one of them is not needed after all, give this one the next free number.
-3. **`scripts/secure-from`** says v2.0.0. Look at it before the first release that has a `release.json`; it must name v2.0.0-rc.3 or later.
+3. **`scripts/secure-from`** says v2.1.0, the first release that has a `release.json`.
 4. **Changelog.** The entries stand under "Unreleased". A merge of `main` after a release can move them under that release without a conflict.
 5. **The guides** say v2.1.0 for the first version that can be upgraded with the script. Change that if the release gets another number.
 6. **Run `scripts/task check`** once more on the result.

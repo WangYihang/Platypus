@@ -11,7 +11,7 @@
 - 命令运行期间，主机的管理员能在进程列表里看到令牌，在 Linux 上其他用户也能看到。如果 Windows 记录命令行，令牌会写进安全日志。
 - 脚本会把程序和服务端给出的校验和对比，不一致就不运行。
 - 手动启动 agent 时，`GET /api/v1/install/trust` 给出 `--server-key`（`PLATYPUS_SERVER_KEY`）和 `--tls-ca`
-  （`PLATYPUS_TLS_CA`；或 `--tls-ca-file`）的值。只有主机自己不会信任服务端的证书时，才有 CA。
+  （`PLATYPUS_TLS_CA`；或 `--tls-ca-file`）的值。密钥可能以连字符开头，因此请使用等号，写作 `--server-key=KEY`。只有主机自己不会信任服务端的证书时，才有 CA。
 
 ### 一个数据目录只运行一个 agent
 

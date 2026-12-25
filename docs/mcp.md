@@ -168,6 +168,7 @@ two hosts have the same name, give the project too.
 | What the client can look at | Tools | Permission |
 |---|---|---|
 | Projects | `list_projects` | none |
+| [Who works on a host now](hosts.md#who-works-on-a-host): look before a restart | `list_host_work` | `activity:read`, which no ready-made choice of access has: add it yourself |
 | Hosts, with tags, notes and [latency](hosts.md#latency) | `list_hosts`, `get_host`, `get_host_annotations` | `hosts:read` |
 | [Usage](hosts.md#usage) over time: CPU, memory, disks, network | `host_metrics` | `hosts:read` |
 | Processes, at most 500 | `list_processes` | `hosts:read` |

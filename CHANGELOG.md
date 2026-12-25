@@ -7,6 +7,62 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.2.0)
 
+- (roles) **Run as a chosen user of the host** (#618): a role for projects can name a user of the
+  hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions and package updates of
+  its people then run as that user, or not at all: a host without the user, or with an
+  older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files, starting and stopping services, disk space, SSH keys on many hosts
+  and generic calls of plugins that do such things are refused with such a role, and *manage plugins* does not count. Port
+  forwarding, desktops and reports work as before. Nothing changes for roles without a user, and global admins are not affected.
+  Upgrade all servers before a role names a user. For Linux; macOS and BSD are built, not tried; Windows refuses. Migration 000137.
+- (users) **Invite somebody with a link** (#657): *New user* makes a link, and
+  whoever opens it chooses their user name and password. *Reset password* makes one
+  for a forgotten password. A link works once, for 7 days or 24 hours, and gives only
+  what its maker may still give when it is used. *Admin → Users* lists the open ones.
+  Routes `/api/v1/account-links`, `/api/v1/users/{id}/password-link` and
+  `/api/v1/auth/link`. Migrations 000132 and 000134.
+- (users) A new user name cannot have characters that nobody sees, such as a
+  zero-width space, or differ from another one only in upper and lower case: it
+  would look like the name of somebody else. Names that exist stay as they are.
+- (projects) **Access that ends by itself** (#653): a member of a project can have an
+  end, set in *New user*, in an invitation, in *Add member* and with *Change end*. From
+  then on they and their tokens are refused in this project, and what they have
+  open there closes. Whoever has an end gives nobody more time than that, and a
+  project keeps an admin without one. In the API `ends_at` and `no_end`. During a
+  rolling update no end can be set until every server is upgraded. Migration 000133.
+- (inventory, hosts) **SSH keys on many hosts** (#650): *Inventory → SSH keys → Remove keys…* removes
+  keys from every account of every host, *Hosts → Add SSH keys…* adds them for one user. A host
+  where nobody who can become root could sign in by SSH afterwards waits for an approval. The old files stay on the
+  hosts, and *Restore…* puts them back. For Linux hosts; needs `hosts:exec`. API: `POST ssh_keys/add`,
+  `ssh_keys/remove` and `bulk_tasks/{id}/restore` of a project. See
+  [the guide](docs/inventory/access.md#adding-and-removing-keys).
+- (hosts, files) **One file to many hosts** (#651): *Hosts → Send file…* writes a file of up to 64 MiB
+  to the same path on many Linux hosts, five at a time and none after a failure. The old file stays beside it, in
+  `.platypus`, and *Restore old file…* puts it back. **The server now keeps such a file**, encrypted, until
+  7 days after the task ended (`bulk-files/` in the object store; not in a backup). Needs `files:write` and an
+  updated agent (`file_upload_exact`). API: `POST files/held` and `files/send` of a project; hosts have `takes_files`. See
+  [the guide](docs/transfers.md#one-file-to-many-hosts).
+- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
+  and staged.
+- (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
+  tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
+  a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
+  `GET /api/v1/projects/{pid}/host_work`; MCP: `list_host_work`. See
+  [the guide](docs/hosts.md#who-works-on-a-host). Migration 000135.
+- (alerts) **Who works on an alert, and comments** (#655): *Take* shows the others your name in place of the state,
+  *Take over* and *Give back* are in the details. Comments say what was wrong and what was done, and are shown again
+  when the same happens on that host. A channel that told of the alert also tells when it is taken, silently, and
+  when it is given back. **The JSON of a webhook has two new values of an alert's `event`, `taken` and `released`**, and
+  `taken_by`. In Chinese the open state is now 未确认. API: `POST alerts/take`, `alerts/release` and
+  `alerts/{id}/comments`; command line: `alert take`. During a rolling update a server that is not upgraded yet can send such a
+  message without its proper text. See [the guide](docs/alerts.md#who-works-on-an-alert). Migration 000136.
+- (alerts) **A weekly summary to a channel** (#654): disks that are nearly full, security updates that are not installed,
+  the alerts of the week and hosts that are gone, at a weekday and time of your choice and in the language of the channel.
+  Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
+  [the guide](docs/alerts.md#weekly-summary). Migration 000138.
+  **A mail has the whole lists as a PDF**, in the style of the host report, with what to do first. API: the setting
+  `weekly_report` of a mail channel.
+- (alerts) **Mails have a designed page** (#654), also in dark mode. Nothing is fetched when a mail is opened, and the plain text
+  stays for programs without HTML.
 - (ui) **A browser no longer offers to add a second server**, which its page may not
   connect to. It says to open the address of the other server instead; the desktop app
   still connects to several, and `Alt+1` to `Alt+9` belong to it.
@@ -14,6 +70,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a remote desktop and *Show more*. The preview of a recording is a dialog now.
 - (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
   containers takes them in turn, and names each one that the time did not reach.
+  A runtime that takes too long is named, and what it had said before is kept. Needs
+  `sys-containers-linux` 1.0.2, which still has to be signed and staged.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -109,6 +167,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.2.0)
 
+- (server) A browser or proxy that refuses compression as `gzip;Q=0` or `gzip;q=0.` gets an answer without
+  it. Thanks to @basil-k-aji-dev (#671).
 - (files) An upload of several parts could fail when the agent confirmed a part very early.
   The old file stayed as it was.
 
@@ -118,6 +178,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   reference under *Help*, which needs a sign-in; it has a `curl` command for each
   route in place of *Try it out*. `/swagger/doc.json` stays, without a sign-in. The
   server binary is 12.4 MB smaller ([upgrading](docs/upgrading.md#from-v210-to-v220), #663).
+
+## v2.1.0 (2026-12-25)
 
 ### Added (v2.1.0)
 
@@ -408,6 +470,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (install, agents) **The install command works with every server key.** The key of about
+  one server in 64 starts with `-`. There the agent stopped with `expected string value`:
+  on Windows, and with a command that runs an installed `platypus-agent`. The key stays
+  as it is. With v2.0.0, write `--server-key=` with an equals sign in place of the blank;
+  the Windows script has it in the line that starts with `& $Bin`.
 - (enrollment) The step *Plugins* offers two choices that are true, the required plugins
   only or all, instead of six sets that every host got anyway. It fits on a phone.
 - (access) **What gives access or goes on after a request** asks again, with the write

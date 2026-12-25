@@ -22,6 +22,7 @@ const (
 type line struct {
 	text  string
 	tells int
+	host  string // when it is about one
 }
 
 // lines tell of everything that was read, in its order, which has the most
@@ -33,7 +34,7 @@ func (m message) lines() []line {
 	state := func(h storage.NoticedHost) string { return fmt.Sprint(h.Online, h.ChangedAt > 0) }
 	out = append(out, together(m.hosts, state, noticed, m.hostsLine, m.hostLine)...)
 	for _, e := range m.events {
-		out = append(out, line{m.eventLine(e), 1})
+		out = append(out, line{text: m.eventLine(e), tells: 1})
 	}
 	return out
 }
@@ -61,11 +62,12 @@ func together[T any](all []T, kind func(T) string, host func(T) (id, name string
 			}
 		}
 		if len(names) < togetherFrom {
-			out = append(out, line{one(v), 1})
+			_, name := host(v)
+			out = append(out, line{one(v), 1, name})
 			continue
 		}
 		told[k] = true
-		out = append(out, line{many(byKind[k], names), len(byKind[k])})
+		out = append(out, line{text: many(byKind[k], names), tells: len(byKind[k])})
 	}
 	return out
 }
@@ -82,13 +84,13 @@ func (m message) someNames(names []string) string {
 // alertKind is the same for alerts that say the same of their hosts: of one
 // rule, severity and subject, such as a disk or a service.
 func alertKind(a storage.NoticedAlert) string {
-	key, _ := json.Marshal([]any{a.Event, a.RuleID, a.Severity, unmeasured(a.Texts.Title, a.Title), overSince(a), unmeasured(a.Texts.ResolvedReason, a.ResolvedReason)})
+	key, _ := json.Marshal([]any{a.Event, a.RuleID, a.Severity, unmeasured(a.Texts.Title, a.Title), overSince(a), a.TakenBy, unmeasured(a.Texts.ResolvedReason, a.ResolvedReason)})
 	return string(key)
 }
 
-// overSince: a new alert that is told so late that it is over.
+// overSince: news of an alert that is told so late that it is over.
 func overSince(a storage.NoticedAlert) bool {
-	return a.Event == storage.AlertEventOpened && a.State == storage.AlertResolved
+	return a.Event != storage.AlertEventResolved && a.State == storage.AlertResolved
 }
 
 // unmeasured is t without what differs from host to host, or its English
@@ -122,6 +124,7 @@ func (m message) alertsLine(same []storage.NoticedAlert, hosts []string) string 
 	default:
 		out = manyAlerts.In(l, m.label(a), n, names, m.sameTitle(same))
 	}
+	out = m.then(out, m.holder(a))
 	switch {
 	case overSince(a):
 		return m.then(out, isOver.In(l))
@@ -131,10 +134,27 @@ func (m message) alertsLine(same []storage.NoticedAlert, hosts []string) string 
 	return out
 }
 
-// label is the severity of an alert, or that it is over.
+// holder says who works on an alert, "" when that is no news.
+func (m message) holder(a storage.NoticedAlert) string {
+	on := a.Event == storage.AlertEventTaken || a.Event == storage.AlertEventOpened && a.State == storage.AlertOpen && a.TakenBy != ""
+	switch {
+	case a.Event == storage.AlertEventReleased:
+		return nobodyHas.In(m.language)
+	case on && a.TakenByName != "":
+		return takenBy.In(m.language, a.TakenByName)
+	case on:
+		return takenByOne.In(m.language)
+	}
+	return ""
+}
+
+// label is the severity of an alert, or what became of it.
 func (m message) label(a storage.NoticedAlert) string {
-	if a.Event == storage.AlertEventResolved {
+	switch a.Event {
+	case storage.AlertEventResolved:
 		return over.In(m.language)
+	case storage.AlertEventTaken:
+		return taken.In(m.language)
 	}
 	return severityWord(m.language, a.Severity)
 }
@@ -198,9 +218,10 @@ func (m message) alertLine(a storage.NoticedAlert, detail bool) string {
 	switch {
 	case a.Event == storage.AlertEventResolved:
 		line = m.then(line, m.reason(a))
-	case detail:
+	case detail && a.Event == storage.AlertEventOpened:
 		line = m.then(line, m.language.Sentences(a.Detail, a.Texts.Detail))
 	}
+	line = m.then(line, m.holder(a))
 	if overSince(a) { // told late, after an outage of the receiver
 		line = m.then(line, isOverSince.In(m.language, utc(time.UnixMilli(a.FinishedAt))))
 	}

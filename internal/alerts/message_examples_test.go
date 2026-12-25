@@ -47,6 +47,10 @@ func exampleMessages() map[string]jsonBody {
 	m.hosts, m.hostsAll = []storage.NoticedHost{{ID: host, Name: name, Online: true, At: since}}, storage.HostCounts{Online: 1}
 	out["host_events"] = m.json()
 
+	m = base
+	m.summary = exampleSummary(now)
+	out["weekly_summary"] = m.json()
+
 	about, alice := &storage.EventHost{ID: host, Name: name}, storage.EventActor{Type: "user", ID: "0197a1b1-22d3-7e4f-8a5b-6c7d8e9f0a1b", Name: "alice"}
 	data := map[string]storage.EventData{
 		storage.EventHostPending:            {Actor: storage.EventActor{Type: "agent", ID: "0197a1c2-4f00-7b3a-9c8d-7e6f5a4b3c2d"}, Host: about},
@@ -66,6 +70,28 @@ func exampleMessages() map[string]jsonBody {
 		out[event] = m.json()
 	}
 	return out
+}
+
+func exampleSummary(now time.Time) *storage.WeeklySummary {
+	seen := now.Add(-46 * time.Hour)
+	host := func(name string) storage.SummaryHost {
+		return storage.SummaryHost{ID: "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10", Name: name}
+	}
+	db, web, ams, sjc, mail, files := host("db-fra-01"), host("web-fra-01"), host("web-ams-01"), host("db-sjc-01"), host("mail-fra-01"), host("files-ams-01")
+	db.Disk, db.Percent, web.Disk, web.Percent = "/var", 96, "/", 91
+	ams.Updates, sjc.Updates, mail.Updates = 23, 18, 1
+	files.LastSeenAt = &seen
+	return &storage.WeeklySummary{
+		From: now.Add(-week), To: now, TimeZone: "Asia/Shanghai", Hosts: 18,
+		DisksNearlyFull: storage.SummaryHosts{Count: 2, First: []storage.SummaryHost{db, web}},
+		SecurityUpdates: storage.SummaryHosts{Count: 5, First: []storage.SummaryHost{ams, sjc, mail}},
+		Alerts: storage.WeekAlerts{
+			Opened: 14, Active: 3, BySeverity: map[string]int{"critical": 1, "high": 5, "medium": 8},
+			MostFrequent: &storage.WeekRule{Name: "High usage", Kind: storage.AlertUsageHigh, Count: 6},
+		},
+		Offline:     storage.SummaryHosts{Count: 1, First: []storage.SummaryHost{files}},
+		WithoutData: storage.SummaryHosts{Count: 2, First: []storage.SummaryHost{host("build-mac-01"), host("ci-ams-03")}},
+	}
 }
 
 // The examples in the web UI and in the guides are what is really sent.

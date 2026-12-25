@@ -59,6 +59,8 @@ tested where, and the limits, are on the website's platform page
 | Come back after a reboot | **sys-cron-reboot-linux**: `install_reboot`. | — | — |
 | See system information | **sys-info**: `sys_info`. /proc, /sys and /etc. | the same | the same |
 | See hardware and kernel health | **sys-hardware-linux**: `collect_hardware`. CPU, memory, PCI and USB devices, disks with their health and arrays, kernel modules and the state of the running kernel, from /proc, /sys and the output of smartctl. | — | — |
+| Look at PostgreSQL, MySQL, MariaDB and Redis | **sys-databases-linux**, not installed by default: `report`. What psql, mysql and redis-cli print for the fixed queries of its manifest, and /proc. | — | — |
+| Look at Nginx and Caddy | **sys-web-servers-linux**, not installed by default: `report`. The configuration and logs of Nginx and Caddy, and the output of their own check of it. | — | — |
 | See processes | **sys-procs-linux**: `process_list`. /proc. | **sys-procs-darwin**: `process_list`. The output of ps. | **sys-procs-windows**: `process_list`. Win32_Process, through PowerShell. |
 | See disk usage | **sys-disk-linux**: `list_filesystems`. The output of df. | **sys-disk-darwin**: `list_filesystems`. The output of df. | **sys-disk-windows**: `list_filesystems`. Get-PSDrive, through PowerShell. |
 | See mounts and volumes | **sys-mounts-linux**: `list_mounts`. /proc/mounts and /etc/fstab. | **sys-mounts-darwin**: `list_mounts`. The output of mount. | **sys-mounts-windows**: `list_mounts`. Get-Volume, through PowerShell. |

@@ -30,7 +30,7 @@ func TestKeepAdmin_LastAdmin(t *testing.T) {
 	if err := repo.RemoveMemberKeepAdmin(ctx, p.ID, a.ID, adminPerm); !errors.Is(err, storage.ErrLastProjectAdmin) {
 		t.Fatalf("remove last admin: %v", err)
 	}
-	if err := repo.SetMemberRoleKeepAdmin(ctx, p.ID, a.ID, user.RoleOperator, adminPerm); !errors.Is(err, storage.ErrLastProjectAdmin) {
+	if err := repo.SetMemberKeepAdmin(ctx, a.ID, storage.Membership{ProjectID: p.ID, Role: user.RoleOperator}, adminPerm); !errors.Is(err, storage.ErrLastProjectAdmin) {
 		t.Fatalf("demote last admin: %v", err)
 	}
 	if err := repo.RemoveMemberKeepAdmin(ctx, p.ID, b.ID, adminPerm); err != nil {
@@ -39,10 +39,10 @@ func TestKeepAdmin_LastAdmin(t *testing.T) {
 	if err := repo.RemoveMemberKeepAdmin(ctx, p.ID, b.ID, adminPerm); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("remove non-member: %v", err)
 	}
-	if err := repo.SetMemberRoleKeepAdmin(ctx, p.ID, b.ID, user.RoleAdmin, adminPerm); err != nil {
+	if err := repo.SetMemberKeepAdmin(ctx, b.ID, storage.Membership{ProjectID: p.ID, Role: user.RoleAdmin}, adminPerm); err != nil {
 		t.Fatalf("add second admin: %v", err)
 	}
-	if err := repo.SetMemberRoleKeepAdmin(ctx, p.ID, a.ID, user.RoleViewer, adminPerm); err != nil {
+	if err := repo.SetMemberKeepAdmin(ctx, a.ID, storage.Membership{ProjectID: p.ID, Role: user.RoleViewer}, adminPerm); err != nil {
 		t.Fatalf("demote one of two admins: %v", err)
 	}
 }

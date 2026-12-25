@@ -1,0 +1,44 @@
+package vulnerabilities
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// make.py lays this file over the package, so that the product's own comparison makes the data.
+func TestListForDemo(t *testing.T) {
+	dir := os.Getenv("DEMO_DIR")
+	for platform, version := range map[string]string{"debian": "12", "ubuntu": "24.04", "rocky": "9"} {
+		s, name := ReleaseOf(platform, version)
+		data, err := s.Read(context.Background(), filepath.Join(dir, s.File()), func(r string) bool { return r == name })
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, platform+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var installed []Package
+		if err := json.Unmarshal(raw, &installed); err != nil {
+			t.Fatal(err)
+		}
+		r := &release{Source: s, name: name, known: map[string]*storage.VulnerablePackage{}, entries: func(n string) []Entry { return data.Entries(name, n) }}
+		found := map[string][]*storage.VulnerablePackage{}
+		for _, p := range installed {
+			list, _ := s.judged([]Package{p})
+			found[p.Name+"="+p.Version] = r.match(list)
+		}
+		out, err := json.Marshal(found)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, platform+".found.json"), out, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

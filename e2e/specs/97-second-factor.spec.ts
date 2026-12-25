@@ -20,6 +20,7 @@ async function newAdmin(page: Page): Promise<string> {
     await loginAsAdmin(page);
     await page.goto(`${baseURL}/admin/users`);
     await page.getByRole("button", { name: "New user" }).click();
+    await page.getByRole("radio", { name: "Set a password myself" }).click();
     await page.getByLabel("Username", { exact: true }).fill(username);
     await page.getByLabel("Initial password").fill(ADMIN_PASSWORD);
     await page.getByRole("combobox", { name: "Global role" }).click();

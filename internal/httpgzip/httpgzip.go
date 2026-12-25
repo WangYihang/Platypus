@@ -11,8 +11,9 @@ func Accepted(header string) bool {
 		if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
 			continue
 		}
-		q := strings.ReplaceAll(strings.TrimSpace(params), " ", "")
-		return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+		q := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(params), " ", ""))
+		weight, weighted := strings.CutPrefix(q, "q=")
+		return !weighted || strings.Trim(weight, "0.") != ""
 	}
 	return false
 }

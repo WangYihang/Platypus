@@ -212,7 +212,8 @@ Every error is JSON with two fields that are always there:
 | `changed_meanwhile` | 409 | Somebody saved it after you read it: your `If-Match` is old. | after reading it again |
 | `already_exists` | 409 | The name is taken. | no |
 | `already_running` | 409 | Such a job is running already: `active_job_id`. | once that job has ended |
-| `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. | after upgrading the agent |
+| `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. Or it is too old to run something as the user in your role. | after upgrading the agent |
+| `host_user_unavailable` | 409 | The host cannot run it as the user that your role names, such as when it has no such user. It did not run. | after changing the host or the role |
 | `unsupported_plugin` | 409 | No agent can run this plugin: `missing`. | no |
 | `publisher_not_trusted` | 409 | The server does not trust the plugin's publisher: `key_id`. | after trusting the key |
 | `publisher_key_conflict` | 409 | The server knows this key id with another key: `key_id`. | no |
@@ -287,6 +288,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 |---|---|
 | Calls that work on hosts or read much at once: commands, file changes, bulk calls, collecting and exporting the inventory | 30 at once, then 10 a second, per user. All tokens of a user and MCP count together. |
 | Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. Wrong sign-in codes count in the same way, per address. |
+| Wrong [links to join or for a new password](permissions.md#links-to-join-and-for-a-new-password), and user names that are taken there | as failed sign-ins, per address. At most 200 links are open at a time. |
 | Wrong current passwords when changing the password | 5 a minute per session |
 | Wrong codes of the second factor | 5 in a row per user. Then they are locked, for 30 seconds at first and up to 24 hours. A recovery code still works, and ends the lock; a new password does not. |
 | Hosts in one bulk call | 500 |
@@ -305,7 +307,7 @@ than you need it; `GET .../hosts` sends an `ETag` and answers 304 to
 
 ## Tasks that take long
 
-Commands, [scripts](scripts.md), [package updates](inventory/software.md#installing-updates), agent upgrades and plugin installs on many hosts are **bulk tasks**.
+Commands, [scripts](scripts.md), [package updates](inventory/software.md#installing-updates), [SSH keys](inventory/access.md#adding-and-removing-keys), agent upgrades and plugin installs on many hosts are **bulk tasks**.
 Start one with `"async": true`; the answer is 202 with the task. It goes on when
 your script or the server stops.
 

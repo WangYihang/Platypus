@@ -32,7 +32,12 @@
         "plugin_install": "插件安装",
         "plugin_upgrade": "插件升级",
         "package_check": "检查更新",
-        "package_install": "安装更新"
+        "package_install": "安装更新",
+        "ssh_key_add": "添加 SSH 公钥",
+        "ssh_key_remove": "移除 SSH 公钥",
+        "ssh_key_restore": "恢复 SSH 公钥文件",
+        "file_send": "发送文件",
+        "file_restore": "恢复文件"
     },
     "title": {
         "unreadable": "服务端无法读取的命令",
@@ -43,7 +48,12 @@
         "checkSecurity": "将要安装的安全更新",
         "checkAll": "将要安装的更新",
         "installSecurity": "安装安全更新",
-        "installAll": "安装全部更新"
+        "installAll": "安装全部更新",
+        "ssh_key_add": "添加 SSH 公钥：{{keys}}",
+        "ssh_key_remove": "移除 SSH 公钥：{{keys}}",
+        "ssh_key_restore": "恢复 SSH 公钥文件：{{keys}}",
+        "file_send": "发送 {{name}} 到 {{path}}",
+        "file_restore": "恢复 {{path}}"
     },
     "unknown": {
         "command": "不知道命令有没有运行。",
@@ -151,7 +161,14 @@
         "securityOnly": "只要安全更新",
         "allUpdates": "全部更新",
         "restart": "重启",
-        "restartIfNeeded": "主机需要时重启"
+        "restartIfNeeded": "主机需要时重启",
+        "keys": "SSH 公钥",
+        "user": "用户",
+        "file": "文件",
+        "path": "路径",
+        "owner": "所有者",
+        "mode": "权限",
+        "fileUntil": "文件保留到"
     },
     "column": {
         "output": "输出",
@@ -293,5 +310,98 @@
         "yes": "{{host}} 可以连接到 {{target}}",
         "no": "{{host}} 无法使用 {{target}}",
         "unsure": "{{target}} 没有结果"
+    },
+    "keys": {
+        "changed": {
+            "ssh_key_add_other": "已添加到 {{count}} 个文件",
+            "ssh_key_remove_other": "已从 {{count}} 个文件移除",
+            "ssh_key_restore_other": "已恢复 {{count}} 个文件"
+        },
+        "nothing": {
+            "ssh_key_add": "已有该公钥",
+            "ssh_key_remove": "这台主机上没有这些公钥",
+            "ssh_key_restore": "没有需要恢复的文件"
+        },
+        "lastKey": "已没有公钥的用户：{{users}}",
+        "unseenShort": "有公钥来源未检查",
+        "uncheckedShort": "修改后未复查",
+        "unchecked": "修改后没有重新采集这台主机的公钥，因为采集已关闭或失败，所以没有复查这些公钥是否已移除。",
+        "unseen": "sshd 可能还接受来自以下来源的公钥，这些来源未检查：{{names}}。",
+        "code": {
+            "unsupported": "只能修改 Linux 主机上的 SSH 公钥，且主机需要有常用的系统工具。",
+            "busy": "另一个任务正在修改这台主机的 SSH 公钥，请重试。",
+            "not_root": "agent 不是以 root 运行，不能修改 SSH 公钥。",
+            "needs_approval": "未做改动：移除后没有账号能通过 SSH 登录。",
+            "no_admin": "未做改动：移除后只有无法取得 root 权限的用户能通过 SSH 登录。",
+            "still_there": "这台主机上仍有要移除的公钥。",
+            "not_writable": "有文件无法修改，保持原样。",
+            "changed_since": "有文件在此之后被改过，没有恢复。",
+            "no_user": "这台主机上没有该用户。",
+            "no_key_file": "sshd 没有为该用户读取公钥文件。"
+        },
+        "files": "文件",
+        "state": {
+            "changed_other": "已修改，{{count}} 行公钥",
+            "there": "已有该公钥",
+            "waiting": "未修改，等待批准",
+            "left": "仍有该公钥",
+            "failed": "未修改"
+        },
+        "copy": "原文件的副本：{{path}}",
+        "unknown": "主机上的文件可能已经修改。可以放心重试：只会修改尚未完成的部分。",
+        "restore": {
+            "open": "恢复…",
+            "title_other": "在 {{count}} 台主机上恢复公钥文件",
+            "submit_other": "在 {{count}} 台主机上恢复",
+            "afterAdd": "文件恢复为添加公钥之前的内容。此后被改过的文件保持不变。新建的文件没有副本，请改用移除公钥。",
+            "afterRemove": "文件恢复为移除之前的内容，被移除的公钥可以再次登录。此后被改过的文件保持不变。",
+            "none": "这个任务没有替换过文件，没有可以恢复的内容。",
+            "loading": "有副本的主机"
+        },
+        "lastWayIn": {
+            "title_other": "{{count}} 台主机需要审批",
+            "why": "移除后，以下主机上没有账号能通过 SSH 登录：{{names}}。这些主机未做改动。agent 在线时仍可使用 Platypus 的终端。",
+            "whyNoAdmin": "移除后，以下主机上只有无法取得 root 权限的用户能通过 SSH 登录：{{names}}。这些主机未做改动。",
+            "open": "仍要移除…",
+            "ask_other": "仍要从 {{count}} 台主机移除公钥？",
+            "means": "移除后，以下主机无法再通过 SSH 登录：{{names}}。之后只能通过 Platypus 或主机控制台访问。",
+            "meansNoAdmin": "移除后，以下主机上只有无法取得 root 权限的用户能通过 SSH 登录：{{names}}。",
+            "confirm_other": "从 {{count}} 台主机移除",
+            "notLoaded": "无法加载需要审批的主机"
+        }
+    },
+    "file": {
+        "state": {
+            "replaced": "已替换",
+            "new": "已新建",
+            "same": "内容相同，未改动",
+            "restored": "已恢复"
+        },
+        "oldFile": "原文件：{{path}}",
+        "path": "路径",
+        "copy": "原文件",
+        "gone": "服务端已不再保留这个文件，不能从这里再次发送。",
+        "unknown": "主机上可能已经是新文件。可以放心重试：已有新文件的主机不会再改动。",
+        "code": {
+            "needs_agent_upgrade": "agent 版本过低，不能接收文件，请先升级。",
+            "unsupported": "只能向 Linux 主机发送文件，且主机需要有常用的系统工具。",
+            "no_folder": "文件夹不存在，未做改动。",
+            "not_a_file": "目标是文件夹、设备或其他非普通文件，未做改动。",
+            "no_owner": "这台主机上没有该所有者，未做改动。",
+            "open_folder": "root 以外的用户也能写入该文件夹，不能设置所有者和权限，未做改动。",
+            "not_root": "agent 不是以 root 运行，不能设置所有者，未做改动。",
+            "no_copy": "无法保留原文件，因此没有替换。",
+            "copies_blocked": "原文件要保存到 .platypus 文件夹，但它是链接或属于其他用户，不能使用。未做改动，其他主机继续发送。",
+            "target_changed": "文件或其路径在此期间被改过，保持原样。",
+            "copy_lost": "原文件已不存在或被改过，没有恢复。",
+            "no_space": "磁盘空间不足，未做改动。",
+            "denied": "agent 不能写入该位置，请检查写文件的插件。未做改动。",
+            "file_gone": "服务端已不再保留这个文件，未做改动。"
+        },
+        "restore": {
+            "open": "恢复原文件…",
+            "title_other": "在 {{count}} 台主机上恢复原文件",
+            "what": "用原文件换回已发送的文件。发送后又被修改过的文件保持不变；原来没有该文件的主机，保留新文件。"
+        }
     }
 }

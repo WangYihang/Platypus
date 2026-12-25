@@ -101,6 +101,7 @@ export const qk = {
         query ? (["networkMachines", projectId, query] as const) : (["networkMachines", projectId] as const),
     vulnerabilities: (projectId: string, query?: object) =>
         query ? (["vulnerabilities", projectId, query] as const) : (["vulnerabilities", projectId] as const),
+    hostWork: (projectId: string, hostId?: string) => ["hostWork", projectId, hostId ?? null] as const,
     problems: (projectId: string, query?: object) =>
         query ? (["problems", projectId, query] as const) : (["problems", projectId] as const),
     hostGitRepositories: (projectId: string, hostId: string) =>
@@ -245,6 +246,8 @@ export const qk = {
 
     // --- Admin (server-wide) -------------------------------------
     adminUsers: () => ["adminUsers"] as const,
+    accountLinks: () => ["accountLinks"] as const,
+    linkPurpose: (secret: string) => ["linkPurpose", secret] as const,
     globalRoles: (userId: string | undefined) => ["globalRoles", userId] as const,
     adminRoles: () => ["adminRoles"] as const,
     adminPermissions: () => ["adminPermissions"] as const,

@@ -271,7 +271,8 @@ webhook 用 `POST` 发送每条消息：
 }
 ```
 
-告警里还可能有 `detail`；已经结束的告警还有 `resolved_at` 和 `resolved_reason`。测试消息里是
+告警的 `event` 是 `opened`、`resolved`，或者[有人开始处理或放弃处理](alerts.md#谁在处理告警)时的 `taken`、`released`。
+有后两种时，消息里用 `taken` 和 `released` 写明数量。`taken_by` 是处理人的用户名。告警里还可能有 `detail`；已经结束的告警还有 `resolved_at` 和 `resolved_reason`。测试消息里是
 `"event": "test"`，没有告警。`total` 可能大于列表中的条数。链接使用 `--web-url`。
 关于[脚本](scripts.md)的告警（`script_failed`）不属于某一台主机，它的 `host` 里 `id` 和 `name` 是空的。
 
@@ -385,6 +386,19 @@ webhook 用 `POST` 发送每条消息：
 | `plugin`（`id`、`version`、`from_version`） | `plugin.*` |
 | `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token` 或 `install_command` |
 | `inspection`（`id`、`run_id`、`name`、`result`、`hosts`、`hosts_failed`、`newly_failed`、`fixed`） | `inspection.ended`。`result` 是 `finished`；如果没等到最后一台主机完成就放弃了，则是 `failed`。`newly_failed` 和 `fixed` 是和上一次运行相比，新失败和已修复的检查数，每台主机上的每个检查项算一个 |
+
+### 每周摘要
+
+[每周摘要](alerts.md#每周摘要)是一条单独的消息，它的 `event` 是 `weekly_summary`，内容在 `weekly_summary` 里：
+
+| 字段 | 内容 |
+|---|---|
+| `from`、`to`、`time_zone` | 摘要涵盖的一周，以及渠道的时区 |
+| `hosts` | 项目的主机数 |
+| `disks_nearly_full`、`security_updates`、`offline`、`without_data` | `count` 是数量，`first` 里最多有三台主机，带有 `id` 和 `name`，并按种类带有 `disk` 和 `percent`、`updates` 或 `last_seen_at` |
+| `alerts` | `opened`、`active`（仍未结束）、`by_severity` 和 `most_frequent`（规则的 `name`、`kind` 和 `count`） |
+
+渠道对话框里的*消息示例*可以显示一条完整的消息。
 
 ### 可以依赖什么
 

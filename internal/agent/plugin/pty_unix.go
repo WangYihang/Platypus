@@ -6,8 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 
 	"github.com/creack/pty"
+
+	"github.com/WangYihang/Platypus/internal/agent/runas"
 )
 
 // unixPTY wraps a creack/pty master and the exec.Cmd it started.
@@ -16,14 +19,37 @@ type unixPTY struct {
 	ptmx *os.File
 }
 
-// startPTY starts cmd attached to a new pseudo-terminal of the given size.
-func startPTY(cmd *exec.Cmd, cols, rows uint16) (ptySession, error) {
+// startPTY starts cmd attached to a new pseudo-terminal of the given size,
+// which belongs to u, or to the agent if u is nil.
+func startPTY(cmd *exec.Cmd, u *runas.User, cols, rows uint16) (ptySession, error) {
 	cmd.Env = withTerm(cmd.Environ())
-	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: cols, Rows: rows})
+	ptmx, tty, err := pty.Open()
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _ = tty.Close() }()
+	if err := startOn(cmd, u, ptmx, tty, &pty.Winsize{Cols: cols, Rows: rows}); err != nil {
+		_ = ptmx.Close()
+		return nil, err
+	}
 	return &unixPTY{cmd: cmd, ptmx: ptmx}, nil
+}
+
+func startOn(cmd *exec.Cmd, u *runas.User, ptmx, tty *os.File, size *pty.Winsize) error {
+	if err := pty.Setsize(ptmx, size); err != nil {
+		return err
+	}
+	if u != nil {
+		if err := u.OwnTerminal(tty); err != nil {
+			return err
+		}
+	}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.Setsid, cmd.SysProcAttr.Setctty = true, true
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
+	return cmd.Start()
 }
 
 // withTerm adds the terminal the web UI is (xterm.js) to env unless it names

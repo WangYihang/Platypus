@@ -72,6 +72,7 @@ func onBothDatabases(t *testing.T, test func(*testing.T, *lateChange)) {
 			l.svc.registerProjectAdmin()
 			l.svc.registerUsers()
 			l.svc.registerRoles()
+			l.svc.registerAccountLinks()
 			test(t, l)
 		})
 	}
@@ -163,7 +164,8 @@ func TestTheRightIsReadAgainWithTheWrite(t *testing.T) {
 	})
 }
 
-// A new user's memberships need the right in each project, at the write too.
+// A new user's memberships need the right in each project, at the write too,
+// and as long as they last.
 func TestMembershipsOfANewUserAreReadAgain(t *testing.T) {
 	onBothDatabases(t, func(t *testing.T, l *lateChange) {
 		ctx := t.Context()
@@ -180,11 +182,132 @@ func TestMembershipsOfANewUserAreReadAgain(t *testing.T) {
 		if err := write("first"); err != nil {
 			t.Error(err)
 		}
-		if err := l.db.Projects().AddMember(ctx, "A", "lead", user.RoleViewer); err != nil {
+		l.endsIn(t, time.Hour)
+		if err := write("second"); KindOf(err) != apierror.CodeForbidden {
+			t.Errorf("for longer than the caller has access: %v", err)
+		}
+		plain := &Call{Spec: &Spec{Action: authz.ProjectsSettings}, Caller: caller, Resource: authz.Resource{ProjectID: "A"}}
+		set := func() error {
+			return l.db.AdminSettings().Upsert(l.svc.checkWrites(ctx, plain), "key", "1", "lead", time.Now())
+		}
+		if err := set(); err != nil {
+			t.Errorf("before the end: %v", err)
+		}
+		l.endsIn(t, -time.Second)
+		if err := set(); KindOf(err) != apierror.CodeForbidden {
+			t.Errorf("after the end: %v", err)
+		}
+		if _, err := l.db.ExecContext(ctx, `UPDATE project_members SET ends_at = 0, role = 'viewer' WHERE user_id = 'lead'`); err != nil {
 			t.Fatal(err)
 		}
-		if err := write("second"); KindOf(err) != apierror.CodeForbidden {
+		if err := write("third"); KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("without the right: %v", err)
+		}
+	})
+}
+
+// endsIn gives lead's access to project A an end, from now.
+func (l *lateChange) endsIn(t *testing.T, d time.Duration) {
+	t.Helper()
+	if _, err := l.db.ExecContext(t.Context(), `UPDATE project_members SET ends_at = ? WHERE user_id = 'lead'`, time.Now().Add(d).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Access that ends between the authorization and the write gives nothing any
+// more, nor what lasts longer than an end that it got meanwhile.
+func TestTheEndOfAccessIsReadAgainWithTheWrite(t *testing.T) {
+	onBothDatabases(t, func(t *testing.T, l *lateChange) {
+		s, ctx := l.svc, t.Context()
+		now := time.Now().UTC()
+		viewer, err := l.db.Roles().Get(ctx, "viewer")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := l.db.Roles().Create(ctx, &storage.Role{Slug: "keeper", Name: "keeper", IsGlobal: true, CreatedAt: now, UpdatedAt: now},
+			append(viewer.Permissions, string(authz.AdminUsers))); err != nil {
+			t.Fatal(err)
+		}
+		lead := l.signedIn(t, "lead", "keeper", user.RoleAdmin)
+		projects := []ProjectRole{{Project: "A", Role: "viewer"}}
+		for _, tc := range []struct {
+			name  string
+			write func() error
+		}{
+			{"add", func() error {
+				_, err := s.AddMember.Do(ctx, lead, &AddMemberRequest{Project: "A", UserID: "u-outsider", Role: "viewer"})
+				return err
+			}},
+			{"new user", func() error {
+				_, err := s.CreateUser.Do(ctx, lead, &CreateUserRequest{Username: "new", Password: "long enough", Role: "viewer", Projects: projects})
+				return err
+			}},
+			{"invite", func() error {
+				_, err := s.CreateInvitation.Do(ctx, lead, &CreateInvitationRequest{Recipient: "Ann", Role: "viewer", Projects: projects})
+				return err
+			}},
+		} {
+			for _, end := range []time.Duration{-time.Second, time.Hour} {
+				l.between = func() { l.endsIn(t, end) }
+				if err := tc.write(); KindOf(err) != apierror.CodeForbidden {
+					t.Errorf("%s, access ends in %s: %v", tc.name, end, err)
+				}
+				if _, err := l.db.ExecContext(ctx, `UPDATE project_members SET ends_at = 0`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			l.between = nil
+			if err := tc.write(); err != nil {
+				t.Errorf("%s with access: %v", tc.name, err)
+			}
+		}
+	})
+}
+
+// A link that passed its check gives nothing when its maker loses the right
+// before the write, and stays unused.
+func TestTheRightOfTheMakerIsReadAgainWithTheUse(t *testing.T) {
+	onBothDatabases(t, func(t *testing.T, l *lateChange) {
+		s, ctx := l.svc, t.Context()
+		maker := l.signedIn(t, "boss", user.RoleAdmin, "")
+		invitation, err := s.CreateInvitation.Do(ctx, maker, &CreateInvitationRequest{Recipient: "Ann", Role: "viewer", Projects: []ProjectRole{{Project: "A", Role: "viewer"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		password, err := s.CreatePasswordLink.Do(ctx, maker, &CreatePasswordLinkRequest{UserID: "u-outsider"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		role := func(r string) {
+			if _, err := l.db.ExecContext(ctx, `UPDATE users SET role = ? WHERE id = 'boss'`, r); err != nil {
+				t.Error(err)
+			}
+		}
+		for name, use := range map[string]func() error{
+			"invitation": func() error {
+				_, err := s.UseInvitation.Do(ctx, &Caller{Origin: OriginREST}, &UseInvitationRequest{Secret: invitation.Secret, Username: "ann", Password: "long enough"})
+				return err
+			},
+			"password": func() error {
+				_, err := s.UsePasswordLink.Do(ctx, &Caller{Origin: OriginREST}, &UsePasswordLinkRequest{Secret: password.Secret, Password: "long enough"})
+				return err
+			},
+		} {
+			asked := 0
+			s.now = func() time.Time { // first for the lookup of the link, then for the write
+				if asked++; asked == 2 {
+					role("viewer")
+				}
+				return time.Now()
+			}
+			if err := use(); asked != 2 || KindOf(err) != apierror.CodeNotFound {
+				t.Errorf("%s without the right: %v, asked %d times", name, err, asked)
+			}
+			s.now = time.Now
+			role("admin")
+			if err := use(); err != nil {
+				t.Errorf("%s with the right: %v", name, err)
+			}
 		}
 	})
 }

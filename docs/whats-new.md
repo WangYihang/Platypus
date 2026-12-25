@@ -19,7 +19,12 @@ settings, is in the [changelog](../CHANGELOG.md).
   sign-in. Programs still get the description at `/swagger/doc.json`.
 - **Two keys changed in the browser**: a new folder is `Alt+N`, and only `Alt` with a number
   switches servers. The desktop app takes `Ctrl` as well.
-- **The agents need no upgrade** for anything on this page. A terminal in a container from the
+- **JSON webhooks have new values**: an alert's `event` can also be `taken` or `released`. A program
+  that takes everything but `opened` for the end of an alert has to change.
+- **No desktop app to download yet.** Use the web UI, or
+  [build the app](../desktop/README.md#build) from the source.
+- **Most of this page works with the agents you have.** [A file to many
+  hosts](transfers.md#one-file-to-many-hosts) and roles that name a user of the hosts need new ones. A terminal in a container from the
   command line needs the new `platypus-cli`.
 
 ## What is new since v2.1.0
@@ -38,6 +43,27 @@ settings, is in the [changelog](../CHANGELOG.md).
   what was typed.
 - A terminal says whether it is really recorded, also when the recording cannot be written.
 - An open terminal or desktop keeps you signed in, for up to 30 days after you signed in.
+
+### Users and access
+
+- [Invite somebody with a link](permissions.md#links-to-join-and-for-a-new-password): whoever opens
+  it chooses their own name and password. A forgotten password is set the same way.
+- [Access that ends by itself](permissions.md#access-that-ends), for somebody who helps for a week.
+
+### Working together
+
+- [Who works on a host](hosts.md#who-works-on-a-host): its page shows open terminals, transfers and
+  tasks, and a restart or a stop asks first and names the others.
+- [*Take* an alert](alerts.md#who-works-on-an-alert), so that the others need not look, and write what
+  was wrong. The comment is there again when the same happens on that host.
+
+### Many hosts at once
+
+- [Add or remove keys on many hosts](inventory/access.md#adding-and-removing-keys) at once, for
+  example when somebody leaves. A host that nobody could sign in to afterwards waits for you, and
+  *Restore…* brings the old files back.
+- [Send one file to many hosts](transfers.md#one-file-to-many-hosts), five at a time and none after a
+  failure. The old file is kept beside it.
 
 ### Help and the API
 
@@ -71,6 +97,8 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 - [Messages in Chinese](alerts.md#channels): each channel has a language, English or Chinese.
   The channels you have stay English.
+- [A weekly summary](alerts.md#weekly-summary) to a channel: disks that are nearly full, updates that
+  are missing, the alerts of the week and hosts that are gone. A mail has the whole lists as a PDF.
 
 ## If you know version 1
 
