@@ -16,8 +16,8 @@ import (
 )
 
 // A read of a part of a file is in the activity log, whatever the part is;
-// further parts of the same file share the row, but a
-// large one not that of a small one. No transfer is listed.
+// further parts of the same file share the row, with
+// a second row when it becomes much. No transfer is listed.
 func TestFileRead_Range_Audited(t *testing.T) {
 	a := newRangeAgent(t, "agent-range-audit")
 	signer := signerForTests(t)
@@ -85,7 +85,7 @@ func TestFileRead_Range_Audited(t *testing.T) {
 		got[reader+row.TargetLabel+" "+row.Meta] = true
 	}
 	want := []string{
-		`user /open {"range":"bytes 1-99/100"}`, `user /open {"range":"bytes 20-29/100"}`,
+		`user /open {"range":"bytes 1-99/100"}`,
 		`user /small-first {"range":"bytes 0-0/100"}`, `user /small-first {"range":"bytes 1-99/100"}`,
 		`user /both {"range":"bytes 0-9/100"}`, `user /suffix {"range":"bytes 90-99/100"}`, `link /open {"range":"bytes 0-99/100"}`,
 	}
