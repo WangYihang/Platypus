@@ -30,6 +30,15 @@ export default function ActStrips({ acts = [], onClose }: { acts?: HostActPayloa
     ));
 }
 
+/** Acts that end what is open on the host. */
+const ENDING = new Set(["restart_host", "upgrade_agent", "stop_agent", "remove_host", "archive_host"]);
+
+/** Who did it, below the reason why something ended. */
+export function EndedByAct({ acts }: { acts: HostActPayload[] }) {
+    const act = acts.findLast((a) => ENDING.has(a.action));
+    return act && <p><Act act={act} /></p>;
+}
+
 const ACTS: Record<string, TextKey> = {
     restart_service: "share:act.restart_service",
     stop_service: "share:act.stop_service",
@@ -47,7 +56,7 @@ const ACTS: Record<string, TextKey> = {
 /** Whether act is one of somebody else that this version has words for. */
 export const isForUser = (act: HostActPayload) => act.action in ACTS && act.user_id !== getSessionUser()?.id;
 
-/** What others do to a host while something is open there, and what forgets that. */
+/** What others do to a host while something is open there, also after it ended, and what forgets that. */
 export function useActsOn(hostID: string, open: boolean): [HostActPayload[], () => void] {
     const [acts, setActs] = useState<HostActPayload[]>([]);
     useEffect(() => {
@@ -56,10 +65,7 @@ export function useActsOn(hostID: string, open: boolean): [HostActPayload[], () 
             const act = data as HostActPayload;
             if (act.host_id === hostID && isForUser(act)) setActs((before) => withAct(before, act));
         });
-        return () => {
-            stop();
-            setActs([]);
-        };
+        return stop;
     }, [hostID, open]);
     return [acts, useCallback(() => setActs([]), [])];
 }

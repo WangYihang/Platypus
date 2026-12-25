@@ -1,6 +1,8 @@
 package rdp
 
 import (
+	"bytes"
+	"errors"
 	"io"
 	"net"
 	"slices"
@@ -81,3 +83,29 @@ func TestAskFull(t *testing.T) {
 	same(t, 2, len(w.full))
 	same(t, true, w.full[1])
 }
+
+// What a guest sends in one piece is little, as the owner may want to end their turn.
+func TestAGuestSendsLittleAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		page, _ := net.Pipe()
+		s := NewSession(page, nil, nil)
+		s.inside = buffer{}
+		must(t, s.LetGuest(true, &typist{watcher: &watcher{t: t}}))
+		events := []byte{15 << 2, 32}
+		for range 15 {
+			events = append(events, 0, 0x1e)
+		}
+		began := time.Now()
+		must(t, s.Guest(bytes.Repeat(events, rfb.GuestAtOnce)))
+		if took := time.Since(began); took != time.Second {
+			t.Errorf("120 keys took %v", took)
+		}
+		if err := s.Guest(bytes.Repeat(events, rfb.GuestAtOnce+1)); !errors.Is(err, rfb.ErrManyAtOnce) {
+			t.Error(err)
+		}
+	})
+}
+
+type buffer struct{ net.Conn }
+
+func (buffer) Write(p []byte) (int, error) { return len(p), nil }

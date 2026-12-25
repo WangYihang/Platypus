@@ -7,28 +7,44 @@ const WHEEL_STEP = 50; // pixels, as noVNC has it
 export const rdpKeys = (controls: Controls): Keys => ({
     // i18n-ignore: codes of a KeyboardEvent
     ctrlAltDel: () => controls.press("ControlLeft", "AltLeft", "Delete"),
-    type: (text) => controls.send(typed(text)),
+    type: (text) => {
+        const events = typed(text);
+        controls.send(events);
+        return events.length;
+    },
 });
 
-/** Sends what is typed and clicked in the canvas. */
+/** Sends what is typed in the canvas and clicked in screen, once it is told where to. Until then it touches nothing. */
 export class Controls {
-    to?: (message: Uint8Array<ArrayBuffer>) => void;
+    private to?: (message: Uint8Array<ArrayBuffer>) => void;
     private readonly down = new Set<string>();
     private readonly turned = { x: 0, y: 0 };
     private toldLocks = false;
 
-    constructor(private readonly canvas: HTMLCanvasElement) {
-        canvas.addEventListener("keydown", (e) => this.key(e, true));
-        canvas.addEventListener("keyup", (e) => this.key(e, false));
-        canvas.addEventListener("focus", () => (this.toldLocks = false));
-        canvas.addEventListener("blur", () => this.release());
-        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-        canvas.addEventListener("pointermove", (e) => this.send([move(...this.place(e))]));
-        canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
+    constructor(
+        private readonly canvas: HTMLCanvasElement,
+        screen: HTMLElement = canvas,
+    ) {
+        const on = <K extends keyof HTMLElementEventMap>(at: HTMLElement, type: K, act: (e: HTMLElementEventMap[K]) => void) =>
+            at.addEventListener(type, (e) => this.to && act(e), { passive: false });
+        on(canvas, "keydown", (e) => this.key(e, true));
+        on(canvas, "keyup", (e) => this.key(e, false));
+        on(canvas, "focus", () => (this.toldLocks = false));
+        on(canvas, "blur", () => this.release());
+        on(screen, "contextmenu", (e) => e.preventDefault());
+        on(screen, "pointermove", (e) => this.send([move(...this.place(e))]));
+        on(screen, "pointerdown", (e) => screen.setPointerCapture(e.pointerId));
         // Pointer events tell only of the first button that goes down.
-        canvas.addEventListener("mousedown", (e) => this.button(e, true));
-        canvas.addEventListener("mouseup", (e) => this.button(e, false));
-        canvas.addEventListener("wheel", (e) => this.wheel(e), { passive: false });
+        on(screen, "mousedown", (e) => this.button(e, true));
+        on(screen, "mouseup", (e) => this.button(e, false));
+        on(screen, "wheel", (e) => this.wheel(e));
+    }
+
+    /** Without to, it stops. */
+    control(to?: (message: Uint8Array<ArrayBuffer>) => void) {
+        this.down.clear();
+        this.toldLocks = false;
+        this.to = to;
     }
 
     send(events: number[][]) {
@@ -44,6 +60,7 @@ export class Controls {
         const event = key(e.code, down);
         if (!event) return;
         e.preventDefault();
+        e.stopPropagation(); // Ctrl+K, for example, is not for the page
         const events = [event];
         // Browsers differ in whether a key that turns one counts already.
         if (!this.toldLocks && !e.code.endsWith("Lock")) {

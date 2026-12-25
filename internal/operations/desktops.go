@@ -38,14 +38,14 @@ const (
 // maxUserDesktops is how many a user may have open on this replica.
 const maxUserDesktops = 10
 
-// Reasons why a desktop ended, beside those of a tunnel. DesktopFailed and
-// DesktopRefused come with what the desktop said, DesktopCertificate with "new" or
+// Reasons why a desktop ended, beside those of a tunnel. DesktopFailed,
+// DesktopRefused and DesktopClosed come with what the desktop said, DesktopCertificate with "new" or
 // "changed", ":" and the SHA-256.
 const (
 	DesktopUnreachable = "desktop_unreachable" // nothing answers at the port
 	DesktopFailed      = "desktop_failed"      // it said something that is not understood
 	DesktopRefused     = "desktop_refused"     // a wrong password, for example
-	DesktopClosed      = "desktop_closed"      // by itself
+	DesktopClosed      = "desktop_closed"      // by the desktop, no failure
 	DesktopUnrecorded  = "desktop_unrecorded"  // its recording cannot begin
 	DesktopMistold     = "recording_changed"   // the user was told something else about it
 	DesktopCertificate = "desktop_certificate" // nobody accepted the one that it has
@@ -179,6 +179,16 @@ func (d *Desktop) watched(access *hostAccess) *hostAccess {
 	return access
 }
 
+// Answers waits until the agent has answered, and says whether it did. Of a link
+// that another replica holds it cannot tell, and says yes.
+func (d *Desktop) Answers() bool {
+	if d.sess.Remote() {
+		return true
+	}
+	_, err := d.sess.Ping()
+	return err == nil
+}
+
 // DesktopEnd is an end that is not the browser's. Text is for the user.
 type DesktopEnd struct{ Reason, Text string }
 
@@ -299,11 +309,14 @@ func (d *Desktop) end(err, host error) error {
 	var refusal *forward.Refusal
 	var ended *DesktopEnd
 	var refused *rdp.Refusal
+	var over *rdp.End
 	switch {
 	case errors.As(err, &ended):
 		return ended
 	case errors.As(err, &refused):
 		return &DesktopEnd{DesktopRefused, refused.Why}
+	case errors.As(err, &over):
+		return &DesktopEnd{DesktopClosed, over.Why}
 	case errors.As(err, &unrecorded):
 		log.L.Error("desktop_unrecorded", "agent_id", d.agentID, "error", err.Error())
 		return &DesktopEnd{DesktopUnrecorded, "the recording cannot be written"}

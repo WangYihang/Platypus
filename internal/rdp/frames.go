@@ -21,7 +21,7 @@ var dataHead = []byte{2, 0xf0, 0x80}
 // Messages of MCS inside TPKT: their first byte.
 const (
 	mcsErect        = 0x04
-	mcsDisconnect   = 0x21
+	mcsDisconnect   = 0x20 // with two bits of the reason, see mcsKind
 	mcsAttach       = 0x28
 	mcsAttached     = 0x2e
 	mcsJoin         = 0x38
@@ -34,6 +34,14 @@ const (
 	mcsWhole        = 0x30 // the first part and the last
 	controlHeadSize = 6
 )
+
+// mcsKind is the kind of a message of MCS: the lowest bits belong to its content.
+func mcsKind(body []byte) byte {
+	if body[0]&^3 == mcsDisconnect {
+		return mcsDisconnect
+	}
+	return body[0]
+}
 
 // frame is one message, with everything that is passed on.
 type frame struct {

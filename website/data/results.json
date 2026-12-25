@@ -36,7 +36,7 @@
         "com.platypus.sys-containers-linux": {
           "result": "pass",
           "detail": "1 containers",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-credential-files-linux": {
           "result": "pass",
@@ -108,7 +108,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "4 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -124,7 +124,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.4.0"
+          "version": "1.4.1"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -139,7 +139,7 @@
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.3"
+          "version": "1.0.4"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
@@ -157,13 +157,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "10 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-25",
-      "commit": "60a4f5eb1965",
+      "commit": "3217568b499b",
       "by": "website/scripts/test-platforms.ts"
     },
     "alpine": {
@@ -202,7 +202,7 @@
         "com.platypus.sys-containers-linux": {
           "result": "pass",
           "detail": "1 containers",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-credential-files-linux": {
           "result": "pass",
@@ -274,7 +274,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "4 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -290,7 +290,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "86 packages",
-          "version": "1.4.0"
+          "version": "1.4.1"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -305,7 +305,7 @@
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.3"
+          "version": "1.0.4"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
@@ -323,13 +323,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "10 % memory"
+          "detail": "9 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-25",
-      "commit": "60a4f5eb1965",
+      "commit": "3217568b499b",
       "by": "website/scripts/test-platforms.ts"
     },
     "rhel": {
@@ -368,7 +368,7 @@
         "com.platypus.sys-containers-linux": {
           "result": "pass",
           "detail": "1 containers",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-credential-files-linux": {
           "result": "pass",
@@ -440,7 +440,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "3 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -456,7 +456,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "180 packages",
-          "version": "1.4.0"
+          "version": "1.4.1"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -471,7 +471,7 @@
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "5 keys",
-          "version": "1.0.3"
+          "version": "1.0.4"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
@@ -495,7 +495,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-25",
-      "commit": "60a4f5eb1965",
+      "commit": "3217568b499b",
       "by": "website/scripts/test-platforms.ts"
     },
     "fedora": {
@@ -534,7 +534,7 @@
         "com.platypus.sys-containers-linux": {
           "result": "pass",
           "detail": "1 containers",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-credential-files-linux": {
           "result": "pass",
@@ -558,7 +558,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "1 processes",
+          "detail": "3 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -616,17 +616,17 @@
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
-          "detail": "16 items",
+          "detail": "34 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "178 packages",
-          "version": "1.4.0"
+          "version": "1.4.1"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
-          "detail": "2 processes",
+          "detail": "3 processes",
           "version": "2.1.3"
         },
         "com.platypus.sys-security": {
@@ -637,7 +637,7 @@
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "5 keys",
-          "version": "1.0.3"
+          "version": "1.0.4"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
@@ -661,7 +661,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-25",
-      "commit": "60a4f5eb1965",
+      "commit": "3217568b499b",
       "by": "website/scripts/test-platforms.ts"
     },
     "suse": {
@@ -700,7 +700,7 @@
         "com.platypus.sys-containers-linux": {
           "result": "pass",
           "detail": "1 containers",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-credential-files-linux": {
           "result": "pass",
@@ -772,7 +772,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "4 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -788,7 +788,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "172 packages",
-          "version": "1.4.0"
+          "version": "1.4.1"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -803,7 +803,7 @@
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.3"
+          "version": "1.0.4"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
@@ -821,13 +821,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "7 % memory"
+          "detail": "6 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-25",
-      "commit": "60a4f5eb1965",
+      "commit": "3217568b499b",
       "by": "website/scripts/test-platforms.ts"
     },
     "ubuntu": {
@@ -866,7 +866,7 @@
         "com.platypus.sys-containers-linux": {
           "result": "pass",
           "detail": "1 containers",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-credential-files-linux": {
           "result": "pass",
@@ -938,7 +938,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "4 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -954,7 +954,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "147 packages",
-          "version": "1.4.0"
+          "version": "1.4.1"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -969,7 +969,7 @@
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.3"
+          "version": "1.0.4"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
@@ -987,13 +987,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "10 % memory"
+          "detail": "9 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-25",
-      "commit": "60a4f5eb1965",
+      "commit": "3217568b499b",
       "by": "website/scripts/test-platforms.ts"
     },
     "arch": {
@@ -1032,7 +1032,7 @@
         "com.platypus.sys-containers-linux": {
           "result": "skip",
           "detail": "Podman 6 does not start on the test machine, which has cgroups v1",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-credential-files-linux": {
           "result": "pass",
@@ -1056,7 +1056,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "1 processes",
+          "detail": "2 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -1104,7 +1104,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "4 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -1120,7 +1120,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "164 packages",
-          "version": "1.4.0"
+          "version": "1.4.1"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -1135,7 +1135,7 @@
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "5 keys",
-          "version": "1.0.3"
+          "version": "1.0.4"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
@@ -1159,7 +1159,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-25",
-      "commit": "60a4f5eb1965",
+      "commit": "3217568b499b",
       "by": "website/scripts/test-platforms.ts"
     },
     "windows": {

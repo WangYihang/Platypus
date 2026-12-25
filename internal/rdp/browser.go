@@ -1,6 +1,10 @@
 package rdp
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"github.com/WangYihang/Platypus/internal/rfb"
+)
 
 const browserSide = "the browser"
 
@@ -55,7 +59,16 @@ func (s *Session) fastInput(f frame) error {
 	if err != nil {
 		return err
 	}
+	waitForKeys(s.ownerTypes, events)
 	return s.turns.Owner(s.act(f.raw, events, &s.owner))
+}
+
+func waitForKeys(t rfb.Typing, events []event) {
+	for _, e := range events {
+		if e.kind == eventKey || e.kind == eventCharacter {
+			t.Wait()
+		}
+	}
 }
 
 func (s *Session) send(raw []byte) error {
@@ -66,7 +79,7 @@ func (s *Session) send(raw []byte) error {
 }
 
 func (c *browserCheck) message(body []byte) error {
-	switch body[0] {
+	switch mcsKind(body) {
 	case mcsErect, mcsAttach, mcsJoin, mcsDisconnect:
 		return nil
 	case mcsFromBrowser:
