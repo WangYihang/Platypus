@@ -628,6 +628,10 @@ type Service struct {
 	CheckPackages   *Op[CheckPackagesRequest, BulkTaskView]
 	InstallPackages *Op[InstallPackagesRequest, BulkTaskView]
 
+	AddSSHKeys     *Op[AddSSHKeysRequest, BulkTaskView]
+	RemoveSSHKeys  *Op[RemoveSSHKeysRequest, BulkTaskView]
+	RestoreSSHKeys *Op[RestoreSSHKeysRequest, BulkTaskView]
+
 	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
 	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
 	UpdateInspection        *Op[UpdateInspectionRequest, InspectionView]
@@ -724,6 +728,7 @@ func New(d Deps) *Service {
 	s.registerScripts()
 	s.registerNewHostRuns()
 	s.registerPackageUpdates()
+	s.registerSSHKeys()
 
 	s.registerResumable()
 	s.registerActivities()

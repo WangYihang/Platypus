@@ -230,9 +230,12 @@ hosts:exec
 	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/stop
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts/:seq
+	POST /api/v1/projects/:pid/bulk_tasks/:id/restore
 	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
 	POST /api/v1/projects/:pid/package_updates/check
 	POST /api/v1/projects/:pid/package_updates/install
+	POST /api/v1/projects/:pid/ssh_keys/add
+	POST /api/v1/projects/:pid/ssh_keys/remove
 	GET /api/v1/projects/:pid/hosts/:hid/new_host_runs
 	GET /api/v1/projects/:pid/ready_scripts
 	GET /api/v1/projects/:pid/script_hosts

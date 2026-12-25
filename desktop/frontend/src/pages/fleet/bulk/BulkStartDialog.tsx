@@ -34,6 +34,8 @@ interface Props extends BulkDialogProps {
     // more than one, or a question in a dialog of its own. Nothing for an
     // action that changes nothing.
     confirm?: "count" | { title: (count: number) => string; label: string; description: ReactNode };
+    /** Red, as for what cannot be undone. */
+    destructive?: boolean;
     start: (agentIDs: string[]) => Promise<{ id: string }>;
     extraActions?: ReactNode;
     children?: ReactNode;
@@ -53,6 +55,7 @@ export default function BulkStartDialog({
     description,
     disabled = false,
     confirm,
+    destructive = confirm === "count",
     start,
     extraActions,
     children,
@@ -99,7 +102,7 @@ export default function BulkStartDialog({
                 }
                 submitLabel={submit(n)}
                 submitDisabled={disabled || n === 0 || tooMany > 0 || (byCount && !countTyped(n, typed))}
-                destructive={byCount}
+                destructive={destructive}
                 wide
                 onSubmit={typeof confirm === "object" ? () => setAsking(true) : go}
                 extraActions={extraActions}

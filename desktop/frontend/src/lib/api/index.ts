@@ -57,3 +57,4 @@ export * from "./inspections";
 export * from "./schedule";
 export * from "./scripts";
 export * from "./package_updates";
+export * from "./ssh_keys";

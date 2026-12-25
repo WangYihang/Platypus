@@ -1677,6 +1677,8 @@ export interface BulkTaskHostResponse {
     result?: BulkExecResult;
     /** Its place in the task. */
     seq: number;
+    /** SSHKeys is what an SSH key task changed on the host. */
+    ssh_keys?: SSHKeyChanges;
     started_at_ms?: number;
     state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown";
     /**
@@ -1723,6 +1725,8 @@ export interface BulkTaskHostView {
     plugin?: BulkInstallReply;
     /** Its place in the task. */
     seq: number;
+    /** SSHKeys is what an SSH key task changed on the host. */
+    ssh_keys?: SSHKeyChanges;
     started_at_ms?: number;
     state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown";
     /**
@@ -1776,7 +1780,7 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install";
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore";
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
     new_hosts?: boolean;
@@ -1791,7 +1795,9 @@ export interface BulkTaskView {
      * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
      * granted_capabilities (for an upgrade: beyond each host's own),
      * confirm_scope_change and scope_digest. For package updates:
-     * security_only, and for an install check_id and restart.
+     * security_only, and for an install check_id and restart. For SSH keys:
+     * fingerprints and names (their comments), to add them user and keys, to
+     * remove them last_way_in, to restore files of (a task) and of_kind.
      */
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
@@ -6515,6 +6521,46 @@ export interface SSHD {
     version: string | null;
 }
 
+export interface SSHKeyChanges {
+    files?: SSHKeyFile[];
+    /** LastKey are the users who have no key left. */
+    last_key?: string[];
+    /**
+     * Unchecked says that the keys were not collected again after removing, so
+     * that only the change itself says that they are gone.
+     */
+    unchecked?: boolean;
+    /**
+     * Unseen are the settings by which sshd may take keys that nobody looked at:
+     * authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
+     * does not say what it is.
+     */
+    unseen?: string[];
+}
+
+export interface SSHKeyFile {
+    /**
+     * Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+     * or of one that waits no_admin: only accounts that cannot become root could
+     * sign in afterwards.
+     */
+    code?: string;
+    /** Copy is the old file, beside the new one. */
+    copy?: string;
+    error?: string;
+    /** Keys is how many copies were added or removed. */
+    keys?: number;
+    path?: string;
+    /** SHA256 is of the new file: only that one is replaced by the copy again. */
+    sha256?: string;
+    /**
+     * State is changed, there (the key was there already), waiting (for an
+     * approval), left (the key is there after all) or failed.
+     */
+    state: "changed" | "there" | "waiting" | "left" | "failed";
+    user: string;
+}
+
 export interface SSHKeyLastLogin {
     host_us?: number;
     project_us?: number;
@@ -6554,6 +6600,32 @@ export interface SSHKeyView {
     /** Truncated: the options or the comment were cut. */
     truncated?: boolean;
     user?: string;
+}
+
+export interface SSHKeysAdd {
+    agent_ids: string[];
+    /** Keys are lines of .pub files, without options. At most 20. */
+    keys: string[];
+    /**
+     * Selector is how the hosts were chosen, such as "tag:env=prod". It is
+     * recorded only.
+     */
+    selector?: string;
+    /** User is the account that the keys let in. It must exist on each host. */
+    user: string;
+}
+
+export interface SSHKeysRemove {
+    agent_ids: string[];
+    /** Fingerprints are the SHA256 fingerprints of the keys. At most 20. */
+    fingerprints: string[];
+    /**
+     * LastWayIn removes the keys also where nobody can sign in by SSH
+     * afterwards. Without it such a host stays as it is, with the code
+     * needs_approval.
+     */
+    last_way_in?: boolean;
+    selector?: string;
 }
 
 export interface SaveBackupCheckRequest {

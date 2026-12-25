@@ -162,6 +162,8 @@ fn is_blank(c: char) -> bool {
 }
 
 pub fn parse_authorized_line(raw: &[u8]) -> KeyLine {
+    // For sshd a line ends at a NUL.
+    let raw = raw.split(|b| *b == 0).next().unwrap_or_default();
     let line = String::from_utf8_lossy(raw);
     match parse_line(&line) {
         KeyLine::Invalid(_) if line.contains("PRIVATE KEY-----") => {
@@ -174,7 +176,7 @@ pub fn parse_authorized_line(raw: &[u8]) -> KeyLine {
 /// parse_line parses one authorized_keys line the way sshd does: "type
 /// key comment", else "options type key comment".
 fn parse_line(line: &str) -> KeyLine {
-    let line = line.trim_matches([' ', '\t', '\r', '\n', '\0']);
+    let line = line.trim_matches([' ', '\t', '\r', '\n']);
     if line.is_empty() || line.starts_with('#') {
         return KeyLine::Blank;
     }
@@ -208,7 +210,16 @@ fn split_key(s: &str) -> Result<(PublicKey, &str), &'static str> {
     let (key_type, rest) = s.split_once(is_blank).ok_or("no key on the line")?;
     let rest = rest.trim_start_matches(is_blank);
     let (b64, comment) = rest.split_once(is_blank).unwrap_or((rest, ""));
-    Ok((parse_public_key(key_type, b64)?, comment.trim()))
+    // Up to OpenSSH 7.6 a type has a short name too.
+    let key_type = match key_type.to_ascii_lowercase().as_str() {
+        "rsa" => "ssh-rsa",
+        "dsa" => "ssh-dss",
+        "ed25519" => "ssh-ed25519",
+        _ => key_type,
+    };
+    // sshd skips these inside a key.
+    let b64 = b64.replace(['\r', '\u{b}', '\u{c}'], "");
+    Ok((parse_public_key(key_type, &b64)?, comment.trim()))
 }
 
 fn finish(key: PublicKey, options: &[(&str, Option<String>)], comment: &str) -> KeyLine {
@@ -445,6 +456,22 @@ pub mod tests {
         assert_eq!(k.comment, "me@host  two");
         assert!(!k.truncated);
         assert_eq!(key(&format!("{ED25519}\r\n")).comment, "");
+    }
+
+    #[test]
+    fn keys_are_read_as_sshd_does() {
+        let (head, tail) = ED25519.split_at(30);
+        for odd in ["\r", "\u{b}", "\u{c}"] {
+            assert_eq!(key(&format!("{head}{odd}{tail}")).key, key(ED25519).key);
+        }
+        let k = key(&format!("no-pty {ED25519}\0 more"));
+        assert_eq!(
+            (k.key.fingerprint.as_str(), k.comment.as_str()),
+            (ED25519_FP, "")
+        );
+        let short = ED25519.replacen("ssh-ed25519", "ED25519", 1);
+        assert_eq!(key(&short).key, key(ED25519).key);
+        assert_eq!(parse_authorized_line(b"\0ssh-ed25519"), KeyLine::Blank);
     }
 
     #[test]

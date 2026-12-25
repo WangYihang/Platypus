@@ -2,6 +2,7 @@ import type { TASKS } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
+import { isKeyKind, keySentence } from "./sshKeys";
 import { isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
 import { t, word } from "@/i18n";
@@ -18,9 +19,9 @@ interface StateLook {
     tone: Tone;
 }
 
-/** What became of a host, as shown: its state, except that a host whose
- *  scope change waits for an approval, which the server keeps as failed
- *  with a code, did not fail. */
+/** What became of a host, as shown: its state, except that a host
+ *  that waits for an approval, which the server keeps as failed with a
+ *  code, did not fail. */
 export type HostOutcome = BulkHostState | "needs_approval";
 
 // HOST_OUTCOMES are the outcomes of a host, in the order they are shown.
@@ -89,6 +90,9 @@ export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
     plugin_upgrade: "plugins:manage",
     package_check: "hosts:exec",
     package_install: "hosts:exec",
+    ssh_key_add: "hosts:exec",
+    ssh_key_remove: "hosts:exec",
+    ssh_key_restore: "hosts:exec",
 };
 
 /** Whether its title is a line that was typed, and not the name of a script. */
@@ -108,6 +112,10 @@ export function taskTitle(task: BulkTask): string {
         case "package_check":
         case "package_install":
             return packageTaskTitle(task);
+        case "ssh_key_add":
+        case "ssh_key_remove":
+        case "ssh_key_restore":
+            return t(`tasks:title.${task.kind}`, { keys: task.title });
         default:
             return t("tasks:title.pluginUpgrade", { plugin: task.title });
     }
@@ -117,6 +125,7 @@ export function taskTitle(task: BulkTask): string {
 export function unknownMeaning(kind: BulkTaskKind): string {
     if (kind === "connect_check") return t("tasks:unknown.checkHarmless");
     if (isPackageKind(kind)) return t("tasks:updates.unknown");
+    if (isKeyKind(kind)) return t("tasks:keys.unknown");
     return kind === "exec" ? t("tasks:unknown.command") : t("tasks:unknown.other");
 }
 
@@ -140,6 +149,7 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
             ].join(t("common:space"));
         default:
             if (isPackageKind(kind) && h.state !== "cancelled") return packageSentence(kind, h) || answer(h);
+            if (isKeyKind(kind) && h.state !== "cancelled") return keySentence(kind, h);
             return (h.code && codeMeaning(h.code)) || answer(h);
     }
 }
@@ -179,7 +189,7 @@ export interface RetryChoice {
     warning?: string;
 }
 
-/** Whether hosts wait for someone to approve a scope change. */
+/** Whether hosts wait for someone to approve what they were asked. */
 export function waitsForApproval(task: BulkTask): boolean {
     return task.state === "finished" && outcomeCount(task, "needs_approval") > 0;
 }
@@ -199,7 +209,7 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
             outcome: "unknown",
             label: t("tasks:retry.unknown"),
             // Asking once more does no harm.
-            ticked: task.kind === "connect_check",
+            ticked: task.kind === "connect_check" || isKeyKind(task.kind),
             warning: retryWarning(task.kind),
         },
     ];
@@ -207,7 +217,7 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
 }
 
 function retryWarning(kind: BulkTaskKind): string | undefined {
-    if (kind === "connect_check" || isPackageKind(kind)) return undefined;
+    if (kind === "connect_check" || isPackageKind(kind) || isKeyKind(kind)) return undefined;
     return kind === "exec" ? t("tasks:retry.unknownCommand") : t("tasks:retry.unknownOther");
 }
 

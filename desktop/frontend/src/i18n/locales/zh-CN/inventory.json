@@ -245,5 +245,17 @@
         "manyAddresses": "地址很多",
         "answersForOthers": "一个 MAC 对应这么多 IPv4 地址，说明它多半在替其他机器应答，比如开启了代理 ARP 的路由器。这些机器无法区分。",
         "addressesKept": "只保留最近的 {{n}} 个地址。"
+    },
+    "removeKeys": {
+        "open": "移除公钥…",
+        "title_other": "移除 {{count}} 个 SSH 公钥",
+        "description": "每个被修改的文件旁会保留一份副本。已建立的 SSH 连接不会断开。",
+        "submit_other": "从 {{count}} 台主机移除",
+        "loading": "公钥所在的位置",
+        "known_other": "已知位置（{{count}} 台主机，{{places}} 处）",
+        "others_other": "同时检查项目中另外 {{count}} 台 Linux 主机",
+        "othersHint": "上次采集之后添加的公钥也会被移除。",
+        "lastWayIn": "如果移除后某台主机上没有账号能通过 SSH 登录，则不改动该主机，等你在任务页批准。",
+        "tooMany": "共 {{n}} 台主机，一次最多修改 {{max}} 台。"
     }
 }

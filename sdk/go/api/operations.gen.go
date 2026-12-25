@@ -278,7 +278,7 @@ func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *Bu
 
 // BulkTaskListQuery is what BulkTaskList can be asked for.
 type BulkTaskListQuery struct {
-	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
+	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
 	Kind string `url:"kind"`
 	// unfinished tasks only
 	Active *bool `url:"active"`
@@ -292,7 +292,7 @@ type BulkTaskListQuery struct {
 
 // BulkTaskList: List bulk tasks
 // Newest first. Lists only the kinds of task the caller may run
-// (exec, package_check and package_install need hosts:exec, agent_upgrade
+// (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
 // hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
 func (c *Client) BulkTaskList(ctx context.Context, pid string, q *BulkTaskListQuery) (*BulkTasksResponse, error) {
 	return call[BulkTasksResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks", query: query(q)})
@@ -4223,6 +4223,32 @@ func (c *Client) SetSetting(ctx context.Context, key string, body *SetSettingBod
 // Needs projects:settings.
 func (c *Client) SetTunnelPolicy(ctx context.Context, pid string, body *TunnelPolicyRequest) (*TunnelPolicyResponse, error) {
 	return call[TunnelPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/tunnel_policy", body: body})
+}
+
+// SSHKeysAdd: Add SSH keys on hosts
+// Adds public keys to the first authorized keys file of one user on each host. A key that
+// is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
+// bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
+func (c *Client) SSHKeysAdd(ctx context.Context, pid string, body *SSHKeysAdd) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_keys/add", body: body})
+}
+
+// SSHKeysRemove: Remove SSH keys from hosts
+// Removes every copy of the keys from the authorized keys files that sshd reads, for all
+// accounts of each host. The old file stays beside the new one. A host where nobody could
+// sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
+// removes them there too. Open sessions are not ended. The answer is a bulk task of kind
+// ssh_key_remove. Needs hosts:exec.
+func (c *Client) SSHKeysRemove(ctx context.Context, pid string, body *SSHKeysRemove) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_keys/remove", body: body})
+}
+
+// SSHKeysRestore: Restore SSH keys
+// Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
+// changed since stays as it is, with the code changed_since. The answer is a bulk task of
+// kind ssh_key_restore. Needs hosts:exec.
+func (c *Client) SSHKeysRestore(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/restore"})
 }
 
 // StartContainer: Start a container

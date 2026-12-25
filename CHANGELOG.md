@@ -22,6 +22,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   open there closes. Whoever has an end gives nobody more time than that, and a
   project keeps an admin without one. In the API `ends_at` and `no_end`. During a
   rolling update no end can be set until every server is upgraded. Migration 000133.
+- (inventory, hosts) **SSH keys on many hosts** (#650): *Inventory → SSH keys → Remove keys…* removes
+  keys from every account of every host, *Hosts → Add SSH keys…* adds them for one user. A host
+  where nobody who can become root could sign in by SSH afterwards waits for an approval. The old files stay on the
+  hosts, and *Restore…* puts them back. For Linux hosts; needs `hosts:exec`. API: `POST ssh_keys/add`,
+  `ssh_keys/remove` and `bulk_tasks/{id}/restore` of a project. See
+  [the guide](docs/inventory/access.md#adding-and-removing-keys).
+- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
+  and staged.
 
 ### Added (v2.2.0)
 

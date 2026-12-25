@@ -246,7 +246,7 @@ done
 
 ## 耗时较长的任务
 
-在很多主机上运行命令和[脚本](scripts.md)、[安装软件包更新](inventory/software.md#安装更新)、升级 agent 和安装插件都是**批量任务**。启动时加上 `"async": true`，会返回 202 和这个任务。
+在很多主机上运行命令和[脚本](scripts.md)、[安装软件包更新](inventory/software.md#安装更新)、[添加和移除 SSH 公钥](inventory/access.md#添加和移除公钥)、升级 agent 和安装插件都是**批量任务**。启动时加上 `"async": true`，会返回 202 和这个任务。
 即使你的脚本或服务端停止，任务也会继续。
 
 ```sh

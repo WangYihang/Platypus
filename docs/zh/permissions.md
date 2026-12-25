@@ -39,7 +39,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `activity:export` | 下载活动日志 | ✓ | ✓ | ✓ |
 | `recordings:read` | 列出和播放终端和[远程桌面](remote-desktop.md#录像)的录像，内容是屏幕上显示过的；下载终端录像 | ✓ | ✓ | ✓ |
 | `inventory:read` | 查看环境变量（值已脱敏），在所有主机上搜索环境变量；查看 SSH 审计、自启动项和容器（命令已脱敏）；查看凭据文件、网络安全、更新、开发工具、Git 仓库、服务、备份和[已知漏洞](inventory/software.md#已知漏洞)；查看[网络中的机器](inventory/network.md#网络中的机器)；查看硬件（序列号已脱敏）；搜索 SSH 密钥；[对比主机](inventory/changes.md#对比主机) | ✓ | ✓ | ✓ |
-| `hosts:exec` | 打开终端，包括[容器里的终端](inventory/software.md#container-terminal)，运行命令，启动和停止服务和[容器](inventory/software.md#container-actions)，更换主机的控制权证明令牌，**批量运行命令**，检查连接，[安装软件包更新](inventory/software.md#安装更新)；查看、编写、运行、定时和删除[脚本](scripts.md)；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
+| `hosts:exec` | 打开终端，包括[容器里的终端](inventory/software.md#container-terminal)，运行命令，启动和停止服务和[容器](inventory/software.md#container-actions)，更换主机的控制权证明令牌，**批量运行命令**，检查连接，[安装软件包更新](inventory/software.md#安装更新)，在多台主机上[添加和移除 SSH 公钥](inventory/access.md#添加和移除公钥)；查看、编写、运行、定时和删除[脚本](scripts.md)；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
 | `files:write` | 上传、编辑、重命名文件，修改文件权限，包括用 [`rz`](terminal.md#用-rz-和-sz-传文件) 上传 | | ✓ | ✓ |
 | `files:delete` | 删除文件 | | ✓ | ✓ |
 | `rpc:invoke` | 批量读取系统信息，[按 ID 和方法调用插件](#按-id-和方法调用插件)；取消可续传的任务；读取软件包、服务和监听的端口用于对比主机，并查看对比结果；查看主机监听了哪些端口 | | ✓ | ✓ |
