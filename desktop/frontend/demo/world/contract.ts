@@ -94,6 +94,8 @@ export interface ScriptData {
 export interface ProjectData {
     id: string;
     name: string;
+    /** Hosts that reach the server through another one, which was lost last night at the time lost and came back. */
+    relayed?: { through: string; instead: string; lost: number; back: number; hosts: string[]; /** Those that know no other way. */ only: string[] };
     /** Who belongs to it, the visitor first. */
     people: Person[];
     hosts: HostRow[];

@@ -5,6 +5,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.4.0)
+
+- (hosts) **How the network changed** (#678): under *Hosts → Topology* a bar shows when hosts went offline, came
+  back or took another way. Drag it to see the network at that time, play it, or read the changes in words, with their
+  reason. In the topology of now, a host that takes another way moves there and is lit for a moment, and an offline host stays
+  behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
+  known from the upgrade of the server on, and why they changed from that of their agents on. See
+  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`. Migration 000152.
+
 ### Added (v2.2.0)
 
 - (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some
