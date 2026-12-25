@@ -155,7 +155,7 @@ func (n *Node) serveConn(raw net.Conn) {
 		return
 	}
 	_ = raw.SetDeadline(time.Time{})
-	sess, err := yamux.Server(conn, yamuxConfig())
+	sess, err := link.NewMux(conn, yamuxConfig(), yamux.Server)
 	if err != nil {
 		_ = conn.Close()
 		return
@@ -171,7 +171,7 @@ func (n *Node) serveConn(raw net.Conn) {
 	}
 }
 
-func (n *Node) serveStream(st *yamux.Stream) {
+func (n *Node) serveStream(st net.Conn) {
 	_ = st.SetDeadline(time.Now().Add(10 * time.Second))
 	var req request
 	if err := readFrame(st, &req); err != nil {
@@ -193,7 +193,7 @@ func (n *Node) serveStream(st *yamux.Stream) {
 	}
 }
 
-func (n *Node) serveAgentStream(st *yamux.Stream, req request) {
+func (n *Node) serveAgentStream(st net.Conn, req request) {
 	sess, lsid, ok := n.links.GetLocal(req.AgentID)
 	if !ok || sess.Moving() {
 		metrics.ClusterForward("in", "agent_stream", codeNotHere)
@@ -233,7 +233,7 @@ func pipe(a, b io.ReadWriteCloser) {
 	wg.Wait()
 }
 
-func (n *Node) serveHTTP(st *yamux.Stream) {
+func (n *Node) serveHTTP(st net.Conn) {
 	if n.httpLn == nil {
 		_ = writeFrame(st, response{Code: codeUnsupported, Error: "no http handler"})
 		_ = st.Close()
@@ -253,7 +253,7 @@ func (n *Node) serveHTTP(st *yamux.Stream) {
 
 // peerConn is the client side of a connection to one replica.
 type peerConn struct {
-	sess  *yamux.Session
+	sess  *link.Mux
 	proto int
 }
 
@@ -318,7 +318,7 @@ func (p *pool) connect(ctx context.Context, addr string) (*peerConn, error) {
 		_ = conn.Close()
 		return nil, fmt.Errorf("cluster: replica %s answered an unusable protocol version", addr)
 	}
-	sess, err := yamux.Client(conn, yamuxConfig())
+	sess, err := link.NewMux(conn, yamuxConfig(), yamux.Client)
 	if err != nil {
 		_ = conn.Close()
 		return nil, err

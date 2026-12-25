@@ -66,7 +66,7 @@ func (p *preparing) install(id, code string) {
 
 func (p *preparing) view(as *Caller, after int64) *HostPreparationView {
 	p.t.Helper()
-	p.round.save(true)
+	_, _ = p.round.save(true)
 	v, err := p.svc.HostPreparation.Do(context.Background(), as, &HostPreparationRequest{HostTarget: HostTarget{Project: "A", HostID: p.hostA.ID}, After: after})
 	if err != nil {
 		p.t.Fatal(err)
@@ -202,13 +202,13 @@ func TestPreparationGoesOnAfterTheLinkWasLost(t *testing.T) {
 	p.begin("link-1", nil, preparedProcess, preparedRead, preparedWrite, preparedInfo)
 	p.round.Start(preparedProcess)
 	old := p.round
-	old.save(true)
+	_, _ = old.save(true)
 	p.at = p.at.Add(5 * time.Second)
 	if v := p.view(admin, 0); v.State != PreparationRunning {
 		t.Fatalf("state %s", v.State)
 	}
 	p.begin("link-2", map[string]string{preparedProcess: "1.0.0"}, preparedRead, preparedWrite, preparedInfo)
-	if old.save(true) {
+	if mine, err := old.save(true); mine || err != nil {
 		t.Error("the old link still writes")
 	}
 	v := p.view(admin, 0)
@@ -223,6 +223,48 @@ func TestPreparationGoesOnAfterTheLinkWasLost(t *testing.T) {
 	}
 	old.Suspend()
 	p.wantTold("host.prepared error", "host.prepare_failed error", "host.prepare_failed error")
+}
+
+// The database is away when the round ends: the end is written later, unless
+// another round of the same link has gone on with it meanwhile.
+func TestTheEndOfAPreparationIsTriedAgain(t *testing.T) {
+	for name, wentOn := range map[string]bool{"alone": false, "went on": true} {
+		t.Run(name, func(t *testing.T) {
+			p := newPreparing(t)
+			p.begin("link-1", nil, preparedProcess)
+			p.install(preparedProcess, "")
+			rename := func(from, to string) {
+				if _, err := p.db.Exec("ALTER TABLE " + from + " RENAME TO " + to); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rename("host_preparations", "away")
+			old := p.round
+			old.End(context.Background(), PrepareTimeout)
+			rename("away", "host_preparations")
+			if wentOn {
+				p.begin("link-1", nil, preparedProcess)
+				if mine, err := old.save(true); mine || err != nil {
+					t.Errorf("the old round still writes: %v, %v", mine, err)
+				}
+				p.round.Suspend()
+				return
+			}
+			for end := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+				r, err := p.db.HostPreparations().Latest(context.Background(), p.hostA.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if r.EndedAt > 0 && len(p.told()) == 1 {
+					break
+				}
+				if time.Now().After(end) {
+					t.Fatalf("the round has not ended: %+v", r)
+				}
+			}
+			p.wantTold("host.prepared success")
+		})
+	}
 }
 
 func TestSecondsLeft(t *testing.T) {

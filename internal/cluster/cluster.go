@@ -21,8 +21,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hashicorp/yamux"
-
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/metrics"
@@ -112,7 +110,7 @@ type Node struct {
 	elector  *Elector
 
 	connMu sync.Mutex
-	conns  map[*yamux.Session]struct{}
+	conns  map[*link.Mux]struct{}
 
 	// remote is a short-lived snapshot of the other replicas' presence
 	// rows, so per-host "is it online" checks do not query each.
@@ -158,7 +156,7 @@ func New(db *storage.DB, links *core.AgentLinkService, bus Bus, cfg Config) (*No
 	n := &Node{
 		cfg: cfg, db: db, links: links, bus: bus, logger: cfg.Logger,
 		psk: link.ReplicaPSK(cfg.Secret), bootID: cfg.BootID,
-		started: time.Now().UTC(), conns: map[*yamux.Session]struct{}{},
+		started: time.Now().UTC(), conns: map[*link.Mux]struct{}{},
 		moving: map[string]moveEntry{},
 	}
 	n.pool = newPool(n)
@@ -564,13 +562,13 @@ func (n *Node) httpTransport() http.RoundTripper {
 
 // ---- lifecycle ------------------------------------------------------
 
-func (n *Node) trackConn(s *yamux.Session) {
+func (n *Node) trackConn(s *link.Mux) {
 	n.connMu.Lock()
 	n.conns[s] = struct{}{}
 	n.connMu.Unlock()
 }
 
-func (n *Node) untrackConn(s *yamux.Session) {
+func (n *Node) untrackConn(s *link.Mux) {
 	n.connMu.Lock()
 	delete(n.conns, s)
 	n.connMu.Unlock()
@@ -610,7 +608,7 @@ func (n *Node) Close(ctx context.Context) {
 	n.pool.closeAll()
 	n.connMu.Lock()
 	conns := n.conns
-	n.conns = map[*yamux.Session]struct{}{}
+	n.conns = map[*link.Mux]struct{}{}
 	n.connMu.Unlock()
 	for s := range conns {
 		_ = s.Close()

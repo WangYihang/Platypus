@@ -42,6 +42,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `Default string` or the serial number of a virtual machine. It says that there is none, once the agent has connected again.
 - (agent) On Windows, the install command without administrator rights no longer says that the agent runs in the window when it refuses
   to start. If a new address does not work, the command says that the service was started again and which address it uses.
+- (server) With several replicas, a connection between two of them that ends **takes no processor time while it closes**, as
+  the links of agents since v2.4.0.
+- (server) A host whose preparation ended while the database was busy is **no longer shown as interrupted** until it connects
+  again, and its log has the entry: the end is written again for about a minute.
 
 ## v2.4.0 (Unreleased)
 
