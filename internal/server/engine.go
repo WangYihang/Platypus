@@ -288,6 +288,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1RestoreRoutes(rest, authH)
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)
+	api.RegisterV1DisplayRoutes(rest, api.NewDisplayHandler(rbac), rbac)
 	hostLogsH := api.NewHostLogsHandler(db, logHub)
 	api.RegisterV1HostLogsRoutes(rest, hostLogsH, rbac)
 	api.RegisterV1ConfigAuditRoutes(rest, hostsH, rbac)

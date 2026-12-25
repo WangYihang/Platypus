@@ -184,6 +184,7 @@ type Service struct {
 	// logReads says which reads of a container's log have an activity row.
 	logReads    partReads
 	logSearches logSearches
+	displays    displayCache
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
@@ -235,16 +236,18 @@ type Service struct {
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 
-	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
-	ListHosts     *Op[ListHostsRequest, ListHostsResult]
-	HostFilters   *Op[ProjectRequest, storage.HostFacets]
-	HostPlaces    *Op[ProjectRequest, HostPlacesResult]
-	HostsRevision *Op[HostsRevisionRequest, HostsRevisionResult]
-	GetHost       *Op[GetHostRequest, HostView]
-	ListProcesses *Op[ListProcessesRequest, ListProcessesResult]
-	FsList        *Op[FsListRequest, FsListResult]
-	FsRead        *Op[FsReadRequest, FsReadResult]
-	Exec          *Op[ExecRequest, ExecResult]
+	ListProjects *Op[ListProjectsRequest, ListProjectsResult]
+	ListHosts    *Op[ListHostsRequest, ListHostsResult]
+	HostFilters  *Op[ProjectRequest, storage.HostFacets]
+	HostPlaces   *Op[ProjectRequest, HostPlacesResult]
+	// ProjectDisplay is a project on a big screen.
+	ProjectDisplay *Op[ProjectRequest, Display]
+	HostsRevision  *Op[HostsRevisionRequest, HostsRevisionResult]
+	GetHost        *Op[GetHostRequest, HostView]
+	ListProcesses  *Op[ListProcessesRequest, ListProcessesResult]
+	FsList         *Op[FsListRequest, FsListResult]
+	FsRead         *Op[FsReadRequest, FsReadResult]
+	Exec           *Op[ExecRequest, ExecResult]
 
 	FsStat   *Op[FsStatRequest, FsStatResult]
 	FsRemove *Op[FsRemoveRequest, Done]
@@ -725,6 +728,7 @@ func New(d Deps) *Service {
 	s.registerControlProof()
 	s.registerTopology()
 	s.registerHostMetrics()
+	s.registerDisplay()
 	s.registerUpgrades()
 
 	s.registerHostAnnotations()

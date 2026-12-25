@@ -3642,6 +3642,14 @@ func (c *Client) PluginUpgradePreview(ctx context.Context, pid string, agentID s
 	return call[PluginUpgradePreview](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade_preview", body: body})
 }
 
+// ProjectDisplay: Read what a big screen shows of a project
+// Its hosts by place, the open alerts and what the hosts use, in one small answer:
+// no addresses, no titles of alerts and no people. It counts the hosts and alerts
+// that the caller may see, and is up to 10 seconds old. Needs hosts:read.
+func (c *Client) ProjectDisplay(ctx context.Context, pid string) (*Display, error) {
+	return call[Display](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/display"})
+}
+
 // PutFileWatch: Change which files a project watches
 // Replaces the project's own paths, at most 50, and the defaults that are off. The
 // next scan of each host uses it. Needs inventory:policy.

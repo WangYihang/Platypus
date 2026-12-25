@@ -2563,6 +2563,16 @@ export class Operations {
     }
 
     /**
+     * Read what a big screen shows of a project
+     * Its hosts by place, the open alerts and what the hosts use, in one small answer:
+     * no addresses, no titles of alerts and no people. It counts the hosts and alerts
+     * that the caller may see, and is up to 10 seconds old. Needs hosts:read.
+     */
+    projectDisplay(pid: string): Promise<t.Display> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/display`);
+    }
+
+    /**
      * Change which files a project watches
      * Replaces the project's own paths, at most 50, and the defaults that are off. The
      * next scan of each host uses it. Needs inventory:policy.

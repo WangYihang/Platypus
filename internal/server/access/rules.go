@@ -297,6 +297,7 @@ hosts:read
 	GET /api/v1/projects/:pid/hosts/pending
 	GET /api/v1/projects/:pid/hosts/pending/count
 	GET /api/v1/projects/:pid/hosts/places
+	GET /api/v1/projects/:pid/display
 	GET /api/v1/projects/:pid/hosts/summary
 	GET /api/v1/projects/:pid/inspection_runs/:id
 	GET /api/v1/projects/:pid/inspection_runs/:id/results

@@ -2652,6 +2652,75 @@ export interface DispatchV2Request {
     timeout?: number;
 }
 
+export interface Display {
+    alerts: DisplayAlerts;
+    /** AtMs is the time of the server, in Unix milliseconds. */
+    at_ms: number;
+    elsewhere: HostCount;
+    hosts: number;
+    /** Names says that the hosts are named. */
+    names: boolean;
+    online: number;
+    /**
+     * Places have the most hosts first; Elsewhere counts the hosts without a
+     * known place.
+     */
+    places: HostPlace[];
+    project: string;
+    usage: DisplayUsage;
+    version: string;
+}
+
+export interface DisplayAlert {
+    host?: string;
+    kind: string;
+    opened_at_ms: number;
+    percent?: number;
+    /** Place is the id of the place of its host, if that is known. */
+    place?: string;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    /**
+     * What is cpu, memory or disk and Percent how much of it was used, of an
+     * alert about that.
+     */
+    what?: "cpu" | "memory" | "disk" | (string & {});
+}
+
+export interface DisplayAlerts {
+    by_severity: Record<string, number>;
+    open: number;
+    worst: DisplayAlert[];
+}
+
+export interface DisplayAverage {
+    at_ms: number;
+    cpu?: number;
+    memory?: number;
+}
+
+export interface DisplayHostUse {
+    host: string;
+    percent: number;
+}
+
+export interface DisplayUsage {
+    cpu: DisplayUse;
+    /** Disk is of the fullest file system of each host. */
+    disk: DisplayUse;
+    /** Hour are the averages of the last hour, the oldest first. */
+    hour: DisplayAverage[];
+    memory: DisplayUse;
+}
+
+export interface DisplayUse {
+    average: number;
+    hosts: number;
+    over_80: number;
+    over_90: number;
+    /** Top are the hosts that use the most; empty without names. */
+    top: DisplayHostUse[];
+}
+
 export interface DocProblem {
     /** Code says what, for programs; Value is what it is about. */
     code: string;

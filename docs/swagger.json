@@ -11245,6 +11245,57 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/display": {
+            "get": {
+                "description": "Its hosts by place, the open alerts and what the hosts use, in one small answer:\nno addresses, no titles of alerts and no people. It counts the hosts and alerts\nthat the caller may see, and is up to 10 seconds old. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Read what a big screen shows of a project",
+                "operationId": "project_display",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Display"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/enrollment-presets": {
             "get": {
                 "description": "Needs hosts:enroll.",
@@ -36143,6 +36194,224 @@
                 },
                 "session_hash": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.Display": {
+            "type": "object",
+            "required": [
+                "alerts",
+                "at_ms",
+                "elsewhere",
+                "hosts",
+                "names",
+                "online",
+                "places",
+                "project",
+                "usage",
+                "version"
+            ],
+            "properties": {
+                "alerts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAlerts"
+                },
+                "at_ms": {
+                    "description": "AtMs is the time of the server, in Unix milliseconds.",
+                    "type": "integer"
+                },
+                "elsewhere": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "names": {
+                    "description": "Names says that the hosts are named.",
+                    "type": "boolean"
+                },
+                "online": {
+                    "type": "integer"
+                },
+                "places": {
+                    "description": "Places have the most hosts first; Elsewhere counts the hosts without a\nknown place.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace"
+                    }
+                },
+                "project": {
+                    "type": "string"
+                },
+                "usage": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUsage"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayAlert": {
+            "type": "object",
+            "required": [
+                "kind",
+                "opened_at_ms",
+                "severity"
+            ],
+            "properties": {
+                "host": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "opened_at_ms": {
+                    "type": "integer"
+                },
+                "percent": {
+                    "type": "integer"
+                },
+                "place": {
+                    "description": "Place is the id of the place of its host, if that is known.",
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "what": {
+                    "description": "What is cpu, memory or disk and Percent how much of it was used, of an\nalert about that.",
+                    "type": "string",
+                    "enum": [
+                        "cpu",
+                        "memory",
+                        "disk"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayAlerts": {
+            "type": "object",
+            "required": [
+                "by_severity",
+                "open",
+                "worst"
+            ],
+            "properties": {
+                "by_severity": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "open": {
+                    "type": "integer"
+                },
+                "worst": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAlert"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayAverage": {
+            "type": "object",
+            "required": [
+                "at_ms"
+            ],
+            "properties": {
+                "at_ms": {
+                    "type": "integer"
+                },
+                "cpu": {
+                    "type": "number"
+                },
+                "memory": {
+                    "type": "number"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayHostUse": {
+            "type": "object",
+            "required": [
+                "host",
+                "percent"
+            ],
+            "properties": {
+                "host": {
+                    "type": "string"
+                },
+                "percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayUsage": {
+            "type": "object",
+            "required": [
+                "cpu",
+                "disk",
+                "hour",
+                "memory"
+            ],
+            "properties": {
+                "cpu": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse"
+                },
+                "disk": {
+                    "description": "Disk is of the fullest file system of each host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse"
+                        }
+                    ]
+                },
+                "hour": {
+                    "description": "Hour are the averages of the last hour, the oldest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAverage"
+                    }
+                },
+                "memory": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayUse": {
+            "type": "object",
+            "required": [
+                "average",
+                "hosts",
+                "over_80",
+                "over_90",
+                "top"
+            ],
+            "properties": {
+                "average": {
+                    "type": "number"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "over_80": {
+                    "type": "integer"
+                },
+                "over_90": {
+                    "type": "integer"
+                },
+                "top": {
+                    "description": "Top are the hosts that use the most; empty without names.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayHostUse"
+                    }
                 }
             }
         },

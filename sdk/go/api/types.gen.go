@@ -2505,6 +2505,73 @@ type DispatchV2Request struct {
 	Timeout *int64 `json:"timeout,omitzero"`
 }
 
+type Display struct {
+	Alerts DisplayAlerts `json:"alerts"`
+	// AtMs is the time of the server, in Unix milliseconds.
+	AtMs      int64     `json:"at_ms"`
+	Elsewhere HostCount `json:"elsewhere"`
+	Hosts     int64     `json:"hosts"`
+	// Names says that the hosts are named.
+	Names  bool  `json:"names"`
+	Online int64 `json:"online"`
+	// Places have the most hosts first; Elsewhere counts the hosts without a
+	// known place.
+	Places  []HostPlace  `json:"places"`
+	Project string       `json:"project"`
+	Usage   DisplayUsage `json:"usage"`
+	Version string       `json:"version"`
+}
+
+type DisplayAlert struct {
+	Host       string `json:"host,omitzero"`
+	Kind       string `json:"kind"`
+	OpenedAtMs int64  `json:"opened_at_ms"`
+	Percent    int64  `json:"percent,omitzero"`
+	// Place is the id of the place of its host, if that is known.
+	Place string `json:"place,omitzero"`
+	// One of: critical, high, medium, low, info
+	Severity string `json:"severity"`
+	// What is cpu, memory or disk and Percent how much of it was used, of an
+	// alert about that.
+	// One of: cpu, memory, disk
+	What string `json:"what,omitzero"`
+}
+
+type DisplayAlerts struct {
+	BySeverity map[string]int64 `json:"by_severity"`
+	Open       int64            `json:"open"`
+	Worst      []DisplayAlert   `json:"worst"`
+}
+
+type DisplayAverage struct {
+	AtMs   int64   `json:"at_ms"`
+	CPU    float64 `json:"cpu,omitzero"`
+	Memory float64 `json:"memory,omitzero"`
+}
+
+type DisplayHostUse struct {
+	Host    string  `json:"host"`
+	Percent float64 `json:"percent"`
+}
+
+type DisplayUsage struct {
+	CPU DisplayUse `json:"cpu"`
+	// Disk is of the fullest file system of each host.
+	Disk DisplayUse `json:"disk"`
+	// Hour are the averages of the last hour, the oldest first.
+	Hour   []DisplayAverage `json:"hour"`
+	Memory DisplayUse       `json:"memory"`
+}
+
+type DisplayUse struct {
+	Average float64 `json:"average"`
+	Hosts   int64   `json:"hosts"`
+	Over80  int64   `json:"over_80"`
+	Over90  int64   `json:"over_90"`
+	// Top are the hosts that use the most; empty without names.
+	Top []DisplayHostUse `json:"top"`
+}
+
 type DocProblem struct {
 	// Code says what, for programs; Value is what it is about.
 	Code string `json:"code"`

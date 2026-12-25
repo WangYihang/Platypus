@@ -5104,6 +5104,163 @@ definitions:
     - output
     - session_hash
     type: object
+  github_com_WangYihang_Platypus_internal_operations.Display:
+    properties:
+      alerts:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAlerts'
+      at_ms:
+        description: AtMs is the time of the server, in Unix milliseconds.
+        type: integer
+      elsewhere:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
+      hosts:
+        type: integer
+      names:
+        description: Names says that the hosts are named.
+        type: boolean
+      online:
+        type: integer
+      places:
+        description: |-
+          Places have the most hosts first; Elsewhere counts the hosts without a
+          known place.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace'
+        type: array
+      project:
+        type: string
+      usage:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUsage'
+      version:
+        type: string
+    required:
+    - alerts
+    - at_ms
+    - elsewhere
+    - hosts
+    - names
+    - online
+    - places
+    - project
+    - usage
+    - version
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayAlert:
+    properties:
+      host:
+        type: string
+      kind:
+        type: string
+      opened_at_ms:
+        type: integer
+      percent:
+        type: integer
+      place:
+        description: Place is the id of the place of its host, if that is known.
+        type: string
+      severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+      what:
+        description: |-
+          What is cpu, memory or disk and Percent how much of it was used, of an
+          alert about that.
+        enum:
+        - cpu
+        - memory
+        - disk
+        type: string
+    required:
+    - kind
+    - opened_at_ms
+    - severity
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayAlerts:
+    properties:
+      by_severity:
+        additionalProperties:
+          type: integer
+        type: object
+      open:
+        type: integer
+      worst:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAlert'
+        type: array
+    required:
+    - by_severity
+    - open
+    - worst
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayAverage:
+    properties:
+      at_ms:
+        type: integer
+      cpu:
+        type: number
+      memory:
+        type: number
+    required:
+    - at_ms
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayHostUse:
+    properties:
+      host:
+        type: string
+      percent:
+        type: number
+    required:
+    - host
+    - percent
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayUsage:
+    properties:
+      cpu:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse'
+      disk:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse'
+        description: Disk is of the fullest file system of each host.
+      hour:
+        description: Hour are the averages of the last hour, the oldest first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAverage'
+        type: array
+      memory:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse'
+    required:
+    - cpu
+    - disk
+    - hour
+    - memory
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayUse:
+    properties:
+      average:
+        type: number
+      hosts:
+        type: integer
+      over_80:
+        type: integer
+      over_90:
+        type: integer
+      top:
+        description: Top are the hosts that use the most; empty without names.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayHostUse'
+        type: array
+    required:
+    - average
+    - hosts
+    - over_80
+    - over_90
+    - top
+    type: object
   github_com_WangYihang_Platypus_internal_operations.EnvFileSummary:
     properties:
       kind:
@@ -25449,6 +25606,42 @@ paths:
         command: uptime
       x-permissions:
       - hosts:exec
+  /api/v1/projects/{pid}/display:
+    get:
+      description: |-
+        Its hosts by place, the open alerts and what the hosts use, in one small answer:
+        no addresses, no titles of alerts and no people. It counts the hosts and alerts
+        that the caller may see, and is up to 10 seconds old. Needs hosts:read.
+      operationId: project_display
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Display'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read what a big screen shows of a project
+      tags:
+      - projects
+      x-permissions:
+      - hosts:read
   /api/v1/projects/{pid}/enrollment-presets:
     get:
       description: Needs hosts:enroll.
