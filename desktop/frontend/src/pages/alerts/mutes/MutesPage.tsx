@@ -16,6 +16,7 @@ import { formatSeconds } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { type T, useT } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 import MuteActions from "./MuteActions";
 import { MuteDialog } from "./later";
@@ -68,7 +69,7 @@ function timeText(t: T, m: AlertMute): string {
         const minutes = Math.ceil((m.ends_at_ms - Date.now()) / 60_000);
         return t("alerts:mute.untilLeft", { time: at(m.ends_at_ms), left: formatSeconds(minutes * 60) });
     }
-    return m.ended_by ? t("alerts:mute.endedEarly", { span: times, who: m.ended_by_name || t("common:deletedUser") }) : times;
+    return m.ended_by ? t("alerts:mute.endedEarly", { span: times, who: personName(t, m.ended_by_name) }) : times;
 }
 
 const muteColumns = (t: T, mayMute: boolean): ServerColumn<AlertMute>[] => [

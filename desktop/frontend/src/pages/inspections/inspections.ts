@@ -8,6 +8,7 @@ import {
     type InspectionResultName,
     type InspectionRun,
 } from "@/lib/api";
+import { personName } from "@/lib/personName";
 
 interface Check {
     /** The view of the host that has the details. */
@@ -87,4 +88,4 @@ export function totals(run: InspectionRun): InspectionCounts {
 }
 
 export const startedBy = (run: InspectionRun): string =>
-    run.started_by ? run.started_by_name || t("common:deletedUser") : t("inspections:schedule.itself");
+    run.started_by ? personName(t, run.started_by_name) : t("inspections:schedule.itself");

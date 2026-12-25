@@ -523,6 +523,7 @@
         "low": "低",
         "info": "提示"
     },
+    "deletedPerson": "{{name}}（已删除）",
     "deletedUser": "已删除的用户",
     "listComma": "、",
     "fullStop": "。",

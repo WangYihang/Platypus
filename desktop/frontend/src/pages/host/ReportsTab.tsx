@@ -30,6 +30,7 @@ import { FIXED_TABLE } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "./plugins/registry";
 import { language, t, translated, useLanguage, useT } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 const secondary = "text-text-secondary";
 
@@ -77,7 +78,7 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
                     </>
                 ),
             },
-            { id: "by", header: t("host:reports.by"), phone: "left", className: secondary, cell: (r) => r.created_by_name || "—" },
+            { id: "by", header: t("host:reports.by"), phone: "left", className: secondary, cell: (r) => personName(t, r.created_by_name, "—") },
             {
                 id: "contents",
                 header: t("host:reports.contents"),

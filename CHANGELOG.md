@@ -5,6 +5,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Fixed (v2.7.0)
+
+- (users) **Everybody can be deleted**, also who has made a project, sent a file or changed a setting: that was refused before.
+  All access ends at once and for good, with terminals, remote desktops, tunnels, SSH and transfers that are open. The user name is free for somebody
+  else, who gets nothing of the one before. **The name stays in the history**, as *ada (deleted)*, and in the API as
+  `ada (deleted 1f3a9c2b)`; new users cannot take a name of this form. Tokens and join keys that they made keep their
+  name. See [the guide](docs/permissions.md#delete-a-user). Migration 000154.
+- (hosts) A terminal or transfer ends at once when its user loses the right, no longer within 15 seconds.
+
 ### Added (v2.6.0)
 
 - (hosts) **New hosts join by themselves with a join key** (#680): `platypus-agent join <key>`, or `--join-key-file` in an image. No server address and no

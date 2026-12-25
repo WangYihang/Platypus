@@ -293,16 +293,16 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	return v
 }
 
-// username is the name of a user, "" for one that was deleted, whose id
-// says enough. names caches them by id.
+// username is the name of a user, also of a deleted one, or "" when there is no
+// such user. names caches them by id.
 func (s *Service) username(ctx context.Context, id string, names map[string]string) string {
 	if id == "" {
 		return ""
 	}
 	name, ok := names[id]
 	if !ok {
-		if u, err := s.db.Users().GetByID(ctx, id); err == nil {
-			name = u.Username
+		if found, err := s.db.Users().Names(ctx, []string{id}); err == nil {
+			name = found[id]
 		}
 		names[id] = name
 	}

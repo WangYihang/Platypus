@@ -238,7 +238,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc, settingsReg)
-	rbac := api.NewRBAC(db, tokenVerifier).WithServer(settingsReg, systemBundle)
+	rbac := api.NewRBAC(db, tokenVerifier).WithServer(settingsReg, systemBundle).WithTunnels(tunnels)
 
 	activityRec := activity.New(db)
 	activity.SetRecorder(activityRec)

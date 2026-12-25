@@ -59,6 +59,8 @@ type hostAccess struct {
 	timeout, unknownFor time.Duration
 	// now, if set, asks for a check before the next is due.
 	now <-chan struct{}
+	// tunnels, if set and now is not, asks for one when a right may have ended.
+	tunnels *Tunnels
 	// used, if set, is told of each yes while the handle is in use.
 	used func(context.Context)
 	// work, if set, lists the handle as work on the host until its context ends.
@@ -72,7 +74,7 @@ type hostAccess struct {
 // this kind (storage.Work…), or "" for what nobody needs to see.
 func (s *Service) newHostAccess(c *Call, work string) *hostAccess {
 	caller, action, host, as, w := *c.Caller, c.Spec.Action, *c.Host, c.As, c.work(work)
-	return &hostAccess{every: s.recheckEvery(), WorkID: w.ID, listed: w, work: func(ctx context.Context) { s.noteWork(ctx, w) }, check: func(ctx context.Context) error {
+	return &hostAccess{every: s.recheckEvery(), tunnels: s.tunnels, WorkID: w.ID, listed: w, work: func(ctx context.Context) { s.noteWork(ctx, w) }, check: func(ctx context.Context) error {
 		now, err := s.mayStillUse(ctx, &caller, action, &host)
 		if err == nil && now != as {
 			return ErrAccessEnded // the role has another user of the host
@@ -155,8 +157,14 @@ func (a *hostAccess) WatchAccess(parent context.Context) (ctx context.Context, s
 	if a.work != nil {
 		a.work(ctx)
 	}
+	now, unwatch := a.now, func() {}
+	if now == nil && a.tunnels != nil {
+		p := newPoke()
+		now, unwatch = p, a.tunnels.watch(p)
+	}
 	go func() {
 		defer expiry.Stop()
+		defer unwatch()
 		t := time.NewTicker(a.every)
 		defer t.Stop()
 		for {
@@ -164,7 +172,7 @@ func (a *hostAccess) WatchAccess(parent context.Context) (ctx context.Context, s
 			case <-ctx.Done():
 				return
 			case <-t.C:
-			case <-a.now:
+			case <-now:
 			}
 			asked := time.Now()
 			err := a.checkOnce(ctx)

@@ -13,6 +13,7 @@ import { useT } from "@/i18n";
 import { projectHref } from "@/layout/nav";
 import { type Alert, type AlertComment, commentAlert, deleteAlertComment, getAlert } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
+import { personName } from "@/lib/personName";
 import { qk } from "@/lib/queryKeys";
 import { clockTime } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
@@ -76,7 +77,7 @@ function LastTime({ alert: a, last, slug }: { alert: Alert; last: NonNullable<Al
             <div className="grid gap-2">
                 <p className="text-sm text-text-secondary">
                     {last.taken_by
-                        ? t("alerts:comments.spanBy", { ...span, who: last.taken_by_name || t("common:deletedUser") })
+                        ? t("alerts:comments.spanBy", { ...span, who: personName(t, last.taken_by_name) })
                         : t("alerts:comments.span", span)}
                 </p>
                 <List comments={last.comments} />
@@ -96,7 +97,7 @@ function List({ comments, onDelete }: { comments: readonly AlertComment[]; onDel
                     <li key={c.id} className="flex items-center gap-3 px-4 py-2.5">
                         <div className="min-w-0 grow">
                             <div className="text-text-secondary">
-                                <span className="font-medium break-all text-text-primary">{c.user_name || t("common:deletedUser")}</span>
+                                <span className="font-medium break-all text-text-primary">{personName(t, c.user_name)}</span>
                                 {" · "}
                                 <RelativeTime value={new Date(c.created_at_ms)} />
                             </div>

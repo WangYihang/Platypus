@@ -14,6 +14,7 @@ import { clockTime } from "@/lib/time";
 import { roleName, roleUntil } from "@/lib/useRoles";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { type T, useT } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 const recipientOf = (l: OpenLink) => l.username ?? l.recipient ?? "";
 
@@ -64,14 +65,14 @@ const linkColumns = (t: T, roles: readonly RoleChoice[] | undefined, takeBack: (
     field("recipient", t("admin:links.recipient"), { primary: true, text: recipientOf }),
     field("kind", t("admin:links.kind"), { phone: "beside", cell: (l) => t(`admin:links.kinds.${l.kind}`) }),
     { id: "gives", header: t("admin:links.gives"), phone: "below", cell: (l) => givesText(t, roles, l) },
-    field("made_by", t("admin:links.madeBy"), { phone: "below", cell: (l) => <Labelled label={t("admin:links.madeBy")}>{l.made_by || t("admin:links.nobody")}</Labelled> }),
+    field("made_by", t("admin:links.madeBy"), { phone: "below", cell: (l) => <Labelled label={t("admin:links.madeBy")}>{personName(t, l.made_by, t("admin:links.nobody"))}</Labelled> }),
     {
         ...field("expires_at", t("admin:links.until"), {
             phone: "below",
             cell: (l) =>
                 l.refused ? (
                     <Badge tone="warning" className="whitespace-normal">
-                        {l.refused === "maker" ? t("admin:links.refused.maker", { user: l.made_by || t("admin:links.nobody") }) : t("admin:links.refused.changed")}
+                        {l.refused === "maker" ? t("admin:links.refused.maker", { user: personName(t, l.made_by, t("admin:links.nobody")) }) : t("admin:links.refused.changed")}
                     </Badge>
                 ) : (
                     <Labelled label={t("admin:links.until")}>{clockTime(l.expires_at)}</Labelled>

@@ -65,6 +65,7 @@ import {
 import { useOpenTask } from "./useOpenTask";
 import { type T, t, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
+import { personName } from "@/lib/personName";
 
 // TaskPage is one bulk task: how far it is, what became of it on each host,
 // and what can be done about that. It follows a running task and stays
@@ -143,7 +144,7 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
             <span>
                 <Trans
                     k="tasks:startedBy"
-                    values={{ user: task.created_by_name || t("tasks:aDeletedUser") }}
+                    values={{ user: personName(t, task.created_by_name, t("tasks:aDeletedUser")) }}
                     parts={{ time: <RelativeTime value={new Date(task.created_at_ms)} /> }}
                 />
             </span>

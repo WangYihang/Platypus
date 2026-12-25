@@ -38,7 +38,7 @@ func TestDeleteUserKeepsEnrollment(t *testing.T) {
 	if err := db.Users().DeleteKeepAdmins(ctx, leaver.ID, adminPerm, nil); err != nil {
 		t.Fatal(err)
 	}
-	if keys := madeBy(storage.SystemUserID); len(keys) != 1 || keys[0].TokenID != "plt_theirs" {
+	if keys := madeBy(leaver.ID); len(keys) != 1 || keys[0].TokenID != "plt_theirs" {
 		t.Errorf("keys after the person was deleted: %+v", keys)
 	}
 	if keys := madeBy(owner.ID); len(keys) != 1 {

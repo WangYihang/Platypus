@@ -112,7 +112,7 @@ func (s *Service) lookOn(ctx context.Context, c *Call, req *SharedRequest) (*Vie
 		return nil, err
 	}
 	v := &Viewer{s: s, caller: *c.Caller, host: host, work: w, since: time.Now()}
-	v.hostAccess = &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
+	v.hostAccess = &hostAccess{every: s.recheckEvery(), tunnels: s.tunnels, check: func(ctx context.Context) error {
 		for _, a := range needs {
 			if _, err := s.mayStillUse(ctx, &v.caller, a, host); err != nil {
 				return err

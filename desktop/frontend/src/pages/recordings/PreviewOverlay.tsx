@@ -14,6 +14,7 @@ import RecordingPlayer from "./RecordingPlayer";
 import { formatDuration } from "./format";
 import Trans from "@/i18n/Trans";
 import { useT, withTexts } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 const DesktopPlayer = lazyPart(withTexts(() => import("./DesktopPlayer"), "recordings"));
 
@@ -46,7 +47,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload, on
                         {rec.username ? (
                             <Trans
                                 k="recordings:userOnHost"
-                                values={{ user: rec.username, host: hostLabel }}
+                                values={{ user: personName(t, rec.username), host: hostLabel }}
                                 parts={{ host: <Mono /> }}
                             />
                         ) : (

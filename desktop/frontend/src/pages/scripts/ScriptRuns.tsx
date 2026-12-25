@@ -12,13 +12,14 @@ import { TaskCounts } from "@/pages/tasks/TaskProgress";
 
 import { at } from "./scripts";
 import { type T, useT } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 const secondary = "text-text-secondary";
 
 function startedBy(t: T, run: BulkTask): string {
     if (run.scheduled) return t("scripts:runs.scheduled");
     if (run.new_hosts) return t("scripts:runs.newHosts");
-    return run.created_by_name || t("common:deletedUser");
+    return personName(t, run.created_by_name);
 }
 
 const runColumns = (t: T): ServerColumn<BulkTask>[] => [

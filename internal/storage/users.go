@@ -120,7 +120,7 @@ func (r *UserRepo) CreateFirst(ctx context.Context, u *user.User) error {
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO users (id, username, password_hash, role, created_at, last_login_at)
 		SELECT ?, ?, ?, ?, ?, NULL
-		WHERE NOT EXISTS (SELECT 1 FROM users WHERE id != ?)`,
+		WHERE NOT EXISTS (SELECT 1 FROM users WHERE id != ? AND `+living+`)`,
 		u.ID, u.Username, u.PasswordHash, string(u.Role), u.CreatedAt.UTC(), SystemUserID)
 	if err != nil {
 		return err
@@ -138,17 +138,17 @@ func (r *UserRepo) CreateFirst(ctx context.Context, u *user.User) error {
 func (r *UserRepo) GetByID(ctx context.Context, id string) (*user.User, error) {
 	return r.queryOne(ctx,
 		`SELECT id, username, password_hash, role, created_at, last_login_at
-		   FROM users WHERE id = ?`, id)
+		   FROM users WHERE id = ? AND `+living, id)
 }
 
 func (r *UserRepo) GetByUsername(ctx context.Context, username string) (*user.User, error) {
 	return r.queryOne(ctx,
 		`SELECT id, username, password_hash, role, created_at, last_login_at
-		   FROM users WHERE username = ?`, username)
+		   FROM users WHERE username = ? AND `+living, username)
 }
 
-// Names are the usernames of the given users, by id. Unknown ids, such as
-// those of deleted users, are left out.
+// Names are the usernames of the given users, by id; those of deleted people
+// have their mark. Unknown ids are left out.
 func (r *UserRepo) Names(ctx context.Context, ids []string) (map[string]string, error) {
 	return queryNames(ctx, r.db, `SELECT id, username FROM users WHERE id IN `, ids)
 }
@@ -156,7 +156,7 @@ func (r *UserRepo) Names(ctx context.Context, ids []string) (map[string]string, 
 // InvitedBy is who made the link with which a user joined, by the id of the
 // user. Those who joined in another way are left out.
 func (r *UserRepo) InvitedBy(ctx context.Context) (map[string]string, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, invited_by FROM users WHERE invited_by != ''`)
+	rows, err := r.db.QueryContext(ctx, `SELECT id, invited_by FROM users WHERE invited_by != '' AND `+living)
 	if err != nil {
 		return nil, err
 	}
@@ -172,14 +172,14 @@ func (r *UserRepo) InvitedBy(ctx context.Context) (map[string]string, error) {
 	return out, rows.Err()
 }
 
-// List returns human users — the "system" pseudo-user seeded at
+// List returns human users who were not deleted — the "system" pseudo-user seeded at
 // startup for FK targets is always filtered out so UI listings and
 // bootstrap-gate checks don't have to know about the implementation
 // detail. If a caller genuinely needs the row, use GetByID(SystemUserID).
 func (r *UserRepo) List(ctx context.Context) ([]*user.User, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, username, password_hash, role, created_at, last_login_at
-		   FROM users WHERE id != ? ORDER BY username ASC`, SystemUserID)
+		   FROM users WHERE id != ? AND `+living+` ORDER BY username ASC`, SystemUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +203,7 @@ func (r *UserRepo) List(ctx context.Context) ([]*user.User, error) {
 func (r *UserRepo) Count(ctx context.Context) (int, error) {
 	var n int
 	err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM users WHERE id != ?`, SystemUserID).Scan(&n)
+		`SELECT COUNT(*) FROM users WHERE id != ? AND `+living, SystemUserID).Scan(&n)
 	return n, err
 }
 
@@ -267,7 +267,7 @@ func endPasswordLink(ctx context.Context, tx *sql.Tx, id string) error {
 // ofUser is of for the role that the user has.
 func (check RoleCheck) ofUser(ctx context.Context, tx *sql.Tx, id string) error {
 	var role string
-	err := tx.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, id).Scan(&role)
+	err := tx.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ? AND `+living, id).Scan(&role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -312,22 +312,27 @@ func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role, ch
 
 func (r *UserRepo) TouchLastLogin(ctx context.Context, id string) error {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE users SET last_login_at = ? WHERE id = ?`, time.Now().UTC(), id)
+		`UPDATE users SET last_login_at = ? WHERE id = ? AND `+living, time.Now().UTC(), id)
 	if err != nil {
 		return err
 	}
 	return expectOneRow(res)
 }
 
+// Delete is DeleteKeepAdmins without its checks, for tests.
 func (r *UserRepo) Delete(ctx context.Context, id string) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
-	return expectOneRow(res)
+	defer func() { _ = tx.Rollback() }()
+	if err := deletePerson(ctx, tx, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
-// DeleteKeepAdmins deletes the user, or returns ErrLastGlobalAdmin for the
+// DeleteKeepAdmins deletes the user (deletePerson), or returns ErrLastGlobalAdmin for the
 // server's last global admin, and ErrLastProjectAdmin when some project would
 // have nobody left with adminPerm: the memberships go with the user. check may
 // refuse the role of the user. All is one write transaction, so that no other
@@ -363,31 +368,10 @@ func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string, c
 		return err
 	}
 
-	if err := keepEnrollment(ctx, tx, id); err != nil {
-		return err
-	}
-	res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
-	if err != nil {
-		return err
-	}
-	if err := expectOneRow(res); err != nil {
+	if err := deletePerson(ctx, tx, id); err != nil {
 		return err
 	}
 	return tx.Commit()
-}
-
-// keepEnrollment gives the enrollment tokens, join keys and install links of a
-// user who is deleted to the system user: they belong to the project, and images
-// depend on them. The activity log still says who made them.
-func keepEnrollment(ctx context.Context, tx *sql.Tx, id string) error {
-	for _, table := range []string{"enrollment_tokens", "install_download_tokens"} {
-		for _, column := range []string{"issued_by_user", "revoked_by_user"} {
-			if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET `+column+` = ? WHERE `+column+` = ?`, SystemUserID, id); err != nil { //nolint:gosec // G202: the names are those above
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 // rowScanner is satisfied by both *sql.Row and *sql.Rows so scanUser can be

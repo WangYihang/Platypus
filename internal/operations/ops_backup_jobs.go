@@ -197,7 +197,7 @@ func (s *Service) openBackupDownload(_ context.Context, c *Call, req *BackupDown
 		c.skipAudit() // a browser may ask for many parts
 	}
 	caller, action, res := *c.Caller, c.Spec.Action, c.Resource
-	access := &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
+	access := &hostAccess{every: s.recheckEvery(), tunnels: s.tunnels, check: func(ctx context.Context) error {
 		p, err := s.principalNow(ctx, &caller)
 		if err != nil {
 			return err

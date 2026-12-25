@@ -336,13 +336,16 @@ func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, m s
 	}
 	u, err := s.db.Users().GetByUsername(ctx, name)
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && u.ID == storage.SystemUserID) {
-		return nil, Errorf(apierror.CodeInvalidArgument, "No user was added. Check the name with a server admin.")
+		return nil, notAdded()
 	}
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "add member", Err: err}
 	}
 	c.setTarget("user", u.ID, u.Username)
 	err = s.db.Projects().InsertMember(ctx, u.ID, m)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, notAdded() // deleted meanwhile
+	}
 	if storage.IsUniqueViolation(err) {
 		return nil, Errorf(apierror.CodeAlreadyExists, "%s is already a member", u.Username)
 	}
@@ -350,6 +353,10 @@ func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, m s
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "add member", Err: err}
 	}
 	return &Done{}, nil
+}
+
+func notAdded() error {
+	return Errorf(apierror.CodeInvalidArgument, "No user was added. Check the name with a server admin.")
 }
 
 // memberHosts sets the hosts that req gives m, or that the member has.

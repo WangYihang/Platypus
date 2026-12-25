@@ -143,7 +143,7 @@ func TestLinkGivesNoMoreThanItsMaker(t *testing.T) {
 		}, "maker"},
 		"the maker is gone": {func(t *testing.T, s *linkScene) {
 			must(t, s.db.Users().Delete(t.Context(), "u-maker"))
-		}, "maker"},
+		}, ""},
 		"the password of the maker was reset": {func(t *testing.T, s *linkScene) {
 			if w := s.do(http.MethodPatch, "/api/v1/users/u-maker", s.sessionOf(t, s.root.ID), `{"password":"a new password",`+proof(accountPassword, "")+`}`); w.Code != http.StatusOK {
 				t.Fatalf("%d %s", w.Code, w.Body)
@@ -368,7 +368,7 @@ func TestListSaysWhoJoinedByALink(t *testing.T) {
 		t.Errorf("joined by a link: %v", by)
 	}
 	must(t, s.db.Users().Delete(t.Context(), "u-maker"))
-	if made, is := joined()["ann"]; !is || made != "" {
-		t.Errorf("after the maker is gone: %q, %v", made, is)
+	if made := joined()["ann"]; !strings.HasPrefix(made, "maker (deleted ") {
+		t.Errorf("after the maker is gone: %q", made)
 	}
 }

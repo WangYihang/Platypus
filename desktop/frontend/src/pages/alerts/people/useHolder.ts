@@ -5,6 +5,7 @@ import { useT, type T } from "@/i18n";
 import { type Alert, type TakenAlerts, releaseAlert, takeAlerts } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
 import { only } from "@/lib/list";
+import { personName } from "@/lib/personName";
 import { qk } from "@/lib/queryKeys";
 
 /** useHolder takes alerts for the caller and gives one back. */
@@ -30,7 +31,7 @@ export function useHolder(projectID: string) {
 
 function tell(t: T, { taken, others }: TakenAlerts) {
     if (taken > 0) toast.success(t("alerts:people.taken", { count: taken }));
-    const who = only([...new Set(others.map((o) => o.taken_by_name || t("common:deletedUser")))]);
+    const who = only([...new Set(others.map((o) => personName(t, o.taken_by_name)))]);
     if (others.length > 0) toast.info(who ? t("alerts:people.theyHave", { who, count: others.length }) : t("alerts:people.othersHave", { count: others.length }));
     else if (taken === 0) toast.info(t("alerts:people.changed"));
 }

@@ -63,8 +63,7 @@ func TestMigrationPluginPublishers_UpgradedKeepsAllowing(t *testing.T) {
 // Users alone (a server that never got past setup) are not data.
 func TestMigrationPluginPublishers_UsersOnlyIsFresh(t *testing.T) {
 	_, err := allowUnknownSeed(t, func(db *DB) {
-		_, err := EnsureSystemUser(context.Background(), db)
-		must(t, err)
+		oldSystemUser(t, db)
 	})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("users only: want no setting row, got %v", err)

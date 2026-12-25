@@ -15,6 +15,7 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { sharedHref, taskHref } from "@/layout/nav";
 import { type Host, type HostWorkItem, endTerminal } from "@/lib/api";
 import type { Access } from "@/lib/permissions";
+import { personName } from "@/lib/personName";
 import { qk } from "@/lib/queryKeys";
 import { useHostWork } from "@/lib/queries/hostWork";
 
@@ -52,7 +53,7 @@ function SessionOfOther({ projectID, work: w, mayLookOn }: { projectID: string; 
     const { slug } = useCurrentProject();
     const client = useQueryClient();
     const [ending, setEnding] = useState(false);
-    const name = w.username || t("common:deletedUser");
+    const name = personName(t, w.username);
     const what = w.kind === "desktop" ? "desktop" : "terminal";
     const end = async () => {
         await endTerminal(projectID, w.id);
@@ -88,7 +89,7 @@ function Row({ work: w, children }: { work: HostWorkItem; children?: ReactNode }
         <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 text-sm">
             <Icon className="size-4 shrink-0 text-text-secondary" />
             <span className="flex min-w-0 grow flex-wrap items-center gap-x-2">
-                <span className="font-medium break-all">{w.automatic ? t("work:automatic") : w.username || t("common:deletedUser")}</span>
+                <span className="font-medium break-all">{w.automatic ? t("work:automatic") : personName(t, w.username)}</span>
                 {w.mine && <Badge tone="neutral">{t("work:you")}</Badge>}
                 <span className="text-text-secondary">
                     {w.task_id ? <Link to={taskHref(slug, w.task_id)} className="text-text-primary hover:underline">{task}</Link> : (task ?? t(`work:kind.${w.kind}`))}

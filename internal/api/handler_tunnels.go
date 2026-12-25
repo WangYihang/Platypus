@@ -302,7 +302,7 @@ func RegisterV1TunnelRoutes(engine *gin.Engine, rbac *RBAC, ts *operations.Tunne
 	engine.GET("/api/v1/tunnels/:id/ws", h.connect)
 }
 
-// RecheckTunnels has the open tunnels and desktops checked at once when
+// RecheckTunnels has whatever is open on a host checked at once when
 // somebody's sign-in or role ends, or one of their settings changes.
 func RecheckTunnels(ts *operations.Tunnels, v *TokenVerifier, reg *settings.Registry) {
 	recheck := func(string) { ts.Recheck() }

@@ -285,3 +285,26 @@ func TestScriptSchedule(t *testing.T) {
 		t.Errorf("saved by an admin %+v, %v", back, err)
 	}
 }
+
+// The schedule of a script stops when who saved it last is deleted, which the
+// alert about a stopped schedule tells (internal/alerts). The script still
+// says who that was.
+func TestScheduleOfDeletedPersonStops(t *testing.T) {
+	f := newScripted(t)
+	ctx := context.Background()
+	if err := f.db.Users().Delete(ctx, "u-a-operator"); err != nil {
+		t.Fatal(err)
+	}
+	f.now = time.UnixMilli(f.script.NextRunAtMs)
+	if err := f.svc.startDueScripts(ctx); err != nil {
+		t.Fatal(err)
+	}
+	req := f.named()
+	v, err := f.svc.GetScript.Do(ctx, f.callers["admin"], &req)
+	if err != nil || v.StoppedAtMs != f.now.UnixMilli() || v.NextRunAtMs != 0 || v.LastRun != nil {
+		t.Errorf("after they were deleted %+v, %v", v, err)
+	}
+	if !storage.IsDeletedName(v.UpdatedByName) || !strings.HasPrefix(v.UpdatedByName, "a-operator ") {
+		t.Errorf("saved by %q", v.UpdatedByName)
+	}
+}

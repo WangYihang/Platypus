@@ -108,7 +108,7 @@ func (w *WriteReader) HoldToken(ctx context.Context, tokenID string) error {
 
 // UserRole is the user's role on the server, or ErrNotFound.
 func (w *WriteReader) UserRole(ctx context.Context, userID string) (user.Role, error) {
-	return queryRole(ctx, w.db, `SELECT role FROM users WHERE id = ?`, userID)
+	return queryRole(ctx, w.db, `SELECT role FROM users WHERE id = ? AND `+living, userID)
 }
 
 // Member is ProjectRepo.Member: access that has ended is none here either.

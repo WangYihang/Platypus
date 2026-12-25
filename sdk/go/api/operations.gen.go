@@ -700,6 +700,8 @@ func (c *Client) DeleteServerChannel(ctx context.Context, id string) (*DeletedAl
 // The caller must hold every permission of the roles the user has. Needs
 // admin:users. A personal access token cannot delete its owner. For an administrator
 // it takes a signed-in session, with account_password (and code).
+// All access of the user ends at once and for good. The name is free for
+// another user; the history shows it as "ada (deleted 1f3a9c2b)".
 func (c *Client) DeleteUser(ctx context.Context, id string, body *ProofBody) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/users/" + url.PathEscape(id), body: body})
 }

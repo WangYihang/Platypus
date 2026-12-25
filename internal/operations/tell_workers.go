@@ -133,10 +133,9 @@ func tellWorkers(ctx context.Context, db *storage.DB, tell func(HostAct), act Ho
 	defer cancel()
 	others, err := db.HostWork().OthersInSessions(ctx, act.ProjectID, act.UserID)
 	if err == nil && len(others) > 0 && act.Username == "" {
-		u, e := db.Users().GetByID(ctx, act.UserID)
-		if err = e; e == nil {
-			act.Username = u.Username
-		}
+		var names map[string]string
+		names, err = db.Users().Names(ctx, []string{act.UserID})
+		act.Username = names[act.UserID]
 	}
 	if err != nil {
 		log.L.WarnContext(ctx, "host_work.not_told", "error", err.Error())

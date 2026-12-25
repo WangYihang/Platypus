@@ -192,14 +192,14 @@ func (s *Service) findActor(ctx context.Context, f *storage.ActivityFilter) erro
 	if f.ActorUser == "" {
 		return nil
 	}
-	u, err := s.db.Users().GetByUsername(ctx, f.ActorUser)
+	id, err := s.db.Users().FindByName(ctx, f.ActorUser)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil
 	}
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "find the actor", Err: err}
 	}
-	f.ActorUserID = u.ID
+	f.ActorUserID = id
 	return nil
 }
 

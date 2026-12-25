@@ -408,12 +408,12 @@ func (n *recordingNames) user(ctx context.Context, id string) string {
 	if name, ok := n.users[id]; ok {
 		return name
 	}
-	u, err := n.db.Users().GetByID(ctx, id)
+	found, err := n.db.Users().Names(ctx, []string{id})
 	if err != nil {
 		return ""
 	}
-	n.users[id] = u.Username
-	return u.Username
+	n.users[id] = found[id]
+	return found[id]
 }
 
 func (n *recordingNames) view(ctx context.Context, r *storage.TerminalRecording) RecordingView {
