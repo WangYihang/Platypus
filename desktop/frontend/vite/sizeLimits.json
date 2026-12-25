@@ -28,6 +28,7 @@
         "src/pages/host/plugins/sys-hardware/HardwareView.tsx": 175,
         "src/pages/host/plugins/sys-pkg/VulnerabilitiesView.tsx": 173,
         "src/pages/host/plugins/sys-systemd-linux/ServicesView.tsx": 171,
+        "src/pages/settings/ProjectMembers.tsx": 102,
         "src/routes/HostViewRoute.tsx": 167,
         "src/terminal/OpenTerminal.tsx": 103
     }
