@@ -2,6 +2,7 @@ import type { Interpreter, Script } from "@/lib/api";
 import { scheduleText } from "@/lib/schedule";
 import { formatSeconds } from "@/lib/time";
 import { locale, t } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 // What the server allows (internal/operations/ops_scripts.go).
 export const MAX_TIMEOUT_S = 3600;
@@ -22,6 +23,6 @@ export function whenItRuns({ schedule, new_hosts }: Script): string {
 }
 
 /** Who saved it last, with whose right it runs by itself. */
-export const savedBy = (s: Script) => s.updated_by_name || t("common:deletedUser");
+export const savedBy = (s: Script) => personName(t, s.updated_by_name);
 
 export const at = (ms: number) => new Date(ms).toLocaleString(locale());

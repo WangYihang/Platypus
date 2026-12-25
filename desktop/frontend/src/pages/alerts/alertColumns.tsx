@@ -14,6 +14,7 @@ import { severityLabel, severityOptions, severityTone } from "@/lib/severity";
 import { alertKindOptions, kindOf } from "./kinds";
 import { MutedBadge } from "./mutes/MutedNow";
 import { type T } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 export const ALERT_FILTERS = ["state", "severity", "kind", "host_id"] as const;
 
@@ -28,7 +29,7 @@ function State({ t, alert: a }: { t: T; alert: Alert }) {
     return (
         <Badge tone="info">
             <UserCheck aria-hidden />
-            <span className="truncate">{t("alerts:people.has", { who: a.taken_by_name || t("common:deletedUser") })}</span>
+            <span className="truncate">{t("alerts:people.has", { who: personName(t, a.taken_by_name) })}</span>
         </Badge>
     );
 }

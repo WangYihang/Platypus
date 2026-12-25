@@ -39,6 +39,8 @@ type RBAC struct {
 	// hostActs is operations.Deps.HostActs. The server sets it before it
 	// registers routes.
 	hostActs func(operations.HostAct)
+	// tunnels is operations.Deps.Tunnels.
+	tunnels *operations.Tunnels
 }
 
 // NewRBAC wires the middleware: the opaque-token verifier for
@@ -56,6 +58,12 @@ func (r *RBAC) WithServer(reg *settings.Registry, systemBundle fs.FS) *RBAC {
 	return r
 }
 
+// WithTunnels has what is open on a host end at once with the access.
+func (r *RBAC) WithTunnels(ts *operations.Tunnels) *RBAC {
+	r.tunnels = ts
+	return r
+}
+
 // WithNotify is where others learn what somebody does to a host.
 func (r *RBAC) WithNotify(hub NotifyPublisher) *RBAC {
 	r.hostActs = HostActNotifier(hub)
@@ -68,7 +76,7 @@ func (r *RBAC) WithNotify(hub NotifyPublisher) *RBAC {
 func (r *RBAC) deps(links *core.AgentLinkService) operations.Deps {
 	return operations.Deps{
 		DB: r.storage, Links: links, Limiter: r.RPCThrottle(), Settings: r.settings,
-		Marketplace: marketplaceCache(r.storage), Included: r.included, HostActs: r.hostActs,
+		Marketplace: marketplaceCache(r.storage), Included: r.included, HostActs: r.hostActs, Tunnels: r.tunnels,
 		Refresh: refreshPrincipal(r.verifier), KeepSignedIn: keepSignedIn(r.verifier), AccessRecheck: r.accessRecheck,
 	}
 }

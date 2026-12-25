@@ -56,6 +56,10 @@ Direct copies are off, and tabs appear only once you open a host in one.
   once the server and the host are back.
 - [A download in the browser goes on](transfers.md#downloads-that-go-on) after a restart or a broken connection. An archive of a folder starts again.
 
+### People
+
+- [Everybody can be deleted](permissions.md#delete-a-user), also who has made a project or sent a file. All access ends at once, and the history keeps the name, as *ada (deleted)*.
+
 ## What is new in 2.6.0
 
 v2.6.0 follows v2.5.0. [Upgrading](upgrading.md#from-v250-to-v260) has the steps.

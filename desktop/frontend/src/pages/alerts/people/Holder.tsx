@@ -7,6 +7,7 @@ import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import type { Alert } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
+import { personName } from "@/lib/personName";
 
 import { useHolder } from "./useHolder";
 
@@ -18,7 +19,7 @@ export default function Holder({ alert: a, mayTake }: { alert: Alert; mayTake: b
     if (!a.taken_by) return null;
     const open = a.state === "open";
     const mine = a.taken_by === getSessionUser()?.id;
-    const who = a.taken_by_name || t("common:deletedUser");
+    const who = personName(t, a.taken_by_name);
     const title = mine && open ? t("alerts:people.youWork") : t(open ? "alerts:people.works" : "alerts:people.had", { who });
     return (
         <Box

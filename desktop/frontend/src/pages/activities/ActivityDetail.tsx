@@ -5,6 +5,7 @@ import type { ActivityItem } from "@/lib/api";
 import { useCoalescedDetailRows } from "./CoalescedBadge";
 import CommandText from "./CommandText";
 import { locale, useT } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 // ActivityDetail is the rest of an event's record, beneath its row. withAction adds
 // the action where the row has words for it.
@@ -20,7 +21,7 @@ export default function ActivityDetail({ item, withAction }: { item: ActivityIte
                     { label: t("activities:column.when"), value: new Date(item.at).toLocaleString(locale()) },
                     ...useCoalescedDetailRows(item),
                     ...(withAction ? mono(t("activities:column.action"), item.action) : []),
-                    { label: t("activities:column.actor"), value: item.actor_name },
+                    { label: t("activities:column.actor"), value: personName(t, item.actor_name) },
                     ...(item.actor_name === item.actor_user ? [] : mono(t("activities:detail.actorId"), item.actor_user)),
                     ...mono(t("activities:column.token"), item.actor_token_id),
                     ...mono(t("activities:detail.error"), item.error),

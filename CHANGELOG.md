@@ -43,6 +43,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a folder starts again, as does a file that changed meanwhile. A direct copy of `platypus-cli` goes on as well. It failed before, with an English message about an "agent link", also in Chinese pages.
 - (files) On a host with drives, *Files* returns to the folder that was open in this tab of the browser, also after the page was
   loaded again. It went back to the list of drives.
+- (users) **Everybody can be deleted**, also who has made a project, sent a file or changed a setting: that was refused before.
+  All access ends at once and for good, with terminals, remote desktops, tunnels, SSH and transfers that are open. The user name is free for somebody
+  else, who gets nothing of the one before. **The name stays in the history**, as *ada (deleted)*, and in the API as
+  `ada (deleted 1f3a9c2b)`; new users cannot take a name of this form. Tokens and join keys that they made keep their
+  name. See [the guide](docs/permissions.md#delete-a-user). Migration 000154.
+- (hosts) A terminal or transfer ends at once when its user loses the right, no longer within 15 seconds.
 
 ## v2.6.0 (Unreleased)
 

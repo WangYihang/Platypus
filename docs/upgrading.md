@@ -202,10 +202,11 @@ project. They need the port of the server open for UDP, [as from v2.5.0](#from-v
 **With several replicas**, update them one after the other. Until all are new, save no settings of plugins: an older replica does not send them to the
 hosts that are connected to it.
 
-**The database**: migration 000152 adds a table, and 000153 a column; other data stays as it is.
+**The database**: migration 000152 adds a table, and 000153 and 000154 a column each; other data stays as it is.
 
 **Back to v2.6.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost. Plugins get no settings and secrets while the old
 version runs, and copies go through the server. An agent that is not restarted keeps the secrets it has in memory. If that is not wanted, revoke them before you go back.
+People who were [deleted](permissions.md#delete-a-user) appear in the list of users of v2.6.0, as `ada (deleted 1f3a9c2b)`. They have no password and no project: leave them as they are.
 
 ## From v2.5.0 to v2.6.0
 

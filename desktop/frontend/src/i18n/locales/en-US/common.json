@@ -672,6 +672,7 @@
         "low": "low",
         "info": "info"
     },
+    "deletedPerson": "{{name}} (deleted)",
     "deletedUser": "a deleted user",
     "listComma": ", ",
     "fullStop": ".",

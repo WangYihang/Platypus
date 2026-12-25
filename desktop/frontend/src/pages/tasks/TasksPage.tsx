@@ -18,6 +18,7 @@ import { useTableState } from "@/lib/useTableState";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
 import { TASK_NEEDS, isCommand, kindLabel, taskState, taskTitle } from "./tasks";
 import { type T, useT } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 const TASK_KIND_LIST = Object.keys(TASK_NEEDS) as BulkTaskKind[];
 
@@ -77,7 +78,7 @@ function taskColumns(t: T, kinds: Kinds): ServerColumn<BulkTask>[] {
             header: t("tasks:column.by"),
             phone: "left",
             className: secondary,
-            cell: (task) => task.created_by_name || t("tasks:deletedUser"),
+            cell: (task) => personName(t, task.created_by_name, t("tasks:deletedUser")),
         },
         {
             id: "created",

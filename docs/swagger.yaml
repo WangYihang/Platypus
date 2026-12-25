@@ -41078,6 +41078,8 @@ paths:
         The caller must hold every permission of the roles the user has. Needs
         admin:users. A personal access token cannot delete its owner. For an administrator
         it takes a signed-in session, with account_password (and code).
+        All access of the user ends at once and for good. The name is free for
+        another user; the history shows it as "ada (deleted 1f3a9c2b)".
       operationId: delete_user
       parameters:
       - description: User ID

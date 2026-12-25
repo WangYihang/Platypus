@@ -283,6 +283,27 @@ A link to join comes from **New user**, one for a forgotten password from
 - A new user name cannot differ from another one only in upper and lower case. Users who have such
   names already keep them.
 
+## Delete a user
+
+**Delete** in the list of users (`admin:users`) ends all access of somebody for good. To take only
+one project away, remove the member there.
+
+- Password, second factor, sessions, tokens, memberships, links of displays and the invitations
+  that they made are gone. What they have open closes at once: terminals, remote desktops, tunnels, SSH and
+  transfers.
+- **The name stays in the history**: the activity log, tasks, recordings and comments show it as
+  *ada (deleted)*. It cannot be erased from there.
+- The user name is free at once. Somebody new with the same name gets nothing of the one before, and the
+  history tells the two apart. In the API and in messages a deleted person is
+  `ada (deleted 1f3a9c2b)`; the activity log can be filtered by this whole name.
+- [Scripts](scripts.md) and rules stay. The schedule of a script that they saved last stops at its next run,
+  and an alert says so: save the script yourself to start it again.
+- [Join keys](join-key.md) and enrollment tokens that they made stay valid. Revoke those that are no
+  longer needed, as the person may have a copy.
+- **Mails go on**: take their address out of the [mail channels](alerts.md#email).
+- The last global admin, and somebody who is the last admin of a project, cannot be deleted. Make
+  somebody else an admin first.
+
 ## A user of the hosts for a role
 
 An agent often runs as root, and so does what people run through it. A role in

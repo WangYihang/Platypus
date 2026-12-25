@@ -255,7 +255,7 @@ type Membership struct {
 }
 
 // InsertMember adds a member; a user who is one already is a unique
-// violation, but not one whose access has ended.
+// violation, but not one whose access has ended. ErrNotFound without the user.
 func (r *ProjectRepo) InsertMember(ctx context.Context, userID string, m Membership) error {
 	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
@@ -268,6 +268,9 @@ func (r *ProjectRepo) InsertMember(ctx context.Context, userID string, m Members
 		return err
 	}
 	if err := endDisplays(ctx, tx); err != nil {
+		return err
+	}
+	if err := mustLive(ctx, tx, userID); err != nil {
 		return err
 	}
 	if err := insertMember(ctx, tx, userID, m); err != nil {

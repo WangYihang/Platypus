@@ -268,7 +268,7 @@ func (e *RoleEdit) askHeld(ctx context.Context, tx *sql.Tx, before, after *Role)
 		return nil
 	}
 	var held bool
-	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = ?)`, e.Slug).Scan(&held)
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = ? AND `+living+`)`, e.Slug).Scan(&held)
 	if err != nil || !held {
 		return err
 	}

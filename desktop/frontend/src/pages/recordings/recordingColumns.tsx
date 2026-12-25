@@ -12,6 +12,7 @@ import { hostName } from "@/lib/hostName";
 
 import { STATUS_TONE, formatDuration } from "./format";
 import { type T } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 export const RECORDING_FILTERS = ["kind", "status", "host_id"] as const;
 
@@ -67,7 +68,7 @@ export const recordingColumns = (t: T, {
         cell: (rec) => hostName({ primary_alias: rec.host_alias, hostname: rec.host_hostname, id: rec.host_id }),
         filter: host,
     },
-    { id: "operator", header: t("recordings:column.operator"), className: secondary, cell: (rec) => rec.username || "—" },
+    { id: "operator", header: t("recordings:column.operator"), className: secondary, cell: (rec) => personName(t, rec.username, "—") },
     { id: "host_user", header: t("recordings:column.hostUser"), className: secondary, cell: (rec) => (rec.host_user ? <Mono>{rec.host_user}</Mono> : "—") },
     {
         id: "started_at",

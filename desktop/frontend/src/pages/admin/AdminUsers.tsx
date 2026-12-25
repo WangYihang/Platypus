@@ -30,6 +30,7 @@ import LinkDialog, { type MadeLink } from "./users/LinkDialog";
 import OpenLinks from "./users/OpenLinks";
 import RemoveFactorDialog from "./users/RemoveFactorDialog";
 import { type T, t, translated, useT, withTexts } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 const NewUserDialog = lazyDialog(withTexts(() => import("./users/NewUserDialog"), "admin"));
 const ResetPasswordDialog = lazyDialog(withTexts(() => import("./users/ResetPasswordDialog"), "admin"));
@@ -222,7 +223,7 @@ const userColumns = (
 ];
 
 function joinedText(t: T, u: UserRow): string | undefined {
-    return u.joined_by_link && t("admin:users.joined.link", { user: u.joined_by_link.made_by || t("admin:links.nobody") });
+    return u.joined_by_link && t("admin:users.joined.link", { user: personName(t, u.joined_by_link.made_by) });
 }
 
 function projectsText(t: T, u: UserRow): string {

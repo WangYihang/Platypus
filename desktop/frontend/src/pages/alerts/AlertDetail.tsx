@@ -17,6 +17,7 @@ import Comments from "./people/Comments";
 import Holder from "./people/Holder";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 const at = (ms: number) => <span title={absoluteTimestamp(new Date(ms))}>{clockTime(ms)}</span>;
 
@@ -57,7 +58,7 @@ export default function AlertDetail({ alert: a, slug, mayAct }: { alert: Alert; 
                                   value: (
                                       <Trans
                                           k="alerts:detail.acknowledgedBy"
-                                          values={{ who: a.acknowledged_by_name || t("common:deletedUser") }}
+                                          values={{ who: personName(t, a.acknowledged_by_name) }}
                                           parts={{ time: at(a.acknowledged_at_ms) }}
                                       />
                                   ),

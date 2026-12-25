@@ -79,8 +79,8 @@ const (
 	TunnelAgentReconnected = "agent_reconnected"
 )
 
-// Tunnels are the open tunnels of this replica, and tell its open desktops too when
-// to check. Every Service of a server
+// Tunnels are the open tunnels of this replica, and tell whatever else is open
+// on a host when to check its access. Every Service of a server
 // shares one.
 type Tunnels struct {
 	db       *storage.DB

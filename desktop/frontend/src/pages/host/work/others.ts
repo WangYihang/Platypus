@@ -1,5 +1,6 @@
 import type { T } from "@/i18n";
 import type { HostWorkItem } from "@/lib/api";
+import { personName } from "@/lib/personName";
 import { formatSeconds } from "@/lib/time";
 
 const SHOWN = 5;
@@ -29,7 +30,7 @@ export function othersAt(t: T, work: readonly HostWorkItem[], hostIDs: readonly 
     const people = byPerson.size - (byPerson.has("") ? 1 : 0);
     const hosts = new Set(here.map((w) => w.host_id)).size;
     const lines = [...byPerson].slice(0, SHOWN).map(([id, theirs]) => {
-        const who = id ? theirs[0]!.username || t("common:deletedUser") : t("work:automatic");
+        const who = id ? personName(t, theirs[0]!.username) : t("work:automatic");
         return t("work:person", { who, work: workList(t, theirs) });
     });
     const more = byPerson.size - lines.length;

@@ -30,6 +30,9 @@ func (r *ProjectRepo) SetMemberKeepAdmin(ctx context.Context, userID string, m M
 		lasting = m.Role
 	}
 	return r.keepAdmin(ctx, m.ProjectID, userID, adminPerm, lasting, func(tx *sql.Tx) error {
+		if err := mustLive(ctx, tx, userID); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO project_members (project_id, user_id, role, ends_at, host_tags)
 			VALUES (?, ?, ?, ?, ?)

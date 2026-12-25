@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 
@@ -36,7 +37,7 @@ type UserListing struct {
 	OtherProjects int
 	SecondFactor  bool
 	// ByLink: they joined with an invitation link, which InvitedBy made ("" when
-	// that user is gone).
+	// that user is not known any more).
 	ByLink    bool
 	InvitedBy string
 }
@@ -203,15 +204,16 @@ func (s *Service) addInviters(ctx context.Context, users map[string]*UserListing
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "list who invited", Err: err}
 	}
+	makers, err := s.db.Users().Names(ctx, slices.Compact(slices.Sorted(maps.Values(invitedBy))))
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "name who invited", Err: err}
+	}
 	for id, by := range invitedBy {
 		l := users[id]
 		if l == nil {
 			continue
 		}
-		l.ByLink = true
-		if maker := users[by]; maker != nil {
-			l.InvitedBy = maker.User.Username
-		}
+		l.ByLink, l.InvitedBy = true, makers[by]
 	}
 	return nil
 }
@@ -471,7 +473,12 @@ func (s *Service) endAccess(ctx context.Context, c *Call, id, by, reason string)
 
 func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserRequest) (*Done, error) {
 	c.setTarget("user", req.UserID, "")
-	err := s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
+	u, err := s.db.Users().GetByID(ctx, req.UserID)
+	if err != nil {
+		return nil, userLookup(err, "lookup user")
+	}
+	c.setTarget("user", u.ID, u.Username)
+	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
 		return s.db.Users().DeleteKeepAdmins(ctx, req.UserID, string(authz.ProjectsSettings), roleCheck(confirmed))
 	})
 	if _, refused := errors.AsType[*Error](err); refused {

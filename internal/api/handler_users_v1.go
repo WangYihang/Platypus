@@ -233,6 +233,8 @@ func (h *UsersHandler) Update(c *gin.Context) {
 // @Description The caller must hold every permission of the roles the user has. Needs
 // @Description admin:users. A personal access token cannot delete its owner. For an administrator
 // @Description it takes a signed-in session, with account_password (and code).
+// @Description All access of the user ends at once and for good. The name is free for
+// @Description another user; the history shows it as "ada (deleted 1f3a9c2b)".
 // @ID          delete_user
 // @Tags        users
 // @Accept      json

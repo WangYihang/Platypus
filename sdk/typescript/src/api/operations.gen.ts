@@ -686,6 +686,8 @@ export class Operations {
      * The caller must hold every permission of the roles the user has. Needs
      * admin:users. A personal access token cannot delete its owner. For an administrator
      * it takes a signed-in session, with account_password (and code).
+     * All access of the user ends at once and for good. The name is free for
+     * another user; the history shows it as "ada (deleted 1f3a9c2b)".
      */
     deleteUser(id: string, body?: t.ProofBody): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/users/${encodeURIComponent(id)}`, { body });

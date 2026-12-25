@@ -12,6 +12,7 @@ import { preparationTitle } from "@/preparation/event";
 import { changeLabel, kindLabel } from "../changes/changes";
 import { loginFrom } from "../plugins/sys-logins/authEventColumns";
 import { locale, t, translated, word } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 /** The sources, and what each needs. */
 export const SOURCES: Record<TimelineSourceName, Permission> = {
@@ -46,7 +47,7 @@ function activityTitle(a: ActivityItem): string {
 }
 
 // The server does some things itself, as "system:reconcile" and others.
-const actorOf = (a: ActivityItem) => (a.actor_type === "system" ? t("activities:actorType.system") : a.actor_name);
+const actorOf = (a: ActivityItem) => (a.actor_type === "system" ? t("activities:actorType.system") : personName(t, a.actor_name));
 
 /** What happened, in words. A command is itself. */
 export function titleOf(e: TimelineEvent): string {

@@ -134,11 +134,18 @@ func TestReclaimableRecordingsAndSessions(t *testing.T) {
 func seedProjectForCluster(t *testing.T, db *DB) string {
 	t.Helper()
 	ctx := context.Background()
-	uid, err := EnsureSystemUser(ctx, db)
-	must(t, err)
-	p, err := EnsureDefaultProject(ctx, db, uid)
+	oldSystemUser(t, db)
+	p, err := EnsureDefaultProject(ctx, db, SystemUserID)
 	must(t, err)
 	return p.ID
+}
+
+// oldSystemUser is EnsureSystemUser for a database of any release.
+func oldSystemUser(t *testing.T, db *DB) {
+	t.Helper()
+	_, err := db.ExecContext(t.Context(), `INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, '', 'admin', ?)`,
+		SystemUserID, SystemUserID, time.Now().UTC())
+	must(t, err)
 }
 
 func must(t *testing.T, err error) {

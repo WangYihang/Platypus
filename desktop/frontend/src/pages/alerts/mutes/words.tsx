@@ -5,6 +5,7 @@ import type { AlertMute } from "@/lib/api";
 import { ruleName } from "@/lib/sentence";
 import { clockTime } from "@/lib/time";
 import { type T, t } from "@/i18n";
+import { personName } from "@/lib/personName";
 
 /** A time that is there, by the clock. */
 export const at = (ms: number) => clockTime(ms) ?? "";
@@ -25,7 +26,7 @@ export function ruleOf(m: AlertMute): string {
     return m.rule_kind ? ruleName(m.rule_kind, m.rule_name ?? "", m.default_name) : t("alerts:mute.deletedRule");
 }
 
-export const whoMade = (t: T, m: AlertMute) => m.created_by_name || t("common:deletedUser");
+export const whoMade = (t: T, m: AlertMute) => personName(t, m.created_by_name);
 
 /** Who muted, and why if they said so. */
 export const because = (t: T, m: AlertMute) =>

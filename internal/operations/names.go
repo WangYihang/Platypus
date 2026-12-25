@@ -36,6 +36,9 @@ func NewUserName(name string) (string, error) {
 	if strings.EqualFold(name, storage.SystemUserID) {
 		return "", Errorf(apierror.CodeInvalidArgument, "%q is the name of the server itself", name)
 	}
+	if storage.IsDeletedName(name) {
+		return "", Errorf(apierror.CodeInvalidArgument, "%q is what the history calls somebody who was deleted: choose another name", name)
+	}
 	unseen := func(r rune) bool {
 		return !unicode.IsPrint(r) || r == '\u2800' /* an empty Braille cell */ || unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 	}

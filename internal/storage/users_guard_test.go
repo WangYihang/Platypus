@@ -10,8 +10,7 @@ import (
 )
 
 // The only admin of a project cannot be deleted, one of several and a member
-// can. Somebody else creates the project, as the foreign key on created_by
-// would stop the delete too.
+// can.
 func TestDeleteKeepAdmins(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()

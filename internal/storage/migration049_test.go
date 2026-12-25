@@ -40,11 +40,8 @@ func TestMigration049UpgradeWithReferences(t *testing.T) {
 		t.Fatalf("open version 48 database: %v", err)
 	}
 	ctx := context.Background()
-	sysID, err := EnsureSystemUser(ctx, old)
-	if err != nil {
-		t.Fatalf("system user: %v", err)
-	}
-	if _, err := EnsureDefaultProject(ctx, old, sysID); err != nil {
+	oldSystemUser(t, old)
+	if _, err := EnsureDefaultProject(ctx, old, SystemUserID); err != nil {
 		t.Fatalf("default project: %v", err)
 	}
 	if _, err := old.ExecContext(ctx, `CREATE TABLE migration_child (
@@ -59,7 +56,7 @@ func TestMigration049UpgradeWithReferences(t *testing.T) {
 			token_id, secret_hash, project_id, issued_by_user, issued_at,
 			expires_at, max_uses, uses, description, auto_approve, revoked
 		) VALUES (?, ?, ?, ?, ?, ?, ?, 2, 'before upgrade', 1, 0)`,
-		"plt_upgrade", secretHash, DefaultProjectID, sysID, time.Now().UTC(),
+		"plt_upgrade", secretHash, DefaultProjectID, SystemUserID, time.Now().UTC(),
 		expires, maxUses); err != nil {
 		t.Fatalf("seed token: %v", err)
 	}
@@ -98,7 +95,7 @@ func TestMigration049UpgradeWithReferences(t *testing.T) {
 			token_id, secret_hash, project_id, issued_by_user, issued_at,
 			expires_at, max_uses, uses, description, auto_approve, revoked
 		) VALUES ('plt_null', ?, ?, ?, ?, NULL, NULL, 0, 'unlimited', 0, 0)`,
-		secretHash, DefaultProjectID, sysID, time.Now().UTC()); err != nil {
+		secretHash, DefaultProjectID, SystemUserID, time.Now().UTC()); err != nil {
 		t.Fatalf("insert unlimited token: %v", err)
 	}
 }

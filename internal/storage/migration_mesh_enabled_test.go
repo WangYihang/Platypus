@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"context"
 	"errors"
 	"testing"
 )
@@ -21,8 +20,7 @@ func TestMigrationMeshEnabled_NewIsOff(t *testing.T) {
 	for name, seed := range map[string]func(*DB){
 		"empty": func(*DB) {},
 		"a user": func(db *DB) {
-			_, err := EnsureSystemUser(context.Background(), db)
-			must(t, err)
+			oldSystemUser(t, db)
 		},
 	} {
 		if row, err := meshAfterMigration(t, seed); !errors.Is(err, ErrNotFound) {

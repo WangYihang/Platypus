@@ -85,7 +85,7 @@
         "delete": {
             "done": "Deleted {{user}}",
             "title": "Delete user {{user}}?",
-            "description": "Their refresh tokens are revoked and they can no longer log in. Join keys that they made stay valid: revoke those that are no longer needed on the page Join keys of the project."
+            "description": "All their access ends at once, also what they have open, and nothing brings it back. The user name is free for somebody else. Their name stays in the history, marked as deleted. Join keys that they made stay valid: revoke those that are no longer needed on the page Join keys of the project."
         },
         "secondFactor": {
             "do": "Remove second factor",
