@@ -34,6 +34,13 @@ func (c *Clock) Stop() {
 	}
 }
 
+// skip takes d, which has passed, off the clock.
+func (c *Clock) skip(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lost += d
+}
+
 // Go lets it run on, and returns how long it stood still.
 func (c *Clock) Go() time.Duration {
 	c.mu.Lock()

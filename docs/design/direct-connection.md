@@ -81,7 +81,8 @@ slower than the server. The rule now, `internal/direct/race.go`:
   3 s also ahead: then it takes over. After 5 s the race is lost. The next one comes after 15 s, then after twice as long each time.
 - Later, one second without a byte, or two seconds slower than the server was, bring the server's way back.
 - Only time in which the way could show something counts. While the reader of the copy pauses, as when a disk is busy, the clock stands
-  still, and what arrived meanwhile is taken before anything is judged.
+  still, and what arrived meanwhile is taken before anything is judged. The server's speed is measured only from
+  when the reader has to wait for data again, as what piled up would look like speed; if it never has to, all time counts.
 
 An upload goes in parts of 8 MiB. The first go through the server; the direct way is measured with zeros
 meanwhile, then takes whole parts. If it breaks, that part is sent again. Time in which the file is slow to read does not count here
