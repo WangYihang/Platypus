@@ -112,7 +112,10 @@ marker. Counts for limited people cost one more lookup for each host, measured a
 
 | | |
 |---|---|
-| Adding a member with a limit | ![](access-by-tag/1-member-1440.webp) |
+| Adding a member with a limit (as built) | ![](access-by-tag/1-member-1440.webp) |
+| The same on a phone (as built) | ![](access-by-tag/1-member-390.webp) |
+| Changing the hosts of a member (as built) | ![](access-by-tag/4-change-1440.webp) |
+| The same on a phone (as built) | ![](access-by-tag/4-change-390.webp) |
 | The hosts, as Li sees them | ![](access-by-tag/2-hosts-1440.webp) |
 | Changing a tag that gives access | ![](access-by-tag/3-tag-1440.webp) |
 
