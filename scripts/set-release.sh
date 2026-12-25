@@ -12,6 +12,7 @@ cd "$(dirname "$0")/.."
 
 new="${1:-}"
 [[ "$new" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "usage: $0 vX.Y.Z[-rc.N]" >&2; exit 2; }
+command -v helm >/dev/null || { echo "helm is missing: https://helm.sh/docs/intro/install/" >&2; exit 1; }
 old=$(sed -n 's/^export const RELEASE = "\(.*\)";$/\1/p' website/site.config.ts)
 [ "$old" != "$new" ] || { echo "$new is set already" >&2; exit 1; }
 grep -qx '## Unreleased' CHANGELOG.md || { echo "CHANGELOG.md has no \"## Unreleased\"" >&2; exit 1; }
