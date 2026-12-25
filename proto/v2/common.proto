@@ -183,6 +183,13 @@ enum StreamType {
   // root. An older agent answers StreamReject with "unsupported_type". Agents
   // that have it advertise the "run_as_user" feature.
   STREAM_TYPE_AS_USER = 21;
+
+  // server->agent. One SSH connection to the agent itself, for the ssh, scp,
+  // rsync and editors of a person (#669, docs/design/ssh-tools.md). No
+  // metadata; SshFrame both ways (ssh.proto), the first from the agent. Agents
+  // that have it advertise the "ssh" feature; an older one answers
+  // StreamReject.
+  STREAM_TYPE_SSH = 22;
 }
 
 // AsUserRequest is the header of a stream that the agent serves as a user of

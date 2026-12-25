@@ -1,4 +1,4 @@
-package plugin
+package ptyproc
 
 import (
 	"bytes"
@@ -27,11 +27,11 @@ func ptyLongCommand() *exec.Cmd {
 }
 
 // startTestPTY starts cmd on an 80x24 terminal and closes it at cleanup.
-func startTestPTY(t *testing.T, cmd *exec.Cmd) ptySession {
+func startTestPTY(t *testing.T, cmd *exec.Cmd) Session {
 	t.Helper()
-	s, err := startPTY(cmd, nil, 80, 24)
+	s, err := Start(cmd, nil, 80, 24)
 	if err != nil {
-		t.Fatalf("startPTY: %v", err)
+		t.Fatalf("Start: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	return s
@@ -40,7 +40,7 @@ func startTestPTY(t *testing.T, cmd *exec.Cmd) ptySession {
 // drainPTY reads s in a goroutine until Read fails, like relayPTY.
 // The returned channel is closed when the reader returns; the func
 // waits for the reader and returns what it read.
-func drainPTY(t *testing.T, s ptySession) (<-chan struct{}, func() string) {
+func drainPTY(t *testing.T, s Session) (<-chan struct{}, func() string) {
 	t.Helper()
 	var (
 		mu  sync.Mutex
@@ -75,7 +75,7 @@ func drainPTY(t *testing.T, s ptySession) (<-chan struct{}, func() string) {
 }
 
 // waitPTY calls Wait with a timeout.
-func waitPTY(t *testing.T, s ptySession, timeout time.Duration) int32 {
+func waitPTY(t *testing.T, s Session, timeout time.Duration) int32 {
 	t.Helper()
 	type result struct {
 		code int32
@@ -102,7 +102,7 @@ func TestPTY_OutputAndExitCode(t *testing.T) {
 	// Same order as relayPTY: Wait, let the reader drain, Close, then
 	// wait for the reader.
 	code := waitPTY(t, s, 10*time.Second)
-	if err := closePTYAfterDrain(s, readerDone); err != nil {
+	if err := CloseAfterDrain(s, readerDone); err != nil {
 		t.Errorf("Close: %v", err)
 	}
 	out := output()
@@ -151,11 +151,11 @@ func TestPTY_Pid(t *testing.T) {
 
 func TestPTY_CommandNotFound(t *testing.T) {
 	cmd := exec.Command("platypus-no-such-command-for-pty-test")
-	s, err := startPTY(cmd, nil, 80, 24)
+	s, err := Start(cmd, nil, 80, 24)
 	if err == nil {
 		_ = s.Kill()
 		_ = s.Close()
-		t.Fatal("startPTY succeeded for a missing command, want an error")
+		t.Fatal("Start succeeded for a missing command, want an error")
 	}
 }
 
@@ -174,36 +174,5 @@ func TestPTY_CloseWithoutReading(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("Close did not return within 10s")
-	}
-}
-
-// closeSpy is a ptySession that signals when Close is called.
-type closeSpy struct {
-	ptySession
-	closed chan struct{}
-}
-
-func (c *closeSpy) Close() error {
-	close(c.closed)
-	return c.ptySession.Close()
-}
-
-// reapProcessHandles must Close a terminal that was never relayed, not
-// only kill its child, and claim it so a late relay is refused.
-func TestPTY_ReapClosesUnrelayed(t *testing.T) {
-	spy := &closeSpy{ptySession: startTestPTY(t, ptyLongCommand()), closed: make(chan struct{})}
-	h := &processHandle{id: 1, pty: spy}
-	pctx := &pluginCtx{processHandles: map[uint32]*processHandle{1: h}}
-
-	pctx.reapProcessHandles()
-
-	if !h.relayed.Load() {
-		t.Error("reaped handle not marked relayed")
-	}
-	// The reaper kills, waits and closes in the background.
-	select {
-	case <-spy.closed:
-	case <-time.After(10 * time.Second):
-		t.Fatal("terminal not closed 10s after reapProcessHandles")
 	}
 }

@@ -9,11 +9,15 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/WangYihang/Platypus/internal/agent/sshserve"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // Main runs the program and returns its exit code.
 func Main() int {
+	if len(os.Args) > 1 && os.Args[1] == sshserve.Command {
+		return sshserve.Main(os.Args[2:])
+	}
 	opts, err := options.InitOptions()
 	if err != nil {
 		printUsage(err)

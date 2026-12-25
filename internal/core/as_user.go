@@ -106,7 +106,7 @@ func (a *AgentStreams) callOnce(ctx context.Context, req *v2pb.RpcRequest, corre
 var streamsAsUser = []v2pb.StreamType{
 	v2pb.StreamType_STREAM_TYPE_RPC, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN,
 	v2pb.StreamType_STREAM_TYPE_FILE_READ, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE,
-	v2pb.StreamType_STREAM_TYPE_FILE_WRITE, v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD,
+	v2pb.StreamType_STREAM_TYPE_FILE_WRITE, v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD, v2pb.StreamType_STREAM_TYPE_SSH,
 }
 
 func rpcAsUser(req *v2pb.RpcRequest) bool {

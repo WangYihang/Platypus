@@ -10,6 +10,8 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/WangYihang/Platypus/internal/agent/ptyproc"
 )
 
 // runTree is cmd.Run, except that the end of cmd's context kills what the
@@ -35,7 +37,7 @@ func runTree(cmd *exec.Cmd) error {
 	err := cmd.Start()
 	if err == nil {
 		// Without a job, Cancel kills the command alone.
-		_ = cmd.Process.WithHandle(func(h uintptr) { job = newJob(windows.Handle(h), 0) })
+		_ = cmd.Process.WithHandle(func(h uintptr) { job = ptyproc.NewJob(windows.Handle(h), 0) })
 	}
 	mu.Unlock()
 	if err != nil {
@@ -44,7 +46,9 @@ func runTree(cmd *exec.Cmd) error {
 	err = cmd.Wait()
 	mu.Lock()
 	defer mu.Unlock()
-	closeHandles(job)
+	if job != 0 {
+		_ = windows.CloseHandle(job)
+	}
 	job = 0
 	return err
 }

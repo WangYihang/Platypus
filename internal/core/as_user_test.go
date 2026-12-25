@@ -89,7 +89,7 @@ func TestAsUser_OnlyProgramsAndFiles(t *testing.T) {
 	as := authz.AsSigned("deploy")
 	for n, name := range v2pb.StreamType_name {
 		typ := v2pb.StreamType(n)
-		want := name == "STREAM_TYPE_RPC" || name == "STREAM_TYPE_PROCESS_OPEN" || len(name) > 17 && name[:17] == "STREAM_TYPE_FILE_"
+		want := name == "STREAM_TYPE_RPC" || name == "STREAM_TYPE_PROCESS_OPEN" || name == "STREAM_TYPE_SSH" || len(name) > 17 && name[:17] == "STREAM_TYPE_FILE_"
 		if wrapped, _, err := asUser(as, typ, nil); (err == nil) != want || err == nil && wrapped != v2pb.StreamType_STREAM_TYPE_AS_USER {
 			t.Errorf("%s: %v, %v", name, wrapped, err)
 		}
