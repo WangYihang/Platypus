@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-files-read
 name: Filesystem read (system)
-version: 1.2.0
+version: 1.3.0
 author:
   name: Platypus
   email: dev@example.com
