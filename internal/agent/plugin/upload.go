@@ -136,8 +136,9 @@ func endStreamRead(stream io.Closer) {
 var errServerGone = uploadErr("incomplete", "the server ended the request")
 
 // uploadTarget resolves path as sys-files-write would for a write. The
-// function it returns says what else that plugin may write.
-func (r *Registry) uploadTarget(path string) (string, allowFunc, error) {
+// function it returns says what else that plugin may write. With exact, path
+// must be what it resolves to; openUploadDir follows no link that comes later.
+func (r *Registry) uploadTarget(path string, exact bool) (string, allowFunc, error) {
 	r.mu.RLock()
 	l := r.plugins[uploadPluginID]
 	r.mu.RUnlock()
@@ -153,14 +154,21 @@ func (r *Registry) uploadTarget(path string) (string, allowFunc, error) {
 	if err != nil {
 		return "", nil, uploadErr("denied", "%v", err)
 	}
+	if exact && target != filepath.Clean(path) {
+		return "", nil, errNotExact(path)
+	}
 	return target, l.pctx.fsWriteAllowed, nil
+}
+
+func errNotExact(path string) error {
+	return uploadErr("target_changed", "a link is on the way to %s", path)
 }
 
 // LinkTo is what an upload to path would write when path itself is a link
 // to something that exists, and "" otherwise.
 func (r *Registry) LinkTo(ctx context.Context, path string) (to string) {
 	look := func() {
-		if target, _, err := r.uploadTarget(path); err == nil {
+		if target, _, err := r.uploadTarget(path, false); err == nil {
 			to = linkTo(path, target)
 		}
 	}
@@ -188,7 +196,7 @@ func (r *Registry) openUpload(ctx context.Context, id string, req *v2pb.FileUplo
 	if req.GetSize() < 0 || req.GetPartSize() <= 0 || req.GetPartSize() > uploadMaxPartSize || req.GetKeepSeconds() < 0 {
 		return nil, uploadErr("invalid", "bad size, part size or keep time")
 	}
-	target, allow, err := r.uploadTarget(req.GetPath())
+	target, allow, err := r.uploadTarget(req.GetPath(), req.GetExact())
 	if err != nil {
 		return nil, err
 	}
@@ -217,6 +225,7 @@ func (r *Registry) openUpload(ctx context.Context, id string, req *v2pb.FileUplo
 		PartFile: filepath.Join(dir, ".platypus-upload-"+randomHex()+".part"),
 		Size:     req.GetSize(), PartSize: req.GetPartSize(),
 		Mode: req.GetMode() & uint32(fs.ModePerm), KeepSecs: keepSeconds(req.GetKeepSeconds()),
+		Exact: req.GetExact(), SetOwner: ownerIDs(req.GetOwner()), SetMode: req.SetMode,
 	}
 	if u.Mode == 0 {
 		u.Mode = 0o644
@@ -237,7 +246,7 @@ func (r *Registry) openUpload(ctx context.Context, id string, req *v2pb.FileUplo
 
 // startUploadDir opens the folder of target, and makes it if the upload may.
 func (r *Registry) startUploadDir(target string, req *v2pb.FileUploadOpen, allow allowFunc) (*uploadDir, error) {
-	d, err := openUploadDir(target, allow)
+	d, err := openTargetDir(target, req.GetExact(), allow)
 	if !errors.Is(err, fs.ErrNotExist) || !req.GetMkdirs() {
 		return d, err
 	}
@@ -249,7 +258,16 @@ func (r *Registry) startUploadDir(target string, req *v2pb.FileUploadOpen, allow
 	if err := mkdirChecked(dir, 0o750, true, allow); err != nil {
 		return nil, err
 	}
-	return openUploadDir(target, allow)
+	return openTargetDir(target, req.GetExact(), allow)
+}
+
+// openTargetDir is openUploadDir that says so when exact is what fails.
+func openTargetDir(target string, exact bool, allow allowFunc) (*uploadDir, error) {
+	d, err := openUploadDir(target, allow)
+	if exact && leadsElsewhere(err) {
+		return nil, errNotExact(target)
+	}
+	return d, err
 }
 
 // replaceable is statTarget for the start of an upload: a file that is
@@ -297,7 +315,7 @@ func reopenUpload(u *upload, req *v2pb.FileUploadOpen, allow allowFunc) (*v2pb.F
 // that may not do that says so before the upload and not after it.
 func (u *upload) createPartFile(d *uploadDir, old fs.FileInfo) error {
 	mode := fs.FileMode(0o600)
-	if old == nil {
+	if old == nil && u.SetMode == nil {
 		mode = fs.FileMode(u.Mode)
 	}
 	f, err := d.create(filepath.Base(u.PartFile), mode)
@@ -320,13 +338,18 @@ func (u *upload) createPartFile(d *uploadDir, old fs.FileInfo) error {
 	return f.Chmod(0o600) // until it is complete; closes an ACL too
 }
 
-// takeAccess gives f what decides who may use old, but for the mode.
+// takeAccess gives f what decides who may use it, but for the mode: the owner
+// asked for, and the rest from old.
 func (u *upload) takeAccess(d *uploadDir, f *os.File, info, old fs.FileInfo) error {
+	owner := u.SetOwner
+	if owner == nil {
+		owner = ownerOf(old)
+	}
+	if err := takeOwner(f, info, owner); err != nil {
+		return uploadErr("target_unsupported", "cannot set the owner of %s: %v", u.Target, err)
+	}
 	if old == nil {
 		return nil
-	}
-	if err := takeOwner(f, info, old); err != nil {
-		return uploadErr("target_unsupported", "cannot keep the owner of %s: %v", u.Target, err)
 	}
 	if err := takeAttrs(f, d, filepath.Base(u.Target)); err != nil {
 		return uploadErr("target_unsupported", "cannot keep the access rights of %s: %v", u.Target, err)
@@ -334,13 +357,30 @@ func (u *upload) takeAccess(d *uploadDir, f *os.File, info, old fs.FileInfo) err
 	return nil
 }
 
-// takeOwner gives f the owner and group of old, if they differ.
-func takeOwner(f *os.File, info, old fs.FileInfo) error {
-	uid, gid, ok := fileOwner(old)
-	if haveUID, haveGID, _ := fileOwner(info); !ok || (uid == haveUID && gid == haveGID) {
+func ownerIDs(o *v2pb.FileUploadOwner) *fileOwnerIDs {
+	if o == nil {
 		return nil
 	}
-	return f.Chown(int(uid), int(gid))
+	return &fileOwnerIDs{UID: o.GetUid(), GID: o.GetGid()}
+}
+
+// ownerOf is nil where there is no file, or the system does not say.
+func ownerOf(info fs.FileInfo) *fileOwnerIDs {
+	if info == nil {
+		return nil
+	}
+	if uid, gid, ok := fileOwner(info); ok {
+		return &fileOwnerIDs{UID: uid, GID: gid}
+	}
+	return nil
+}
+
+// takeOwner gives f the owner and group, if it has others.
+func takeOwner(f *os.File, info fs.FileInfo, owner *fileOwnerIDs) error {
+	if have := ownerOf(info); owner == nil || (have != nil && *have == *owner) {
+		return nil
+	}
+	return f.Chown(int(owner.UID), int(owner.GID))
 }
 
 // openPart opens the part file, if it is still the one the agent made.
@@ -404,14 +444,14 @@ func (r *Registry) openForStep(ctx context.Context, id string) (*openUpload, err
 	if u.Done {
 		return o, uploadErr("finished", "%s is complete", u.Target)
 	}
-	target, allow, err := r.uploadTarget(u.Path)
+	target, allow, err := r.uploadTarget(u.Path, u.Exact)
 	if err != nil {
 		return nil, err
 	}
 	if target != u.Target {
 		return nil, uploadErr("denied", "%s leads to another place now", u.Path)
 	}
-	if o.dir, err = openUploadDir(target, allow); err != nil {
+	if o.dir, err = openTargetDir(target, u.Exact, allow); err != nil {
 		return nil, err
 	}
 	o.part, o.info, err = u.openPart(o.dir)
@@ -604,13 +644,16 @@ func chainOf(ctx context.Context, f io.Reader, partSize int64, stream io.Writer)
 	}
 }
 
-// dress gives the finished file the access rights of the file it
-// replaces. setuid and setgid are not carried over to content
+// dress gives the finished file the access rights it was sent with, or those
+// of the file it replaces. setuid and setgid are not carried over to content
 // that somebody uploaded.
 func (u *upload) dress(d *uploadDir, f *os.File, info, old fs.FileInfo) error {
 	mode := fs.FileMode(u.Mode)
 	if old != nil {
 		mode = old.Mode().Perm()
+	}
+	if u.SetMode != nil {
+		mode = fs.FileMode(*u.SetMode).Perm()
 	}
 	if err := u.takeAccess(d, f, info, old); err != nil {
 		return err

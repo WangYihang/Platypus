@@ -37,6 +37,10 @@ type upload struct {
 	PartSize int64  `json:"part_size"`
 	Mode     uint32 `json:"mode"`
 	KeepSecs int64  `json:"keep_secs"`
+	// Exact, SetOwner and SetMode: see FileUploadOpen.
+	Exact    bool          `json:"exact,omitempty"`
+	SetOwner *fileOwnerIDs `json:"set_owner,omitempty"`
+	SetMode  *uint32       `json:"set_mode,omitempty"`
 	// Seen is the target the user agreed to create or replace.
 	Seen targetInfo `json:"seen"`
 	// Checked is the part file whose checksum was right.
@@ -44,6 +48,11 @@ type upload struct {
 	// Renaming is set just before the rename and Done after it.
 	Renaming bool `json:"renaming,omitempty"`
 	Done     bool `json:"done,omitempty"`
+}
+
+type fileOwnerIDs struct {
+	UID uint32 `json:"uid"`
+	GID uint32 `json:"gid"`
 }
 
 // targetInfo tells whether the file under the target's name changed.
@@ -164,12 +173,17 @@ func (r *Registry) DropUploads() (left []string) {
 }
 
 // dropUpload deletes the part file, if it is still the agent's own, and
-// then the entry. The entry stays when the part file cannot be deleted.
+// then the entry. The entry stays when the part file cannot be deleted. It
+// stays for the clean-up too while a link is in place of the folder.
 func (r *Registry) dropUpload(u *upload) error {
-	if err := u.removePart(); err != nil && !errors.Is(err, fs.ErrNotExist) && !leadsElsewhere(err) {
+	err := u.removePart()
+	if leadsElsewhere(err) {
+		if time.Since(r.lastActive(u)) < uploadKeepMax {
+			return nil
+		}
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	var err error
 	runas.AsAgent(func() { err = os.Remove(r.uploadFile(u.ID)) })
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

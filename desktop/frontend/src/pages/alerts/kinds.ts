@@ -209,6 +209,9 @@ const channel = (kind: ChannelKind, settings: readonly ChannelSetting[], help?: 
 /** The setting that has messages say more about their hosts. */
 export const HOST_DETAILS = "host_details";
 
+/** The setting that gives the weekly summary its PDF; WeeklySummary shows it. */
+export const WEEKLY_REPORT = "weekly_report";
+
 export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
     slack: channel("slack", [url("alerts:hint.slackUrl")]),
     feishu: channel("feishu", [url("alerts:hint.feishuUrl"), signingKey("alerts:hint.feishuKey")]),
@@ -230,6 +233,7 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
     email: channel("email", [
         // i18n-ignore: example addresses
         setting("recipients", "alerts:setting.recipients", "alerts:hint.recipients", { placeholder: "ops@example.com, oncall@example.com", shown: true }),
+        setting(WEEKLY_REPORT, "alerts:setting.weeklyReport", "alerts:hint.weeklyReport", { optional: true, onOff: true }),
     ]),
     discord: channel("discord", [url("alerts:hint.webhookUrl")], ["alerts:help.discord"]),
     ntfy: channel(

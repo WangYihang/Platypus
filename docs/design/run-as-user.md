@@ -1,6 +1,6 @@
 # Terminals, commands and files as a chosen user of the host (#618)
 
-**Status: accepted, for v2.3.0.** The decisions are at the end. Built: steps 1 to 4. "Tried" means: as root on Linux.
+**Status: accepted, for v2.2.0.** The decisions are at the end. Built: steps 1 to 4. "Tried" means: as root on Linux.
 
 **In one sentence: a role can name a user of the host, such as `deploy`, and whatever people with this role run or open on a host happens as that
 user, or not at all.**
@@ -115,6 +115,6 @@ All as recommended.
    (a) In the role: two roles, one change counts for everybody. (b) At the person: one role, a name for each person. **Recommended: a**, as #618
    says. The role says what and as whom, the membership says where (#612).
 2. **What happens where the agent cannot switch: Windows at all, files on macOS and BSD?** Li is `deploy` and opens *Files* on a Mac. (a) Refused, with the
-   reason; Windows (step 5) when somebody asks. (b) With the agent's rights and a warning. (c) Step 5 in v2.3.0. **Recommended: a.** With b, Li is root there.
+   reason; Windows (step 5) when somebody asks. (b) With the agent's rights and a warning. (c) Step 5 in v2.2.0. **Recommended: a.** With b, Li is root there.
 3. **One user, or a choice?** Wang works as `deploy` and sometimes as `postgres`. (a) One for each role, and `sudo -u postgres` if the host allows it.
    (b) A list to choose from. **Recommended: a.** A list can come later.

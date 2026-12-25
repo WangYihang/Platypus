@@ -26,17 +26,17 @@ system a host runs and imply no endorsement.
 
 ## Fonts
 
-`internal/hostreport/fonts` has WenQuanYi Micro Hei 0.2.0-beta, for the PDF of
+`internal/pdfbook/fonts` has WenQuanYi Micro Hei 0.2.0-beta, for the PDF of
 a host report: Copyright 2008-2009 The WenQuanYi Project Board of Trustees,
 Qianqian Fang and mozbug, based on the Droid fonts, Copyright 2006-2008 Google
 Corporation and Steve Matteson, Ascender Corp., with punctuation from Ume-Font,
 Copyright 2003-2004 Electronic Font Open Laboratory and 1990-2003 Wada
 Laboratory, the University of Tokyo. Used under the
 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Changed: see
-[its README](internal/hostreport/fonts/README.md).
+[its README](internal/pdfbook/fonts/README.md).
 
 The same directory has Noto Serif CJK SC 2.002, Copyright 2017-2023 Adobe, under
-the [SIL Open Font License 1.1](internal/hostreport/fonts/OFL.txt). Changed: see
+the [SIL Open Font License 1.1](internal/pdfbook/fonts/OFL.txt). Changed: see
 the README.
 
 ## Maps and locations

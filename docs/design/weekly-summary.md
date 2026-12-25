@@ -66,3 +66,47 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 1. **It is sent also when nothing needs attention.** Without it, silence could mean "all is well" or "the channel is broken".
 2. **"Gone" is one day offline.** A laptop that was off over the weekend is then named on Monday. With 7 days, a server that failed on
    Friday would be missing from Monday's message too.
+
+## The PDF of a mail
+
+**Status: built.** A mail has the numbers and the first three tasks, and a PDF has the whole lists. Without the PDF (switched off, a quiet
+week, or it could not be made) the mail has the names itself. The other kinds of channels stay as they are.
+
+[The sample](weekly-summary/sample.pdf) has made-up data of 18 hosts.
+
+| | |
+|---|---|
+| Cover, contents | ![Cover](weekly-summary/pdf-1-cover.webp) ![Contents](weekly-summary/pdf-2-contents.webp) |
+| What a manager reads | ![Overview](weekly-summary/pdf-3-overview.webp) |
+| Alerts | ![Alerts by day and rule](weekly-summary/pdf-5-alerts.webp) ![Open alerts, offline hosts, hosts without data](weekly-summary/pdf-6-open.webp) |
+
+### The look of the mail
+
+It is the look of the web UI: no fill, hairlines, one black button, and red only
+where something is critical or high. The mails about alerts and the test mail have the same frame.
+
+| | 1440 | 390 |
+|---|---|---|
+| A week, sent by a server | ![Weekly mail](weekly-summary/2-message-1440.webp) | ![Weekly mail](weekly-summary/2-message-390.webp) |
+| In dark mode | ![Weekly mail, dark](weekly-summary/2-message-1440-dark.webp) | ![Weekly mail, dark](weekly-summary/2-message-390-dark.webp) |
+| An alert | ![Alert](weekly-summary/mail-alert-1440.webp) | ![Alert](weekly-summary/mail-alert-390.webp) |
+| An alert in dark mode | ![Alert, dark](weekly-summary/mail-alert-1440-dark.webp) | |
+
+- Tables and inline styles; the mark comes with the mail, so nothing is fetched and nobody learns that it was opened. A test
+  refuses other elements, styles and addresses.
+- Fonts are not loaded: Geist where it is installed, else that of the system.
+- Outlook on Windows shows square corners, and its own dark colours, as Gmail does.
+
+### The report
+
+- **What to do first** has six tasks at most: critical alerts, disks from 95%, alerts of severity high, hosts that are offline, other full disks, updates.
+- **Changes** need nothing new in the database: the alerts of the week before and the use of a disk 7 days ago are there already.
+- A chapter without anything is left out; a list has 200 rows at most and says how many there are.
+- **Open alerts** are all that are not over, also of earlier weeks, so that an old critical one is not missing. The number of the mail counts
+  those of this week, and the chapter says how many are older.
+- **The box** is a setting of the channel, `weekly_report`, as `host_details` is of a webhook. So the database stays as it is. The dialog ticks
+  it with the summary; the API has it off unless it is given. It needs `hosts:read` and `inventory:read`.
+- **Made when the mail is sent**, from the same data as the numbers of the mail, one at a time, and not kept. 10,000 hosts give less than 1 MB; more
+  than 5 MB is not sent. If the PDF fails, the mail goes out with the names and says that the PDF is missing.
+- **Changes** are left out for a project younger than two weeks, and where alerts are kept for less than two weeks.
+- Layout: `internal/pdfbook`, shared with the [host report](host-report.md). Content: `internal/weeklyreport`. Data: `internal/alerts/weekly_report.go`.

@@ -129,6 +129,9 @@ type hostResponse struct {
 	// ForwardsPorts: the agent is new enough for port forwarding and was
 	// not started with --no-forwarding.
 	ForwardsPorts bool `json:"forwards_ports"`
+	// TakesFiles: a file can be sent to it with others (files_send): it runs
+	// Linux, and the agent is new enough.
+	TakesFiles bool `json:"takes_files"`
 
 	// A new host is pending unless its enrollment token approves by itself.
 	ApprovalStatus    string     `json:"approval_status" enums:"pending,approved,rejected"`
@@ -230,6 +233,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 	}
 	return hostResponse{
 		ForwardsPorts:       plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureTCPConnect),
+		TakesFiles:          operations.TakesFiles(h),
 		ID:                  h.ID,
 		ProjectID:           h.ProjectID,
 		MachineID:           h.MachineID,

@@ -284,8 +284,10 @@ type AlertChannelCreateRequest struct {
 	// messages with the addresses, tags and system of their hosts, which also
 	// needs hosts:read. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
-	// bark device_key, and email recipients, separated by commas. In a
-	// change "" removes one, and those that are absent stay.
+	// bark device_key, and email recipients, separated by commas. email may
+	// have weekly_report, "true" for a weekly summary with a PDF that names
+	// all hosts concerned; it needs what weekly_summary needs. In a change ""
+	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
@@ -343,8 +345,10 @@ type AlertChannelFields struct {
 	// messages with the addresses, tags and system of their hosts, which also
 	// needs hosts:read. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
-	// bark device_key, and email recipients, separated by commas. In a
-	// change "" removes one, and those that are absent stay.
+	// bark device_key, and email recipients, separated by commas. email may
+	// have weekly_report, "true" for a weekly summary with a PDF that names
+	// all hosts concerned; it needs what weekly_summary needs. In a change ""
+	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
@@ -1580,11 +1584,13 @@ type BulkTaskHostResponse struct {
 	// ExitCode and Output are those of a host that ran a command: its exit
 	// code and the start of what it printed, for a list. A command that
 	// failed shows its stderr, if it wrote any.
-	ExitCode     int64  `json:"exit_code,omitzero"`
-	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
-	HostID       string `json:"host_id"`
-	Hostname     string `json:"hostname"`
-	Output       string `json:"output,omitzero"`
+	ExitCode int64 `json:"exit_code,omitzero"`
+	// File is what sending or restoring a file did on the host.
+	File         *FileChange `json:"file,omitzero"`
+	FinishedAtMs int64       `json:"finished_at_ms,omitzero"`
+	HostID       string      `json:"host_id"`
+	Hostname     string      `json:"hostname"`
+	Output       string      `json:"output,omitzero"`
 	// Packages is what a check for package updates found on the host, or an
 	// install did. The packages themselves and the log are on a single host only.
 	Packages *PackageUpdates `json:"packages,omitzero"`
@@ -1623,11 +1629,13 @@ type BulkTaskHostView struct {
 	// ExitCode and Output are those of a host that ran a command: its exit
 	// code and the start of what it printed, for a list. A command that
 	// failed shows its stderr, if it wrote any.
-	ExitCode     int64  `json:"exit_code,omitzero"`
-	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
-	HostID       string `json:"host_id"`
-	Hostname     string `json:"hostname"`
-	Output       string `json:"output,omitzero"`
+	ExitCode int64 `json:"exit_code,omitzero"`
+	// File is what sending or restoring a file did on the host.
+	File         *FileChange `json:"file,omitzero"`
+	FinishedAtMs int64       `json:"finished_at_ms,omitzero"`
+	HostID       string      `json:"host_id"`
+	Hostname     string      `json:"hostname"`
+	Output       string      `json:"output,omitzero"`
 	// Packages is what a check for package updates found on the host, or an
 	// install did. The packages themselves and the log are on a single host only.
 	Packages *PackageUpdates `json:"packages,omitzero"`
@@ -1682,14 +1690,17 @@ type BulkTaskView struct {
 	CreatedAtMs   int64            `json:"created_at_ms"`
 	CreatedBy     string           `json:"created_by"`
 	CreatedByName string           `json:"created_by_name,omitzero"`
-	FinishedAtMs  int64            `json:"finished_at_ms,omitzero"`
+	// FileUntilMs is until when the file of a finished task that sent one can
+	// be sent again; then the server deletes it.
+	FileUntilMs  int64 `json:"file_until_ms,omitzero"`
+	FinishedAtMs int64 `json:"finished_at_ms,omitzero"`
 	// HostUser is the user of the hosts that it runs as, because of the role of
 	// who started it; absent for that of the agent.
 	HostUser string `json:"host_user,omitzero"`
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	// NewHosts: it runs the script on hosts because they are new.
@@ -1706,7 +1717,8 @@ type BulkTaskView struct {
 	// confirm_scope_change and scope_digest. For package updates:
 	// security_only, and for an install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
-	// remove them last_way_in, to restore files of (a task) and of_kind.
+	// remove them last_way_in, to restore files of (a task) and of_kind. For a
+	// file: name, path, size, sha256, owner and mode, and to restore of.
 	Request map[string]any `json:"request,omitzero"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string `json:"retry_of,omitzero"`
@@ -2685,6 +2697,20 @@ type ExpectProblemRequest struct {
 	Problem string `json:"problem"`
 }
 
+type FileChange struct {
+	// Copy is the old file.
+	Copy      string `json:"copy,omitzero"`
+	OldSHA256 string `json:"old_sha256,omitzero"`
+	// Path is the file itself, where the path that was asked for is a link.
+	Path string `json:"path"`
+	// SHA256 is of the file that is there now, OldSHA256 of the copy.
+	SHA256 string `json:"sha256"`
+	// State is replaced, new (there was none), same (nothing was changed) or
+	// restored.
+	// One of: replaced, new, same, restored
+	State string `json:"state"`
+}
+
 type FileChanges struct {
 	Changes []FileVersionView `json:"changes"`
 	// Collected: something is stored. False before the first
@@ -2748,6 +2774,24 @@ type FileGroups struct {
 	Groups []FileGroup `json:"groups"`
 	// Total may be more than are listed.
 	Total int64 `json:"total"`
+}
+
+type FileSend struct {
+	AgentIDs []string `json:"agent_ids"`
+	// FileID is the id that the server gave the file (files_hold).
+	FileID string `json:"file_id"`
+	// Mode is three octal digits. Without it the mode stays; a new file gets 0644.
+	Mode *string `json:"mode,omitzero"`
+	// Name is what the file is called where it comes from. It is shown only.
+	Name string `json:"name"`
+	// Owner is a user or user:group. Without it the owner stays; a new file is
+	// that of the agent, root.
+	Owner *string `json:"owner,omitzero"`
+	// Path is the full path of the file on the hosts. Its folder must exist.
+	Path string `json:"path"`
+	// Selector is how the hosts were chosen, such as "tag:env=prod". It is
+	// recorded only.
+	Selector *string `json:"selector,omitzero"`
 }
 
 type FileState struct {
@@ -2968,6 +3012,14 @@ type HeldBackPlugin struct {
 	Reasons  []string `json:"reasons"`
 	// The version held back, not the one installed.
 	Version string `json:"version"`
+}
+
+type HeldFile struct {
+	// ExpiresAtMs is when it is deleted unless a task has taken it.
+	ExpiresAtMs int64  `json:"expires_at_ms"`
+	ID          string `json:"id"`
+	SHA256      string `json:"sha256"`
+	Size        int64  `json:"size"`
 }
 
 type HistoryEntry struct {
@@ -3648,8 +3700,11 @@ type HostResponse struct {
 	// (counts present, all zero).
 	SecuritySeverityCounts *SeverityCounts `json:"security_severity_counts,omitzero"`
 	// Tags are the host's tags, ordered by key (list only).
-	Tags     []HostTagView `json:"tags,omitzero"`
-	Timezone string        `json:"timezone,omitzero"`
+	Tags []HostTagView `json:"tags,omitzero"`
+	// TakesFiles: a file can be sent to it with others (files_send): it runs
+	// Linux, and the agent is new enough.
+	TakesFiles bool   `json:"takes_files"`
+	Timezone   string `json:"timezone,omitzero"`
 	// Usage is what the host used in the last minute recorded (#553), as
 	// old as LatencyMS in the list. Absent while the host is offline or
 	// its usage is not recorded.
@@ -3790,7 +3845,7 @@ type HostWorkItem struct {
 	// TaskID is there only for who may open the task.
 	TaskID string `json:"task_id,omitzero"`
 	// TaskKind is what a task does.
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
 	TaskKind string `json:"task_kind,omitzero"`
 	UserID   string `json:"user_id"`
 	// Username is empty for a user that was deleted.
@@ -4673,6 +4728,71 @@ type ListenerOwner struct {
 	PPID             int64  `json:"ppid"`
 	Unit             string `json:"unit,omitzero"`
 	User             string `json:"user"`
+}
+
+type LogEntry struct {
+	// Cut: it was longer.
+	Cut bool `json:"cut,omitzero"`
+	// Source is the program, the file or the container.
+	Source string `json:"source"`
+	Text   string `json:"text"`
+	// Time is by the clock of the host, RFC 3339, or "" when it has none.
+	Time string `json:"time,omitzero"`
+}
+
+type LogSearchBody struct {
+	AgentIDs []string `json:"agent_ids"`
+	// Name is a service of the journal (may be empty), the path of a file, or the
+	// name of a container.
+	Name *string `json:"name,omitzero"`
+	// Selector is how the hosts were chosen, for the activity log only.
+	Selector *string `json:"selector,omitzero"`
+	Since    string  `json:"since"`
+	// One of: journal, file, container
+	Source string `json:"source"`
+	Text   string `json:"text"`
+	Until  string `json:"until"`
+}
+
+type LogSearchEnd struct {
+	Entries int64 `json:"entries"`
+	Hosts   int64 `json:"hosts"`
+	// MaskedValues is how many secrets the inventory policy masked.
+	MaskedValues int64 `json:"masked_values"`
+}
+
+type LogSearchEvent struct {
+	Code   string         `json:"code,omitzero"`
+	Error  string         `json:"error,omitzero"`
+	Host   *LogSearchHost `json:"host,omitzero"`
+	Result *LogSearchEnd  `json:"result,omitzero"`
+}
+
+type LogSearchHost struct {
+	AgentID string `json:"agent_id"`
+	// Code is no_journal, no_file, not_a_file, not_readable, no_container,
+	// no_tool, not_reached (the search ended before its turn), or that of an error.
+	Code string `json:"code,omitzero"`
+	// Entries are the newest first; those without a time come last.
+	Entries []LogEntry `json:"entries"`
+	Error   string     `json:"error,omitzero"`
+	// From and Until are what was searched of a partial host, where known.
+	From     string `json:"from,omitzero"`
+	HostID   string `json:"host_id"`
+	Hostname string `json:"hostname"`
+	// OwnOnly: the agent may not read the entries of others in the journal.
+	OwnOnly bool `json:"own_only,omitzero"`
+	// Skipped: there are files compressed in another way than gzip.
+	Skipped bool `json:"skipped,omitzero"`
+	// State is done; partial, when Stopped says why not everything was
+	// searched; or failed, when Code says why.
+	// One of: done, partial, failed
+	State string `json:"state"`
+	// Stopped is entries or bytes (there are more), read (the files are too
+	// large), time or error.
+	// One of: entries, bytes, read, time, error
+	Stopped string `json:"stopped,omitzero"`
+	Until   string `json:"until,omitzero"`
 }
 
 type LoginRequest struct {

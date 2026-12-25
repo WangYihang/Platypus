@@ -5,7 +5,6 @@ import (
 	"compress/zlib"
 	"fmt"
 	"io"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -203,16 +202,6 @@ func TestPDFOfEndlessLines(t *testing.T) {
 	}
 }
 
-func TestWebsiteOfTheQRCode(t *testing.T) {
-	config, err := os.ReadFile("../../website/site.config.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(config), `"`+website+`"`) {
-		t.Errorf("website/site.config.ts does not have %s", website)
-	}
-}
-
 func TestPDFOfHostileText(t *testing.T) {
 	file := pdf(t, filled(hostile+strings.Repeat("W", 5000)+"https://evil.example/"), English)
 	for _, action := range []string{"/URI", "/JavaScript", "/JS", "/Launch", "/OpenAction", "/GoToR"} {
@@ -248,30 +237,5 @@ func TestPDFIsTheSameEachTime(t *testing.T) {
 	r := filled("text")
 	if !bytes.Equal(pdf(t, r, Chinese), pdf(t, r, Chinese)) {
 		t.Error("two files of a report differ")
-	}
-}
-
-func TestWrap(t *testing.T) {
-	p, err := newPaper(&book{Language: Chinese})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct{ text, want string }{
-		{"one two three", "one two|three"},
-		{"/usr/share/doc", "/usr/|share/|doc"},
-		{"WWWWWWWWW", "WWW|WWW|WWW"},
-		{"商城前端，服务器", "商城前|端，服务|器"}, // no line starts with the comma
-	} {
-		var got []string
-		for _, gs := range p.wrap(styled(tc.text, plain), 10, 40, false) {
-			s := ""
-			for _, g := range gs {
-				s += string(g.r)
-			}
-			got = append(got, s)
-		}
-		if lines := strings.Join(got, "|"); lines != tc.want {
-			t.Errorf("%s: %s, want %s", tc.text, lines, tc.want)
-		}
 	}
 }

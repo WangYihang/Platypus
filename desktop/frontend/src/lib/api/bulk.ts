@@ -48,6 +48,13 @@ export type BulkTaskRequest = {
     user?: string;
     last_way_in?: boolean;
     of?: string;
+    /** Of a file: its name where it came from, and where it goes. */
+    name?: string;
+    path?: string;
+    size?: number;
+    sha256?: string;
+    owner?: string;
+    mode?: string;
 };
 
 /** One host of a task. Mirrors operations.BulkTaskHostView. */
@@ -74,6 +81,11 @@ export function postJSON<T>(path: string, body: object): Promise<T> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
+}
+
+/** Puts back the files that a task replaced. */
+export function restoreBulkTask(pid: string, taskID: string): Promise<BulkTask> {
+    return postJSON(`${base(pid)}/bulk_tasks/${encodeURIComponent(taskID)}/restore`, {});
 }
 
 /** Runs a command on many hosts. */

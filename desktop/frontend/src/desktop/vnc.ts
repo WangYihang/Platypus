@@ -3,6 +3,7 @@ import { type Desktop, type Events, QUALITIES, type Quality, type Viewer, socket
 
 const CONTROL = 0xffe3;
 const LETTER_V = 0x76;
+const CAPS_LOCK = 0xffe5;
 
 /** Shows a desktop in an element. */
 export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Quality, on: Events): Promise<Viewer> {
@@ -37,7 +38,15 @@ export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Qualit
         },
         focus: () => rfb.focus(),
         ctrlAltDel: () => rfb.sendCtrlAltDel(),
-        type: (text) => typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down)),
+        type: (text) => {
+            // QEMU leaves it to the browser that Caps Lock turns letters round. It
+            // stays off: noVNC sets it as on the user's keyboard at the next key.
+            if (rfb._remoteCapsLock) {
+                rfb.sendKey(CAPS_LOCK, "CapsLock");
+                rfb._remoteCapsLock = null;
+            }
+            typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down));
+        },
         paste: (text) => {
             rfb.clipboardPasteFrom(text);
             rfb.sendKey(CONTROL, "ControlLeft", true);

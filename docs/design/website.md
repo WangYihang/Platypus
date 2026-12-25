@@ -1,6 +1,6 @@
 # The website
 
-The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.execve.workers.dev.
+The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.overflow.host.
 
 This is the website of a product. For every element, ask whether a new visitor needs it to decide or to start. What is still being built, what is missing and how the project works inside belong in the docs, the changelog or the issues. A limit that a user has to know stands where the choice is made: the test version beside the commands and on the download page, a system without a recorded test beside that system in the quick start and on the Compatibility page.
 
@@ -31,6 +31,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/`, `/zh/` | What Platypus is, one look at it, and who is behind it | The words in `src/i18n`; the globe from the web UI; the pictures from `docs/screenshots` |
 | `/features/`, `/zh/features/` | What one can do with it, with links to the docs | The words in `src/i18n`; the pictures from `docs/screenshots`; the number of tested distributions from the results |
 | `/quickstart/`, `/zh/quickstart/` | Start the server, create the first admin, add a host | The words in `src/i18n`; the commands from `docs/install.md` |
+| `/demo/` | Try the web UI in the browser, on invented data | `desktop/frontend/demo`, from the same commit; see [below](#the-demo-in-the-browser) |
 | `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/`, `/zh/platforms/` (Compatibility) | Does it run on my system, which versions work together, what does each feature do there | `.goreleaser.yaml`, `desktop.yaml`, `.release.json`, manifests, `platforms.yaml`, `results.json`, `since.json`; the words in `src/i18n` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
@@ -44,7 +45,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
 | `/v1/`, 404, and both below `/zh/` | Where people with old links end up | The words in `src/i18n`. The build moves the Chinese one to `zh/404.html`, where Cloudflare looks for it |
 
-The navigation is seven tabs, Overview, Features, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take two rows, and Overview is left out: the name above them leads there.
+The navigation is eight tabs, Overview, Features, Demo, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take up to two rows, and Overview is left out: the name above them leads there.
 
 The first page has, in this order: the first screen with the buttons and the figures, the pictures, the comments, the contributors and sponsors.
 
@@ -93,7 +94,7 @@ Names, links and pictures come from strangers. Pictures are taken from `avatars.
 
 ## Install
 
-The first page has no commands, only buttons to the quick start, the demo and the docs, and a line with the present version, which says when that is a test version.
+The first page has no commands, only buttons to the quick start, the demo in the browser and the docs, a line that says what this demo is, with a link to the one in containers, and a line with the present version, which says when that is a test version.
 
 `docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
 
@@ -105,9 +106,18 @@ The Compose way downloads `compose.yaml` of the newest release, which is `deploy
 
 `scripts/check-install.ts`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, when the page names a file or a setting that does not exist, and when the built quick start shows other commands than the page. It runs none of the commands: at a release, run them once from an empty folder.
 
+## The demo in the browser
+
+`/demo/` is the web UI itself, without a server; [browser-demo.md](browser-demo.md) has its world. `pnpm build` ends with `pnpm build:demo`, which installs the packages of the web UI and writes the demo into `dist/demo/`. Nothing of it is committed, and `pnpm dev` does not have it. `pnpm check` fails when it is missing, as every page links to it.
+
+- There is one copy for both languages. The link says which one, `?lang=zh` or `?lang=en`, and without that the browser decides. The canonical address has neither, so search engines see one page. The search of the site does not have it.
+- It is of the commit that the site is built from, so between two releases it can show what the newest release does not have.
+- Measured on two processors with empty caches: the build of the site takes 44 seconds instead of 31, and 41 MB in 1,100 files instead of 32 MB in 720. No file is larger than 1.3 MB; Cloudflare allows 25 MB. A visitor loads about 700 KB, compressed, and only after the click.
+- The files have no rule in `_headers` that keeps them for long: Cloudflare would send it with a 404 too, and a browser would then miss that file for as long.
+
 ## The demo in containers
 
-`/try/` is for visitors who want to look, and who do not want to run an unknown program on their machine. It has a page of its own, because none of the three steps of the quick start applies to it, and because it says what the containers may do and what leaves the computer. The first page and the quick start link to it; the navigation does not. Its commands are the `sh` blocks of `docs/install.md`; the `bash` ones there are the ways to install.
+`/try/` is for visitors who want to look, and who do not want to run an unknown program on their machine. It has a page of its own, because none of the three steps of the quick start applies to it, and because it says what the containers may do and what leaves the computer. The first page and the quick start link to it; the navigation does not. The pages call it the local demo. Its commands are the `sh` blocks of `docs/install.md`; the `bash` ones there are the ways to install.
 
 `deploy/compose/demo/compose.yaml` should stay short enough to read before running it. Decisions in it:
 
@@ -217,10 +227,9 @@ Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yam
 
 **Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The last run (2026-12-23, amd64, seven distributions) recorded 216 passed checks, 0 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
 
-**Systems, processors and versions.** The first tables of the page are written by `src/lib/compatibility.ts`. What there is a program for comes from `.goreleaser.yaml` and the matrix of `desktop.yaml`, the rest from `results.json`: `agents` (by `os/arch`), `programs` (by `server/os/arch` or `cli/os/arch`) and `versions` (agent and server). A cell is "In emulator" when the run says `"emulated": true`, "Does not work" when the link or its plugins failed, "With limits" when another check failed. A sentence about a system or a pair of versions stands under `limits` in `compatibility.*.yaml`. Each has its own run:
+**Systems and processors.** The first tables of the page are written by `src/lib/compatibility.ts`. What there is a program for comes from `.goreleaser.yaml` and the matrix of `desktop.yaml`, the rest from `results.json`: `agents` (by `os/arch`) and `programs` (by `server/os/arch` or `cli/os/arch`). A cell is "In emulator" when the run says `"emulated": true`, "Does not work" when the link or its plugins failed, "With limits" when another check failed. A sentence about a system stands under `limits` in `compatibility.*.yaml`. Each has its own run:
 
 - `pnpm test:platforms --arch [processor …]` runs the Linux agent for each of the `architectures` in `platforms.yaml`, one after another: the checks above, a transfer with a checksum, an upgrade, the stop, and what one round of all plugins costs in time and memory. A foreign processor needs QEMU: `apt-get install qemu-user-static` and a mounted `binfmt_misc`. Where QEMU cannot do what a plugin asks, such as netlink for the firewall, the seed says `skip`.
-- `pnpm test:platforms --versions <tag> <folder>` runs the agent of a release with the server of main and the other way round. The folder has `platypus-server` and `platypus-agent` of the release. Run it after each release, so that the table gets its row.
 - `pnpm test:platforms --programs` runs the Linux server and platypus-cli of each processor.
 
 The entries of the BSDs were written by hand after a test in `qemu-system-x86_64`, with `"environment": "vm"`; `by` says so. A result on another system, such as Windows, can be added the same way.
@@ -271,7 +280,11 @@ The build is a folder of static files, so every option works and moving later is
 
 **Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy` and the build variable `NODE_VERSION` 26. GitHub Pages would need `SITE_URL=https://wangyihang.github.io/Platypus`, or styles and pictures are looked for in the wrong place. Everything else is in `website/wrangler.jsonc`.
 
-**The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. `website/worker.ts` asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
+**The address** is https://platypus.overflow.host, a custom domain of the Worker. The one before, `platypus.execve.workers.dev`, stays for ever, because released programs link to it. `website/worker.ts` answers there with a 301 to the same path at the new address; previews, whose names are `<version>-platypus.execve.workers.dev`, are not redirected.
+
+`run_worker_first` in `wrangler.jsonc` sends only pages, whose addresses end in a slash, to the worker first. Files are served without it, at the old address too. The price: when the worker fails, or after 100,000 requests in a day (UTC) to all Workers of the account, the limit of the [free plan](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), pages answer with an error at both addresses until it is repaired or the day ends; files still work.
+
+**The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. The worker asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
 
 | Name | Where | Value | Without it |
 | --- | --- | --- | --- |
@@ -289,7 +302,7 @@ Made by the owner on 2026-12-22.
 | Question | Decision |
 | --- | --- |
 | Hosting | GitHub Pages |
-| Domain | One the owner controls, not named yet. No server is told to use the index before that: the address ends up in servers' settings |
+| Domain | `platypus.overflow.host`, the owner's (2026-12-25). Servers do not know it yet: `Address` in `internal/website` is empty, so they offer no index |
 | Languages | English and Chinese for all pages of the site, chosen by the languages of the browser (2026-12-23). The guides one by one |
 | What the first page says | What a new visitor needs. No test matrix, no list of what is missing (2026-12-23) |
 | Official index on by default | No. The operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which is the operator's choice |
@@ -305,16 +318,16 @@ Made by the owner on 2026-12-22.
 2. In an empty folder, write `vercel.json`:
 
    ```json
-   { "redirects": [{ "source": "/(.*)", "destination": "https://platypus.execve.workers.dev/v1/", "permanent": false }] }
+   { "redirects": [{ "source": "/(.*)", "destination": "https://platypus.overflow.host/v1/", "permanent": false }] }
    ```
 
 3. In that folder run `npx vercel link`, choose the existing project, then `npx vercel deploy --prod`.
-4. Open an old address, such as `/getting-started/`: it must end at the new `/v1/` page. When the domain is chosen, change the address and deploy again; `"permanent": true` can wait until then.
+4. Open an old address, such as `/getting-started/`: it must end at the new `/v1/` page. Then `"permanent": true` is possible.
 
 ## Build order
 
 1. Done: decisions, the CI job, Dependabot, the workflow for GitHub Pages.
-2. Publish, when the owner has seen the pages. Then the domain.
+2. Done: published, and the domain.
 3. Matrix results from real machines, with #489.
 4. The signed manifest (#568), and the index signature in the server.
 5. Done: the registry and its check. Open: the first outside plugins, after 4. Then reconsider the default.

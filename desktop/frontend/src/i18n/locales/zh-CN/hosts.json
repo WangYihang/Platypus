@@ -93,6 +93,7 @@
         "more": "以及另外 {{n}} 台"
     },
     "search": "搜索名称、操作系统或 IP",
+    "searchLogs": "搜索日志",
     "compare": {
         "hint": "选中 {{min}} 到 {{max}} 台主机才能对比",
         "do": "对比"
@@ -286,6 +287,26 @@
             "keysHint": ".pub 文件的内容，每行一个公钥。",
             "user": "用户",
             "userHint": "该用户必须已存在于每台主机上。"
+        },
+        "sendFile": {
+            "menu": "发送文件…",
+            "title_other": "向 {{count}} 台主机发送文件",
+            "submit_other": "发送到 {{count}} 台主机",
+            "description": "每次最多同时发送 5 台。任意一台失败后，不再向其余主机发送。",
+            "file": "文件",
+            "none": "未选择文件",
+            "choose": "选择…",
+            "other": "更换…",
+            "fileHint": "最大 64 MB。文件加密保存在服务端，任务结束 7 天后删除。",
+            "tooLarge": "文件超过 64 MB。",
+            "path": "目标路径",
+            "pathHint": "以 / 结尾表示放入该文件夹。原文件保留在同一文件夹的 .platypus 中，内容相同的主机不改动。",
+            "owner": "所有者（可选）",
+            "ownerHint": "留空则沿用原文件，新文件为 root。",
+            "mode": "权限（可选）",
+            "modeHint": "留空则沿用原文件，新文件为 0644。",
+            "oldAgent": "agent 版本过低，请先升级",
+            "notLinux": "不是 Linux 主机"
         }
     },
     "machines": {

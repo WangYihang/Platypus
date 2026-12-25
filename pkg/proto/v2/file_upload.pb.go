@@ -168,7 +168,14 @@ type FileUploadOpen struct {
 	Replace bool `protobuf:"varint,6,opt,name=replace,proto3" json:"replace,omitempty"`
 	// The agent deletes the upload after this long without a part, plus
 	// one day. 0 = 7 days.
-	KeepSeconds   int64 `protobuf:"varint,7,opt,name=keep_seconds,json=keepSeconds,proto3" json:"keep_seconds,omitempty"`
+	KeepSeconds int64 `protobuf:"varint,7,opt,name=keep_seconds,json=keepSeconds,proto3" json:"keep_seconds,omitempty"`
+	// The path leads through no link: another answer than the file itself is
+	// "target_changed", in each step.
+	Exact bool `protobuf:"varint,8,opt,name=exact,proto3" json:"exact,omitempty"`
+	// What the file gets before it has its name, in place of what a new or a
+	// replaced one has. Not less the umask.
+	Owner         *FileUploadOwner `protobuf:"bytes,9,opt,name=owner,proto3" json:"owner,omitempty"`
+	SetMode       *uint32          `protobuf:"varint,10,opt,name=set_mode,json=setMode,proto3,oneof" json:"set_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -252,6 +259,79 @@ func (x *FileUploadOpen) GetKeepSeconds() int64 {
 	return 0
 }
 
+func (x *FileUploadOpen) GetExact() bool {
+	if x != nil {
+		return x.Exact
+	}
+	return false
+}
+
+func (x *FileUploadOpen) GetOwner() *FileUploadOwner {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+func (x *FileUploadOpen) GetSetMode() uint32 {
+	if x != nil && x.SetMode != nil {
+		return *x.SetMode
+	}
+	return 0
+}
+
+type FileUploadOwner struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Uid           uint32                 `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	Gid           uint32                 `protobuf:"varint,2,opt,name=gid,proto3" json:"gid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FileUploadOwner) Reset() {
+	*x = FileUploadOwner{}
+	mi := &file_file_upload_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FileUploadOwner) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FileUploadOwner) ProtoMessage() {}
+
+func (x *FileUploadOwner) ProtoReflect() protoreflect.Message {
+	mi := &file_file_upload_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FileUploadOwner.ProtoReflect.Descriptor instead.
+func (*FileUploadOwner) Descriptor() ([]byte, []int) {
+	return file_file_upload_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FileUploadOwner) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *FileUploadOwner) GetGid() uint32 {
+	if x != nil {
+		return x.Gid
+	}
+	return 0
+}
+
 // FileUploadPart writes one part. The server sends its bytes as
 // FileChunk frames, the last one with eof=true. The agent answers once,
 // after the part is flushed to disk, or at once when it fails.
@@ -264,7 +344,7 @@ type FileUploadPart struct {
 
 func (x *FileUploadPart) Reset() {
 	*x = FileUploadPart{}
-	mi := &file_file_upload_proto_msgTypes[2]
+	mi := &file_file_upload_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -276,7 +356,7 @@ func (x *FileUploadPart) String() string {
 func (*FileUploadPart) ProtoMessage() {}
 
 func (x *FileUploadPart) ProtoReflect() protoreflect.Message {
-	mi := &file_file_upload_proto_msgTypes[2]
+	mi := &file_file_upload_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -289,7 +369,7 @@ func (x *FileUploadPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileUploadPart.ProtoReflect.Descriptor instead.
 func (*FileUploadPart) Descriptor() ([]byte, []int) {
-	return file_file_upload_proto_rawDescGZIP(), []int{2}
+	return file_file_upload_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *FileUploadPart) GetOffset() int64 {
@@ -314,7 +394,7 @@ type FileUploadFinish struct {
 
 func (x *FileUploadFinish) Reset() {
 	*x = FileUploadFinish{}
-	mi := &file_file_upload_proto_msgTypes[3]
+	mi := &file_file_upload_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -326,7 +406,7 @@ func (x *FileUploadFinish) String() string {
 func (*FileUploadFinish) ProtoMessage() {}
 
 func (x *FileUploadFinish) ProtoReflect() protoreflect.Message {
-	mi := &file_file_upload_proto_msgTypes[3]
+	mi := &file_file_upload_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -339,7 +419,7 @@ func (x *FileUploadFinish) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileUploadFinish.ProtoReflect.Descriptor instead.
 func (*FileUploadFinish) Descriptor() ([]byte, []int) {
-	return file_file_upload_proto_rawDescGZIP(), []int{3}
+	return file_file_upload_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *FileUploadFinish) GetChain() []byte {
@@ -365,7 +445,7 @@ type FileUploadAbort struct {
 
 func (x *FileUploadAbort) Reset() {
 	*x = FileUploadAbort{}
-	mi := &file_file_upload_proto_msgTypes[4]
+	mi := &file_file_upload_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +457,7 @@ func (x *FileUploadAbort) String() string {
 func (*FileUploadAbort) ProtoMessage() {}
 
 func (x *FileUploadAbort) ProtoReflect() protoreflect.Message {
-	mi := &file_file_upload_proto_msgTypes[4]
+	mi := &file_file_upload_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +470,7 @@ func (x *FileUploadAbort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileUploadAbort.ProtoReflect.Descriptor instead.
 func (*FileUploadAbort) Descriptor() ([]byte, []int) {
-	return file_file_upload_proto_rawDescGZIP(), []int{4}
+	return file_file_upload_proto_rawDescGZIP(), []int{5}
 }
 
 // FileUploadReply answers every step. error comes first so that an older
@@ -404,7 +484,8 @@ type FileUploadReply struct {
 	//                         not write there
 	//   "target_exists"       open without replace; target is set
 	//   "target_changed"      finish without replace; target is set, and
-	//                         the parts are kept
+	//                         the parts are kept. Or, with exact, a link is on
+	//                         the way
 	//   "broken_link"         the path is a link that leads to no file
 	//   "target_unsupported"  the target is not a file the agent can replace
 	//   "no_space"            free_bytes and needed_bytes are set
@@ -431,7 +512,7 @@ type FileUploadReply struct {
 
 func (x *FileUploadReply) Reset() {
 	*x = FileUploadReply{}
-	mi := &file_file_upload_proto_msgTypes[5]
+	mi := &file_file_upload_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -443,7 +524,7 @@ func (x *FileUploadReply) String() string {
 func (*FileUploadReply) ProtoMessage() {}
 
 func (x *FileUploadReply) ProtoReflect() protoreflect.Message {
-	mi := &file_file_upload_proto_msgTypes[5]
+	mi := &file_file_upload_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -456,7 +537,7 @@ func (x *FileUploadReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileUploadReply.ProtoReflect.Descriptor instead.
 func (*FileUploadReply) Descriptor() ([]byte, []int) {
-	return file_file_upload_proto_rawDescGZIP(), []int{5}
+	return file_file_upload_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *FileUploadReply) GetError() string {
@@ -530,7 +611,7 @@ type FileUploadTarget struct {
 
 func (x *FileUploadTarget) Reset() {
 	*x = FileUploadTarget{}
-	mi := &file_file_upload_proto_msgTypes[6]
+	mi := &file_file_upload_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -542,7 +623,7 @@ func (x *FileUploadTarget) String() string {
 func (*FileUploadTarget) ProtoMessage() {}
 
 func (x *FileUploadTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_file_upload_proto_msgTypes[6]
+	mi := &file_file_upload_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -555,7 +636,7 @@ func (x *FileUploadTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileUploadTarget.ProtoReflect.Descriptor instead.
 func (*FileUploadTarget) Descriptor() ([]byte, []int) {
-	return file_file_upload_proto_rawDescGZIP(), []int{6}
+	return file_file_upload_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FileUploadTarget) GetExists() bool {
@@ -597,7 +678,7 @@ const file_file_upload_proto_rawDesc = "" +
 	"\x04part\x18\x03 \x01(\v2\x1b.platypus.v2.FileUploadPartH\x00R\x04part\x127\n" +
 	"\x06finish\x18\x04 \x01(\v2\x1d.platypus.v2.FileUploadFinishH\x00R\x06finish\x124\n" +
 	"\x05abort\x18\x05 \x01(\v2\x1c.platypus.v2.FileUploadAbortH\x00R\x05abortB\x06\n" +
-	"\x04step\"\xbe\x01\n" +
+	"\x04step\"\xb5\x02\n" +
 	"\x0eFileUploadOpen\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x1b\n" +
@@ -605,7 +686,15 @@ const file_file_upload_proto_rawDesc = "" +
 	"\x04mode\x18\x04 \x01(\rR\x04mode\x12\x16\n" +
 	"\x06mkdirs\x18\x05 \x01(\bR\x06mkdirs\x12\x18\n" +
 	"\areplace\x18\x06 \x01(\bR\areplace\x12!\n" +
-	"\fkeep_seconds\x18\a \x01(\x03R\vkeepSeconds\"(\n" +
+	"\fkeep_seconds\x18\a \x01(\x03R\vkeepSeconds\x12\x14\n" +
+	"\x05exact\x18\b \x01(\bR\x05exact\x122\n" +
+	"\x05owner\x18\t \x01(\v2\x1c.platypus.v2.FileUploadOwnerR\x05owner\x12\x1e\n" +
+	"\bset_mode\x18\n" +
+	" \x01(\rH\x00R\asetMode\x88\x01\x01B\v\n" +
+	"\t_set_mode\"5\n" +
+	"\x0fFileUploadOwner\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\rR\x03uid\x12\x10\n" +
+	"\x03gid\x18\x02 \x01(\rR\x03gid\"(\n" +
 	"\x0eFileUploadPart\x12\x16\n" +
 	"\x06offset\x18\x01 \x01(\x03R\x06offset\"B\n" +
 	"\x10FileUploadFinish\x12\x14\n" +
@@ -640,27 +729,29 @@ func file_file_upload_proto_rawDescGZIP() []byte {
 	return file_file_upload_proto_rawDescData
 }
 
-var file_file_upload_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_file_upload_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_file_upload_proto_goTypes = []any{
 	(*FileUploadRequest)(nil), // 0: platypus.v2.FileUploadRequest
 	(*FileUploadOpen)(nil),    // 1: platypus.v2.FileUploadOpen
-	(*FileUploadPart)(nil),    // 2: platypus.v2.FileUploadPart
-	(*FileUploadFinish)(nil),  // 3: platypus.v2.FileUploadFinish
-	(*FileUploadAbort)(nil),   // 4: platypus.v2.FileUploadAbort
-	(*FileUploadReply)(nil),   // 5: platypus.v2.FileUploadReply
-	(*FileUploadTarget)(nil),  // 6: platypus.v2.FileUploadTarget
+	(*FileUploadOwner)(nil),   // 2: platypus.v2.FileUploadOwner
+	(*FileUploadPart)(nil),    // 3: platypus.v2.FileUploadPart
+	(*FileUploadFinish)(nil),  // 4: platypus.v2.FileUploadFinish
+	(*FileUploadAbort)(nil),   // 5: platypus.v2.FileUploadAbort
+	(*FileUploadReply)(nil),   // 6: platypus.v2.FileUploadReply
+	(*FileUploadTarget)(nil),  // 7: platypus.v2.FileUploadTarget
 }
 var file_file_upload_proto_depIdxs = []int32{
 	1, // 0: platypus.v2.FileUploadRequest.open:type_name -> platypus.v2.FileUploadOpen
-	2, // 1: platypus.v2.FileUploadRequest.part:type_name -> platypus.v2.FileUploadPart
-	3, // 2: platypus.v2.FileUploadRequest.finish:type_name -> platypus.v2.FileUploadFinish
-	4, // 3: platypus.v2.FileUploadRequest.abort:type_name -> platypus.v2.FileUploadAbort
-	6, // 4: platypus.v2.FileUploadReply.target:type_name -> platypus.v2.FileUploadTarget
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	3, // 1: platypus.v2.FileUploadRequest.part:type_name -> platypus.v2.FileUploadPart
+	4, // 2: platypus.v2.FileUploadRequest.finish:type_name -> platypus.v2.FileUploadFinish
+	5, // 3: platypus.v2.FileUploadRequest.abort:type_name -> platypus.v2.FileUploadAbort
+	2, // 4: platypus.v2.FileUploadOpen.owner:type_name -> platypus.v2.FileUploadOwner
+	7, // 5: platypus.v2.FileUploadReply.target:type_name -> platypus.v2.FileUploadTarget
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_file_upload_proto_init() }
@@ -674,13 +765,14 @@ func file_file_upload_proto_init() {
 		(*FileUploadRequest_Finish)(nil),
 		(*FileUploadRequest_Abort)(nil),
 	}
+	file_file_upload_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_file_upload_proto_rawDesc), len(file_file_upload_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

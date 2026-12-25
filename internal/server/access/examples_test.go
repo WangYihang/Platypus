@@ -30,6 +30,7 @@ type documented struct {
 // needsMore are the examples that a server refuses because it lacks what they
 // name, and what it says.
 var needsMore = map[string]string{
+	"bulk_task_restore":      "a task of this kind keeps no old files",
 	"accept_file_group":      "nothing to accept",
 	"add_project_member":     "No user was added",
 	"inspect_plugin":         "manifest_b64",
@@ -37,7 +38,6 @@ var needsMore = map[string]string{
 	"issue_install_artifact": "is not a hostname this server answers agents on",
 	"replace_role":           "a role keeps its slug",
 	"set_second_factor":      "the secret is not one that this server made",
-	"ssh_keys_restore":       "the task did not change SSH keys",
 	"trust_plugin_publisher": "pubkey has key id 1fe8b442180f62e7, not ghost",
 }
 

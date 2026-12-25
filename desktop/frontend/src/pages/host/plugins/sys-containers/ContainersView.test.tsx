@@ -52,6 +52,17 @@ function show({ items = [container()], access = ["files:read", "hosts:exec"], ag
     );
 }
 
+it("does not say that all was read when a runtime could not be asked", async () => {
+    const audit = { collected: true, runtimes: [{ runtime: "docker", status: "denied" }], states: {}, findings: [], warnings: [] };
+    for (const incomplete of [true, false]) {
+        answers = { "GET /containers/": () => ({ containers: [], images: [], total: 0 }), "GET /containers": () => ({ ...audit, incomplete }) };
+        const { unmount } = show();
+        await screen.findByText("Coverage");
+        expect(screen.queryAllByText("Every container and image that was found could be read.")).toHaveLength(incomplete ? 0 : 1);
+        unmount();
+    }
+});
+
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 async function choose(action: string) {
     fireEvent.keyDown(await button("Actions for web"), { key: "Enter" });

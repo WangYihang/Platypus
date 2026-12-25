@@ -41,6 +41,11 @@ func (t *runtimeTurns) after(next string, done bool) (string, bool) {
 	if !done && (to == t.at || t.next[to] == "") {
 		t.next[to] = next
 	}
+	return t.another()
+}
+
+// another is a page of the next runtime that is not over.
+func (t *runtimeTurns) another() (string, bool) {
 	for i := range containerRuntimes {
 		if at := (t.at + 1 + i) % len(containerRuntimes); !t.over[at] {
 			if t.next[at] == "" {

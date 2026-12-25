@@ -10,7 +10,7 @@
 | [Docker Compose](#docker-compose) | 想用 Docker 长期运行 |
 | [Helm](#helm) | 有 Kubernetes 集群 |
 
-四种方式装到的都是 2.0.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
+四种方式装到的都是 2.1.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
 
 请把命令里的 `platypus.example.com` 换成你服务器的域名或地址：浏览器和主机都要能通过它访问
 9443 端口，之后每条安装 agent 的命令里也会用到它。服务端使用自己生成的证书，
@@ -64,7 +64,7 @@ sudo rm -rf /etc/systemd/system/platypus-server.service /etc/platypus /var/lib/p
 docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
   -p 9443:9443 -v platypus_data:/app/data \
   -e PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 \
-  ghcr.io/wangyihang/platypus-server:v2.0.0
+  ghcr.io/wangyihang/platypus-server:v2.1.0
 ```
 
 **创建管理员。** 打开 `https://platypus.example.com:9443`，粘贴下面命令显示的密钥：
@@ -140,7 +140,7 @@ docker compose down --volumes
 需要 `helm`（3.14 或更新版本）、默认的 StorageClass，以及能给 LoadBalancer 分配地址的集群：
 
 ```bash
-helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0 \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.1.0 \
   -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false
@@ -178,7 +178,7 @@ Ingress、自己的证书、多副本和监控见 [Kubernetes 部署](deploy-kub
 
 [deploy/compose/demo/compose.yaml](../../deploy/compose/demo/compose.yaml) 会用容器启动服务端和三台演示主机，
 只能从你自己的电脑访问。需要 Docker 28 或更新版本。演示主机里放了一些编造的配置错误，供 Platypus 检查。可以看什么、
-这些容器能做什么、哪些数据会离开你的电脑，见[单独的说明](https://platypus.execve.workers.dev/zh/try/)。
+这些容器能做什么、哪些数据会离开你的电脑，见[单独的说明](https://platypus.overflow.host/zh/try/)。
 
 在一个空目录里运行（在 Windows PowerShell 里，请把 `curl` 写成 `curl.exe`）：
 

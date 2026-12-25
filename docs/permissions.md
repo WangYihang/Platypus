@@ -56,7 +56,7 @@ role lost [reading files](#reading-files), and only Admin has
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
 | `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read), [inspections](inspections.md#permissions) and their results; read the [timeline](host-timeline.md#sources) of a host as far as they may read its sources; make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); the list of transfers | | ✓ | ✓ |
+| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); [search the logs](hosts.md#search-logs) of many hosts; the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log, [long commands shortened](#commands-in-the-activity-log) | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List and play recordings of terminals and [desktops](remote-desktop.md#the-recording), as the screen showed them, and download those of terminals | ✓ | ✓ | ✓ |
@@ -177,6 +177,7 @@ shortened, too. A token needs the scope as well.
 
 - In the API, `full_command` has the complete command if `meta` has it
   shortened. `full_command_hidden` says that there is one you may not see.
+- What somebody [searched for in logs](hosts.md#search-logs) is kept and hidden in the same way.
 - Events from before v2.0.0 have only the short form.
 - The page of a [bulk command](hosts.md#bulk-tasks) and of a
   [script](scripts.md) shows all of it to everyone with `hosts:exec`.
@@ -219,6 +220,7 @@ takes it away. A new role keeps the end.
   terminals, remote desktops, transfers and tunnels there close within about 15 seconds, and their
   schedules turn off at the next run. The address of a file preview that is open already
   works for up to 5 minutes more.
+- **Mails go on**, also after you remove a member: take their address out of the [mail channels](alerts.md#email) of the project.
 - The account stays, with its other projects. The activity log of the project has
   `project.member_end`.
 - **Nobody gives more time than they have.** Somebody whose own access ends cannot add, change or
@@ -308,7 +310,7 @@ host then runs as this user, or not at all.
 
 Platypus does not create the user. A host that does not have it refuses, and never
 uses root instead. So do a host whose agent does not run as root, one with Windows,
-and one whose agent is older than v2.3.0: upgrade it first. Hosts with LDAP or
+and one whose agent is older than v2.2.0: upgrade it first. Hosts with LDAP or
 the like find their users if `getent` does.
 
 The role is only as strong as the user. Somebody who may run any command with
@@ -319,7 +321,7 @@ When a role gets another user, open terminals of its people end within 15
 seconds, and tasks that they started go to no more hosts. The activity log,
 recordings and tasks say as which user something ran.
 
-Upgrade every server to v2.3.0 before a role names a user. Until then do not
+Upgrade every server to v2.2.0 before a role names a user. Until then do not
 change such a role on an older server: it does not know the user, and its people
 would run commands there as root.
 

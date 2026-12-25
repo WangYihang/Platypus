@@ -28,6 +28,7 @@ platypus-server restore platypus.tar.gz.age
 
 - 终端和远程桌面的录像，因为可能很大：加上 `--recordings` 就会包含；
 - 服务端会重新下载或生成的内容：来自 GitHub 的 agent 程序、地理位置数据、下载的已知漏洞数据；
+- 正在[发送到多台主机](transfers.md#向多台主机发送同一个文件)的文件，服务端会在 7 天后删除；
 - PostgreSQL 数据库和 S3 存储桶里的对象：[见下文](#postgresql-和-s3)。
 
 命令会列出备份里有什么、各有多少个文件，以及没有包含什么。

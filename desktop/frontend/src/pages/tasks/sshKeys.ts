@@ -7,14 +7,6 @@ export const isKeyKind = (kind: BulkTaskKind) => kind === "ssh_key_add" || kind 
 
 const filesIn = (h: BulkTaskHost, state: SSHKeyFile["state"]) => (h.ssh_keys?.files ?? []).filter((f) => f.state === state);
 
-/** The files of a host that have a copy to go back to. */
-export const restorable = (h: BulkTaskHost) => (h.ssh_keys?.files ?? []).filter((f) => f.copy);
-
-export const canRestore = (task: BulkTask) =>
-    (task.kind === "ssh_key_add" || task.kind === "ssh_key_remove") &&
-    task.state === "finished" &&
-    !!((task.counts.succeeded ?? 0) + (task.counts.failed ?? 0));
-
 /** The keys by comment, or by fingerprint where there is none. */
 export const keyNames = ({ request: r }: BulkTask) => r?.fingerprints?.map((fp, i) => r.names?.[i] || fp).join(", ");
 

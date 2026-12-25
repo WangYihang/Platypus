@@ -92,27 +92,27 @@ enum Stop {
 }
 
 impl Collector<'_> {
+    /// A page has one phase of one runtime: up to three commands of ten seconds
+    /// each, which fits the 40 seconds that the server gives a page.
     fn fill(&mut self, at: Cursor) -> Option<Cursor> {
-        let mut at = at;
-        while let Some(runtime) = RUNTIMES.get(at.runtime).copied() {
-            let done = match at.phase {
-                Phase::Containers => self.containers(runtime, &at.after),
-                Phase::Images => self.images(runtime, &at.after),
-            };
-            at = match (done, at.phase) {
-                (Err(Stop::Page(after)), _) => return Some(Cursor { after, ..at }),
-                (Ok(()), Phase::Containers) => Cursor {
-                    phase: Phase::Images,
-                    after: String::new(),
-                    ..at
-                },
-                (Ok(()), Phase::Images) | (Err(Stop::Runtime), _) => Cursor {
-                    runtime: at.runtime + 1,
-                    ..Default::default()
-                },
-            };
-        }
-        None
+        let runtime = RUNTIMES.get(at.runtime).copied()?;
+        let done = match at.phase {
+            Phase::Containers => self.containers(runtime, &at.after),
+            Phase::Images => self.images(runtime, &at.after),
+        };
+        let next = match (done, at.phase) {
+            (Err(Stop::Page(after)), _) => Cursor { after, ..at },
+            (Ok(()), Phase::Containers) => Cursor {
+                phase: Phase::Images,
+                after: String::new(),
+                ..at
+            },
+            (Ok(()), Phase::Images) | (Err(Stop::Runtime), _) => Cursor {
+                runtime: at.runtime + 1,
+                ..Default::default()
+            },
+        };
+        (next.runtime < RUNTIMES.len()).then_some(next)
     }
 
     fn push(&mut self, item: Item, after: &str) -> Result<(), Stop> {

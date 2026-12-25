@@ -78,7 +78,7 @@ You need:
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
-     --version 2.0.0 -n platypus -f platypus-values.yaml
+     --version 2.1.0 -n platypus -f platypus-values.yaml
    kubectl -n platypus rollout status statefulset/platypus
    ```
 

@@ -11,7 +11,7 @@
 * [耗时较长的任务](#耗时较长的任务)
 * [哪些内容保持不变](#哪些内容保持不变)
 
-[API 参考](https://platypus.execve.workers.dev/docs/api-reference/)（英文）列出每个接口、示例、所需权限，以及访问令牌能否调用。供工具使用的同一份描述在
+[API 参考](https://platypus.overflow.host/docs/api-reference/)（英文）列出每个接口、示例、所需权限，以及访问令牌能否调用。供工具使用的同一份描述在
 [swagger.yaml](../swagger.yaml) 里（也有 [JSON](../swagger.json) 版本）。运行中的服务端在 `/swagger/doc.json` 提供它，并在*帮助*里显示自己这个版本的 API 参考。
 
 Python、Go 和 TypeScript 有现成的 [SDK](sdk.md)：主机、命令、终端、文件和告警有简短的调用，其余操作也支持分页和重试，并按错误代码区分错误。

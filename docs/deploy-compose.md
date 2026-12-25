@@ -154,7 +154,7 @@ and `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`.
 
 | `.env` variable | Default | Meaning |
 |---|---|---|
-| `PLATYPUS_VERSION` | `v2.0.0` | Image tag. Pin a release; `latest` only follows final releases ([releasing](releasing.md)). |
+| `PLATYPUS_VERSION` | `v2.1.0` | Image tag. Pin a release; `latest` only follows final releases ([releasing](releasing.md)). |
 | `PLATYPUS_IMAGE` | `ghcr.io/wangyihang/platypus-server` | Image repository, for a mirror. |
 | `PLATYPUS_EXTERNAL_ADDR` | `localhost:9443` | `host:port` agents dial. |
 | `PLATYPUS_AGENT_HOSTNAMES` | | Other names agents may dial, comma-separated. |

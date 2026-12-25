@@ -574,6 +574,11 @@ type NoticedAlert struct {
 	*Alert
 }
 
+const (
+	takenByName = `COALESCE((SELECT u.username FROM users u WHERE u.id = alerts.taken_by AND u.username NOT LIKE '%@%'), '')`
+	worstFirst  = `CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
+)
+
 // DeliveryAlerts returns up to limit alerts of a message, what opened
 // before the rest and the worst first, and counts all by event.
 func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limit int) ([]NoticedAlert, map[string]int, error) {
@@ -595,9 +600,9 @@ func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limi
 		return nil, nil, err
 	}
 	listed, err := r.db.QueryContext(ctx, `SELECT `+alertCols+`, event,
-			COALESCE((SELECT u.username FROM users u WHERE u.id = alerts.taken_by AND u.username NOT LIKE '%@%'), '') FROM alerts JOIN (
+			`+takenByName+` FROM alerts JOIN (
 			SELECT alert_id, event FROM alert_notices WHERE delivery_id = ?) n ON n.alert_id = alerts.id
-		ORDER BY event, CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, hostname, id
+		ORDER BY event, `+worstFirst+`, hostname, id
 		LIMIT ?`, deliveryID, limit)
 	if err != nil {
 		return nil, nil, fmt.Errorf("alert_notices: list: %w", err)

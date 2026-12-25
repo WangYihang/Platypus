@@ -133,6 +133,18 @@ func (a *arrivals) add(what string) {
 	a.seen[what] = true
 }
 
+// wait gives a slow machine time for what has to arrive.
+func (a *arrivals) wait(want string) {
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		a.mu.Lock()
+		here := a.seen[want] || a.seen["as "+hostUserName+": "+want]
+		a.mu.Unlock()
+		if here {
+			return
+		}
+	}
+}
+
 // answer notes a stream and refuses it.
 func (a *arrivals) answer(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
 	prefix, typ, metadata := "", hdr.GetType(), hdr.GetMetadata()
@@ -234,7 +246,7 @@ func (s *agentServer) everyCall(t *testing.T, a *arrivals, token string) map[str
 		})
 		out[name] = result{answer: answer, arrived: a.take()}
 	}
-	docs, rules := documentedRoutes(t), parseRules(t, routeRules)
+	docs, rules, open := documentedRoutes(t), parseRules(t, routeRules), s.openTasks(t)
 	for _, name := range routeOrder(rules) {
 		if skipped(name, rules[name]) {
 			continue
@@ -250,12 +262,34 @@ func (s *agentServer) everyCall(t *testing.T, a *arrivals, token string) map[str
 			return answer
 		})}
 		if !strings.HasPrefix(name, "GET ") {
-			time.Sleep(20 * time.Millisecond) // what it starts, such as a bulk task, goes on after the answer
+			s.tasksEnd(t, name, open)
+		}
+		if want := mustReach[name]; want != "" && !r.refused() {
+			a.wait(want)
 		}
 		r.arrived = a.take()
 		out[name] = r
 	}
 	return out
+}
+
+// openTasks counts the bulk tasks that have not ended.
+func (s *accessServer) openTasks(t *testing.T) (n int) {
+	t.Helper()
+	must(t, s.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM bulk_tasks WHERE finished_at IS NULL`).Scan(&n))
+	return n
+}
+
+// tasksEnd waits for the task that a call started, which goes on after the
+// answer: else nothing has arrived only because nothing has begun. open are
+// those of the fixture, which nobody runs.
+func (s *accessServer) tasksEnd(t *testing.T, name string, open int) {
+	t.Helper()
+	for end := time.Now().Add(30 * time.Second); s.openTasks(t) > open; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("%s: its task does not end", name)
+		}
+	}
 }
 
 // patiently calls again while the server says that there were too many calls:

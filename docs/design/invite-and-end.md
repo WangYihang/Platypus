@@ -1,6 +1,6 @@
 # Invite with a link (#657), access that ends by itself (#653)
 
-**Status: accepted**, with the [decisions](#decisions) at the end. Built in v2.3.0.
+**Status: accepted**, with the [decisions](#decisions) at the end. Built in v2.2.0.
 Pictures (and on a phone): [new user](invite-and-end/1-invite-1440.webp) ([390](invite-and-end/1-invite-390.webp)),
 [the link, shown once](invite-and-end/2-link-1440.webp) ([390](invite-and-end/2-link-390.webp)),
 [open links](invite-and-end/3-open-links-1440.webp) ([390](invite-and-end/3-open-links-390.webp)),

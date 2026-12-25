@@ -10097,7 +10097,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore",
                         "name": "kind",
                         "in": "query"
                     },
@@ -10516,15 +10516,15 @@
         },
         "/api/v1/projects/{pid}/bulk_tasks/{id}/restore": {
             "post": {
-                "description": "Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was\nchanged since stays as it is, with the code changed_since. The answer is a bulk task of\nkind ssh_key_restore. Needs hosts:exec.",
+                "description": "Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on\nthe hosts that kept a copy. A file that was changed since stays as it is, with the code\nchanged_since or target_changed. The answer is a bulk task of kind ssh_key_restore or\nfile_restore. Needs the permission for the kind of the task: hosts:exec for keys,\nfiles:write for a file.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "ssh-keys"
+                    "bulk-tasks"
                 ],
-                "summary": "Restore SSH keys",
-                "operationId": "ssh_keys_restore",
+                "summary": "Restore the files a bulk task replaced",
+                "operationId": "bulk_task_restore",
                 "parameters": [
                     {
                         "type": "string",
@@ -10551,7 +10551,7 @@
                         }
                     },
                     "400": {
-                        "description": "the task did not change SSH keys",
+                        "description": "a task of this kind keeps no old files",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -11625,6 +11625,187 @@
                     "hosts:enroll"
                 ],
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/projects/{pid}/files/held": {
+            "post": {
+                "description": "Keeps the body, encrypted, so that files_send can write it to many hosts. At most 64 MiB,\nor less if the server allows less for uploads. A file that no task takes is deleted after\nan hour, the file of a task 7 days after the end of the last task that sent it. Only who\ngave a file can send it. Needs files:write.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Give the server a file to send",
+                "operationId": "files_hold",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HeldFile"
+                        }
+                    },
+                    "400": {
+                        "description": "the body ended early",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "project not found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the project keeps too many files already",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "413": {
+                        "description": "the file is too large",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server has nowhere to keep files",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "files:write"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/files/send": {
+            "post": {
+                "description": "Writes a file that files_hold keeps to the same path on each host, five hosts at a time.\nA link stays, the file behind it is replaced. The old file stays beside it, in the folder\n.platypus; bulk_task_restore puts it back. A host that has the same file already is not\nchanged. After the first failure no other host is begun. Linux hosts only. The answer is a\nbulk task of kind file_send: its hosts say what was done. Needs files:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Send a file to hosts",
+                "operationId": "files_send",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the file, its path and the hosts",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.FileSend"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, path, owner or mode, no host or more than 500",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the server no longer keeps the file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "agent_ids": [
+                        "a81bc81b-dead-4e5d-abff-90865d1e13b1"
+                    ],
+                    "file_id": "7f3c1f4e-2d0b-4a52-9a39-0f1f8a3f6a11",
+                    "mode": "0640",
+                    "name": "nginx.conf",
+                    "owner": "root:www-data",
+                    "path": "/etc/nginx/nginx.conf"
+                },
+                "x-permissions": [
+                    "files:write"
+                ]
             }
         },
         "/api/v1/projects/{pid}/host_work": {
@@ -23377,6 +23558,105 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/logs/search": {
+            "post": {
+                "description": "Looks for a text, upper and lower case alike, in the journal, in a file with its\nrotated files, or in the log of a container by name, on up to 100 Linux hosts and\nover at most 7 days. The logs are read on the hosts now, and nothing of them is\nstored. The answer has a line of JSON with host for each host as it is done; the\nlast line has result, or error and code. A search that fails before the first line\nanswers with a status as usual. Closing the request ends it on the hosts too. A\nhost reads for at most 30 seconds and 256 MiB of files, and all hosts together\ngive at most 5000 entries; stopped says when there is more. Secrets are masked by\nthe inventory policy before the text is compared. The text is kept in the activity\nlog, for those with inventory:history. One search runs per person. Needs files:read.\nRate limited.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/x-ndjson",
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Search the logs of many hosts",
+                "operationId": "search_logs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to look for, and where",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.logSearchBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "one per line",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.logSearchEvent"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "another search of yours is running (already_running)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "too many searches are running (unavailable)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "agent_ids": [
+                        "a81bc81b-dead-4e5d-abff-90865d1e13b1"
+                    ],
+                    "name": "/var/log/nginx/error.log",
+                    "selector": "tag=web",
+                    "since": "2026-01-31T07:00:00Z",
+                    "source": "file",
+                    "text": "A-10023",
+                    "until": "2026-01-31T08:00:00Z"
+                },
+                "x-permissions": [
+                    "files:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/members": {
             "get": {
                 "description": "Needs projects:read.",
@@ -32565,7 +32845,7 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -34745,6 +35025,14 @@
                     "description": "ExitCode and Output are those of a host that ran a command: its exit\ncode and the start of what it printed, for a list. A command that\nfailed shows its stderr, if it wrote any.",
                     "type": "integer"
                 },
+                "file": {
+                    "description": "File is what sending or restoring a file did on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChange"
+                        }
+                    ]
+                },
                 "finished_at_ms": {
                     "type": "integer"
                 },
@@ -34854,6 +35142,10 @@
                 "created_by_name": {
                     "type": "string"
                 },
+                "file_until_ms": {
+                    "description": "FileUntilMs is until when the file of a finished task that sent one can\nbe sent again; then the server deletes it.",
+                    "type": "integer"
+                },
                 "finished_at_ms": {
                     "type": "integer"
                 },
@@ -34880,7 +35172,9 @@
                         "package_install",
                         "ssh_key_add",
                         "ssh_key_remove",
-                        "ssh_key_restore"
+                        "ssh_key_restore",
+                        "file_send",
+                        "file_restore"
                     ]
                 },
                 "max_concurrency": {
@@ -34894,7 +35188,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -36046,6 +36340,41 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.FileChange": {
+            "type": "object",
+            "required": [
+                "path",
+                "sha256",
+                "state"
+            ],
+            "properties": {
+                "copy": {
+                    "description": "Copy is the old file.",
+                    "type": "string"
+                },
+                "old_sha256": {
+                    "type": "string"
+                },
+                "path": {
+                    "description": "Path is the file itself, where the path that was asked for is a link.",
+                    "type": "string"
+                },
+                "sha256": {
+                    "description": "SHA256 is of the file that is there now, OldSHA256 of the copy.",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is replaced, new (there was none), same (nothing was changed) or\nrestored.",
+                    "type": "string",
+                    "enum": [
+                        "replaced",
+                        "new",
+                        "same",
+                        "restored"
+                    ]
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.FileChanges": {
             "type": "object",
             "required": [
@@ -36414,6 +36743,30 @@
                 "version": {
                     "description": "The version held back, not the one installed.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HeldFile": {
+            "type": "object",
+            "required": [
+                "expires_at_ms",
+                "id",
+                "sha256",
+                "size"
+            ],
+            "properties": {
+                "expires_at_ms": {
+                    "description": "ExpiresAtMs is when it is deleted unless a task has taken it.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
                 }
             }
         },
@@ -38427,7 +38780,9 @@
                         "package_install",
                         "ssh_key_add",
                         "ssh_key_remove",
-                        "ssh_key_restore"
+                        "ssh_key_restore",
+                        "file_send",
+                        "file_restore"
                     ]
                 },
                 "user_id": {
@@ -39531,6 +39886,120 @@
                 "ttl_seconds": {
                     "type": "integer",
                     "example": 86400
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.LogEntry": {
+            "type": "object",
+            "required": [
+                "source",
+                "text"
+            ],
+            "properties": {
+                "cut": {
+                    "description": "Cut: it was longer.",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "Source is the program, the file or the container.",
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "time": {
+                    "description": "Time is by the clock of the host, RFC 3339, or \"\" when it has none.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.LogSearchEnd": {
+            "type": "object",
+            "required": [
+                "entries",
+                "hosts",
+                "masked_values"
+            ],
+            "properties": {
+                "entries": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "masked_values": {
+                    "description": "MaskedValues is how many secrets the inventory policy masked.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.LogSearchHost": {
+            "type": "object",
+            "required": [
+                "agent_id",
+                "entries",
+                "host_id",
+                "hostname",
+                "state"
+            ],
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code is no_journal, no_file, not_a_file, not_readable, no_container,\nno_tool, not_reached (the search ended before its turn), or that of an error.",
+                    "type": "string"
+                },
+                "entries": {
+                    "description": "Entries are the newest first; those without a time come last.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.LogEntry"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "from": {
+                    "description": "From and Until are what was searched of a partial host, where known.",
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "own_only": {
+                    "description": "OwnOnly: the agent may not read the entries of others in the journal.",
+                    "type": "boolean"
+                },
+                "skipped": {
+                    "description": "Skipped: there are files compressed in another way than gzip.",
+                    "type": "boolean"
+                },
+                "state": {
+                    "description": "State is done; partial, when Stopped says why not everything was\nsearched; or failed, when Code says why.",
+                    "type": "string",
+                    "enum": [
+                        "done",
+                        "partial",
+                        "failed"
+                    ]
+                },
+                "stopped": {
+                    "description": "Stopped is entries or bytes (there are more), read (the files are too\nlarge), time or error.",
+                    "type": "string",
+                    "enum": [
+                        "entries",
+                        "bytes",
+                        "read",
+                        "time",
+                        "error"
+                    ]
+                },
+                "until": {
+                    "type": "string"
                 }
             }
         },
@@ -44617,7 +45086,7 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -45064,6 +45533,14 @@
                     "description": "ExitCode and Output are those of a host that ran a command: its exit\ncode and the start of what it printed, for a list. A command that\nfailed shows its stderr, if it wrote any.",
                     "type": "integer"
                 },
+                "file": {
+                    "description": "File is what sending or restoring a file did on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChange"
+                        }
+                    ]
+                },
                 "finished_at_ms": {
                     "type": "integer"
                 },
@@ -45236,6 +45713,52 @@
                 },
                 "request": {
                     "type": "object"
+                }
+            }
+        },
+        "internal_api.FileSend": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "file_id",
+                "name",
+                "path"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "file_id": {
+                    "description": "FileID is the id that the server gave the file (files_hold).",
+                    "type": "string",
+                    "example": "7f3c1f4e-2d0b-4a52-9a39-0f1f8a3f6a11"
+                },
+                "mode": {
+                    "description": "Mode is three octal digits. Without it the mode stays; a new file gets 0644.",
+                    "type": "string",
+                    "example": "0640"
+                },
+                "name": {
+                    "description": "Name is what the file is called where it comes from. It is shown only.",
+                    "type": "string",
+                    "example": "nginx.conf"
+                },
+                "owner": {
+                    "description": "Owner is a user or user:group. Without it the owner stays; a new file is\nthat of the agent, root.",
+                    "type": "string",
+                    "example": "root:www-data"
+                },
+                "path": {
+                    "description": "Path is the full path of the file on the hosts. Its folder must exist.",
+                    "type": "string",
+                    "example": "/etc/nginx/nginx.conf"
+                },
+                "selector": {
+                    "description": "Selector is how the hosts were chosen, such as \"tag:env=prod\". It is\nrecorded only.",
+                    "type": "string"
                 }
             }
         },
@@ -47409,7 +47932,8 @@
                 "id",
                 "last_seen_at",
                 "online",
-                "project_id"
+                "project_id",
+                "takes_files"
             ],
             "properties": {
                 "agent_id": {
@@ -47629,6 +48153,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView"
                     }
+                },
+                "takes_files": {
+                    "description": "TakesFiles: a file can be sent to it with others (files_send): it runs\nLinux, and the agent is new enough.",
+                    "type": "boolean"
                 },
                 "timezone": {
                     "type": "string"
@@ -48771,6 +49299,72 @@
                 },
                 "total": {
                     "type": "integer"
+                }
+            }
+        },
+        "internal_api.logSearchBody": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "since",
+                "source",
+                "text",
+                "until"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "description": "Name is a service of the journal (may be empty), the path of a file, or the\nname of a container.",
+                    "type": "string",
+                    "example": "/var/log/nginx/error.log"
+                },
+                "selector": {
+                    "description": "Selector is how the hosts were chosen, for the activity log only.",
+                    "type": "string",
+                    "example": "tag=web"
+                },
+                "since": {
+                    "type": "string",
+                    "example": "2026-01-31T07:00:00Z"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "journal",
+                        "file",
+                        "container"
+                    ],
+                    "example": "file"
+                },
+                "text": {
+                    "type": "string",
+                    "example": "A-10023"
+                },
+                "until": {
+                    "type": "string",
+                    "example": "2026-01-31T08:00:00Z"
+                }
+            }
+        },
+        "internal_api.logSearchEvent": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "host": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchHost"
+                },
+                "result": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchEnd"
                 }
             }
         },

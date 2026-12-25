@@ -116,6 +116,7 @@
         "accessToken": "Access token",
         "applicationToken": "Application token",
         "deviceKey": "Device key",
+        "weeklyReport": "Attach a PDF report",
         "hostDetails": "Include details of the host"
     },
     "hint": {
@@ -127,7 +128,7 @@
         "topicId": "Only for a group with topics: the number in the link to a message, before the last one.",
         "botUrl": "The webhook URL of the bot. It is stored encrypted; later only its host is shown.",
         "dingtalkKey": "The secret of a bot with signing. It starts with SEC.",
-        "recipients": "Up to 10 addresses, separated by commas. They see each other. Mails are at least 5 minutes apart, so an alert can come up to 5 minutes after the one before.",
+        "recipients": "Up to 10 addresses, separated by commas. They see each other. Mails are at least 5 minutes apart, so an alert can come up to 5 minutes after the one before. Somebody who leaves the project gets mails until you remove the address here.",
         "webhookUrl": "The webhook URL. It is stored encrypted; later only its host is shown.",
         "ntfyUrl": "The server alone, without the topic. It is stored encrypted; later only its host is shown.",
         "ntfyTopic": "Letters, digits, - and _. It is stored encrypted and not shown again.",
@@ -136,6 +137,7 @@
         "barkUrl": "The Bark server of the app. It is stored encrypted; later only its host is shown.",
         "jsonUrl": "Gets a POST with JSON. It is stored encrypted; later only its host is shown.",
         "jsonKey": "Optional. Lets the receiver check that a message is from this server.",
+        "weeklyReport": "The mail then has the numbers and the first three things to do. The PDF names all hosts concerned. A week with nothing to report has no PDF.",
         "hostDetails": "Sends the IP addresses, MAC address, tags, operating system, hardware and agent version of a host that goes online or offline, waits for approval or is approved."
     },
     "help": {

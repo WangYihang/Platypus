@@ -67,7 +67,8 @@ type BulkTask struct {
 	// Request is the operation's request as JSON, without its secrets.
 	// Only Get fills it.
 	Request string
-	// BuildKey is the object holding the plugin build the task installs.
+	// BuildKey is the object holding what the task brings to the hosts: a
+	// plugin build, or a file.
 	BuildKey       string
 	Selector       string
 	MaxConcurrency int
@@ -656,6 +657,17 @@ func (r *BulkTasksRepo) UsesBuild(ctx context.Context, key string) (bool, error)
 	var n int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks WHERE build_key = ?`, key).Scan(&n); err != nil {
 		return false, fmt.Errorf("bulk_tasks: build in use: %w", err)
+	}
+	return n > 0, nil
+}
+
+// HoldsFile reports whether a task needs the file stored as key: one that is
+// not finished, or finished after since.
+func (r *BulkTasksRepo) HoldsFile(ctx context.Context, key string, since time.Time) (bool, error) {
+	var n int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks WHERE build_key = ? AND (finished_at IS NULL OR finished_at >= ?)`,
+		key, since.UnixMilli()).Scan(&n); err != nil {
+		return false, fmt.Errorf("bulk_tasks: file in use: %w", err)
 	}
 	return n > 0, nil
 }

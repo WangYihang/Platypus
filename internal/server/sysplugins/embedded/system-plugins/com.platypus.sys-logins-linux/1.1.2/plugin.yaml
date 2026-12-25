@@ -1,0 +1,66 @@
+api_version: 1
+id: com.platypus.sys-logins-linux
+name: Logins (linux)
+version: 1.1.2
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux login and privilege-escalation collector. One read-only RPC:
+    - collect_auth_events: logins, logouts, failed logins, sudo and su
+      commands and boots, newest first and paged by cursor, from
+      /var/log/wtmp, /var/log/btmp, /run/utmp and the systemd journal,
+      and from /var/log/auth.log or /var/log/secure for times that the
+      journal does not cover. Rotated files are included.
+
+  Events hold parsed fields only, never a line of a log. sudo and su
+  commands are returned as they were logged, up to 4 KiB; environment
+  variables given to sudo are not.
+
+  Read scope: the logs above with their rotated copies (name.N,
+  name-YYYYMMDD, .gz), /etc/passwd to say which names are accounts, and
+  /etc/localtime for logs without a time zone. /var/log itself cannot be
+  listed. The only command run is journalctl, to read.
+
+runtime:
+  type: wasm
+  entry: sys_logins_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_auth_events
+
+capabilities:
+  fs.read:
+    paths:
+      - /etc/passwd
+      - /etc/localtime
+      - /run/utmp
+      # The current logs. "*" does not match "/", so the patterns match
+      # rotated files next to them and nothing else.
+      - /var/log/wtmp
+      - /var/log/wtmp.*
+      - /var/log/wtmp-*
+      - /var/log/btmp
+      - /var/log/btmp.*
+      - /var/log/btmp-*
+      - /var/log/auth.log
+      - /var/log/auth.log.*
+      - /var/log/auth.log-*
+      - /var/log/secure
+      - /var/log/secure.*
+      - /var/log/secure-*
+  exec:
+    commands: [/usr/bin/journalctl, /bin/journalctl]
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_logins_linux.wasm.minisig

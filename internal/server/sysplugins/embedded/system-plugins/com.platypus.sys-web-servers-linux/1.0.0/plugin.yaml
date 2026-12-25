@@ -1,0 +1,96 @@
+api_version: 1
+id: com.platypus.sys-web-servers-linux
+name: Web servers (Nginx, Caddy)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+homepage: https://github.com/WangYihang/Platypus
+description: |
+  The sites of Nginx and Caddy on this host with their addresses, whether the
+  configuration is valid, when the certificates end, and the share of 5xx
+  answers in the access logs of the last day.
+
+  It changes nothing. `nginx -t` creates files and directories that are
+  missing, so it is only run when none is; for Caddy it runs `caddy adapt`,
+  which writes nothing. Of a configuration only names, addresses and paths
+  leave the host, of a log only numbers.
+
+runtime:
+  type: wasm
+  entry: sys_web_servers_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: report
+
+capabilities:
+  commands:
+    # As the user of the agent. `nginx -t` creates what is missing, so the
+    # plugin first looks whether anything is.
+    - name: nginx-version
+      program: [/usr/sbin/nginx, /usr/local/nginx/sbin/nginx]
+      args: ["-V"]
+      timeout_seconds: 8
+      max_output_kb: 64
+    - name: nginx-test
+      program: [/usr/sbin/nginx, /usr/local/nginx/sbin/nginx]
+      args: ["-t", "-q"]
+      timeout_seconds: 8
+      max_output_kb: 256
+    - name: caddy-version
+      program: [/usr/bin/caddy, /usr/local/bin/caddy]
+      args: ["version"]
+      timeout_seconds: 8
+      max_output_kb: 64
+    - name: caddy-adapt
+      program: [/usr/bin/caddy, /usr/local/bin/caddy]
+      args: ["adapt", "--config", /etc/caddy/Caddyfile]
+      timeout_seconds: 8
+      max_output_kb: 4096
+  fs.read:
+    paths:
+      # The time, which ports are open, and whether the servers run.
+      - /proc/stat
+      - /proc/uptime
+      - /proc/net/tcp
+      - /proc/net/tcp6
+      - /pro?
+      - /proc/*/comm
+      # The configurations.
+      - /etc/nginx
+      - /usr/local/nginx/conf
+      - /etc/caddy
+      # Certificates by their usual names. Private keys have others.
+      - /etc/**/*.crt
+      - /etc/**/*.cer
+      - /etc/**/cert*.pem
+      - /etc/**/*chain*.pem
+      - /var/lib/caddy/.local/share/caddy/certificate?
+      - /var/lib/caddy/.local/share/caddy/certificates/*/*/*.crt
+      # What `nginx -t` would create if it were missing.
+      - /run/nginx.pid
+      - /run/nginx/nginx.pid
+      - /usr/local/nginx/logs
+      - /var/cache/ngin?
+      - /var/cache/nginx/*
+      - /var/lib/nginx/*
+      - /var/lib/nginx/tmp/*
+      # The access logs, and the ones before them.
+      - /var/log/**/*.log
+      - /var/log/**/*.log.1
+
+requires_features:
+  - fixed_commands
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_web_servers_linux.wasm.minisig

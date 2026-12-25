@@ -6,8 +6,8 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.1.0
+    slug: v2.1.0
     en:
       new:
         - "Work on many hosts: save [scripts](docs/scripts.md) and run them by hand or on a schedule, [install package updates](docs/inventory/software.md#installing-updates) with apt or dnf, and [check whether hosts reach an address and port](docs/hosts.md#check-a-connection)."

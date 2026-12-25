@@ -3,7 +3,7 @@
 import Base from "./Base.astro";
 import Stage from "../components/Stage.astro";
 import { readPeople, readRelease } from "../lib/data.ts";
-import { inLang, langOf, ui } from "../lib/i18n.ts";
+import { demoIn, inLang, langOf, ui } from "../lib/i18n.ts";
 import { picture } from "../lib/pictures.ts";
 import { withCommits } from "../lib/contributors.ts";
 import { shownAs } from "../lib/sponsors.ts";
@@ -41,9 +41,10 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
       <div class="go">
         <div class="ways">
           <a class="btn primary" href={inLang(lang, "/quickstart/")}>{t.start}</a>
-          <a class="btn" href={inLang(lang, "/try/")}>{t.look}</a>
+          <a class="btn" href={demoIn(lang)} hreflang={lang}>{t.demo}</a>
           <a class="btn" href={inLang(lang, "/docs/install/")}>{ui(lang).docs}</a>
         </div>
+        <p class="small soft">{t.demoIs} <a href={inLang(lang, "/try/")}>{t.local}</a></p>
         <p class="small soft">{newest.prerelease ? t.test : t.version}</p>
       </div>
       <Figures t={t.figures} lang={lang} />
@@ -72,7 +73,6 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .pitch, .go { display: grid; gap: 24px; min-width: 0; }
   .pitch { gap: 32px; align-self: center; }
   .go { gap: 12px; }
-  /* Room for a third one; they wrap on a phone. */
   .ways { display: flex; flex-wrap: wrap; gap: 12px; }
   .ways .btn { min-height: 46px; padding: 10px 22px; font-size: 16px; }
   h1 { font-size: clamp(52px, 6.6vw, 88px); line-height: 1.05; }

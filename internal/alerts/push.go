@@ -34,10 +34,11 @@ var settingFormats = map[string]struct {
 	valid *regexp.Regexp
 	is    string
 }{
-	settingTopic:       {regexp.MustCompile(`^[-_A-Za-z0-9]{1,64}$`), "1 to 64 letters, digits, - and _"},
-	settingToken:       {regexp.MustCompile(`^[!-~]{1,500}$`), "a token without spaces"},
-	settingDeviceKey:   {regexp.MustCompile(`^[-_A-Za-z0-9]{1,200}$`), "the key that the Bark app shows"},
-	SettingHostDetails: {regexp.MustCompile(`^true$`), `"true", or "" for off`},
+	settingTopic:        {regexp.MustCompile(`^[-_A-Za-z0-9]{1,64}$`), "1 to 64 letters, digits, - and _"},
+	settingToken:        {regexp.MustCompile(`^[!-~]{1,500}$`), "a token without spaces"},
+	settingDeviceKey:    {regexp.MustCompile(`^[-_A-Za-z0-9]{1,200}$`), "the key that the Bark app shows"},
+	SettingHostDetails:  {regexp.MustCompile(`^true$`), `"true", or "" for off`},
+	SettingWeeklyReport: {regexp.MustCompile(`^true$`), `"true", or "" for off`},
 }
 
 // priority is what a push service calls the severities.

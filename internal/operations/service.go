@@ -183,6 +183,7 @@ type Service struct {
 	limiter Limiter
 	// logReads says which reads of a container's log have an activity row.
 	logReads    partReads
+	logSearches logSearches
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
@@ -429,6 +430,8 @@ type Service struct {
 	ExpectProblem              *Op[ExpectProblemRequest, Done]
 	UnexpectProblem            *Op[UnexpectProblemRequest, Done]
 
+	SearchLogs *Op[LogSearchRequest, LogSearchEnd]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]
@@ -636,9 +639,12 @@ type Service struct {
 	CheckPackages   *Op[CheckPackagesRequest, BulkTaskView]
 	InstallPackages *Op[InstallPackagesRequest, BulkTaskView]
 
-	AddSSHKeys     *Op[AddSSHKeysRequest, BulkTaskView]
-	RemoveSSHKeys  *Op[RemoveSSHKeysRequest, BulkTaskView]
-	RestoreSSHKeys *Op[RestoreSSHKeysRequest, BulkTaskView]
+	AddSSHKeys    *Op[AddSSHKeysRequest, BulkTaskView]
+	RemoveSSHKeys *Op[RemoveSSHKeysRequest, BulkTaskView]
+
+	HoldFile        *Op[HoldFileRequest, HeldFile]
+	SendFile        *Op[SendFileRequest, BulkTaskView]
+	RestoreBulkTask *Op[RestoreBulkTaskRequest, BulkTaskView]
 
 	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
 	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
@@ -705,6 +711,7 @@ func New(d Deps) *Service {
 	s.registerFileRPCs()
 	s.registerFileStreams()
 	s.registerDiskSpace()
+	s.registerLogSearch()
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()
@@ -739,6 +746,9 @@ func New(d Deps) *Service {
 	s.registerNewHostRuns()
 	s.registerPackageUpdates()
 	s.registerSSHKeys()
+	s.registerHeldFiles()
+	s.registerSendFile()
+	s.registerBulkRestore()
 
 	s.registerResumable()
 	s.registerActivities()

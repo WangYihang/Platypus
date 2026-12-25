@@ -14,7 +14,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -168,7 +167,8 @@ func (b *BulkTasks) loadBuild(ctx context.Context, t *storage.BulkTask) (*Plugin
 
 // SweepBuilds removes the plugin builds no task refers to, until ctx
 // ends: those of deleted tasks, and those stored by a server that stopped
-// before it stored the task. One replica runs it.
+// before it stored the task. The files kept to send go when their time is
+// over. One replica runs it, at once when it starts.
 func (b *BulkTasks) SweepBuilds(ctx context.Context) {
 	if b.Builds == nil {
 		return
@@ -176,11 +176,10 @@ func (b *BulkTasks) SweepBuilds(ctx context.Context) {
 	tick := time.NewTicker(buildSweepEvery)
 	defer tick.Stop()
 	for {
-		if n, err := b.sweepBuilds(ctx, time.Now().Add(-buildMinAge)); err != nil && ctx.Err() == nil {
-			log.L.WarnContext(ctx, "bulk_task.build_sweep_failed", "error", err.Error())
-		} else if n > 0 {
-			log.L.InfoContext(ctx, "bulk_task.builds_removed", "builds", n)
-		}
+		n, err := b.sweepBuilds(ctx, time.Now().Add(-buildMinAge))
+		logSweep(ctx, "plugin builds", n, err)
+		n, err = b.sweepHeld(ctx, time.Now())
+		logSweep(ctx, "files", n, err)
 		select {
 		case <-ctx.Done():
 			return

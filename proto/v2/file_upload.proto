@@ -38,6 +38,18 @@ message FileUploadOpen {
   // The agent deletes the upload after this long without a part, plus
   // one day. 0 = 7 days.
   int64 keep_seconds = 7;
+  // The path leads through no link: another answer than the file itself is
+  // "target_changed", in each step.
+  bool exact = 8;
+  // What the file gets before it has its name, in place of what a new or a
+  // replaced one has. Not less the umask.
+  FileUploadOwner owner = 9;
+  optional uint32 set_mode = 10;
+}
+
+message FileUploadOwner {
+  uint32 uid = 1;
+  uint32 gid = 2;
 }
 
 // FileUploadPart writes one part. The server sends its bytes as
@@ -70,7 +82,8 @@ message FileUploadReply {
   //                         not write there
   //   "target_exists"       open without replace; target is set
   //   "target_changed"      finish without replace; target is set, and
-  //                         the parts are kept
+  //                         the parts are kept. Or, with exact, a link is on
+  //                         the way
   //   "broken_link"         the path is a link that leads to no file
   //   "target_unsupported"  the target is not a file the agent can replace
   //   "no_space"            free_bytes and needed_bytes are set
