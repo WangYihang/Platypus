@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -34,14 +35,14 @@ func (r *SharedOwnerRequest) scope() Scope {
 
 func (s *Service) registerShared() {
 	s.LookOn = define(s, Spec{
-		Name: "look_on_terminal", Action: authz.HostsRead, HostUser: HostUserNoHost,
+		Name: "look_on_terminal", Action: authz.HostsRead, Reach: ReachFiltered, HostUser: HostUserNoHost,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.join", FailuresOnly: true},
 	}, s.lookOn)
 	// The terminal itself is checked while it is open.
-	s.ShareTerminal = define(s, Spec{Name: "share_terminal", Action: authz.Authenticated, HostUser: HostUserNoHost},
+	s.ShareTerminal = define(s, Spec{Name: "share_terminal", Action: authz.Authenticated, Reach: ReachNoHosts, HostUser: HostUserNoHost},
 		func(context.Context, *Call, *SharedOwnerRequest) (*Done, error) { return &Done{}, nil })
 	s.EndTerminal = define(s, Spec{
-		Name: "end_terminal", Action: authz.ProjectsSettings, HostUser: HostUserNoHost, SideEffect: Destructive,
+		Name: "end_terminal", Action: authz.ProjectsSettings, Reach: ReachRefused, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.end_by_other"},
 	}, s.endTerminal)
 }
@@ -68,6 +69,9 @@ func (s *Service) sharedTerminal(ctx context.Context, c *Call, req *SharedReques
 	host, err := s.db.Hosts().GetByID(ctx, w.HostID)
 	if err != nil {
 		return nil, nil, lookupError(err, PersonalTerminal, "get host")
+	}
+	if seen, err := s.db.Hosts().Reached(ctx, c.visible(), host.ID); err != nil || !seen[host.ID] {
+		return nil, nil, lookupError(cmp.Or(err, storage.ErrNotFound), PersonalTerminal, "get host")
 	}
 	c.setTarget("agent", host.AgentID, "")
 	c.setMeta(w.Kind, w.ID)

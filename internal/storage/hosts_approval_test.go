@@ -179,7 +179,7 @@ func TestHostRepo_ListPendingByProject(t *testing.T) {
 	mk(prod.ID, "p3", now.Add(-30*time.Minute), storage.HostApprovalApproved)
 	mk(stag.ID, "s1", now.Add(-10*time.Minute), storage.HostApprovalPending)
 
-	got, err := db.Hosts().ListPendingByProject(ctx, prod.ID)
+	got, err := db.Hosts().ListPendingByProject(ctx, storage.AllHosts(), prod.ID)
 	if err != nil {
 		t.Fatalf("ListPendingByProject: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestHostRepo_ListPendingByProject(t *testing.T) {
 			got[0].MachineID, got[1].MachineID)
 	}
 
-	n, err := db.Hosts().CountPendingByProject(ctx, prod.ID)
+	n, err := db.Hosts().CountPendingByProject(ctx, storage.AllHosts(), prod.ID)
 	if err != nil {
 		t.Fatalf("Count: %v", err)
 	}

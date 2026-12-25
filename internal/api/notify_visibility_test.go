@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -51,8 +52,63 @@ func TestNotifyVisibility(t *testing.T) {
 		{"token with the scope", hostsOnlyToken, proj.ID, authz.HostsRead, true},
 		{"token without the scope", hostsOnlyToken, proj.ID, authz.FilesRead, false},
 	} {
-		if got := visible(ctx, tc.p, tc.pid, tc.action); got != tc.want {
+		if got := visible(ctx, tc.p, ProjectScope(tc.pid), tc.action); got != tc.want {
 			t.Errorf("%s: visible = %v; want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A member who sees some of the hosts gets an event about one of them, and one
+// that says only that something changed.
+func TestNotifyVisibilityByHost(t *testing.T) {
+	_, db := hostsTestSetup(t)
+	ctx := t.Context()
+	admin, li := seedUserForAPITest(t, db, "admin", user.RoleAdmin), seedUserForAPITest(t, db, "li", user.RoleViewer)
+	proj := seedProjectForAPITest(t, db, "a", admin)
+	hosts := map[string]string{}
+	for _, name := range []string{"web", "db"} {
+		h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: proj.ID, MachineID: name, Hostname: name, AgentID: name, SeenAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.HostAnnotations().SetTag(ctx, h.ID, proj.ID, "role", name, "admin", 1); err != nil {
+			t.Fatal(err)
+		}
+		hosts[name] = h.ID
+	}
+	if err := db.Projects().InsertMember(ctx, li.ID, storage.Membership{ProjectID: proj.ID, Role: "admin", Hosts: storage.HostLimit{"role=web"}}); err != nil {
+		t.Fatal(err)
+	}
+	for id, on := range map[string][]string{"both": {"web", "db"}, "db": {"db"}} {
+		task := &storage.BulkTask{ID: id, ProjectID: proj.ID, Kind: "exec", MaxConcurrency: 1, CreatedBy: admin.ID, CreatedAt: 1}
+		var rows []*storage.BulkTaskHost
+		for _, name := range on {
+			rows = append(rows, &storage.BulkTaskHost{HostID: hosts[name], AgentID: name, Hostname: name})
+		}
+		if err := db.BulkTasks().Create(ctx, task, "", rows); err != nil {
+			t.Fatal(err)
+		}
+	}
+	visible := NotifyVisibility(db)
+	for name, tc := range map[string]struct {
+		scope NotifyScope
+		want  bool
+	}{
+		"the project":     {ProjectScope(proj.ID), true},
+		"their host":      {HostScope(proj.ID, hosts["web"]), true},
+		"another host":    {HostScope(proj.ID, hosts["db"]), false},
+		"an unknown host": {HostScope(proj.ID, "ghost"), false},
+		"no host":         {HostScope(proj.ID, ""), false},
+		"their task":      {BulkTaskScope(proj.ID, "both"), true},
+		"another task":    {BulkTaskScope(proj.ID, "db"), false},
+		"an unknown task": {BulkTaskScope(proj.ID, "ghost"), false},
+		"no task":         {BulkTaskScope(proj.ID, ""), false},
+	} {
+		if got := visible(ctx, &Principal{UserID: li.ID, Role: user.RoleViewer}, tc.scope, authz.HostsRead); got != tc.want {
+			t.Errorf("%s: %v", name, got)
+		}
+		if !visible(ctx, &Principal{UserID: admin.ID, Role: user.RoleAdmin}, tc.scope, authz.HostsRead) {
+			t.Errorf("%s: not for the admin", name)
 		}
 	}
 }

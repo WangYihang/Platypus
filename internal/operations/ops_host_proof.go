@@ -46,9 +46,9 @@ type ControlProofResult struct {
 }
 
 func (s *Service) registerControlProof() {
-	s.GetControlProof = define(s, Spec{Name: "get_control_proof", Action: authz.HostsRead}, s.getControlProof)
+	s.GetControlProof = define(s, Spec{Name: "get_control_proof", Action: authz.HostsRead, Reach: ReachHost}, s.getControlProof)
 	s.RotateControlProof = define(s, Spec{
-		Name: "rotate_control_proof", Action: authz.HostsExec, SideEffect: Destructive,
+		Name: "rotate_control_proof", Action: authz.HostsExec, Reach: ReachHost, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "host.control_proof.rotate", Target: TargetHost},
 	}, s.rotateControlProof)
 }

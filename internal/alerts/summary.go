@@ -68,7 +68,7 @@ func (w *Channels) summarize(ctx context.Context, projectID string, now time.Tim
 	}
 	of := summaryHosts{now: now, audits: audits}
 	for after := ""; ; {
-		hosts, err := w.db.Alerts().ScopeHosts(ctx, projectID, storage.AlertScope{}, after, batch)
+		hosts, err := w.db.Alerts().ScopeHosts(ctx, storage.AllHosts(), projectID, storage.AlertScope{}, after, batch)
 		if err != nil {
 			return nil, err
 		}

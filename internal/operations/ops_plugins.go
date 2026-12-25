@@ -148,22 +148,22 @@ func pluginAudit(action string) *AuditSpec {
 
 func (s *Service) registerPlugins() {
 	s.ListPlugins = define(s, Spec{
-		Name: "list_plugins", Action: authz.PluginsRead,
+		Name: "list_plugins", Action: authz.PluginsRead, Reach: ReachHost,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.list", Reads: true},
 	}, s.listPlugins)
-	s.PluginLogs = define(s, Spec{Name: "plugin_logs", Action: authz.PluginsRead}, s.pluginLogs)
-	s.PluginCompat = define(s, Spec{Name: "plugin_compat", Action: authz.PluginsRead}, s.pluginCompat)
-	s.PluginReports = define(s, Spec{Name: "plugin_reports", Action: authz.RPCInvoke, HostUser: HostUserReport}, s.pluginReports)
+	s.PluginLogs = define(s, Spec{Name: "plugin_logs", Action: authz.PluginsRead, Reach: ReachHost}, s.pluginLogs)
+	s.PluginCompat = define(s, Spec{Name: "plugin_compat", Action: authz.PluginsRead, Reach: ReachHost}, s.pluginCompat)
+	s.PluginReports = define(s, Spec{Name: "plugin_reports", Action: authz.RPCInvoke, Reach: ReachHost, HostUser: HostUserReport}, s.pluginReports)
 	s.UninstallPlugin = define(s, Spec{
-		Name: "uninstall_plugin", Action: authz.PluginsManage, SideEffect: Destructive,
+		Name: "uninstall_plugin", Action: authz.PluginsManage, Reach: ReachHost, SideEffect: Destructive,
 		Audit: pluginAudit("plugin.uninstall"),
 	}, s.uninstallPlugin)
 	s.EnablePlugin = define(s, Spec{
-		Name: "enable_plugin", Action: authz.PluginsManage, SideEffect: Destructive,
+		Name: "enable_plugin", Action: authz.PluginsManage, Reach: ReachHost, SideEffect: Destructive,
 		Audit: pluginAudit("plugin.enable"),
 	}, s.enablePlugin)
 	s.InstallPlugin = define(s, Spec{
-		Name: "install_plugin", Action: authz.PluginsManage, SideEffect: Destructive,
+		Name: "install_plugin", Action: authz.PluginsManage, Reach: ReachHost, SideEffect: Destructive,
 		Audit: pluginAudit("plugin.install"),
 	}, s.installPlugin)
 }

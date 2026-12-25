@@ -50,13 +50,15 @@ export interface Access {
     // "You need permission to …", in the words of the permissions table.
     need: (permission: Permission) => string;
     known: boolean;
+    /** The caller sees only the project's hosts with all of these tags; none for every host. */
+    hostTags: readonly string[];
     error: unknown;
     refetch: () => unknown;
 }
 
 export function toAccess(
     permissions: readonly PermissionAccess[] | undefined,
-    { error = null, refetch = () => undefined }: Partial<Pick<Access, "error" | "refetch">> = {},
+    { error = null, refetch = () => undefined, hostTags = [] }: Partial<Pick<Access, "error" | "refetch" | "hostTags">> = {},
 ): Access {
     const held = new Set(permissions?.filter((p) => p.held).map((p) => p.slug));
     return {
@@ -69,6 +71,7 @@ export function toAccess(
             return t("common:access.needTo", { what: `${what[0]!.toLowerCase()}${what.slice(1).replace(/[.。]$/, "")}` });
         },
         known: !!permissions,
+        hostTags,
         error,
         refetch,
     };

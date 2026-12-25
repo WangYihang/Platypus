@@ -94,7 +94,7 @@ func TestHostListRevs_BumpsOnChangesNotHeartbeats(t *testing.T) {
 	hosts := db.Hosts()
 	rev := func(pid string) int64 {
 		t.Helper()
-		r, _, err := hosts.HostListRevision(ctx, pid)
+		r, _, err := hosts.HostListRevision(ctx, AllHosts(), pid)
 		if err != nil {
 			t.Fatal(err)
 		}

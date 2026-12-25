@@ -32,11 +32,13 @@ func (s *Service) registerNeighbours() {
 	s.ListNetworkMachines = define(s, Spec{
 		Name:   "list_network_machines",
 		Action: authz.InventoryRead,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.machines.list"},
 	}, s.listNetworkMachines)
 	s.MarkNetworkMachine = define(s, Spec{
 		Name:       "mark_network_machine",
 		Action:     authz.HostsAnnotate,
+		Reach:      ReachFiltered,
 		SideEffect: Destructive,
 		Audit:      &AuditSpec{Category: storage.CategoryProject, Action: "inventory.machines.mark"},
 	}, s.markNetworkMachine)
@@ -52,12 +54,12 @@ func (s *Service) listHostNeighbours(
 			return out, err
 		}
 		macs := distinct(out.Items, func(n *neighbours.Neighbour) string { return n.MAC })
-		machines, _, err := s.db.NetworkMachines().List(ctx,
+		machines, _, err := s.db.NetworkMachines().List(ctx, c.visible(),
 			storage.NetworkMachineFilter{ProjectID: c.Host.ProjectID, MACs: macs}, storage.PageOpts{Limit: storage.MaxPageLimit})
 		if err != nil {
 			return nil, listError("load what is known of the neighbours", err)
 		}
-		known, err := s.knownMachines(ctx, c.Host.ProjectID, machines)
+		known, err := s.knownMachines(ctx, c.visible(), c.Host.ProjectID, machines)
 		if err != nil {
 			return nil, err
 		}
@@ -71,7 +73,7 @@ func (s *Service) listHostNeighbours(
 
 // knownMachines says by MAC what the project knows of machines, with the name
 // of the host that has the MAC or the address.
-func (s *Service) knownMachines(ctx context.Context, projectID string, machines []*storage.NetworkMachine) (map[string]neighbours.Known, error) {
+func (s *Service) knownMachines(ctx context.Context, reach storage.HostReach, projectID string, machines []*storage.NetworkMachine) (map[string]neighbours.Known, error) {
 	// of are the MAC and the addresses by which to find the host.
 	of := func(m *storage.NetworkMachine) []string {
 		switch m.State {
@@ -86,7 +88,7 @@ func (s *Service) knownMachines(ctx context.Context, projectID string, machines 
 	for _, m := range machines {
 		addresses = append(addresses, of(m)...)
 	}
-	hosts, err := s.db.NetworkMachines().HostsOf(ctx, projectID, distinct(addresses, func(a string) string { return a }))
+	hosts, err := s.db.NetworkMachines().HostsOf(ctx, reach, projectID, distinct(addresses, func(a string) string { return a }))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the hosts of the machines", Err: err}
 	}
@@ -169,27 +171,27 @@ func (s *Service) listNetworkMachines(ctx context.Context, c *Call, req *Network
 		return nil, Errorf(apierror.CodeInvalidArgument, "unknown state; use %s", strings.Join(storage.MachineStates, ", "))
 	}
 	setSearchMeta(c, map[string]string{"states": strings.Join(req.States, ","), "query": req.Query})
-	repo := s.db.NetworkMachines()
+	repo, reach := s.db.NetworkMachines(), c.visible()
 	filter := storage.NetworkMachineFilter{ProjectID: c.Resource.ProjectID, States: req.States, Query: req.Query, SortOpts: req.opts()}
-	machines, next, err := repo.List(ctx, filter, page)
+	machines, next, err := repo.List(ctx, reach, filter, page)
 	if err != nil {
 		return nil, listError("list machines", err)
 	}
 	out := &NetworkMachines{Machines: make([]*NetworkMachine, len(machines)), Limit: storage.MaxNetworkMachines, NextCursor: next}
-	if out.Counts, out.Kept, err = repo.Count(ctx, filter); err != nil {
+	if out.Counts, out.Kept, err = repo.Count(ctx, reach, filter); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count machines", Err: err}
 	}
-	if out.Collecting, err = s.db.InventoryPolicies().AnyCollects(ctx, c.Resource.ProjectID, storage.InventoryKindNeighbours); err != nil {
+	if out.Collecting, err = s.db.InventoryPolicies().AnyCollects(ctx, reach, c.Resource.ProjectID, storage.InventoryKindNeighbours); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policies", Err: err}
 	}
 	if out.CanMark, err = s.authz.Can(ctx, &c.Caller.Principal, authz.HostsAnnotate, c.Resource); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
-	known, err := s.knownMachines(ctx, c.Resource.ProjectID, machines)
+	known, err := s.knownMachines(ctx, reach, c.Resource.ProjectID, machines)
 	if err != nil {
 		return nil, err
 	}
-	seenBy, err := s.seenBy(ctx, c.Resource.ProjectID, machines)
+	seenBy, err := s.seenBy(ctx, reach, c.Resource.ProjectID, machines)
 	if err != nil {
 		return nil, err
 	}
@@ -210,14 +212,21 @@ func (s *Service) listNetworkMachines(ctx context.Context, c *Call, req *Network
 }
 
 // seenBy returns by MAC the hosts that saw the machines.
-func (s *Service) seenBy(ctx context.Context, projectID string, machines []*storage.NetworkMachine) (map[string][]HostRef, error) {
-	hosts, err := s.db.NetworkMachines().SeenBy(ctx, projectID, distinct(machines, func(m *storage.NetworkMachine) string { return m.MAC }))
+func (s *Service) seenBy(ctx context.Context, reach storage.HostReach, projectID string, machines []*storage.NetworkMachine) (map[string][]HostRef, error) {
+	hosts, err := s.db.NetworkMachines().SeenBy(ctx, reach, projectID, distinct(machines, func(m *storage.NetworkMachine) string { return m.MAC }))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load who saw the machines", Err: err}
 	}
+	last := distinct(machines, func(m *storage.NetworkMachine) string { return m.LastHostID })
+	visible, err := s.db.Hosts().Reached(ctx, reach, last...)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
+	}
 	var all []string
 	for _, m := range machines {
-		hosts[m.MAC] = distinct(append([]string{m.LastHostID}, hosts[m.MAC]...), func(id string) string { return id })
+		if visible[m.LastHostID] {
+			hosts[m.MAC] = distinct(append([]string{m.LastHostID}, hosts[m.MAC]...), func(id string) string { return id })
+		}
 		all = append(all, hosts[m.MAC]...)
 	}
 	names, err := hostNames(ctx, s, all, func(id string) string { return id })
@@ -257,12 +266,33 @@ func (s *Service) markNetworkMachine(ctx context.Context, c *Call, req *MarkNetw
 	}
 	c.setMeta("mac", mac.String())
 	c.setMeta("expected", req.Expected)
+	if err := s.sawMachine(ctx, c, mac.String()); err != nil {
+		return nil, err
+	}
 	err = s.db.NetworkMachines().Mark(ctx, c.Resource.ProjectID, mac.String(), req.Expected, note, c.Caller.Username, time.Now().UTC().Unix())
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(apierror.CodeNotFound, "the project knows no such machine")
+		return nil, errNoSuchMachine
 	}
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "mark the machine", Err: err}
 	}
 	return &Done{}, nil
 }
+
+// sawMachine is an error if no host that the caller sees saw the machine.
+func (s *Service) sawMachine(ctx context.Context, c *Call, mac string) error {
+	reach := c.visible()
+	if !reach.Limited() {
+		return nil
+	}
+	found, _, err := s.db.NetworkMachines().List(ctx, reach, storage.NetworkMachineFilter{ProjectID: c.Resource.ProjectID, MACs: []string{mac}}, storage.PageOpts{Limit: 1})
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "look up the machine", Err: err}
+	}
+	if len(found) == 0 {
+		return errNoSuchMachine
+	}
+	return nil
+}
+
+var errNoSuchMachine = Errorf(apierror.CodeNotFound, "the project knows no such machine")

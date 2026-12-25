@@ -135,7 +135,7 @@ func (w *world) results(run *storage.InspectionRun, f storage.InspectionFilter) 
 	f.Limit = 2
 	out := map[string]*storage.InspectionResultRow{}
 	for {
-		rows, next, err := w.db.Inspections().Results(w.Context(), run, f)
+		rows, next, err := w.db.Inspections().Results(w.Context(), storage.AllHosts(), run, f)
 		w.must(err)
 		for _, r := range rows {
 			key := strings.TrimLeft(strings.TrimPrefix(r.Hostname, "host-"), "0") + " " + r.Check
@@ -409,7 +409,7 @@ func TestComparison(t *testing.T) {
 	if got := w.results(second, storage.InspectionFilter{Checks: []string{Containers}}); len(got) != 0 {
 		t.Errorf("the second run has results on a check it had not: %v", got)
 	}
-	names, n, err := w.db.Inspections().GoneHosts(t.Context(), second, 5)
+	names, n, err := w.db.Inspections().GoneHosts(t.Context(), storage.AllHosts(), second, 5)
 	if err != nil || n != 1 || !slices.Equal(names, []string{"host-00005"}) {
 		t.Errorf("gone hosts: %v, %d, %v", names, n, err)
 	}
@@ -609,7 +609,7 @@ func benchRun(b *testing.B, n int) {
 	} {
 		begin := time.Now()
 		f.Checks = IDs()
-		_, _, err := w.db.Inspections().Results(b.Context(), run, f)
+		_, _, err := w.db.Inspections().Results(b.Context(), storage.AllHosts(), run, f)
 		w.must(err)
 		b.ReportMetric(float64(time.Since(begin).Microseconds())/1000, name)
 	}

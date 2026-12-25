@@ -113,6 +113,9 @@ type topologyLink struct {
 	Up bool   `json:"up"`
 	// RTTNs is from B to the server and back, also if A is a host between.
 	RTTNs int64 `json:"rtt_ns,omitempty"`
+	// ThroughAnother: B is connected through a host that you do not see, and A is
+	// the server.
+	ThroughAnother bool `json:"through_another,omitempty"`
 }
 
 // Get handles GET /api/v1/projects/:pid/topology.
@@ -187,7 +190,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 			HostID:    host.ID,
 			ProjectID: pid,
 		})
-		link := topologyLink{A: serverNodeID, B: nodeID, Up: res.Linked[host.AgentID]}
+		link := topologyLink{A: serverNodeID, B: nodeID, Up: res.Linked[host.AgentID], ThroughAnother: res.ThroughAnother[host.AgentID]}
 		if next := res.Through[host.AgentID]; next != "" {
 			link.A = agentNodeID(next)
 		}
@@ -212,7 +215,7 @@ func linkedHosts(res *operations.TopologyResult) []*storage.Host {
 	}
 	var out []*storage.Host
 	for _, h := range res.Hosts {
-		if h.AgentID != "" && (res.Linked[h.AgentID] || res.Through[h.AgentID] != "" || carries[h.AgentID]) {
+		if h.AgentID != "" && (res.Linked[h.AgentID] || res.Through[h.AgentID] != "" || res.ThroughAnother[h.AgentID] || carries[h.AgentID]) {
 			out = append(out, h)
 		}
 	}

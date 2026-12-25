@@ -111,7 +111,7 @@ func TestHostAnnotations_HostIDsByTag(t *testing.T) {
 	}
 
 	// Empty value matches any value for the key.
-	ids, err := repo.HostIDsByTag(ctx, proj.ID, "role", "")
+	ids, err := repo.HostIDsByTag(ctx, storage.AllHosts(), proj.ID, "role", "")
 	if err != nil {
 		t.Fatalf("HostIDsByTag any: %v", err)
 	}
@@ -120,13 +120,13 @@ func TestHostAnnotations_HostIDsByTag(t *testing.T) {
 	}
 
 	// A value matches exactly.
-	ids, _ = repo.HostIDsByTag(ctx, proj.ID, "role", "dc")
+	ids, _ = repo.HostIDsByTag(ctx, storage.AllHosts(), proj.ID, "role", "dc")
 	if len(ids) != 2 {
 		t.Fatalf("role=dc ids = %v, want 2 (a,b)", ids)
 	}
 
 	// An unknown key matches nothing (and is not an error).
-	ids, err = repo.HostIDsByTag(ctx, proj.ID, "nope", "")
+	ids, err = repo.HostIDsByTag(ctx, storage.AllHosts(), proj.ID, "nope", "")
 	if err != nil || len(ids) != 0 {
 		t.Fatalf("unknown key = %v, %v", ids, err)
 	}
@@ -135,7 +135,7 @@ func TestHostAnnotations_HostIDsByTag(t *testing.T) {
 	if err := db.Hosts().Archive(ctx, b.ID, admin.ID, "decommissioned", time.Now()); err != nil {
 		t.Fatalf("Archive: %v", err)
 	}
-	ids, err = repo.HostIDsByTag(ctx, proj.ID, "role", "dc")
+	ids, err = repo.HostIDsByTag(ctx, storage.AllHosts(), proj.ID, "role", "dc")
 	if err != nil {
 		t.Fatalf("HostIDsByTag after archive: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestHostAnnotations_HostIDsByTag(t *testing.T) {
 }
 
 // ListByProjectTagged keeps the hosts carrying every tag filter (AND),
-// in SQL, and TagsByProject returns every host's tags in one query.
+// in SQL.
 func TestHostAnnotations_ListByProjectTagged(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()
@@ -172,7 +172,7 @@ func TestHostAnnotations_ListByProjectTagged(t *testing.T) {
 	names := map[string]string{a.ID: "a", b.ID: "b", c.ID: "c", o.ID: "o"}
 	list := func(tags ...storage.TagFilter) string {
 		t.Helper()
-		hosts, err := db.Hosts().ListByProjectTagged(ctx, proj.ID, tags)
+		hosts, err := db.Hosts().ListByProjectTagged(ctx, storage.AllHosts(), proj.ID, tags)
 		if err != nil {
 			t.Fatalf("ListByProjectTagged %v: %v", tags, err)
 		}
@@ -207,14 +207,6 @@ func TestHostAnnotations_ListByProjectTagged(t *testing.T) {
 	}
 	if got := list(storage.TagFilter{Key: "env", Value: "prod"}); got != "a" {
 		t.Errorf("after archiving b: hosts = %q, want a", got)
-	}
-
-	byHost, err := repo.TagsByProject(ctx, proj.ID)
-	if err != nil {
-		t.Fatalf("TagsByProject: %v", err)
-	}
-	if len(byHost) != 3 || len(byHost[a.ID]) != 2 || byHost[a.ID][0].Key != "env" || byHost[a.ID][1].Key != "role" || byHost[o.ID] != nil {
-		t.Fatalf("TagsByProject = %+v", byHost)
 	}
 }
 

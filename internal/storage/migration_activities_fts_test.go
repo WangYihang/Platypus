@@ -68,7 +68,7 @@ func TestMigration_ActivitiesFTS_Backfill(t *testing.T) {
 		"whoami": "command.exec",
 		"legacy": "file.list",
 	} {
-		got, _, err := repo.List(ctx, ActivityFilter{Search: q})
+		got, _, err := repo.List(ctx, AllHosts(), ActivityFilter{Search: q})
 		if err != nil {
 			t.Fatalf("List(q=%q): %v", q, err)
 		}
@@ -87,7 +87,7 @@ func TestMigration_ActivitiesFTS_Backfill(t *testing.T) {
 	if err := repo.Record(ctx, e); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	got, _, err := repo.List(ctx, ActivityFilter{Search: "legacy"})
+	got, _, err := repo.List(ctx, AllHosts(), ActivityFilter{Search: "legacy"})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}

@@ -25,11 +25,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (terminal, desktop) Who has a terminal or a desktop open is told above it when somebody else restarts or stops a
   service, a container or the host, installs updates, or upgrades, stops or removes the agent
   (#619).
+- (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some
+  tags, in *New user*, in an invitation, in *Add member* and with *Change hosts*. The other hosts do not exist for them, in no list, number, alert or
+  tool, and the permissions about the whole project do not count. Setting a tag that such a limit uses needs `projects:settings`, and the page says before
+  who gets or loses the host. API: `host_tags` and `all_hosts` of a member; `GET /account/access` tells the caller their own. Set no limit until all
+  servers are upgraded. See [the guide](docs/permissions.md#only-some-hosts-of-a-project). Migration 000139.
 - (roles) **Run as a chosen user of the host** (#618): a role for projects can name a user of the
   hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions, package updates and files of
   its people then work as that user, or not at all: a host without the user, or with an
   older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files on macOS and BSD, starting and stopping services, disk space, SSH keys on many hosts
-  and generic calls of plugins that do such things are refused with such a role, and *manage plugins* does not count. Port
+  and generic calls of plugins that do such things, or are no system plugins, are refused with such a role, and *manage plugins* does not count. Port
   forwarding, desktops and reports work as before. Nothing changes for roles without a user, and global admins are not affected.
   Upgrade all servers before a role names a user. For Linux; macOS and BSD are built, not tried; Windows refuses. Migration 000137.
 - (users) **Invite somebody with a link** (#657): *New user* makes a link, and
@@ -71,6 +76,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the alerts of the week and hosts that are gone, at a weekday and time of your choice and in the language of the channel.
   Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
   [the guide](docs/alerts.md#weekly-summary). Migration 000138.
+
+### Changed (v2.3.0)
+
+- (agent, plugins) What collectors read on their own in a user's directory is a file of that user, or one that everybody
+  may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
+  *not read: belongs to another user*, and the collection goes on. Files that you open
+  in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
 
 ### Added (v2.2.0)
 

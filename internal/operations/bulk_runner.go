@@ -210,7 +210,7 @@ func (b *BulkTasks) create(ctx context.Context, t *storage.BulkTask, secrets str
 	}
 	// The commit may have gone through all the same. The caller is told
 	// it failed, so nothing of it should run.
-	_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeNotSent, "the task could not be stored", "")
+	_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkCancelled, bulkCodeNotSent, "the task could not be stored", "")
 	return err
 }
 
@@ -328,7 +328,7 @@ func (b *BulkTasks) claimAndRun(ctx context.Context, t *storage.BulkTask, work *
 // load reads task id and prepares its work. A request this server
 // cannot read ends the task's queued hosts as failed.
 func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bulkWork, error) {
-	t, err := b.db.BulkTasks().Get(ctx, id)
+	t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id)
 	if t == nil {
 		return nil, nil, err
 	}
@@ -353,7 +353,7 @@ func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bu
 		return nil, nil, err
 	}
 	if err != nil {
-		_, _ = b.closeQueued(ctx, t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")
+		_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")
 		return nil, nil, err
 	}
 	return t, work, nil
@@ -446,7 +446,8 @@ func bulkCancelled(code, why string) *bulkOutcome {
 // same user of the hosts, and that the host is still there. A creator who may
 // not is refused for every host left.
 func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, authz.HostUser, *bulkOutcome) {
-	as, err := b.creatorAs(ctx, t)
+	may, err := b.creatorAs(ctx, t)
+	as := may.As
 	if err != nil {
 		var no *authz.Denied
 		if !errors.As(err, &no) {
@@ -455,45 +456,52 @@ func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.B
 			return nil, as, &out
 		}
 		why := "the user who started this may no longer do it: " + no.Msg
-		_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeForbidden, why, "")
+		_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkCancelled, bulkCodeForbidden, why, "")
 		return nil, as, bulkCancelled(bulkCodeForbidden, why)
 	}
-	host, refused := b.hostNow(ctx, t, h)
+	host, refused := b.hostNow(ctx, t, h, may.Hosts)
 	return host, as, refused
 }
 
-// creatorAs asks whether t's creator may still do it, and as whom.
-func (b *BulkTasks) creatorAs(ctx context.Context, t *storage.BulkTask) (authz.HostUser, error) {
+// creatorAs asks whether t's creator may still do it, as whom, and on which
+// hosts.
+func (b *BulkTasks) creatorAs(ctx context.Context, t *storage.BulkTask) (authz.Access, error) {
 	kind := b.kinds[t.Kind]
 	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
 	if err != nil {
-		return authz.HostUser{}, err
+		return authz.Access{}, err
 	}
 	if err := b.authz.CheckScope(&caller.Principal, kind.action); err != nil {
-		return authz.HostUser{}, err
+		return authz.Access{}, err
 	}
-	as, err := b.authz.Authorize(ctx, &caller.Principal, kind.action, authz.Resource{ProjectID: t.ProjectID})
-	switch now := kind.hostUser.on(as); {
+	may, err := b.authz.Authorize(ctx, &caller.Principal, kind.action, authz.Resource{ProjectID: t.ProjectID})
+	switch now := kind.hostUser.on(may.As); {
 	case err != nil:
-		return authz.HostUser{}, err
+		return authz.Access{}, err
 	case now.Name() != "" && kind.hostUser != HostUserRuns:
-		return authz.HostUser{}, authz.NotAsHostUser(now)
+		return authz.Access{}, authz.NotAsHostUser(now)
 	case now.Name() != t.HostUser:
-		return authz.HostUser{}, authz.OtherHostUser(now)
+		return authz.Access{}, authz.OtherHostUser(now)
 	default:
-		return now, nil
+		may.As = now
+		return may, nil
 	}
 }
 
-// hostNow is h's host as it is now, if t may still go there.
-func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, *bulkOutcome) {
+// hostNow is h's host as it is now, if t may still go there: a host that the
+// creator does not reach now is as one that is gone.
+func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost, reach storage.HostReach) (*storage.Host, *bulkOutcome) {
 	host, err := b.db.Hosts().GetByID(ctx, h.HostID)
+	var reached map[string]bool
+	if err == nil {
+		reached, err = b.db.Hosts().Reached(ctx, reach, h.HostID)
+	}
 	switch {
 	case err != nil && !errors.Is(err, storage.ErrNotFound):
 		log.L.WarnContext(ctx, "bulk_task.host_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
 		out := notSent("the host could not be looked up")
 		return nil, &out
-	case err != nil || host.ProjectID != t.ProjectID || host.AgentID != h.AgentID:
+	case err != nil || !reached[h.HostID] || host.ProjectID != t.ProjectID || host.AgentID != h.AgentID:
 		return nil, bulkCancelled(bulkCodeHostGone, fmt.Sprintf("agent %s not in project %s", h.AgentID, t.ProjectID))
 	case host.ArchivedAt != nil:
 		return nil, bulkCancelled(bulkCodeHostArchived, "the host is archived")
@@ -526,11 +534,11 @@ func (b *BulkTasks) settle(ctx context.Context, t *storage.BulkTask, h *storage.
 	}
 }
 
-// closeQueued ends t's queued hosts without running them.
-func (b *BulkTasks) closeQueued(ctx context.Context, t *storage.BulkTask, state, code, why, by string) (int, error) {
+// closeQueued ends t's queued hosts in reach without running them.
+func (b *BulkTasks) closeQueued(ctx context.Context, reach storage.HostReach, t *storage.BulkTask, state, code, why, by string) (int, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bulkDBTimeout)
 	defer cancel()
-	n, finished, err := b.db.BulkTasks().CloseQueued(ctx, t.ID, state, code, why, by, time.Now())
+	n, finished, err := b.db.BulkTasks().CloseQueued(ctx, reach, t.ID, state, code, why, by, time.Now())
 	if err != nil {
 		log.L.WarnContext(ctx, "bulk_task.close_failed", "task_id", t.ID, "error", err.Error())
 		return 0, err
@@ -545,7 +553,7 @@ func (b *BulkTasks) closeQueued(ctx context.Context, t *storage.BulkTask, state,
 // change that ended the task writes its activity row.
 func (b *BulkTasks) after(ctx context.Context, t *storage.BulkTask, finished bool) {
 	if finished {
-		if full, err := b.db.BulkTasks().Get(ctx, t.ID); full != nil {
+		if full, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), t.ID); full != nil {
 			activity.Record(b.endRow(full))
 		} else {
 			log.L.WarnContext(ctx, "bulk_task.end_audit_failed", "task_id", t.ID, "error", err.Error())
@@ -594,7 +602,7 @@ func (b *BulkTasks) wait(ctx context.Context, id string) error {
 			return ctx.Err()
 		case <-b.start(ctx, id, nil):
 		}
-		t, err := b.db.BulkTasks().Get(ctx, id)
+		t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id)
 		if err == nil && t.FinishedAt != 0 {
 			return nil
 		}
@@ -638,7 +646,7 @@ func (b *BulkTasks) sweep(ctx context.Context) {
 		return
 	}
 	for id, finished := range lost {
-		if t, err := b.db.BulkTasks().Get(ctx, id); t != nil {
+		if t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id); t != nil {
 			b.after(ctx, t, finished)
 		} else {
 			log.L.WarnContext(ctx, "bulk_task.sweep_failed", "task_id", id, "error", err.Error())

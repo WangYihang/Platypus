@@ -31,7 +31,7 @@ const maxAmbiguous = 10
 func (s *Service) resolveHost(ctx context.Context, c *Call, t *HostTarget, project string) (*storage.Host, error) {
 	switch {
 	case t.HostID != "":
-		return s.hostByID(ctx, t.HostID, project)
+		return s.hostByID(ctx, c, t.HostID, project)
 	case t.AgentID != "":
 		return s.hostByAgentID(ctx, c, t.AgentID)
 	case t.Host != "":
@@ -40,8 +40,26 @@ func (s *Service) resolveHost(ctx context.Context, c *Call, t *HostTarget, proje
 	return nil, Errorf(apierror.CodeInvalidArgument, "host required")
 }
 
-func (s *Service) hostByID(ctx context.Context, id, project string) (*storage.Host, error) {
+// reachable is a lookup of a host for c: one that the caller does not see is not
+// there.
+func (s *Service) reachable(ctx context.Context, c *Call, h *storage.Host, err error) (*storage.Host, error) {
+	if err != nil {
+		return nil, err
+	}
+	reach, err := s.authz.Reach(ctx, &c.Caller.Principal)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := s.db.Hosts().Reached(ctx, reach, h.ID)
+	if err == nil && !seen[h.ID] {
+		err = storage.ErrNotFound
+	}
+	return h, err
+}
+
+func (s *Service) hostByID(ctx context.Context, c *Call, id, project string) (*storage.Host, error) {
 	h, err := s.db.Hosts().GetByID(ctx, id)
+	h, err = s.reachable(ctx, c, h, err)
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && project != "" && h.ProjectID != project) {
 		return nil, Errorf(apierror.CodeNotFound, "host not found")
 	}
@@ -70,6 +88,7 @@ func (s *Service) transferByID(ctx context.Context, id string) (*storage.FileTra
 // refused by authz's host-in-project check.
 func (s *Service) hostByAgentID(ctx context.Context, c *Call, agentID string) (*storage.Host, error) {
 	h, err := s.db.Hosts().GetByAgentID(ctx, agentID)
+	h, err = s.reachable(ctx, c, h, err)
 	if errors.Is(err, storage.ErrNotFound) {
 		if c.Caller.IsGlobalAdmin() && !c.Caller.Limited() {
 			return nil, Errorf(apierror.CodeNotFound, "agent not found")
@@ -95,12 +114,13 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 		}
 		projects = ids
 	}
-	if h, err := s.db.Hosts().GetByID(ctx, ref); err == nil && h.ArchivedAt == nil && slices.Contains(projects, h.ProjectID) {
+	h, err := s.db.Hosts().GetByID(ctx, ref)
+	if h, err = s.reachable(ctx, c, h, err); err == nil && h.ArchivedAt == nil && slices.Contains(projects, h.ProjectID) {
 		return h, nil
 	} else if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup host", Err: err}
 	}
-	matches, err := s.hostsNamed(ctx, ref, projects)
+	matches, err := s.hostsNamed(ctx, c, ref, projects)
 	if err != nil {
 		return nil, err
 	}
@@ -113,12 +133,16 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 	return nil, ambiguous(ref, matches)
 }
 
-// hostsNamed lists the hosts in projects whose hostname or primary
+// hostsNamed lists the hosts in projects that the caller sees and whose hostname or primary
 // alias is ref, case-insensitively.
-func (s *Service) hostsNamed(ctx context.Context, ref string, projects []string) ([]*storage.Host, error) {
+func (s *Service) hostsNamed(ctx context.Context, c *Call, ref string, projects []string) ([]*storage.Host, error) {
+	reach, err := s.authz.Reach(ctx, &c.Caller.Principal)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup host", Err: err}
+	}
 	var matches []*storage.Host
 	for _, pid := range projects {
-		hosts, err := s.db.Hosts().ListByProject(ctx, pid)
+		hosts, err := s.db.Hosts().ListByProject(ctx, reach, pid)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 		}
@@ -236,6 +260,41 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		return t.ProjectID, t, nil
 	}
 	return s.enrollmentObjectByID(ctx, ref)
+}
+
+func hostIDs(id string) []string {
+	if id == "" {
+		return nil
+	}
+	return []string{id}
+}
+
+// hostsOfObject sets which hosts obj, from objectByID, is about. A kind that is
+// not here is refused to somebody who sees only some hosts.
+func (s *Service) hostsOfObject(ctx context.Context, obj any, out *authz.Owned) error {
+	switch o := obj.(type) {
+	case *storage.ResumableJob:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.ResumableJobSchedule:
+		h, err := s.db.Hosts().GetByAgentID(ctx, o.AgentID)
+		switch {
+		case err == nil:
+			out.HostIDs = hostIDs(h.ID)
+		case !errors.Is(err, storage.ErrNotFound):
+			return &Error{Kind: apierror.CodeInternal, Msg: "agent lookup", Err: err}
+		}
+	case *storage.TerminalRecording:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.Tunnel:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.Alert:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.AlertMute:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.Script, *storage.Inspection, *storage.InspectionRun:
+		out.NoHost = true
+	}
+	return nil
 }
 
 // inspectionObjectByID is objectByID for inspections and their runs.
@@ -428,7 +487,7 @@ func (s *Service) projectGrants(ctx context.Context, given authz.Given, g *Grant
 			if err != nil {
 				return nil, err
 			}
-			out[m.ProjectID] = authz.ProjectGrant{Given: given, EndsAt: m.EndsAt}
+			out[m.ProjectID] = authz.ProjectGrant{Given: given, EndsAt: m.EndsAt, Hosts: m.Hosts}
 		}
 	}
 	return out, nil

@@ -129,6 +129,19 @@ func TestAsUser_Exec(t *testing.T) {
 	}
 }
 
+// An agent started by hand has the terminal of who did it. A command of another
+// user is in a session of its own, so it cannot open that one.
+func TestAsUser_ExecHasItsOwnSession(t *testing.T) {
+	name, switches := testUser(t)
+	if _, err := os.Stat("/proc/self/stat"); err != nil || !switches {
+		t.Skip("needs root and /proc")
+	}
+	e := execAs(t, asUserAgent(t), name, shell(`echo $$; cut -d " " -f 6 /proc/$$/stat`)).GetExec()
+	if f := strings.Fields(string(e.GetStdout())); len(f) != 2 || f[0] != f[1] {
+		t.Fatalf("process and session: %q%s", f, e.GetStderr())
+	}
+}
+
 // The end of the time kills all that the command started, as another user too.
 func TestAsUser_ExecTimeout(t *testing.T) {
 	name, _ := testUser(t)

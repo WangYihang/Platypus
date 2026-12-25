@@ -245,7 +245,7 @@ func (pctx *pluginCtx) runFSWriteCall(p *extism.CurrentPlugin, stack []uint64, o
 	_ = fmt.Sprintf
 }
 
-// checkFSWritePath is checkFSReadPath for the fs.write allowlist. Of a target
+// checkFSWritePath is findFSRead for the fs.write allowlist. Of a target
 // that does not exist yet, the deepest existing ancestor is resolved. A last
 // component that is a link and does not resolve stays: it can be deleted or
 // renamed as a link, but the *Checked functions do not write or chmod through

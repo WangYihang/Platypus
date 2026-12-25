@@ -186,7 +186,7 @@ func (t *Terminal) Closed(runErr error) {
 
 func (s *Service) registerTerminal() {
 	s.OpenTerminal = define(s, Spec{
-		Name: "open_terminal", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive,
+		Name: "open_terminal", Action: authz.HostsExec, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.open"},
 	}, s.openTerminal)
 }

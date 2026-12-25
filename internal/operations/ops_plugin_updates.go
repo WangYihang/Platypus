@@ -69,17 +69,17 @@ type PluginUpdates struct {
 	NextCursor string         `json:"next_cursor,omitempty"`
 }
 
-func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdatesRequest) (*PluginUpdates, error) {
+func (s *Service) pluginUpdates(ctx context.Context, c *Call, req *PluginUpdatesRequest) (*PluginUpdates, error) {
 	page, err := req.page()
 	if err != nil {
 		return nil, err
 	}
-	repo := s.db.HostPlugins()
-	ids, next, err := repo.ProjectPluginIDs(ctx, req.Project, page)
+	repo, reach := s.db.HostPlugins(), c.visible()
+	ids, next, err := repo.ProjectPluginIDs(ctx, reach, req.Project, page)
 	if err != nil {
 		return nil, listError("list installed plugins", err)
 	}
-	counts, err := repo.ProjectPluginVersions(ctx, req.Project, ids, time.Now().Add(-HostOnlineWindow))
+	counts, err := repo.ProjectPluginVersions(ctx, reach, req.Project, ids, time.Now().Add(-HostOnlineWindow))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count installed plugins", Err: err}
 	}
@@ -87,14 +87,14 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 	keys := publisherStatuses{svc: s, ctx: ctx, known: map[string]storage.PluginPublisher{}}
 	for _, group := range groupByPluginKey(counts) {
 		u := PluginUpdate{PluginID: group[0].PluginID, PublisherKeyID: group[0].PublisherKeyID}
-		if err := s.installedVersions(ctx, req.Project, &u, group); err != nil {
+		if err := s.installedVersions(ctx, reach, req.Project, &u, group); err != nil {
 			return nil, err
 		}
 		slices.SortFunc(u.Installed, func(a, b PluginInstalledVersion) int { return version.Compare(b.Version, a.Version) })
 		listed := s.listedVersions(ctx, u.PluginID, u.PublisherKeyID)
 		if len(listed) > 0 {
 			u.LatestVersion = listed[0]
-			if err := s.hostsBehind(ctx, req.Project, &u, group); err != nil {
+			if err := s.hostsBehind(ctx, reach, req.Project, &u, group); err != nil {
 				return nil, err
 			}
 		}
@@ -106,7 +106,7 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 
 // installedVersions sets what u's hosts run, and those that run a withdrawn
 // version.
-func (s *Service) installedVersions(ctx context.Context, project string, u *PluginUpdate, group []storage.PluginVersionCount) error {
+func (s *Service) installedVersions(ctx context.Context, reach storage.HostReach, project string, u *PluginUpdate, group []storage.PluginVersionCount) error {
 	reasons := s.WithdrawnVersions(ctx, u.PluginID)
 	var withdrawn []string
 	for _, v := range group {
@@ -115,7 +115,7 @@ func (s *Service) installedVersions(ctx context.Context, project string, u *Plug
 			withdrawn = append(withdrawn, v.Version)
 		}
 	}
-	hosts, err := s.db.HostPlugins().ProjectPluginHosts(ctx, project, u.PluginID, u.PublisherKeyID, withdrawn, maxSeenBy)
+	hosts, err := s.db.HostPlugins().ProjectPluginHosts(ctx, reach, project, u.PluginID, u.PublisherKeyID, withdrawn, maxSeenBy)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "list hosts with a withdrawn version", Err: err}
 	}
@@ -127,7 +127,7 @@ func (s *Service) installedVersions(ctx context.Context, project string, u *Plug
 
 // hostsBehind counts u's hosts that run a version older than
 // LatestVersion and names the first MaxBulkAgents of them.
-func (s *Service) hostsBehind(ctx context.Context, project string, u *PluginUpdate, installed []storage.PluginVersionCount) error {
+func (s *Service) hostsBehind(ctx context.Context, reach storage.HostReach, project string, u *PluginUpdate, installed []storage.PluginVersionCount) error {
 	var older []string
 	for _, v := range installed {
 		if version.Compare(v.Version, u.LatestVersion) < 0 {
@@ -139,7 +139,7 @@ func (s *Service) hostsBehind(ctx context.Context, project string, u *PluginUpda
 	if len(older) == 0 {
 		return nil
 	}
-	hosts, err := s.db.HostPlugins().ProjectPluginHosts(ctx, project, u.PluginID, u.PublisherKeyID, older, MaxBulkAgents)
+	hosts, err := s.db.HostPlugins().ProjectPluginHosts(ctx, reach, project, u.PluginID, u.PublisherKeyID, older, MaxBulkAgents)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "list hosts behind", Err: err}
 	}

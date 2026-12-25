@@ -231,16 +231,22 @@ func (p InventoryPolicies) Hosts() []string {
 
 // AnyCollects says whether kind is collected on any host of a project, by its
 // policy or that of a host.
-func (r *InventoryPolicyRepo) AnyCollects(ctx context.Context, projectID, kind string) (bool, error) {
+func (r *InventoryPolicyRepo) AnyCollects(ctx context.Context, reach HostReach, projectID, kind string) (bool, error) {
 	all, err := r.All(ctx)
 	if err != nil {
 		return false, err
 	}
-	on := all[[2]string{projectID, ""}].AutoCollects(kind)
-	for key, p := range all {
-		on = on || key[0] == projectID && p.AutoCollects(kind)
+	if all[[2]string{projectID, ""}].AutoCollects(kind) {
+		return true, nil
 	}
-	return on, nil
+	var hosts []string
+	for key, p := range all {
+		if key[0] == projectID && key[1] != "" && p.AutoCollects(kind) {
+			hosts = append(hosts, key[1])
+		}
+	}
+	seen, err := reached(ctx, r.db, reach, hosts)
+	return len(seen) > 0, err
 }
 
 // Effective returns the policy that applies to a host: its own row,

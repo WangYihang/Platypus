@@ -197,12 +197,9 @@ func (r *ResumableJobsRepo) Get(ctx context.Context, id string) (*ResumableJob, 
 	return j, err
 }
 
-// List returns jobs newest-first, without their result BLOB.
-func (r *ResumableJobsRepo) List(ctx context.Context, f ResumableJobFilter) ([]*ResumableJob, error) {
-	var (
-		where []string
-		args  []any
-	)
+// List returns jobs on hosts in reach, newest-first, without their result BLOB.
+func (r *ResumableJobsRepo) List(ctx context.Context, reach HostReach, f ResumableJobFilter) ([]*ResumableJob, error) {
+	where, args := reach.among("resumable_jobs", nil, nil)
 	add := func(col, v string) {
 		if v != "" {
 			where = append(where, col+" = ?")
@@ -470,10 +467,11 @@ func (r *ResumableJobsRepo) GetSchedule(ctx context.Context, id string) (*Resuma
 
 // ListSchedules returns a project's schedules newest-first. agentID
 // narrows to one agent's schedules plus the project-wide ones when
-// non-empty.
-func (r *ResumableJobsRepo) ListSchedules(ctx context.Context, projectID, agentID string) ([]*ResumableJobSchedule, error) {
-	q := `SELECT ` + scheduleCols + ` FROM resumable_job_schedules WHERE project_id = ?`
-	args := []any{projectID}
+// non-empty. Who reaches only some hosts gets the schedules of these.
+func (r *ResumableJobsRepo) ListSchedules(ctx context.Context, reach HostReach, projectID, agentID string) ([]*ResumableJobSchedule, error) {
+	reached, args := reach.where("resumable_job_schedules.project_id", "(SELECT h.id FROM hosts h WHERE h.agent_id = resumable_job_schedules.agent_id)")
+	q := `SELECT ` + scheduleCols + ` FROM resumable_job_schedules WHERE project_id = ?` + reached
+	args = append([]any{projectID}, args...)
 	if agentID != "" {
 		q += ` AND (agent_id = ? OR agent_id = '')`
 		args = append(args, agentID)

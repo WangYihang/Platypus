@@ -39,7 +39,7 @@ func TestSysLoginsLinux_CollectedByServer(t *testing.T) {
 	list := func(f storage.AuthEventFilter) []*storage.AuthEvent {
 		t.Helper()
 		f.HostID = host.ID
-		events, _, err := db.AuthEvents().List(ctx, f, "", 10_000)
+		events, _, err := db.AuthEvents().List(ctx, storage.AllHosts(), f, "", 10_000)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -70,7 +70,7 @@ func benchListSeed(b *testing.B) []benchList {
 	}
 	return []benchList{
 		{"hosts", func(p storage.PageOpts) (int, string, error) {
-			pg, err := db.Hosts().ListPage(ctx, storage.HostListOpts{ProjectIDs: []string{proj.ID}, PageOpts: p})
+			pg, err := db.Hosts().ListPage(ctx, storage.AllHosts(), storage.HostListOpts{ProjectIDs: []string{proj.ID}, PageOpts: p})
 			if err != nil {
 				return 0, "", err
 			}
@@ -86,7 +86,7 @@ func benchListSeed(b *testing.B) []benchList {
 			return len(ids), pg.NextCursor, err
 		}},
 		{"transfers", func(p storage.PageOpts) (int, string, error) {
-			rows, next, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{ProjectID: proj.ID, PageOpts: p})
+			rows, next, err := db.FileTransfers().List(ctx, storage.AllHosts(), storage.FileTransferFilter{ProjectID: proj.ID, PageOpts: p})
 			return len(rows), next, err
 		}},
 		{"certs", func(p storage.PageOpts) (int, string, error) {
@@ -159,7 +159,7 @@ func BenchmarkHostList(b *testing.B) {
 		}
 	}
 	after := time.Now().Add(-time.Minute)
-	oldBuilds, err := db.Hosts().Builds(ctx, []string{proj.ID})
+	oldBuilds, err := db.Hosts().Builds(ctx, storage.AllHosts(), []string{proj.ID})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -182,14 +182,14 @@ func BenchmarkHostList(b *testing.B) {
 			b.Run(fmt.Sprintf("%s/%s/%s", storagetest.Engine(), c.name, at), func(b *testing.B) {
 				o := c.opts
 				for i := 0; at == "middle" && i < 8; i++ {
-					pg, err := db.Hosts().ListPage(ctx, o)
+					pg, err := db.Hosts().ListPage(ctx, storage.AllHosts(), o)
 					if err != nil || pg.NextCursor == "" {
 						b.Fatal(pg, err)
 					}
 					o.Cursor = pg.NextCursor
 				}
 				for b.Loop() {
-					if pg, err := db.Hosts().ListPage(ctx, o); err != nil || len(pg.Hosts) != 100 {
+					if pg, err := db.Hosts().ListPage(ctx, storage.AllHosts(), o); err != nil || len(pg.Hosts) != 100 {
 						b.Fatal(err)
 					}
 				}
@@ -198,7 +198,7 @@ func BenchmarkHostList(b *testing.B) {
 	}
 	b.Run(storagetest.Engine()+"/facets", func(b *testing.B) {
 		for b.Loop() {
-			if _, err := db.Hosts().Facets(ctx, proj.ID, after); err != nil {
+			if _, err := db.Hosts().Facets(ctx, storage.AllHosts(), proj.ID, after); err != nil {
 				b.Fatal(err)
 			}
 		}

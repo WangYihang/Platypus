@@ -58,7 +58,7 @@ func TestFileTransferCompletionAudited(t *testing.T) {
 	rec.Close()
 
 	pid := a.fixture.ProjectID
-	rows, _, err := a.fixture.DB.Activities().List(context.Background(), storage.ActivityFilter{
+	rows, _, err := a.fixture.DB.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{
 		ProjectID: &pid, Categories: []string{storage.CategoryFile},
 	})
 	if err != nil {

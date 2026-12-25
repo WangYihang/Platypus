@@ -119,7 +119,7 @@ func (e *Engine) securityScan(ctx context.Context, in *input, base *scanBaseline
 	if err != nil {
 		return err
 	}
-	ssh, err := e.db.SecurityScans().InventoryForHost(ctx, in.host.ID)
+	ssh, err := e.db.SecurityScans().InventoryForHost(ctx, storage.AllHosts(), in.host.ID)
 	if err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out
 	}
 	// The findings also depend on the other hosts' keys, so they can
 	// change when the audit did not.
-	findings, _, err := repo.Findings(ctx, in.host.ID)
+	findings, _, err := repo.Findings(ctx, storage.AllHosts(), in.host.ID)
 	if err != nil {
 		return err
 	}

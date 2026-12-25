@@ -74,7 +74,7 @@ func toLinkPurpose(v *operations.AccountLinkView) linkPurpose {
 		out.Kind = "password"
 	}
 	for _, p := range v.Projects {
-		out.Projects = append(out.Projects, userProject{ID: p.ProjectID, Name: p.Name, Role: user.Role(p.Role), EndsAt: endsAt(p.EndsAt)})
+		out.Projects = append(out.Projects, userProject{ID: p.ProjectID, Name: p.Name, Role: user.Role(p.Role), EndsAt: endsAt(p.EndsAt), memberHosts: hostsOfMember(p.Hosts)})
 	}
 	return out
 }
@@ -87,7 +87,7 @@ func writeNewLink(c *gin.Context, l *operations.NewAccountLink) {
 func toProjectRoles(in []userProjectRole) []operations.ProjectRole {
 	out := make([]operations.ProjectRole, 0, len(in))
 	for _, p := range in {
-		out = append(out, operations.ProjectRole{Project: p.ProjectID, Role: p.Role, EndsAt: memberEnd(p.EndsAt)})
+		out = append(out, operations.ProjectRole{Project: p.ProjectID, Role: p.Role, EndsAt: memberEnd(p.EndsAt), HostTags: p.HostTags})
 	}
 	return out
 }

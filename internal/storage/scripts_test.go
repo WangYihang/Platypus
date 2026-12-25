@@ -135,7 +135,7 @@ func TestScriptRuns(t *testing.T) {
 	if err := repo.KeepScheduled(ctx, "s1", 2); err != nil {
 		t.Fatal(err)
 	}
-	tasks, _, err := repo.List(ctx, BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}, ScriptID: "s1"})
+	tasks, _, err := repo.List(ctx, AllHosts(), BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}, ScriptID: "s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestScriptRuns(t *testing.T) {
 	if want := []string{"night3", "night2", "open", "hand"}; !slices.Equal(ids, want) {
 		t.Errorf("kept %v, want %v", ids, want)
 	}
-	latest, err := repo.LatestOfScripts(ctx, []string{"s1", "s2", "s3"})
+	latest, err := repo.LatestOfScripts(ctx, AllHosts(), []string{"s1", "s2", "s3"})
 	if err != nil || len(latest) != 2 || latest["s1"].ID != "night3" || latest["s2"].Counts[BulkFailed] != 1 {
 		t.Errorf("latest %+v, %v", latest, err)
 	}
@@ -185,11 +185,11 @@ func TestBulkStopAfter(t *testing.T) {
 	if _, err := repo.SettleLost(ctx, "s/1", time.Time{}, now.Add(2*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	task, err := repo.Get(ctx, "t1")
+	task, err := repo.Get(ctx, AllHosts(), "t1")
 	if err != nil || task.StopAfter != 2 || task.FinishedAt == 0 || task.Codes[BulkCodeStopped] != 1 || task.CancelledAt != 0 {
 		t.Errorf("after the second: %+v, %v", task, err)
 	}
-	if h, _ := repo.Host(ctx, "t1", 4); h.State != BulkCancelled {
+	if h, _ := repo.Host(ctx, AllHosts(), "t1", 4); h.State != BulkCancelled {
 		t.Errorf("the last host is %s", h.State)
 	}
 }

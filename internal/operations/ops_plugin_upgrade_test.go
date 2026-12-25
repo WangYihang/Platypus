@@ -179,7 +179,7 @@ func TestUpgradePluginWideningNeedsConfirm(t *testing.T) {
 		t.Errorf("granted %v, want the kept grant [fs.read] (process stays ungranted)", got)
 	}
 	rec.Close()
-	rows, _, err := f.db.Activities().List(context.Background(), storage.ActivityFilter{Actions: []string{"plugin.upgrade"}})
+	rows, _, err := f.db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"plugin.upgrade"}})
 	if err != nil || len(rows) != 3 {
 		t.Fatalf("plugin.upgrade rows = %d, %v", len(rows), err)
 	}
@@ -694,7 +694,7 @@ func TestListPluginsPublisherStatusAndPaging(t *testing.T) {
 		t.Fatalf("page 2 = %+v", second)
 	}
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"plugin.list"}})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"plugin.list"}})
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("plugin.list activity = %d rows, %v", len(rows), err)
 	}

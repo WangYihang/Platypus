@@ -87,6 +87,7 @@ func (s *Service) registerInventoryStatus() {
 	s.GetInventoryStatus = define(s, Spec{
 		Name:   "get_inventory_status",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		// A read: the web UI polls it, so only non-REST calls are
 		// recorded.
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.status.view", Reads: true, Target: TargetHost},

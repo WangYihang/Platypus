@@ -51,10 +51,10 @@ type Enrolled struct {
 
 func (s *Service) registerAgents() {
 	s.EnrollAgent = define(s, Spec{
-		Name: "enroll_agent", Action: authz.AgentEnroll, SideEffect: Additive,
+		Name: "enroll_agent", Action: authz.AgentEnroll, Reach: ReachNoHosts, SideEffect: Additive,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "agent.enroll"},
 	}, s.enrollAgent)
-	s.AcceptAgentLink = define(s, Spec{Name: "accept_agent_link", Action: authz.AgentLink}, s.acceptAgentLink)
+	s.AcceptAgentLink = define(s, Spec{Name: "accept_agent_link", Action: authz.AgentLink, Reach: ReachNoHosts}, s.acceptAgentLink)
 }
 
 // enrollAgent issues the agent's certificate from its CSR and records

@@ -21,13 +21,13 @@ import (
 const maxVulnerablePackages = 100
 
 func (s *Service) registerVulnerabilities() {
-	spec := func(name, action string) Spec {
-		return Spec{Name: name, Action: authz.InventoryRead, Audit: &AuditSpec{
+	spec := func(name, action string, reach ReachRule) Spec {
+		return Spec{Name: name, Action: authz.InventoryRead, Reach: reach, Audit: &AuditSpec{
 			Category: storage.CategoryProject, Action: "vulnerabilities." + action, Target: TargetProject, Reads: true,
 		}}
 	}
-	s.ListVulnerabilities = define(s, spec("list_vulnerabilities", "list"), s.listVulnerabilities)
-	s.ListVulnerabilityHosts = define(s, spec("list_vulnerability_hosts", "hosts"), s.listVulnerabilityHosts)
+	s.ListVulnerabilities = define(s, spec("list_vulnerabilities", "list", ReachFiltered), s.listVulnerabilities)
+	s.ListVulnerabilityHosts = define(s, spec("list_vulnerability_hosts", "hosts", ReachFiltered), s.listVulnerabilityHosts)
 	s.RefreshHostVulnerabilities = define(s, auditRefreshSpec(storage.InventoryKindVulnerabilities), s.refreshHostVulnerabilities)
 }
 
@@ -124,6 +124,7 @@ type Vulnerabilities struct {
 }
 
 func (s *Service) listVulnerabilities(ctx context.Context, c *Call, req *VulnerabilitiesRequest) (*Vulnerabilities, error) {
+	reach := c.visible()
 	page, err := req.page()
 	if err != nil {
 		return nil, err
@@ -146,7 +147,7 @@ func (s *Service) listVulnerabilities(ctx context.Context, c *Call, req *Vulnera
 		ProjectID: project, HostID: req.HostID, Package: req.Package, Query: req.Query, Severities: req.Severities,
 		Repaired: req.Repaired, NoKernel: req.NoKernel, Scope: storage.AlertScope{Tag: req.Tag}, SortOpts: req.opts(),
 	}
-	found, next, err := repo.List(ctx, f, req.Expected, page)
+	found, next, err := repo.List(ctx, reach, f, req.Expected, page)
 	if err != nil {
 		return nil, listError("list vulnerabilities", err)
 	}
@@ -157,7 +158,7 @@ func (s *Service) listVulnerabilities(ctx context.Context, c *Call, req *Vulnera
 		})
 	}
 	out.NextCursor = next
-	counts, err := repo.Count(ctx, f)
+	counts, err := repo.Count(ctx, reach, f)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count vulnerabilities", Err: err}
 	}
@@ -165,10 +166,10 @@ func (s *Service) listVulnerabilities(ctx context.Context, c *Call, req *Vulnera
 	for _, p := range counts.Packages[:min(len(counts.Packages), maxVulnerablePackages)] {
 		out.Packages = append(out.Packages, VulnerablePackage{Package: p.Package, Total: p.Total, Counts: p.Severities})
 	}
-	if out.States, err = repo.States(ctx, project); err != nil {
+	if out.States, err = repo.States(ctx, reach, project); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count the hosts", Err: err}
 	}
-	if out.Host, err = s.hostVulnerabilityCheck(ctx, project, req.HostID); err != nil {
+	if out.Host, err = s.hostVulnerabilityCheck(ctx, reach, project, req.HostID); err != nil {
 		return nil, err
 	}
 	if out.Sources, err = s.vulnerabilitySources(ctx, c); err != nil {
@@ -182,12 +183,16 @@ func (s *Service) listVulnerabilities(ctx context.Context, c *Call, req *Vulnera
 }
 
 // hostVulnerabilityCheck is nil without a host, or for one of another project.
-func (s *Service) hostVulnerabilityCheck(ctx context.Context, projectID, hostID string) (*HostVulnerabilityCheck, error) {
+func (s *Service) hostVulnerabilityCheck(ctx context.Context, reach storage.HostReach, projectID, hostID string) (*HostVulnerabilityCheck, error) {
 	if hostID == "" {
 		return nil, nil
 	}
+	seen, err := s.db.Hosts().Reached(ctx, reach, hostID)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
+	}
 	check, err := s.db.Vulnerabilities().Check(ctx, hostID)
-	if errors.Is(err, storage.ErrNotFound) {
+	if errors.Is(err, storage.ErrNotFound) || !seen[hostID] {
 		return &HostVulnerabilityCheck{State: storage.VulnerabilitiesNever}, nil
 	}
 	if err != nil {
@@ -270,7 +275,7 @@ func (s *Service) listVulnerabilityHosts(ctx context.Context, c *Call, req *Vuln
 		return nil, Errorf(apierror.CodeInvalidArgument, "vulnerability and package are required")
 	}
 	setSearchMeta(c, map[string]string{"vulnerability": req.Vulnerability, "package": req.Package, "tag": req.Tag})
-	found, next, err := s.db.Vulnerabilities().Hosts(ctx, storage.VulnerabilityFilter{
+	found, next, err := s.db.Vulnerabilities().Hosts(ctx, c.visible(), storage.VulnerabilityFilter{
 		ProjectID: c.Resource.ProjectID, Vulnerability: req.Vulnerability, Package: req.Package, Scope: storage.AlertScope{Tag: req.Tag},
 	}, page)
 	if err != nil {
@@ -300,7 +305,7 @@ func (s *Service) refreshHostVulnerabilities(ctx context.Context, c *Call, _ *Re
 	if err := inventory.Refresh(cctx, s.links, s.db, c.Host, kind, storage.InventoryTriggerManual); err != nil {
 		return nil, s.collectFailure(ctx, c, kind, err)
 	}
-	return s.hostVulnerabilityCheck(ctx, c.Host.ProjectID, c.Host.ID)
+	return s.hostVulnerabilityCheck(ctx, c.visible(), c.Host.ProjectID, c.Host.ID)
 }
 
 var errVulnerabilitiesOff = Errorf(apierror.CodeConflict, "the comparison with known vulnerabilities is turned off in the settings of the server")

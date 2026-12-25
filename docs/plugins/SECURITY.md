@@ -152,9 +152,35 @@ Symlink follow-through is the subtle one. A plugin manifest with
 to /etc/shadow: the resolved path falls outside the allowlist and is
 rejected. Tested in `host_fs_test.go`.
 
+On Linux, macOS and BSD a link that belongs neither to root nor to the agent's
+user leads only to what its owner has too, or what everybody may read:
+
+- Everybody may read a file with `o+r`, below directories that all have `o+x`.
+  A directory needs both to be listed.
+- The same holds for a file with more than one name (a hard link) in a directory
+  that belongs to such a user, or where others may write.
+- Otherwise the error is `capability_denied: link_to_file_of_another_user`. So a
+  link to a file that its owner reads only through a group is not followed.
+- A plugin with `/` in `fs.read.paths`, such as the file manager's, may read
+  everything anyway, so neither this nor the next rule is for it.
+
+A file below a directory of such a user is read only if it is of that user too,
+or if everybody may read it: whoever has a directory decides on the names in it.
+
+- This counts at any depth, so also in a directory of root in a home. What is
+  below the directories of two users is read only if everybody may.
+- A directory where several users can put files is of no user, so what is below it is read only if
+  everybody may: one that everybody may write, and one of root that a group may write
+  without the sticky bit. In `/tmp` this ends at a directory of root, as nobody else can move it.
+  `/var/log` is an exception, because Ubuntu gives it to the group of its log service.
+- Otherwise the error is `not read: belongs to another user`. A collector notes
+  that and goes on.
+- `host_fs_stat` and listing are not affected: owner, mode and size stay known.
+- `/proc` and `/sys` are left out, as users give no names there.
+
 The file that is opened, listed or changed is the one that was checked:
-the resolved path is walked without following links again
-(`host_fs_at.go`). A path that does not resolve is reported as missing
+the path is walked one directory at a time, and what the walk holds open is
+used (`host_fs_at.go`). A path that does not resolve is reported as missing
 and not opened; `host_fs_stat` and `host_fs_readlink` still describe
 such a link itself. FIFOs, sockets and devices are refused with
 `not_regular_file`.

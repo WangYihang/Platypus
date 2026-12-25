@@ -331,7 +331,7 @@ func TestBulkBuildSweep(t *testing.T) {
 				return res.Task.ID
 			}
 			first, second := install(), install()
-			task, err := f.db.BulkTasks().Get(ctx, first)
+			task, err := f.db.BulkTasks().Get(ctx, storage.AllHosts(), first)
 			if err != nil {
 				t.Fatal(err)
 			}

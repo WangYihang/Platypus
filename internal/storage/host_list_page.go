@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -146,12 +147,12 @@ func (s HostSort) Valid() bool {
 // hostSearchCols are the columns Query matches.
 var hostSearchCols = []string{"hostname", "primary_alias", "id", "agent_id", "primary_ip", "os", "platform"}
 
-// ListPage returns one page of the live hosts that match o. SQL filters, sorts
+// ListPage returns one page of the live hosts in reach that match o. SQL filters, sorts
 // and counts. The cursor has the sort value, hostname and id of the last row,
 // so changes elsewhere in the list do not move a page. It also has the order,
 // which must be the same again, and OnlineAfter, so that who is online does
 // not change during a walk.
-func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, error) {
+func (r *HostRepo) ListPage(ctx context.Context, reach HostReach, o HostListOpts) (*HostPage, error) {
 	if len(o.ProjectIDs) == 0 {
 		return &HostPage{Hosts: []*Host{}}, nil
 	}
@@ -173,7 +174,7 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 		return nil, err
 	}
 
-	where, args := hostListWhere(o)
+	where, args := hostListWhere(reach, o)
 	out := &HostPage{}
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM hosts WHERE `+where, args...).Scan(&out.Total); err != nil { //nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
 		return nil, err
@@ -199,11 +200,11 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 	return out, nil
 }
 
-// ListAddresses returns the hosts matching o's filters, in no order and
+// ListAddresses returns the hosts in reach matching o's filters, in no order and
 // not paged, with only what tells where they are and whether they are
 // online: ID, ApprovalStatus, LastSeenAt, Unlinked and the addresses.
-func (r *HostRepo) ListAddresses(ctx context.Context, o HostListOpts) ([]*Host, error) {
-	where, args := hostListWhere(o)
+func (r *HostRepo) ListAddresses(ctx context.Context, reach HostReach, o HostListOpts) ([]*Host, error) {
+	where, args := hostListWhere(reach, o)
 	cols := `id, approval_status, last_seen_at, ` + hostUnlinkedSQL("hosts") + `, COALESCE(egress_ip, ''), COALESCE(public_ip, ''), COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '')`
 	rows, err := r.db.QueryContext(ctx, `SELECT `+cols+` FROM hosts WHERE `+where, args...) //nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
 	if err != nil {
@@ -270,11 +271,13 @@ func hostQuerySQL(o HostListOpts) (string, []any) {
 }
 
 // hostListWhere is the WHERE clause (without the keyword) of o's
-// filters and its args.
-func hostListWhere(o HostListOpts) (string, []any) {
+// filters and its args, for the hosts in reach.
+func hostListWhere(reach HostReach, o HostListOpts) (string, []any) {
 	var b strings.Builder
 	in, args := inList(o.ProjectIDs)
-	b.WriteString(`archived_at IS NULL AND project_id IN (` + in + `)`)
+	reached, reachArgs := reach.ofHosts()
+	b.WriteString(`archived_at IS NULL AND project_id IN (` + in + `)` + reached)
+	args = append(args, reachArgs...)
 	switch {
 	case len(o.IDs) > 0:
 		in, ids := inList(o.IDs)
@@ -290,8 +293,8 @@ func hostListWhere(o HostListOpts) (string, []any) {
 	}
 	if o.SharedMachine {
 		in, projects := inList(o.ProjectIDs)
-		b.WriteString(` AND approval_status <> 'pending' AND (project_id, hardware_key) IN (SELECT project_id, hardware_key FROM hosts WHERE project_id IN (` + in + `)` + sharedMachines + `)`)
-		args = append(append(args, projects...), o.OnlineAfter)
+		b.WriteString(` AND approval_status <> 'pending' AND (project_id, hardware_key) IN (SELECT project_id, hardware_key FROM hosts WHERE project_id IN (` + in + `)` + reached + sharedMachines + `)`)
+		args = append(append(append(args, projects...), reachArgs...), o.OnlineAfter)
 	}
 	if len(o.States) > 0 {
 		in, states := inList(o.States)
@@ -367,23 +370,23 @@ type HostFacets struct {
 	SharedMachine int `json:"shared_machine"`
 }
 
-// Facets counts the project's live hosts by each filter of ListPage.
-func (r *HostRepo) Facets(ctx context.Context, projectID string, onlineAfter time.Time) (*HostFacets, error) {
-	const (
-		live    = ` FROM hosts WHERE archived_at IS NULL AND project_id = ?`
-		decided = live + ` AND approval_status <> 'pending'`
-	)
+// Facets counts the project's live hosts in reach by each filter of ListPage.
+func (r *HostRepo) Facets(ctx context.Context, reach HostReach, projectID string, onlineAfter time.Time) (*HostFacets, error) {
+	reached, reachArgs := reach.ofHosts()
+	of := append([]any{projectID}, reachArgs...)
+	live := ` FROM hosts WHERE archived_at IS NULL AND project_id = ?` + reached
+	decided := live + ` AND approval_status <> 'pending'`
 	out := &HostFacets{}
 	for _, f := range []struct {
 		into  *[]HostFacet
 		query string
 		args  []any
 	}{
-		{&out.Status, `SELECT ` + hostStateExpr + ` AS v, COUNT(*) AS n` + live, []any{onlineAfter.UTC(), projectID}},
-		{&out.OS, `SELECT ` + hostPlatformExpr + ` AS v, COUNT(*) AS n` + decided, []any{projectID}},
-		{&out.MachineType, `SELECT COALESCE(machine_type, '') AS v, COUNT(*) AS n` + decided, []any{projectID}},
+		{&out.Status, `SELECT ` + hostStateExpr + ` AS v, COUNT(*) AS n` + live, append([]any{onlineAfter.UTC()}, of...)},
+		{&out.OS, `SELECT ` + hostPlatformExpr + ` AS v, COUNT(*) AS n` + decided, of},
+		{&out.MachineType, `SELECT COALESCE(machine_type, '') AS v, COUNT(*) AS n` + decided, of},
 		{&out.Tag, `SELECT CASE WHEN t.value = '' THEN t.key ELSE t.key || '=' || t.value END AS v, COUNT(*) AS n
-			FROM host_tags t WHERE t.host_id IN (SELECT id` + decided + `)`, []any{projectID}},
+			FROM host_tags t WHERE t.host_id IN (SELECT id` + decided + `)`, of},
 	} {
 		var err error
 		if *f.into, err = r.facet(ctx, f.query, f.args...); err != nil {
@@ -391,11 +394,11 @@ func (r *HostRepo) Facets(ctx context.Context, projectID string, onlineAfter tim
 		}
 	}
 	var shared, sharing int
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(n), 0) FROM (SELECT COUNT(*) AS n FROM hosts WHERE project_id = ?`+sharedMachines+`) AS m`,
-		projectID, onlineAfter.UTC()).Scan(&shared, &sharing); err != nil {
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(n), 0) FROM (SELECT COUNT(*) AS n FROM hosts WHERE project_id = ?`+reached+sharedMachines+`) AS m`, //nolint:gosec // G202: constant fragments, values bound via args
+		append(slices.Clone(of), onlineAfter.UTC())...).Scan(&shared, &sharing); err != nil {
 		return nil, fmt.Errorf("hosts: machines: %w", err)
 	}
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+decided+` AND COALESCE(machine_type, '') <> 'container'`, projectID).Scan(&out.Machines); err != nil {
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+decided+` AND COALESCE(machine_type, '') <> 'container'`, of...).Scan(&out.Machines); err != nil {
 		return nil, fmt.Errorf("hosts: machines: %w", err)
 	}
 	out.Machines += shared - sharing
@@ -403,10 +406,11 @@ func (r *HostRepo) Facets(ctx context.Context, projectID string, onlineAfter tim
 	return out, nil
 }
 
-// Builds are the agent builds the projects' live hosts run.
-func (r *HostRepo) Builds(ctx context.Context, projectIDs []string) ([]string, error) {
+// Builds are the agent builds the projects' live hosts in reach run.
+func (r *HostRepo) Builds(ctx context.Context, reach HostReach, projectIDs []string) ([]string, error) {
 	in, args := inList(projectIDs)
-	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT build_version FROM hosts WHERE archived_at IS NULL AND build_version <> '' AND project_id IN (`+in+`)`, args...) //nolint:gosec // G202: placeholders
+	reached, reachArgs := reach.ofHosts()
+	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT build_version FROM hosts WHERE archived_at IS NULL AND build_version <> '' AND project_id IN (`+in+`)`+reached, append(args, reachArgs...)...) //nolint:gosec // G202: placeholders
 	if err != nil {
 		return nil, fmt.Errorf("hosts: builds: %w", err)
 	}

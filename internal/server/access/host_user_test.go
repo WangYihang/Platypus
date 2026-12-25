@@ -82,13 +82,10 @@ var openWithHostUser = lines(`
 	GET /api/v1/projects/:pid/scripts/:id
 	GET /api/v1/projects/:pid/transfers
 	POST /api/v1/projects/:pid/agents/bulk/connect
-	POST /api/v1/projects/:pid/agents/bulk/plugin_call
 	POST /api/v1/projects/:pid/agents/bulk/sys_info
 	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel
 	POST /api/v1/projects/:pid/inventory/compare/read
-	POST /api/v1/projects/:pid/resumable-job-schedules
 	DELETE /api/v1/projects/:pid/resumable-job-schedules/:sid
-	POST /api/v1/projects/:pid/resumable-jobs
 	POST /api/v1/projects/:pid/resumable-jobs/:jid/cancel
 	POST /api/v1/projects/:pid/transfers/:id/cancel
 	list_host_listeners

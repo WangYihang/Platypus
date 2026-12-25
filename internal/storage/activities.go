@@ -307,10 +307,13 @@ type ActivityFilter struct {
 	// FullCommands: the caller may see complete commands. Without it the rows
 	// lack them, and Search does not find what is only there.
 	FullCommands bool
-	From         time.Time
-	To           time.Time
-	Limit        int
-	Cursor       string // opaque keyset cursor from a prior page
+	// Viewer is the id of the user who asks: what they did themselves is there
+	// also when they do not reach the host.
+	Viewer string
+	From   time.Time
+	To     time.Time
+	Limit  int
+	Cursor string // opaque keyset cursor from a prior page
 }
 
 // DefaultActivityListLimit is applied when Filter.Limit <= 0.
@@ -319,10 +322,10 @@ const DefaultActivityListLimit = 50
 // MaxActivityListLimit caps runaway requests at the handler boundary.
 const MaxActivityListLimit = 200
 
-// List returns a page of activities matching the filter, newest first,
-// plus an opaque cursor that the caller can pass back to fetch the next
+// List returns a page of activities matching the filter, newest first, those
+// about hosts in reach (see Viewer), plus an opaque cursor that the caller can pass back to fetch the next
 // page. When there are no more rows the returned cursor is "".
-func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity, string, error) {
+func (r *ActivityRepo) List(ctx context.Context, reach HostReach, f ActivityFilter) ([]*Activity, string, error) {
 	limit := f.Limit
 	if limit <= 0 {
 		limit = DefaultActivityListLimit
@@ -342,7 +345,7 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 		       request_id, session_id, meta, count, last_at,
 		       ` + command + `, full_command IS NOT NULL
 		  FROM activities`
-	where, args := activityWhere(f, r.dialect)
+	where, args := activityWhere(reach, f, r.dialect)
 
 	// Keyset cursor: (at DESC, id DESC). The cursor encodes the last row
 	// returned; WHERE (at, id) < (cursor.at, cursor.id) in the reverse
@@ -410,9 +413,9 @@ const ActivityCountCap = 10000
 // to ActivityCountCap. capped is true when more rows match than the
 // cap; n is then ActivityCountCap. Useful for the header count; callers
 // may skip it on hot paths.
-func (r *ActivityRepo) Count(ctx context.Context, f ActivityFilter) (n int64, capped bool, err error) {
+func (r *ActivityRepo) Count(ctx context.Context, reach HostReach, f ActivityFilter) (n int64, capped bool, err error) {
 	f.Cursor = ""
-	where, args := activityWhere(f, r.dialect)
+	where, args := activityWhere(reach, f, r.dialect)
 	q := appendWhere(`SELECT 1 FROM activities`, where) + ` LIMIT ?`
 	args = append(args, ActivityCountCap+1)
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM (`+q+`)`, activityArgs(f, r.dialect, args)...).Scan(&n); err != nil {

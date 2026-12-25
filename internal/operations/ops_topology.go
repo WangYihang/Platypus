@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -24,6 +25,9 @@ type TopologyResult struct {
 	// Through is the agent id of the host that a host's link goes through, or
 	// went when it was last online, by agent id. Without it: directly.
 	Through map[string]string
+	// ThroughAnother holds the hosts, by agent id, whose link goes or went through
+	// one that the caller does not see.
+	ThroughAnother map[string]bool
 	// Usage is what those hosts use now, by host id: see currentUsage.
 	Usage map[string]*HostUsageNow
 }
@@ -41,19 +45,20 @@ type LinkTrafficResult struct {
 }
 
 func (s *Service) registerTopology() {
-	s.LinkTraffic = define(s, Spec{Name: "link_traffic", Action: authz.HostsRead}, s.linkTraffic)
-	s.Topology = define(s, Spec{Name: "topology", Action: authz.HostsRead}, s.topology)
+	s.LinkTraffic = define(s, Spec{Name: "link_traffic", Action: authz.HostsRead, Reach: ReachFiltered}, s.linkTraffic)
+	s.Topology = define(s, Spec{Name: "topology", Action: authz.HostsRead, Reach: ReachFiltered}, s.topology)
 }
 
-func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*TopologyResult, error) {
-	hosts, err := s.db.Hosts().ListByProject(ctx, req.Project)
+func (s *Service) topology(ctx context.Context, c *Call, req *ProjectRequest) (*TopologyResult, error) {
+	reach := c.visible()
+	hosts, err := s.db.Hosts().ListByProject(ctx, reach, req.Project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	out := &TopologyResult{Hosts: hosts, LiveSessions: map[string][]*storage.Session{}, Linked: map[string]bool{}}
 	// Best effort: a failed session read leaves the hosts without
 	// sessions rather than failing the view.
-	live, _ := s.db.Sessions().ListLiveForProject(ctx, req.Project)
+	live, _ := s.db.Sessions().ListLiveForProject(ctx, reach, req.Project)
 	for _, sess := range live {
 		out.LiveSessions[sess.HostID] = append(out.LiveSessions[sess.HostID], sess)
 	}
@@ -72,20 +77,37 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read how hosts are connected", Err: err}
 	}
-	out.Through = map[string]string{}
+	known := func(agent string) bool {
+		return slices.ContainsFunc(hosts, func(h *storage.Host) bool { return h.AgentID == agent })
+	}
+	out.Through, out.ThroughAnother = map[string]string{}, map[string]bool{}
 	for _, w := range ways {
-		if w.Next != "" {
+		switch {
+		case w.Next == "" || reach.Limited() && !known(w.AgentID):
+		case reach.Limited() && !known(w.Next):
+			out.ThroughAnother[w.AgentID] = true
+		default:
 			out.Through[w.AgentID] = w.Next
 		}
 	}
 	return out, nil
 }
 
-func (s *Service) linkTraffic(_ context.Context, _ *Call, req *ProjectRequest) (*LinkTrafficResult, error) {
+func (s *Service) linkTraffic(ctx context.Context, c *Call, req *ProjectRequest) (*LinkTrafficResult, error) {
+	reach := c.visible()
 	if s.links == nil {
 		return &LinkTrafficResult{}, nil
 	}
 	rates, known := s.links.Rates(req.Project, time.Now())
 	maps.DeleteFunc(rates, func(_ string, r core.LinkRate) bool { return r.ToAgent+r.FromAgent < busyBytesPerSecond })
+	if reach.Limited() {
+		hosts, err := s.db.Hosts().ListByProject(ctx, reach, req.Project)
+		if err != nil {
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
+		}
+		maps.DeleteFunc(rates, func(agent string, _ core.LinkRate) bool {
+			return !slices.ContainsFunc(hosts, func(h *storage.Host) bool { return h.AgentID == agent })
+		})
+	}
 	return &LinkTrafficResult{Known: known, Busy: rates}, nil
 }

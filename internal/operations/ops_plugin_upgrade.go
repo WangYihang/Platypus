@@ -118,17 +118,17 @@ type BulkUpgradePluginRequest struct {
 }
 
 func (s *Service) registerPluginUpgrades() {
-	s.PluginUpgradePreview = define(s, Spec{Name: "plugin_upgrade_preview", Action: authz.PluginsRead}, s.pluginUpgradePreview)
+	s.PluginUpgradePreview = define(s, Spec{Name: "plugin_upgrade_preview", Action: authz.PluginsRead, Reach: ReachHost}, s.pluginUpgradePreview)
 	s.UpgradePlugin = define(s, Spec{
-		Name: "upgrade_plugin", Action: authz.PluginsManage, SideEffect: Destructive,
+		Name: "upgrade_plugin", Action: authz.PluginsManage, Reach: ReachHost, SideEffect: Destructive,
 		Audit: pluginAudit("plugin.upgrade"),
 	}, s.upgradePlugin)
 	s.BulkUpgradePlugin = define(s, Spec{
-		Name: "bulk_upgrade_plugin", Action: authz.PluginsManage, SideEffect: Destructive, RateLimited: true,
+		Name: "bulk_upgrade_plugin", Action: authz.PluginsManage, Reach: ReachHost, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.upgrade.bulk", Target: TargetProject},
 	}, s.bulkUpgradePlugin)
 	s.PluginUpdates = define(s, Spec{
-		Name: "plugin_updates", Action: authz.PluginsRead,
+		Name: "plugin_updates", Action: authz.PluginsRead, Reach: ReachFiltered,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.updates.list", Reads: true, Target: TargetProject},
 	}, s.pluginUpdates)
 }

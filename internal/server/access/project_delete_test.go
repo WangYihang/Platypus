@@ -44,7 +44,7 @@ func TestDeleteProject(t *testing.T) {
 		close(ended)
 	}()
 	for range 100 { // the link writes its session
-		if live, err := s.db.Sessions().ListLiveForProject(t.Context(), s.here.id); err == nil && len(live) > 0 {
+		if live, err := s.db.Sessions().ListLiveForProject(t.Context(), storage.AllHosts(), s.here.id); err == nil && len(live) > 0 {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -78,7 +78,7 @@ func TestDeleteProject(t *testing.T) {
 		t.Errorf("the cast is still there: %v", err)
 	}
 	for range 100 { // the log is written in the background
-		log, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{ProjectID: &s.here.id, Actions: []string{"project.delete"}})
+		log, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{ProjectID: &s.here.id, Actions: []string{"project.delete"}})
 		must(t, err)
 		if len(log) > 0 && log[len(log)-1].TargetLabel == "here" {
 			return

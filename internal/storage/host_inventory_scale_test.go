@@ -95,7 +95,7 @@ func TestCommandHistoryPagingLimits(t *testing.T) {
 		{storage.CommandHistorySearch{HostIDs: []string{hosts[1].ID, hosts[2].ID}}, 200, 20},
 	} {
 		c.search.ProjectID = f.Projects[0].ID
-		page, err := repo.Search(ctx, c.search)
+		page, err := repo.Search(ctx, storage.AllHosts(), c.search)
 		if err != nil || page.Limit != c.wantLimit || page.Total != c.want || len(page.Entries) != min(c.wantLimit, c.want) {
 			t.Fatalf("%+v: limit %d, total %d, %d entries, err %v; want limit %d, total %d",
 				c.search, page.Limit, page.Total, len(page.Entries), err, c.wantLimit, c.want)
@@ -261,7 +261,7 @@ func BenchmarkInventoryHistorySearch(b *testing.B) {
 		c.s.ProjectID = f.Projects[0].ID
 		b.Run(fmt.Sprintf("%s/rows=%d/%s", storagetest.Engine(), total, c.name), func(b *testing.B) {
 			for b.Loop() {
-				page, err := repo.Search(ctx, c.s)
+				page, err := repo.Search(ctx, storage.AllHosts(), c.s)
 				if err != nil || len(page.Entries) != c.want {
 					b.Fatalf("%d entries, %v", len(page.Entries), err)
 				}

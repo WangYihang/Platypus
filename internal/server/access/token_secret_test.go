@@ -223,7 +223,7 @@ func TestNewSecretIsRecorded(t *testing.T) {
 	for i := 0; len(rows) < 2 && i < 100; i++ {
 		time.Sleep(20 * time.Millisecond)
 		var err error
-		rows, _, err = s.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{"pat.new_secret", "pat.end_old_secret"}})
+		rows, _, err = s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"pat.new_secret", "pat.end_old_secret"}})
 		must(t, err)
 	}
 	if len(rows) != 2 {

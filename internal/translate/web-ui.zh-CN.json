@@ -1450,6 +1450,9 @@
    "indirect_through": {
     "text": "它经由 {{host}} 连接。没有其他主机为它转接时，它就会离线。"
    },
+   "indirect_through_another": {
+    "text": "它经由另一台主机连接。没有其他主机为它转接时，它就会离线。"
+   },
    "item_new": {
     "text": "新增：{{name}}"
    },

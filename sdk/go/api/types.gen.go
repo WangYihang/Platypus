@@ -59,6 +59,13 @@ type AccessLevelsJSON struct {
 	Unused []string `json:"unused"`
 }
 
+type AccessResponse struct {
+	// HostTags: the caller sees only the hosts of the project with all of these
+	// tags. Left out for every host.
+	HostTags    []string           `json:"host_tags,omitzero"`
+	Permissions []PermissionAccess `json:"permissions"`
+}
+
 type Account struct {
 	// AuthorizedKeys counts the account's keys that were kept.
 	AuthorizedKeys      int64          `json:"authorized_keys"`
@@ -195,9 +202,15 @@ type ActivityView struct {
 }
 
 type AddMemberRequest struct {
+	// AllHosts takes the limit to chosen hosts away.
+	AllHosts *bool `json:"all_hosts,omitzero"`
 	// EndsAt is when the access ends by itself. Without it, a member keeps the
 	// end they have, and a new one has none.
 	EndsAt *string `json:"ends_at,omitzero"`
+	// HostTags let the member see only hosts that have all of these tags, each
+	// "key" or "key=value". Without them, a member keeps the ones they have, and a
+	// new one sees every host.
+	HostTags []string `json:"host_tags,omitzero"`
 	// NoEnd takes the end away.
 	NoEnd    *bool   `json:"no_end,omitzero"`
 	Role     string  `json:"role"`
@@ -4775,7 +4788,12 @@ type McpSettings struct {
 
 type MemberResponse struct {
 	// EndsAt is when the access ends by itself, if it does.
-	EndsAt   string `json:"ends_at,omitzero"`
+	EndsAt string `json:"ends_at,omitzero"`
+	// HostTags are the tags that a host must all have for the member to see it.
+	// Left out for somebody who sees only some hosts themselves.
+	HostTags []string `json:"host_tags,omitzero"`
+	// Limited: only some of the project's hosts.
+	Limited  bool   `json:"limited,omitzero"`
 	Role     string `json:"role"`
 	UserID   string `json:"user_id"`
 	Username string `json:"username"`
@@ -6714,7 +6732,8 @@ type ServerInfoResponse struct {
 	MemAllocBytes    int64 `json:"mem_alloc_bytes"`
 	// Network identity.
 	PublicAddr string `json:"public_addr"`
-	// Counts over all projects, absent for a token for chosen projects.
+	// Counts over all projects, absent for a token for chosen projects and
+	// for who sees only some hosts of one.
 	//
 	// SessionCount stays as the legacy "live agent count" alias for
 	// backwards-compat with older clients; new fields are
@@ -7232,7 +7251,10 @@ type TopologyLink struct {
 	B string `json:"b"`
 	// RTTNs is from B to the server and back, also if A is a host between.
 	RttNs int64 `json:"rtt_ns,omitzero"`
-	Up    bool  `json:"up"`
+	// ThroughAnother: B is connected through a host that you do not see, and A is
+	// the server.
+	ThroughAnother bool `json:"through_another,omitzero"`
+	Up             bool `json:"up"`
 }
 
 type TopologyLinkTraffic struct {
@@ -7662,16 +7684,24 @@ type UserListing struct {
 type UserProject struct {
 	// EndsAt is when the access ends by itself, if it does.
 	EndsAt string `json:"ends_at,omitzero"`
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Role   string `json:"role"`
+	// HostTags are the tags that a host must all have for the member to see it.
+	// Left out for somebody who sees only some hosts themselves.
+	HostTags []string `json:"host_tags,omitzero"`
+	ID       string   `json:"id"`
+	// Limited: only some of the project's hosts.
+	Limited bool   `json:"limited,omitzero"`
+	Name    string `json:"name"`
+	Role    string `json:"role"`
 }
 
 type UserProjectRole struct {
 	// EndsAt is when the access ends by itself. Without it, it has no end.
-	EndsAt    *string `json:"ends_at,omitzero"`
-	ProjectID string  `json:"project_id"`
-	Role      string  `json:"role"`
+	EndsAt *string `json:"ends_at,omitzero"`
+	// HostTags let the user see only hosts that have all of these tags, each
+	// "key" or "key=value". Without them, every host.
+	HostTags  []string `json:"host_tags,omitzero"`
+	ProjectID string   `json:"project_id"`
+	Role      string   `json:"role"`
 }
 
 type UserSession struct {

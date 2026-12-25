@@ -230,22 +230,22 @@ func (s *Service) registerAlertChannels() {
 	audit := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryAdmin, Action: action, Target: TargetProject}
 	}
-	s.ListAlertChannels = define(s, Spec{Name: "list_alert_channels", Action: authz.AlertsManage}, s.listAlertChannels)
-	s.ListAlertChannelDeliveries = define(s, Spec{Name: "list_alert_channel_deliveries", Action: authz.AlertsManage}, s.listAlertChannelDeliveries)
+	s.ListAlertChannels = define(s, Spec{Name: "list_alert_channels", Action: authz.AlertsManage, Reach: ReachRefused}, s.listAlertChannels)
+	s.ListAlertChannelDeliveries = define(s, Spec{Name: "list_alert_channel_deliveries", Action: authz.AlertsManage, Reach: ReachRefused}, s.listAlertChannelDeliveries)
 	s.CreateAlertChannel = define(s, Spec{
-		Name: "create_alert_channel", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_channel.create"),
+		Name: "create_alert_channel", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert_channel.create"),
 	}, s.createAlertChannel)
 	s.UpdateAlertChannel = define(s, Spec{
-		Name: "update_alert_channel", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_channel.update"),
+		Name: "update_alert_channel", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("alert_channel.update"),
 	}, s.updateAlertChannel)
 	s.DeleteAlertChannel = define(s, Spec{
-		Name: "delete_alert_channel", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_channel.delete"),
+		Name: "delete_alert_channel", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("alert_channel.delete"),
 	}, s.deleteAlertChannel)
 	s.TestAlertChannel = define(s, Spec{
-		Name: "test_alert_channel", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_channel.test"),
+		Name: "test_alert_channel", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert_channel.test"),
 	}, s.testAlertChannel)
 	s.RetryAlertDelivery = define(s, Spec{
-		Name: "retry_alert_delivery", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_delivery.retry"),
+		Name: "retry_alert_delivery", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert_delivery.retry"),
 	}, s.retryAlertDelivery)
 }
 

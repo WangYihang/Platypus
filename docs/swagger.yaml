@@ -12629,6 +12629,22 @@ definitions:
     - server
     - unused
     type: object
+  internal_api.accessResponse:
+    properties:
+      host_tags:
+        description: |-
+          HostTags: the caller sees only the hosts of the project with all of these
+          tags. Left out for every host.
+        items:
+          type: string
+        type: array
+      permissions:
+        items:
+          $ref: '#/definitions/internal_api.permissionAccess'
+        type: array
+    required:
+    - permissions
+    type: object
   internal_api.accountPATDetail:
     properties:
       addresses:
@@ -12783,11 +12799,24 @@ definitions:
     type: object
   internal_api.addMemberRequest:
     properties:
+      all_hosts:
+        description: AllHosts takes the limit to chosen hosts away.
+        type: boolean
       ends_at:
         description: |-
           EndsAt is when the access ends by itself. Without it, a member keeps the
           end they have, and a new one has none.
         type: string
+      host_tags:
+        description: |-
+          HostTags let the member see only hosts that have all of these tags, each
+          "key" or "key=value". Without them, a member keeps the ones they have, and a
+          new one sees every host.
+        example:
+        - role=web
+        items:
+          type: string
+        type: array
       no_end:
         description: NoEnd takes the end away.
         type: boolean
@@ -15050,6 +15079,16 @@ definitions:
       ends_at:
         description: EndsAt is when the access ends by itself, if it does.
         type: string
+      host_tags:
+        description: |-
+          HostTags are the tags that a host must all have for the member to see it.
+          Left out for somebody who sees only some hosts themselves.
+        items:
+          type: string
+        type: array
+      limited:
+        description: 'Limited: only some of the project''s hosts.'
+        type: boolean
       role:
         type: string
       user_id:
@@ -15934,7 +15973,8 @@ definitions:
         type: string
       session_count:
         description: |-
-          Counts over all projects, absent for a token for chosen projects.
+          Counts over all projects, absent for a token for chosen projects and
+          for who sees only some hosts of one.
 
           SessionCount stays as the legacy "live agent count" alias for
           backwards-compat with older clients; new fields are
@@ -16163,6 +16203,11 @@ definitions:
       rtt_ns:
         description: RTTNs is from B to the server and back, also if A is a host between.
         type: integer
+      through_another:
+        description: |-
+          ThroughAnother: B is connected through a host that you do not see, and A is
+          the server.
+        type: boolean
       up:
         type: boolean
     required:
@@ -16744,8 +16789,18 @@ definitions:
       ends_at:
         description: EndsAt is when the access ends by itself, if it does.
         type: string
+      host_tags:
+        description: |-
+          HostTags are the tags that a host must all have for the member to see it.
+          Left out for somebody who sees only some hosts themselves.
+        items:
+          type: string
+        type: array
       id:
         type: string
+      limited:
+        description: 'Limited: only some of the project''s hosts.'
+        type: boolean
       name:
         type: string
       role:
@@ -16761,6 +16816,15 @@ definitions:
         description: EndsAt is when the access ends by itself. Without it, it has
           no end.
         type: string
+      host_tags:
+        description: |-
+          HostTags let the user see only hosts that have all of these tags, each
+          "key" or "key=value". Without them, every host.
+        example:
+        - role=web
+        items:
+          type: string
+        type: array
       project_id:
         type: string
       role:
@@ -17399,12 +17463,7 @@ paths:
         "200":
           description: OK
           schema:
-            properties:
-              permissions:
-                items:
-                  $ref: '#/definitions/internal_api.permissionAccess'
-                type: array
-            type: object
+            $ref: '#/definitions/internal_api.accessResponse'
       security:
       - BearerAuth: []
       summary: Say what you may do
@@ -19327,8 +19386,8 @@ paths:
     get:
       description: Returns the server's build version/commit/date, process start time,
         public ingress address, runtime stats (goroutines, memory), and cross-project
-        host/session counts, which a token for chosen projects does not get. Intended
-        for 1 Hz status-bar polling.
+        host/session counts, which a token for chosen projects or a member with a
+        limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
       operationId: get_server_info
       produces:
       - application/json
@@ -33653,7 +33712,9 @@ paths:
         Name the user by user_id or by username; by username only somebody who is
         not a member yet. The caller must hold every permission of the role, and
         of the role the member has; one whose own access ends gives and changes nothing
-        that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
+        that lasts longer. With ends_at the access ends by itself. With host_tags the member
+        sees only the hosts with all of these tags, and what is about the whole project is
+        refused. Needs projects:settings.
       operationId: add_project_member
       parameters:
       - description: Project ID
@@ -33688,6 +33749,7 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: a member already, or the last admin whose access has no end
+            and no limit
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":
@@ -33696,10 +33758,13 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Add a member, or change their role or the end of their access
+      summary: Add a member, or change their role, the end of their access or their
+        hosts
       tags:
       - projects
       x-example:
+        host_tags:
+        - role=web
         role: operator
         username: alice
       x-permissions:

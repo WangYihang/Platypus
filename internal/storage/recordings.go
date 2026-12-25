@@ -217,14 +217,14 @@ func (r *RecordingsRepo) query(ctx context.Context, q string, args ...any) ([]*T
 	return out, rows.Err()
 }
 
-// List returns rows newest-first for the given filter. When Limit is 0
+// List returns rows about hosts in reach, newest-first, for the given filter. When Limit is 0
 // it defaults to 50; pass a negative number to disable.
-func (r *RecordingsRepo) List(ctx context.Context, f RecordingFilter) ([]*TerminalRecording, string, error) {
+func (r *RecordingsRepo) List(ctx context.Context, reach HostReach, f RecordingFilter) ([]*TerminalRecording, string, error) {
 	by, err := pickOrder(f.SortOpts, newestFirst("started_at", "started_at"), recordingOrders...)
 	if err != nil {
 		return nil, "", err
 	}
-	conds, args := buildRecordingWhere(f)
+	conds, args := buildRecordingWhere(reach, f)
 	after, afterArgs, err := by.after(f.Cursor)
 	if err != nil {
 		return nil, "", err
@@ -257,12 +257,12 @@ func recordingKey(by listOrder, rec *TerminalRecording) string {
 	return timeKey(rec.StartedAt)
 }
 
-// Count returns the total number of rows matching the filter (ignoring
+// Count returns the total number of rows List has for the filter (ignoring
 // cursor / limit). Used by the list endpoint to populate the page
 // counter.
-func (r *RecordingsRepo) Count(ctx context.Context, f RecordingFilter) (int, error) {
+func (r *RecordingsRepo) Count(ctx context.Context, reach HostReach, f RecordingFilter) (int, error) {
 	q := "SELECT COUNT(*) FROM terminal_recordings"
-	conds, args := buildRecordingWhere(f)
+	conds, args := buildRecordingWhere(reach, f)
 	if len(conds) > 0 {
 		q += " WHERE " + strings.Join(conds, " AND ")
 	}
@@ -317,9 +317,8 @@ func (r *RecordingsRepo) MarkDeadReplicasAbandoned(ctx context.Context, msg stri
 	return res.RowsAffected()
 }
 
-func buildRecordingWhere(f RecordingFilter) ([]string, []any) {
-	var conds []string
-	var args []any
+func buildRecordingWhere(reach HostReach, f RecordingFilter) ([]string, []any) {
+	conds, args := reach.among("terminal_recordings", nil, nil)
 	if f.ProjectID != "" {
 		conds = append(conds, "project_id = ?")
 		args = append(args, f.ProjectID)

@@ -114,13 +114,14 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
     const { id, name, state, machine, link } = host;
     const os = { ...machine.sys_info, os: machine.os };
     const { tone, label } = hostState(machine);
+    const by = link?.through_another ? t("topology:graph.another") : through;
     const rtt = state === "online" ? link?.rtt_ns : undefined;
     const more = state === "offline" ? fromNowPrecise(machine.last_seen_at) : rttText(rtt);
     const rate = trafficText(traffic);
     const roomy = height > LOW;
     const usage = roomy ? usageOf(t, host) : [];
     const used = usage.map((u) => `${u.label} ${u.text}`);
-    const spoken = [name, osName(os), label, more, rate, ...used, through && t("topology:graph.through", { host: through })];
+    const spoken = [name, osName(os), label, more, rate, ...used, by && t("topology:graph.through", { host: by })];
     return (
         <>
             {ENDS}

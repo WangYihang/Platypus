@@ -346,17 +346,17 @@ type Vulnerability struct {
 }
 
 // hosts is a SELECT of cols of the hosts that match f.
-func (f VulnerabilityFilter) hosts(cols string) (string, []any) {
+func (f VulnerabilityFilter) hosts(reach HostReach, cols string) (string, []any) {
 	q, args := equal(`SELECT `+cols+comparedHosts, []any{f.ProjectID}, "l.host_id", f.HostID)
-	scope, scopeArgs := f.Scope.sql()
+	scope, scopeArgs := f.Scope.within(reach)
 	return q + scope, append(args, scopeArgs...)
 }
 
 // matching starts a SELECT with the packages k that match f and on how many
 // hosts each is, and has the condition on their vulnerabilities v. Hosts are
 // counted first: they are many, versions are few.
-func (f VulnerabilityFilter) matching() (with string, args []any, where string, whereArgs []any) {
-	hosts, args := f.hosts("l.host_id")
+func (f VulnerabilityFilter) matching(reach HostReach) (with string, args []any, where string, whereArgs []any) {
+	hosts, args := f.hosts(reach, "l.host_id")
 	args = append(args, f.ProjectID)
 	packages, args := equal("", args, "k.package", f.Package)
 	if f.NoKernel {
@@ -383,9 +383,11 @@ const markedEverywhere = ` LEFT JOIN expected_problems e ON e.project_id = ? AND
 	AND e.host_id = '' AND e.severity_rank <= v.severity_rank`
 
 // grouped is a SELECT of the vulnerabilities that match f, one row for each.
-func (f VulnerabilityFilter) grouped() (string, []any) {
-	with, args, where, whereArgs := f.matching()
+func (f VulnerabilityFilter) grouped(reach HostReach) (string, []any) {
+	with, args, where, whereArgs := f.matching(reach)
 	marked, marks := equal(` WHERE e.project_id = ? AND e.kind = 'vulnerabilities' AND e.host_id <> ''`, []any{f.ProjectID}, "e.host_id", f.HostID)
+	reached, reachArgs := reach.ofRows("e")
+	marked, marks = marked+reached, append(marks, reachArgs...)
 	args = append(append(append(args, marks...), f.ProjectID), whereArgs...)
 	return with + `, marked AS (SELECT v.item, v.problem, COUNT(*) AS hosts
 			FROM expected_problems e JOIN ` + hostVulnerabilities + ` v ON v.host_id = e.host_id AND v.item = e.item AND v.problem = e.problem
@@ -400,7 +402,7 @@ func (f VulnerabilityFilter) grouped() (string, []any) {
 // List returns one page of the vulnerabilities, the worst first and of those the
 // ones on most hosts. Those that are marked on every host are left out unless
 // expected is set.
-func (r *VulnerabilitiesRepo) List(ctx context.Context, f VulnerabilityFilter, expected bool, page PageOpts) ([]*Vulnerability, string, error) {
+func (r *VulnerabilitiesRepo) List(ctx context.Context, reach HostReach, f VulnerabilityFilter, expected bool, page PageOpts) ([]*Vulnerability, string, error) {
 	by, err := pickOrder(f.SortOpts,
 		listOrder{name: "severity", expr: "worst", parse: anyKey(keyInt)},
 		listOrder{name: "hosts", expr: "hosts", parse: anyKey(keyInt)},
@@ -408,7 +410,7 @@ func (r *VulnerabilitiesRepo) List(ctx context.Context, f VulnerabilityFilter, e
 	if err != nil {
 		return nil, "", err
 	}
-	grouped, args := f.grouped()
+	grouped, args := f.grouped(reach)
 	q := `SELECT * FROM (SELECT g.*, g.severity_rank * 1000000000 - g.hosts AS worst FROM (` + grouped + `) g) found WHERE 1 = 1`
 	if !expected {
 		q += ` AND expected < hosts`
@@ -446,12 +448,12 @@ func (r *VulnerabilitiesRepo) List(ctx context.Context, f VulnerabilityFilter, e
 	for i, v := range rows {
 		out[i], byID[v.id] = v.Vulnerability, v.Vulnerability
 	}
-	return out, next, r.versions(ctx, f, byID)
+	return out, next, r.versions(ctx, reach, f, byID)
 }
 
 // versions adds to each of found, by id and package, what its hosts have
 // installed, what repairs it, and the mark that covers it.
-func (r *VulnerabilitiesRepo) versions(ctx context.Context, f VulnerabilityFilter, found map[string]*Vulnerability) error {
+func (r *VulnerabilitiesRepo) versions(ctx context.Context, reach HostReach, f VulnerabilityFilter, found map[string]*Vulnerability) error {
 	if len(found) == 0 {
 		return nil
 	}
@@ -459,7 +461,7 @@ func (r *VulnerabilitiesRepo) versions(ctx context.Context, f VulnerabilityFilte
 	for _, v := range found {
 		ids = append(ids, v.ID)
 	}
-	with, args, where, whereArgs := f.matching()
+	with, args, where, whereArgs := f.matching(reach)
 	list, vals := inList(ids)
 	args = append(append(append(args, f.ProjectID), whereArgs...), vals...)
 	if _, err := queryRows(ctx, r.db, with+` SELECT v.vulnerability || ' ' || v.package, MAX(o.installed), COUNT(DISTINCT o.installed), MAX(v.fixed), COUNT(DISTINCT NULLIF(v.fixed, '')),
@@ -533,8 +535,8 @@ type VulnerabilityCounts struct {
 }
 
 // Count counts the vulnerabilities that match f.
-func (r *VulnerabilitiesRepo) Count(ctx context.Context, f VulnerabilityFilter) (*VulnerabilityCounts, error) {
-	grouped, args := f.grouped()
+func (r *VulnerabilitiesRepo) Count(ctx context.Context, reach HostReach, f VulnerabilityFilter) (*VulnerabilityCounts, error) {
+	grouped, args := f.grouped(reach)
 	out := &VulnerabilityCounts{}
 	at := map[string]int{}
 	_, err := queryRows(ctx, r.db, `SELECT package, severity_rank, CASE WHEN expected < hosts THEN 0 ELSE 1 END AS marked, COUNT(*)
@@ -580,8 +582,8 @@ type VulnerableHost struct {
 
 // Hosts returns one page of the hosts that have f.Vulnerability in f.Package, by
 // name.
-func (r *VulnerabilitiesRepo) Hosts(ctx context.Context, f VulnerabilityFilter, page PageOpts) ([]*VulnerableHost, string, error) {
-	hosts, args := f.hosts(`l.host_id, l.project_id, COALESCE(NULLIF(l.primary_alias, ''), l.hostname, '') AS hostname`)
+func (r *VulnerabilitiesRepo) Hosts(ctx context.Context, reach HostReach, f VulnerabilityFilter, page PageOpts) ([]*VulnerableHost, string, error) {
+	hosts, args := f.hosts(reach, `l.host_id, l.project_id, COALESCE(NULLIF(l.primary_alias, ''), l.hostname, '') AS hostname`)
 	args = append(args, f.Package, f.Vulnerability)
 	q := `SELECT * FROM (SELECT p.host_id AS id, o.hostname, k.installed, p.fixed, p.pro, p.severity, p.since_unix,
 			e.host_id AS marked_on, COALESCE(e.note, ''), COALESCE(e.marked_by, ''), COALESCE(e.marked_at_unix, 0)
@@ -612,11 +614,12 @@ func (r *VulnerabilitiesRepo) Hosts(ctx context.Context, f VulnerabilityFilter, 
 
 // States counts the hosts of a project by the state of their comparison, without
 // those that the policy leaves out.
-func (r *VulnerabilitiesRepo) States(ctx context.Context, projectID string) (map[string]int, error) {
+func (r *VulnerabilitiesRepo) States(ctx context.Context, reach HostReach, projectID string) (map[string]int, error) {
+	reached, reachArgs := reach.ofHosts()
 	out := map[string]int{}
 	_, err := queryRows(ctx, r.db, `SELECT COALESCE(c.state, '`+VulnerabilitiesNever+`') AS state, COUNT(*)
-		  FROM (SELECT l.host_id`+comparedHosts+`) h LEFT JOIN host_vulnerability_checks c ON c.host_id = h.host_id
-		 GROUP BY COALESCE(c.state, '`+VulnerabilitiesNever+`')`, []any{projectID}, 0,
+		  FROM (SELECT l.host_id`+comparedHosts+reached+`) h LEFT JOIN host_vulnerability_checks c ON c.host_id = h.host_id
+		 GROUP BY COALESCE(c.state, '`+VulnerabilitiesNever+`')`, append([]any{projectID}, reachArgs...), 0,
 		func(row rowScanner) (n int, err error) {
 			var state string
 			err = row.Scan(&state, &n)
@@ -657,9 +660,9 @@ type HostVulnerablePackage struct{ HostID, Hostname, Package, Severity string }
 // OnHosts returns up to limit packages of hosts with a vulnerability that matches
 // f, the worst first, how many there are and on how many hosts. Marks for one
 // host alone do not count here.
-func (r *VulnerabilitiesRepo) OnHosts(ctx context.Context, f VulnerabilityFilter, limit int) (out []HostVulnerablePackage, total, hosts int, err error) {
-	with, args, where, whereArgs := f.matching()
-	on, onArgs := f.hosts(`l.host_id, COALESCE(NULLIF(l.primary_alias, ''), l.hostname, '') AS hostname`)
+func (r *VulnerabilitiesRepo) OnHosts(ctx context.Context, reach HostReach, f VulnerabilityFilter, limit int) (out []HostVulnerablePackage, total, hosts int, err error) {
+	with, args, where, whereArgs := f.matching(reach)
+	on, onArgs := f.hosts(reach, `l.host_id, COALESCE(NULLIF(l.primary_alias, ''), l.hostname, '') AS hostname`)
 	args = append(append(append(args, f.ProjectID), whereArgs...), onArgs...)
 	q := with + `, wanted AS (SELECT o.id, o.package, MIN(v.severity_rank) AS severity_rank FROM on_hosts o JOIN package_vulnerabilities v ON v.package_id = o.id` + markedEverywhere + `
 		 WHERE e.kind IS NULL` + where + ` GROUP BY o.id, o.package)

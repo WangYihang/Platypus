@@ -117,11 +117,11 @@ func assertCopiedRows(t *testing.T, src, dst *storage.DB, hostID string, lastAct
 	if err != nil || len(tok.SecretHash) != 32 || tok.MaxUses == nil || *tok.MaxUses != 3 {
 		t.Fatalf("copied token = %+v, %v", tok, err)
 	}
-	rows, _, err := dst.Activities().List(ctx, storage.ActivityFilter{Search: "cafe"})
+	rows, _, err := dst.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Search: "cafe"})
 	if err != nil || len(rows) != 1 || rows[0].TargetLabel != "Café menu" {
 		t.Fatalf("search on copy = %v, %v", rows, err)
 	}
-	rows, _, err = dst.Activities().List(ctx, storage.ActivityFilter{Search: "cat cafe", FullCommands: true})
+	rows, _, err = dst.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Search: "cat cafe", FullCommands: true})
 	if err != nil || len(rows) != 1 || rows[0].FullCommand != "cat Café menu" {
 		t.Fatalf("search of commands on copy = %v, %v", rows, err)
 	}

@@ -63,10 +63,13 @@ func (r *SessionRepo) ListForHost(ctx context.Context, hostID string, opts Sessi
 	return r.listPaged(ctx, []string{"host_id = ?"}, []any{hostID}, opts)
 }
 
-func (r *SessionRepo) ListLiveForProject(ctx context.Context, projectID string) ([]*Session, error) {
+// ListLiveForProject returns the project's open sessions on hosts in reach,
+// newest first.
+func (r *SessionRepo) ListLiveForProject(ctx context.Context, reach HostReach, projectID string) ([]*Session, error) {
+	reached, args := reach.ofRows("sessions")
 	return r.queryMany(ctx,
-		`WHERE project_id = ? AND disconnected_at IS NULL ORDER BY connected_at DESC`,
-		projectID)
+		`WHERE project_id = ? AND disconnected_at IS NULL`+reached+` ORDER BY connected_at DESC`,
+		append([]any{projectID}, args...)...)
 }
 
 // SessionListOpts narrows ListForProject. Zero-value (all fields nil/0)
@@ -91,13 +94,12 @@ type SessionListOpts struct {
 	PageOpts
 }
 
-// ListForProject returns a page of the project's sessions, newest
+// ListForProject returns a page of the project's sessions on hosts in reach, newest
 // first, with optional live, since and search filters, plus an opaque keyset
 // cursor for the next page ("" when exhausted). Powers the SessionsPage
 // list view and the dashboard time-series chart.
-func (r *SessionRepo) ListForProject(ctx context.Context, projectID string, opts SessionListOpts) ([]*Session, string, error) {
-	where := []string{"project_id = ?"}
-	args := []any{projectID}
+func (r *SessionRepo) ListForProject(ctx context.Context, reach HostReach, projectID string, opts SessionListOpts) ([]*Session, string, error) {
+	where, args := reach.among("sessions", []string{"project_id = ?"}, []any{projectID})
 	if opts.Live != nil {
 		if *opts.Live {
 			where = append(where, "disconnected_at IS NULL")

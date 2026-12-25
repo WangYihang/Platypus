@@ -555,13 +555,13 @@ func TestRunner_ScheduleFiring(t *testing.T) {
 	}
 
 	f.step()
-	if jobs, _ := f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project}); len(jobs) != 0 {
+	if jobs, _ := f.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: f.project}); len(jobs) != 0 {
 		t.Fatalf("schedule fired early: %d jobs", len(jobs))
 	}
 
 	f.clock.Advance(time.Hour)
 	f.step() // fires both schedules and runs segment 1 of each job
-	jobs, err := f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project})
+	jobs, err := f.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: f.project})
 	if err != nil || len(jobs) != 2 {
 		t.Fatalf("jobs = %d, %v", len(jobs), err)
 	}
@@ -585,7 +585,7 @@ func TestRunner_ScheduleFiring(t *testing.T) {
 	f.step()
 	f.clock.Advance(24 * time.Hour)
 	f.step()
-	jobs, _ = f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project, Method: "scan"})
+	jobs, _ = f.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: f.project, Method: "scan"})
 	if len(jobs) != 2 {
 		t.Fatalf("daily jobs = %d", len(jobs))
 	}
@@ -617,7 +617,7 @@ func TestRunner_ScheduleSkipsWhileJobActive(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.step()
-	jobs, _ := f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project})
+	jobs, _ := f.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: f.project})
 	if len(jobs) != 1 {
 		t.Fatalf("jobs = %d", len(jobs))
 	}
@@ -682,7 +682,7 @@ func TestRunner_RefusesAgentWithoutContinuationFeature(t *testing.T) {
 		err.Error() != "needs agent upgrade: missing feature plugin_continuation" {
 		t.Fatalf("start on legacy agent: err = %v", err)
 	}
-	if jobs, _ := f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project}); len(jobs) != 0 {
+	if jobs, _ := f.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: f.project}); len(jobs) != 0 {
 		t.Fatalf("refused start persisted %d jobs", len(jobs))
 	}
 	// Unknown agent (no host row): legacy too.
@@ -717,7 +717,7 @@ func TestRunner_ScheduleFiringOnLegacyAgentRecordsFailedJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.step()
-	jobs, _ := f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project})
+	jobs, _ := f.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: f.project})
 	if len(jobs) != 1 || jobs[0].State != storage.ResumableStateFailed ||
 		jobs[0].Error != "needs agent upgrade: missing feature plugin_continuation" || jobs[0].ScheduleID != "s1" {
 		t.Fatalf("jobs = %+v", jobs)
@@ -731,7 +731,7 @@ func TestRunner_ScheduleFiringOnLegacyAgentRecordsFailedJob(t *testing.T) {
 	})
 	f.clock.Advance(time.Hour)
 	f.step()
-	jobs, _ = f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project, State: storage.ResumableStateRunning})
+	jobs, _ = f.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: f.project, State: storage.ResumableStateRunning})
 	if len(jobs) != 1 || len(f.inv.tokens()) != 1 {
 		t.Fatalf("after upgrade: running jobs = %d, calls = %d", len(jobs), len(f.inv.tokens()))
 	}

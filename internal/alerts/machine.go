@@ -17,7 +17,7 @@ type machineBaseline struct {
 // machineChanged needs no first baseline: the source exists from the first
 // change on.
 func (e *Engine) machineChanged(ctx context.Context, in *input, base *machineBaseline, out *storage.AlertChanges) error {
-	found, _, err := e.db.InventoryChanges().List(ctx, storage.InventoryChangeFilter{
+	found, _, err := e.db.InventoryChanges().List(ctx, storage.AllHosts(), storage.InventoryChangeFilter{
 		ProjectID: in.host.ProjectID, HostID: in.host.ID, Items: []string{storage.ChangeItemMachine},
 		Since: base.SeenAt + 1, PageOpts: storage.PageOpts{Limit: 1},
 	})

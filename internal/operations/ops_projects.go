@@ -43,7 +43,8 @@ var projectPages = pageBounds{def: 100, max: 500}
 func (s *Service) registerProjects() {
 	s.ListProjects = define(s, Spec{
 		Name:   "list_projects",
-		Action: authz.Authenticated, // the listing is filtered by membership
+		Action: authz.Authenticated,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "project.list", Reads: true},
 	}, s.listProjects)
 }
@@ -61,7 +62,7 @@ func (s *Service) listProjects(ctx context.Context, c *Call, req *ListProjectsRe
 	if err != nil {
 		return nil, fromAuthz(err)
 	}
-	counts, err := s.db.Hosts().CountByProject(ctx, readable, time.Now().Add(-HostOnlineWindow))
+	counts, err := s.db.Hosts().CountByProject(ctx, c.visible(), readable, time.Now().Add(-HostOnlineWindow))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count hosts", Err: err}
 	}

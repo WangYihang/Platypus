@@ -14,7 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent/runas"
 )
 
-func nobody(t *testing.T) *runas.User {
+func testNobody(t *testing.T) *runas.User {
 	t.Helper()
 	if os.Geteuid() != 0 {
 		t.Skip("needs root")
@@ -29,7 +29,7 @@ func nobody(t *testing.T) *runas.User {
 // Every host function is refused to a user of the host, or runs with the
 // user's rights, or is one of those that start programs or use nothing.
 func TestHostFunctionsAsUser(t *testing.T) {
-	ctx := runas.With(t.Context(), nobody(t))
+	ctx := runas.With(t.Context(), testNobody(t))
 	var files []string
 	for _, hf := range (&pluginCtx{}).buildHostFunctions() {
 		if slices.Contains(userHostFuncs, hf.Name) {
@@ -95,7 +95,7 @@ func TestSnapshotIsOfOneUser(t *testing.T) {
 // An upload goes on only as the user that it began as. The agent itself may
 // end any.
 func TestUploadIsOfOneUser(t *testing.T) {
-	u := nobody(t)
+	u := testNobody(t)
 	h := newUploadHost(t)
 	up := &upload{ID: "u1", User: u.Name(), Path: h.path("f"), Target: h.path("f"), PartFile: h.path(".platypus-upload-x.part"), Size: 1, PartSize: 1}
 	if err := h.reg.saveUpload(up); err != nil {

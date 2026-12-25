@@ -242,7 +242,7 @@ func TestDesktopIsRecorded(t *testing.T) {
 	for i := 0; strings.Contains(list(), `"status":"recording"`) && i < 100; i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
-	rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
+	rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.AllHosts(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
 	must(t, err)
 	if len(rows) != 1 || rows[0].Status != storage.RecordingStatusCompleted || rows[0].Cols != 64 || rows[0].UserID != "u-member" {
 		t.Fatalf("%+v\n%s", rows, list())
@@ -290,14 +290,14 @@ func TestDesktopWithoutRecording(t *testing.T) {
 	for strings.Count(s.logged(t), "desktop.close") < 2 {
 		time.Sleep(20 * time.Millisecond)
 	}
-	logged, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{"desktop.open", "desktop.close"}, Limit: 50})
+	logged, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"desktop.open", "desktop.close"}, Limit: 50})
 	must(t, err)
 	for _, row := range logged {
 		if !strings.Contains(row.Meta, `"recorded":false`) {
 			t.Errorf("%s says %s", row.Action, row.Meta)
 		}
 	}
-	rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
+	rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.AllHosts(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
 	must(t, err)
 	if len(rows) != 0 {
 		t.Errorf("%d recordings", len(rows))
@@ -310,7 +310,7 @@ func TestDesktopWithoutRecording(t *testing.T) {
 func (s *desktopScene) logged(t *testing.T) string {
 	t.Helper()
 	for range 100 {
-		rows, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{"desktop.open", "desktop.close"}, Limit: 50})
+		rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"desktop.open", "desktop.close"}, Limit: 50})
 		must(t, err)
 		if len(rows) > 0 && rows[0].Action == "desktop.close" {
 			var got []string
