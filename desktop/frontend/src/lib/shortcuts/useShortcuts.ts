@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import { useFront } from "../front";
 import { busy } from "./busy";
 import { pressed } from "./keys";
 import { SHORTCUTS, type ShortcutID } from "./list";
@@ -7,6 +8,8 @@ import { SHORTCUTS, type ShortcutID } from "./list";
 /** Returns false where there is nothing to do: the browser then gets the key. */
 type Handler = (e: KeyboardEvent) => unknown;
 type Handlers = Partial<Record<ShortcutID, Handler | false | undefined>>;
+
+const NONE: Handlers = {};
 
 const mounted = new Set<() => readonly ShortcutID[]>();
 
@@ -27,7 +30,9 @@ export function useOffered(...ids: readonly ShortcutID[]) {
 }
 
 /** useShortcuts handles shortcuts wherever the focus is. One without a handler is not offered. */
-export function useShortcuts(handlers: Handlers) {
+export function useShortcuts(all: Handlers) {
+    // Of two hosts side by side, the keys are for one.
+    const handlers = useFront() ? all : NONE;
     const ids = (Object.keys(handlers) as ShortcutID[]).filter((id) => handlers[id]);
     useOffered(...ids);
     const now = useRef(handlers);

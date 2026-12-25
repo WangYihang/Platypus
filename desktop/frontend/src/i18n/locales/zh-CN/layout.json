@@ -239,5 +239,14 @@
         "stalled": "停滞",
         "timeLeft": "剩余 {{time}}",
         "phoneHint": "手机锁屏或切到其他应用时，上传会停下，回来后继续。"
+    },
+    "hostTabs": {
+        "label": "打开的主机",
+        "close": "关闭",
+        "closeOf": "关闭 {{host}} 的标签页",
+        "closeOthers": "关闭其他标签页",
+        "reopen": "重新打开 {{host}}",
+        "moveLeft": "向左移动",
+        "moveRight": "向右移动"
     }
 }

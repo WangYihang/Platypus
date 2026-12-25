@@ -23,6 +23,9 @@ export const qk = {
         ["hosts", projectId, "places"] as const,
     hostSummary: (projectId: string) =>
         ["hosts", projectId, "summary"] as const,
+    // The ids of those that are offline, for the tabs.
+    hostsAway: (projectId: string) =>
+        ["hosts", projectId, "away"] as const,
     // The prefix of each of the project's hosts on its own.
     hostsOf: (projectId: string) =>
         ["host", projectId] as const,
@@ -176,6 +179,9 @@ export const qk = {
         ["alerts", projectId] as const,
     alertPages: (projectId: string, query: object) =>
         ["alerts", projectId, "pages", query] as const,
+    // The open ones, for the tabs of the hosts.
+    hostsWithAlerts: (projectId: string) =>
+        ["alerts", projectId, "hosts"] as const,
     alertsSummary: (projectId: string) =>
         ["alerts", projectId, "summary"] as const,
     alertRules: (projectId: string) =>

@@ -22,7 +22,7 @@ const decided = (f: HostFilterValues) => f.status.filter((s) => DECIDED.includes
 
 // HostsShell is the frame of /hosts/*: the heading with the sub-tabs, the
 // enroll wizard (opened by ?enroll=1) and the banner that waits for an
-// agent. One host is a page of its own, with its own heading.
+// agent. One host is a page of its own, with its own heading: see HostPages.
 export default function HostsShell() {
     const t = useT();
     const project = useCurrentProject();
@@ -38,16 +38,13 @@ export default function HostsShell() {
     const onList = pathname.replace(/\/$/, "") === projectHref(project.slug, "hosts");
     const first = onList && filters?.status.length === 0;
 
-    const body = (
+    const enrolling = (
         <>
             <EnrollmentWaitBanner projectID={project.id} projectSlug={project.slug} />
             <EnrollAgentWizard />
-            <div className="flex min-h-0 flex-1 flex-col">
-                <Outlet />
-            </div>
         </>
     );
-    if (hostID) return <div className="flex h-full flex-col">{body}</div>;
+    if (hostID) return <>{enrolling}<Outlet /></>;
 
     return (
         <PageShell
@@ -80,7 +77,10 @@ export default function HostsShell() {
             }
             flush
         >
-            {body}
+            {enrolling}
+            <div className="flex min-h-0 flex-1 flex-col">
+                <Outlet />
+            </div>
         </PageShell>
     );
 }

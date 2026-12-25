@@ -10,6 +10,7 @@ import RequireAuth from "./layout/RequireAuth";
 import ProjectShell from "./layout/ProjectShell";
 import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
+import { loadHostPage } from "./hosttabs/hostPage";
 import { type Namespace, useT, withTexts } from "@/i18n";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
@@ -46,7 +47,6 @@ const HostsView = page(() => import("./pages/fleet/HostsView"), "enrollment", "h
 const MapPanel = page(() => import("./pages/fleet/MapPanel"), "hosts", "topology");
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"), "hosts", "topology");
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"), "hosts");
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "findings", "host", "hosts", "inventory", "logs", "plugins", "prepare", "problems", "security", "system", "terminal");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
 const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "findings", "host", "inventory");
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts", "findings", "inventory");
@@ -234,7 +234,8 @@ export const routeTree: RouteObject[] = [
                                         path: ":hostId",
                                         element: <Redirect to={`${PROJECT}/hosts/:hostId/${DEFAULT_HOST_VIEW}`} />,
                                     },
-                                    { path: ":hostId/:view", ...HostViewRoute },
+                                    // ProjectShell shows it: the pages of several hosts can be open.
+                                    { path: ":hostId/:view", element: null, handle: { load: loadHostPage } },
                                 ],
                             },
                             {

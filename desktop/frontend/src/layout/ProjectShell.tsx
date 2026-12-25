@@ -5,6 +5,7 @@ import {
     useCallback,
     useContext,
     useEffect,
+    useMemo,
     useRef,
     useState,
 } from "react";
@@ -36,6 +37,8 @@ const CommandPalette = lazyPart(() => import("./CommandPalette"), asDialog);
 const AddServerDialog = lazyPart(withTexts(() => import("./AddServerDialog"), "onboarding"), asDialog);
 const CreateProjectDialog = lazyPart(() => import("./CreateProjectDialog"), asDialog);
 const ShortcutsDialog = lazyPart(withTexts(() => import("./ShortcutsDialog"), "shortcuts"), asDialog);
+import HostPages from "@/hosttabs/HostPages";
+import HostTabs from "@/hosttabs/HostTabs";
 import { SERVERS_HREF } from "./nav";
 import TabRow from "./TabRow";
 import TopBar from "./TopBar";
@@ -71,6 +74,13 @@ export function useCurrentProject(): Project {
     return project;
 }
 
+/** ShellOfProject is the shell for a page of another project than the one in the address. */
+export function ShellOfProject({ project, children }: { project: Project; children: ReactNode }) {
+    const { projects, refresh, createProject, loading } = useShell();
+    const value = useMemo(() => ({ projects, project, refresh, createProject, loading }), [projects, project, refresh, createProject, loading]);
+    return <ProjectShellContext value={value}>{children}</ProjectShellContext>;
+}
+
 // A global admin passes every project check, also on the server's pages.
 function useSeesTransfers(user: SessionUser | null, projectID?: string): boolean {
     const mayReadFiles = useAccess(projectID).can("files:read");
@@ -103,9 +113,10 @@ export default function ProjectShell() {
     const projects = projectsQuery.isPending ? null : projectsQuery.data ?? [];
     // Kept async because the context type promises a Promise — callers
     // await it to sequence a refresh after a mutation.
+    const { refetch } = projectsQuery;
     const refresh = useCallback(async () => {
-        await projectsQuery.refetch();
-    }, [projectsQuery]);
+        await refetch();
+    }, [refetch]);
 
     // Browser desktop notifications for host.online events while the
     // app is open (phase 1; background Web Push is tracked in #442).
@@ -135,6 +146,7 @@ export default function ProjectShell() {
             <TransfersDrawerProvider projectID={project?.id} allowed={seesTransfers}>
                 <ShellChrome user={user} serverURL={serverURL} refresh={refresh} createOpen={createOpen} setCreateOpen={setCreateOpen}>
                     <ShellContent projectsQuery={projectsQuery} slug={slug} found={project !== null} />
+                    <HostPages />
                 </ShellChrome>
             </TransfersDrawerProvider>
         </ProjectShellContext.Provider>
@@ -226,6 +238,7 @@ function ShellChrome({
                     onShortcuts={showShortcuts}
                 />
                 {inServer && <TabRow />}
+                {inServer && <HostTabs />}
             </header>
             {/* Also what the transfers drawer covers. */}
             <div className="relative flex min-h-0 flex-1 flex-col">

@@ -241,5 +241,14 @@
         "stalled": "Stalled",
         "timeLeft": "{{time}} left",
         "phoneHint": "An upload stops while the phone is locked or shows another app, and goes on when you come back."
+    },
+    "hostTabs": {
+        "label": "Open hosts",
+        "close": "Close",
+        "closeOf": "Close the tab of {{host}}",
+        "closeOthers": "Close the other tabs",
+        "reopen": "Reopen {{host}}",
+        "moveLeft": "Move left",
+        "moveRight": "Move right"
     }
 }

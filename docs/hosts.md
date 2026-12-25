@@ -49,6 +49,21 @@ change, but not the text of the note.
 **Report** makes [a document about the host](host-report.md). **Timeline** shows
 [what happened on it](host-timeline.md).
 
+## Several hosts at once
+
+Hosts can stay open in tabs, one for each host. Select them in the list and click **Open**, search one with `Ctrl+K` and choose
+*Open in a tab*, or keep the host that is open from the menu beside its name at the top. While there are tabs, every host
+that you open gets one, also from an alert. Without tabs nothing changes.
+
+- A tab keeps its page, filters and scroll position, and the terminal that was in front. Terminals and remote desktops go on
+  behind other tabs. Everything else rests there and is read again when you come back.
+- A tab says if its host is offline and how many alerts are open. With hosts of several projects it has the name of the project.
+- Drag a tab to move it. Its menu, a right click, can close the other tabs and reopen the last closed one.
+- The tabs are those of one browser window and survive a reload. The address is that of the host in front: who gets the link
+  sees that host only.
+
+There are [keys for the tabs](keyboard.md#with-hosts-in-tabs).
+
 ## Searching, filtering and sorting
 
 Search finds text in the name, system, platform and IP address of a host, and with `inventory:secrets`

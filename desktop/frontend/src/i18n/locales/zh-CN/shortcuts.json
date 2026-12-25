@@ -5,6 +5,7 @@
         "list": "列表",
         "files": "文件",
         "map": "地图",
+        "tabs": "主机标签页",
         "general": "通用"
     },
     "names": {
@@ -33,6 +34,11 @@
             "zoomIn": "放大",
             "zoomOut": "缩小",
             "whole": "显示所有主机"
+        },
+        "tabs": {
+            "previous": "上一个标签页",
+            "next": "下一个标签页",
+            "close": "关闭标签页"
         },
         "general": {
             "overview": "键盘快捷键",

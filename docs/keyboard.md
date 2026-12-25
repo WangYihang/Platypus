@@ -28,6 +28,17 @@ dialog, an editor or a terminal. To turn off `/` and `?`, for example because yo
 - In a terminal every key goes to the shell, except `` Ctrl+` ``. It closes the panel and
   leads back to where you were. The shell goes on.
 
+## With hosts in tabs
+
+| What | Keys |
+| --- | --- |
+| Previous tab | `Alt+PageUp` |
+| Next tab | `Alt+PageDown` |
+| Close the tab | `Alt+W` |
+
+They work while [hosts are open in tabs](hosts.md#several-hosts-at-once). `Ctrl+Tab` and `Ctrl+W` are for the
+tabs of the browser. `Ctrl+K` finds the open tabs too, and can reopen the last closed one.
+
 ## In a list
 
 `Tab` leads to a row of the table. From there you move with the arrows:
