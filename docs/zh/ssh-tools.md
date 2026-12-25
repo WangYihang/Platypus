@@ -34,6 +34,7 @@ $ ssh web-01
 - **有新主机或主机改名后，再运行一次 `setup`。** 它会替换自己以前写入的内容。
 - **有些主机会被跳过**：名称在你的 SSH 配置里已经用过、有两台主机同名，或 SSH 不能使用这个名称。`setup` 会说明原因。
   `--prefix shop-` 会在每个名称前加上一段文字：`ssh shop-web-01`。
+- **名称里有大写字母时**，也可以用小写：`ssh win-01` 能连接 `WIN-01`，除非另一台主机用了这个小写名称。
 - **还有其他项目时**，加上 `--project 名称` 再运行一次。
 - `platypus-cli ssh setup --remove` 会删除它写入的全部内容。
 
@@ -67,7 +68,20 @@ $ ssh web-01
 `win-01:C:/logs/app.log`；在 `sftp` 里要写 `/C:/logs`。除非自己安装，否则没有 `rsync`。
 指定了主机用户的角色会被拒绝，与终端相同。
 
-VS Code 也可以使用。它在 Windows 上会查找名为 `sshd` 的进程，所以 agent 用数据目录中的
+不带终端时，Windows PowerShell 用 Windows 的旧代码页输出，所以 `你` 或 `ä` 这样的字符可能会变成乱码。
+需要 UTF-8 时，在命令前加一行：
+
+```console
+$ ssh win-01 '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output "你好 äöü"'
+你好 äöü
+```
+
+如果命令把输入的文本原样输出，就不要加这一行，不加时结果本来就是对的。文件会原样复制。
+出错后（例如用了 `Write-Error`），PowerShell 可能会显示你没有写过的行，例如 `$platypus_ok = $?`：
+这是 Platypus 为了退出码加在命令后面的内容。
+
+VS Code 在 Windows Server 2022 上打开过文件夹。它只等几秒钟，让自己的服务端在主机上启动。
+我们的测试机非常慢，几秒钟不够，把这个时限调大后才能使用。VS Code 在 Windows 上会查找名为 `sshd` 的进程，所以 agent 用数据目录中的
 `ssh\sshd.exe` 处理连接。这是 agent 自己的副本，第一次连接时创建，删除 agent 时一起删除，不监听任何端口。安全软件可能会询问是否允许这个程序。
 
 ## 哪些会录像，哪些不会

@@ -347,17 +347,33 @@ func TestSSHEndsAtOnce(t *testing.T) {
 
 // Who gets no connection is told why, before SSH begins.
 func TestSSHRefused(t *testing.T) {
-	refused := func(t *testing.T, s *sshScene, token, user string, code int, why string) {
+	refused := func(t *testing.T, s *sshScene, token, user string, code int, why, logged string) {
 		t.Helper()
 		ws, got, body := s.dial(t, token, user)
 		if ws != nil || got != code || !strings.Contains(body, why) {
 			t.Errorf("%d %s, want %d %s", got, body, code, why)
 		}
+		// The row is written beside the answer. None says that it was connected.
+		var last *storage.Activity
+		for range 250 {
+			rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"ssh.open", "ssh.close"}, Limit: 1})
+			must(t, err)
+			if len(rows) == 1 {
+				last = rows[0]
+				if strings.Contains(last.Error, why) {
+					break
+				}
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if last == nil || last.Action != "ssh.open" || last.Outcome == storage.OutcomeSuccess || !strings.Contains(last.Meta, logged) {
+			t.Errorf("logged %+v, want %s", last, logged)
+		}
 	}
 	t.Run("rights, user and switch", func(t *testing.T) {
 		s := newSSHScene(t, plugincompat.FeatureSSH)
-		refused(t, s, s.session(t, "other", "viewer", s.here.id, "viewer"), "", http.StatusForbidden, "hosts:exec")
-		refused(t, s, s.member, "root", http.StatusBadRequest, "on this host you are deploy, as your role decides, and not root")
+		refused(t, s, s.session(t, "other", "viewer", s.here.id, "viewer"), "", http.StatusForbidden, "hosts:exec", "")
+		refused(t, s, s.member, "root", http.StatusBadRequest, "on this host you are deploy, as your role decides, and not root", `"refused":"invalid_argument"`)
 		if ws, _, body := s.dial(t, s.member, "deploy"); ws == nil {
 			t.Errorf("as the user of the role: %s", body)
 		}
@@ -365,10 +381,10 @@ func TestSSHRefused(t *testing.T) {
 			t.Errorf("a member may turn it off: %d", w.Code)
 		}
 		s.set(t, http.MethodPut, s.project+"/ssh_policy", `{"enabled":false}`)
-		refused(t, s, s.member, "", http.StatusConflict, "ssh is turned off in this project")
+		refused(t, s, s.member, "", http.StatusConflict, "ssh is turned off in this project", `"refused":"conflict"`)
 	})
 	t.Run("old agent", func(t *testing.T) {
 		s := newSSHScene(t)
-		refused(t, s, s.member, "", http.StatusConflict, "upgrade the agent")
+		refused(t, s, s.member, "", http.StatusConflict, "upgrade the agent", `"refused":"needs_agent_upgrade"`)
 	})
 }
