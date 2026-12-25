@@ -86,8 +86,14 @@ config:
 The form then offers the secrets of the project by name and takes no typed
 value. Your plugin receives the value as a string in its place.
 
-- Treat it as what it is: do not log it, return it or store it. The agent
-  cuts it out of your log and your errors, but not out of your answers.
+- **Never return your settings in an answer**, not even for debugging. Whoever
+  may call the plugin sees its answers, also people who may not use the
+  secrets of the project. Say `"password": "set"` if somebody must know.
+- Do not log or store the value either. The agent cuts it out of your log
+  and your errors, as far as it can, but not out of your answers.
+- A revoked secret is taken from your plugin once its host is connected.
+  That does not end it: the people who use your plugin must also change
+  the password or token at the service that it is for.
 - Ask for few permissions and name the addresses. Whoever chooses a secret
   sees beside it everything that your plugin may reach.
 - An update that may do more than before, has another publisher, or whose

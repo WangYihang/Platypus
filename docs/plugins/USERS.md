@@ -538,6 +538,22 @@ A plugin that not every host has gets no view of its own in the sidebar. If it h
 each time, and the call is in the audit log. [Web servers](WEB_SERVERS.md) and
 [Databases](DATABASES.md) are such plugins.
 
+## Settings and secrets
+
+If a plugin has settings, *Settings…* is in its menu on the host's *Plugins*
+page. They are for this plugin on this host. A password or a token is a secret
+of the project, chosen by its name; that needs `projects:secrets` as well as
+`plugins:manage`.
+
+- **The plugin gets the value**, and whoever controls the host can read it.
+  The dialog shows what the plugin may reach. If the plugin changes while the
+  dialog is open, saving is refused: look again.
+- To change a secret, revoke it and create one with the same name. All
+  plugins that had it get the new value.
+- **If you revoke a secret, change the password or token at its source too**,
+  the service that it is for. An offline host still has the old value until
+  it connects again, and a plugin could have stored it.
+
 ## Disable / re-enable
 
 ```
