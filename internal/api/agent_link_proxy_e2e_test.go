@@ -21,6 +21,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -192,7 +193,7 @@ func TestAgentLink_ThroughTLSTerminatingProxy(t *testing.T) {
 		t.Fatal("agent not registered behind the proxy")
 	}
 
-	resp, err := core.CallAgentRPC(ctx, s.svc, agentID, &v2pb.RpcRequest{
+	resp, err := core.CallAgentRPC(ctx, s.svc, authz.AsAgent(), agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{Command: command}},
 	})
 	if err != nil {

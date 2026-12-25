@@ -36,7 +36,6 @@ func registerV1SSHKeyRoutes(engine *gin.Engine, ops *operations.Service, rbac *R
 	g := engine.Group("/api/v1/projects/:pid/ssh_keys", rbac.RequireAuth())
 	g.POST("/add", addSSHKeys(ops))
 	g.POST("/remove", removeSSHKeys(ops))
-	engine.POST("/api/v1/projects/:pid/bulk_tasks/:id/restore", rbac.RequireAuth(), restoreSSHKeys(ops))
 }
 
 // addSSHKeys lets keys sign in on hosts.
@@ -101,32 +100,6 @@ func removeSSHKeys(ops *operations.Service) gin.HandlerFunc {
 		res, err := ops.RemoveSSHKeys.Do(c.Request.Context(), restCaller(c), &operations.RemoveSSHKeysRequest{
 			BulkRequest: bulkTargets(c, body.AgentIDs, 0, body.Selector), Fingerprints: body.Fingerprints, LastWayIn: body.LastWayIn,
 		})
-		writeOpResult(c, http.StatusAccepted, res, err)
-	}
-}
-
-// restoreSSHKeys undoes a task that added or removed SSH keys.
-//
-// @Summary     Restore SSH keys
-// @Description Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
-// @Description changed since stays as it is, with the code changed_since. The answer is a bulk task of
-// @Description kind ssh_key_restore. Needs hosts:exec.
-// @ID          ssh_keys_restore
-// @Tags        ssh-keys
-// @Produce     json
-// @Param       pid path string true "Project ID"
-// @Param       id  path string true "ID of the bulk task to undo"
-// @Success     202 {object} operations.BulkTaskView
-// @Failure     400 {object} errorJSON "the task did not change SSH keys"
-// @Failure     403 {object} deniedJSON
-// @Failure     404 {object} errorJSON "no such task"
-// @Failure     409 {object} errorJSON "the task still runs, or replaced no file"
-// @Failure     429 {object} errorJSON "rate limited"
-// @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/restore [post]
-func restoreSSHKeys(ops *operations.Service) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		res, err := ops.RestoreSSHKeys.Do(c.Request.Context(), restCaller(c), &operations.RestoreSSHKeysRequest{BulkTaskRequest: bulkTaskTarget(c)})
 		writeOpResult(c, http.StatusAccepted, res, err)
 	}
 }

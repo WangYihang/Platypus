@@ -23,7 +23,8 @@ settings, is in the [changelog](../CHANGELOG.md).
   that takes everything but `opened` for the end of an alert has to change.
 - **No desktop app to download yet.** Use the web UI, or
   [build the app](../desktop/README.md#build) from the source.
-- **The agents need no upgrade** for anything on this page. A terminal in a container from the
+- **Most of this page works with the agents you have.** [A file to many
+  hosts](transfers.md#one-file-to-many-hosts) and roles that name a user of the hosts need new ones. A terminal in a container from the
   command line needs the new `platypus-cli`.
 
 ## What is new since v2.1.0
@@ -56,11 +57,13 @@ settings, is in the [changelog](../CHANGELOG.md).
 - [*Take* an alert](alerts.md#who-works-on-an-alert), so that the others need not look, and write what
   was wrong. The comment is there again when the same happens on that host.
 
-### SSH keys
+### Many hosts at once
 
 - [Add or remove keys on many hosts](inventory/access.md#adding-and-removing-keys) at once, for
   example when somebody leaves. A host that nobody could sign in to afterwards waits for you, and
   *Restore…* brings the old files back.
+- [Send one file to many hosts](transfers.md#one-file-to-many-hosts), five at a time and none after a
+  failure. The old file is kept beside it.
 
 ### Help and the API
 

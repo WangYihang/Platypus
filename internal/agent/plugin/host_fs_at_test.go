@@ -156,8 +156,8 @@ func TestChecked_TreeChanges(t *testing.T) {
 		do    func(path string, allow allowFunc) error
 	}
 	ops := []op{
-		{"open", false, func(p string, a allowFunc) error {
-			f, err := openFileChecked(p, a)
+		{"open", false, func(p string, _ allowFunc) error {
+			f, err := rwCtx(filepath.Dir(filepath.Dir(p))).openFSRead(p)
 			if err == nil {
 				f.Close()
 			}
@@ -236,7 +236,7 @@ func TestChecked_TreeChanges(t *testing.T) {
 	}
 }
 
-func TestOpenDirChecked_TreeChanges(t *testing.T) {
+func TestOpenFSDir_TreeChanges(t *testing.T) {
 	f := newFSAtFixture(t)
 	sub := filepath.Join(f.allowed, "sub")
 	if err := os.Mkdir(sub, 0o755); err != nil {
@@ -248,7 +248,7 @@ func TestOpenDirChecked_TreeChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := openDirChecked(resolved, f.pctx.fsReadAllowed)
+	d, _, err := f.pctx.openFSDir(resolved)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestOpenDirChecked_TreeChanges(t *testing.T) {
 	// that was opened. Windows refuses the rename instead.
 	if err := os.Rename(sub, sub+"-old"); err == nil {
 		symlink(t, f.other, sub)
-		if _, err := openDirChecked(resolved, f.pctx.fsReadAllowed); err == nil {
+		if _, _, err := f.pctx.openFSDir(resolved); err == nil {
 			t.Error("opened another directory")
 		}
 	}
@@ -386,4 +386,14 @@ func TestCheckedWrites(t *testing.T) {
 		t.Error("a/ still exists")
 	}
 	wantContents(t, keep, "keep")
+}
+
+// checkFSReadPath is where findFSRead finds path.
+func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
+	t, err := pctx.findFSRead(path)
+	if err != nil {
+		return "", err
+	}
+	defer t.close()
+	return t.path, nil
 }

@@ -4,10 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -23,9 +24,9 @@ func (e *ErrAgentNotConnected) Error() string {
 }
 
 // CallAgentRPC calls the agent over its link, with a typed error when it is
-// not connected. It logs rpc.call.start and then one of rpc.call.ok, app_error
+// not connected. as is who runs it on the host. It logs rpc.call.start and then one of rpc.call.ok, app_error
 // (the agent reports a failure), transport_error or agent_offline.
-func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, req *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
+func CallAgentRPC(ctx context.Context, svc *AgentLinkService, as authz.HostUser, agentID string, req *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
 	if svc == nil {
 		return nil, fmt.Errorf("core: CallAgentRPC: nil AgentLinkService")
 	}
@@ -44,6 +45,9 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 		"rpc_method", method,
 		requestAttr,
 	}
+	if as.Name() != "" {
+		baseFields = append(baseFields, "host_user", as.Name())
+	}
 	log.L.InfoContext(ctx, "rpc.call.start", baseFields...)
 
 	if !ok {
@@ -55,7 +59,7 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 		return nil, &ErrAgentNotConnected{AgentID: agentID}
 	}
 
-	resp, err := link.CallRPC(ctx, sess, req, correlationID)
+	resp, err := Streams(sess, as).CallRPC(ctx, req, correlationID)
 	elapsedDur := time.Since(start)
 	elapsed := elapsedDur.Milliseconds()
 	result := rpcResult(resp, err)
@@ -84,6 +88,9 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, agentID string, re
 // rpcResult classifies an RPC outcome for metrics. A plugin call
 // whose plugin reported an error is an app_error too.
 func rpcResult(resp *v2pb.RpcResponse, err error) string {
+	if _, refused := errors.AsType[*HostUserError](err); refused {
+		return metrics.RPCAppError
+	}
 	switch {
 	case err != nil:
 		return metrics.RPCTransportError

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -384,5 +385,26 @@ func TestAdminRoles_Delete_InUseRejectedThenAllowed(t *testing.T) {
 	w = adminReq(t, r, "DELETE", "/api/v1/admin/roles/support", tok, nil)
 	if w.Code != http.StatusNoContent {
 		t.Errorf("DELETE unused status=%d body=%s want 204", w.Code, w.Body.String())
+	}
+}
+
+// A user of the hosts is only taken in a document: an older server would leave
+// the field out of anything else, and the role would work as root.
+func TestAdminRoles_HostUserNeedsADocument(t *testing.T) {
+	t.Parallel()
+	r, db := adminRolesSetup(t)
+	tok := adminBearer(t, db, "admin-host-user")
+	role := map[string]any{"slug": "deployer", "name": "D", "is_project": true, "permissions": []string{"hosts:exec"}, "host_user": "deploy"}
+	if w := adminReq(t, r, "POST", "/api/v1/admin/roles", tok, role); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "document") {
+		t.Errorf("as a field: %d %s", w.Code, w.Body)
+	}
+	role["version"], role["kind"] = 1, "role"
+	if w := adminReq(t, r, "POST", "/api/v1/admin/roles", tok, role); w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"host_user":"deploy"`) {
+		t.Fatalf("as a document: %d %s", w.Code, w.Body)
+	}
+	for _, name := range []string{"www", ""} {
+		if w := adminReq(t, r, "PATCH", "/api/v1/admin/roles/deployer", tok, map[string]any{"host_user": name}); w.Code != http.StatusBadRequest {
+			t.Errorf("changed to %q as a field: %d %s", name, w.Code, w.Body)
+		}
 	}
 }

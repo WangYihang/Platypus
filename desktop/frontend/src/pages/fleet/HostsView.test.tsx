@@ -53,6 +53,7 @@ const host = (hostname: string, over: Partial<Host> = {}): Host => ({
     fingerprint: hostname,
     fingerprint_fallback: false,
     forwards_ports: false,
+    takes_files: false,
     hostname,
     os: "linux",
     platform: "ubuntu",

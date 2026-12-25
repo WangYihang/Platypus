@@ -183,6 +183,11 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 		serveRequest(ctx, hdr, stream, "end", deps.End)
 		return
 	}
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_AS_USER {
+		// Before the plugins too: one that claims it would run as the agent.
+		serveAsUser(ctx, hdr, stream, deps)
+		return
+	}
 	dispatchAgentStream(ctx, hdr, stream, deps)
 }
 

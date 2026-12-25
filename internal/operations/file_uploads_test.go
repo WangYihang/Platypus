@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -44,7 +45,7 @@ func TestFileUploads_LeavesTheBodyWhenOver(t *testing.T) {
 	}
 	defer func() { _ = server.Close(); _ = agent.Close() }()
 	go func() { _, _, _ = agent.Accept() }()
-	files := &HostFiles{sess: server, allowed: map[v2pb.StreamType]bool{v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD: true}}
+	files := &HostFiles{sess: server, as: authz.AsAgent(), allowed: map[v2pb.StreamType]bool{v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD: true}}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(20*time.Millisecond, cancel)

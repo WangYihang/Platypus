@@ -227,13 +227,53 @@ function keyTask(id: string, what: string, body: KeyChange): FakeTask {
     };
 }
 
-/** Answers the task routes of every project; retries and keyChanges are what was sent. */
+interface FileSend {
+    file_id: string;
+    name: string;
+    path: string;
+    agent_ids: string[];
+}
+
+// fileTask sent a file: the last host had the same one already.
+function fileTask(id: string, body: FileSend): FakeTask {
+    const file = { path: body.path, sha256: "5f".repeat(32) };
+    const copy = `/etc/nginx/.platypus/${body.name}.20261224-1200~`;
+    return {
+        id,
+        kind: "file_send",
+        title: `${body.name} → ${body.path}`,
+        request: { name: body.name, path: body.path, size: 10, sha256: file.sha256 },
+        created_at_ms: Date.now(),
+        finished_at_ms: Date.now(),
+        rows: hosts(
+            Date.now(),
+            ...body.agent_ids.map((agent_id, i, all) => ({
+                state: "succeeded" as const,
+                agent_id,
+                file: i === all.length - 1 ? { ...file, state: "same" } : { ...file, state: "replaced", copy, old_sha256: "a0".repeat(32) },
+            })),
+        ),
+    };
+}
+
+/** Answers the task routes of every project; retries, keyChanges and sent are what was sent. */
 export async function fakeTasks(page: Page) {
     const all = tasks();
     const keyChanges: KeyChange[] = [];
     await page.route(/\/api\/v1\/projects\/[^/]+\/ssh_keys\/(add|remove)$/, (route) => {
         const body = route.request().postDataJSON() as KeyChange;
         const task = keyTask(`task-keys-${keyChanges.push(body)}`, route.request().url().split("/").pop()!, body);
+        all.unshift(task);
+        return json(route, view(task), 202);
+    });
+    const sent: ({ held: string } | FileSend)[] = [];
+    await page.route(/\/api\/v1\/projects\/[^/]+\/files\/(held|send)$/, (route) => {
+        if (route.request().url().endsWith("/held")) {
+            sent.push({ held: route.request().postData() ?? "" });
+            return json(route, { id: "held-1", size: 10, sha256: "5f".repeat(32) }, 201);
+        }
+        const body = route.request().postDataJSON() as FileSend;
+        const task = fileTask(`task-file-${sent.push(body)}`, body);
         all.unshift(task);
         return json(route, view(task), 202);
     });
@@ -268,6 +308,11 @@ export async function fakeTasks(page: Page) {
                 task.cancelled_at_ms = Date.now();
                 for (const h of task.rows) if (h.state === "queued") Object.assign(h, { state: "cancelled", code: "cancelled" });
                 return json(route, view(task));
+            case "restore": {
+                const back = { ...task, id: `${id}-back`, kind: "file_restore", rows: task.rows.slice(0, 1) };
+                all.unshift(back);
+                return json(route, view(back), 202);
+            }
             default: {
                 const body = route.request().postDataJSON() as (typeof retries)[number];
                 retries.push(body);
@@ -290,5 +335,5 @@ export async function fakeTasks(page: Page) {
             }
         }
     });
-    return { retries, keyChanges };
+    return { retries, keyChanges, sent };
 }

@@ -33,6 +33,7 @@ type TerminalRecording struct {
 	HostID       string
 	AgentID      string
 	UserID       string
+	HostUser     string // as whom the shell ran, "" for the agent's own user
 	Cols         int
 	Rows         int
 	Shell        string
@@ -81,7 +82,7 @@ type RecordingsRepo struct {
 	replicaID string
 }
 
-const recordingColumns = "id, kind, project_id, host_id, agent_id, user_id, cols, rows, shell, title, file_path, size_bytes, duration_ms, frame_count, status, error_message, started_at, ended_at, summary"
+const recordingColumns = "id, kind, project_id, host_id, agent_id, user_id, host_user, cols, rows, shell, title, file_path, size_bytes, duration_ms, frame_count, status, error_message, started_at, ended_at, summary"
 
 func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording, error) {
 	var (
@@ -90,7 +91,7 @@ func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording,
 		summary sql.NullString
 	)
 	if err := scanner.Scan(
-		&r.ID, &r.Kind, &r.ProjectID, &r.HostID, &r.AgentID, &r.UserID,
+		&r.ID, &r.Kind, &r.ProjectID, &r.HostID, &r.AgentID, &r.UserID, &r.HostUser,
 		&r.Cols, &r.Rows, &r.Shell, &r.Title, &r.FilePath,
 		&r.SizeBytes, &r.DurationMs, &r.FrameCount,
 		&r.Status, &r.ErrorMessage, &r.StartedAt, &endedAt, &summary,
@@ -110,13 +111,13 @@ func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording,
 func (r *RecordingsRepo) Create(ctx context.Context, rec *TerminalRecording) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO terminal_recordings (
-			id, kind, project_id, host_id, agent_id, user_id,
+			id, kind, project_id, host_id, agent_id, user_id, host_user,
 			cols, rows, shell, title, file_path,
 			size_bytes, duration_ms, frame_count, status, error_message,
 			started_at, ended_at, replica_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
 	`,
-		rec.ID, cmp.Or(rec.Kind, RecordingOfTerminal), rec.ProjectID, rec.HostID, rec.AgentID, rec.UserID,
+		rec.ID, cmp.Or(rec.Kind, RecordingOfTerminal), rec.ProjectID, rec.HostID, rec.AgentID, rec.UserID, rec.HostUser,
 		rec.Cols, rec.Rows, rec.Shell, rec.Title, rec.FilePath,
 		rec.SizeBytes, rec.DurationMs, rec.FrameCount, rec.Status, rec.ErrorMessage,
 		rec.StartedAt.UTC(), nullIfEmpty(r.replicaID),

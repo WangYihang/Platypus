@@ -59,3 +59,4 @@ export * from "./schedule";
 export * from "./scripts";
 export * from "./package_updates";
 export * from "./ssh_keys";
+export * from "./send_file";

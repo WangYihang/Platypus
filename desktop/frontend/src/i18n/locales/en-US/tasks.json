@@ -43,7 +43,9 @@
         "package_install": "Install updates",
         "ssh_key_add": "Add SSH keys",
         "ssh_key_remove": "Remove SSH keys",
-        "ssh_key_restore": "Restore SSH keys"
+        "ssh_key_restore": "Restore SSH keys",
+        "file_send": "Send file",
+        "file_restore": "Restore file"
     },
     "title": {
         "unreadable": "A command this server cannot read",
@@ -57,7 +59,9 @@
         "installAll": "Install all updates",
         "ssh_key_add": "Add SSH key: {{keys}}",
         "ssh_key_remove": "Remove SSH key: {{keys}}",
-        "ssh_key_restore": "Restore SSH key files: {{keys}}"
+        "ssh_key_restore": "Restore SSH key files: {{keys}}",
+        "file_send": "Send {{name}} to {{path}}",
+        "file_restore": "Restore {{path}}"
     },
     "unknown": {
         "command": "The command may have run.",
@@ -178,7 +182,12 @@
         "restart": "Restart",
         "restartIfNeeded": "If a host needs it",
         "keys": "SSH keys",
-        "user": "User"
+        "user": "User",
+        "file": "File",
+        "path": "Path",
+        "owner": "Owner",
+        "mode": "Mode",
+        "fileUntil": "File kept until"
     },
     "column": {
         "output": "Output",
@@ -398,6 +407,41 @@
             "confirm_one": "Remove on {{count}} host",
             "confirm_other": "Remove on {{count}} hosts",
             "notLoaded": "Could not load the hosts that need approval"
+        }
+    },
+    "file": {
+        "state": {
+            "replaced": "Replaced",
+            "new": "Created",
+            "same": "Already the same, not changed",
+            "restored": "Restored"
+        },
+        "oldFile": "Old file: {{path}}",
+        "path": "Path",
+        "copy": "Old file",
+        "gone": "The server no longer keeps the file, so it cannot be sent again from here.",
+        "unknown": "The host may have the new file. A retry is safe: a host that has it is not changed again.",
+        "code": {
+            "needs_agent_upgrade": "The agent is too old to take the file. Upgrade it first.",
+            "unsupported": "Files can be sent only to Linux hosts that have the usual tools.",
+            "no_folder": "The folder does not exist. Nothing was changed.",
+            "not_a_file": "The target is a folder, a device or something else that is not a plain file. Nothing was changed.",
+            "no_owner": "The owner does not exist on this host. Nothing was changed.",
+            "open_folder": "Owner and mode cannot be set in a folder that others than root can write. Nothing was changed.",
+            "not_root": "The agent does not run as root, so it cannot set the owner. Nothing was changed.",
+            "no_copy": "The old file could not be kept, so it was not replaced.",
+            "copies_blocked": "The old file goes to the folder .platypus, but that is a link or belongs to another user. Nothing was changed, and the other hosts go on.",
+            "target_changed": "The file or its path was changed meanwhile, so it was left as it is.",
+            "copy_lost": "The old file is gone or was changed, so it was not restored.",
+            "no_space": "The disk has no room for the file. Nothing was changed.",
+            "denied": "The agent may not write files there. Check the plugin for writing files. Nothing was changed.",
+            "file_gone": "The server no longer keeps the file. Nothing was changed."
+        },
+        "restore": {
+            "open": "Restore old file…",
+            "title_one": "Restore the old file on {{count}} host",
+            "title_other": "Restore the old file on {{count}} hosts",
+            "what": "The old file takes the place of the sent one. A file that was changed since stays as it is. Where there was no file before, the new one stays."
         }
     }
 }

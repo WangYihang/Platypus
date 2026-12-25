@@ -199,6 +199,8 @@ files:write
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/write
+	POST /api/v1/projects/:pid/files/held
+	POST /api/v1/projects/:pid/files/send
 	POST /api/v1/projects/:pid/transfers/:id/cancel
 hosts:annotate
 	PUT /api/v1/projects/:pid/hosts/:hid/note

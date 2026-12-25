@@ -247,7 +247,10 @@ func (s *Service) newTunnel(row *storage.Tunnel, host *storage.Host, caller *Cal
 		ts: s.tunnels, row: row, host: host, caller: *caller, sess: sess,
 		connected: now, unused: now, conns: map[*tunnelConn]struct{}{}, poke: newPoke(),
 	}
-	t.allowed = func(ctx context.Context) error { return s.mayStillUse(ctx, &t.caller, authz.TunnelsOpen, host) }
+	t.allowed = func(ctx context.Context) error {
+		_, err := s.mayStillUse(ctx, &t.caller, authz.TunnelsOpen, host)
+		return err
+	}
 	every := s.accessRecheck
 	if every <= 0 {
 		every = TunnelCheckInterval
@@ -606,7 +609,7 @@ func (t *Tunnel) connect(ctx context.Context, c *tunnelConn) (*forward.Conn, str
 		return nil, "", &forward.Refusal{Code: forward.CodeBusy, Message: "the connection cannot be recorded, so it is refused"}
 	}
 	late := time.AfterFunc(tunnelConnectWait, func() { c.cancel(context.DeadlineExceeded) })
-	conn, address, err := forward.Open(ctx, t.sess, c.host, c.port, grant, "tunnel-"+t.row.ID)
+	conn, address, err := forward.Open(ctx, core.Streams(t.sess, authz.AsAgent()), c.host, c.port, grant, "tunnel-"+t.row.ID)
 	late.Stop()
 	var refusal *forward.Refusal
 	switch {

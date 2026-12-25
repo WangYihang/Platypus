@@ -8,14 +8,13 @@ import (
 
 // Opening what was checked.
 //
-// checkFSReadPath, checkFSReadlinkPath and checkFSWritePath return a path
-// without links and inside the allowlist. It is not resolved a second time:
-// every fs host function uses one of these, in host_fs_at_unix.go and
-// host_fs_at_windows.go:
+// findFSRead returns an fsTarget, which opens what it found. checkFSReadlinkPath
+// and checkFSWritePath return a path without links and inside the allowlist. It
+// is not resolved a second time: every other fs host function uses one of these,
+// in host_fs_at_unix.go and host_fs_at_windows.go:
 //
-//	openFileChecked, openDirChecked, lstatChecked, readlinkChecked,
-//	createFileChecked, mkdirChecked, chmodChecked, removeChecked,
-//	renameChecked
+//	lstatChecked, readlinkChecked, createFileChecked, mkdirChecked,
+//	chmodChecked, removeChecked, renameChecked
 //
 // On unix they walk the path one component at a time with O_NOFOLLOW, so a
 // link anywhere in it is an error. Windows has no documented way to do that:

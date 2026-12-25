@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -152,7 +153,7 @@ func (s *Service) registerPlugins() {
 	}, s.listPlugins)
 	s.PluginLogs = define(s, Spec{Name: "plugin_logs", Action: authz.PluginsRead}, s.pluginLogs)
 	s.PluginCompat = define(s, Spec{Name: "plugin_compat", Action: authz.PluginsRead}, s.pluginCompat)
-	s.PluginReports = define(s, Spec{Name: "plugin_reports", Action: authz.RPCInvoke}, s.pluginReports)
+	s.PluginReports = define(s, Spec{Name: "plugin_reports", Action: authz.RPCInvoke, HostUser: HostUserReport}, s.pluginReports)
 	s.UninstallPlugin = define(s, Spec{
 		Name: "uninstall_plugin", Action: authz.PluginsManage, SideEffect: Destructive,
 		Audit: pluginAudit("plugin.uninstall"),
@@ -169,6 +170,8 @@ func (s *Service) registerPlugins() {
 
 // openPluginMgmtTo opens a plugin management stream to agentID that ends
 // with ctx.
+//
+// The agent does this itself: with a user of the hosts nobody manages plugins.
 func (s *Service) openPluginMgmtTo(ctx context.Context, agentID string, req *v2pb.PluginMgmtRequest, tag string) (io.ReadWriteCloser, error) {
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
@@ -184,7 +187,7 @@ func (s *Service) openPluginMgmtTo(ctx context.Context, agentID string, req *v2p
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, tag+"-"+agentID+"-"+sessionID)
+	stream, err := core.Streams(sess, authz.AsAgent()).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, tag+"-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.plugins.%s: open stream agent=%s err=%v", tag, agentID, err)
 		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "open mgmt stream: " + err.Error(), Err: err}

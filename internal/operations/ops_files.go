@@ -13,6 +13,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -130,7 +131,7 @@ func (s *Service) fsList(ctx context.Context, c *Call, req *FsListRequest) (*FsL
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_ListDir{ListDir: dir}}, true)
+	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_ListDir{ListDir: dir}}, true)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +257,7 @@ func (s *Service) fsRead(ctx context.Context, c *Call, req *FsReadRequest) (*FsR
 	if err != nil {
 		return nil, err
 	}
-	hdr, data, err := s.readFile(ctx, agentID, &v2pb.FileReadRequest{Path: req.Path, Offset: req.Offset, Length: n})
+	hdr, data, err := s.readFile(ctx, c, agentID, &v2pb.FileReadRequest{Path: req.Path, Offset: req.Offset, Length: n})
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +285,7 @@ func isText(b []byte) bool {
 
 // readFile opens a FILE_READ stream on the agent and collects at most
 // req.Length bytes.
-func (s *Service) readFile(ctx context.Context, agentID string, req *v2pb.FileReadRequest) (*v2pb.FileReadResponse, []byte, error) {
+func (s *Service) readFile(ctx context.Context, c *Call, agentID string, req *v2pb.FileReadRequest) (*v2pb.FileReadResponse, []byte, error) {
 	if s.links == nil {
 		return nil, nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
@@ -293,7 +294,7 @@ func (s *Service) readFile(ctx context.Context, agentID string, req *v2pb.FileRe
 		return nil, nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	meta, _ := proto.Marshal(req)
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-op-"+agentID)
+	stream, err := core.Streams(sess, c.hostAs()).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-op-"+agentID)
 	if err != nil {
 		return nil, nil, &Error{Kind: apierror.CodeUpstream, Msg: "open stream: " + err.Error(), Err: err}
 	}

@@ -182,7 +182,8 @@ the upgrade is closed with the "connection moved" message; reopen it.
 ## From v2.1.0 to v2.2.0
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
-them. No setting has to change, and the agents need no upgrade.
+them. No setting has to change. The agents go on working as they are; only
+[a file to many hosts](transfers.md#one-file-to-many-hosts) and a role that names a user of the hosts need new ones.
 
 **The Swagger UI is gone.** `/swagger/index.html` leads to the API reference under *Help*,
 which needs a sign-in. In place of *Try it out*, every route has a `curl` command to copy;

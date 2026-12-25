@@ -148,11 +148,11 @@
     "date": "2026-12-25"
   },
   "docs/zh/api.md": {
-    "hash": "921ed1c64a94f3ab",
+    "hash": "0d08c2389ce81be8",
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
-    "hash": "b9678ed504a7c251",
+    "hash": "f56ed71bb3b74ed3",
     "date": "2026-12-25"
   },
   "docs/zh/command-line.md": {
@@ -196,7 +196,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hosts.md": {
-    "hash": "340f4a21cac16f7f",
+    "hash": "2689fca09a001048",
     "date": "2026-12-25"
   },
   "docs/zh/inspections.md": {
@@ -240,8 +240,8 @@
     "date": "2026-12-24"
   },
   "docs/zh/object-storage.md": {
-    "hash": "6c7b8a3a75a1c8fa",
-    "date": "2026-12-24"
+    "hash": "6c357ea59c5d328b",
+    "date": "2026-12-25"
   },
   "docs/zh/observability.md": {
     "hash": "f9bfbe90b3f9387d",
@@ -260,8 +260,8 @@
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
-    "hash": "e1a5b9dfd683e8f5",
-    "date": "2026-12-24"
+    "hash": "343df71ad9e4f277",
+    "date": "2026-12-25"
   },
   "docs/zh/plugins/USERS.md": {
     "hash": "5f768df5ade99592",
@@ -292,15 +292,15 @@
     "date": "2026-12-24"
   },
   "docs/zh/transfers.md": {
-    "hash": "fc49110e77c878e8",
-    "date": "2026-12-24"
+    "hash": "5a91e7a94b904d4d",
+    "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {
-    "hash": "c7f359e854b4ed5c",
+    "hash": "2252451acdb441ee",
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
-    "hash": "b8bec0ffe581a735",
+    "hash": "81c542afbe946ed2",
     "date": "2026-12-25"
   }
 }
