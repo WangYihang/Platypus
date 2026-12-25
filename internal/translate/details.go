@@ -17,8 +17,9 @@ import (
 //go:embed details.zh-CN.json
 var detailsJSON []byte
 
-// What a value of a form may be. %v is a form itself, and %w one or any text.
-var detailValues = map[string]string{"%s": `(.+?)`, "%v": `(.+?)`, "%w": `(.+?)`, "%d": `(\d+)`, "%t": `(\d{4}-\d\d-\d\d \d\d:\d\d UTC)`}
+// What a value of a form may be. %v is a form itself, and %w one or any text;
+// %_ is technical text that the Chinese leaves out.
+var detailValues = map[string]string{"%_": `.+?`, "%s": `(.+?)`, "%v": `(.+?)`, "%w": `(.+?)`, "%d": `(\d+)`, "%t": `(\d{4}-\d\d-\d\d \d\d:\d\d UTC)`}
 
 type detailForm struct {
 	source  string
@@ -33,11 +34,11 @@ var detailForms = func() []detailForm {
 	if err := json.Unmarshal(detailsJSON, &forms); err != nil {
 		panic(fmt.Sprintf("translate: %v", err))
 	}
-	verb := regexp.MustCompile(`%[svwdt]`)
+	verb := regexp.MustCompile(`%[svwdt_]`)
 	var out []detailForm
 	for _, f := range slices.Concat(forms.Backups, forms.Services, forms.Hardware, forms.Collectors, forms.Refusals, forms.Around) {
 		pattern := verb.ReplaceAllStringFunc(regexp.QuoteMeta(f[0]), func(v string) string { return detailValues[v] })
-		out = append(out, detailForm{f[0], regexp.MustCompile("^" + pattern + "$"), verb.FindAllString(f[0], -1), f[1]})
+		out = append(out, detailForm{f[0], regexp.MustCompile("^" + pattern + "$"), verb.FindAllString(strings.ReplaceAll(f[0], "%_", ""), -1), f[1]})
 	}
 	return out
 }()

@@ -1,6 +1,7 @@
 import { type AgentHandle, spawnAgent } from "../fixtures/agent";
 import { createProject } from "../fixtures/api";
 import { loginAsAdmin } from "../fixtures/auth";
+import { expectAccessible } from "../fixtures/axe";
 import { backendURL, baseURL } from "../fixtures/env";
 import { type Line, openLine } from "../fixtures/line";
 import { expect, test } from "../fixtures/test";
@@ -23,6 +24,7 @@ test("a new host shows how far it is, and what waits for it goes on by itself", 
     await page.locator('[data-testid^="enroll-wizard-preset-pick-"]').first().click();
     await page.getByTestId("enroll-wizard-generate").click();
     await expect(page.getByTestId("enroll-wizard-run")).toBeVisible();
+    await expectAccessible(page);
 
     line = await openLine();
     line.down(30_000);
@@ -40,6 +42,7 @@ test("a new host shows how far it is, and what waits for it goes on by itself", 
     const milestone = (name: string) => bar.getByRole("listitem").filter({ hasText: name });
     await expect(milestone("Connected")).toHaveAttribute("data-state", "done");
     await expect(milestone("Terminal")).toHaveAttribute("data-state", "running");
+    await expectAccessible(page);
 
     line.down(1_000_000);
     await expect(milestone("Terminal")).toHaveAttribute("data-state", "done");
@@ -49,6 +52,7 @@ test("a new host shows how far it is, and what waits for it goes on by itself", 
     await bar.getByRole("button", { name: "View log" }).click();
     const log = dock.getByRole("log");
     await expect(log.getByText("Installed").first()).toBeVisible();
+    await expectAccessible(page);
     // On the page of a host there is no other host to choose.
     await expect(dock.getByRole("combobox", { name: "Host" })).toHaveCount(0);
 

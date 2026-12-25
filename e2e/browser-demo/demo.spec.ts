@@ -190,8 +190,8 @@ const PAGES = [
     "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "alerts/rules", "alerts/channels", "alerts/mutes", "vulnerabilities", "inventory/vulnerabilities", "hosts/host-ci-01/info", "hosts/host-db-02/hardware",
     ...["", "/problems", "/backups", "/compare?host=host-web-01&host=host-web-02", "/file-changes", "/machines"].map((v) => `inventory${v}`),
     ...["sessions", "events", "logs", "recordings", "tasks", "scripts", "scripts/new", "scripts/ready", "scripts/script-1", "scripts/script-2/edit", "transfers"].map((v) => `activity/${v}`), "security", "security/inspections", "hosts/archived",
-    ...["approvals", "install", "tokens"].map((v) => `hosts/enrollment/${v}`), ...["general", "members", "collection", "port-forwarding", "remote-desktop"].map((v) => `settings/${v}`),
-    ...["account/tokens", "account/tokens/new", "account/ai-agents", "account/ai-agents/connect", "marketplace", "help", "help/terminal", "help/api", ...["users", "access-control", "access-control/new-role", "access-control/roles/operator", "settings", "plugin-publishers", "server"].map((v) => `admin/${v}`)].map((v) => `/${v}`),
+    ...["approvals", "install", "tokens"].map((v) => `hosts/enrollment/${v}`), ...["general", "members", "collection", "port-forwarding", "remote-desktop", "displays"].map((v) => `settings/${v}`),
+    ...["account/tokens", "account/tokens/new", "account/ai-agents", "account/ai-agents/connect", "marketplace", "help", "help/terminal", "help/api", ...["users", "access-control", "access-control/new-role", "access-control/roles/operator", "settings", "channels", "plugin-publishers", "server"].map((v) => `admin/${v}`)].map((v) => `/${v}`),
     ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "vulnerabilities", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours", "reports", "port-forwarding", "desktop"].map((v) => `hosts/host-web-01/${v}`),
     ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "package-audit", "tasks", "users", "disks", "environment", "security", "network", "port-forwarding", "firewall", "logs", "history", "plugins"].map((v) => `hosts/host-win-office/${v}`),
     ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "users", "disks", "mounts", "environment", "security", "network", "port-forwarding", "firewall", "config", "logs", "history", "plugins"].map((v) => `hosts/host-mac-design/${v}`),
@@ -224,6 +224,14 @@ test("hears from the hosts without being asked", async ({ page, demo }) => {
     const row = page.getByRole("row", { name: /pi-store/ });
     const before = await row.innerText();
     await expect(row).not.toHaveText(before, { useInnerText: true, timeout: 45_000 });
+});
+
+test("updates the plugins of the newest host, and shows its log", async ({ page, demo }) => {
+    await demo.open("hosts/host-pi-store/info");
+    const bar = page.getByTestId("prepare-bar");
+    await expect(bar.getByRole("heading", { name: "Updating the host's plugins" })).toBeVisible();
+    await bar.getByRole("button", { name: "View log" }).click();
+    await expect(page.getByTestId("terminal-dock").getByRole("log").getByText("Installed").first()).toBeVisible();
 });
 
 test("has a report that ben made", async ({ page, demo }) => {

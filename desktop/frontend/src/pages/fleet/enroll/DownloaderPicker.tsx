@@ -5,6 +5,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { useT } from "@/i18n";
 
 // Backend ships these names in IssueInstallResponse.install_commands
 // (see internal/api/install_downloaders.go). Keys here are the source
@@ -57,6 +58,7 @@ interface Props {
 // curl / wget / python3 / etc. without re-issuing the (single-use)
 // install token. The same picker is reused by IssuedInstallDialog.
 export default function DownloaderPicker({ value, onChange, available, targetOS }: Props) {
+    const t = useT();
     const order = downloaderOrder(targetOS);
     const ordered = [
         ...order.filter((k) => available.includes(k)),
@@ -67,7 +69,7 @@ export default function DownloaderPicker({ value, onChange, available, targetOS 
     ];
     return (
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger size="sm" style={{ minWidth: 200 }} data-testid="downloader-picker">
+            <SelectTrigger size="sm" aria-label={t("enrollment:issued.downloader")} style={{ minWidth: 200 }} data-testid="downloader-picker">
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>

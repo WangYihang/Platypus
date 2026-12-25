@@ -64,7 +64,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
     const live = !!host?.agent_id && hostOnline(host);
-    const { installed, reports, preparation } = useHostPlugins(projectID, live ? host : undefined, access);
+    const { installed, reports, preparation, preparing } = useHostPlugins(projectID, live ? host : undefined, access);
     const { view, moved, source } = findView(segment);
     const scroll = useScrollPerView(segment);
     useEffect(() => prepareView(segment), [segment]);
@@ -84,6 +84,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
             active={shown}
             href={(key) => hostHref(project.slug, hostID, key)}
             installed={installed}
+            preparing={preparing}
             reports={reports}
             liveSessions={live ? liveSessions : 0}
             findings={host.security_severity_counts}
@@ -192,7 +193,9 @@ function useHostPlugins(projectID: string, host: Host | undefined, { can }: Acce
     const { ids } = useInstalledPluginIDs(projectID, can("plugins:read") ? agentID : "");
     const { data: reports = [] } = usePluginReports(projectID, can("rpc:invoke") ? agentID : "");
     const installed = useMemo(() => ids && new Set([...ids, ...(preparation ? installedSoFar(preparation) : [])]), [ids, preparation]);
-    return { installed, reports, preparation };
+    // Until it is read the row of the host says it.
+    const preparing = (preparation ?? host?.preparing)?.state === "running";
+    return { installed, reports, preparation, preparing };
 }
 
 // useHostData is what the views share.

@@ -34,7 +34,8 @@ const texts = (lang: string): Texts => {
 const en = texts("en-US");
 const zh = texts("zh-CN");
 
-const PLURAL = /_(zero|one|two|few|many|other)$/;
+// The name of an action may end like one.
+const PLURAL = /(?<!^activities:kind\..*)_(zero|one|two|few|many|other)$/;
 const singular = (key: string) => key.replace(PLURAL, "");
 const keys = new Set([...en.keys()].map(singular));
 const namespaces = new Set([...[...keys].map((k) => k.split(":")[0]), FINDINGS]);

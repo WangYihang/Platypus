@@ -1,4 +1,5 @@
 import { loginAsAdmin } from "../fixtures/auth";
+import { expectAccessible } from "../fixtures/axe";
 import { expect, test } from "../fixtures/test";
 
 // A display on a wall opens a link of its own and shows the project without
@@ -17,6 +18,7 @@ test("a display opens with its link, and is empty once the link is removed", asy
     const display = await context.newPage();
     await display.goto(link);
     await expect(display.getByText("online", { exact: true })).toBeVisible();
+    await expectAccessible(display);
     expect(display.url()).not.toContain("pdl_");
     await display.reload();
     await expect(display.getByText("online", { exact: true })).toBeVisible();
@@ -25,5 +27,6 @@ test("a display opens with its link, and is empty once the link is removed", asy
     await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: "Remove" }).click();
     await expect(display.getByText("This display no longer has access.")).toBeVisible({ timeout: 25_000 });
     await expect(display.getByText("online", { exact: true })).toHaveCount(0);
+    await expectAccessible(display);
     await context.close();
 });

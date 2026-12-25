@@ -9,13 +9,22 @@ The old settings do nothing. The server still starts with them; its log (`feishu
 
 ## Move to a channel
 
-Somebody with `admin:settings` does this once:
+This is done once, by a global administrator (it needs `admin:settings` and to be able to read all projects). It cannot be prepared
+in v2.2.0, so do it right after the upgrade.
 
-1. Open *Admin → Server channels* and add a channel of the kind Feishu / Lark.
-2. Enter what was in `--feishu-webhook` as the URL, and the bot's secret as the signing key.
-3. Tick *Tell when a host goes online or offline*. For alerts of all projects, also choose a severity.
-4. Save, and send a test.
-5. Remove the old settings and restart the server.
+1. **Find the old address.** It is the value of `PLATYPUS_FEISHU_WEBHOOK`: with Compose in `.env`, with systemd in
+   `/etc/platypus/platypus.env`, else in the command or the secret of the server. If the bot checks signatures, also take
+   `PLATYPUS_FEISHU_WEBHOOK_SECRET`. If you do not have them any more, the settings of the bot in the Feishu group show both.
+2. Open *Admin → Server channels*, click **Add channel** and choose **Feishu / Lark**.
+3. Enter the address as the **URL** and the secret, if there is one, as the **signing key**.
+4. Leave *Tell when a host goes online or offline* on. Check the language and the time zone. The old bot also sent IP addresses: if the
+   group may see them, switch on *Include IP addresses*. To get alerts of all projects as well, choose from which severity on.
+5. Save, and **send a test**. It has to arrive in the group.
+6. **Remove the old settings** and restart the server. The note on the page and the warning in the log are gone then. With Compose, delete
+   the lines `PLATYPUS_FEISHU_…` and `PLATYPUS_NOTIFY_…` in `.env` and run `docker compose up -d --wait`.
+
+If the test does not arrive, the page says why. A server that reaches the internet only through a proxy needs
+[`--alert-channel-proxy`](alerts.md#through-a-proxy), as `HTTPS_PROXY` is not used for channels.
 
 | Old setting | In the channel |
 |---|---|

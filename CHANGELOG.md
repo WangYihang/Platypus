@@ -26,6 +26,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## v2.3.0 (Unreleased)
 
+### Upgrading (v2.3.0)
+
+- **Not a rolling upgrade**: migrations 000142 and 000144 are contract migrations. With several replicas, stop those of v2.2.0 first. To go back, restore the
+  backup. See [the guide](docs/upgrading.md#from-v220-to-v230).
+
 ### Added (v2.3.0)
 
 - (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a
@@ -94,12 +99,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.3.0)
 
+- (ui) Screen readers read the name of the downloader in the dialog that adds a host, and the terminals in the panel as a list of tabs only.
 - (server) **A server with hundreds of hosts stops within its grace period.** With 272 hosts it took up to 107 s, longer than
   Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of
   each link kept a processor busy for nothing; the server went on collecting from its hosts and telling them of relays; and
   each link closed its own session. Now a server that stops leaves this work to the next one, and closes all
   sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
   [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
+- (hosts) The timeline of a host says in words what was done with Platypus, such as *Open terminal* or *Approve host* instead of
+  `shell.open` and `host.approve`, and *system* for what the server did itself. The names of the actions are in the details.
+- (terminal) When somebody stops the agent, restarts or removes the host of an open terminal, the message about its end says who it was.
+- (hosts) The list of pages of a new host says *Preparing* beside those whose plugin is being installed, not *Needs plugin*.
 - (hosts) The dialog of *Upgrade* on the page of a host stays open when the answer of the agent arrives. It closed by itself.
 
 ## v2.2.0 (2026-12-25)

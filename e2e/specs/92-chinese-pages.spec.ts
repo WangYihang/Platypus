@@ -1,11 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import * as path from "node:path";
 
-import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { fakeAlerts } from "../fixtures/alerts";
 import { loginAsAdmin } from "../fixtures/auth";
+import { barriers } from "../fixtures/axe";
 import { BASELINE_HOST_ID, FRONTEND_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { fakeInspections } from "../fixtures/inspections";
@@ -37,11 +37,6 @@ const TERMS = `
     Asia Shanghai osv vulnerabilities storage googleapis com security metadata canonical raid sql gz
 `;
 
-/** WCAG 2.2 A and AA, and good practice. */
-const AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-/** Still tried out by axe: it takes hidden initials and numbers for the name. */
-const UNSURE = ["label-content-name-mismatch"];
-
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** The strings of an answer. */
@@ -62,6 +57,8 @@ function lastParts(texts: object, into: Set<string>) {
 const allowed = new Set([...(read("names.json") as string[]).flatMap((n) => n.split(" ")), ...TERMS.trim().split(/\s+/)]);
 const translated = new Set<string>();
 for (const file of readdirSync(path.join(I18N, "locales", "zh-CN"))) lastParts(read(`locales/zh-CN/${file}`) as object, translated);
+// The table of events shows and searches the names of actions; the timeline of a host has words for them.
+const actions = new Set(Object.keys((read("locales/zh-CN/activities.json") as { kind: object }).kind));
 
 /** All that can be read or heard on the page, but for code. */
 const texts = (page: Page) =>
@@ -117,13 +114,13 @@ class Walk {
 
     async check(where: string) {
         await Promise.all(this.answers.splice(0));
-        const data = [...this.data].filter((d) => d.length > 1 && (this.live || !translated.has(d))).sort((a, b) => b.length - a.length);
+        const named = (d: string) => where.startsWith(`${P}/activity/events`) && actions.has(d);
+        const data = [...this.data].filter((d) => d.length > 1 && (this.live || !translated.has(d) || named(d))).sort((a, b) => b.length - a.length);
         for (const text of await texts(this.page)) {
             const words = english(text, data);
             if (words.length > 0) this.wrong.push(`${where}: ${words.join(" ")}   in "${text.slice(0, 120)}"`);
         }
-        const axe = await new AxeBuilder({ page: this.page }).withTags(AXE).disableRules(UNSURE).exclude(".tsqd-parent-container").analyze();
-        for (const { id, nodes } of axe.violations) this.wrong.push(...nodes.map((n) => `${where}: ${id}   in ${n.html.slice(0, 160)}`));
+        this.wrong.push(...(await barriers(this.page)).map((b) => `${where}: ${b}`));
         await this.page.setViewportSize({ width: 390, height: 844 });
         const width = await this.page.evaluate(() => document.documentElement.scrollWidth);
         if (width > 390) this.wrong.push(`${where}: ${width} px wide on a phone`);

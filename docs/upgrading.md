@@ -16,7 +16,7 @@ What an upgrade costs depends on how the server runs:
 | Single binary (systemd) | A restart. Expect a few seconds of downtime. |
 | Docker Compose | A container restart. Expect a few seconds of downtime, plus the image pull if you did not pull first. |
 | Kubernetes, one replica | A pod restart. Expect downtime while the new pod starts and passes `/readyz`, usually 10 to 30 s. |
-| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. |
+| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. [To v2.3.0](#from-v220-to-v230) all replicas stop first. |
 
 The first three have downtime because only one server holds the agent
 links and serves the API. Agents reconnect on their own when the server
@@ -37,7 +37,7 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From v2.2.0
+**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.2.0
 [to v2.1.0](#from-v210-to-v220), from v2.1.0 [to v2.0.0](#from-v200-to-v210), from v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
 [to v2.0.0-rc.2](#from-v200-rc2-to-v200-rc3), you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
@@ -185,14 +185,33 @@ the upgrade is closed with the "connection moved" message; reopen it.
 
 ## From v2.2.0 to v2.3.0
 
+The [usual steps](#upgrading-the-server) are enough with one server, and [one command](#with-one-command) does them. The agents go on working as they are.
+
 **The Feishu bot of the server is gone.** If you set `--feishu-webhook`, that group gets no message about hosts after the upgrade until you
-[add a channel for all projects](notifications.md) with the same address. The other old settings of the bot do nothing either, and the server starts with
-them.
+[add a channel for all projects](notifications.md#move-to-a-channel) with the same address. This is done once, by hand, in the web UI. The other old
+settings of the bot do nothing either. The server starts with them, and its log and *Admin → Server channels* name them until you remove them.
 
-**Alert channels**: the time zone of the weekly summary is now that of the channel, for all times in its messages. In the API it is
-`time_zone` of the channel; `weekly_summary.time_zone` is refused.
+**Several replicas: this is not a rolling upgrade.** The migrations [remove what v2.2.0 uses](#the-two-release-rule), so its replicas are not ready
+any more once the first new one has started. Make a dump, stop all replicas, then upgrade as usual:
 
-v2.2.0 cannot use the database afterwards: to go back, restore the backup.
+```bash
+kubectl -n platypus scale statefulset/platypus --replicas=0
+kubectl -n platypus get pods --watch   # until none of the server is left
+```
+
+`helm upgrade` starts them again. With Argo CD, pause the Application first. A replica of v2.2.0 that still runs answers `/readyz` with 503 and
+`schema needs a server that knows version 144`, also in its log: stop it. The agents reconnect by themselves.
+
+**Alert channels**: the time zone of the weekly summary is now that of the channel, for all times in its messages; the one you chose is kept. In the API it is
+`time_zone` of the channel; `weekly_summary.time_zone` is refused. Channels that tell of hosts online and offline now [say more about them](alerts.md#hosts-online-and-offline),
+without IP addresses, names of people and notes. To switch this on in a channel also needs `hosts:read` and `inventory:read`.
+
+**The log of a plugin** needs `hosts:logs`; `plugins:read` no longer gives it. Give it to access tokens and roles of your own that read this log. The
+built-in roles have both or neither.
+
+**The database**: migrations 000141 to 000146 add tables and columns, build the table of channels anew and remove that of the bot.
+
+**Back to v2.2.0**: it refuses to start on the database. Restore the backup; what the server stored since then is lost.
 
 ## From v2.1.0 to v2.2.0
 
@@ -501,7 +520,7 @@ goes on.
 
 See [deploy-kubernetes: upgrading](deploy-kubernetes.md#upgrading) for
 the commands. With several replicas the chart sets up a rolling update
-with no downtime:
+with no downtime, except [to v2.3.0](#from-v220-to-v230):
 
 * **One pod at a time.** The StatefulSet replaces the highest ordinal
   first and waits for each new pod to be Ready before it replaces the

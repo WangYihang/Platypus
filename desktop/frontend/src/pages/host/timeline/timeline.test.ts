@@ -15,6 +15,21 @@ const link = (at_us: number, online: boolean) =>
     event("connections", at_us, { clock: "server", connection: { online, session: { id: `s${n++}`, remote_addr: "192.0.2.9:4000" } } });
 const command = (at_us: number, text: string, username = "root") => event("commands", at_us, { command: { id: `c${n++}`, command: text, username } });
 
+describe("what was done with Platypus", () => {
+    const did = (action: string, more: object = {}) => event("platypus", at(9), { activity: { id: n++, action, outcome: "success", actor_type: "user", actor_name: "zhao", ...more } });
+
+    it("is said in words, with what it was done to, and how it ended unless well", () => {
+        expect(titleOf(did("shell.open"))).toBe("Open terminal");
+        expect(titleOf(did("host.approve", { target_label: "8d8cfd25" }))).toBe("Approve host");
+        expect(titleOf(did("download.file", { target_label: "/etc/hosts" }))).toBe("Download file /etc/hosts");
+        expect(titleOf(did("file.delete", { meta: { path: "/tmp/a" }, outcome: "denied" }))).toBe("Delete file /tmp/a (denied)");
+        expect(titleOf(did("command.exec", { meta: { command: "ls", args: ["-l"] } }))).toBe("Run command ls -l");
+        expect(titleOf(did("not.known"))).toBe("not.known");
+        const [row] = fold([did("plugin.system.scope_widened", { actor_type: "system", actor_user: "system:reconcile", actor_name: "system:reconcile" })]);
+        expect(entryUsers(row!)).toEqual(["system"]);
+    });
+});
+
 describe("fold", () => {
     it("puts failed logins from one address into one row", () => {
         const [row, ...rest] = fold([failed(at(9, 12), "root", undefined, 30), failed(at(9, 5), "admin"), failed(at(9), "root")]);
@@ -68,7 +83,7 @@ it("says how the plugins of a host were installed (#677)", () => {
         "“org.db” could not be installed: it did not arrive as it was sent.",
     );
     expect(entry("host.prepare_retry", {})).toBe("Installation of the missing plugins started again");
-    expect(entry("host.stop", {})).toBe("host.stop web-1");
+    expect(entry("host.stop", {})).toBe("Stop agent");
 });
 
 describe("events", () => {
@@ -79,7 +94,7 @@ describe("events", () => {
         expect(login({ kind: "boot" })).toBe("Boot");
         expect(titleOf(event("changes", at(9), { change: { change: "removed", title: "Cron job" } }))).toBe("Removed: Cron job");
         expect(titleOf(event("changes", at(9), { change: { change: "changed", item: "machine", title: "x" } }))).toBe("Different machine");
-        expect(titleOf(event("platypus", at(9), { activity: { action: "file.write", target_label: "/etc/hosts" } }))).toBe("file.write /etc/hosts");
+        expect(titleOf(event("platypus", at(9), { activity: { action: "file.write", outcome: "success", target_label: "/etc/hosts" } }))).toBe("file.write /etc/hosts");
     });
 
     it("say whether the time is when it happened", () => {

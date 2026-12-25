@@ -154,6 +154,7 @@
     "the host name could not be resolved": "无法解析主机名",
     "the connection failed": "连接失败",
     "PowerShell took too long": "PowerShell 用时过长",
-    "powershell exit 1: timed out after 25000 ms": "主机用时过长（powershell exit 1，超过 25000 毫秒）",
-    "df exit 1: timed out after 30 s": "主机用时过长（df exit 1，超过 30 秒）"
+    "powershell exit 1: timed out after 25000 ms": "主机用时过长（超过 25 秒）",
+    "powershell exit 1: timed out after 1500 ms": "主机用时过长（超过 1500 毫秒）",
+    "df exit 1: timed out after 30 s": "主机用时过长（超过 30 秒）"
 }

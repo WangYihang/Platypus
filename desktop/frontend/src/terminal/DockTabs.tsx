@@ -35,6 +35,22 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
     const log = dockOpen && part === "log";
     const open = dockOpen && !log;
     useHostActs();
+    // A list of tabs may hold only tabs, so the buttons lie over their ends. In
+    // the document those before the open tab come first: Tab goes from a tab to its own.
+    const at = Math.max(0, shells.findIndex((s) => s.id === activeID));
+    const closeButton = (s: ShellEntry, i: number) => (
+        <Button
+            key={s.id}
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t("terminal:closeOne", { name: s.label })}
+            className="z-1 row-start-1 mr-1 self-center justify-self-end text-text-secondary"
+            style={{ gridColumn: i + 1 }}
+            onClick={() => (s.startedShell ? setClosing(s) : closeShell(s.id))}
+        >
+            <X className="size-3.5!" />
+        </Button>
+    );
     return (
         <Tabs
             value={activeID ?? ""}
@@ -48,14 +64,14 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
             <div className="flex h-9 shrink-0 items-center gap-1 px-2 md:px-6">
                 <PanelTabs />
                 <PanelDivider />
-                <TabsList aria-label={t("terminal:terminals")} className="h-7 min-w-0 gap-1 rounded-none border-0 p-0">
-                    {shells.map((s) => (
-                        <span key={s.id} role="presentation" className="flex h-full shrink-0 items-center rounded-sm pr-1 has-data-[state=active]:bg-border">
-                            <TabsTrigger
-                                value={s.id}
-                                onClick={() => activate(s.id)}
-                                className="px-2 data-[state=active]:bg-transparent"
-                            >
+                <div className="grid h-7 min-w-0 overflow-x-auto [scrollbar-width:none]" style={{ gridTemplateColumns: `repeat(${shells.length}, auto)` }}>
+                    {shells.slice(0, at).map(closeButton)}
+                    <TabsList
+                        aria-label={t("terminal:terminals")}
+                        className="col-span-full row-start-1 grid h-7 max-w-none grid-cols-subgrid gap-1 overflow-visible rounded-none border-0 p-0"
+                    >
+                        {shells.map((s) => (
+                            <TabsTrigger key={s.id} value={s.id} onClick={() => activate(s.id)} className="pr-7 pl-2">
                                 {s.container ? <Container /> : <TerminalSquare />}
                                 {s.label}
                                 {s.startedShell && (
@@ -73,18 +89,10 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                                     </Badge>
                                 )}
                             </TabsTrigger>
-                            <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={t("terminal:closeOne", { name: s.label })}
-                                className="text-text-secondary"
-                                onClick={() => (s.startedShell ? setClosing(s) : closeShell(s.id))}
-                            >
-                                <X className="size-3.5!" />
-                            </Button>
-                        </span>
-                    ))}
-                </TabsList>
+                        ))}
+                    </TabsList>
+                    {shells.slice(at).map((s, i) => closeButton(s, at + i))}
+                </div>
                 <NewTerminalButton active={active} />
                 <span className="ml-auto truncate pr-1 text-xs text-text-secondary max-md:hidden">
                     {active && <RecordingNote key={active.id} shell={active} />}
