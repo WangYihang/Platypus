@@ -31,6 +31,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade all servers, then the agents: with an older agent the page asks for
   the folder. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
 
+### Added (after v2.6.0)
+
+- (plugins) **Settings of a plugin, with secrets of the project** (#602): *Settings…* in the menu of a plugin on a host's *Plugins*
+  page, if the plugin declares any. A password or a token is chosen by its name or created there, never saved as a setting. The agent keeps
+  it in memory only. **The plugin, and whoever controls the host, can read it**: the dialogs show what the plugin may reach. Needs
+  `plugins:manage`, and `projects:secrets` to choose a secret. Create a secret anew under the same name to change it everywhere; a
+  revoked one is taken away. API: `GET` and `PUT /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings`;
+  `plugin_specs` with a reference to a secret are refused, which did not work before either. Needs a new agent. Migration 000152.
+  See [the design](docs/design/plugin-secrets.md) and, for authors, [configuration](docs/plugins/CONFIG_AUTHORING.md).
+
 ### Changed (v2.5.0)
 
 - (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).

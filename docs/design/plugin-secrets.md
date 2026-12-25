@@ -24,7 +24,7 @@ Saving settings needs `plugins:manage` on the host. If they name a secret, it ne
 same and only another setting changes: with a new address, a plugin would send the old password elsewhere.
 
 A person limited to [some hosts by tag](access-by-tag.md) cannot choose secrets, not even for a host they see: a secret belongs to the whole
-project, and permissions about the whole project do not count under a limit. They see that a secret is chosen, not which one, and they can
+project, and permissions about the whole project do not count under a limit. They see that a secret is chosen, not its name, and they can
 take it away.
 
 The activity log has a row for each time: who, which plugin, which host, the IDs of the secrets.
@@ -55,7 +55,7 @@ which a plugin changes: update, installation over it, bulk task.
 | On the way | Inside the agent link, which is encrypted from the server to the agent, also through proxies and other hosts |
 | Memory of the agent | In the settings of the loaded plugin and in its instances, until the settings change, the plugin goes or the agent stops |
 | Disk of the host | Nothing from Platypus. Swap and core dumps of the agent are the host's own matter, and a plugin with `kv` can store what it wants |
-| Logs, activity log, traces, errors | Never. The agent also cuts the value out of what the plugin itself logs or returns as an error. That helps against a slip, not against a plugin that means to |
+| Logs, activity log, traces, errors | Never. The agent also cuts a value of four characters or more out of what the plugin itself logs or returns as an error. That helps against a slip, not against a plugin that means to |
 | API answers, reports, recordings | Never by the server or the agent. No route returns a value. An error about a value that does not fit the schema names the setting only |
 
 ## When something changes
@@ -69,7 +69,7 @@ which a plugin changes: update, installation over it, bulk task.
 | **The agent restarts** | It has nothing. The server sends the settings after each connect, before anything else about plugins |
 | **The plugin is updated** | It gets the settings again, if they still fit its schema and its permissions are not wider. Else the page asks to save them again |
 | **The plugin is removed** from the host here | Its settings are deleted. Installed again, it has none |
-| **The host is replaced** by a newly installed machine | The new machine gets the settings of the old one. Accepting the replacement decides that |
+| **The host is replaced** by a newly installed machine | The new machine gets none: the settings of the old one are deleted. Somebody chooses again whether this machine may have the secrets |
 
 Running calls end with the settings they started with, for at most 30 seconds.
 
@@ -79,7 +79,7 @@ sends settings to a newer agent. A plugin that cannot work without its settings 
 ## How it works
 
 1. The agent reports the schema, its version and the secret fields of each installed plugin (`PluginInfo`), from the manifest whose signature it checked.
-2. `GET …/plugins/{id}/settings` answers these and the saved settings with references. `PUT` checks and saves them, then delivers.
+2. `GET …/plugins/{id}/settings` answers these and the saved settings with references. `PUT` names the version of the plugin that was shown, checks the settings and saves them, then delivers. Settings have at most 16 KiB.
 3. A delivery reads the settings, unseals the secrets, puts them in, checks the result against the schema, and sends one `PluginConfigureRequest`.
    Afterwards it reads again: if anything changed meanwhile, it sends again. So the last state wins, also with several servers.
 4. The agent checks the publisher, puts a new instance pool in the place of the old one and lets that one end. The plugin reads the settings as before, as `platypus_config`.
