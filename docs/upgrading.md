@@ -16,7 +16,7 @@ What an upgrade costs depends on how the server runs:
 | Single binary (systemd) | A restart. Expect a few seconds of downtime. |
 | Docker Compose | A container restart. Expect a few seconds of downtime, plus the image pull if you did not pull first. |
 | Kubernetes, one replica | A pod restart. Expect downtime while the new pod starts and passes `/readyz`, usually 10 to 30 s. |
-| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. |
+| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. [To v2.3.0](#from-v220-to-v230) all replicas stop first. |
 
 The first three have downtime because only one server holds the agent
 links and serves the API. Agents reconnect on their own when the server
@@ -196,9 +196,11 @@ any more once the first new one has started. Make a dump, stop all replicas, the
 
 ```bash
 kubectl -n platypus scale statefulset/platypus --replicas=0
+kubectl -n platypus get pods --watch   # until none of the server is left
 ```
 
-The upgrade starts them again. The agents reconnect by themselves.
+`helm upgrade` starts them again. With Argo CD, pause the Application first. A replica of v2.2.0 that still runs answers `/readyz` with 503 and
+`schema needs a server that knows version 144`, also in its log: stop it. The agents reconnect by themselves.
 
 **Alert channels**: the time zone of the weekly summary is now that of the channel, for all times in its messages; the one you chose is kept. In the API it is
 `time_zone` of the channel; `weekly_summary.time_zone` is refused. Channels that tell of hosts online and offline now [say more about them](alerts.md#hosts-online-and-offline),
@@ -518,7 +520,7 @@ goes on.
 
 See [deploy-kubernetes: upgrading](deploy-kubernetes.md#upgrading) for
 the commands. With several replicas the chart sets up a rolling update
-with no downtime:
+with no downtime, except [to v2.3.0](#from-v220-to-v230):
 
 * **One pod at a time.** The StatefulSet replaces the highest ordinal
   first and waits for each new pod to be Ready before it replaces the

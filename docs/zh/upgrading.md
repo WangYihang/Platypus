@@ -13,7 +13,7 @@
 | 单个文件（systemd） | 重启一次，中断几秒。 |
 | Docker Compose | 重启容器，中断几秒；如果没有提前拉取镜像，还要加上拉取的时间。 |
 | Kubernetes，一个副本 | 重启 pod，从新 pod 启动到通过 `/readyz` 期间会中断，一般是 10 到 30 秒。 |
-| Kubernetes，多个副本 | 滚动更新，不停机：始终有副本处理请求，agent 会转到仍在运行的副本。 |
+| Kubernetes，多个副本 | 滚动更新，不停机：始终有副本处理请求，agent 会转到仍在运行的副本。[升级到 v2.3.0](#从-v220-升级到-v230) 时要先停止所有副本。 |
 
 前三种会中断，因为只有一个服务端在维持 agent 连接和提供 API。服务端恢复以后，agent 会自己重新连接：重试的间隔是随机的，
 最长 20 秒，旧版 agent 最长一分钟；如果地址没有响应，20 秒后放弃这次尝试。后台任务会从中断的地方继续。只有多副本部署才需要
@@ -140,9 +140,11 @@ sudo systemctl start platypus-server
 
 ```bash
 kubectl -n platypus scale statefulset/platypus --replicas=0
+kubectl -n platypus get pods --watch   # until none of the server is left
 ```
 
-升级时会重新启动这些副本，agent 会自己重新连接。
+`helm upgrade` 会重新启动这些副本。使用 Argo CD 时，请先暂停 Application。如果仍有 v2.2.0 的副本在运行，它的 `/readyz` 会返回 503 和
+`schema needs a server that knows version 144`，日志里也有这条信息，请停止它。agent 会自己重新连接。
 
 **告警渠道：** 每周摘要的时区改为渠道的时区，用于消息里的所有时间，你原来选择的时区会保留。在 API 里是渠道的 `time_zone`；`weekly_summary.time_zone` 会被拒绝。
 通知主机上线和离线的渠道现在会[发送更多内容](alerts.md#主机上线和离线)，不包括 IP 地址、人员姓名和备注。在渠道里开启这种通知，还需要 `hosts:read` 和 `inventory:read` 权限。
@@ -391,7 +393,7 @@ Helm chart 会等待 30 分钟；如果用 SQLite 并且有几千台主机，请
 
 ## Kubernetes
 
-命令见 [Kubernetes 部署：升级](deploy-kubernetes.md#升级)。有多个副本时，chart 会配置好不停机的滚动更新：
+命令见 [Kubernetes 部署：升级](deploy-kubernetes.md#升级)。有多个副本时，chart 会配置好不停机的滚动更新，但[升级到 v2.3.0](#从-v220-升级到-v230) 除外：
 
 * **一次一个 pod。** StatefulSet 从序号最大的开始替换，等新 pod 变为 Ready 以后，才替换下一个。
   PodDisruptionBudget（`maxUnavailable: 1`）保证节点排空时也一次只停一个副本。
