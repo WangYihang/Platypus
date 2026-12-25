@@ -35,7 +35,7 @@ const held = ["hosts:read", "hosts:annotate", "hosts:exec", "files:read"];
 beforeEach(() => {
     vi.resetAllMocks();
     api.getAccessLevels.mockResolvedValue(LEVELS);
-    api.getAccess.mockResolvedValue([{ slug: "hosts:exec", description: "Run commands.", held: true }]);
+    api.getAccess.mockResolvedValue({ permissions: [{ slug: "hosts:exec", description: "Run commands.", held: true }] });
     api.listMyPermissions.mockResolvedValue(held);
     api.listProjects.mockResolvedValue([
         { id: "1", slug: "web", name: "Web" },

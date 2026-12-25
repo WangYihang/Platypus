@@ -17,5 +17,5 @@ export const accessQuery = (projectID?: string) => ({
 // server.
 export function useAccess(projectID?: string): Access {
     const { data, error, refetch } = useQuery(accessQuery(projectID));
-    return useMemo(() => toAccess(data, { error, refetch }), [data, error, refetch]);
+    return useMemo(() => toAccess(data?.permissions, { error, refetch, hostTags: data?.host_tags }), [data, error, refetch]);
 }

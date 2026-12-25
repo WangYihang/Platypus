@@ -36,7 +36,7 @@ export function useAccessData(kind: AccessDocument["kind"]) {
     });
     const data = useMemo((): AccessData | undefined => {
         if (!levels.data || !access.data || !mine.data || (kind === "token" && !projects.data)) return undefined;
-        const descriptions = new Map(access.data.map((p) => [p.slug, p.description]));
+        const descriptions = new Map(access.data.permissions.map((p) => [p.slug, p.description]));
         const all = allPermissions(levels.data);
         const list = projects.data ?? [];
         return {

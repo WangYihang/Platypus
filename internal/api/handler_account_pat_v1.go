@@ -353,6 +353,13 @@ type permissionAccess struct {
 	Held        bool   `json:"held"`
 }
 
+type accessResponse struct {
+	Permissions []permissionAccess `json:"permissions"`
+	// HostTags: the caller sees only the hosts of the project with all of these
+	// tags. Left out for every host.
+	HostTags []string `json:"host_tags,omitempty"`
+}
+
 // Access handles GET /api/v1/account/access?project=<id>: every
 // permission and whether the caller may use it, on the server and in the
 // project. A UI offers what is held; each request is checked again.
@@ -365,7 +372,7 @@ type permissionAccess struct {
 // @Tags        account
 // @Produce     json
 // @Param       project query string false "Project ID; only the server without it"
-// @Success     200 {object} object{permissions=[]permissionAccess}
+// @Success     200 {object} accessResponse
 // @Security    BearerAuth
 // @Router      /api/v1/account/access [get]
 func (h *AccountPATHandler) Access(c *gin.Context) {
@@ -378,7 +385,8 @@ func (h *AccountPATHandler) Access(c *gin.Context) {
 	for i, p := range res.Permissions {
 		out[i] = permissionAccess(p)
 	}
-	c.JSON(http.StatusOK, gin.H{"permissions": out})
+	tags, _ := res.Hosts.Tags()
+	c.JSON(http.StatusOK, accessResponse{Permissions: out, HostTags: tags})
 }
 
 // Revoke handles DELETE /api/v1/account/pat/:tid. Idempotent, and 204

@@ -25,15 +25,17 @@ var ErrLastProjectAdmin = errors.New("storage: the project's last admin")
 // (ErrLastProjectAdmin).
 func (r *ProjectRepo) SetMemberKeepAdmin(ctx context.Context, userID string, m Membership, adminPerm string) error {
 	var lasting user.Role
-	if m.EndsAt.IsZero() && len(m.Hosts) == 0 {
+	// The last admin has no limit to keep.
+	if m.EndsAt.IsZero() && (m.KeepHosts || len(m.Hosts) == 0) {
 		lasting = m.Role
 	}
 	return r.keepAdmin(ctx, m.ProjectID, userID, adminPerm, lasting, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO project_members (project_id, user_id, role, ends_at, host_tags)
 			VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT (project_id, user_id) DO UPDATE SET role = excluded.role, ends_at = excluded.ends_at, host_tags = excluded.host_tags`,
-			m.ProjectID, userID, string(m.Role), endMillis(m.EndsAt), m.Hosts.column())
+			ON CONFLICT (project_id, user_id) DO UPDATE SET role = excluded.role, ends_at = excluded.ends_at,
+				host_tags = CASE WHEN ? = 1 THEN project_members.host_tags ELSE excluded.host_tags END`,
+			m.ProjectID, userID, string(m.Role), endMillis(m.EndsAt), m.Hosts.column(), boolInt(m.KeepHosts))
 		return err
 	})
 }

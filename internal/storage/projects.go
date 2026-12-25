@@ -250,6 +250,8 @@ type Membership struct {
 	EndsAt time.Time
 	// Hosts are the tags of the hosts the member sees, nil for all.
 	Hosts HostLimit
+	// KeepHosts: a change leaves the member the tags they have.
+	KeepHosts bool
 }
 
 // InsertMember adds a member; a user who is one already is a unique

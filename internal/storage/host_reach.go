@@ -60,6 +60,18 @@ func (l HostLimit) Within(outer HostLimit) bool {
 	return true
 }
 
+// HiddenLimit stands for a limit in an answer to somebody who may not know its
+// tags.
+func HiddenLimit() HostLimit { return brokenLimit }
+
+// Tags are those of l to show; ok is false if they are not to be shown.
+func (l HostLimit) Tags() (tags []string, ok bool) {
+	if slices.Contains(l, "") {
+		return nil, false
+	}
+	return l, true
+}
+
 // HostReach is which hosts somebody may know of. A method that returns or
 // counts hosts, or rows about hosts, takes one. Its zero value reaches
 // nothing, so what forgets to ask for one shows nothing.

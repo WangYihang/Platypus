@@ -44,11 +44,13 @@ export class Operations {
     }
 
     /**
-     * Add a member, or change their role or the end of their access
+     * Add a member, or change their role, the end of their access or their hosts
      * Name the user by user_id or by username; by username only somebody who is
      * not a member yet. The caller must hold every permission of the role, and
      * of the role the member has; one whose own access ends gives and changes nothing
-     * that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
+     * that lasts longer. With ends_at the access ends by itself. With host_tags the member
+     * sees only the hosts with all of these tags, and what is about the whole project is
+     * refused. Needs projects:settings.
      */
     addProjectMember(pid: string, body: t.AddMemberRequest): Promise<void> {
         return this.#http.none("POST", `/api/v1/projects/${encodeURIComponent(pid)}/members`, { body });
@@ -958,7 +960,7 @@ export class Operations {
      * project. A project the caller is not in answers like one that does not
      * exist: nothing in it is held.
      */
-    getAccess(query?: GetAccessQuery): Promise<{ permissions?: t.PermissionAccess[] }> {
+    getAccess(query?: GetAccessQuery): Promise<t.AccessResponse> {
         return this.#http.json("GET", `/api/v1/account/access`, { query });
     }
 

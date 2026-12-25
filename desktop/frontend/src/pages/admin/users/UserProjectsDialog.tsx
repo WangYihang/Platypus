@@ -4,10 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 
 import EndDialog from "@/components/EndDialog";
 import FormDialog from "@/components/FormDialog";
+import HostsDialog from "@/components/HostsDialog";
 import InlineError from "@/components/InlineError";
 import RoleSelect from "@/components/RoleSelect";
 import { Button } from "@/components/ui/button";
 import { type UserProject, type UserRow, addProjectMember, listProjects, removeProjectMember } from "@/lib/api";
+import { limitText } from "@/lib/hostLimit";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { clockTime } from "@/lib/time";
@@ -25,13 +27,14 @@ export default function UserProjectsDialog({ user, onClose }: { user: UserRow; o
     const [next, setNext] = useState(NEW_ROW);
     const [added, setAdded] = useState(0);
     const [moveEnd, setMoveEnd] = useState<UserProject | null>(null);
+    const [hostsOf, setHostsOf] = useState<UserProject | null>(null);
     const taken = user.projects.map((p) => p.id);
 
     async function add() {
         const project = projects.find((p) => p.id === next.project_id)?.name ?? "";
         await memberChange(
             next.project_id,
-            addProjectMember(next.project_id, { user_id: user.id }, next.role, next.ends_at),
+            addProjectMember(next.project_id, { user_id: user.id }, next.role, next.ends_at, next.host_tags),
             t("admin:users.projects.added", { user: user.username, project }),
         );
         setNext(NEW_ROW);
@@ -46,9 +49,22 @@ export default function UserProjectsDialog({ user, onClose }: { user: UserRow; o
                 project={moveEnd.name}
                 endsAt={moveEnd.ends_at}
                 onSave={(ends) =>
-                    memberChange(moveEnd.id, addProjectMember(moveEnd.id, { user_id: user.id }, moveEnd.role, ends), t("common:end.saved", { user: user.username }))
+                    memberChange(moveEnd.id, addProjectMember(moveEnd.id, { user_id: user.id }, moveEnd.role, ends, moveEnd.host_tags), t("common:end.saved", { user: user.username }))
                 }
                 onClose={() => setMoveEnd(null)}
+            />
+        );
+    }
+    if (hostsOf) {
+        return (
+            <HostsDialog
+                user={user.username}
+                project={hostsOf}
+                hosts={hostsOf.host_tags}
+                onSave={(hosts) =>
+                    memberChange(hostsOf.id, addProjectMember(hostsOf.id, { user_id: user.id }, hostsOf.role, hostsOf.ends_at, hosts), t("common:hostLimit.saved", { user: user.username }))
+                }
+                onClose={() => setHostsOf(null)}
             />
         );
     }
@@ -64,13 +80,13 @@ export default function UserProjectsDialog({ user, onClose }: { user: UserRow; o
             }
             submitLabel={t("common:actions.add")}
             cancelLabel={t("common:actions.close")}
-            submitDisabled={!next.project_id}
+            submitDisabled={!next.project_id || next.host_tags?.length === 0}
             onSubmit={add}
         >
             <InlineError error={error} what={t("admin:users.projectsFailed")} />
             {user.projects.length === 0 && <p className="text-sm text-text-muted">{t("admin:users.projects.none")}</p>}
             {user.projects.map((p) => (
-                <Membership key={p.id} user={user} project={p} onMoveEnd={() => setMoveEnd(p)} />
+                <Membership key={p.id} user={user} project={p} onMoveEnd={() => setMoveEnd(p)} onHosts={() => setHostsOf(p)} />
             ))}
             {user.other_projects > 0 && (
                 <p className="text-sm text-text-muted">{t("admin:users.projects.hidden", { n: user.other_projects })}</p>
@@ -84,7 +100,7 @@ export default function UserProjectsDialog({ user, onClose }: { user: UserRow; o
     );
 }
 
-function Membership({ user, project, onMoveEnd }: { user: UserRow; project: UserProject; onMoveEnd: () => void }) {
+function Membership({ user, project, onMoveEnd, onHosts }: { user: UserRow; project: UserProject; onMoveEnd: () => void; onHosts: () => void }) {
     const t = useT();
     const { data: roles } = useProjectRoles(project.id);
     const memberChange = useMemberChange();
@@ -114,6 +130,15 @@ function Membership({ user, project, onMoveEnd }: { user: UserRow; project: User
                 >
                     {project.ends_at ? t("common:end.until", { time: clockTime(project.ends_at) ?? "" }) : t("common:end.never")}
                 </Button>
+                <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto max-w-full justify-self-start px-0 text-left text-xs whitespace-normal text-text-muted underline"
+                    aria-label={t("common:hostLimit.title", { user: user.username, project: project.name })}
+                    onClick={onHosts}
+                >
+                    {limitText(t, project)}
+                </Button>
             </span>
             <RoleSelect
                 held
@@ -124,7 +149,7 @@ function Membership({ user, project, onMoveEnd }: { user: UserRow; project: User
                 roles={roles}
                 onChange={(role) =>
                     void save(
-                        addProjectMember(project.id, { user_id: user.id }, role, project.ends_at),
+                        addProjectMember(project.id, { user_id: user.id }, role, project.ends_at, project.host_tags),
                         t("admin:users.projects.roleSaved", { user: user.username, project: project.name }),
                     )
                 }

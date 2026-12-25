@@ -89,6 +89,9 @@ func (*AccessRequest) scope() Scope { return Scope{} }
 // Access is every permission there is and whether the caller may use it.
 type Access struct {
 	Permissions []PermissionAccess
+	// Hosts are the tags of the hosts that the caller sees in the project; nil
+	// for all, or if it is not one of theirs.
+	Hosts storage.HostLimit
 }
 
 // PermissionAccess is one permission, and whether the caller may use it.
@@ -305,6 +308,9 @@ func (s *Service) getAccess(ctx context.Context, c *Call, req *AccessRequest) (*
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
 	}
 	out := &Access{Permissions: make([]PermissionAccess, len(catalog))}
+	if slices.Contains(held, string(authz.ProjectsRead)) {
+		out.Hosts = c.visible().LimitIn(req.Project)
+	}
 	for i, p := range catalog {
 		out.Permissions[i] = PermissionAccess{Slug: p.Slug, Description: p.Description, Held: slices.Contains(held, p.Slug)}
 	}

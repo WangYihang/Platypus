@@ -7,7 +7,7 @@
         "src/pages/access/JSONEditor.tsx": 150,
         "src/pages/fleet/HostTopology.tsx": 115,
         "src/pages/fleet/TopologyPanel.tsx": 117,
-        "src/pages/host/DesktopTab.tsx": 165,
+        "src/pages/host/DesktopTab.tsx": 173,
         "src/pages/host/FilesTab.tsx": 217,
         "src/pages/host/PluginReport.tsx": 168,
         "src/pages/host/PluginsTab.tsx": 194,

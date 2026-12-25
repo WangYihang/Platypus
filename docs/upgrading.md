@@ -193,7 +193,9 @@ them. No setting has to change, and the agents need no upgrade.
 
 **With several replicas**, set no [end of access](permissions.md#access-that-ends) and send no
 [link to join](permissions.md#links-to-join-and-for-a-new-password) until all of them are upgraded: an older one ignores the
-end without saying so, and does not know the link.
+end without saying so, and does not know the link. Nor does it know the limit to
+[some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. The same holds after
+going back to an older release, so remove those members before.
 
 **The database**: the migrations add tables and columns and change no data that is there.
 

@@ -275,8 +275,8 @@ func TestListUsersShowsProjects(t *testing.T) {
 			}
 		}
 		for caller, want := range map[string]string{
-			"root":    fmt.Sprintf(`[{%s p viewer <nil>} {%s q Ops <nil>}] 0`, e.p, e.q),
-			"manager": fmt.Sprintf(`[{%s q Ops <nil>}] 1`, e.q),
+			"root":    fmt.Sprintf(`[{%s p viewer <nil> {false []}} {%s q Ops <nil> {false []}}] 0`, e.p, e.q),
+			"manager": fmt.Sprintf(`[{%s q Ops <nil> {false []}}] 1`, e.q),
 			"super":   `[] 2`,
 		} {
 			_, body := e.call(t, caller, "GET", "/api/v1/users", "")

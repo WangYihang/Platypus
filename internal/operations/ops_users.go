@@ -58,6 +58,9 @@ type ProjectRole struct {
 	Role    string `json:"role"`
 	// EndsAt is when it ends by itself; zero for never.
 	EndsAt time.Time `json:"ends_at,omitzero"`
+	// HostTags are the tags that a host must all have for them to see it; none
+	// for every host.
+	HostTags []string `json:"host_tags,omitempty"`
 }
 
 // UserRow is one user account.
@@ -157,6 +160,10 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 	if err != nil {
 		return nil, fromAuthz(err)
 	}
+	reach, err := s.authz.Reach(ctx, &c.Caller.Principal)
+	if err != nil {
+		return nil, fromAuthz(err)
+	}
 	memberships, err := s.db.Projects().Memberships(ctx)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list members", Err: err}
@@ -179,6 +186,9 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 		switch {
 		case l == nil:
 		case slices.Contains(visible, m.ProjectID):
+			if len(m.Hosts) > 0 && reach.LimitIn(m.ProjectID) != nil && m.UserID != c.Caller.UserID {
+				m.Hosts = storage.HiddenLimit()
+			}
 			l.Projects = append(l.Projects, m)
 		default:
 			l.OtherProjects++
@@ -321,8 +331,12 @@ func (s *Service) newMemberships(ctx context.Context, c *Call, roles []ProjectRo
 		if err != nil {
 			return nil, err
 		}
-		m := storage.Membership{ProjectID: pr.Project, Role: role, EndsAt: pr.EndsAt}
-		if err := s.checkEnd(ctx, m); err != nil {
+		hosts, err := parseHostLimit(pr.HostTags)
+		if err != nil {
+			return nil, err
+		}
+		m := storage.Membership{ProjectID: pr.Project, Role: role, EndsAt: pr.EndsAt, Hosts: hosts}
+		if err := s.checkMembership(ctx, m); err != nil {
 			return nil, err
 		}
 		given, err := s.givenByRoles(ctx, string(role))

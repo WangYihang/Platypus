@@ -479,7 +479,7 @@ func (s *Service) projectGrants(ctx context.Context, given authz.Given, g *Grant
 			if err != nil {
 				return nil, err
 			}
-			out[m.ProjectID] = authz.ProjectGrant{Given: given, EndsAt: m.EndsAt}
+			out[m.ProjectID] = authz.ProjectGrant{Given: given, EndsAt: m.EndsAt, Hosts: m.Hosts}
 		}
 	}
 	return out, nil
