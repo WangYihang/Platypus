@@ -212,10 +212,10 @@ func (s *Service) registerUpgrades() {
 	}, s.upgradeAgent)
 	s.UpgradeSummary = define(s, Spec{Name: "upgrade_summary", Action: authz.HostsRead, Reach: ReachFiltered}, s.upgradeSummary)
 	s.StartUpgradeBatch = define(s, Spec{
-		Name: "start_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachRefused, SideEffect: Destructive, RateLimited: true,
+		Name: "start_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachFiltered, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "agent.upgrade.bulk", Target: TargetProject},
 	}, s.startUpgradeBatch)
-	s.GetUpgradeBatch = define(s, Spec{Name: "get_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachRefused}, s.getUpgradeBatch)
+	s.GetUpgradeBatch = define(s, Spec{Name: "get_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachFiltered}, s.getUpgradeBatch)
 }
 
 func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRequest) (*UpgradeOutcome, error) {
@@ -247,21 +247,26 @@ func (s *Service) upgradeSummary(ctx context.Context, c *Call, req *ProjectReque
 	return &out, nil
 }
 
-func (s *Service) getUpgradeBatch(ctx context.Context, _ *Call, req *GetUpgradeBatchRequest) (*UpgradeBatch, error) {
-	t, err := s.db.BulkTasks().Get(ctx, req.BatchID)
+func (s *Service) getUpgradeBatch(ctx context.Context, c *Call, req *GetUpgradeBatchRequest) (*UpgradeBatch, error) {
+	reach := c.visible()
+	t, err := s.db.BulkTasks().Get(ctx, reach, req.BatchID)
 	switch {
 	case t == nil && !errors.Is(err, storage.ErrNotFound):
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
 	case t == nil:
+		if reach.Limited() {
+			return nil, Errorf(apierror.CodeNotFound, "batch not found")
+		}
 		return s.bulk.oldUpgradeBatch(ctx, req.Project, req.BatchID)
 	case t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
 		return nil, Errorf(apierror.CodeNotFound, "batch not found")
 	}
-	return s.upgradeBatch(ctx, t)
+	return s.upgradeBatch(ctx, reach, t)
 }
 
 func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgradeBatchRequest) (*UpgradeBatch, error) {
-	hosts, err := s.upgradeBatchHosts(ctx, c, req)
+	reach := c.visible()
+	hosts, err := s.upgradeBatchHosts(ctx, reach, c.Hosts, req)
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +310,7 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	c.setMeta("all_affected", strconv.FormatBool(req.AllAffected))
 	setSelectorMeta(c, req.Selector)
 
-	b, err := s.upgradeBatch(ctx, t)
+	b, err := s.upgradeBatch(ctx, reach, t)
 	if t.FinishedAt == 0 { // else no host is left to upgrade
 		s.bulk.start(ctx, t.ID, nil)
 	}
@@ -322,16 +327,16 @@ func (t UpgradeTarget) title() string {
 }
 
 // upgradeBatchHosts is the batch's hosts, each once, in order: the listed
-// ones, or every host the summary lists. Either way a batch holds at most
-// MaxBulkAgents hosts.
-func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgradeBatchRequest) ([]*storage.BulkTaskHost, error) {
+// ones, or every host in reach the summary lists. Either way a batch holds at
+// most MaxBulkAgents hosts.
+func (s *Service) upgradeBatchHosts(ctx context.Context, reach storage.HostReach, listed []*storage.Host, req *StartUpgradeBatchRequest) ([]*storage.BulkTaskHost, error) {
 	if !req.AllAffected {
 		if len(req.AgentIDs) == 0 {
 			return nil, Errorf(apierror.CodeInvalidArgument, "agent_ids must be non-empty, or set all_affected")
 		}
-		return taskHosts(c.Hosts), nil
+		return taskHosts(listed), nil
 	}
-	sum, err := s.upg.summary(ctx, c.visible(), req.Project, s.upg.Latest(ctx))
+	sum, err := s.upg.summary(ctx, reach, req.Project, s.upg.Latest(ctx))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
 	}
@@ -345,10 +350,10 @@ func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgr
 	return hosts, nil
 }
 
-// upgradeBatch is t, an agent upgrade task, as the upgrade routes show
-// it.
-func (s *Service) upgradeBatch(ctx context.Context, t *storage.BulkTask) (*UpgradeBatch, error) {
-	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID, storage.BulkHostFilter{})
+// upgradeBatch is t, an agent upgrade task, with its hosts in reach, as the
+// upgrade routes show it.
+func (s *Service) upgradeBatch(ctx context.Context, reach storage.HostReach, t *storage.BulkTask) (*UpgradeBatch, error) {
+	hosts, err := s.db.BulkTasks().Hosts(ctx, reach, t.ID, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
 	}

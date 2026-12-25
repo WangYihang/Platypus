@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
@@ -109,15 +110,41 @@ func (s *limitScene) nameTheOther(t *testing.T) {
 		exec(`INSERT INTO host_addresses (host_id, address) SELECT ?, mac FROM network_machines WHERE last_host_id = ?`, other, s.here.host.ID)
 	}
 	exec(`UPDATE hosts SET machine_id = NULL, conflict_host_id = ?, conflict_kept_host_id = ? WHERE id = ?`, other, other, s.here.host.ID)
+	task, now := s.here.objects["bulk_tasks/:id"], time.Now().UnixMilli()
+	exec(`UPDATE bulk_task_hosts SET state = 'succeeded', started_at = ?, finished_at = ? WHERE task_id = ?`, now, now, task)
+	exec(`UPDATE bulk_tasks SET finished_at = ?, script_id = ? WHERE id = ?`, now, s.here.objects["scripts/:id"], task)
 	if other != nil {
+		// It has not begun there, after somebody cancelled a part, and a later run
+		// was there alone.
+		exec(`UPDATE bulk_tasks SET finished_at = NULL, cancelled_at = ?, cancelled_by = 'u-root' WHERE id = ?`, now, task)
+		exec(`INSERT INTO bulk_task_hosts (task_id, seq, host_id, agent_id, hostname, state) VALUES (?, 1, ?, ?, ?, 'queued')`, task, other, s.hidden.host.AgentID, name)
+		later := &storage.BulkTask{ID: hidden + "-later", ProjectID: s.here.id, Kind: "exec", Title: hidden, Request: `{"command":"id"}`, MaxConcurrency: 1, CreatedBy: s.root.ID,
+			CreatedAt: now + 1, ScriptID: s.here.objects["scripts/:id"]}
+		must(t, s.db.BulkTasks().Create(t.Context(), later, "", []*storage.BulkTaskHost{{HostID: s.hidden.host.ID, AgentID: s.hidden.host.AgentID, Hostname: name}}))
 		exec(`UPDATE inspection_runs SET hosts = 2`)
 		exec(`UPDATE hosts SET conflict_field = 'fingerprint', conflict_kept_field = 'hardware' WHERE id = ?`, s.here.host.ID)
 	}
+	// It is connected through the hidden host.
+	next, through := "agent-gone", sentence.Of("indirect_through", "It is connected through %s. Without a host that connects it, it goes offline.", "host", name).
+		And(sentence.Of("offline_behind", "Hosts that reached the server through it and are offline too: %d.", "count", 7))
+	if other != nil {
+		next = s.hidden.host.AgentID
+	}
+	exec(`DELETE FROM host_relay WHERE host_id = ?`, s.here.host.ID)
+	exec(`INSERT INTO host_relay (host_id, next_agent_id, since_unix) VALUES (?, ?, 1)`, s.here.host.ID, next)
+	texts, err := sentence.Store(storage.AlertTexts{Title: sentence.Of("indirect", "Host does not reach the server directly"), Detail: through})
+	must(t, err)
+	exec(`UPDATE alerts SET detail = ?, texts = ? WHERE host_id = ?`, through[:1].String(), texts, s.here.host.ID)
 	// The order of findings is by their time, in seconds.
 	exec(`UPDATE host_security_findings SET scanned_at_unix = ?`, time.Now().Unix())
 	exec(`UPDATE host_ssh_findings SET scanned_at_unix = (SELECT MAX(scanned_at_unix) FROM host_security_findings)`)
 	exec(`UPDATE host_ssh_findings SET check_id = 'ssh_audit.shared_host_key', evidence = ? WHERE host_id = ?`,
 		"/etc/ssh/key: SHA256:x is also on 1 other host(s), such as "+name, s.here.host.ID)
+	// Somebody who sees both made the report.
+	w := s.do(http.MethodPost, "/api/v1/projects/"+s.here.id+"/hosts/"+s.here.host.ID+"/reports", s.sessionOf(t, s.root.ID), "{}")
+	var report struct{ ID string }
+	must(t, json.Unmarshal(w.Body.Bytes(), &report))
+	s.here.objects["reports/:rid"] = report.ID
 }
 
 // routeQueries are what a route shows nothing without.
@@ -504,7 +531,7 @@ func (s *accessServer) rowsOf(t *testing.T, p *accessProject) map[string]string 
 // comparisons, which TestAHiddenHostInAQueryOrABody asks for, the export of what
 // a search shows, and those that need a connected agent or a newer release.
 var sameWithAnotherHost = strings.Fields(`
-	desktop_policy members tunnel_policy roles scripts scripts/:id ready_scripts inventory/file-watch inventory/policy
+	desktop_policy members tunnel_policy roles ready_scripts inventory/file-watch inventory/policy
 	inventory/compare inventory/compare/export
 	inventory/env/export
 	agent_upgrades/summary topology/traffic

@@ -1626,7 +1626,7 @@ func (c *Client) GetServerBackup(ctx context.Context) (*ServerBackupJSON, error)
 }
 
 // GetServerInfo: Get server info
-// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
+// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
 func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error) {
 	return call[ServerInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/info"})
 }

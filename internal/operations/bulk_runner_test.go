@@ -198,7 +198,7 @@ func (s *bulkServer) submitKind(t *testing.T, f *fixture, kind string, concurren
 		s.svc.bulk.start(ctx, task.ID, nil)
 		id = task.ID
 	}
-	task, err := f.db.BulkTasks().Get(ctx, id)
+	task, err := f.db.BulkTasks().Get(ctx, storage.AllHosts(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func waitClosed(t *testing.T, what string, ch <-chan struct{}) {
 func ended(t *testing.T, db *storage.DB, id string) map[string]*storage.BulkTaskHost {
 	t.Helper()
 	within(t, "the task to end", func() bool {
-		task, err := db.BulkTasks().Get(context.Background(), id)
+		task, err := db.BulkTasks().Get(context.Background(), storage.AllHosts(), id)
 		return err == nil && task.FinishedAt != 0
 	})
 	return hostRows(t, db, id)
@@ -247,7 +247,7 @@ func ended(t *testing.T, db *storage.DB, id string) map[string]*storage.BulkTask
 
 func hostRows(t *testing.T, db *storage.DB, id string) map[string]*storage.BulkTaskHost {
 	t.Helper()
-	rows, err := db.BulkTasks().Hosts(context.Background(), id, storage.BulkHostFilter{})
+	rows, err := db.BulkTasks().Hosts(context.Background(), storage.AllHosts(), id, storage.BulkHostFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -798,7 +798,7 @@ func TestBulkExecCallerDisconnects(t *testing.T) {
 		}
 	}
 	close(agents.hold[f.hostA.AgentID])
-	tasks, _, err := f.db.BulkTasks().List(context.Background(), storage.BulkTaskFilter{ProjectID: "A", Kinds: []string{bulkKindExec}})
+	tasks, _, err := f.db.BulkTasks().List(context.Background(), storage.AllHosts(), storage.BulkTaskFilter{ProjectID: "A", Kinds: []string{bulkKindExec}})
 	if err != nil || len(tasks) != 1 {
 		t.Fatalf("tasks = %v, %v", tasks, err)
 	}
@@ -830,8 +830,8 @@ func TestBulkExecEnvironmentStaysSecret(t *testing.T) {
 	if got["TOKEN"] != "s3cret" {
 		t.Errorf("agent got %v", got)
 	}
-	tasks, _, _ := f.db.BulkTasks().List(context.Background(), storage.BulkTaskFilter{ProjectID: "A", Kinds: []string{bulkKindExec}})
-	task, err := f.db.BulkTasks().Get(context.Background(), tasks[0].ID)
+	tasks, _, _ := f.db.BulkTasks().List(context.Background(), storage.AllHosts(), storage.BulkTaskFilter{ProjectID: "A", Kinds: []string{bulkKindExec}})
+	task, err := f.db.BulkTasks().Get(context.Background(), storage.AllHosts(), tasks[0].ID)
 	if err != nil || strings.Contains(task.Request, "s3cret") || !strings.Contains(task.Request, "TOKEN") {
 		t.Errorf("stored request = %s, %v", task.Request, err)
 	}

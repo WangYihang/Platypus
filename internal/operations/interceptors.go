@@ -362,12 +362,13 @@ func (s *Service) scopeObject(ctx context.Context, c *Call, sc Scope) error {
 // and authorizes it for what the task does: whoever may run commands
 // here may read, cancel and retry them, whoever started them. A
 // task that is not in the project, or of a kind this server does not
-// know, is not found for a caller with the operation's own permission.
+// know, is not found for a caller with the operation's own permission. So is one
+// without a host that the caller may see, whatever it does.
 func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) error {
 	c.Resource = authz.Resource{ProjectID: sc.Project}
-	t, err := s.db.BulkTasks().Get(ctx, sc.BulkTask)
-	if t == nil && !errors.Is(err, storage.ErrNotFound) {
-		return &Error{Kind: apierror.CodeInternal, Msg: "bulk task lookup", Err: err}
+	t, err := s.findBulkTask(ctx, storage.AllHosts(), sc.BulkTask)
+	if err != nil {
+		return err
 	}
 	action, found := c.Spec.Action, false
 	if t != nil && t.ProjectID == sc.Project {
@@ -377,6 +378,9 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 	}
 	may, err := s.accessInProject(ctx, c.Caller, action, sc.Project)
 	if err != nil {
+		if found && s.hidesTask(ctx, c, sc) {
+			return errNoBulkTask()
+		}
 		return fromAuthz(err)
 	}
 	c.As, c.reach = may.As, may.Hosts
@@ -385,14 +389,54 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 			return err
 		}
 	}
-	if !found {
-		if err := c.takesHostUser(); err != nil {
+	if found {
+		return s.setBulkTask(ctx, c, t, action)
+	}
+	return noBulkTaskFor(c)
+}
+
+// setBulkTask makes t the object of c as far as the caller sees it.
+func (s *Service) setBulkTask(ctx context.Context, c *Call, t *storage.BulkTask, action authz.Action) error {
+	if c.reach.Limited() {
+		var err error
+		if t, err = s.findBulkTask(ctx, c.visible(), t.ID); err != nil {
 			return err
 		}
-		return Errorf(apierror.CodeNotFound, "bulk task not found")
+		if t == nil {
+			return noBulkTaskFor(c)
+		}
 	}
 	c.Object, c.taskAction = t, action
 	return nil
+}
+
+// findBulkTask is the task as somebody with reach sees it, nil if there is none.
+func (s *Service) findBulkTask(ctx context.Context, reach storage.HostReach, id string) (*storage.BulkTask, error) {
+	t, err := s.db.BulkTasks().Get(ctx, reach, id)
+	if t == nil && !errors.Is(err, storage.ErrNotFound) {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "bulk task lookup", Err: err}
+	}
+	return t, nil
+}
+
+func noBulkTaskFor(c *Call) error {
+	if err := c.takesHostUser(); err != nil {
+		return err
+	}
+	return errNoBulkTask()
+}
+
+func errNoBulkTask() error { return Errorf(apierror.CodeNotFound, "bulk task not found") }
+
+// hidesTask says that c's caller, who may not do what the task does, may not
+// know of it either: a refusal would tell them what it is.
+func (s *Service) hidesTask(ctx context.Context, c *Call, sc Scope) bool {
+	own, err := s.accessInProject(ctx, c.Caller, c.Spec.Action, sc.Project)
+	if err != nil || !own.Hosts.Limited() {
+		return false
+	}
+	seen, err := s.db.BulkTasks().Shows(ctx, own.Hosts, sc.BulkTask)
+	return err != nil || !seen
 }
 
 // mayInProject is nil when caller may do action in the project, within

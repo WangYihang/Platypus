@@ -510,6 +510,7 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 	if err := s.alertKindVisible(ctx, c, a.Kind, ObjectAlert); err != nil {
 		return nil, err
 	}
+	a.HideOtherHosts(c.visible())
 	views := []AlertView{s.alertView(ctx, a, map[string]string{})}
 	if err := s.addCollecting(ctx, views); err != nil {
 		return nil, err

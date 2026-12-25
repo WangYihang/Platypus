@@ -144,3 +144,46 @@ func TestNewHostsWait(t *testing.T) {
 		}
 	}
 }
+
+// A script that somebody with a limit to chosen hosts saved before the limit runs
+// on the new hosts that they see, and leaves the others alone.
+func TestScriptOnNewHostsOfALimit(t *testing.T) {
+	f := newScripted(t)
+	ctx, op, on := t.Context(), f.callers["operator"], true
+	if _, err := f.svc.UpdateScript.Do(ctx, op, &UpdateScriptRequest{
+		ScriptRequest: f.named(), Revision: 1, ScriptFields: ScriptFields{NewHosts: &on, Schedule: &storage.Schedule{}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`UPDATE project_members SET host_tags = '["role=web"]' WHERE user_id = ?`, op.UserID); err != nil {
+		t.Fatal(err)
+	}
+	arrive := func(name string) *storage.Host {
+		h := mkTestHost(t, f.fixture, "A", name, "ag-"+name)
+		if err := f.db.HostPlugins().Upsert(ctx, storage.HostPluginUpsert{HostID: h.ID, PluginID: "com.platypus.sys-process", State: storage.HostPluginInstalled}); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.db.Hosts().Approve(ctx, h.ID, "u-a-admin", "", f.now); err != nil {
+			t.Fatal(err)
+		}
+		f.server.links.Register(h.AgentID, fakeAgentSession(t, func(*v2pb.RpcRequest) *v2pb.RpcResponse { return execReply(0, "ok") }))
+		return h
+	}
+	web, db := arrive("web"), arrive("db")
+	if err := f.db.HostAnnotations().SetTag(ctx, web.ID, "A", "role", "web", "admin", 1); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := f.svc.startOnNewHosts(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for h, want := range map[*storage.Host]int{web: 1, db: 0} {
+		if runs, err := f.db.Scripts().RunsOnNewHost(ctx, h.ID); err != nil || len(runs) != want {
+			t.Errorf("%s: %d runs, %v, want %d", h.Hostname, len(runs), err, want)
+		}
+	}
+	if v, err := f.db.Scripts().Get(ctx, f.script.ID); err != nil || v.StoppedAt != 0 || v.Skipped != "" {
+		t.Errorf("the script: %+v, %v", v, err)
+	}
+}

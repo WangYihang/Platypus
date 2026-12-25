@@ -333,7 +333,32 @@ func (s *Service) hideReportRows(ctx context.Context, c *Call, r *HostReport) er
 	if r.Alerts != nil && len(kinds) < len(alertKindNames()) {
 		r.hideAlerts(kinds)
 	}
+	if c.visible().Limited() {
+		r.hideOtherHosts()
+	}
 	return nil
+}
+
+// hideOtherHosts takes out what names other hosts than that of the report: who
+// made it may have seen them.
+func (r *HostReport) hideOtherHosts() {
+	if r.Findings != nil {
+		for i := range r.Findings.Items {
+			f := &r.Findings.Items[i]
+			f.Evidence = storage.EvidenceWithoutOtherHosts(f.CheckID, f.Evidence)
+		}
+	}
+	if r.Alerts != nil {
+		for i := range r.Alerts.Items {
+			a, texts := &r.Alerts.Items[i], storage.AlertTexts{}
+			if a.Texts != nil {
+				texts = *a.Texts
+			}
+			if a.Detail, texts = storage.WithoutOtherHosts(a.Detail, texts); a.Texts != nil {
+				a.Texts = &texts
+			}
+		}
+	}
 }
 
 // hideAlerts leaves only alerts of kinds. How many others there were, also

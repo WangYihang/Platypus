@@ -205,7 +205,7 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 		return nil, err
 	}
 	return &storage.TimelineFilter{
-		HostID: c.Host.ID, ProjectID: c.Host.ProjectID, AgentID: c.Host.AgentID,
+		Reach: c.visible(), HostID: c.Host.ID, ProjectID: c.Host.ProjectID, AgentID: c.Host.AgentID,
 		SinceUs: since * 1_000_000, UntilUs: until * 1_000_000, Severities: req.Severities,
 		ChangeKinds: req.Kinds, Changes: req.Changes,
 		User: req.User, ActorID: actor.ActorUserID, Query: req.Query, PrivateNames: canSee, FullCommands: fullCommands,

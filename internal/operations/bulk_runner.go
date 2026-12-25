@@ -206,7 +206,7 @@ func (b *BulkTasks) create(ctx context.Context, t *storage.BulkTask, secrets str
 	}
 	// The commit may have gone through all the same. The caller is told
 	// it failed, so nothing of it should run.
-	_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeNotSent, "the task could not be stored", "")
+	_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkCancelled, bulkCodeNotSent, "the task could not be stored", "")
 	return err
 }
 
@@ -324,7 +324,7 @@ func (b *BulkTasks) claimAndRun(ctx context.Context, t *storage.BulkTask, work *
 // load reads task id and prepares its work. A request this server
 // cannot read ends the task's queued hosts as failed.
 func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bulkWork, error) {
-	t, err := b.db.BulkTasks().Get(ctx, id)
+	t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id)
 	if t == nil {
 		return nil, nil, err
 	}
@@ -349,7 +349,7 @@ func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bu
 		return nil, nil, err
 	}
 	if err != nil {
-		_, _ = b.closeQueued(ctx, t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")
+		_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")
 		return nil, nil, err
 	}
 	return t, work, nil
@@ -449,7 +449,7 @@ func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.B
 			return nil, as, &out
 		}
 		why := "the user who started this may no longer do it: " + no.Msg
-		_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeForbidden, why, "")
+		_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkCancelled, bulkCodeForbidden, why, "")
 		return nil, as, bulkCancelled(bulkCodeForbidden, why)
 	}
 	host, refused := b.hostNow(ctx, t, h, may.Hosts)
@@ -527,11 +527,11 @@ func (b *BulkTasks) settle(ctx context.Context, t *storage.BulkTask, h *storage.
 	}
 }
 
-// closeQueued ends t's queued hosts without running them.
-func (b *BulkTasks) closeQueued(ctx context.Context, t *storage.BulkTask, state, code, why, by string) (int, error) {
+// closeQueued ends t's queued hosts in reach without running them.
+func (b *BulkTasks) closeQueued(ctx context.Context, reach storage.HostReach, t *storage.BulkTask, state, code, why, by string) (int, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bulkDBTimeout)
 	defer cancel()
-	n, finished, err := b.db.BulkTasks().CloseQueued(ctx, t.ID, state, code, why, by, time.Now())
+	n, finished, err := b.db.BulkTasks().CloseQueued(ctx, reach, t.ID, state, code, why, by, time.Now())
 	if err != nil {
 		log.L.WarnContext(ctx, "bulk_task.close_failed", "task_id", t.ID, "error", err.Error())
 		return 0, err
@@ -546,7 +546,7 @@ func (b *BulkTasks) closeQueued(ctx context.Context, t *storage.BulkTask, state,
 // change that ended the task writes its activity row.
 func (b *BulkTasks) after(ctx context.Context, t *storage.BulkTask, finished bool) {
 	if finished {
-		if full, err := b.db.BulkTasks().Get(ctx, t.ID); full != nil {
+		if full, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), t.ID); full != nil {
 			activity.Record(b.endRow(full))
 		} else {
 			log.L.WarnContext(ctx, "bulk_task.end_audit_failed", "task_id", t.ID, "error", err.Error())
@@ -595,7 +595,7 @@ func (b *BulkTasks) wait(ctx context.Context, id string) error {
 			return ctx.Err()
 		case <-b.start(ctx, id, nil):
 		}
-		t, err := b.db.BulkTasks().Get(ctx, id)
+		t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id)
 		if err == nil && t.FinishedAt != 0 {
 			return nil
 		}
@@ -639,7 +639,7 @@ func (b *BulkTasks) sweep(ctx context.Context) {
 		return
 	}
 	for id, finished := range lost {
-		if t, err := b.db.BulkTasks().Get(ctx, id); t != nil {
+		if t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id); t != nil {
 			b.after(ctx, t, finished)
 		} else {
 			log.L.WarnContext(ctx, "bulk_task.sweep_failed", "task_id", id, "error", err.Error())

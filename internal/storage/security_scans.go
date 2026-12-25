@@ -391,7 +391,7 @@ func (r *SecurityScansRepo) ListFindings(ctx context.Context, reach HostReach, p
 			return nil, "", err
 		}
 		if reach.LimitIn(projectID) != nil {
-			f.Evidence = withoutOtherHosts(f.CheckID, f.Evidence)
+			f.Evidence = EvidenceWithoutOtherHosts(f.CheckID, f.Evidence)
 		}
 		out = append(out, f)
 	}

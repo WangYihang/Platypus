@@ -58,7 +58,7 @@ func (s *Service) registerSSHKeys() {
 	}
 	s.AddSSHKeys = define(s, spec("ssh_keys_add", "ssh_keys.add", ReachHost, Additive), s.addSSHKeys)
 	s.RemoveSSHKeys = define(s, spec("ssh_keys_remove", "ssh_keys.remove", ReachHost, Destructive), s.removeSSHKeys)
-	s.RestoreSSHKeys = define(s, spec("ssh_keys_restore", "ssh_keys.restore", ReachRefused, Destructive), s.restoreSSHKeys)
+	s.RestoreSSHKeys = define(s, spec("ssh_keys_restore", "ssh_keys.restore", ReachFiltered, Destructive), s.restoreSSHKeys)
 }
 
 // userName is one that means the same to every tool of the script.
@@ -165,7 +165,7 @@ func fingerprintHex(fp string) (string, error) {
 }
 
 func (s *Service) restoreSSHKeys(ctx context.Context, c *Call, req *RestoreSSHKeysRequest) (*BulkTaskView, error) {
-	of := c.Object.(*storage.BulkTask)
+	of, reach := c.Object.(*storage.BulkTask), c.visible()
 	c.setTarget("bulk_task", of.ID, of.Kind)
 	var task sshKeyTask
 	switch {
@@ -176,7 +176,7 @@ func (s *Service) restoreSSHKeys(ctx context.Context, c *Call, req *RestoreSSHKe
 	case json.Unmarshal([]byte(of.Request), &task) != nil:
 		return nil, Errorf(apierror.CodeConflict, "the stored request cannot be read")
 	}
-	rows, err := s.db.BulkTasks().Hosts(ctx, of.ID, storage.BulkHostFilter{})
+	rows, err := s.db.BulkTasks().Hosts(ctx, reach, of.ID, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}

@@ -52,22 +52,22 @@ func queryAuditFindings(ctx context.Context, db *sql.DB, from string, args ...an
 // host that has the same key.
 const namesOtherHosts = "'ssh_audit.shared_host_key', 'ssh_audit.shared_authorized_key_hosts'"
 
-var otherHosts = regexp.MustCompile(` is also on [0-9]+ other host\(s\), such as [^\n]*`)
+var otherHosts = regexp.MustCompile(` is also on [0-9]+[^\n]*`)
 
-// withoutOtherHosts is evidence that does not say on how many hosts, and on
+// EvidenceWithoutOtherHosts is evidence that does not say on how many hosts, and on
 // which, for somebody who does not see all of them.
-func withoutOtherHosts(checkID, evidence string) string {
+func EvidenceWithoutOtherHosts(checkID, evidence string) string {
 	if !strings.Contains(namesOtherHosts, "'"+checkID+"'") {
 		return evidence
 	}
 	return otherHosts.ReplaceAllString(evidence, " is also on another host")
 }
 
-// hideOtherHosts is withoutOtherHosts for findings.
+// hideOtherHosts is EvidenceWithoutOtherHosts for findings.
 func hideOtherHosts(reach HostReach, findings []*AuditFinding) {
 	for _, f := range findings {
 		if reach.LimitIn(f.ProjectID) != nil {
-			f.Evidence = withoutOtherHosts(f.CheckID, f.Evidence)
+			f.Evidence = EvidenceWithoutOtherHosts(f.CheckID, f.Evidence)
 		}
 	}
 }

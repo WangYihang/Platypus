@@ -155,7 +155,7 @@ func (s *Service) registerHostAnnotations() {
 	s.BulkTagHosts = define(s, Spec{
 		Name:       "bulk_tag_hosts",
 		Action:     authz.HostsAnnotate,
-		Reach:      ReachRefused,
+		Reach:      ReachFiltered,
 		SideEffect: Destructive,
 		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.tag.bulk", Target: TargetProject},
 	}, s.bulkTagHosts)
@@ -266,6 +266,7 @@ func tagToSet(key, value string) (string, error) {
 // them is archived or not in the project, on none. It touches only the
 // server's database, so it is no bulk task.
 func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRequest) (*BulkTagHostsResult, error) {
+	reach := c.visible()
 	key, err := tagToSet(req.Key, req.Value)
 	if err != nil {
 		return nil, err
@@ -287,6 +288,14 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 	if err := s.writesTag(ctx, c, key); err != nil {
 		return nil, err
 	}
+	seen, err := s.db.Hosts().Reached(ctx, reach, ids...)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
+	}
+	gone := Errorf(apierror.CodeNotFound, "some of the hosts are archived or not in the project; nothing changed")
+	if len(seen) < len(ids) {
+		return nil, gone
+	}
 	var changed int64
 	if tags := s.db.HostAnnotations(); req.Remove {
 		changed, err = tags.DeleteTagOnHosts(ctx, req.Project, ids, key)
@@ -294,7 +303,7 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 		changed, err = tags.SetTagOnHosts(ctx, req.Project, ids, key, req.Value, c.Caller.Username, time.Now().UTC().Unix())
 	}
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(apierror.CodeNotFound, "some of the hosts are archived or not in the project; nothing changed")
+		return nil, gone
 	}
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "tag hosts", Err: err}

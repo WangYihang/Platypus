@@ -3116,7 +3116,7 @@
         },
         "/api/v1/info": {
             "get": {
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -50188,7 +50188,7 @@
                     "type": "string"
                 },
                 "session_count": {
-                    "description": "Counts over all projects, absent for a token for chosen projects.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
+                    "description": "Counts over all projects, absent for a token for chosen projects and\nfor who sees only some hosts of one.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
                     "type": "integer"
                 },
                 "started_at": {
@@ -50476,6 +50476,10 @@
                 "rtt_ns": {
                     "description": "RTTNs is from B to the server and back, also if A is a host between.",
                     "type": "integer"
+                },
+                "through_another": {
+                    "description": "ThroughAnother: B is connected through a host that you do not see, and A is\nthe server.",
+                    "type": "boolean"
                 },
                 "up": {
                     "type": "boolean"

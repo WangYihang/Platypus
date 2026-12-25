@@ -49,7 +49,7 @@ func (s *Service) registerPackageUpdates() {
 		Name: "package_updates_check", Action: authz.HostsExec, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Additive, RateLimited: true, Audit: audit("package_updates.check"),
 	}, s.checkPackages)
 	s.InstallPackages = define(s, Spec{
-		Name: "package_updates_install", Action: authz.HostsExec, Reach: ReachRefused, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true, Audit: audit("package_updates.install"),
+		Name: "package_updates_install", Action: authz.HostsExec, Reach: ReachFiltered, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true, Audit: audit("package_updates.install"),
 	}, s.installPackages)
 }
 
@@ -72,7 +72,7 @@ func (s *Service) checkPackages(ctx context.Context, c *Call, req *CheckPackages
 }
 
 func (s *Service) installPackages(ctx context.Context, c *Call, req *InstallPackagesRequest) (*BulkTaskView, error) {
-	check := c.Object.(*storage.BulkTask)
+	check, reach := c.Object.(*storage.BulkTask), c.visible()
 	c.setMeta("check_id", check.ID)
 	c.setMeta("restart", req.Restart)
 	task := packageTask{CheckID: check.ID, Restart: req.Restart}
@@ -89,7 +89,7 @@ func (s *Service) installPackages(ctx context.Context, c *Call, req *InstallPack
 		return nil, Errorf(apierror.CodeConflict, "the stored check cannot be read; check again")
 	}
 	task.SecurityOnly = checked.SecurityOnly
-	rows, err := s.db.BulkTasks().Hosts(ctx, check.ID, storage.BulkHostFilter{States: []string{storage.BulkSucceeded}})
+	rows, err := s.db.BulkTasks().Hosts(ctx, reach, check.ID, storage.BulkHostFilter{States: []string{storage.BulkSucceeded}})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}

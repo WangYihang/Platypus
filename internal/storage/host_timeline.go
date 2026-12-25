@@ -32,6 +32,8 @@ var (
 // TimelineFilter selects one page of the timeline of a host. Empty fields
 // match everything, but Sources and AlertKinds name all that is read.
 type TimelineFilter struct {
+	// Reach is that of who reads it, for what tells of other hosts.
+	Reach                      HostReach
 	HostID, ProjectID, AgentID string
 	Sources                    []string
 	AlertKinds                 []string
@@ -455,7 +457,7 @@ func readConnections(online bool) func(context.Context, *DB, *TimelineFilter) ([
 }
 
 func readAlerts(ctx context.Context, db *DB, f *TimelineFilter) ([]TimelineEvent, bool, error) {
-	rows, next, err := db.Alerts().List(ctx, AllHosts(), AlertFilter{
+	rows, next, err := db.Alerts().List(ctx, f.Reach, AlertFilter{
 		ProjectID: f.ProjectID, HostID: f.HostID, Kinds: f.AlertKinds, Severities: f.Severities, Query: f.Query,
 		ByOpened: true, OpenedFrom: (f.SinceUs + 999) / 1000, PageOpts: f.PageOpts,
 	})

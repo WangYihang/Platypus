@@ -17,7 +17,7 @@ const BulkTaskNotifyEvent = "bulk_task_updated"
 // (operations.BulkTasks.Notify).
 func BulkTaskNotifier(hub NotifyPublisher) func(projectID, taskID, kind string) {
 	return func(projectID, taskID, kind string) {
-		hub.Publish(AllHostsScope(projectID), BulkTaskNotifyEvent, map[string]string{
+		hub.Publish(BulkTaskScope(projectID, taskID), BulkTaskNotifyEvent, map[string]string{
 			"project_id": projectID, "task_id": taskID, "kind": kind,
 		})
 	}

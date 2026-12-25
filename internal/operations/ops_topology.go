@@ -25,6 +25,9 @@ type TopologyResult struct {
 	// Through is the agent id of the host that a host's link goes through, or
 	// went when it was last online, by agent id. Without it: directly.
 	Through map[string]string
+	// ThroughAnother holds the hosts, by agent id, whose link goes or went through
+	// one that the caller does not see.
+	ThroughAnother map[string]bool
 	// Usage is what those hosts use now, by host id: see currentUsage.
 	Usage map[string]*HostUsageNow
 }
@@ -47,14 +50,15 @@ func (s *Service) registerTopology() {
 }
 
 func (s *Service) topology(ctx context.Context, c *Call, req *ProjectRequest) (*TopologyResult, error) {
-	hosts, err := s.db.Hosts().ListByProject(ctx, c.visible(), req.Project)
+	reach := c.visible()
+	hosts, err := s.db.Hosts().ListByProject(ctx, reach, req.Project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	out := &TopologyResult{Hosts: hosts, LiveSessions: map[string][]*storage.Session{}, Linked: map[string]bool{}}
 	// Best effort: a failed session read leaves the hosts without
 	// sessions rather than failing the view.
-	live, _ := s.db.Sessions().ListLiveForProject(ctx, c.visible(), req.Project)
+	live, _ := s.db.Sessions().ListLiveForProject(ctx, reach, req.Project)
 	for _, sess := range live {
 		out.LiveSessions[sess.HostID] = append(out.LiveSessions[sess.HostID], sess)
 	}
@@ -76,9 +80,13 @@ func (s *Service) topology(ctx context.Context, c *Call, req *ProjectRequest) (*
 	known := func(agent string) bool {
 		return slices.ContainsFunc(hosts, func(h *storage.Host) bool { return h.AgentID == agent })
 	}
-	out.Through = map[string]string{}
+	out.Through, out.ThroughAnother = map[string]string{}, map[string]bool{}
 	for _, w := range ways {
-		if w.Next != "" && (!c.reach.Limited() || known(w.AgentID) && known(w.Next)) {
+		switch {
+		case w.Next == "" || reach.Limited() && !known(w.AgentID):
+		case reach.Limited() && !known(w.Next):
+			out.ThroughAnother[w.AgentID] = true
+		default:
 			out.Through[w.AgentID] = w.Next
 		}
 	}

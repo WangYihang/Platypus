@@ -1130,15 +1130,33 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 
 // CanSee is the visibility answer for an event that /notify pushes about res, a
 // project or hosts of one: whether p may perform action, a read, there, so a yes
-// is a use. An event that is about whole, all hosts of the project, is not for
-// who sees some. A denial or a failed lookup is false.
-func (a *Authorizer) CanSee(ctx context.Context, p *Principal, action Action, res Resource, whole bool) bool {
+// is a use. on is for who sees some of the hosts. A denial or a failed lookup is
+// false.
+func (a *Authorizer) CanSee(ctx context.Context, p *Principal, action Action, res Resource, on EventHosts) bool {
 	may, err := a.decide(ctx, p, action, res)
-	if err != nil || (whole && may.Hosts.Limited()) {
+	if err != nil {
 		return false
+	}
+	if may.Hosts.Limited() {
+		if on.Whole {
+			return false
+		}
+		if on.BulkTaskID != "" {
+			if seen, err := a.db.BulkTasks().Shows(ctx, may.Hosts, on.BulkTaskID); err != nil || !seen {
+				return false
+			}
+		}
 	}
 	a.noteUse(p, action, res)
 	return true
+}
+
+// EventHosts is about which hosts an event is that names none.
+type EventHosts struct {
+	// Whole: about all of the project, or it is not known.
+	Whole bool
+	// BulkTaskID: about those of this bulk task.
+	BulkTaskID string
 }
 
 // HeldPermissions returns every permission p's user holds somewhere:

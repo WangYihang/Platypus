@@ -159,7 +159,7 @@ func NotifyVisibility(db *storage.DB) ProjectReadCheck {
 		if scope.hostID != "" {
 			res.Hosts = []authz.Host{{ID: scope.hostID, ProjectID: scope.projectID}}
 		}
-		return a.CanSee(ctx, &ap, action, res, scope.allHosts)
+		return a.CanSee(ctx, &ap, action, res, authz.EventHosts{Whole: scope.allHosts, BulkTaskID: scope.bulkTaskID})
 	}
 }
 

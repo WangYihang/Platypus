@@ -135,6 +135,10 @@ type Runner struct {
 // ErrFiringDenied.
 type ScheduledStart func(ctx context.Context, sc *storage.ResumableJobSchedule, req StartRequest) (*storage.ResumableJob, error)
 
+// ErrHostHidden marks a firing on a host that the schedule's creator does not
+// see now. A schedule for all hosts goes on with the others.
+var ErrHostHidden = fmt.Errorf("%w: the host is not one of theirs", ErrFiringDenied)
+
 // ErrFiringDenied marks a schedule firing its creator is no longer
 // allowed to start: the runner skips it and disables the schedule,
 // keeping the error as the schedule's DisabledReason.
@@ -741,6 +745,7 @@ func (r *Runner) fireSchedule(ctx context.Context, sc *storage.ResumableJobSched
 			Pause: time.Duration(sc.PauseMs) * time.Millisecond, ScheduleID: sc.ID, CreatedBy: sc.CreatedBy,
 		})
 		switch {
+		case errors.Is(err, ErrHostHidden): // left out
 		case errors.Is(err, ErrFiringDenied):
 			return err
 		case errors.Is(err, storage.ErrActiveJobExists):

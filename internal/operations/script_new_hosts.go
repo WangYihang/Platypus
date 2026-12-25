@@ -55,6 +55,9 @@ func (s *Service) newHostsOf(ctx context.Context, v *storage.Script) ([]string, 
 	if err := s.dropClones(ctx, hosts, now); err != nil {
 		return nil, err
 	}
+	if hosts, err = s.reachedBySaver(ctx, v, hosts); err != nil {
+		return nil, err
+	}
 	var agents []string
 	for _, h := range hosts {
 		if h.ConflictHostID == "" && len(agents) < MaxBulkAgents {
@@ -62,6 +65,31 @@ func (s *Service) newHostsOf(ctx context.Context, v *storage.Script) ([]string, 
 		}
 	}
 	return agents, nil
+}
+
+// reachedBySaver are those of hosts that who saved v last sees now. For somebody
+// who may no longer run it they are all, so that the run is refused and v stops.
+func (s *Service) reachedBySaver(ctx context.Context, v *storage.Script, hosts []*storage.Host) ([]*storage.Host, error) {
+	if len(hosts) == 0 {
+		return nil, nil
+	}
+	var no *authz.Denied
+	caller, err := storedCaller(ctx, s.db, v.UpdatedBy, v.TokenID, OriginSchedule)
+	if errors.As(err, &no) {
+		return hosts, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	may, err := s.accessInProject(ctx, caller, authz.HostsExec, v.ProjectID)
+	if errors.As(err, &no) {
+		return hosts, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	seen, err := s.db.Hosts().Reached(ctx, may.Hosts, distinct(hosts, func(h *storage.Host) string { return h.ID })...)
+	return slices.DeleteFunc(hosts, func(h *storage.Host) bool { return !seen[h.ID] }), err
 }
 
 // NewHostRunsRequest asks for the scripts that ran on a host because it was new.

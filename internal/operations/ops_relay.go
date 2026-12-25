@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"slices"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -37,7 +38,7 @@ type SetHostRelayRequest struct {
 func (r *SetHostRelayRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
 func (s *Service) registerRelay() {
-	s.GetRelayPolicy = define(s, Spec{Name: "get_relay_policy", Action: authz.ProjectsRead, Reach: ReachRefused}, s.getRelayPolicy)
+	s.GetRelayPolicy = define(s, Spec{Name: "get_relay_policy", Action: authz.ProjectsRead, Reach: ReachFiltered}, s.getRelayPolicy)
 	s.SetRelayPolicy = define(s, Spec{
 		Name: "set_relay_policy", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.relay.set"),
@@ -49,7 +50,7 @@ func (s *Service) registerRelay() {
 }
 
 func (s *Service) getRelayPolicy(ctx context.Context, c *Call, _ *ProjectRequest) (*RelayPolicy, error) {
-	v := &RelayPolicy{}
+	v, reach := &RelayPolicy{}, c.visible()
 	var err error
 	if v.Enabled, err = s.db.Relay().Enabled(ctx, c.Resource.ProjectID); err != nil {
 		return nil, lookupError(err, "project", "read relay settings")
@@ -63,8 +64,13 @@ func (s *Service) getRelayPolicy(ctx context.Context, c *Call, _ *ProjectRequest
 	if err != nil {
 		return nil, lookupError(err, "project", "read relay settings")
 	}
-	v.NeverHosts = append([]string{}, marked...)
-	v.RefusingHosts = append([]string{}, refusing...)
+	seen, err := s.db.Hosts().Reached(ctx, reach, slices.Concat(marked, refusing)...)
+	if err != nil {
+		return nil, lookupError(err, "project", "read relay settings")
+	}
+	hidden := func(id string) bool { return !seen[id] }
+	v.NeverHosts = slices.DeleteFunc(append([]string{}, marked...), hidden)
+	v.RefusingHosts = slices.DeleteFunc(append([]string{}, refusing...), hidden)
 	return v, nil
 }
 

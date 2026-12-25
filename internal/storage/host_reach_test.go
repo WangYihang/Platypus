@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -108,6 +109,35 @@ func TestMemberHostLimit(t *testing.T) {
 		got, err := db.Hosts().Reached(ctx, reach, seedHost(t, db, proj.ID, "m1").ID)
 		if err != nil || len(got) != 0 {
 			t.Errorf("%s reaches %v %v", column, got, err)
+		}
+	}
+}
+
+func TestAlertWithoutOtherHosts(t *testing.T) {
+	through := sentence.Of("indirect_through", "It is connected through %s. Without a host that connects it, it goes offline.", "host", "db-1. Without a")
+	behind := sentence.Of("last_seen", "Last seen %s.", "time", "noon").
+		And(sentence.Of("offline_behind", "Hosts that reached the server through it and are offline too: %d.", "count", 3))
+	for name, tc := range map[string]struct {
+		detail sentence.Text
+		want   string
+		codes  []string
+	}{
+		"through": {through, "It is connected through another host. Without a host that connects it, it goes offline.", []string{"indirect_through_another"}},
+		"behind":  {behind, "Last seen noon.", []string{"last_seen"}},
+	} {
+		alert := storage.Alert{ProjectID: "p", Detail: tc.detail.String(), Texts: storage.AlertTexts{Detail: tc.detail}}
+		whole := alert
+		whole.HideOtherHosts(storage.AllHosts())
+		if whole.Detail != tc.detail.String() {
+			t.Errorf("%s: without a limit: %q", name, whole.Detail)
+		}
+		alert.HideOtherHosts(storage.LimitedHosts(map[string]storage.HostLimit{"p": {"role=web"}}))
+		var codes []string
+		for _, s := range alert.Texts.Detail {
+			codes = append(codes, s.Code)
+		}
+		if alert.Detail != tc.want || !slices.Equal(codes, tc.codes) {
+			t.Errorf("%s: %q, %v", name, alert.Detail, codes)
 		}
 	}
 }

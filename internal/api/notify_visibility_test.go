@@ -79,6 +79,16 @@ func TestNotifyVisibilityByHost(t *testing.T) {
 	if err := db.Projects().InsertMember(ctx, li.ID, storage.Membership{ProjectID: proj.ID, Role: "admin", Hosts: storage.HostLimit{"role=web"}}); err != nil {
 		t.Fatal(err)
 	}
+	for id, on := range map[string][]string{"both": {"web", "db"}, "db": {"db"}} {
+		task := &storage.BulkTask{ID: id, ProjectID: proj.ID, Kind: "exec", MaxConcurrency: 1, CreatedBy: admin.ID, CreatedAt: 1}
+		var rows []*storage.BulkTaskHost
+		for _, name := range on {
+			rows = append(rows, &storage.BulkTaskHost{HostID: hosts[name], AgentID: name, Hostname: name})
+		}
+		if err := db.BulkTasks().Create(ctx, task, "", rows); err != nil {
+			t.Fatal(err)
+		}
+	}
 	visible := NotifyVisibility(db)
 	for name, tc := range map[string]struct {
 		scope NotifyScope
@@ -89,7 +99,10 @@ func TestNotifyVisibilityByHost(t *testing.T) {
 		"another host":    {HostScope(proj.ID, hosts["db"]), false},
 		"an unknown host": {HostScope(proj.ID, "ghost"), false},
 		"no host":         {HostScope(proj.ID, ""), false},
-		"all hosts":       {AllHostsScope(proj.ID), false},
+		"their task":      {BulkTaskScope(proj.ID, "both"), true},
+		"another task":    {BulkTaskScope(proj.ID, "db"), false},
+		"an unknown task": {BulkTaskScope(proj.ID, "ghost"), false},
+		"no task":         {BulkTaskScope(proj.ID, ""), false},
 	} {
 		if got := visible(ctx, &Principal{UserID: li.ID, Role: user.RoleViewer}, tc.scope, authz.HostsRead); got != tc.want {
 			t.Errorf("%s: %v", name, got)

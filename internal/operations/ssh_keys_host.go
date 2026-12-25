@@ -160,7 +160,7 @@ func (b *BulkTasks) sshKeyArgs(ctx context.Context, kind string, task *sshKeyTas
 			args = append(args, sum)
 		}
 	case bulkKindSSHKeyRestore:
-		rows, err := b.db.BulkTasks().Hosts(ctx, task.Of, storage.BulkHostFilter{})
+		rows, err := b.db.BulkTasks().Hosts(ctx, storage.AllHosts(), task.Of, storage.BulkHostFilter{})
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", errNotNow, err)
 		}

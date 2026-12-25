@@ -28,7 +28,8 @@ type Event struct {
 type NotifyScope struct {
 	projectID     string
 	hostID        string // the one host that it is about, if any
-	allHosts      bool   // not for a member who sees some of the hosts
+	bulkTaskID    string // the bulk task whose hosts it is about, if any
+	allHosts      bool   // which host or task is not known: not for a member who sees some of the hosts
 	noProjectData bool
 }
 
@@ -38,7 +39,7 @@ type NotifyScope struct {
 // NotifyVisibility).
 //
 // Its data says at most that something in the project changed. What tells more
-// is HostScope or AllHostsScope: a member may see only some of the hosts.
+// is HostScope or BulkTaskScope: a member may see only some of the hosts.
 func ProjectScope(pid string) NotifyScope { return NotifyScope{projectID: pid} }
 
 // HostScope is ProjectScope for an event about one host, for those who may see
@@ -47,9 +48,11 @@ func HostScope(pid, hostID string) NotifyScope {
 	return NotifyScope{projectID: pid, hostID: hostID, allHosts: hostID == ""}
 }
 
-// AllHostsScope is ProjectScope for an event that tells of several hosts, for
-// those who see all of the project.
-func AllHostsScope(pid string) NotifyScope { return NotifyScope{projectID: pid, allHosts: true} }
+// BulkTaskScope is ProjectScope for an event about a bulk task, for those who may
+// see one of its hosts.
+func BulkTaskScope(pid, taskID string) NotifyScope {
+	return NotifyScope{projectID: pid, bulkTaskID: taskID, allHosts: taskID == ""}
+}
 
 // NoProjectDataScope delivers an event to every live /notify
 // connection, legacy server-secret connections included. Only for
@@ -121,6 +124,7 @@ type NotifyHub struct {
 type RelayedEvent struct {
 	ProjectID     string          `json:"project_id,omitempty"`
 	HostID        string          `json:"host_id,omitempty"`
+	BulkTaskID    string          `json:"bulk_task_id,omitempty"`
 	AllHosts      bool            `json:"all_hosts,omitempty"`
 	NoProjectData bool            `json:"no_project_data,omitempty"`
 	Type          string          `json:"type"`
@@ -137,7 +141,7 @@ func (h *NotifyHub) OnPublish(fn func(RelayedEvent)) {
 // replica's connections, under the same scope rules, without relaying
 // it further.
 func (h *NotifyHub) PublishRelayed(ev RelayedEvent) {
-	scope := NotifyScope{projectID: ev.ProjectID, hostID: ev.HostID, allHosts: ev.AllHosts}
+	scope := NotifyScope{projectID: ev.ProjectID, hostID: ev.HostID, bulkTaskID: ev.BulkTaskID, allHosts: ev.AllHosts}
 	if ev.NoProjectData {
 		scope = NoProjectDataScope()
 	}
@@ -233,7 +237,7 @@ func (h *NotifyHub) Publish(scope NotifyScope, eventType string, data any) {
 	if err != nil {
 		return
 	}
-	ev := RelayedEvent{ProjectID: scope.projectID, HostID: scope.hostID, AllHosts: scope.allHosts, NoProjectData: scope.noProjectData, Type: eventType, Data: raw}
+	ev := RelayedEvent{ProjectID: scope.projectID, HostID: scope.hostID, BulkTaskID: scope.bulkTaskID, AllHosts: scope.allHosts, NoProjectData: scope.noProjectData, Type: eventType, Data: raw}
 	for _, fn := range h.onPublish {
 		fn(ev)
 	}

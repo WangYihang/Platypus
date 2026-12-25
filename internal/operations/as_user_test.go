@@ -136,7 +136,7 @@ func TestRunsAsTheUserOfTheRole(t *testing.T) {
 				t.Errorf("%s: %+v", agent, h)
 			}
 		}
-		if v, err = f.svc.bulkTaskNow(ctx, v.ID); err == nil && v.HostUser != "deploy" {
+		if v, err = f.svc.bulkTaskNow(ctx, storage.AllHosts(), v.ID); err == nil && v.HostUser != "deploy" {
 			t.Errorf("the task does not say as whom: %+v", v)
 		}
 		return v.ID, err

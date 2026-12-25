@@ -568,6 +568,9 @@ func (r *AlertsRepo) List(ctx context.Context, reach HostReach, f AlertFilter) (
 	if err != nil {
 		return nil, "", fmt.Errorf("alerts: list: %w", err)
 	}
+	for _, a := range alerts {
+		a.HideOtherHosts(reach)
+	}
 	return alerts, next, nil
 }
 

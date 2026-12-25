@@ -131,7 +131,7 @@ func (s *Service) registerSessions() {
 		Name: "session_stats", Action: authz.HostsRead, Reach: ReachFiltered,
 	}, s.sessionStats)
 	s.Dispatch = define(s, Spec{
-		Name: "dispatch", Action: authz.HostsExec, Reach: ReachRefused, HostUser: HostUserRuns, SideEffect: Destructive,
+		Name: "dispatch", Action: authz.HostsExec, Reach: ReachFiltered, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "command.dispatch", Target: TargetProject},
 	}, s.dispatch)
 }
@@ -302,6 +302,7 @@ func (s *Service) dispatchTargets(ctx context.Context, c *Call, pid string) ([]d
 }
 
 func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (*DispatchResult, error) {
+	reach := c.visible()
 	if req.Command == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "command is required")
 	}
@@ -351,7 +352,9 @@ func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (
 	c.setMeta("timeout_s", req.Timeout)
 	c.setMeta("dispatched", len(out.Results))
 	c.setMeta("errors", errCount)
-	c.setMeta("live_agents", len(s.liveAgents()))
+	if !reach.Limited() {
+		c.setMeta("live_agents", len(s.liveAgents()))
+	}
 	return out, nil
 }
 

@@ -6714,7 +6714,8 @@ type ServerInfoResponse struct {
 	MemAllocBytes    int64 `json:"mem_alloc_bytes"`
 	// Network identity.
 	PublicAddr string `json:"public_addr"`
-	// Counts over all projects, absent for a token for chosen projects.
+	// Counts over all projects, absent for a token for chosen projects and
+	// for who sees only some hosts of one.
 	//
 	// SessionCount stays as the legacy "live agent count" alias for
 	// backwards-compat with older clients; new fields are
@@ -7232,7 +7233,10 @@ type TopologyLink struct {
 	B string `json:"b"`
 	// RTTNs is from B to the server and back, also if A is a host between.
 	RttNs int64 `json:"rtt_ns,omitzero"`
-	Up    bool  `json:"up"`
+	// ThroughAnother: B is connected through a host that you do not see, and A is
+	// the server.
+	ThroughAnother bool `json:"through_another,omitzero"`
+	Up             bool `json:"up"`
 }
 
 type TopologyLinkTraffic struct {

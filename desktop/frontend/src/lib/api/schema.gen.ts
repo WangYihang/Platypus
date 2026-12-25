@@ -7073,7 +7073,8 @@ export interface ServerInfoResponse {
     /** Network identity. */
     public_addr: string;
     /**
-     * Counts over all projects, absent for a token for chosen projects.
+     * Counts over all projects, absent for a token for chosen projects and
+     * for who sees only some hosts of one.
      *
      * SessionCount stays as the legacy "live agent count" alias for
      * backwards-compat with older clients; new fields are
@@ -7626,6 +7627,11 @@ export interface TopologyLink {
     b: string;
     /** RTTNs is from B to the server and back, also if A is a host between. */
     rtt_ns?: number;
+    /**
+     * ThroughAnother: B is connected through a host that you do not see, and A is
+     * the server.
+     */
+    through_another?: boolean;
     up: boolean;
 }
 
