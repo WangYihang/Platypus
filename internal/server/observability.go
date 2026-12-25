@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"net"
 	"os"
@@ -28,7 +29,7 @@ const dataDirProbeTTL = 5 * time.Second
 
 // readinessProbes are the /readyz checks: the database answers a
 // ping, its schema is at the version this binary migrates to, and the
-// data dir accepts new files.
+// data dir accepts new files and the database writes.
 func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store, extra ...ops.Check) (*ops.Probes, error) {
 	want, err := storage.ExpectedSchemaVersion()
 	if err != nil {
@@ -38,11 +39,29 @@ func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store
 		ops.DBCheck(metrics.TimedPinger{P: db}),
 		ops.MigrationsCheck(db, want),
 		ops.DataDirCheck(cfg.DataDir, dataDirProbeTTL),
+		savingCheck(db),
 	}
 	if c, ok := objectsCheck(objects); ok {
 		checks = append(checks, c)
 	}
 	return ops.NewProbes(append(checks, extra...)...), nil
+}
+
+// savingCheck fails while the database takes no writes. A ping and a read work
+// all the same then.
+func savingCheck(db *storage.DB) ops.Check {
+	return ops.Check{Name: "database_writes", Fn: func(context.Context) error {
+		switch db.Saving().Problem {
+		case "":
+			return nil
+		case storage.SaveDiskFull:
+			return errors.New("the database cannot be written: its disk is full")
+		case storage.SaveReadOnly:
+			return errors.New("the database cannot be written: it is read-only")
+		default:
+			return errors.New("the database cannot be written")
+		}
+	}}
 }
 
 // SetupObservability mounts the probes on the public engine and starts the

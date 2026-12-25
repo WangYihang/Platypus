@@ -396,6 +396,8 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 	t := time.NewTimer(rand.N(hostHeartbeatInterval)) //nolint:gosec // G404: only spreads the writes, nothing secret
 	defer t.Stop()
 	var pings recentPings
+	beats := l.s.db.Heartbeat(l.agent.AgentID)
+	defer beats.End()
 	for {
 		var latency *int64
 		// A failed ping says nothing: the link's keepalive ends a dead one.
@@ -406,7 +408,7 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 		if ctx.Err() != nil {
 			return sessionID
 		}
-		err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, time.Now(), latency)
+		err := beats.Beat(ctx, time.Now(), latency)
 		// Not found: the re-check of live links ends this one.
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			log.Debug("agent link: heartbeat last_seen for %s: %v", l.agent.AgentID, err)

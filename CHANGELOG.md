@@ -78,6 +78,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.3.0)
 
+- (server) **A full disk of the server no longer shows every host as offline**: a host whose agent is connected is online
+  whether the database takes writes or not, and nobody is told that hosts went offline because the server could not write. The web UI
+  says on every page that the disk is full, to administrators with how much is free and what to do. The log has one line for it,
+  `database.cannot_save`; `/readyz` has the new check `database_writes`; calls that cannot be saved, such as a sign-in, answer 507 with the new code
+  `cannot_save` instead of 500; `GET /api/v1/info` has `cannot_save`. The same holds for a PostgreSQL that is full or read-only. See
+  [the guide](docs/database.md#disk-full).
 - (ui) Screen readers read the name of the downloader in the dialog that adds a host, and the terminals in the panel as a list of tabs only.
 - (server) **A server with hundreds of hosts stops within its grace period.** With 272 hosts it took up to 107 s, longer than
   Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of

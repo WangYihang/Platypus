@@ -272,7 +272,7 @@ func openStorage(ctx context.Context, cfg *config.Options) (*storage.DB, error) 
 	storage.SecureSQLiteFiles(dsn)
 	db, err := storage.OpenURL(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open database: %w", err)
+		return nil, fmt.Errorf("open database: %w", explainOpen(cfg, err))
 	}
 	db.LimitConnections(cfg.DatabaseMaxConnections)
 	n, err := operations.MaskStoredConfigAudits(ctx, db)

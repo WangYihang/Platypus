@@ -19,7 +19,7 @@ func (e *Engine) Hosts(ctx context.Context) error {
 			return err
 		}
 		after = changes[len(changes)-1].ID
-		if now.Before(e.offlineFrom) {
+		if e.offlineUnsure(now) {
 			changes = slices.DeleteFunc(changes, func(h storage.HostChange) bool { return !h.Online && !h.Quiet })
 		}
 		if err := e.db.Alerts().NoteHostChanges(ctx, changes, now); err != nil {

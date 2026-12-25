@@ -37,6 +37,7 @@
 | `database` | 数据库在 2 秒内没有响应。 |
 | `migrations` | 数据库的结构对这个服务端来说太旧或太新，见[升级服务端](upgrading.md#分两个版本修改数据库结构)。 |
 | `data_dir` | 服务端不能写入 `--data-dir`。 |
+| `database_writes` | 数据库有响应，但不能保存数据，例如[磁盘已满](database.md#disk-full)。恢复写入约 20 秒后结束。 |
 | `objects` | 存储桶没有响应；只有使用 `--objects-backend s3` 时才检查。 |
 
 返回的内容里有失败的检查和简短的原因。完整的错误在日志的 `readyz.check_failed` 里：

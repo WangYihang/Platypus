@@ -1474,7 +1474,7 @@ export class Operations {
 
     /**
      * Get server info
-     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
+     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.
      */
     getServerInfo(): Promise<t.ServerInfoResponse> {
         return this.#http.json("GET", `/api/v1/info`);

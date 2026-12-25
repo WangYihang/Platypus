@@ -37,6 +37,35 @@ data that is left: one in the folder for temporary files, one beside the
 database. In a test, a file of 1.3 GB with 0.5 GB free inside became 0.7 GB in 4
 seconds.
 
+<a id="disk-full"></a>
+
+### When the disk of the server is full
+
+The web UI then shows a notice on every page, and administrators see how much is free. The log has one
+line, `database.cannot_save`, and `/readyz` fails.
+
+- **Goes on**: the agents stay connected, and their hosts online. Terminals, commands and downloads work.
+- **Waits**: entries of the activity log, up to 4096 of them, in memory. They are written once there is room.
+  Do not restart the server before that, or they are lost; each lost one is named in the log.
+- **Does not work**: signing in, changing anything, uploading a file, making a backup. A terminal opens without
+  a recording. Measurements of the usage in that time are missing.
+- Nobody is told that hosts are offline because the server could not write.
+
+Make room, and the server goes on by itself within half a minute. What is safe to remove, from the shell of the
+server:
+
+- What does not belong to Platypus, such as old container images (`docker image prune`) and logs.
+- Old backups in the data directory, after you copied them elsewhere.
+
+**Never delete `platypus.db` or `platypus.db-wal`**, nor empty them: they are the database, and the second has its
+newest changes. Do not delete files of recordings by hand either: remove recordings in the web UI, once there is a
+little room.
+
+A server that is started while its disk is full can fail with `the disk of the database is full`. Make room and start it
+again.
+
+With PostgreSQL the same happens when its own disk is full or it is read-only, such as during a failover.
+
 ## PostgreSQL
 
 Platypus brings no PostgreSQL of its own. Use a managed one, one that a

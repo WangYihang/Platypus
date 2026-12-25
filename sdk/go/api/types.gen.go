@@ -1820,6 +1820,16 @@ type CaResponse struct {
 	SerialCounter int64  `json:"serial_counter"`
 }
 
+type CannotSave struct {
+	// FreeBytes and TotalBytes are of the disk of the database, for who has
+	// admin:settings; absent if the database is PostgreSQL.
+	FreeBytes int64 `json:"free_bytes,omitzero"`
+	// One of: disk_full, read_only, io_error
+	Problem    string `json:"problem"`
+	Since      string `json:"since"`
+	TotalBytes int64  `json:"total_bytes,omitzero"`
+}
+
 type CapabilityID string
 
 // The values of CapabilityID. A newer server may send others.
@@ -1986,6 +1996,7 @@ const (
 	CodeWouldDelete               Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
 	CodeUploadPosition            Code = "upload_position"              // The upload is at another place (upload).
 	CodeNoSpace                   Code = "no_space"                     // The host's disk has no room for it.
+	CodeCannotSave                Code = "cannot_save"                  // The server cannot store anything: its disk is full, or its database cannot be written.
 	CodeHostUserUnavailable       Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired      Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetupRequired Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
@@ -7184,7 +7195,9 @@ type ServerChannelView struct {
 }
 
 type ServerInfoResponse struct {
-	Commit string `json:"commit"`
+	// CannotSave is absent while all is well.
+	CannotSave *CannotSave `json:"cannot_save,omitzero"`
+	Commit     string      `json:"commit"`
 	// Of one core: above 100 several are busy.
 	CPUPercent float64 `json:"cpu_percent"`
 	Date       string  `json:"date"`

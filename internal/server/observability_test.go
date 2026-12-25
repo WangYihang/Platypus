@@ -189,3 +189,21 @@ func httpGet(t *testing.T, url string, want int) string {
 	}
 	return string(b)
 }
+
+// The database answers and is read, yet nothing can be stored.
+func TestReadyzFailsWhenNothingCanBeSaved(t *testing.T) {
+	dir := t.TempDir()
+	db := openObsDB(t, dir)
+	h := probeEngine(t, dir, db)
+	db.LimitConnections(1)
+	if _, err := db.ExecContext(t.Context(), `PRAGMA query_only = ON`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetState(t.Context(), "x", 1); err == nil {
+		t.Fatal("the write worked")
+	}
+	code, rep := getReport(t, h, "/readyz")
+	if code != http.StatusServiceUnavailable || rep.Checks["database_writes"].Status != ops.StatusFail || rep.Checks["database"].Status != ops.StatusOK {
+		t.Errorf("/readyz = %d %+v", code, rep)
+	}
+}

@@ -15,6 +15,7 @@ import { qk } from "../lib/queryKeys";
 import { cn } from "../lib/cn";
 import { useTerminals } from "../terminal/terminals";
 
+import CannotSaveNotice from "../components/CannotSaveNotice";
 import StatusBar from "../components/StatusBar";
 import TerminalDock from "../terminal/TerminalDock";
 import { TransfersDrawer, TransfersDrawerProvider } from "../components/TransfersDrawer";
@@ -227,6 +228,7 @@ function ShellChrome({
                 />
                 {inServer && <TabRow />}
             </header>
+            <CannotSaveNotice />
             {/* Also what the transfers drawer covers. */}
             <div className="relative flex min-h-0 flex-1 flex-col">
                 <MainColumn>{children}</MainColumn>
