@@ -21,8 +21,10 @@ func (r *HostUsageRepo) Averages(ctx context.Context, reach HostReach, o HostLis
 	where, args := hostListWhere(reach, o)
 	secs := int64(step / time.Second)
 	args = append([]any{secs, secs}, args...)
-	rows, err := r.db.QueryContext(ctx, `SELECT at_unix / ? * ? AS at, AVG(cpu_avg), AVG(memory_avg) FROM host_metrics_minutes
-		WHERE host_id IN (SELECT id FROM hosts WHERE `+where+`) AND at_unix >= ? AND at_unix < ? GROUP BY 1 ORDER BY 1`, //nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
+	//nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
+	query := `SELECT at_unix / ? * ? AS at, AVG(cpu_avg), AVG(memory_avg) FROM host_metrics_minutes
+		WHERE host_id IN (SELECT id FROM hosts WHERE ` + where + `) AND at_unix >= ? AND at_unix < ? GROUP BY 1 ORDER BY 1`
+	rows, err := r.db.QueryContext(ctx, query,
 		append(args, since.Unix(), until.Unix())...)
 	if err != nil {
 		return nil, fmt.Errorf("host usage: averages: %w", err)
