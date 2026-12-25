@@ -378,7 +378,7 @@
             "metrics.minutes_retention_days": "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
             "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever.",
             "desktops.enabled": "Lets projects that turn it on show the desktops of their hosts in the browser. Turning it off ends every open desktop.",
-            "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
+            "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off, and join keys without the server's address stop working.",
             "tunnels.enabled": "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
             "tunnels.max_per_user": "How many tunnels a user may have open. 0 = no limit.",
             "tunnels.max_per_host": "How many tunnels may be open through one host. 0 = no limit.",

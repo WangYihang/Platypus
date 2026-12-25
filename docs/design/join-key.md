@@ -137,7 +137,8 @@ up, wrong network, switched off) is said in words. It is tried again all the sam
 - The firewall of a new host has to let the answer in: it comes from the address of the host, not from the multicast address.
 - **A key that ends stops an image silently:** the machines say so only in their own logs. The page of the keys warns in the last week (or the last
   quarter of a shorter time) and from 90 % of the hosts on. It sends no message.
-- If *Hosts behind hosts* is switched off later, keys without the server's address find nobody until it is on again.
+- If *Hosts behind hosts* is switched off later, keys without the server's address find nobody until it is on again. The project's
+  switch names these keys before it is switched off, and the server's switch says it in general.
 - **An expired certificate** is renewed with the key only when the agent starts the next time.
 - **Whoever has the key can add machines of their own** until it ends: such a host has a certificate, is told the addresses of up to 256 hosts,
   and can offer to carry others. It cannot read their connections. Keep a key like a password.

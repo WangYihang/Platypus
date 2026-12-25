@@ -92,7 +92,7 @@ export const enrollmentRoutes: Routes = {
     [`DELETE ${P}/install-artifacts/:install`]: ({ at }) => revoke(installsIn(at.project).find((i) => i.download_id === at.install)),
     [`GET ${P}/join_policy`]: (): api.JoinPolicy => ({ enabled: true, search: false }),
     [`GET ${P}/join-keys`]: ({ at, query }) => {
-        const { items, next_cursor } = page(keysIn(at.project).filter((k) => !query.has("host") || newest(at.project!)[0]?.id === query.get("host")).filter((k) => k.status === "pending" || query.get("include_inactive") === "true"), query);
+        const { items, next_cursor } = page(keysIn(at.project).filter(() => !query.has("host") || newest(at.project!)[0]?.id === query.get("host")).filter((k) => k.status === "pending" || query.get("include_inactive") === "true"), query);
         return { keys: items, next_cursor };
     },
     [`POST ${P}/join-keys`]: async (c) => newKey(c.at.project!, await c.json<api.CreateJoinKeyRequest>()),
