@@ -283,12 +283,27 @@ type uploadBody struct {
 	conn *http.ResponseController
 
 	mu      sync.Mutex
-	ended   bool // all of it was read
+	answer  http.Header // of the answer, see lastOfConn; nil with HTTP/2
+	ended   bool        // all of it was read
 	stopped bool
 }
 
 func newUploadBody(c *gin.Context) *uploadBody {
-	return &uploadBody{r: c.Request.Body, conn: http.NewResponseController(c.Writer)}
+	b := &uploadBody{r: c.Request.Body, conn: http.NewResponseController(c.Writer)}
+	if c.Request.ProtoMajor == 1 {
+		b.answer = c.Writer.Header()
+	}
+	return b
+}
+
+// lastOfConn makes this the last request of its connection, with b.mu held. When
+// a read of an HTTP/1 connection fails, its own one for the end of the client
+// included, net/http cancels the context of the connection, and with it all
+// requests that would follow. HTTP/2 only has the one of the stream.
+func (b *uploadBody) lastOfConn() {
+	if b.answer != nil {
+		b.answer.Set("Connection", "close")
+	}
 }
 
 func (b *uploadBody) Read(p []byte) (int, error) {
@@ -310,6 +325,9 @@ func (b *uploadBody) Read(p []byte) (int, error) {
 		// while the host is slow.
 		_ = b.conn.SetReadDeadline(time.Time{})
 	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		b.lastOfConn()
+	}
 	switch {
 	case errors.Is(err, io.EOF):
 		// The server now waits for the client to go away: a deadline
@@ -322,7 +340,8 @@ func (b *uploadBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// Stop implements operations.UploadBody.
+// Stop implements operations.UploadBody. It may come when the last byte was read
+// and Read has not noted it yet. Who calls it waits for it before the answer.
 func (b *uploadBody) Stop() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -330,6 +349,7 @@ func (b *uploadBody) Stop() {
 		return
 	}
 	b.stopped = true
+	b.lastOfConn()
 	_ = b.conn.SetReadDeadline(time.Unix(1, 0))
 }
 
