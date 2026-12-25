@@ -13,6 +13,7 @@ test("files dropped on a terminal go to its folder, or the page asks for one", a
     const mine = join(dir, "mine");
     const there = join(dir, "there");
     mkdirSync(join(mine, "photos", "trip"), { recursive: true });
+    mkdirSync(join(mine, "photos", "empty"));
     mkdirSync(there);
     writeFileSync(join(mine, "a.txt"), "new");
     writeFileSync(join(mine, "photos", "trip", ".cat"), "cat");
@@ -35,6 +36,7 @@ test("files dropped on a terminal go to its folder, or the page asks for one", a
     await expect(panel).toContainText("a.txt already exists");
     await panel.getByRole("button", { name: "Replace" }).click();
     await expect(panel).toContainText(`Uploaded to ${there}`);
+    await expect(panel).toContainText("1 empty folder was left out");
     expect(readFileSync(join(there, "a.txt"), "utf8")).toBe("new");
     expect(readFileSync(join(there, "photos", "trip", ".cat"), "utf8")).toBe("cat");
     await panel.getByRole("button", { name: "Close" }).click();

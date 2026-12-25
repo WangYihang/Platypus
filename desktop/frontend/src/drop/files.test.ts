@@ -20,8 +20,9 @@ const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) 
 
 describe("droppedFiles", () => {
     it("finds all files in folders, hidden ones too", async () => {
-        const found = await droppedFiles(drop({ "a.txt": "a", photos: { ".hidden": "h", trip: { "cat.jpg": "c" }, empty: {} } }));
+        const { files: found, empty } = await droppedFiles(drop({ "a.txt": "a", photos: { ".hidden": "h", trip: { "cat.jpg": "c" }, empty: {} } }));
         expect(found.map((f) => f.name)).toEqual(["a.txt", "photos/.hidden", "photos/trip/cat.jpg"]);
+        expect(empty).toBe(1);
         expect(await found[2]!.file.text()).toBe("c");
     });
 
@@ -29,11 +30,11 @@ describe("droppedFiles", () => {
         const mail = { kind: "file", webkitGetAsEntry: () => null, getAsFile: () => new File(["m"], "mail.pdf") };
         const text = { kind: "string", webkitGetAsEntry: () => null, getAsFile: () => null };
         const data = { items: [mail, text, { kind: "file", webkitGetAsEntry: () => entry("a", "a") }], files: [] } as unknown as DataTransfer;
-        expect((await droppedFiles(data)).map((f) => f.name)).toEqual(["mail.pdf", "a"]);
+        expect((await droppedFiles(data)).files.map((f) => f.name)).toEqual(["mail.pdf", "a"]);
     });
 
     it("takes up to the limit, from several lists", async () => {
-        expect(await droppedFiles(drop({ many: many(MAX_FILES) }))).toHaveLength(MAX_FILES);
+        expect((await droppedFiles(drop({ many: many(MAX_FILES) }))).files).toHaveLength(MAX_FILES);
         await expect(droppedFiles(drop({ many: many(MAX_FILES), one: "" }))).rejects.toThrow("At most 1000");
         await expect(droppedFiles(drop({ empty: {} }))).rejects.toThrow("no file");
     });

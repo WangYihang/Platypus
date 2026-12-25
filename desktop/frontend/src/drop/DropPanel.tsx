@@ -6,14 +6,14 @@ import { useT } from "@/i18n";
 import { humanizeError } from "@/lib/humanizeError";
 
 import AskPlace from "./AskPlace";
-import type { DroppedFile } from "./files";
+import type { Dropped } from "./files";
 import type { DropPlaces } from "./place";
 import RunPanel from "./RunPanel";
 import { DropRun } from "./run";
 
 /** What was dropped, and where it belongs. */
 export interface Drop {
-    files: Promise<DroppedFile[]>;
+    files: Promise<Dropped>;
     places: Promise<DropPlaces>;
 }
 
@@ -31,7 +31,7 @@ export interface DropPanelProps {
 
 type Step =
     | { at: "finding" }
-    | { at: "asking"; places: DropPlaces; files: DroppedFile[] }
+    | { at: "asking"; places: DropPlaces; files: Dropped }
     | { at: "failed"; message: string }
     | { at: "running"; run: DropRun };
 
@@ -40,8 +40,8 @@ export default function DropPanel({ drop, projectId, host, account, lastRef, onU
     const t = useT();
     const [step, setStep] = useState<Step>({ at: "finding" });
 
-    function upload(places: DropPlaces, files: DroppedFile[], folder: string, ticket: string) {
-        const run = new DropRun({ projectId, agentId: places.agent_id, windows: places.os === "windows", folder, ticket }, files);
+    function upload(places: DropPlaces, { files, empty }: Dropped, folder: string, ticket: string) {
+        const run = new DropRun({ projectId, agentId: places.agent_id, windows: places.os === "windows", folder, ticket }, files, empty);
         setStep({ at: "running", run });
         void run.start().then((n) => n > 0 && onUploaded?.());
     }
@@ -87,7 +87,7 @@ export default function DropPanel({ drop, projectId, host, account, lastRef, onU
                     places={step.places}
                     host={host}
                     account={account}
-                    count={step.files.length}
+                    count={step.files.files.length}
                     onCancel={onClose}
                     onChoose={(folder, ticket, typed) => {
                         if (typed) lastRef.current = folder;

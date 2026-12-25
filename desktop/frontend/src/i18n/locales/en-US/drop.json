@@ -42,6 +42,8 @@
     "more_other": "{{count}} more files wait",
     "uploadedMany_one": "{{count}} file uploaded",
     "uploadedMany_other": "{{count}} files uploaded",
+    "leftOut_one": "{{count}} empty folder was left out",
+    "leftOut_other": "{{count}} empty folders were left out",
     "exists": "{{name}} already exists",
     "existsText": "It has {{size}} and was changed <time/>. Replace it?",
     "existsPlain": "Replace it?",

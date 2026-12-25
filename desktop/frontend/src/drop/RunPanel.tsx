@@ -43,6 +43,7 @@ export default function RunPanel({ run, onClose, onLeave }: { run: DropRun; onCl
                         )}
                     </p>
                     <Rows rows={rows} done={done} />
+                    {run.empty > 0 && <p className="text-xs text-muted-foreground">{t("drop:leftOut", { count: run.empty })}</p>}
                     <div className="flex justify-end gap-2">
                         {ended && done > 0 && <CopyButton text={only ? pathIn(folder, only, windows) : folder} label={t("drop:copyPath")} />}
                         <Button size="sm" variant={ended ? "outline" : "ghost"} onClick={ended ? onClose : () => run.cancel()}>

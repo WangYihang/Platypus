@@ -53,6 +53,8 @@ export class DropRun {
     constructor(
         readonly target: Target,
         private readonly files: readonly DroppedFile[],
+        /** Folders without a file, which are not made on the host. */
+        readonly empty = 0,
     ) {
         this.view = { ended: false, rows: files.map(({ name, file }) => ({ name, size: file.size, state: "waiting", received: 0 })) };
     }

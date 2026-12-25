@@ -47,8 +47,8 @@ What to know:
   if you like. An error stops only its own file.
 - **The folder is fixed when the upload begins.** A later `cd` changes nothing. The upload goes on when you close the terminal or
   the desktop, and is in *Transfers*.
-- **Folders** come with all that is in them, hidden files too, up to 1,000 files at once. Empty folders and symbolic links inside
-  are left out.
+- **Folders** come with all that is in them, hidden files too, up to 1,000 files at once. Empty folders are
+  left out, and the page says how many. Symbolic links inside are left out too, but the browser does not tell the page of them.
 - **The file is written as that user**, who can so write only where the user may. If your role names
   [a user of the hosts](permissions.md#a-user-of-the-hosts-for-a-role), the files belong to that user, also on the desktop of somebody else: the page
   then asks for a folder.

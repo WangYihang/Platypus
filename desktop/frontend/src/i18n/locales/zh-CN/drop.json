@@ -38,6 +38,7 @@
     "progress": "{{done}} / {{size}}",
     "more_other": "还有 {{count}} 个文件在等待",
     "uploadedMany_other": "已上传 {{count}} 个文件",
+    "leftOut_other": "{{count}} 个空文件夹没有上传",
     "exists": "“{{name}}”已存在",
     "existsText": "大小 {{size}}，修改时间：<time/>。要替换吗？",
     "existsPlain": "要替换吗？",
