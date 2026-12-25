@@ -36,6 +36,8 @@ interface Props extends BulkDialogProps {
     confirm?: "count" | { title: (count: number) => string; label: string; description: ReactNode };
     /** Red, as for what cannot be undone. */
     destructive?: boolean;
+    /** Why a host cannot take part, if so. */
+    unfit?: (host: Host) => string | undefined;
     start: (agentIDs: string[]) => Promise<{ id: string }>;
     extraActions?: ReactNode;
     children?: ReactNode;
@@ -56,6 +58,7 @@ export default function BulkStartDialog({
     disabled = false,
     confirm,
     destructive = confirm === "count",
+    unfit,
     start,
     extraActions,
     children,
@@ -63,7 +66,7 @@ export default function BulkStartDialog({
 }: Props) {
     const t = useT();
     const openTask = useOpenTask();
-    const [selected, setSelected] = useState(() => new Set(hosts.filter((h) => h.agent_id).map((h) => h.id)));
+    const [selected, setSelected] = useState(() => new Set(hosts.filter((h) => h.agent_id && !unfit?.(h)).map((h) => h.id)));
     const [typed, setTyped] = useState("");
     const [asking, setAsking] = useState(false);
     const agentIDs = useMemo(() => targetsFromHosts(hosts.filter((h) => selected.has(h.id))), [hosts, selected]);
@@ -109,7 +112,7 @@ export default function BulkStartDialog({
                 data-testid={testID}
             >
                 {children}
-                <BulkTargetList hosts={hosts} selected={selected} onChange={setSelected} />
+                <BulkTargetList hosts={hosts} selected={selected} onChange={setSelected} unfit={unfit} />
                 {tooMany > 0 && (
                     <p className="text-sm text-danger">
                         {t("hosts:bulk.tooMany", { max: MAX_BULK_AGENTS, n: tooMany })}

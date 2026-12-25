@@ -2,6 +2,7 @@ import type { TASKS } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
+import { fileGone, fileSentence, fileTitle, isFileKind } from "./sentFile";
 import { isKeyKind, keySentence } from "./sshKeys";
 import { isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
@@ -93,6 +94,8 @@ export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
     ssh_key_add: "hosts:exec",
     ssh_key_remove: "hosts:exec",
     ssh_key_restore: "hosts:exec",
+    file_send: "files:write",
+    file_restore: "files:write",
 };
 
 /** Whether its title is a line that was typed, and not the name of a script. */
@@ -116,6 +119,9 @@ export function taskTitle(task: BulkTask): string {
         case "ssh_key_remove":
         case "ssh_key_restore":
             return t(`tasks:title.${task.kind}`, { keys: task.title });
+        case "file_send":
+        case "file_restore":
+            return fileTitle(task.kind, task.title);
         default:
             return t("tasks:title.pluginUpgrade", { plugin: task.title });
     }
@@ -126,6 +132,7 @@ export function unknownMeaning(kind: BulkTaskKind): string {
     if (kind === "connect_check") return t("tasks:unknown.checkHarmless");
     if (isPackageKind(kind)) return t("tasks:updates.unknown");
     if (isKeyKind(kind)) return t("tasks:keys.unknown");
+    if (isFileKind(kind)) return t("tasks:file.unknown");
     return kind === "exec" ? t("tasks:unknown.command") : t("tasks:unknown.other");
 }
 
@@ -147,12 +154,16 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
                 h.code === "server_stopped" ? t("tasks:unknown.serverStopped") : t("tasks:unknown.connectionBroke"),
                 unknownMeaning(kind),
             ].join(t("common:space"));
+        case "cancelled":
+            return outcome(h);
         default:
-            if (isPackageKind(kind) && h.state !== "cancelled") return packageSentence(kind, h) || answer(h);
-            if (isKeyKind(kind) && h.state !== "cancelled") return keySentence(kind, h);
-            return (h.code && codeMeaning(h.code)) || answer(h);
+            if (isPackageKind(kind)) return packageSentence(kind, h) || answer(h);
+            if (isKeyKind(kind)) return keySentence(kind, h);
+            return isFileKind(kind) ? fileSentence(h) : outcome(h);
     }
 }
+
+const outcome = (h: BulkTaskHost) => (h.code && codeMeaning(h.code)) || answer(h);
 
 /** What the agent answered, or the server says about it. */
 function answer(h: BulkTaskHost): string {
@@ -209,7 +220,7 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
             outcome: "unknown",
             label: t("tasks:retry.unknown"),
             // Asking once more does no harm.
-            ticked: task.kind === "connect_check" || isKeyKind(task.kind),
+            ticked: task.kind === "connect_check" || isKeyKind(task.kind) || isFileKind(task.kind),
             warning: retryWarning(task.kind),
         },
     ];
@@ -217,7 +228,7 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
 }
 
 function retryWarning(kind: BulkTaskKind): string | undefined {
-    if (kind === "connect_check" || isPackageKind(kind) || isKeyKind(kind)) return undefined;
+    if (kind === "connect_check" || isPackageKind(kind) || isKeyKind(kind) || isFileKind(kind)) return undefined;
     return kind === "exec" ? t("tasks:retry.unknownCommand") : t("tasks:retry.unknownOther");
 }
 
@@ -227,7 +238,7 @@ export function noRetryReason(task: BulkTask): string | undefined {
     if (names?.length) {
         return t("tasks:retry.environment", { names: names.join(", ") });
     }
-    return undefined;
+    return fileGone(task) ? t("tasks:file.gone") : undefined;
 }
 
 /** Hosts whose scope change needs one approval: they share its digest

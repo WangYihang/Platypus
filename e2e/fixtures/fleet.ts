@@ -82,6 +82,7 @@ function hosts(): FakeHost[] {
         approval_status: "approved",
         online: true,
         forwards_ports: true,
+        takes_files: true,
         last_seen_at: iso(2),
     };
     return [

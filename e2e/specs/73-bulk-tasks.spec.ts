@@ -245,6 +245,30 @@ test("an SSH key is added on two hosts, and removed also where it was the last w
     expect(keyChanges[2]).toEqual({ agent_ids: agent_ids.slice(0, 1), fingerprints, last_way_in: true });
 });
 
+test("a file goes to two hosts, and the old one comes back where it was replaced", async ({ page }) => {
+    await fakeFleet(page);
+    const { sent } = await fakeTasks(page);
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/hosts");
+    for (const host of ["web-fra-01", "cache-fra-01"]) await page.getByRole("checkbox", { name: `Select ${host}` }).click();
+    await page.getByTestId("selection-bar").getByRole("button", { name: "Send file…" }).click();
+    const send = page.getByTestId("bulk-send-file-dialog");
+    await send.getByLabel("Path on the hosts").fill("/etc/nginx/");
+    await send.getByLabel("File", { exact: true }).setInputFiles({ name: "nginx.conf", mimeType: "text/plain", buffer: Buffer.from("user www;\n") });
+    await expect(send.getByLabel("Path on the hosts")).toHaveValue("/etc/nginx/nginx.conf");
+    await send.getByLabel(/to confirm/).fill("2");
+    await send.getByRole("button", { name: "Send to 2 hosts" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Send nginx.conf to /etc/nginx/nginx.conf" })).toBeVisible();
+    await expect(counts(page)).toHaveText("2 succeeded");
+    expect(sent).toMatchObject([{ held: "user www;\n" }, { file_id: "held-1", name: "nginx.conf", path: "/etc/nginx/nginx.conf", agent_ids: { length: 2 } }]);
+    await expect(page.getByText("Replaced · Old file: .platypus/nginx.conf.20261224-1200~")).toBeVisible();
+    await expect(page.getByText("Already the same, not changed")).toBeVisible();
+
+    await page.getByRole("button", { name: "Restore old file…" }).click();
+    await page.getByRole("button", { name: "Restore on 1 host" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Restore /etc/nginx/nginx.conf" })).toBeVisible();
+});
+
 test.describe("roles", () => {
     test("a viewer is offered no task and no bulk action", async ({ page }) => {
         const asked: string[] = [];
@@ -273,6 +297,7 @@ test.describe("roles", () => {
         const bar = page.getByTestId("selection-bar");
         await expect(bar.getByRole("button", { name: "Run command…" })).toBeVisible();
         await expect(bar.getByRole("button", { name: "Add SSH keys…" })).toBeVisible();
+        await expect(bar.getByRole("button", { name: "Send file…" })).toBeVisible();
         await expect(bar.getByRole("button", { name: /Upgrade|Install plugin|Tag/ })).toHaveCount(0);
         await page.goto(TASKS);
         await expect(page.getByTestId("tasks-table").or(page.getByText("No tasks yet")).first()).toBeVisible();
