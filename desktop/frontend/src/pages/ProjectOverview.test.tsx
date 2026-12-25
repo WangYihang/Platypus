@@ -27,7 +27,7 @@ import ProjectOverview from "./ProjectOverview";
 const ANSWERS: Record<string, () => unknown> = {
     members: () => ({ members: [{ user_id: "me", role: api.role }] }),
     "hosts/summary": () => ({
-        approved: 3, online: 2, offline: 1, recently_offline: 0, recently_offline_days: 7, pending: 1,
+        approved: 3, online: 2, waiting: 0, offline: 1, recently_offline: 0, recently_offline_days: 7, pending: 1,
         recently_offline_hosts: [], pending_hosts: [{ id: "h9", hostname: "new", alias: "", last_seen_at: "2026-01-01T00:00:00Z" }],
     }),
     "hosts/places": () => ({ places: [], no_address: { hosts: 3, online: 2, alerts: 0 }, unknown: { hosts: 0, online: 0, alerts: 0 }, through_others: 0, database: true }),

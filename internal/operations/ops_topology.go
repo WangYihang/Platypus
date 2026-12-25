@@ -100,28 +100,6 @@ func (s *Service) topology(ctx context.Context, c *Call, req *ProjectRequest) (*
 	return out, nil
 }
 
-// backWithin is how long a host may take to connect again after a stop, from
-// when the first one is back, or from the start of the server if none is. The
-// web has the same time for the past (past/stops.ts).
-const backWithin = time.Minute
-
-func (s *Service) waitingHosts(ctx context.Context, reach storage.HostReach, project string, now time.Time) (map[string]bool, error) {
-	since, err := s.db.Sessions().WaitingSince(ctx, reach, project)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for id, back := range since {
-		if back == nil {
-			back = &s.started
-		}
-		if now.Sub(*back) < backWithin {
-			out[id] = true
-		}
-	}
-	return out, nil
-}
-
 func (s *Service) linkTraffic(ctx context.Context, c *Call, req *ProjectRequest) (*LinkTrafficResult, error) {
 	reach := c.visible()
 	if s.links == nil {

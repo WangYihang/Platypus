@@ -3991,6 +3991,9 @@ type HostResponse struct {
 	// old as LatencyMS in the list. Absent while the host is offline or
 	// its usage is not recorded.
 	Usage *HostUsageNow `json:"usage,omitzero"`
+	// Waiting: it has not connected again since the server stopped, and still
+	// may. A minute after the first host is back it is offline.
+	Waiting bool `json:"waiting,omitzero"`
 }
 
 type HostSSHAudit struct {
@@ -4045,7 +4048,7 @@ type HostSSHKeys struct {
 func (p *HostSSHKeys) nextCursor() string { return p.NextCursor }
 
 type HostSummary struct {
-	// Approved = Online + Offline.
+	// Approved = Online + Waiting + Offline.
 	Approved int64 `json:"approved"`
 	Offline  int64 `json:"offline"`
 	Online   int64 `json:"online"`
@@ -4060,6 +4063,8 @@ type HostSummary struct {
 	// RecentlyOfflineHosts names the first of them, the longest away
 	// first.
 	RecentlyOfflineHosts []StorageHostRef `json:"recently_offline_hosts"`
+	// Waiting have not connected again since the server stopped, and still may.
+	Waiting int64 `json:"waiting"`
 }
 
 type HostTagView struct {

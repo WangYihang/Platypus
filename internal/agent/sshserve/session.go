@@ -52,7 +52,8 @@ func (s *session) serve(reqs <-chan *ssh.Request) {
 			_ = r.Reply(ok, nil)
 		}
 	}
-	// The client closed it: nobody reads what the program writes.
+	// The client closed it, or the connection is over: nobody reads what the
+	// program writes.
 	s.end()
 }
 
@@ -218,7 +219,8 @@ func (s *session) start(what *v2pb.SshStart, record bool) error {
 		s.run = p
 		go func() { _, _ = io.Copy(in, s.ch); _ = in.Close() }()
 	}
-	known := s.server.began(s)
+	testStep(programStarted)
+	s.server.began(s)
 	go func() {
 		code, signal := wait(p)
 		close(p.done)
@@ -226,9 +228,6 @@ func (s *session) start(what *v2pb.SshStart, record bool) error {
 		s.server.wire.ended(what.GetId())
 		s.exit(code, signal)
 	}()
-	if !known {
-		s.end() // the connection ended meanwhile
-	}
 	return nil
 }
 

@@ -36,7 +36,7 @@ function serverInfo(): api.ServerInfoResponse {
 function summary(hosts: Host[]): api.HostSummary {
     const away = hosts.filter((h) => !h.online).map(ref);
     return {
-        approved: hosts.length, online: online(hosts).length, offline: away.length, recently_offline: away.length, recently_offline_days: 7,
+        approved: hosts.length, online: online(hosts).length, waiting: 0, offline: away.length, recently_offline: away.length, recently_offline_days: 7,
         recently_offline_hosts: away, pending: 0, pending_hosts: [],
     };
 }

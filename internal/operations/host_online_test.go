@@ -68,10 +68,11 @@ func TestHostOnline_OneAnswer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if sum.Online != n || sum.Offline != sum.Approved-n {
-			t.Errorf("%s: %d online, %d offline of %d, want %d online", when, sum.Online, sum.Offline, sum.Approved, n)
+		if sum.Online != n || sum.Waiting+sum.Offline != sum.Approved-n {
+			t.Errorf("%s: %d online, %d waiting, %d offline of %d, want %d online", when, sum.Online, sum.Waiting, sum.Offline, sum.Approved, n)
 		}
-		got["summary, just gone"] = !slices.ContainsFunc(sum.RecentlyOfflineHosts, func(r storage.HostRef) bool { return r.ID == h.ID })
+		// One that waits for the server is not online, and not gone.
+		got["summary, just gone"] = !one.Waiting && !slices.ContainsFunc(sum.RecentlyOfflineHosts, func(r storage.HostRef) bool { return r.ID == h.ID })
 		facets, err := f.db.Hosts().Facets(ctx, storage.AllHosts(), "A", time.Now().Add(-HostOnlineWindow))
 		if err != nil {
 			t.Fatal(err)

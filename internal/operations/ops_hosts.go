@@ -50,6 +50,9 @@ type HostView struct {
 	AgentVersion    string `json:"agent_version,omitempty"`
 	ApprovalStatus  string `json:"approval_status,omitempty"`
 	Online          bool   `json:"online"`
+	// Waiting is there while a host has not connected again since the server
+	// stopped, and still may (host_waiting.go).
+	Waiting bool `json:"waiting,omitempty" jsonschema:"Not online only because the server stopped and the host has not connected again yet. False a minute later: then it is offline."`
 	// LatencyMS is nil for a host that is offline or not measured yet.
 	LatencyMS   *int64    `json:"latency_ms,omitempty" jsonschema:"Round trip between the server and the agent, in milliseconds; absent while offline or not measured yet."`
 	LastSeenAt  time.Time `json:"last_seen_at"`
@@ -213,6 +216,8 @@ type HostsRevisionResult struct {
 	// Reach tells apart who sees which hosts. Rev is the project's for all: it
 	// says that something changed, as the event does, not what.
 	Reach string `json:"-"`
+	// Waiting are the hosts that waitingHosts has.
+	Waiting map[string]bool `json:"-"`
 }
 
 // GetHostRequest names one host.
@@ -308,7 +313,7 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	if req.Project != "" {
 		projects = []string{req.Project}
 	}
-	now := time.Now()
+	now := s.now()
 	opts, err := req.listOpts(projects, now)
 	if err != nil {
 		return nil, err
@@ -390,6 +395,10 @@ func (s *Service) hostViews(ctx context.Context, reach storage.HostReach, hosts 
 	if err != nil {
 		return nil, err
 	}
+	waiting, err := s.waitingOf(ctx, reach, hosts, now)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read who waits for the server", Err: err}
+	}
 	summaries := s.securitySummaries(ctx, ids, withSecurity)
 	if err := cmp.Or(s.dropClones(ctx, hosts, now), s.hideConflicts(ctx, reach, hosts)); err != nil {
 		return nil, err
@@ -403,6 +412,7 @@ func (s *Service) hostViews(ctx context.Context, reach storage.HostReach, hosts 
 		if v.Online {
 			v.Usage, v.Preparing = usage[h.ID], preparing[h.ID]
 		}
+		v.Waiting = !v.Online && waiting[h.ID]
 		if sum, ok := summaries[h.ID]; ok {
 			v.Security = &sum
 		}
@@ -430,7 +440,11 @@ func (s *Service) hostsRevision(ctx context.Context, c *Call, req *HostsRevision
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
-	return &HostsRevisionResult{Rev: rev, Seen: seen, Reach: c.visible().Key()}, nil
+	waiting, err := s.waitingHosts(ctx, c.visible(), req.Project, s.now())
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read who waits for the server", Err: err}
+	}
+	return &HostsRevisionResult{Rev: rev, Seen: seen, Reach: c.visible().Key(), Waiting: waiting}, nil
 }
 
 func (s *Service) hostFilters(ctx context.Context, c *Call, req *ProjectRequest) (*storage.HostFacets, error) {
@@ -442,7 +456,7 @@ func (s *Service) hostFilters(ctx context.Context, c *Call, req *ProjectRequest)
 }
 
 func (s *Service) getHost(ctx context.Context, c *Call, _ *GetHostRequest) (*HostView, error) {
-	views, err := s.hostViews(ctx, c.visible(), []*storage.Host{c.Host}, true, time.Now())
+	views, err := s.hostViews(ctx, c.visible(), []*storage.Host{c.Host}, true, s.now())
 	if err != nil {
 		return nil, err
 	}

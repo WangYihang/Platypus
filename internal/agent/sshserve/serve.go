@@ -6,8 +6,10 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/signal"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -28,6 +30,14 @@ const (
 	maxChannels = 128
 )
 
+// testStep lets a test force an order of what goes on at the same time.
+var testStep = func(string) {}
+
+const (
+	programStarted = "a program started"
+	connectionOver = "the connection is over"
+)
+
 // server is one SSH connection.
 type server struct {
 	wire *wire
@@ -39,12 +49,13 @@ type server struct {
 	mu      sync.Mutex
 	targets map[string]bool
 	running map[*session]struct{}
-	over    bool
 }
 
-// serve speaks SSH on in and out until the client is gone, and then ends what
-// it started.
-func serve(in io.Reader, out io.Writer, home string, env []string, portless bool) error {
+// serve speaks SSH on in and out until the client is gone. It returns once
+// all that it started has ended or was killed: nothing goes on for nobody,
+// except what a program left behind when it ended, or detached from its process
+// group.
+func serve(in io.Reader, out io.Writer, stop <-chan os.Signal, home string, env []string, portless bool) error {
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		return err
@@ -57,17 +68,20 @@ func serve(in io.Reader, out io.Writer, home string, env []string, portless bool
 	cfg.AddHostKey(signer)
 
 	s := &server{wire: newWire(in, out), home: home, env: env, portless: portless, targets: map[string]bool{}, running: map[*session]struct{}{}}
+	go func() { <-stop; _ = s.wire.Close() }()
 	conn, channels, requests, err := ssh.NewServerConn(s.wire, cfg)
 	if err != nil {
 		return err
 	}
 	go ssh.DiscardRequests(requests) // ssh -R among them; the answer to a keepalive is a no
 	open := make(chan struct{}, maxChannels)
+	var sessions sync.WaitGroup
 	for ch := range channels {
 		var handle func(ssh.NewChannel)
+		run := func(f func()) { go f() }
 		switch ch.ChannelType() {
 		case "session":
-			handle = s.session
+			handle, run = s.session, sessions.Go
 		case "direct-tcpip":
 			handle = s.connectPort
 		case "direct-streamlocal@openssh.com":
@@ -78,13 +92,16 @@ func serve(in io.Reader, out io.Writer, home string, env []string, portless bool
 		}
 		select {
 		case open <- struct{}{}:
-			go func() { defer func() { <-open }(); handle(ch) }()
+			run(func() { defer func() { <-open }(); handle(ch) })
 		default:
 			_ = ch.Reject(ssh.ResourceShortage, "too many at once")
 		}
 	}
-	s.endAll()
+	testStep(connectionOver)
 	_ = conn.Close()
+	// Each session sees that its channel is closed, and ends its program, also
+	// one that it is only starting.
+	sessions.Wait()
 	return nil
 }
 
@@ -193,37 +210,17 @@ func (s *server) tellTarget(target string) error {
 	return nil
 }
 
-// began notes a session with a program, unless the connection is over.
-func (s *server) began(one *session) bool {
+// began notes a session with a program, for sayInTerminals.
+func (s *server) began(one *session) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.over {
-		s.running[one] = struct{}{}
-	}
-	return !s.over
+	s.running[one] = struct{}{}
 }
 
 func (s *server) finished(one *session) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.running, one)
-}
-
-// endAll ends the programs that still run. Nothing goes on for nobody, except
-// what a program detached from its terminal and its process group.
-func (s *server) endAll() {
-	s.mu.Lock()
-	s.over = true
-	var left []*session
-	for one := range s.running {
-		left = append(left, one)
-	}
-	s.mu.Unlock()
-	var all sync.WaitGroup
-	for _, one := range left {
-		all.Go(one.end)
-	}
-	all.Wait()
 }
 
 // failed says on the error output of the client why something did not start.
@@ -243,6 +240,11 @@ func Main(args []string) int {
 		_, _ = io.WriteString(os.Stderr, err.Error())
 		return 1
 	}
+	// This process must live until it has ended what it started, also when the
+	// agent is gone and nobody reads the output, or Ctrl+C reached both.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
 	name, home, env := surroundings()
 	if err := os.Chdir(home); err != nil {
 		home = "/"
@@ -253,7 +255,7 @@ func Main(args []string) int {
 	if hello.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Ready{Ready: &v2pb.SshReady{User: name}}}) != nil {
 		return 1
 	}
-	if err := serve(os.Stdin, out, home, env, portless); err != nil {
+	if err := serve(os.Stdin, out, stop, home, env, portless); err != nil {
 		_, _ = io.WriteString(os.Stderr, err.Error())
 		return 1
 	}

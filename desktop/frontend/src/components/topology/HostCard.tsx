@@ -11,13 +11,12 @@ import { hostHref, projectHref } from "@/layout/nav";
 import { cn } from "@/lib/cn";
 import { written } from "@/lib/nouns";
 import { osName } from "@/lib/os";
-import { fromNowPrecise } from "@/lib/time";
+import { fromNowPrecise, hostState } from "@/lib/time";
 import { isHighUsage } from "@/lib/usage";
 
 import { LOW, SMALL_WIDTH } from "./arrange";
 import type { News } from "./follow";
 import type { TreeHost } from "./hostTree";
-import { presenceOf } from "./presence";
 import { isSlow, rttText, type Traffic, trafficText } from "./quality";
 
 export type HostNode = Node<{ host: TreeHost; through?: string; news?: News; faint?: boolean; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
@@ -47,7 +46,7 @@ function Name({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     );
 }
 
-interface ConnectionProps extends ReturnType<typeof presenceOf> {
+interface ConnectionProps extends ReturnType<typeof hostState> {
     /** The latency, or since when it is offline. */
     more?: string;
     slow: boolean;
@@ -126,7 +125,7 @@ export const HostCard = memo(function HostCard({ data: { host, through, news, fa
     const t = useT();
     const { id, name, state, machine, link } = host;
     const os = { ...machine.sys_info, os: machine.os };
-    const { tone, label } = presenceOf(t, host);
+    const { tone, label } = hostState(host.machine);
     const rtt = state === "online" ? link?.rtt_ns : undefined;
     const offline = state === "offline";
     const more = offline ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);

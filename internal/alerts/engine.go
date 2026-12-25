@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/changes"
@@ -447,22 +448,53 @@ func (e *Engine) offline(ctx context.Context, r rule) error {
 	if err != nil {
 		return err
 	}
-	for after := ""; ; {
-		hosts, err := e.db.Alerts().OfflineHosts(ctx, r.AlertRule, from, before, after, batch)
-		if err != nil || len(hosts) == 0 {
-			return err
-		}
+	hosts, err := e.lostHosts(ctx, r, from, before.Add(timerInterval), lost)
+	if err != nil || moreToCome(hosts, before) {
+		return err
+	}
+	for some := range slices.Chunk(hosts, batch) {
 		var changes storage.AlertChanges
-		for _, h := range hosts {
-			if lost.with[h.ID] == "" {
+		for _, h := range some {
+			if h.LastSeenAt.Before(before) {
 				changes.Raise = append(changes.Raise, r.offline(h, lost.count[h.ID]))
 			}
 		}
 		if err := e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now)); err != nil {
 			return err
 		}
-		after = hosts[len(hosts)-1].ID
 	}
+	return nil
+}
+
+// lostHosts are the hosts without an alert of r that were last seen in [from,
+// before), but for those that are gone with another.
+func (e *Engine) lostHosts(ctx context.Context, r rule, from, before time.Time, lost lost) ([]storage.OfflineHost, error) {
+	var out []storage.OfflineHost
+	for after := ""; ; {
+		hosts, err := e.db.Alerts().OfflineHosts(ctx, r.AlertRule, from, before, after, batch)
+		if err != nil || len(hosts) == 0 {
+			return out, err
+		}
+		after = hosts[len(hosts)-1].ID
+		for _, h := range hosts {
+			if lost.with[h.ID] == "" {
+				out = append(out, h)
+			}
+		}
+	}
+}
+
+// moreToCome: some of hosts reach the limit before the next round, and none
+// has waited for others as long as it may. So a site gives one message.
+func moreToCome(hosts []storage.OfflineHost, limit time.Time) bool {
+	more := false
+	for _, h := range hosts {
+		if h.LastSeenAt.Before(limit.Add(-storage.HostsTogether)) {
+			return false
+		}
+		more = more || !h.LastSeenAt.Before(limit)
+	}
+	return more
 }
 
 const utcFormat = "2006-01-02 15:04 UTC"

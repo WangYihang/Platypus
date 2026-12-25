@@ -47,8 +47,10 @@ test("shows a file that was uploaded in the terminal", async ({ page, demo }) =>
         return data;
     });
     for (const event of ["dragenter", "dragover", "drop"]) await files.getByText("Modified").dispatchEvent(event, { dataTransfer: dropped });
-    await expect(files.getByText("hello.txt")).toBeVisible();
-    await page.getByTestId("transfers-drawer").getByRole("button", { name: "Close" }).click();
+    await expect(files.getByRole("table").getByText("hello.txt")).toBeVisible();
+    const upload = page.getByRole("dialog", { name: "Upload files" });
+    await expect(upload.getByText("Uploaded to /home")).toBeVisible();
+    await upload.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Open terminal", exact: true }).click();
     await expect(page.locator(".xterm-rows")).toContainText("root@web-01:~#");
     await command(page, "cat /home/hello.txt");
