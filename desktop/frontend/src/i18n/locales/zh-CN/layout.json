@@ -60,7 +60,7 @@
         "scripts": "脚本"
     },
     "pendingHosts_other": "{{count}} 台主机待批准",
-    "openAlerts_other": "{{count}} 条未处理的告警",
+    "openAlerts_other": "{{count}} 条未确认的告警",
     "pagesOf": "{{page}}的子页面",
     "main": "主导航",
     "page": "“{{page}}”页面",

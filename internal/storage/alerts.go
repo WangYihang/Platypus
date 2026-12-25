@@ -155,7 +155,11 @@ type Alert struct {
 	AcknowledgedBy string
 	FinishedAt     int64
 	ResolvedReason string
-	Texts          AlertTexts
+	// TakenBy works on it since TakenAt, "" for nobody. It stays when the
+	// alert ends.
+	TakenBy string
+	TakenAt int64
+	Texts   AlertTexts
 }
 
 // AlertTexts are the texts of an alert by code, for the web UI. An alert
@@ -458,7 +462,8 @@ func resolveRule(ctx context.Context, tx *sql.Tx, id string, reason sentence.Tex
 // ---------- alerts ----------
 
 const alertCols = `id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, state, severity, title, detail, count,
-	opened_at, last_seen_at, COALESCE(acknowledged_at, 0), acknowledged_by, COALESCE(finished_at, 0), resolved_reason, texts, resolved_text`
+	opened_at, last_seen_at, COALESCE(acknowledged_at, 0), acknowledged_by, COALESCE(finished_at, 0), resolved_reason,
+	taken_by, taken_at, texts, resolved_text`
 
 func scanAlertRow(s rowScanner) (*Alert, error) { return scanAlert(s) }
 
@@ -466,7 +471,8 @@ func scanAlert(s rowScanner, extra ...any) (*Alert, error) {
 	a := &Alert{}
 	var texts, resolved string
 	err := s.Scan(append([]any{&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.Subject, &a.State, &a.Severity,
-		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason, &texts, &resolved}, extra...)...)
+		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason,
+		&a.TakenBy, &a.TakenAt, &texts, &resolved}, extra...)...)
 	return a, errors.Join(err, sentence.Load(texts, &a.Texts), sentence.Load(resolved, &a.Texts.ResolvedReason))
 }
 
@@ -609,21 +615,11 @@ func (r *AlertsRepo) OpenBySeverity(ctx context.Context, projectID string, kinds
 // many that were. Unless every id is an alert of the project and of one
 // of these kinds nothing changes, and the error is ErrNotFound.
 func (r *AlertsRepo) Acknowledge(ctx context.Context, projectID string, kinds, ids []string, user string, now time.Time) (int64, error) {
-	if len(ids) == 0 || len(kinds) == 0 {
-		return 0, ErrNotFound
-	}
 	in, idArgs := inList(ids)
-	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds}.where()
 	var n int64
 	err := r.inTx(ctx, "acknowledge", func(tx *sql.Tx) error {
-		var found int
-		//nolint:gosec // G202: constant fragments, values bound
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM alerts WHERE `+where+` AND id IN (`+in+`)`,
-			append(args, idArgs...)...).Scan(&found); err != nil {
+		if err := checkAlerts(ctx, tx, projectID, kinds, ids); err != nil {
 			return err
-		}
-		if missing := len(ids) - found; missing > 0 {
-			return fmt.Errorf("%w: %d of %d", ErrNotFound, missing, len(ids))
 		}
 		ms := now.UnixMilli()
 		var err error
@@ -864,6 +860,9 @@ func continueAlert(ctx context.Context, tx *sql.Tx, k *knownAlert, c AlertRaise,
 	state, unack := AlertOpen, `, acknowledged_at = NULL, acknowledged_by = ''`
 	if k.active && k.state == AlertAcknowledged && severityRank(c.Severity) >= severityRank(k.severity) {
 		state, unack = AlertAcknowledged, ``
+	}
+	if k.state == AlertAcknowledged && state == AlertOpen {
+		unack += `, taken_by = '', taken_at = 0` // whoever had it was done with it
 	}
 	texts, err := sentence.Store(c.Texts)
 	if err != nil {

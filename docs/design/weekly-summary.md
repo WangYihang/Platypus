@@ -1,12 +1,12 @@
 # A weekly summary (#654)
 
-**Status: proposed.** On Monday at 9 one message arrives in the channel of the team: two disks are nearly full, five hosts miss security
+**Status: accepted and built.** On Monday at 9 one message arrives in the channel of the team: two disks are nearly full, five hosts miss security
 updates, 14 alerts last week and 3 of them still open. Nobody has to open Platypus to know what the week needs.
 
-| Drawing | 1440 | 390 |
+| Picture | 1440 | 390 |
 |---|---|---|
 | Turning it on for a channel | ![](weekly-summary/1-channel-1440.webp) | ![](weekly-summary/1-channel-390.webp) |
-| The message | ![](weekly-summary/2-message-1440.webp) | ![](weekly-summary/2-message-390.webp) |
+| The message, here a mail | ![](weekly-summary/2-message-1440.webp) | ![](weekly-summary/2-message-390.webp) |
 
 ## 1. Turning it on
 
@@ -22,16 +22,17 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 | Disks nearly full | 90% used or more, the value where the built-in rule starts. The fullest first | the newest usage |
 | Security updates not installed | hosts with at least one, most first | the daily package check |
 | Alerts of the last 7 days | how many were opened, how many of them are still open, by severity, and the most frequent rule | the alerts |
-| Hosts that are gone | offline for more than a day. Archived hosts do not count | the hosts |
+| Hosts that are gone | offline for more than a day. Archived hosts do not count, and gone ones are in none of the other parts | the hosts |
 
 - **Short:** each part has a count, at most three names, "and 2 more", and a link to its page. A part with nothing to tell is left out.
-- **What is not known is said:** "2 of 18 hosts have no data on disks or updates". Without this line, a host that is not checked would look healthy.
-- **A week with nothing to do** gets one line: "Nothing needs attention" (question 1).
+- **What is not known is said:** "No data on disks or updates: 2 of 18 hosts", with their names. Data on disks counts for a day, on updates
+  for a week. Without this line, a host that is not checked would look healthy.
+- **A week with nothing to do** gets one line: "Everything is in order, 18 hosts checked".
 - Security updates are known on Linux only, as today.
 
 | Channel | Form |
 |---|---|
-| Chat and mail | as in the drawing, in the language of the channel |
+| Chat and mail | as in the picture, in the language of the channel. Where a service has no room for all, only the counts |
 | ntfy, Gotify, Bark | only the counts, one link to the overview, lowest urgency: no sound where the app allows it |
 | JSON webhook | event `weekly_summary` with all counts and the named hosts, in English |
 
@@ -55,16 +56,13 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 
 ## 5. Files
 
-- **New:** `internal/alerts/summary.go`, `internal/storage/weekly_summary.go`, `desktop/frontend/src/pages/alerts/WeeklySummary.tsx`.
-- **Changed:** `internal/storage/alert_channels.go`, `channel_events.go`; `internal/alerts/channels.go`, `channel_message.go`, `words.go`, `push.go`;
-  `internal/operations/ops_alert_channels.go`; `AlertChannelDialog.tsx`, `messageExamples.json`, `locales/*/alerts.json`; the guide in both languages.
-- #655 changes some of these too (`channel_message.go`, `words.go`, `alerts.json`). So this one is built after #655 is merged into the branch.
-- **Database:** one migration that adds columns for the schedule and the next time to `alert_channels`.
-- No new operation: API, SDK and CLI get the fields of the channel.
+- Collecting, the time and the texts: `internal/alerts/summary.go`; storage: `internal/storage/weekly_summary.go`; the box in the dialog:
+  `desktop/frontend/src/pages/alerts/WeeklySummary.tsx`.
+- **Database:** migration 000138 adds the schedule and the next time to `alert_channels`, and what a summary says to `alert_deliveries`.
+- No new operation: API, SDK and CLI get the field `weekly_summary` of the channel.
 
-## Questions for the owner
+## Decided by the owner
 
-1. **Send it also when nothing needs attention?** Recommended: yes, one line: "Production: nothing needs attention, 18 hosts checked".
-   Cost: a message in quiet weeks. Without it, silence can mean "all is well" or "the channel is broken".
-2. **Is "gone" one day offline?** Recommended: yes. A laptop that was off over the weekend is then named on Monday. With 7 days it would not be,
-   but a server that failed on Friday would be missing from Monday's message too. Cost: projects with many laptops see a longer list; only three are named.
+1. **It is sent also when nothing needs attention.** Without it, silence could mean "all is well" or "the channel is broken".
+2. **"Gone" is one day offline.** A laptop that was off over the weekend is then named on Monday. With 7 days, a server that failed on
+   Friday would be missing from Monday's message too.

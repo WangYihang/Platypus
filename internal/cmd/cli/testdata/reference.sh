@@ -41,6 +41,12 @@ platypus-cli alert show ALERT
 # operation: acknowledge_alerts
 platypus-cli alert ack ALERT
 
+# operation: take_alerts
+platypus-cli alert take ALERT
+
+# operation: release_alerts
+platypus-cli alert take --release ALERT
+
 # operation: list_problems
 platypus-cli problem list --severity critical,high
 

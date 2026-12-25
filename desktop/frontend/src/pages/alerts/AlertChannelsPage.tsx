@@ -17,6 +17,7 @@ import { type AlertChannel, deleteAlertChannel, testAlertChannel, updateAlertCha
 import { humanizeError } from "@/lib/humanizeError";
 import { useAlertChannels } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
+import { scheduleText } from "@/lib/schedule";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertChannelDialog from "./AlertChannelDialog";
@@ -175,6 +176,12 @@ function channelColumns(t: T, { testing, test, turn, open }: Actions): CompleteC
                         <span className="text-text-secondary" title={w.events.map((e) => eventLabel(e)).join("\n")}>
                             {" "}
                             · {t("alerts:message.events", { count: w.events.length })}
+                        </span>
+                    )}
+                    {w.weekly_summary && (
+                        <span className="text-text-secondary" title={scheduleText(w.weekly_summary)}>
+                            {" "}
+                            · {t("alerts:message.weeklySummary")}
                         </span>
                     )}
                 </>

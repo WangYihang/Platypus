@@ -23,6 +23,7 @@ import FailingChannels from "./FailingChannels";
 import { ALERT_FILTERS, alertColumns } from "./alertColumns";
 import { MuteDialog } from "./mutes/later";
 import { MutedNow } from "./mutes/MutedNow";
+import { useHolder } from "./people/useHolder";
 import { useT } from "@/i18n";
 
 // AlertsPage is every alert of the project, the last seen first. The tab
@@ -35,10 +36,11 @@ export default function AlertsPage() {
     const host = useHostFilter(project.id, filters.host_id);
     const mayAcknowledge = useAccess(project.id).can("alerts:ack");
     const [muting, setMuting] = useState<Alert | null>(null);
-    const { acknowledge, busy, done } = useAcknowledge(project.id);
+    const { acknowledge, busy, done, finish } = useAcknowledge(project.id);
+    const { take, busy: taking } = useHolder(project.id);
     const columns = useMemo(
-        () => alertColumns(t, project.slug, host, mayAcknowledge ? { acknowledge: (a) => acknowledge([a]), mute: setMuting } : undefined),
-        [t, project.slug, host, mayAcknowledge, acknowledge],
+        () => alertColumns(t, project.slug, host, mayAcknowledge ? { take: (a) => take({ alerts: [a] }), acknowledge: (a) => acknowledge([a]), mute: setMuting } : undefined),
+        [t, project.slug, host, mayAcknowledge, acknowledge, take],
     );
     const query = { state: filters.state, severity: filters.severity, kind: filters.kind, host_id: filters.host_id[0] };
     const page = usePagedList(qk.alertPages(project.id, query), (cursor) => listAlerts(project.id, query, cursor), {
@@ -49,7 +51,7 @@ export default function AlertsPage() {
             <FailingChannels />
             <MutedNow />
             <DataTable<Alert>
-                // A new table after acknowledging: what was selected is done.
+                // A new table when what was selected is done.
                 key={`${project.id} ${done}`}
                 mode="server"
                 id="alerts"
@@ -58,17 +60,23 @@ export default function AlertsPage() {
                 columns={columns}
                 page={page}
                 rowID={(a) => a.id}
-                detail={(a) => <AlertDetail alert={a} slug={project.slug} />}
+                detail={(a) => <AlertDetail alert={a} slug={project.slug} mayAct={mayAcknowledge} />}
                 selection={
                     mayAcknowledge
                         ? {
                               label: (a) => t("alerts:list.row", { title: a.title, host: a.hostname }),
                               actions: (rows) => {
                                   const open = rows.filter((a) => a.state === "open");
+                                  const free = open.filter((a) => !a.taken_by);
                                   return (
-                                      <Button size="sm" disabled={open.length === 0} loading={busy} onClick={() => acknowledge(open)}>
-                                          {open.length === rows.length ? t("alerts:acknowledge.do") : t("alerts:acknowledge.doOpen", { n: open.length })}
-                                      </Button>
+                                      <>
+                                          <Button size="sm" variant="outline" disabled={free.length === 0} loading={taking} onClick={() => take({ alerts: free }, { onSuccess: finish })}>
+                                              {free.length === rows.length ? t("alerts:people.take") : t("alerts:people.takeFree", { n: free.length })}
+                                          </Button>
+                                          <Button size="sm" disabled={open.length === 0} loading={busy} onClick={() => acknowledge(open)}>
+                                              {open.length === rows.length ? t("alerts:acknowledge.do") : t("alerts:acknowledge.doOpen", { n: open.length })}
+                                          </Button>
+                                      </>
                                   );
                               },
                           }
@@ -122,19 +130,20 @@ function RulesLink({ slug }: { slug: string }) {
 }
 
 // useAcknowledge acknowledges alerts and has what shows them read again.
-// done counts how often it did.
+// done counts how often a selection was finished.
 function useAcknowledge(projectID: string) {
     const t = useT();
     const client = useQueryClient();
     const [done, setDone] = useState(0);
+    const finish = () => setDone((d) => d + 1);
     const { mutate, isPending } = useMutation({
         mutationFn: (alerts: readonly Alert[]) => acknowledgeAlerts(projectID, alerts.map((a) => a.id)),
         onSuccess: (n) => {
-            setDone((d) => d + 1);
+            finish();
             toast.success(n > 0 ? t("alerts:acknowledge.done", { count: n }) : t("alerts:acknowledge.already"));
         },
         onError: (e) => toast.error(t("alerts:acknowledge.failed", { error: humanizeError(e) })),
         onSettled: () => client.invalidateQueries({ queryKey: qk.alerts(projectID) }),
     });
-    return { acknowledge: mutate, busy: isPending, done };
+    return { acknowledge: mutate, busy: isPending, done, finish };
 }

@@ -13,6 +13,8 @@ import { HOST_VIEWS } from "@/pages/host/views";
 
 import AlertDeliveries from "./AlertDeliveries";
 import { kindOf } from "./kinds";
+import Comments from "./people/Comments";
+import Holder from "./people/Holder";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
@@ -20,11 +22,13 @@ const at = (ms: number) => <span title={absoluteTimestamp(new Date(ms))}>{clockT
 
 // AlertDetail is an alert in full, beneath its row, with the way to what
 // it is about.
-export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: string }) {
+export default function AlertDetail({ alert: a, slug, mayAct }: { alert: Alert; slug: string; mayAct: boolean }) {
     const t = useT();
     const view = HOST_VIEWS.find((v) => v.key === kindOf(a.kind)?.view);
     return (
-        <div className="grid gap-3">
+        <div className="grid gap-4">
+            <Holder alert={a} mayTake={mayAct} />
+            <Comments alert={a} slug={slug} />
             <DataList
                 items={[
                     ...(a.detail ? [{ label: t("common:table.details"), value: <span className="whitespace-pre-line">{sentences(a.detail, a.texts?.detail)}</span> }] : []),

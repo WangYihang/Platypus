@@ -70,7 +70,7 @@ could then read the token.
 | `cp` | [Copy files](#copy-files) |
 | `terminal HOST` | [Open a terminal](#open-a-terminal) |
 | `task list`, `show`, `follow`, `cancel`, `retry` | What runs on many hosts |
-| `alert list`, `show`, `ack` | [Alerts](alerts.md) |
+| `alert list`, `show`, `ack`, `take` | [Alerts](alerts.md) |
 | `problem list` | What is broken on hosts now |
 | `forward` | [Forward ports](port-forwarding.md) |
 | `plugin` | [Make your own plugins](plugins/AUTHORS.md) |

@@ -460,7 +460,7 @@
         "closed": "已关闭",
         "live": "进行中",
         "alertState": {
-            "open": "未处理",
+            "open": "未确认",
             "acknowledged": "已确认",
             "resolved": "已恢复"
         },

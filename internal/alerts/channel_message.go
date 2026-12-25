@@ -24,6 +24,8 @@ type message struct {
 	hostsAll storage.HostCounts
 	events   []storage.ChannelEvent  // all of them
 	details  map[string]*HostDetails // by host, nil when the channel does not want them
+	summary  *storage.WeeklySummary  // the message is this and nothing else, nil for others
+	brief    bool                    // a summary has only its counts
 	now      time.Time
 }
 
@@ -45,6 +47,8 @@ func (m message) count() int { return m.alerts() + m.onOff() + len(m.events) }
 // link is the page of the web UI that shows more, and its label.
 func (m message) link() (href, label string) {
 	switch {
+	case m.summary != nil:
+		return m.web + "/overview", openOverview.In(m.language)
 	case m.alerts() > 0:
 	case m.onOff() > 0:
 		return m.web + "/hosts", openHosts.In(m.language)
@@ -66,6 +70,9 @@ func (m message) counted(parts []string, n int, what amount) []string {
 
 // title counts everything in the message, listed or not.
 func (m message) title() string {
+	if m.summary != nil {
+		return m.summaryTitle()
+	}
 	name := shorten(m.project.Name, 200, plain)
 	if m.test {
 		return titleTest.In(m.language, name)
@@ -73,6 +80,8 @@ func (m message) title() string {
 	var parts []string
 	parts = m.counted(parts, m.total[storage.AlertEventOpened], newAlerts)
 	parts = m.counted(parts, m.total[storage.AlertEventResolved], alertsOver)
+	parts = m.counted(parts, m.total[storage.AlertEventTaken], alertsTaken)
+	parts = m.counted(parts, m.total[storage.AlertEventReleased], alertsFreed)
 	parts = m.counted(parts, m.hostsAll.Offline, hostsOffline)
 	parts = m.counted(parts, m.hostsAll.Online, hostsOnline)
 	parts = m.countedEvents(parts)
@@ -100,6 +109,9 @@ func shorten(s string, limit int, clean func(string) string) string {
 func (m message) text(limit int, clean func(string) string) string {
 	if m.test {
 		return testText.In(m.language)
+	}
+	if m.summary != nil {
+		return m.summaryText(limit, clean)
 	}
 	var b strings.Builder
 	told := 0
@@ -148,7 +160,9 @@ type jsonAlert struct {
 	LastSeenAt     time.Time  `json:"last_seen_at"`
 	ResolvedAt     *time.Time `json:"resolved_at,omitempty"`
 	ResolvedReason string     `json:"resolved_reason,omitempty"`
-	URL            string     `json:"url"`
+	// TakenBy is the name of whoever works on it.
+	TakenBy string `json:"taken_by,omitempty"`
+	URL     string `json:"url"`
 }
 
 // jsonHost is a host that went online or offline.
@@ -185,6 +199,8 @@ type jsonBody struct {
 	Total    int         `json:"total"`
 	Opened   int         `json:"opened"`
 	Resolved int         `json:"resolved"`
+	Taken    int         `json:"taken,omitempty"`
+	Released int         `json:"released,omitempty"`
 	Alerts   []jsonAlert `json:"alerts"`
 	// The same for hosts; absent without any.
 	HostsOnline  int        `json:"hosts_online,omitempty"`
@@ -192,6 +208,8 @@ type jsonBody struct {
 	Hosts        []jsonHost `json:"hosts,omitempty"`
 	// Events are all of the other events in the message.
 	Events []jsonEvent `json:"events,omitempty"`
+
+	WeeklySummary *storage.WeeklySummary `json:"weekly_summary,omitempty"`
 }
 
 func (m message) json() jsonBody {
@@ -199,12 +217,15 @@ func (m message) json() jsonBody {
 	b := jsonBody{
 		Version: jsonVersion, Event: "alerts", DeliveryID: m.delivery, SentAt: m.now.UTC().Truncate(time.Second), Text: m.title(), URL: href,
 		Total: m.alerts(), Opened: m.total[storage.AlertEventOpened], Resolved: m.total[storage.AlertEventResolved],
+		Taken: m.total[storage.AlertEventTaken], Released: m.total[storage.AlertEventReleased],
 		Alerts:      make([]jsonAlert, len(m.listed)),
-		HostsOnline: m.hostsAll.Online, HostsOffline: m.hostsAll.Offline,
+		HostsOnline: m.hostsAll.Online, HostsOffline: m.hostsAll.Offline, WeeklySummary: m.summary,
 	}
 	switch {
 	case m.test:
 		b.Event = "test"
+	case m.summary != nil:
+		b.Event = "weekly_summary"
 	case m.alerts() > 0:
 	case m.onOff() > 0:
 		b.Event = "hosts"
@@ -235,7 +256,7 @@ func (m message) json() jsonBody {
 		*v = jsonAlert{
 			ID: a.ID, Event: a.Event, Rule: a.RuleName, Kind: a.Kind, Severity: a.Severity, Title: a.Title, Detail: a.Detail,
 			Count: a.Count, OpenedAt: time.UnixMilli(a.OpenedAt).UTC(), LastSeenAt: time.UnixMilli(a.LastSeenAt).UTC(),
-			URL: m.web + alertPath(a.Alert),
+			TakenBy: a.TakenByName, URL: m.web + alertPath(a.Alert),
 		}
 		v.Host.ID, v.Host.Name = a.HostID, a.Hostname
 		if a.State == storage.AlertResolved {

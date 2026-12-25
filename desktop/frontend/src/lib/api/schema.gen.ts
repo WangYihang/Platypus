@@ -314,6 +314,13 @@ export interface AlertChannelCreateRequest {
      * change "" removes one, and those that are absent stay.
      */
     settings?: Record<string, string>;
+    /**
+     * WeeklySummary has the channel told once a week of disks that are
+     * nearly full, security updates, alerts and hosts that are gone; every is
+     * week, {} for never. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelDeliveriesPage {
@@ -332,10 +339,17 @@ export interface AlertChannelDelivery {
     id: string;
     /** NextAttemptAtMs is when a pending one is sent, at the earliest. */
     next_attempt_at_ms?: number;
-    /** Opened and Resolved count alerts, without those deleted since. */
+    /**
+     * Opened, Resolved, Taken and Released count alerts, without those deleted
+     * since. Released ones were given back.
+     */
     opened: number;
+    released: number;
     resolved: number;
     state: "pending" | "sent" | "failed";
+    taken: number;
+    /** WeeklySummary: it is the weekly summary, which counts none of these. */
+    weekly_summary: boolean;
 }
 
 export interface AlertChannelFields {
@@ -365,6 +379,13 @@ export interface AlertChannelFields {
      * change "" removes one, and those that are absent stay.
      */
     settings?: Record<string, string>;
+    /**
+     * WeeklySummary has the channel told once a week of disks that are
+     * nearly full, security updates, alerts and hosts that are gone; every is
+     * week, {} for never. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelTest {
@@ -406,6 +427,11 @@ export interface AlertChannelView {
     updated_at_ms: number;
     updated_by?: string;
     updated_by_name?: string;
+    /**
+     * WeeklySummary is when it is told what the project needs, absent for
+     * never.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelsPage {
@@ -426,18 +452,45 @@ export interface AlertCollecting {
     until_ms: number;
 }
 
+export interface AlertCommentView {
+    body: string;
+    created_at_ms: number;
+    id: string;
+    user_id: string;
+    /** UserName is absent when the user is deleted. */
+    user_name?: string;
+}
+
 export interface AlertDeliveryView {
     attempts: number;
     channel_id: string;
     channel_name: string;
     error?: string;
-    event: "opened" | "resolved";
+    event: "opened" | "resolved" | "taken" | "released";
     finished_at_ms?: number;
     /** ID is absent while it waits to join a message. */
     id?: string;
     /** NextAttemptAtMs is when a pending one is sent, at the earliest. */
     next_attempt_at_ms?: number;
     state: "pending" | "sent" | "failed";
+}
+
+export interface AlertHolder {
+    id: string;
+    taken_by: string;
+    /** TakenByName is absent when the user is deleted. */
+    taken_by_name?: string;
+}
+
+export interface AlertLastTime {
+    comments: AlertCommentView[];
+    /** FinishedAtMs is absent while it is not over. */
+    finished_at_ms?: number;
+    id: string;
+    last_seen_at_ms: number;
+    opened_at_ms: number;
+    taken_by?: string;
+    taken_by_name?: string;
 }
 
 export interface AlertMuteView {
@@ -592,6 +645,12 @@ export interface AlertView {
     acknowledged_by_name?: string;
     /** Collecting is set while the alert has its host collected every hour. */
     collecting?: AlertCollecting;
+    /**
+     * Comments are what people wrote about it, the oldest first. A list of
+     * alerts has only their number.
+     */
+    comments?: AlertCommentView[];
+    comments_total?: number;
     /** Count is how often it happened. */
     count: number;
     /** DefaultName: the rule had the name that its kind gives it. */
@@ -612,6 +671,11 @@ export interface AlertView {
     id: string;
     kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     last_seen_at_ms: number;
+    /**
+     * LastTime is the newest earlier alert of the same rule about the same thing
+     * that has comments. A list of alerts leaves it out.
+     */
+    last_time?: AlertLastTime;
     /** MutedUntilMs is set while messages about the alert are held back. */
     muted_until_ms?: number;
     opened_at_ms: number;
@@ -629,6 +693,13 @@ export interface AlertView {
      * about ends (resolved).
      */
     state: "open" | "acknowledged" | "resolved";
+    taken_at_ms?: number;
+    /**
+     * TakenBy works on it since TakenAtMs, absent for nobody. Both stay when
+     * the alert ends.
+     */
+    taken_by?: string;
+    taken_by_name?: string;
     /**
      * Texts are title, detail and resolved_reason by code, for the web UI in
      * other languages; absent for an alert that an older server stored.
@@ -1976,6 +2047,11 @@ export interface CommandHistoryUse {
     last_unix?: number;
     shell: string;
     username: string;
+}
+
+export interface CommentAlertRequest {
+    /** Body is plain text of at most 2,000 characters. */
+    body: string;
 }
 
 export type CompareState = "present" | "absent" | "unknown";
@@ -6103,6 +6179,15 @@ export interface RelayPolicyRequest {
     enabled: boolean;
 }
 
+export interface ReleaseAlertsRequest {
+    /** IDs are 1 to 200 alert ids. */
+    ids: string[];
+}
+
+export interface ReleasedAlerts {
+    released: number;
+}
+
 export interface Remote {
     credential: boolean;
     name: string;
@@ -7477,6 +7562,19 @@ export interface SystemPluginInfo {
 
 export interface SystemPluginsResponse {
     plugins: SystemPluginInfo[];
+}
+
+export interface TakeAlertsRequest {
+    /** IDs are 1 to 200 alert ids. */
+    ids: string[];
+    /** TakeOver takes also those that somebody else has. */
+    take_over?: boolean;
+}
+
+export interface TakenAlerts {
+    /** Others are those that somebody else has. They stayed as they are. */
+    others: AlertHolder[];
+    taken: number;
 }
 
 export interface TargetExistsJSON {

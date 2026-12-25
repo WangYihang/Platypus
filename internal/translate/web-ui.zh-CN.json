@@ -20,7 +20,7 @@
   },
   "alert_state": {
    "acknowledged": "已确认",
-   "open": "未处理",
+   "open": "未确认",
    "resolved": "已恢复"
   },
   "autostart_flag": {

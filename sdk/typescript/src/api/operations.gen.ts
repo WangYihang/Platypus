@@ -330,6 +330,15 @@ export class Operations {
     }
 
     /**
+     * Comment on an alert
+     * Needs alerts:ack. Whoever may read the alert reads the comment. It is plain
+     * text and cannot be changed, only deleted. An alert may have 100.
+     */
+    commentAlert(pid: string, id: string, body: t.CommentAlertRequest): Promise<t.AlertCommentView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/${encodeURIComponent(id)}/comments`, { body });
+    }
+
+    /**
      * Compare hosts side by side
      * One section of 2 to 10 hosts of the project, from what is stored about
      * them, one row per item and one cell per host. A row is different, missing
@@ -523,6 +532,14 @@ export class Operations {
      */
     deleteAlertChannel(pid: string, id: string): Promise<t.DeletedAlertChannel> {
         return this.#http.json("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/alert_channels/${encodeURIComponent(id)}`);
+    }
+
+    /**
+     * Delete a comment on an alert
+     * Needs alerts:ack for the caller's own, alerts:manage for that of somebody else.
+     */
+    deleteAlertComment(pid: string, id: string, cid: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/${encodeURIComponent(id)}/comments/${encodeURIComponent(cid)}`);
     }
 
     /**
@@ -2719,6 +2736,17 @@ export class Operations {
     }
 
     /**
+     * Give alerts back
+     * Needs alerts:ack. Nobody works on these alerts any more, and channels that
+     * were told of them hear so, with the urgency of the alert. Only open alerts that
+     * the caller has are changed and counted. An id that names no alert is a 404, as
+     * when taking them.
+     */
+    releaseAlerts(pid: string, body: t.ReleaseAlertsRequest): Promise<t.ReleasedAlerts> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/release`, { body });
+    }
+
+    /**
      * Remove a host and its agent
      * The agent deletes what it made on the host and ends. Its certificates are
      * revoked and the host is archived, also when the agent is offline or too old
@@ -3209,6 +3237,18 @@ export class Operations {
      */
     stopContainer(pid: string, hid: string, cid: string, query?: StopContainerQuery): Promise<t.ContainerActionResult> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/${encodeURIComponent(cid)}/stop`, { query });
+    }
+
+    /**
+     * Take alerts
+     * Needs alerts:ack. The caller works on these alerts now, and channels that were
+     * told of them hear so. All or none: an id that names no alert of the project, or
+     * one of a kind the caller may not read, is a 404. Alerts that are not open or that
+     * the caller has already are not counted. One that somebody else has stays theirs
+     * and is in others, unless take_over is set.
+     */
+    takeAlerts(pid: string, body: t.TakeAlertsRequest): Promise<t.TakenAlerts> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/take`, { body });
     }
 
     /**

@@ -63,7 +63,7 @@ Secret Service（GNOME Keyring、KWallet）。如果没有密钥库，例如没�
 | `cp` | [复制文件](#复制文件) |
 | `terminal HOST` | [打开终端](#打开终端) |
 | `task list`、`show`、`follow`、`cancel`、`retry` | 在多台主机上运行的任务 |
-| `alert list`、`show`、`ack` | [告警](alerts.md) |
+| `alert list`、`show`、`ack`、`take` | [告警](alerts.md) |
 | `problem list` | 主机上现在有哪些问题 |
 | `forward` | [端口转发](port-forwarding.md) |
 | `plugin` | [开发自己的插件](../plugins/AUTHORS.md)（英文） |

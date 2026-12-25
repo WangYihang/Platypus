@@ -40,6 +40,17 @@ test("the tab opens on open alerts; one is read, then acknowledged", async ({ pa
     await expect(page).toHaveURL(`${URL}/list`);
 });
 
+test("whoever takes an alert is in place of its state, also on a phone", async ({ page }) => {
+    await fakeAlerts(page);
+    await loginAsAdmin(page);
+    await page.goto(`${URL}/list?state=open`);
+    await rows(page).first().getByRole("button", { name: "Take" }).click();
+    await expect(rows(page).first()).toContainText("admin is on it");
+    await expect(rows(page).first().getByRole("button", { name: "Take" })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("alerts-table").getByText("admin is on it")).toBeVisible();
+});
+
 test("a rule turned off asks first, one turned on does not", async ({ page }) => {
     const { calls } = await fakeAlerts(page);
     await loginAsAdmin(page);

@@ -168,7 +168,7 @@ the English for what it means and write that; do not follow its sentences.
 | terminal, recording | 终端, 录像 | |
 | file transfer, upload, download | 文件传输, 上传, 下载 | |
 | alert, rule, channel | 告警, 规则, 渠道 | |
-| acknowledge, resolved, open | 确认, 已恢复, 未处理 | of an alert |
+| acknowledge, resolved, open | 确认, 已恢复, 未确认 | of an alert |
 | inventory | 主机资产 | |
 | bulk task | 批量任务 | |
 | tag, note | 标签, 备注 | |

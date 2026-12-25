@@ -45,6 +45,9 @@ type AlertChannelView struct {
 	HostEvents bool `json:"host_events"`
 	// Events are the other events it is told of.
 	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
+	// WeeklySummary is when it is told what the project needs, absent for
+	// never.
+	WeeklySummary *storage.Schedule `json:"weekly_summary,omitempty"`
 	// Settings are the names of the settings that are stored. Their values
 	// are never returned.
 	Settings []string `json:"settings"`
@@ -80,12 +83,17 @@ type AlertChannelDelivery struct {
 	NextAttemptAtMs int64  `json:"next_attempt_at_ms,omitempty"`
 	Error           string `json:"error,omitempty"`
 	FinishedAtMs    int64  `json:"finished_at_ms,omitempty"`
-	// Opened and Resolved count alerts, without those deleted since.
+	// Opened, Resolved, Taken and Released count alerts, without those deleted
+	// since. Released ones were given back.
 	Opened       int `json:"opened"`
 	Resolved     int `json:"resolved"`
+	Taken        int `json:"taken"`
+	Released     int `json:"released"`
 	HostsOnline  int `json:"hosts_online"`
 	HostsOffline int `json:"hosts_offline"`
 	Events       int `json:"events"`
+	// WeeklySummary: it is the weekly summary, which counts none of these.
+	WeeklySummary bool `json:"weekly_summary"`
 }
 
 // AlertChannelDeliveriesPage is one page of a channel's messages.
@@ -113,7 +121,7 @@ type AlertDeliveryView struct {
 	ID          string `json:"id,omitempty"`
 	ChannelID   string `json:"channel_id"`
 	ChannelName string `json:"channel_name"`
-	Event       string `json:"event" enums:"opened,resolved"`
+	Event       string `json:"event" enums:"opened,resolved,taken,released"`
 	State       string `json:"state" enums:"pending,sent,failed"`
 	Attempts    int    `json:"attempts"`
 	// NextAttemptAtMs is when a pending one is sent, at the earliest.
@@ -144,6 +152,11 @@ type AlertChannelFields struct {
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
 	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
+	// WeeklySummary has the channel told once a week of disks that are
+	// nearly full, security updates, alerts and hosts that are gone; every is
+	// week, {} for never. To turn it on also needs hosts:read and
+	// inventory:read.
+	WeeklySummary *storage.Schedule `json:"weekly_summary,omitempty"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
@@ -252,12 +265,16 @@ func alertDeliveryView(d storage.AlertDelivery) AlertDeliveryView {
 }
 
 func (s *Service) alertChannelView(ctx context.Context, w *storage.AlertChannel, names map[string]string) AlertChannelView {
-	return AlertChannelView{
+	v := AlertChannelView{
 		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, Language: string(w.Language), HostEvents: w.HostEvents,
 		Settings: append([]string{}, w.Settings...), Events: append([]string{}, w.Events...),
 		LastOKMs: w.LastOKAt, LastError: w.LastError, LastErrorAtMs: w.LastErrorAt, CreatedAtMs: w.CreatedAt,
 		UpdatedAtMs: w.UpdatedAt, UpdatedBy: w.UpdatedBy, UpdatedByName: s.username(ctx, w.UpdatedBy, names),
 	}
+	if w.Summary != (storage.Schedule{}) {
+		v.WeeklySummary = &w.Summary
+	}
+	return v
 }
 
 func (s *Service) listAlertChannels(ctx context.Context, c *Call, req *ListAlertChannelsRequest) (*AlertChannelsPage, error) {
@@ -294,8 +311,8 @@ func (s *Service) listAlertChannelDeliveries(ctx context.Context, c *Call, req *
 		v := alertDeliveryView(d.AlertDelivery)
 		out.Deliveries[i] = AlertChannelDelivery{
 			ID: v.ID, State: v.State, Attempts: v.Attempts, CreatedAtMs: d.CreatedAt, NextAttemptAtMs: v.NextAttemptAtMs, Error: v.Error,
-			FinishedAtMs: v.FinishedAtMs, Opened: d.Opened, Resolved: d.Resolved, HostsOnline: d.Hosts.Online, HostsOffline: d.Hosts.Offline,
-			Events: d.Events,
+			FinishedAtMs: v.FinishedAtMs, Opened: d.Opened, Resolved: d.Resolved, Taken: d.Taken, Released: d.Released, HostsOnline: d.Hosts.Online, HostsOffline: d.Hosts.Offline,
+			Events: d.Events, WeeklySummary: d.Summary,
 		}
 	}
 	return out, nil
@@ -373,6 +390,7 @@ func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChann
 	c.setMeta("language", string(w.Language))
 	c.setMeta("host_events", w.HostEvents)
 	c.setMeta("events", w.Events)
+	c.setMeta("weekly_summary", w.Summary.Every != "")
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
 	if v, ok := f.Settings[alerts.SettingHostDetails]; ok {
 		c.setMeta(alerts.SettingHostDetails, v != "")
@@ -427,6 +445,39 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 	return nil
 }
 
+// applySummary sets when w is told the weekly summary, and the next time.
+func (s *Service) applySummary(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	if wanted := f.WeeklySummary; wanted != nil {
+		if wanted.Every == storage.EveryDay {
+			return Errorf(apierror.CodeInvalidArgument, "weekly_summary: every has to be week")
+		}
+		if w.Summary == (storage.Schedule{}) && *wanted != w.Summary {
+			for _, needs := range []authz.Action{authz.HostsRead, authz.InventoryRead} {
+				if err := s.mayTell(ctx, c, needs, "weekly_summary"); err != nil {
+					return err
+				}
+			}
+		}
+		w.Summary = *wanted
+	}
+	var err error
+	if w.Summary, w.SummaryNextAt, err = nextRun(w.Summary, s.now()); err != nil {
+		return err
+	}
+	if !w.Enabled {
+		w.SummaryNextAt = 0
+	}
+	return nil
+}
+
+// applyTold sets what w is told of besides alerts.
+func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	if err := s.applyEvents(ctx, c, f, w); err != nil {
+		return err
+	}
+	return s.applySummary(ctx, c, f, w)
+}
+
 func channelStoreError(err error, msg string) error {
 	switch {
 	case errors.Is(err, storage.ErrTooManyAlertChannels):
@@ -444,7 +495,7 @@ func (s *Service) createAlertChannel(ctx context.Context, c *Call, req *CreateAl
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
-	if err := s.applyEvents(ctx, c, &req.AlertChannelFields, w); err != nil {
+	if err := s.applyTold(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
 	if err := s.db.Alerts().CreateChannel(ctx, w, req.Settings, MaxAlertChannels, c.Caller.UserID, s.now()); err != nil {
@@ -468,14 +519,14 @@ func (s *Service) changedAlertChannel(ctx context.Context, c *Call, id string) (
 func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAlertChannelRequest) (*AlertChannelView, error) {
 	w := c.Object.(*storage.AlertChannel)
 	c.setTarget("alert_channel", w.ID, w.Name)
-	if req.Name == nil && req.Enabled == nil && req.Language == nil && req.HostEvents == nil && req.Events == nil && len(req.Settings) == 0 {
+	if req.Name == nil && req.Enabled == nil && req.Language == nil && req.HostEvents == nil && req.Events == nil && req.WeeklySummary == nil && len(req.Settings) == 0 {
 		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
 	before := w.Target
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
-	if err := s.applyEvents(ctx, c, &req.AlertChannelFields, w); err != nil {
+	if err := s.applyTold(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
 	if err := s.db.Alerts().UpdateChannel(ctx, w, req.Settings, c.Caller.UserID, s.now()); err != nil {

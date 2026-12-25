@@ -35,6 +35,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
   `GET /api/v1/projects/{pid}/host_work`; MCP: `list_host_work`. See
   [the guide](docs/hosts.md#who-works-on-a-host). Migration 000135.
+- (alerts) **Who works on an alert, and comments** (#655): *Take* shows the others your name in place of the state,
+  *Take over* and *Give back* are in the details. Comments say what was wrong and what was done, and are shown again
+  when the same happens on that host. A channel that told of the alert also tells when it is taken, silently, and
+  when it is given back. **The JSON of a webhook has two new values of an alert's `event`, `taken` and `released`**, and
+  `taken_by`. In Chinese the open state is now 未确认. API: `POST alerts/take`, `alerts/release` and
+  `alerts/{id}/comments`; command line: `alert take`. During a rolling update a server that is not upgraded yet can send such a
+  message without its proper text. See [the guide](docs/alerts.md#who-works-on-an-alert). Migration 000136.
+- (alerts) **A weekly summary to a channel** (#654): disks that are nearly full, security updates that are not installed,
+  the alerts of the week and hosts that are gone, at a weekday and time of your choice and in the language of the channel.
+  Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
+  [the guide](docs/alerts.md#weekly-summary). Migration 000138.
 
 ### Added (v2.2.0)
 
