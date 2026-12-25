@@ -33,14 +33,14 @@ func (r *SharedOwnerRequest) scope() Scope {
 
 func (s *Service) registerShared() {
 	s.LookOn = define(s, Spec{
-		Name: "look_on_terminal", Action: authz.HostsRead,
+		Name: "look_on_terminal", Action: authz.HostsRead, HostUser: HostUserNoHost,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.join", FailuresOnly: true},
 	}, s.lookOn)
 	// The terminal itself is checked while it is open.
-	s.ShareTerminal = define(s, Spec{Name: "share_terminal", Action: authz.Authenticated},
+	s.ShareTerminal = define(s, Spec{Name: "share_terminal", Action: authz.Authenticated, HostUser: HostUserNoHost},
 		func(context.Context, *Call, *SharedOwnerRequest) (*Done, error) { return &Done{}, nil })
 	s.EndTerminal = define(s, Spec{
-		Name: "end_terminal", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "end_terminal", Action: authz.ProjectsSettings, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.end_by_other"},
 	}, s.endTerminal)
 }
@@ -86,6 +86,7 @@ type Viewer struct {
 	host   *storage.Host
 	work   *storage.HostWork
 	since  time.Time
+	barred bool
 	*hostAccess
 }
 
@@ -106,7 +107,7 @@ func (s *Service) lookOn(ctx context.Context, c *Call, req *SharedRequest) (*Vie
 	v := &Viewer{s: s, caller: *c.Caller, host: host, work: w, since: time.Now()}
 	v.hostAccess = &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
 		for _, a := range needs {
-			if err := s.mayStillUse(ctx, &v.caller, a, host); err != nil {
+			if _, err := s.mayStillUse(ctx, &v.caller, a, host); err != nil {
 				return err
 			}
 		}
@@ -119,8 +120,20 @@ func (s *Service) lookOn(ctx context.Context, c *Call, req *SharedRequest) (*Vie
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "check access", Err: err}
 	}
+	as, err := s.mayStillUse(ctx, &v.caller, authz.HostsExec, host)
+	v.barred = err == nil && !mayTypeAs(as, w)
 	return v, nil
 }
+
+// mayTypeAs is whether somebody who works on hosts as this user may type into
+// the terminal w. Its shell has the rights of its own user, whoever types.
+func mayTypeAs(as authz.HostUser, w *storage.HostWork) bool {
+	return as.Name() == "" || as.Name() == w.HostUser
+}
+
+// Barred: the terminal runs as another user of the host than the role of the
+// guest names, so there is no use in asking to type.
+func (v *Viewer) Barred() bool { return v.barred }
 
 // Name is the user name of the guest.
 func (v *Viewer) Name() string { return v.caller.Username }
@@ -147,14 +160,7 @@ func (v *Viewer) Left() {
 func (v *Viewer) BeginTyping() (context.Context, func(), error) {
 	ctx, cancel := context.WithTimeout(context.Background(), accessRecheckTimeout)
 	defer cancel()
-	c := &Call{Spec: &Spec{Action: authz.HostsExec}, Caller: &v.caller, Host: v.host, Resource: authz.Resource{
-		ProjectID: v.host.ProjectID, Hosts: []authz.Host{{ID: v.host.ID, ProjectID: v.host.ProjectID, AgentID: v.host.AgentID}},
-	}}
-	access := v.s.newHostAccess(c, storage.WorkSharedTerminal)
-	err := access.checkOnce(ctx)
-	if err == nil {
-		err = v.s.mayAct(v.s.checkWrites(ctx, c))
-	}
+	access, err := v.typing(ctx)
 	in := v.row("shell.typing_begin", map[string]any{"allowed_by": v.work.UserID})
 	if err != nil {
 		in.Outcome, in.Error = storage.OutcomeDenied, err.Error()
@@ -164,6 +170,22 @@ func (v *Viewer) BeginTyping() (context.Context, func(), error) {
 	activity.Record(in)
 	may, stop := access.WatchAccess(context.Background())
 	return may, stop, nil
+}
+
+func (v *Viewer) typing(ctx context.Context) (*hostAccess, error) {
+	as, err := v.s.mayStillUse(ctx, &v.caller, authz.HostsExec, v.host)
+	if err != nil {
+		return nil, err
+	}
+	if !mayTypeAs(as, v.work) {
+		return nil, authz.NotAsHostUser(as)
+	}
+	c := &Call{Spec: &Spec{Action: authz.HostsExec, HostUser: HostUserRuns}, Caller: &v.caller, Host: v.host, As: as, Resource: authz.Resource{
+		ProjectID: v.host.ProjectID, Hosts: []authz.Host{{ID: v.host.ID, ProjectID: v.host.ProjectID, AgentID: v.host.AgentID}},
+	}}
+	access := v.s.newHostAccess(c, storage.WorkSharedTerminal)
+	access.listed.HostUser = v.work.HostUser // the shell has one user, whoever types
+	return access, v.s.mayAct(v.s.checkWrites(ctx, c))
 }
 
 // TypingEnded writes how much the guest typed, and why they no longer may.

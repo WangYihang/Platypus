@@ -58,6 +58,8 @@ A colleague can look on at your running terminal, and type in it if you allow it
 The link is no key: it opens only for somebody who can sign in and has `hosts:read` and
 `recordings:read` in the project. To type they need `hosts:exec` on the host themselves. Their
 keys go to your shell, with its user, so allow it only to people you would give that shell.
+Somebody whose role [names a user of the host](permissions.md#a-user-of-the-hosts-for-a-role) types only in a
+terminal that runs as that user; in any other they can look on.
 
 The right to type also ends when either of you closes the page or loses the connection, and
 when they lose a permission. **Stop sharing** sends everybody away; the terminal stays open.

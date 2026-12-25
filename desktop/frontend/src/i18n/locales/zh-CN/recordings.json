@@ -28,7 +28,8 @@
         "recording": "录像",
         "operator": "操作者",
         "duration": "时长",
-        "kind": "类型"
+        "kind": "类型",
+        "hostUser": "运行身份"
     },
     "recording": "录像",
     "preview": "预览录像",

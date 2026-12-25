@@ -6,6 +6,7 @@ import (
 	"sort"
 	"sync/atomic"
 
+	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -91,6 +92,10 @@ func SupportedFeatures() []string {
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)
+	}
+	if runas.Supported {
+		// STREAM_TYPE_AS_USER (internal/agent/runas).
+		features = append(features, plugincompat.FeatureRunAsUser)
 	}
 	if runtime.GOOS == "linux" {
 		// NeighboursRequest (internal/agent/neighbours).

@@ -263,20 +263,17 @@ func abortUnauthorized(c *gin.Context, reason string) {
 func (r *RBAC) RequireFsReadAuth(signer *PreviewSigner) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if signer != nil && c.Query("preview_token") != "" {
-			pid := c.Param("pid")
-			aid := c.Param("agent_id")
-			path := c.Query("path")
-			user := c.Query("user")
+			f := PreviewFile{ProjectID: c.Param("pid"), AgentID: c.Param("agent_id"), UserID: c.Query("user"), Path: c.Query("path"), As: c.Query("as")}
 			exp, err := strconv.ParseInt(c.Query("exp"), 10, 64)
 			if err != nil {
 				abortUnauthorized(c, "invalid preview-token exp")
 				return
 			}
-			if !signer.Verify(pid, aid, user, path, exp, c.Query("preview_token")) {
+			if !signer.Verify(f, exp, c.Query("preview_token")) {
 				abortUnauthorized(c, "invalid preview token")
 				return
 			}
-			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: pid, AgentID: aid, Path: path, MadeBy: user})
+			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: f.ProjectID, AgentID: f.AgentID, Path: f.Path, MadeBy: f.UserID, As: authz.AsSigned(f.As)})
 			c.Next()
 			return
 		}

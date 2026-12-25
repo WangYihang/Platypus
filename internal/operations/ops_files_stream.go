@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -43,6 +44,7 @@ type HostFiles struct {
 	Host    *storage.Host
 	allowed map[v2pb.StreamType]bool
 	sess    *link.Session
+	as      authz.HostUser
 	*hostAccess
 	// StopsOnClose: closing a file or archive stream makes the agent stop
 	// sending at once.
@@ -80,7 +82,7 @@ func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta [
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx)
 	}
-	return h.sess.OpenContext(ctx, typ, meta, tag)
+	return core.Streams(h.sess, h.as).OpenContext(ctx, typ, meta, tag)
 }
 
 // ModTime is when the file at path was last changed, in Unix nanoseconds; most
@@ -88,11 +90,11 @@ func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta [
 func (h *HostFiles) ModTime(ctx context.Context, path string) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, modTimeTimeout)
 	defer cancel()
-	resp, err := link.CallRPC(ctx, h.sess, &v2pb.RpcRequest{
+	resp, err := core.Streams(h.sess, h.as).CallRPC(ctx, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_Stat{Stat: &v2pb.StatRequest{Path: path}},
 	}, "fs-read-stat-"+h.Host.AgentID)
 	if err != nil {
-		return 0, &Error{Kind: apierror.CodeUpstream, Msg: "agent call: " + err.Error(), Err: err}
+		return 0, Upstream("agent call", err)
 	}
 	if msg := cmp.Or(resp.Error, resp.GetStat().GetError()); msg != "" {
 		return 0, AgentError(msg)
@@ -105,6 +107,8 @@ func (h *HostFiles) ModTime(ctx context.Context, path string) (int64, error) {
 // (signing a preview URL).
 type HostGrant struct {
 	Host *storage.Host
+	// As is as whom the caller works on the host.
+	As authz.HostUser
 }
 
 // transferAudit records the refused and failed openings of a
@@ -115,20 +119,20 @@ func transferAudit(action string) *AuditSpec {
 
 func (s *Service) registerFileStreams() {
 	s.FsDownload = define(s, Spec{
-		Name: "fs_download", Action: authz.FilesRead, Audit: transferAudit("download.file"),
+		Name: "fs_download", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("download.file"),
 	}, s.hostFiles)
 	s.FsArchive = define(s, Spec{
-		Name: "fs_archive", Action: authz.FilesRead, Audit: transferAudit("download.archive"),
+		Name: "fs_archive", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("download.archive"),
 	}, s.hostFiles)
 	s.FsScan = define(s, Spec{
-		Name: "fs_scan", Action: authz.FilesRead, Audit: transferAudit("file.scan"),
+		Name: "fs_scan", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("file.scan"),
 	}, s.hostFiles)
 	s.FsUpload = define(s, Spec{
-		Name: "fs_upload", Action: authz.FilesWrite, SideEffect: Destructive,
+		Name: "fs_upload", Action: authz.FilesWrite, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: transferAudit("upload.file"),
 	}, s.uploadFiles)
 	s.FsPreviewToken = define(s, Spec{
-		Name: "fs_preview_token", Action: authz.FilesRead,
+		Name: "fs_preview_token", Action: authz.FilesRead, HostUser: HostUserRuns,
 	}, s.hostGrant)
 }
 
@@ -158,11 +162,11 @@ func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (
 		work = "" // the upload has a row of its own
 	}
 	return &HostFiles{
-		Host: c.Host, allowed: allowed, sess: sess, hostAccess: s.newHostAccess(c, work),
+		Host: c.Host, allowed: allowed, sess: sess, as: c.hostAs(), hostAccess: s.newHostAccess(c, work),
 		StopsOnClose: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureFileReadStops),
 	}, nil
 }
 
 func (s *Service) hostGrant(_ context.Context, c *Call, _ *HostFilesRequest) (*HostGrant, error) {
-	return &HostGrant{Host: c.Host}, nil
+	return &HostGrant{Host: c.Host, As: c.hostAs()}, nil
 }

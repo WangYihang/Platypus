@@ -49,14 +49,14 @@ a guest joins the stream, a guest's input goes in, and what they hold is let go.
 | Look on without a share, end the terminal | `projects:settings`, and for looking on also `recordings:read` | as above |
 
 **With a host user in the role (#618)** a guest types only if their role names the same user as the owner's, or none. Otherwise somebody limited to `deploy` would type
-into a root shell. The owner's terminal keeps its user.
+into a root shell. The guest's page says so and has no button to ask; the server checks it again as the owner allows, and every 15 seconds. The owner's terminal keeps its user.
 
 ## Joining and looking on
 
 - **Another replica.** The guest's request may reach any replica. That one reads the replica's name in `host_work` and passes the WebSocket on with `ForwardHTTP`, as for the log of a host. The
   target signs the guest in again by itself (`TestForwardWebSocket`: messages, subprotocol, token and close code arrive). If the owner's replica stops, the terminal ends for all, as today. If only the guest's stops, their page connects again; the right to type is then gone.
 - **Earlier output: only the screen as it is now.** The server does not know the screen, but the owner's xterm does. The server asks it at one exact
-  point of the output, and the guest gets the answer and all output after that point. The question goes through the terminal's own WebSocket (kind `6`, which also says the id), the only new message there. Tried with xterm 6 and its add-on `serialize` (MIT, 16 KB): text,
+  point of the output, and the guest gets the answer and all output after that point. The question goes through the terminal's own WebSocket (kind `7`, which also says the id), the only new message there. Tried with xterm 6 and its add-on `serialize` (MIT, 16 KB): text,
   colours, cursor and full-screen programs are the same, and the lines above the screen are not in it. A scroll region is lost, so such a program may look wrong until it draws again.
   If the owner's browser does not answer in 3 seconds, the guest begins with an empty screen and a line that says so.
 - **Not chosen:** keeping the last output on the server. It costs memory for every terminal, breaks in the middle of vim, and shows what the owner no longer sees.

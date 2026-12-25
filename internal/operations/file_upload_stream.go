@@ -57,7 +57,7 @@ func uploadStepError(err error) error {
 		if _, ok := errors.AsType[*Error](err); ok {
 			return err
 		}
-		return &Error{Kind: apierror.CodeUpstream, Msg: "upload: " + err.Error(), Err: err}
+		return Upstream("upload", err)
 	}
 	msg := re.reply.GetMessage()
 	switch re.reply.GetError() {

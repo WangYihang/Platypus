@@ -153,7 +153,7 @@ func openShared(t *testing.T) *shared {
 	s.term, _ = dialPage(t, s.srv, f.Token, f.URL("/terminal/ws"))
 	s.term.send(websocket.MessageBinary, `1{"columns":80,"rows":24}`)
 	var m shareMessage
-	if err := json.Unmarshal([]byte(s.term.until(`6{"id"`)[1:]), &m); err != nil {
+	if err := json.Unmarshal([]byte(s.term.until(`7{"id"`)[1:]), &m); err != nil {
 		t.Fatal(err)
 	}
 	s.id = m.ID
@@ -184,7 +184,7 @@ func (s *shared) user(t *testing.T, name, role string) string {
 // answerScreen is the owner's browser, which draws what it has.
 func (s *shared) answerScreen(screen string) {
 	s.term.t.Helper()
-	q := s.term.until(`6{"screen"`)
+	q := s.term.until(`7{"screen"`)
 	s.term.send(websocket.MessageBinary, strings.TrimSuffix(q, "}")+`,"data":"`+screen+`"}`)
 }
 
@@ -321,6 +321,49 @@ func TestSharedTerminal_AccessEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.wantClosed(accessEndedCloseCode, "access_ended")
+}
+
+// Whose role names a user of the host types only into a shell of that user, and
+// no longer once the role names another.
+func TestSharedTerminal_HostUser(t *testing.T) {
+	s := openShared(t)
+	li := s.user(t, "li", s.hostRole(t, "deployer", "deploy"))
+	s.owner.send(websocket.MessageText, `{"type":"share"}`)
+	s.owner.until(`"shared":true`)
+	g, _ := dialPage(t, s.srv, li, s.path("/ws"))
+	s.answerScreen("the screen")
+	g.until(`"you":"looks"`, `"barred":true`)
+	g.until("the screen")
+
+	if _, err := s.DB.ExecContext(t.Context(), `UPDATE host_work SET host_user = 'deploy' WHERE id = ?`, s.id); err != nil {
+		t.Fatal(err)
+	}
+	g, _ = dialPage(t, s.srv, li, s.path("/ws"))
+	s.answerScreen("the screen")
+	g.send(websocket.MessageText, `{"type":"ask"}`)
+	s.owner.until(`"asks":true`)
+	s.owner.send(websocket.MessageText, `{"type":"allow","guest":2}`)
+	g.until(`"you":"types"`)
+	if err := s.DB.Projects().AddMember(t.Context(), s.ProjectID, "u-li", user.Role(s.hostRole(t, "backup", "backup"))); err != nil {
+		t.Fatal(err)
+	}
+	g.until(`"you":"looks"`, `"last":"no_access"`)
+
+	// The page still offers it, as the role changed since; the server says no.
+	g.send(websocket.MessageText, `{"type":"ask"}`)
+	s.owner.until(`"asks":true`)
+	s.owner.send(websocket.MessageText, `{"type":"allow","guest":2}`)
+	g.until(`"you":"looks"`, `"last":"no_access"`)
+}
+
+// hostRole makes a role that works on hosts as this user.
+func (s *shared) hostRole(t *testing.T, slug, hostUser string) string {
+	t.Helper()
+	r := &storage.Role{Slug: slug, Name: slug, IsProject: true, HostUser: hostUser, CreatedAt: time.Now()}
+	if err := s.DB.Roles().Create(t.Context(), r, []string{"projects:read", "hosts:read", "hosts:exec", "recordings:read"}); err != nil {
+		t.Fatal(err)
+	}
+	return slug
 }
 
 // otherReplica passes on what replica r1 has.

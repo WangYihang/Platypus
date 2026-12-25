@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/hostuser"
 	"github.com/WangYihang/Platypus/internal/optoken"
 )
 
@@ -74,6 +75,12 @@ var fields = []field{
 		read:   func(p *Parsed, path string, m member) { p.Document.IsProject = p.readBool(path, m) },
 	},
 	{
+		name: "host_user", kind: KindRole,
+		about:  "The user of the hosts, such as deploy, as whom people with the role run commands and open files. Without it, the user of the agent, often root. Only for a role in projects.",
+		schema: map[string]any{"type": "string", "minLength": 1},
+		read:   func(p *Parsed, path string, m member) { p.Document.HostUser = p.readHostUser(path, m) },
+	},
+	{
 		name: "projects", kind: KindToken, required: true,
 		about: `The slugs of the projects the token works in, or "all": every project of its owner, also later ones.`,
 		schema: map[string]any{"oneOf": []any{
@@ -116,6 +123,15 @@ func (p *Parsed) readName(path, name string, m member) string {
 	s = strings.TrimSpace(s)
 	if ok && s == "" {
 		p.Add(path, CodeEmpty, name)
+	}
+	return s
+}
+
+// readHostUser does not take an empty text for no user: that would be more.
+func (p *Parsed) readHostUser(path string, m member) string {
+	s, ok := p.readText(path, m.value)
+	if ok && !hostuser.ValidName(s) {
+		p.Add(path, CodeWrongType, "the name of a user, not a number")
 	}
 	return s
 }

@@ -41,6 +41,8 @@ export interface ShellEntry {
     share?: OwnShare;
     // What others did to the host meanwhile, until it is closed.
     acts?: HostActPayload[];
+    /** The user of the host that it runs as, if the role names one. */
+    hostUser?: string;
 }
 
 export interface OpenShellInput {
@@ -74,6 +76,7 @@ interface TerminalsState {
     setShare: (id: string, share: OwnShare | undefined) => void;
     addAct: (act: HostActPayload) => void;
     closeActs: (id: string) => void;
+    setHostUser: (id: string, hostUser: string) => void;
 }
 
 let counter = 0;
@@ -139,6 +142,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
             shells: shells.map((s) => (s.host.id === act.host_id ? { ...s, acts: [...(s.acts ?? []), act].slice(-MAX_ACTS) } : s)),
         })),
     closeActs: (id) => patch(set, id, { acts: undefined }),
+    setHostUser: (id, hostUser) => patch(set, id, { hostUser }),
 }));
 
 function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void, id: string, change: Partial<ShellEntry>) {

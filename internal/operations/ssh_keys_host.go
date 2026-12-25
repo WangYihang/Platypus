@@ -134,8 +134,8 @@ func (b *BulkTasks) sshKeyKind() bulkKind {
 			}
 			return &bulkWork{
 				timeout: sshKeysLimit + sshKeysCheckLimit + time.Minute,
-				run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
-					return b.changeSSHKeys(ctx, h, args(h.ID), t.Kind == bulkKindSSHKeyRemove, task.Fingerprints)
+				run: func(ctx context.Context, h *storage.Host, as authz.HostUser, _ func(string)) bulkOutcome {
+					return b.changeSSHKeys(ctx, h, as, args(h.ID), t.Kind == bulkKindSSHKeyRemove, task.Fingerprints)
 				},
 			}, nil
 		},
@@ -182,9 +182,9 @@ var sshKeyFailures = map[int32]bulkOutcome{
 	77: {code: bulkCodeNotRoot, err: "the agent does not run as root, so it cannot change the keys of others"},
 }
 
-func (b *BulkTasks) changeSSHKeys(ctx context.Context, h *storage.Host, args []string, removing bool, fingerprints []string) bulkOutcome {
+func (b *BulkTasks) changeSSHKeys(ctx context.Context, h *storage.Host, as authz.HostUser, args []string, removing bool, fingerprints []string) bulkOutcome {
 	// It asks for its own text, to run parts of it as other users.
-	ex, err := b.shell(ctx, h.AgentID, sshKeysLimit, append([]string{`script=$1; shift; eval "$script"`, "platypus-keys", sshKeysScript}, args...)...)
+	ex, err := b.shell(ctx, as, h.AgentID, sshKeysLimit, append([]string{`script=$1; shift; eval "$script"`, "platypus-keys", sshKeysScript}, args...)...)
 	var refused *agentRefusal
 	switch {
 	case errors.As(err, &refused):

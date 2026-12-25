@@ -17,7 +17,7 @@ const (
 	// others open the terminal, and asks with {"screen": n} for what the
 	// terminal shows after all output so far. The browser answers
 	// {"screen": n, "data"}, with sequences that draw it.
-	termOpcodeShare byte = '6'
+	termOpcodeShare byte = '7'
 	// screenWait is how long a guest waits for the owner's browser.
 	screenWait = 3 * time.Second
 	// maxScreen is far more than a large window full of colours.

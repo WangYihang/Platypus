@@ -16,6 +16,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -202,7 +204,7 @@ func (r *relayTold) tell(ctx context.Context) error {
 }
 
 func sendRelayHosts(sess *link.Session, hosts *v2pb.RelayHosts) error {
-	st, err := sess.Open(v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS, nil, "")
+	st, err := core.Streams(sess, authz.AsAgent()).OpenContext(context.Background(), v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS, nil, "")
 	if err != nil {
 		return err
 	}

@@ -131,7 +131,7 @@ func (s *Service) registerSessions() {
 		Name: "session_stats", Action: authz.HostsRead,
 	}, s.sessionStats)
 	s.Dispatch = define(s, Spec{
-		Name: "dispatch", Action: authz.HostsExec, SideEffect: Destructive,
+		Name: "dispatch", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "command.dispatch", Target: TargetProject},
 	}, s.dispatch)
 }
@@ -330,7 +330,7 @@ func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (
 		if s.links == nil {
 			return nil, &core.ErrAgentNotConnected{AgentID: agentID}
 		}
-		return core.CallAgentRPC(cctx, s.links, agentID, rq)
+		return core.CallAgentRPC(cctx, s.links, c.hostAs(), agentID, rq)
 	})
 	out := &DispatchResult{Results: make([]DispatchReply, 0, len(fanRes))}
 	errCount := 0

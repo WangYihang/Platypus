@@ -82,7 +82,7 @@ func TestUpload_Links(t *testing.T) {
 		if got := r.GetTarget().GetLinkTo(); got != want {
 			t.Errorf("%s leads to %q, want %q", name, got, want)
 		}
-		if got := h.reg.LinkTo(h.path(name)); got != want {
+		if got := h.reg.LinkTo(t.Context(), h.path(name)); got != want {
 			t.Errorf("LinkTo(%s) = %q, want %q", name, got, want)
 		}
 	}
@@ -101,7 +101,7 @@ func TestUpload_Links(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"dangling", "out", "missing"} {
-		if got := h.reg.LinkTo(h.path(name)); got != "" {
+		if got := h.reg.LinkTo(t.Context(), h.path(name)); got != "" {
 			t.Errorf("LinkTo(%s) = %q", name, got)
 		}
 	}
@@ -170,7 +170,7 @@ func TestUpload_StepStaysInItsFolder(t *testing.T) {
 	}
 	h.ok(h.open("u1", openReq("u1", h.path("a/f"), len(data))))
 	h.sendAll("u1", data, 0)
-	u, err := h.reg.openForStep("u1")
+	u, err := h.reg.openForStep(t.Context(), "u1")
 	if err != nil {
 		t.Fatal(err)
 	}

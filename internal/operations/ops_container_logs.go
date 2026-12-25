@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -137,13 +138,16 @@ func (s *Service) readProcess(ctx context.Context, c *Call, program string, args
 	}
 	ctx, cancel := context.WithTimeout(ctx, containerLogsTimeout)
 	defer cancel()
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "process-"+agentID)
+	stream, err := core.Streams(sess, c.hostAs()).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "process-"+agentID)
 	if err != nil {
 		return 0, streamCut(ctx, err)
 	}
 	defer func() { _ = stream.Close() }()
 	var ack v2pb.ProcessOpenResponse
 	if err := link.ReadFrame(stream, &ack); err != nil {
+		if refused := hostUserRefusal(err); refused != nil {
+			return 0, refused
+		}
 		return 0, streamCut(ctx, err)
 	}
 	if ack.GetError() != "" {

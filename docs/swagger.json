@@ -29142,6 +29142,7 @@
                 "would_delete",
                 "upload_position",
                 "no_space",
+                "host_user_unavailable",
                 "second_factor_required",
                 "second_factor_setup_required"
             ],
@@ -29155,6 +29156,7 @@
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
+                "CodeHostUser": "The host cannot run it as the user that the role names. It did not run.",
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
                 "CodeManifestNotSigned": "The plugin's signature does not cover plugin.yaml.",
@@ -29218,6 +29220,7 @@
                 "A stop would delete this container. Send it again with delete.",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it.",
+                "The host cannot run it as the user that the role names. It did not run.",
                 "The password is right; a code of the second factor is needed too (methods, reason).",
                 "The user must set up a second factor before anything else."
             ],
@@ -29256,6 +29259,7 @@
                 "CodeWouldDelete",
                 "CodeUploadPosition",
                 "CodeNoSpace",
+                "CodeHostUser",
                 "CodeSecondFactorRequired",
                 "CodeSecondFactorSetup"
             ]
@@ -34570,6 +34574,10 @@
                 "finished_at_ms": {
                     "type": "integer"
                 },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that it runs as, because of the role of\nwho started it; absent for that of the agent.",
+                    "type": "string"
+                },
                 "hosts": {
                     "description": "Hosts is the number of hosts, Counts how many are in each state.",
                     "type": "integer"
@@ -38080,6 +38088,10 @@
                 "host_id": {
                     "type": "string"
                 },
+                "host_user": {
+                    "description": "HostUser is as whom it is done on the host; absent for the agent's user.",
+                    "type": "string"
+                },
                 "id": {
                     "description": "ID tells the entries apart.",
                     "type": "string"
@@ -40263,6 +40275,10 @@
                     "type": "string"
                 },
                 "host_id": {
+                    "type": "string"
+                },
+                "host_user": {
+                    "description": "HostUser is the user of the host that the shell ran as, because of the\nrole; absent for that of the agent.",
                     "type": "string"
                 },
                 "id": {
@@ -46275,12 +46291,19 @@
                 "description": {
                     "type": "string"
                 },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as,\nwithout it that of the agent; only for a role in projects. It needs\nversion 1 and kind role: a server before 2.3.0 then refuses it, where it\nwould leave a field out that it does not know.",
+                    "type": "string"
+                },
                 "is_global": {
                     "type": "boolean"
                 },
                 "is_project": {
                     "type": "boolean",
                     "example": true
+                },
+                "kind": {
+                    "type": "string"
                 },
                 "name": {
                     "type": "string",
@@ -46299,6 +46322,10 @@
                 "slug": {
                     "type": "string",
                     "example": "deployer"
+                },
+                "version": {
+                    "description": "Version and Kind make the body a document.",
+                    "type": "integer"
                 }
             }
         },
@@ -49450,6 +49477,10 @@
                 "description": {
                     "type": "string"
                 },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as;\nabsent for the agent's own, often root.",
+                    "type": "string"
+                },
                 "is_builtin": {
                     "type": "boolean"
                 },
@@ -49497,6 +49528,10 @@
                 },
                 "document": {
                     "type": "object"
+                },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as;\nabsent for the agent's own, often root.",
+                    "type": "string"
                 },
                 "is_builtin": {
                     "type": "boolean"

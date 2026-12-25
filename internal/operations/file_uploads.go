@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -171,7 +172,7 @@ func (m *FileUploads) Start(ctx context.Context, files *HostFiles, userID string
 			Mkdirs: req.Mkdirs, Replace: req.Replace, KeepSeconds: int64(keep / time.Second)},
 	}})
 	if err != nil {
-		return nil, m.startFailed(ctx, ft, err)
+		return nil, m.startFailed(ctx, files, ft, err)
 	}
 	u := &storage.FileUpload{
 		FileName: cutName(req.FileName), PartSize: UploadPartSize,
@@ -190,7 +191,7 @@ func (m *FileUploads) Start(ctx context.Context, files *HostFiles, userID string
 
 // startFailed records a start the agent refused as a failed transfer,
 // as for any upload; that the target exists is only a question.
-func (m *FileUploads) startFailed(ctx context.Context, ft *storage.FileTransfer, err error) error {
+func (m *FileUploads) startFailed(ctx context.Context, files *HostFiles, ft *storage.FileTransfer, err error) error {
 	out := uploadStepError(err)
 	var re *uploadReplyError
 	if errors.As(err, &re) && re.reply.GetError() == "target_exists" {
@@ -205,7 +206,7 @@ func (m *FileUploads) startFailed(ctx context.Context, ft *storage.FileTransfer,
 		log.Warn("file_transfer create (upload): %v", dbErr)
 	}
 	m.changed(ft, nil)
-	m.audit.Finished(ft, "upload.file", transferPath(ft), nil)
+	m.audit.On(files).Finished(ft, "upload.file", transferPath(ft), nil)
 	return out
 }
 
@@ -309,7 +310,7 @@ func (m *FileUploads) Part(ctx context.Context, files *HostFiles, userID string,
 	// What the host has counts, also when the client is gone.
 	ctx = context.WithoutCancel(ctx)
 	if err != nil {
-		return nil, m.partFailed(ctx, files.Host, ft, err)
+		return nil, m.partFailed(ctx, files, ft, err)
 	}
 	next := hex.EncodeToString(nextChain(chain, sum))
 	moved, err := m.db.FileUploads().Advance(ctx, u, u.Received+size, next, m.now())
@@ -347,15 +348,15 @@ func wrongPosition(ft *storage.FileTransfer, u *storage.FileUpload) error {
 
 // partFailed is the error for a part the agent did not take. The upload
 // goes on, unless the agent lost its data.
-func (m *FileUploads) partFailed(ctx context.Context, host *storage.Host, ft *storage.FileTransfer, err error) error {
+func (m *FileUploads) partFailed(ctx context.Context, files *HostFiles, ft *storage.FileTransfer, err error) error {
 	switch replyCode(err) {
 	case "unknown_upload", "parts_lost":
-		m.end(ctx, ft, storage.TransferStatusFailed, uploadLostParts)
+		m.end(ctx, files, ft, storage.TransferStatusFailed, uploadLostParts)
 	case "superseded", "finished":
 	default:
 		return uploadStepError(err)
 	}
-	ft, u, err := m.loadOpen(ctx, host, ft.UserID, ft.ID)
+	ft, u, err := m.loadOpen(ctx, files.Host, ft.UserID, ft.ID)
 	if err != nil {
 		return err
 	}
@@ -416,15 +417,15 @@ func (m *FileUploads) finish(ctx context.Context, files *HostFiles, ft *storage.
 	ctx = context.WithoutCancel(ctx)
 	switch code := replyCode(err); {
 	case err == nil:
-		m.end(ctx, ft, storage.TransferStatusDone, "")
+		m.end(ctx, files, ft, storage.TransferStatusDone, "")
 		return
 	case code == "superseded":
 		return // another finish or a cancel took over
 	case slices.Contains([]string{"unknown_upload", "parts_lost"}, code):
-		m.end(ctx, ft, storage.TransferStatusFailed, uploadLostParts)
+		m.end(ctx, files, ft, storage.TransferStatusFailed, uploadLostParts)
 		return
 	case code == "checksum":
-		m.end(ctx, ft, storage.TransferStatusFailed, "the file on the host is not what was sent: start again")
+		m.end(ctx, files, ft, storage.TransferStatusFailed, "the file on the host is not what was sent: start again")
 		return
 	case code == "target_changed":
 		var re *uploadReplyError
@@ -471,8 +472,9 @@ func (m *FileUploads) setOutcome(ft *storage.FileTransfer, status, msg string) {
 	ft.Status, ft.ErrorMessage, ft.FinishedAt = status, msg, &at
 }
 
-// end ends an upload, if nobody did before, and reports it.
-func (m *FileUploads) end(ctx context.Context, ft *storage.FileTransfer, status, msg string) bool {
+// end ends an upload, if nobody did before, and reports it. files is nil when
+// the server ends it by itself.
+func (m *FileUploads) end(ctx context.Context, files *HostFiles, ft *storage.FileTransfer, status, msg string) bool {
 	ft = clone(ft)
 	m.setOutcome(ft, status, msg)
 	ended, err := m.db.FileUploads().End(ctx, ft)
@@ -481,7 +483,11 @@ func (m *FileUploads) end(ctx context.Context, ft *storage.FileTransfer, status,
 	}
 	if ended {
 		m.changed(ft, nil)
-		m.audit.Finished(ft, "upload.file", transferPath(ft), nil)
+		audit := m.audit
+		if files != nil {
+			audit = audit.On(files)
+		}
+		audit.Finished(ft, "upload.file", transferPath(ft), nil)
 	}
 	return ended
 }
@@ -500,10 +506,10 @@ func (m *FileUploads) Cancel(ctx context.Context, ft *storage.FileTransfer, host
 	}
 	ctx = context.WithoutCancel(ctx)
 	if files := m.hostFiles(host); files != nil && replyCode(abortUpload(ctx, files, ft.ID)) == "finished" {
-		m.end(ctx, ft, storage.TransferStatusDone, "")
+		m.end(ctx, nil, ft, storage.TransferStatusDone, "")
 		return false, Errorf(apierror.CodeConflict, "the upload is complete already")
 	}
-	if !m.end(ctx, ft, storage.TransferStatusCanceled, "canceled") {
+	if !m.end(ctx, nil, ft, storage.TransferStatusCanceled, "canceled") {
 		return false, Errorf(apierror.CodeNotFound, "no in-flight transfer to cancel")
 	}
 	return true, nil
@@ -518,7 +524,7 @@ func (m *FileUploads) hostFiles(host *storage.Host) *HostFiles {
 	if !ok {
 		return nil
 	}
-	return &HostFiles{Host: host, sess: sess, allowed: map[v2pb.StreamType]bool{v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD: true}}
+	return &HostFiles{Host: host, sess: sess, as: authz.AsAgent(), allowed: map[v2pb.StreamType]bool{v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD: true}}
 }
 
 // Run ends uploads that are not kept any longer, every hour until ctx
@@ -547,7 +553,7 @@ func (m *FileUploads) expire(ctx context.Context) {
 			log.Warn("expired upload %s: %v", id, err)
 			continue
 		}
-		m.end(ctx, ft, storage.TransferStatusFailed, uploadExpired)
+		m.end(ctx, nil, ft, storage.TransferStatusFailed, uploadExpired)
 	}
 }
 

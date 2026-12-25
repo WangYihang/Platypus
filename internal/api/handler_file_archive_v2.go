@@ -92,6 +92,12 @@ func (d FileArchiveDeps) by(caller *operations.Caller) FileArchiveDeps {
 	return d
 }
 
+// on returns d for what is done with files.
+func (d FileArchiveDeps) on(files *operations.HostFiles) FileArchiveDeps {
+	d.Activity = d.Activity.On(files)
+	return d
+}
+
 // movedOutcome turns the outcome of a transfer cut by the end of the
 // drain grace into a failure that says why.
 func movedOutcome(deps FileArchiveDeps, status, errMsg string) (string, string) {
@@ -173,9 +179,10 @@ type previewTokenResponse struct {
 func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		caller := restCaller(c)
-		if _, err := deps.ops.FsPreviewToken.Do(c.Request.Context(), caller, &operations.HostFilesRequest{
+		grant, err := deps.ops.FsPreviewToken.Do(c.Request.Context(), caller, &operations.HostFilesRequest{
 			HostTarget: restAgentTarget(c),
-		}); err != nil {
+		})
+		if err != nil {
 			writeError(c, err)
 			return
 		}
@@ -194,7 +201,7 @@ func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		pid := c.Param("pid")
 		aid := c.Param("agent_id")
-		token, exp := deps.PreviewSigner.Sign(pid, aid, caller.UserID, body.Path)
+		token, exp := deps.PreviewSigner.Sign(PreviewFile{ProjectID: pid, AgentID: aid, UserID: caller.UserID, Path: body.Path, As: grant.As.Name()})
 
 		// Build the full URL the caller can use directly. Path goes
 		// through QueryEscape because filesystem paths legitimately
@@ -202,6 +209,9 @@ func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 		q := url.Values{}
 		q.Set("path", body.Path)
 		q.Set("user", caller.UserID)
+		if as := grant.As.Name(); as != "" {
+			q.Set("as", as)
+		}
 		q.Set("exp", strconv.FormatInt(exp, 10))
 		q.Set("preview_token", token)
 		fullURL := "/api/v1/projects/" + pid + "/agents/" + aid + "/fs/read?" + q.Encode()
@@ -405,6 +415,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			return
 		}
 		defer done()
+		deps = deps.on(files)
 		var body archiveRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
 			badRequest(c, "invalid body: %s", err)

@@ -274,6 +274,14 @@ func (s *Service) fileViews(ctx context.Context, c *Call, list []*storage.FileVe
 	if err != nil {
 		return nil, err
 	}
+	if sums {
+		// The agent read the files with its own rights.
+		as, err := s.asInProject(ctx, c.Caller, authz.FilesRead, c.Resource.ProjectID)
+		if err != nil {
+			return nil, fromAuthz(err)
+		}
+		sums = as.Name() == ""
+	}
 	var bases []string
 	for _, v := range list {
 		if v.BaseID != "" {

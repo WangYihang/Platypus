@@ -36,7 +36,7 @@ function SharedTerminal({ id, uninvited }: { id: string; uninvited: boolean }) {
                 {types ? <Keyboard className="size-4 shrink-0 text-info" /> : <Eye className="size-4 shrink-0 text-text-secondary" />}
                 <Title about={about} state={state} />
                 <div className="ml-auto flex gap-2">
-                    {state && about && <Typing state={state} onAsk={ask} onStop={stop} />}
+                    {state && about && !state.barred && <Typing state={state} onAsk={ask} onStop={stop} />}
                     <Button size="sm" variant="outline" asChild>
                         <Link to={about ? hostHref(project.slug, about.host_id) : `/projects/${project.slug}/hosts`}>{t("share:guest.leave")}</Link>
                     </Button>
@@ -93,9 +93,10 @@ function Typing({ state, onAsk, onStop }: { state: GuestState; onAsk: () => void
     return <Ask key={wait} wait={wait} need={access.can("hosts:exec") ? undefined : access.need("hosts:exec")} onAsk={onAsk} />;
 }
 
-function doing(t: T, { you, typing, last }: GuestState, owner: string): string {
+function doing(t: T, { you, typing, last, barred }: GuestState, owner: string): string {
     if (you === "types") return t("share:guest.types");
     if (you === "asks") return t("share:guest.asks", { owner });
+    if (barred) return t("share:guest.barred");
     if (typing) return t("share:guest.otherTypes", { name: typing });
     if (last && last !== "stopped") return t(`share:guest.last.${last}`, { owner });
     return t("share:guest.looks");

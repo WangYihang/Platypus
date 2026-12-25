@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
+import Mono from "@/components/Mono";
 import RelativeTime from "@/components/RelativeTime";
 import Section from "@/components/Section";
 import { Badge } from "@/components/ui/badge";
@@ -91,6 +92,11 @@ function Row({ work: w, children }: { work: HostWorkItem; children?: ReactNode }
                 <span className="text-text-secondary">
                     {w.task_id ? <Link to={taskHref(slug, w.task_id)} className="text-text-primary hover:underline">{task}</Link> : (task ?? t(`work:kind.${w.kind}`))}
                 </span>
+                {w.host_user && (
+                    <span className="text-text-secondary">
+                        <Trans k="common:asHostUser" values={{ user: w.host_user }} parts={{ user: <Mono /> }} />
+                    </span>
+                )}
             </span>
             <span className="shrink-0 text-text-secondary"><Trans k="work:started" parts={{ time: <RelativeTime value={new Date(w.started_at_ms)} /> }} /></span>
             {children}

@@ -209,7 +209,7 @@ func (g *Guest) Leave() {
 func (g *Guest) Ask() {
 	g.share.change(func() func() {
 		types := g.share.typing != nil && g.share.typing.guest == g
-		if !types && !time.Now().Before(g.again) {
+		if !types && !g.person.Barred() && !time.Now().Before(g.again) {
 			g.asks, g.last = true, ""
 		}
 		return nil
@@ -299,6 +299,7 @@ type guestState struct {
 	You        string `json:"you"`              // looks, asks or types
 	Last       string `json:"last,omitempty"`
 	AskAgainMs int64  `json:"ask_again_ms,omitempty"`
+	Barred     bool   `json:"barred,omitempty"`
 }
 
 // tell sends everybody how it is now.
@@ -311,7 +312,7 @@ func (s *Share) tell() {
 	own := ownerState{Type: "state", Shared: s.shared, Guests: []guestEntry{}}
 	for _, g := range s.guests {
 		own.Guests = append(own.Guests, guestEntry{ID: g.id, Name: g.person.Name(), Uninvited: g.uninvited, Asks: g.asks})
-		st := guestState{Type: "state", Typing: types, You: "looks", Last: g.last, AskAgainMs: max(0, time.Until(g.again).Milliseconds())}
+		st := guestState{Type: "state", Typing: types, You: "looks", Last: g.last, AskAgainMs: max(0, time.Until(g.again).Milliseconds()), Barred: g.person.Barred()}
 		switch {
 		case g == typing:
 			st.You, own.Typing = "types", g.id

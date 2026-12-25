@@ -41,6 +41,7 @@ export default function ShareButton({ share: { shared, guests, tell }, link, onD
             >
                 <h2 className="font-semibold">{t("share:popover.title")}</h2>
                 <p className="text-text-secondary">{t("share:popover.what")}</p>
+                <p className="text-text-secondary">{t("share:popover.typing")}</p>
                 {shared && (
                     <div className="flex items-center gap-2">
                         <Input readOnly aria-label={t("share:popover.link")} value={link} className="h-8 font-mono text-xs" onFocus={(e) => e.target.select()} />

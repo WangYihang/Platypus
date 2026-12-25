@@ -82,14 +82,17 @@
         "\"all\" or a list of slugs": "\"all\"，或者标识的列表",
         "\"role\" or \"token\"": "\"role\" 或 \"token\"",
         "text": "文字",
-        "a list": "列表"
+        "a list": "列表",
+        "the name of a user, not a number": "用户名，不能是数字"
     },
     "refused": {
         "role with this slug already exists": "已经有角色使用这个标识。",
         "without projects:settings in this role a project would have no admin: give one of its members another role that has it first": "去掉 projects:settings 后，有的项目就没有管理员了。请先给那个项目的一个成员换成有这个权限的角色。",
         "admin role cannot have its admin:* permissions removed": "admin 角色不能去掉 admin:* 权限。",
         "builtin role name cannot be changed": "内置角色的名称不能修改。",
-        "builtin role slot affinity cannot be changed": "内置角色的使用范围不能修改。"
+        "builtin role slot affinity cannot be changed": "内置角色的使用范围不能修改。",
+        "a role with a user of the hosts can be given in projects only": "指定了主机用户的角色只能用于项目，不能用作全局角色。",
+        "a builtin role cannot have a user of the hosts: make a role of your own": "内置角色不能指定主机上的用户，请自己创建角色。"
     },
     "didYouMean": "{{what}}你是不是要写 {{name}}？",
     "writtenOut_other": "{{pattern}} 保存时会写成现在的 {{count}} 个权限：{{list}}。以后升级新增的权限不会自动加进来。",
@@ -136,5 +139,8 @@
         "unexpected end of JSON input": "内容不完整，缺少结尾。",
         "it must begin with {": "必须以 { 开头。",
         "it is not UTF-8": "不是 UTF-8 编码。"
-    }
+    },
+    "hostUser": "以用户 {{user}} 的身份使用主机",
+    "agentUser": "以 agent 的用户的身份使用主机，通常是 root",
+    "checkSudo": "检查 {{user}} 的 sudo 规则和组。可以用 sudo 执行任何命令的用户，或 docker 组的成员，仍然可以成为 root。"
 }

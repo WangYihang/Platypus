@@ -297,6 +297,8 @@ type fsListdirPageRequest struct {
 	// FSOrder pages a directory too large to snapshot in filesystem
 	// order by offset.
 	FSOrder bool `json:"fs_order,omitempty"`
+
+	user string // of the host, "" for the agent
 }
 
 // fsListdirPage is envelope.Data for host_fs_listdir_page.
@@ -441,7 +443,7 @@ func (d *fsDir) list(entries []fs.DirEntry) []fsListEntry {
 
 // hostFSListdirPage implements host_fs_listdir_page; see the comment
 // above listdirDefaultLimit for the request and response shapes.
-func (pctx *pluginCtx) hostFSListdirPage(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+func (pctx *pluginCtx) hostFSListdirPage(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
 		return
@@ -456,6 +458,7 @@ func (pctx *pluginCtx) hostFSListdirPage(_ context.Context, p *extism.CurrentPlu
 		returnEnvelope(p, stack, failed("parse_request: "+err.Error()))
 		return
 	}
+	req.user = userName(ctx)
 	returnEnvelope(p, stack, pctx.listdirPageEnvelope(req))
 }
 
@@ -697,7 +700,7 @@ func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
 	if !pctx.fsReadAllowed(link) {
 		return "", errors.New("capability_denied: path_not_in_allowlist")
 	}
-	return link, nil
+	return notOfAgent(link)
 }
 
 // checkFSReadPath resolves path with all its links and returns it if that is
@@ -732,7 +735,7 @@ func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 		return "", &fs.PathError{Op: "open", Path: clean, Err: err}
 	}
 	if pctx.fsReadAllowed(resolved) {
-		return resolved, nil
+		return notOfAgent(resolved)
 	}
 	return "", errors.New("capability_denied: path_not_in_allowlist")
 }

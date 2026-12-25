@@ -14,14 +14,16 @@ import (
 
 // person may type unless no is set, and until lose.
 type person struct {
-	name  string
-	no    error
-	slow  time.Duration // of the check
-	lose  context.CancelFunc
-	ended []string
+	name   string
+	barred bool
+	no     error
+	slow   time.Duration // of the check
+	lose   context.CancelFunc
+	ended  []string
 }
 
 func (p *person) Name() string { return p.name }
+func (p *person) Barred() bool { return p.barred }
 
 func (p *person) BeginTyping() (context.Context, func(), error) {
 	time.Sleep(p.slow)
@@ -196,6 +198,17 @@ func TestNotAllowed(t *testing.T) {
 		g.Ask()
 		if got := you(t, g); got.You != "asks" {
 			t.Errorf("after 30 s: %+v", got)
+		}
+	})
+}
+
+func TestWhoIsBarredCannotAsk(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _, _ := open(t)
+		g := join(t, s, &person{name: "lina", barred: true})
+		g.Ask()
+		if got := you(t, g); got.You != "looks" || !got.Barred {
+			t.Errorf("%+v", got)
 		}
 	})
 }

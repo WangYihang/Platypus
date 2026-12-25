@@ -86,6 +86,9 @@ type BulkTask struct {
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string
 	CreatedBy string
+	// HostUser is the user of the hosts that it runs as, "" for that of the
+	// agent.
+	HostUser string
 	// TokenID is the personal access token it was created with.
 	TokenID     string
 	CreatedAt   int64
@@ -161,10 +164,10 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO bulk_tasks
 			(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at,
-				script_id, scheduled, stop_after, new_hosts)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				script_id, scheduled, stop_after, new_hosts, host_user)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, plainText(t.Selector), t.MaxConcurrency,
-			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter, boolInt(t.NewHosts)); err != nil {
+			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter, boolInt(t.NewHosts), t.HostUser); err != nil {
 			return err
 		}
 		if err := insertBulkHosts(ctx, tx, t, hosts); err != nil {
@@ -245,7 +248,7 @@ func skipBusyHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkTa
 }
 
 const bulkTaskCols = `id, project_id, kind, title, build_key, selector, max_concurrency, retry_of, created_by, token_id,
-	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0), script_id, scheduled, stop_after, new_hosts`
+	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0), script_id, scheduled, stop_after, new_hosts, host_user`
 
 // scanBulkTask reads bulkTaskCols, then extra.
 func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
@@ -254,7 +257,7 @@ func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
 	if err := s.Scan(append([]any{
 		&t.ID, &t.ProjectID, &t.Kind, &title, &t.BuildKey, &t.Selector, &t.MaxConcurrency, &t.RetryOf,
 		&t.CreatedBy, &t.TokenID, &t.CreatedAt, &t.CancelledAt, &t.CancelledBy, &t.FinishedAt,
-		&t.ScriptID, &t.Scheduled, &t.StopAfter, &t.NewHosts,
+		&t.ScriptID, &t.Scheduled, &t.StopAfter, &t.NewHosts, &t.HostUser,
 	}, extra...)...); err != nil {
 		return nil, err
 	}

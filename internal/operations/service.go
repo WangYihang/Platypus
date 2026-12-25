@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/hostuser"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -776,19 +777,22 @@ func New(d Deps) *Service {
 // Specs lists every registered operation's declaration.
 func (s *Service) Specs() []Spec { return append([]Spec(nil), s.specs...) }
 
-// callAgent runs one RPC on agentID and classifies failures:
+// callAgent runs one RPC on agentID for c and classifies failures:
 // offline → apierror.CodeOffline, transport error → apierror.CodeUpstream (Err set),
 // agent-reported error → apierror.CodeUpstream, or apierror.CodeUnsupported when
 // classifyUnsupported and the text says so.
-func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRequest, classifyUnsupported bool) (*v2pb.RpcResponse, error) {
+func (s *Service) callAgent(ctx context.Context, c *Call, agentID string, req *v2pb.RpcRequest, classifyUnsupported bool) (*v2pb.RpcResponse, error) {
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
-	resp, err := core.CallAgentRPC(ctx, s.links, agentID, req)
+	resp, err := core.CallAgentRPC(ctx, s.links, c.hostAs(), agentID, req)
 	if err != nil {
+		if refused := hostUserRefusal(err); refused != nil {
+			return nil, refused
+		}
 		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {
 			return nil, &Error{Kind: apierror.CodeOffline, Msg: fmt.Sprintf("agent %s not connected", agentID), Err: err}
 		}
@@ -801,6 +805,19 @@ func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRe
 		return nil, AgentError(resp.Error)
 	}
 	return resp, nil
+}
+
+// hostUserRefusal is the error of an agent that could not become the user of
+// the host that the caller's role names, or nil. Nothing ran there.
+func hostUserRefusal(err error) *Error {
+	refused, ok := errors.AsType[*core.HostUserError](err)
+	switch {
+	case !ok:
+		return nil
+	case refused.Code == hostuser.CodeUnsupported:
+		return &Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: refused.Error(), Err: err}
+	}
+	return &Error{Kind: apierror.CodeHostUser, Msg: refused.Error(), Err: err}
 }
 
 // needAgent returns the resolved host's agent id.

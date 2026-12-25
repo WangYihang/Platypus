@@ -77,5 +77,6 @@
         "shell": "{{shell}} could not start on this host",
         "byOther": "Terminal closed: {{name}} ended your terminal on {{host}}"
     },
-    "notTyped": "The terminal opened in its usual folder: the name of this folder has characters that cannot be typed into {{shell}}."
+    "notTyped": "The terminal opened in its usual folder: the name of this folder has characters that cannot be typed into {{shell}}.",
+    "hostUser": "Runs as the user {{user}} of the host, as your role says"
 }

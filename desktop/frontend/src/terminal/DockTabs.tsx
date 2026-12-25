@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listRecordings } from "@/lib/api";
@@ -59,6 +60,11 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                                     >
                                         {shellName(s.startedShell)}
                                     </span>
+                                )}
+                                {s.hostUser && (
+                                    <Badge tone="neutral" className="font-mono" title={t("terminal:hostUser", { user: s.hostUser })}>
+                                        {s.hostUser}
+                                    </Badge>
                                 )}
                             </TabsTrigger>
                             <Button

@@ -552,7 +552,8 @@
         "notLoggedIn": "not logged in",
         "notConnected": "not connected — log in first",
         "noServerUrl": "no server URL set",
-        "noTerminal": "terminal ws failed to open"
+        "noTerminal": "terminal ws failed to open",
+        "serverTooOldForRole": "This server is too old for a role with a user of the hosts. The role was not created."
     },
     "errorByCode": {
         "already_running": "Such a job is running already.",
@@ -741,5 +742,6 @@
         "saved": "Saved when the access of {{user}} ends",
         "role": "{{project}}: {{role}}",
         "roleUntil": "{{project}}: {{role}}, until {{time}}"
-    }
+    },
+    "asHostUser": "as <user>{{user}}</user>"
 }

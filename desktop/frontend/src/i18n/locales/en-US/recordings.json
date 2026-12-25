@@ -28,7 +28,8 @@
         "recording": "Recording",
         "operator": "Operator",
         "duration": "Duration",
-        "kind": "Kind"
+        "kind": "Kind",
+        "hostUser": "Ran as"
     },
     "recording": "the recording",
     "preview": "Preview recording",

@@ -47,6 +47,12 @@ it("lists who works on the host, and leads to a task", async () => {
     expect(list).toHaveBeenCalledWith("p1", "h1");
 });
 
+it("says as which user of the host somebody works", async () => {
+    answer(at("lina", "terminal", 42, { host_user: "deploy" }));
+    section();
+    expect(await screen.findByRole("listitem")).toHaveTextContent("linaterminalas deploystarted 42m ago");
+});
+
 it("is one line when only the caller works there", async () => {
     answer(at("me", "terminal", 42), at("me", "terminal", 3), at("me", "tunnel", 2));
     section();

@@ -8,6 +8,7 @@
     "popover": {
         "title": "Share this terminal",
         "what": "Whoever opens the link sees the current screen and all output from then on, but nothing earlier. They have to sign in, and need permission to see this host and its recordings.",
+        "typing": "They type only if you allow it. Somebody whose role names a user of the host can type only in terminals that run as that user.",
         "link": "Link to share",
         "start": "Start sharing",
         "stop": "Stop sharing"
@@ -43,6 +44,7 @@
         "untitled": "Shared terminal",
         "connecting": "connecting…",
         "looks": "you are looking on",
+        "barred": "you are looking on; you cannot type, as your role names a user of the host and this terminal runs as another",
         "asks": "waiting for {{owner}} to allow typing",
         "types": "you may type",
         "otherTypes": "{{name}} is typing",

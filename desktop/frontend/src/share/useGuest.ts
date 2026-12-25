@@ -20,6 +20,8 @@ export interface GuestState {
     /** Why the last request or the right to type ended. */
     last?: "refused" | "taken_back" | "replaced" | "no_access" | "owner_away" | "stopped";
     ask_again_ms?: number;
+    /** The terminal runs as another user of the host than the role names. */
+    barred?: boolean;
 }
 
 export interface Size {

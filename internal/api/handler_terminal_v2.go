@@ -40,6 +40,9 @@ const (
 	// termOpcodeRecording is server→browser, once after the shell: "on",
 	// "off" as recording is turned off, or "failed" as it cannot begin.
 	termOpcodeRecording byte = '5'
+	// termOpcodeHostUser is server→browser, once after these two, if the role
+	// of the caller names a user of the host: that user.
+	termOpcodeHostUser byte = '6'
 )
 
 // Close of a terminal whose shell could not start: a private
@@ -188,6 +191,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, hu
 			ProjectID: term.Host.ProjectID,
 			UserID:    caller.UserID,
 			Username:  caller.Username,
+			HostUser:  term.HostUser(),
 			Title:     term.RecordingTitle(),
 			// Shell is filled in once runV2Terminal knows which shell
 			// of term.Shells the agent actually started.
@@ -322,6 +326,9 @@ func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
 	var ack v2pb.ProcessOpenResponse
 	if err := link.ReadFrame(st, &ack); err != nil {
 		_ = st.Close()
+		if _, refused := errors.AsType[*core.HostUserError](err); refused {
+			return nil, "", &shellOpenError{msg: err.Error()} // no other shell helps
+		}
 		return nil, "", &linkLostError{err}
 	}
 	return st, ack.Error, nil
@@ -389,9 +396,13 @@ func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *oper
 	recSess, recorded := beginTerminalRecording(recMgr, recMeta, term)
 	defer recSess.Finish(context.Background(), "") // nil-safe
 
-	// Tell the browser which shell started and whether it is recorded (no pump
-	// runs yet, so these writes need no lock).
-	for _, frame := range []string{string(termOpcodeShell) + shell, string(termOpcodeRecording) + recorded} {
+	// Tell the browser which shell started, whether it is recorded and as whom it
+	// runs (no pump runs yet, so these writes need no lock).
+	frames := []string{string(termOpcodeShell) + shell, string(termOpcodeRecording) + recorded}
+	if user := term.HostUser(); user != "" {
+		frames = append(frames, string(termOpcodeHostUser)+user)
+	}
+	for _, frame := range frames {
 		if err := ws.Write(ctx, websocket.MessageBinary, []byte(frame)); err != nil {
 			return err
 		}

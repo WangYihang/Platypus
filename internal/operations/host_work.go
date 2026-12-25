@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -27,16 +29,22 @@ const (
 // says who opened a terminal there already.
 const seeHostWork = authz.ActivityRead
 
-// noteWork lists call c as work of this kind on its host until ctx ends.
-func (s *Service) noteWork(ctx context.Context, c *Call, kind, id string) {
-	// Who has a signed URL is not known.
-	if kind == "" || c.Caller.Grant != nil || c.Caller.UserID == "" {
+// work is call c as work of this kind on its host. Of a signed URL it is of
+// nobody: who has it is not known.
+func (c *Call) work(kind string) *storage.HostWork {
+	w := &storage.HostWork{ID: uuid.NewString(), ProjectID: c.Host.ProjectID, HostID: c.Host.ID, Kind: kind, HostUser: c.hostAs().Name()}
+	if c.Caller.Grant == nil {
+		w.UserID = c.Caller.UserID
+	}
+	return w
+}
+
+// noteWork lists w until ctx ends, if it has a kind and a user.
+func (s *Service) noteWork(ctx context.Context, w *storage.HostWork) {
+	if w.Kind == "" || w.UserID == "" {
 		return
 	}
-	w := &storage.HostWork{
-		ID: id, ProjectID: c.Host.ProjectID, HostID: c.Host.ID, UserID: c.Caller.UserID,
-		Kind: kind, StartedAtMs: time.Now().UnixMilli(),
-	}
+	w.StartedAtMs = time.Now().UnixMilli()
 	begin := func() {
 		once, cancel := context.WithTimeout(ctx, workDBTimeout)
 		defer cancel()
@@ -44,7 +52,7 @@ func (s *Service) noteWork(ctx context.Context, c *Call, kind, id string) {
 			log.L.WarnContext(ctx, "host_work.not_noted", "error", err.Error())
 		}
 	}
-	atOnce := kind == storage.WorkTerminal || kind == storage.WorkSharedTerminal
+	atOnce := w.Kind == storage.WorkTerminal || w.Kind == storage.WorkSharedTerminal
 	if atOnce {
 		begin() // before anybody has a link to it: this row is how it is found
 	}
@@ -99,6 +107,8 @@ type HostWorkItem struct {
 	// Username is empty for a user that was deleted.
 	Username string `json:"username"`
 	Mine     bool   `json:"mine" jsonschema:"It is of the user you act for."`
+	// HostUser is as whom it is done on the host; absent for the agent's user.
+	HostUser string `json:"host_user,omitempty" jsonschema:"The user of the host as whom it is done, if a role names one."`
 	// Automatic: a schedule or a new host began the task, not a person. The user
 	// is then the one who set it up.
 	Automatic bool `json:"automatic" jsonschema:"A schedule or a new host began the task, not a person."`
@@ -139,7 +149,7 @@ func (s *Service) listHostWork(ctx context.Context, c *Call, _ *HostWorkRequest)
 	for i := range out.Work {
 		w := found[i]
 		out.Work[i] = HostWorkItem{
-			ID: w.ID, HostID: w.HostID, Kind: w.Kind, UserID: w.UserID, Username: w.Username, Mine: w.UserID == c.Caller.UserID && !w.Automatic,
+			ID: w.ID, HostID: w.HostID, Kind: w.Kind, UserID: w.UserID, Username: w.Username, HostUser: w.HostUser, Mine: w.UserID == c.Caller.UserID && !w.Automatic,
 			Automatic: w.Automatic, TaskKind: w.TaskKind, StartedAtMs: w.StartedAtMs,
 		}
 		if w.TaskID == "" {

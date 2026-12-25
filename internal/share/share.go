@@ -58,6 +58,8 @@ type Stream interface {
 // Person is who a guest is.
 type Person interface {
 	Name() string
+	// Barred: they may never type here, so they need not ask.
+	Barred() bool
 	// BeginTyping asks whether they may type now; the context ends when they
 	// no longer may, or with stop.
 	BeginTyping() (may context.Context, stop func(), err error)
