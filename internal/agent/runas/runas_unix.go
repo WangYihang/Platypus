@@ -186,7 +186,11 @@ func run(ctx context.Context, program string, args ...string) (string, error) {
 // the call adds.
 func (u *User) Prepare(cmd *exec.Cmd, env map[string]string) error {
 	if !u.self {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: u.uid, Gid: u.gid, Groups: u.groups}}
+		cmd.SysProcAttr = &syscall.SysProcAttr{
+			Credential: &syscall.Credential{Uid: u.uid, Gid: u.gid, Groups: u.groups},
+			// Without the terminal that an agent started by hand has.
+			Setsid: true,
+		}
 	}
 	cmd.Env = []string{"HOME=" + u.home, "USER=" + u.name, "LOGNAME=" + u.name, "SHELL=" + u.shell, "PATH=" + userPath}
 	if lang := os.Getenv("LANG"); lang != "" {
