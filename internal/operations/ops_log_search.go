@@ -194,7 +194,12 @@ func (s *Service) searchEachHost(ctx context.Context, c *Call, req *LogSearchReq
 			if ctx.Err() != nil {
 				return
 			}
-			if found := s.searchHostLogs(hctx, h, masks[i], req); ctx.Err() == nil {
+			found := s.searchHostLogs(hctx, h, masks[i], req)
+			// Or while the host was read.
+			if err := s.mayAct(ctx); err != nil {
+				stop(err)
+			}
+			if ctx.Err() == nil {
 				tell(found)
 			}
 		})
