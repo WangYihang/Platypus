@@ -25,6 +25,7 @@ const (
 	sure      = 3 * time.Second         // and then ahead: the first bytes are fast on a bad line too
 	raceLimit = 5 * time.Second
 	pause     = 15 * time.Second
+	stall     = 250 * time.Millisecond // of the reader: then what waited looks like speed
 	tick      = 100 * time.Millisecond
 	chunk     = 128 << 10
 )
@@ -53,6 +54,8 @@ type Race struct {
 
 	ctx       context.Context
 	stop      context.CancelFunc
+	clock     Clock // stands still while nobody reads
+	stalled   bool  // the reader did, just now
 	tick      *time.Ticker
 	rest      []byte // read, but not given yet
 	server    *lane  // nil once the direct way took over
@@ -81,9 +84,8 @@ type point struct {
 	at int64
 }
 
-// speed over the last d, 0 if the lane is younger.
-func (l *lane) speed(d time.Duration) float64 {
-	now := time.Now()
+// speed over the last d before now, 0 if the lane is younger.
+func (l *lane) speed(now time.Time, d time.Duration) float64 {
 	for len(l.points) > 1 && now.Sub(l.points[1].t) >= d {
 		l.points = l.points[1:]
 	}
@@ -95,8 +97,9 @@ func (l *lane) speed(d time.Duration) float64 {
 
 func (r *Race) lane(open func(ctx context.Context) (io.ReadCloser, error)) *lane {
 	ctx, cancel := context.WithCancel(r.ctx)
-	l := &lane{at: r.At, began: time.Now(), last: time.Now(), chunks: make(chan []byte, 4)}
-	l.points = []point{{l.began, l.at}}
+	now := r.clock.Now()
+	l := &lane{at: r.At, began: now, last: now, chunks: make(chan []byte, 4)}
+	l.points = []point{{now, l.at}}
 	l.stop = sync.OnceFunc(cancel)
 	go func() {
 		defer close(l.chunks)
@@ -136,7 +139,10 @@ func (r *Race) begin() {
 func (r *Race) Read(p []byte) (int, error) {
 	if r.ctx == nil {
 		r.begin()
+	} else if r.clock.Go() > stall {
+		r.stalled = true
 	}
+	defer r.clock.Stop()
 	for len(r.rest) == 0 {
 		if r.At >= r.Size {
 			return 0, io.EOF
@@ -177,9 +183,7 @@ func (r *Race) step() error {
 		if !ok {
 			return r.leave()
 		}
-		had := r.At
 		r.take(r.direct, b)
-		r.byDirect += r.At - had
 	case w := <-r.connected:
 		r.connected = nil
 		if w == nil {
@@ -198,26 +202,48 @@ func (r *Race) step() error {
 // take gives what is new in b. The server's way counts no less for what the
 // other brought first.
 func (r *Race) take(l *lane, b []byte) {
-	l.at, l.last = l.at+int64(len(b)), time.Now()
+	l.at, l.last = l.at+int64(len(b)), r.clock.Now()
 	if fresh := l.at - r.At; fresh > 0 {
-		r.rest = b[max(0, int64(len(b))-fresh):]
+		b = b[max(0, int64(len(b))-fresh):]
+		if len(r.rest) == 0 {
+			r.rest = b
+		} else {
+			r.rest = append(r.rest, b...)
+		}
 		r.At = l.at
+		if l == r.direct {
+			r.byDirect += fresh
+		}
+	}
+}
+
+// drain takes what has arrived, before anybody judges the lane.
+func (r *Race) drain(l *lane) {
+	for range len(l.chunks) {
+		if b, ok := <-l.chunks; ok {
+			r.take(l, b)
+		}
 	}
 }
 
 // consider begins and ends races.
 func (r *Race) consider() error {
-	now := time.Now()
+	now := r.clock.Now()
 	for _, l := range []*lane{r.server, r.direct} {
 		if l != nil {
+			r.drain(l)
 			l.points = append(l.points, point{now, l.at})
 		}
 	}
+	if r.stalled && r.server != nil { // what waited in between is no speed of the server
+		r.server.points = r.server.points[len(r.server.points)-1:]
+	}
+	r.stalled = false
 	switch {
 	case r.direct == nil:
 		r.mayTry(now)
 	case r.server != nil:
-		age, fast := now.Sub(r.direct.began), r.direct.speed(time.Second) >= Faster*r.rate
+		age, fast := now.Sub(r.direct.began), r.direct.speed(now, time.Second) >= Faster*r.rate
 		if age >= judge && !fast || age >= raceLimit {
 			return r.leave()
 		}
@@ -226,7 +252,7 @@ func (r *Race) consider() error {
 			r.server = nil
 		}
 	default:
-		if s := r.direct.speed(Window); now.Sub(r.direct.last) > Quiet || s > 0 && s < r.rate {
+		if s := r.direct.speed(now, Window); now.Sub(r.direct.last) > Quiet || s > 0 && s < r.rate {
 			return r.leave()
 		}
 	}
@@ -235,7 +261,7 @@ func (r *Race) consider() error {
 
 // mayTry looks for a direct way if the rest takes long enough.
 func (r *Race) mayTry(now time.Time) {
-	if s := r.server.speed(Enough); s > 0 {
+	if s := r.server.speed(now, Enough); s > 0 {
 		r.rate = s
 	}
 	if r.connected == nil && r.rate > 0 && now.After(r.next) && float64(r.Size-r.At)/r.rate >= Worth.Seconds() {
@@ -273,7 +299,7 @@ func (r *Race) leave() error {
 }
 
 func (r *Race) later() {
-	r.next = time.Now().Add(Pause(r.tries))
+	r.next = r.clock.Now().Add(Pause(r.tries))
 	r.tries++
 }
 

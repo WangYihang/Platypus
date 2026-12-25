@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -143,6 +144,88 @@ func TestRace(t *testing.T) {
 					t.Errorf("the ways ended %v, want %v; asked the server again %d times", ended, tc.ended, renewed)
 				}
 			})
+		})
+	}
+}
+
+// pausing reads like a disk that stalls after so many bytes, once or each time.
+type pausing struct {
+	io.Reader
+	after, every int
+	pause, slept time.Duration
+}
+
+func (p *pausing) Read(b []byte) (int, error) {
+	n, err := p.Reader.Read(b)
+	if had := p.after; had > 0 {
+		if p.after -= n; p.after <= 0 {
+			time.Sleep(p.pause)
+			p.slept += p.pause
+			p.after = p.every
+		}
+	}
+	return n, err
+}
+
+// Whoever reads the copy may pause. That says nothing about the ways.
+func TestRaceReaderPauses(t *testing.T) {
+	const server = 10
+	dies := func(at time.Duration) func(time.Duration) int { // is silent from then on
+		return func(age time.Duration) int {
+			if age < at {
+				return 60
+			}
+			return 0
+		}
+	}
+	for _, tc := range []struct {
+		name    string
+		direct  func(time.Duration) int
+		after   int
+		every   int
+		pause   time.Duration
+		most    time.Duration // besides the pause
+		dropped bool
+	}{
+		{"1.1 s", always(60), 5 * mib, 0, 1100 * time.Millisecond, 11 * time.Second, false},
+		{"3 s", always(60), 5 * mib, 0, 3 * time.Second, 11 * time.Second, false},
+		{"a minute", always(60), 5 * mib, 0, time.Minute, 11 * time.Second, false},
+		{"again and again", always(60), 5 * mib, 512 << 10, 1100 * time.Millisecond, 11 * time.Second, false},
+		{"while they race", always(60), mib, 0, 3 * time.Second, 11 * time.Second, false},
+		{"while the server is measured", always(60), 100 << 10, 0, 3 * time.Second, 13 * time.Second, false},
+		{"the direct way dies meanwhile", dies(5 * time.Second), 5 * mib, 0, 10 * time.Second, 41 * time.Second, true},
+		{"a slow way, while they race", always(5), 300 << 10, 0, 3 * time.Second, 43 * time.Second, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Which of two things that are ready comes first is chance.
+			for range 5 {
+				synctest.Test(t, func(t *testing.T) {
+					var ended []bool
+					r := &direct.Race{
+						Server: open(0, always(server)), Size: int64(len(file)),
+						Again:   func(_ context.Context, at int64) (io.ReadCloser, error) { return open(int(at), always(server)), nil },
+						Connect: func(context.Context) (direct.Way, error) { return way{tc.direct, &ended}, nil },
+					}
+					begin := time.Now()
+					p := &pausing{Reader: r, after: tc.after, every: tc.every, pause: tc.pause}
+					got, err := io.ReadAll(p)
+					took := time.Since(begin) - p.slept
+					_ = r.Close()
+					synctest.Wait()
+					if err != nil || !bytes.Equal(got, file) {
+						t.Fatalf("%d bytes, %v; they are the file: %v", len(got), err, bytes.Equal(got, file))
+					}
+					if took > tc.most {
+						t.Errorf("took %s besides the pause, more than %s", took, tc.most)
+					}
+					if dropped := slices.Contains(ended, false); dropped != tc.dropped {
+						t.Errorf("the ways ended %v", ended)
+					}
+				})
+				if t.Failed() {
+					return
+				}
+			}
 		})
 	}
 }
