@@ -67,6 +67,9 @@
         "program": "Program"
     },
     "event": {
+        "server": {
+            "disk_low": "A disk of the server is almost full"
+        },
         "host": {
             "pending": "A host waits for approval",
             "approved": "A host is approved"

@@ -1466,10 +1466,20 @@ export class Operations {
 
     /**
      * Get server info
-     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
+     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.
      */
     getServerInfo(): Promise<t.ServerInfoResponse> {
         return this.#http.json("GET", `/api/v1/info`);
+    }
+
+    /**
+     * Get the disks of the server and what takes the space
+     * The disks that the server writes to, with their free space, and the sizes of what is in
+     * its data directory, which can be a minute old. With several servers they are of the one that
+     * answers. Needs admin:settings.
+     */
+    getServerStorage(): Promise<t.ServerStorage> {
+        return this.#http.json("GET", `/api/v1/admin/storage`);
     }
 
     /**
@@ -1619,7 +1629,8 @@ export class Operations {
     /**
      * Create an install link
      * Answers commands to paste on a host: they download the agent, install it
-     * and enroll it. The link is shown only this once. Needs hosts:enroll.
+     * and enroll it. The link is shown only this once. Needs hosts:enroll,
+     * and admin:settings for a server_endpoint that is new to the server, which then remembers it.
      */
     issueInstallArtifact(pid: string, body: t.IssueInstallRequest): Promise<t.IssueInstallResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/install-artifacts`, { body });

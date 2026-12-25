@@ -332,8 +332,8 @@ PLATYPUS_EXTERNAL_ADDR=platypus.example.com:443
 PLATYPUS_BIND=127.0.0.1        # the server's own port stays private
 ```
 
-Install commands generated after the change use the new address;
-reinstall agents enrolled against the old one.
+Install commands generated after the change use the new address. For agents
+that are there already, see [below](#the-server-gets-a-new-address).
 
 The server trusts no proxy's `X-Forwarded-For` header by default, so
 behind Caddy every request comes from Caddy's address: the login
@@ -367,3 +367,16 @@ own (self-signed) TLS and does not verify that hop
 (`deploy/compose/config/Caddyfile`). To drop TLS on it instead, set
 `PLATYPUS_LISTEN_PLAIN: "1"` on the server in an override file and
 change the `reverse_proxy` target to `http://platypus-server:9443`.
+
+## The server gets a new address
+
+1. Set `PLATYPUS_EXTERNAL_ADDR` in `.env` to the new `host:port` and run
+   `docker compose up -d`. The old address stays accepted.
+2. Give the agents the new address: see
+   [The server gets a new address](agent-link.md#the-server-gets-a-new-address).
+
+Without the first step the web UI, opened at the new address, asks an
+administrator whether to use it. That is enough for agents and install commands.
+
+The name of a Cloudflare quick tunnel changes each time `cloudflared` starts. Use a
+named tunnel, or give the server a second address, so that hosts stay connected.

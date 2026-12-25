@@ -30,7 +30,7 @@ import { t, translated, useT, word } from "@/i18n";
 
 // Section order on the page. Anything outside this list appears at the
 // end under "Other".
-const SECTION_ORDER = ["auth", "distributor", "audit"] as const;
+const SECTION_ORDER = ["server", "auth", "distributor", "audit"] as const;
 
 const SECOND_FACTOR = "auth.require_second_factor";
 

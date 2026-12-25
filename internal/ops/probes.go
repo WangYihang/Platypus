@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
@@ -17,6 +18,9 @@ import (
 const (
 	StatusOK   = "ok"
 	StatusFail = "fail"
+	// StatusDegraded: not everything works, but the server is of more use than
+	// no server, so it stays ready.
+	StatusDegraded = "degraded"
 )
 
 // DefaultCheckTimeout bounds each readiness check.
@@ -29,6 +33,13 @@ type Check struct {
 	Name string
 	Fn   func(ctx context.Context) error
 }
+
+// degraded is the error of a check that leaves the server ready.
+type degraded struct{ error }
+
+// Degraded makes err leave a server ready that passed the check before. One
+// that never did has just started, and fails: it is of no use yet.
+func Degraded(err error) error { return degraded{err} }
 
 // CheckResult is one check's entry in the /readyz body.
 type CheckResult struct {
@@ -49,11 +60,12 @@ type Probes struct {
 
 	mu       sync.Mutex
 	lastFail map[string]bool // logs only on transitions
+	passed   map[string]bool // at least once
 }
 
 // NewProbes returns readiness probes over checks.
 func NewProbes(checks ...Check) *Probes {
-	return &Probes{checks: checks, timeout: DefaultCheckTimeout, lastFail: map[string]bool{}}
+	return &Probes{checks: checks, timeout: DefaultCheckTimeout, lastFail: map[string]bool{}, passed: map[string]bool{}}
 }
 
 // Ready runs every check (each under its own timeout) and reports.
@@ -63,21 +75,30 @@ func (p *Probes) Ready(ctx context.Context) Report {
 		cctx, cancel := context.WithTimeout(ctx, p.timeout)
 		err := c.Fn(cctx)
 		cancel()
-		p.noteTransition(c.Name, err)
-		if err != nil {
-			rep.Status = StatusFail
-			rep.Checks[c.Name] = CheckResult{Status: StatusFail, Error: err.Error()}
+		passedBefore := p.noteTransition(c.Name, err)
+		if err == nil {
+			rep.Checks[c.Name] = CheckResult{Status: StatusOK}
 			continue
 		}
-		rep.Checks[c.Name] = CheckResult{Status: StatusOK}
+		status := StatusFail
+		if _, ok := errors.AsType[degraded](err); ok && passedBefore {
+			status = StatusDegraded
+		}
+		rep.Checks[c.Name] = CheckResult{Status: status, Error: err.Error()}
+		if rep.Status != StatusFail {
+			rep.Status = status
+		}
 	}
 	return rep
 }
 
-func (p *Probes) noteTransition(name string, err error) {
+// noteTransition reports whether the check passed at least once.
+func (p *Probes) noteTransition(name string, err error) (passed bool) {
 	p.mu.Lock()
 	was := p.lastFail[name]
 	p.lastFail[name] = err != nil
+	p.passed[name] = p.passed[name] || err == nil
+	passed = p.passed[name]
 	p.mu.Unlock()
 	switch {
 	case err != nil && !was:
@@ -85,14 +106,15 @@ func (p *Probes) noteTransition(name string, err error) {
 	case err == nil && was:
 		log.L.Info("readyz.check_recovered", "check", name)
 	}
+	return passed
 }
 
-// ServeHTTP answers /readyz: 200 when every check passes, 503
+// ServeHTTP answers /readyz: 200 when no check fails, 503
 // otherwise, with the per-check report as JSON either way.
 func (p *Probes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rep := p.Ready(r.Context())
 	code := http.StatusOK
-	if rep.Status != StatusOK {
+	if rep.Status == StatusFail {
 		code = http.StatusServiceUnavailable
 	}
 	writeJSON(w, code, rep)
@@ -170,7 +192,8 @@ func MigrationsCheck(db SchemaVersioner, want int64) Check {
 
 // DataDirCheck requires dir to accept a new file. The probe creates
 // and removes a small temp file; the result is cached for ttl so
-// frequent probes cannot hammer the disk.
+// frequent probes cannot hammer the disk. A disk that gets full leaves the server
+// ready.
 func DataDirCheck(dir string, ttl time.Duration) Check {
 	return Check{Name: "data_dir", Fn: Cached(ttl, func(context.Context) error {
 		return probeWritable(dir)
@@ -181,7 +204,7 @@ func probeWritable(dir string) error {
 	f, err := os.CreateTemp(dir, ".readyz-*")
 	if err != nil {
 		log.L.Debug("readyz.data_dir_create_failed", "error", err.Error())
-		return errors.New("data dir not writable")
+		return notWritable(err)
 	}
 	name := f.Name()
 	_, werr := f.Write([]byte{'1'})
@@ -189,9 +212,16 @@ func probeWritable(dir string) error {
 	rerr := os.Remove(name)
 	if err := errors.Join(werr, cerr, rerr); err != nil {
 		log.L.Debug("readyz.data_dir_write_failed", "error", err.Error())
-		return errors.New("data dir not writable")
+		return notWritable(err)
 	}
 	return nil
+}
+
+func notWritable(err error) error {
+	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
+		return Degraded(errors.New("the disk of the data dir is full"))
+	}
+	return errors.New("data dir not writable")
 }
 
 // Cached wraps fn so its result is reused for ttl. Concurrent callers

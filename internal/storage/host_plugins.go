@@ -57,10 +57,11 @@ type HostPluginUpsert struct {
 	LastError           string // honoured only when State == failed
 }
 
-func (db *DB) HostPlugins() *HostPluginRepo { return &HostPluginRepo{db: db.DB} }
+func (db *DB) HostPlugins() *HostPluginRepo { return &HostPluginRepo{db: db.DB, of: db} }
 
 type HostPluginRepo struct {
 	db *sql.DB
+	of *DB // knows which agents are connected
 }
 
 // Upsert writes the row, replacing any existing (host_id, plugin_id)

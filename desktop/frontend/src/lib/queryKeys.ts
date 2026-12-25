@@ -263,6 +263,7 @@ export const qk = {
     adminSettings: () => ["adminSettings"] as const,
     serverBackup: () => ["serverBackup"] as const,
     serverBackupFile: () => ["serverBackupFile"] as const,
+    serverStorage: () => ["serverStorage"] as const,
     newVersion: () => ["newVersion"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
     topologyHistories: (projectId: string) => ["topology", projectId, "history"] as const,

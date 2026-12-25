@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
 // contact has hosts be in contact at the world's time.
@@ -208,5 +209,25 @@ func TestHostEventsLate(t *testing.T) {
 	r.must(err)
 	if n != 2 {
 		t.Fatalf("%d messages deleted, want 2", n)
+	}
+}
+
+// While the server cannot write, last_seen_at grows old though the agents are
+// connected. Right after that no host counts as gone, neither for the messages
+// nor for the alerts.
+func TestNoHostGoneByFailedWrites(t *testing.T) {
+	r, _, ids := hostWorld(t, 2)
+	r.rule(storage.AlertHostOffline)
+	allow := storagetest.BlockWrites(t, r.db)
+	if err := r.db.Heartbeat(r.fleet.Hosts[0][0].AgentID).Beat(t.Context(), r.now, nil); err == nil {
+		t.Fatal("the heartbeat was written")
+	}
+	allow()
+	r.wantTold("one was heard again, the other not yet", r.after(time.Hour, ids[0]), "")
+	r.must(r.e.Timer(t.Context()))
+	var n int
+	r.must(r.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM alerts`).Scan(&n))
+	if n != 0 {
+		t.Errorf("%d alerts", n)
 	}
 }

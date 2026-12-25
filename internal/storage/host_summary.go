@@ -57,11 +57,12 @@ func (r *HostRepo) Summary(ctx context.Context, reach HostReach, projectID strin
 	online, recent := o.OnlineAfter.UTC(), o.RecentAfter.UTC()
 	reached, reachArgs := reach.ofHosts()
 	in, waiting := inList(append([]string{""}, o.Waiting...))
-	away := `approval_status = 'approved' AND NOT ` + hostOnlineSQL("hosts") + ` AND id `
+	isOnline := r.of.heard(ctx).onlineSQL("hosts")
+	away := `approval_status = 'approved' AND NOT ` + isOnline + ` AND id `
 	gone := append(append([]any{online}, waiting...), recent)
 	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(CASE WHEN approval_status = 'approved' THEN 1 END),
-		       COUNT(CASE WHEN `+hostOnlineSQL("hosts")+` THEN 1 END),
+		       COUNT(CASE WHEN `+isOnline+` THEN 1 END),
 		       COUNT(CASE WHEN `+away+`IN (`+in+`) THEN 1 END),
 		       COUNT(CASE WHEN `+away+`NOT IN (`+in+`) AND last_seen_at > ? THEN 1 END),
 		       COUNT(CASE WHEN approval_status = 'pending' THEN 1 END)

@@ -24,10 +24,6 @@ type InstallTokensHandler struct {
 	enroll *enrollment.Service
 	ops    *operations.Service
 
-	// distributorBase is what "/api/v1/install/<id>" is appended to in the
-	// commands for admins. It is configured, never taken from a request.
-	distributorBase string
-
 	// allowHost, when set, vets the host of server_endpoint: agents
 	// bind that hostname into the link handshake and the server only
 	// answers for the hostnames it allows.
@@ -39,12 +35,11 @@ type InstallTokensHandler struct {
 	dist *core.Distributor
 }
 
-func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distributorBase string, dist *core.Distributor) *InstallTokensHandler {
+func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, dist *core.Distributor) *InstallTokensHandler {
 	h := &InstallTokensHandler{
-		db:              db,
-		enroll:          enroll,
-		distributorBase: distributorBase,
-		dist:            dist,
+		db:     db,
+		enroll: enroll,
+		dist:   dist,
 	}
 	h.ops = h.newOps()
 	return h
@@ -224,7 +219,8 @@ func toInstallListItem(t *storage.InstallDownloadToken, now time.Time) installLi
 //
 // @Summary     Create an install link
 // @Description Answers commands to paste on a host: they download the agent, install it
-// @Description and enroll it. The link is shown only this once. Needs hosts:enroll.
+// @Description and enroll it. The link is shown only this once. Needs hosts:enroll,
+// @Description and admin:settings for a server_endpoint that is new to the server, which then remembers it.
 // @ID          issue_install_artifact
 // @Tags        enrollment
 // @Accept      json
@@ -232,7 +228,7 @@ func toInstallListItem(t *storage.InstallDownloadToken, now time.Time) installLi
 // @Param       pid path string true "Project ID"
 // @Param       body body issueInstallRequest true "Where the agents connect, and limits"
 // @Success     201 {object} issueInstallResponse
-// @Failure     400 {object} errorJSON "invalid body, or a server_endpoint this server does not answer agents on"
+// @Failure     400 {object} errorJSON "invalid body, or a server_endpoint this server does not know"
 // @Failure     403 {object} deniedJSON "missing hosts:enroll"
 // @Failure     404 {object} errorJSON "no such project"
 // @Failure     503 {object} errorJSON "not configured"
@@ -265,8 +261,8 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		return
 	}
 
-	scriptInsecure, scriptStrict, scriptDefault, _ := h.renderInstallCommands(res.PlaintextDownloadToken, res.TargetOS)
-	bundleInsecure, bundleStrict, _, _ := h.renderBundleCommands(c.Request.Context(), res.PlaintextDownloadToken, res.TargetOS)
+	scriptInsecure, scriptStrict, scriptDefault, _ := renderInstallCommands(res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS)
+	bundleInsecure, bundleStrict, _, _ := renderBundleCommands(c.Request.Context(), res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS)
 	through, throughUntil := installThrough(res)
 	c.JSON(http.StatusCreated, issueInstallResponse{
 		ThroughHosts:          through,
@@ -284,8 +280,14 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		InstallCommandsStrict: scriptStrict,
 		BundleCommands:        bundleInsecure,
 		BundleCommandsStrict:  bundleStrict,
-		BundleURL:             h.distributorBase + "/api/v1/install/" + res.PlaintextDownloadToken + "?format=bundle",
+		BundleURL:             installURL(res.ServerEndpoint, res.PlaintextDownloadToken) + "?format=bundle",
 	})
+}
+
+// installURL is the link on the server at endpoint: the address where the agent
+// will find the server is also where it is downloaded.
+func installURL(endpoint, token string) string {
+	return "https://" + endpoint + "/api/v1/install/" + token
 }
 
 // renderInstallCommands returns the one-liner for every downloader
@@ -294,10 +296,10 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 //
 // The token has only base32 characters, "." and "_", so it needs no escaping in
 // a URL.
-func (h *InstallTokensHandler) renderInstallCommands(
-	token, targetOS string,
+func renderInstallCommands(
+	endpoint, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
-	url := h.distributorBase + "/api/v1/install/" + token
+	url := installURL(endpoint, token)
 	if downloaderOSFamily(targetOS) == osFamilyWindows {
 		// Server-side os hint helps the distributor pick PS1 vs the
 		// POSIX script when it serves the URL. Unix targets get the
@@ -316,10 +318,10 @@ func (h *InstallTokensHandler) renderInstallCommands(
 // renderBundleCommands is the same for bundles: `?format=bundle` returns only
 // the pinst_ token, and the command gives that to platypus-agent instead of
 // piping a script to a shell. A bundle is the same for every system.
-func (h *InstallTokensHandler) renderBundleCommands(
-	ctx context.Context, token, targetOS string,
+func renderBundleCommands(
+	ctx context.Context, endpoint, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
-	bundleURL := h.distributorBase + "/api/v1/install/" + token + "?format=bundle"
+	bundleURL := installURL(endpoint, token) + "?format=bundle"
 	// Best effort: without the key the bundle's own copy applies.
 	serverKey, _ := core.InstallServerKey(ctx)
 	return renderBundleCommandsFor(bundleURL, targetOS, serverKey)

@@ -188,8 +188,7 @@ sudo systemctl start platypus-server
 **Kubernetes**: see [the Helm guide](deploy-kubernetes.md#backup-and-restore).
 
 Agents reconnect by themselves if the server has the same address as before. For
-another address, see `--external-addr` in the [configuration](configuration.md) and
-install the agents again.
+another address, see [The server gets a new address](agent-link.md#the-server-gets-a-new-address).
 
 What happened after the backup is gone:
 

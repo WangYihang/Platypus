@@ -300,7 +300,7 @@ export interface AlertChannelCreateRequest {
      * add one also needs activity:read, and enrollment_token.created
      * hosts:enroll.
      */
-    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low")[];
     /**
      * HostEvents has the channel told of hosts that go online or offline, with
      * what is known of them. To turn it on also needs hosts:read and
@@ -393,7 +393,7 @@ export interface AlertChannelFields {
      * add one also needs activity:read, and enrollment_token.created
      * hosts:enroll.
      */
-    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low")[];
     /**
      * HostEvents has the channel told of hosts that go online or offline, with
      * what is known of them. To turn it on also needs hosts:read and
@@ -459,7 +459,7 @@ export interface AlertChannelView {
     created_at_ms: number;
     enabled: boolean;
     /** Events are the other events it is told of. */
-    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low")[];
     /** HostEvents: it is told of hosts that go online or offline. */
     host_events: boolean;
     /**
@@ -2023,6 +2023,17 @@ export interface CaResponse {
     serial_counter: number;
 }
 
+export interface CannotSave {
+    /**
+     * FreeBytes and TotalBytes are of the disk of the database, for who has
+     * admin:settings; absent if the database is PostgreSQL.
+     */
+    free_bytes?: number;
+    problem: "disk_full" | "read_only" | "io_error";
+    since: string;
+    total_bytes?: number;
+}
+
 export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "commands" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen";
 
 export interface CapabilityScope {
@@ -2134,7 +2145,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "host_preparing" | "not_run" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | "display_ended";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "host_preparing" | "not_run" | "would_delete" | "upload_position" | "no_space" | "cannot_save" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | "display_ended";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -3693,6 +3704,11 @@ export interface HostFacet {
 }
 
 export interface HostFacets {
+    /**
+     * LastAddress is the address of the server that the host which connected
+     * last had used, while none is online.
+     */
+    last_address?: string;
     machine_type: HostFacet[];
     /**
      * Machines is how many machines the hosts run on, as far as they are known
@@ -7617,14 +7633,28 @@ export interface ServerBackupJSON {
 }
 
 export interface ServerChannelView {
-    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low")[];
     host_events: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
     least_severity?: "critical" | "high" | "medium" | "low" | "info";
     name: string;
 }
 
+export interface ServerDisk {
+    free_bytes: number;
+    holds: ("data" | "database" | "recordings")[];
+    /** Level is empty while there is enough room. */
+    level: "" | "low" | "critical";
+    /** Path is a directory of the server on it. */
+    path: string;
+    total_bytes: number;
+    /** WarnBelowBytes is the free space below which level is low. */
+    warn_below_bytes: number;
+}
+
 export interface ServerInfoResponse {
+    /** CannotSave is absent while all is well. */
+    cannot_save?: CannotSave;
     commit: string;
     /** Of one core: above 100 several are busy. */
     cpu_percent: number;
@@ -7654,6 +7684,12 @@ export interface ServerInfoResponse {
     total_session_count?: number;
     /** Build metadata. */
     version: string;
+}
+
+export interface ServerStorage {
+    disks: ServerDisk[];
+    /** Parts are what is in the data directory, the largest first. */
+    parts: StoragePart[];
 }
 
 export interface Service {
@@ -7894,6 +7930,12 @@ export interface StorageHostRef {
     hostname: string;
     id: string;
     last_seen_at: string;
+}
+
+export interface StoragePart {
+    bytes: number;
+    /** Name: files are those of bulk tasks, agents the downloads for hosts. */
+    name: "database" | "recordings" | "backups" | "agents" | "plugins" | "files" | "other";
 }
 
 export interface SupervisedJSON {

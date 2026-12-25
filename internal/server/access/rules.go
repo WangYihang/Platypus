@@ -134,6 +134,7 @@ admin:roles
 admin:settings
 	GET /api/v1/admin/backup
 	GET /api/v1/admin/new-version
+	GET /api/v1/admin/storage
 	POST /api/v1/admin/new-version/:version/hide
 	GET /api/v1/admin/second-factor
 	GET /api/v1/admin/settings

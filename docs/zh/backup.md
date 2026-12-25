@@ -160,8 +160,7 @@ sudo systemctl start platypus-server
 
 **Kubernetes**：见 [Helm 指南](deploy-kubernetes.md#备份和恢复)。
 
-服务端的地址不变时，agent 会自己重新连接。如果地址变了，见[配置参考](configuration.md)里的
-`--external-addr`，并重新安装 agent。
+服务端的地址不变时，agent 会自己重新连接。如果地址变了，见[服务端的地址变更](agent-link.md#服务端的地址变更)。
 
 备份之后发生的事情都会丢失：
 

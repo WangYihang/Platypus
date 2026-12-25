@@ -42,6 +42,9 @@ type AgentHandlerDeps struct {
 	// OnRelayHosts hears STREAM_TYPE_RELAY_HOSTS (#595). Nil rejects it.
 	OnRelayHosts func(*v2pb.RelayHosts)
 
+	// OnServerAddresses hears STREAM_TYPE_SERVER_ADDRESSES. Nil rejects it.
+	OnServerAddresses func([]string)
+
 	// Open, when set, counts the streams of the server that are open:
 	// terminals, transfers, tunnels, requests.
 	Open *atomic.Int64
@@ -162,13 +165,11 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 		return
 	}
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS && deps.OnRelayHosts != nil {
-		defer func() { _ = stream.Close() }()
-		var hosts v2pb.RelayHosts
-		if err := link.ReadFrame(stream, &hosts); err != nil {
-			log.Warn("agent: malformed relay hosts: %v", err)
-			return
-		}
-		deps.OnRelayHosts(&hosts)
+		readNotice(stream, &v2pb.RelayHosts{}, deps.OnRelayHosts)
+		return
+	}
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_SERVER_ADDRESSES && deps.OnServerAddresses != nil {
+		readNotice(stream, &v2pb.ServerAddresses{}, func(m *v2pb.ServerAddresses) { deps.OnServerAddresses(m.GetAddresses()) })
 		return
 	}
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_TCP_CONNECT && deps.TCPConnect != nil {
@@ -189,6 +190,16 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 		return
 	}
 	dispatchAgentStream(ctx, hdr, stream, deps)
+}
+
+// readNotice gives take the message m, the only one of stream.
+func readNotice[M proto.Message](stream io.ReadCloser, m M, take func(M)) {
+	defer func() { _ = stream.Close() }()
+	if err := link.ReadFrame(stream, m); err != nil {
+		log.Warn("agent: malformed %s: %v", m.ProtoReflect().Descriptor().Name(), err)
+		return
+	}
+	take(m)
 }
 
 // dispatchAgentStream picks the handler for hdr.Type. Unknown

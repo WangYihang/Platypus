@@ -4,16 +4,20 @@ package agent
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // The lock is between processes, so these tests run this test binary as
@@ -26,9 +30,28 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	case "main": // the agent itself
 		os.Exit(Main())
+	case "lock": // the start of the agent
+		opts, err := options.InitOptions()
+		if err != nil {
+			panic(err)
+		}
+		lockInstance(quietLogger(), opts)
 	case "idle": // an agent without the lock
 		fmt.Println("ready")
 		time.Sleep(time.Minute)
+	case "take": // an agent that takes a new address
+		dir := os.Args[len(os.Args)-1]
+		l := newInstanceLock(quietLogger(), dir)
+		if err := l.acquire(0); err != nil {
+			os.Exit(1)
+		}
+		s := knownServers(quietLogger(), &options.Options{}, dir)
+		fmt.Println("ready")
+		watchNewServer(context.Background(), quietLogger(), s, func() (func(), bool) { return func() {}, true }, func() error {
+			rememberServer(quietLogger(), serverOpts(s.current()), dir)
+			return nil
+		})
+		runtime.KeepAlive(l)
 	case "hold", "reexec":
 		l := newInstanceLock(quietLogger(), os.Args[len(os.Args)-1])
 		if err := l.acquire(0); err != nil {
@@ -146,6 +169,49 @@ func TestSecondAgentIsRefused(t *testing.T) {
 			}
 			if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) != 1 {
 				t.Errorf("the refused agent left %v", left)
+			}
+		})
+	}
+}
+
+// The install command of the same server gives a running agent its address, an
+// old one is replaced, and one that a service started is left alone.
+func TestInstallCommandOnAHostWithAnAgent(t *testing.T) {
+	for name, c := range map[string]struct {
+		role string
+		env  []string
+		key  string
+		exit int
+		say  string
+	}{
+		"takes it":          {role: "take", key: "key", say: "now uses the address new.test:443"},
+		"old, of systemd":   {role: "hold", key: "key", exit: 1, say: "too old to take the new address new.test:443"},
+		"old, detached":     {role: "hold", env: []string{daemonChildEnv + "=1"}, key: "key", say: "replacing the older agent"},
+		"of another server": {role: "take", key: "other", exit: 1, say: "already runs"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if name == "old, detached" && runtime.GOOS != "linux" {
+				t.Skip("only Linux tells how a process was started")
+			}
+			dir := enrolledDir(t, "key")
+			running := startHelper(t, c.role, c.env, dir)
+			go func() { _ = running.Wait() }()
+			cmd := exec.Command(os.Args[0], "--data-dir", dir, "--server", "new.test:443", "--server-key="+c.key, "token") //nolint:gosec // G204: this test binary
+			cmd.Env = append(os.Environ(), helperEnv+"=lock")
+			out, err := cmd.CombinedOutput()
+			if cmd.ProcessState.ExitCode() != c.exit || !strings.Contains(string(out), c.say) {
+				t.Fatalf("exit %v: %s; want %d and %q", err, out, c.exit, c.say)
+			}
+			want := []string(nil)
+			if c.role == "take" && c.exit == 0 {
+				want = []string{"new.test:443"}
+			}
+			if got := readServers(dir); !slices.Equal(got, want) {
+				t.Errorf("servers = %q, want %q", got, want)
+			}
+			if _, err := os.Stat(filepath.Join(dir, newServerFile)); err == nil {
+				t.Error("the file for the agent is still there")
 			}
 		})
 	}

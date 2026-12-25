@@ -1,4 +1,11 @@
 {
+    "address": {
+        "changed": "Has the address of this server changed?",
+        "why": "You opened this page at {{address}}, which the server does not know. New install commands use {{known}}.",
+        "use": "Use {{address}} from now on",
+        "ignore": "It has not changed",
+        "used": "New install commands use {{address}}. The addresses are in the server settings."
+    },
     "addServer": {
         "title": "Add a server",
         "description": "Save a Platypus server so it shows up in the rail and stays reachable with one click.",

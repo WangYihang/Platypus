@@ -36,7 +36,7 @@ type UpgradeRunner struct {
 	// hits to fetch the manifest and the binary. Resolved once at
 	// agent startup from BootstrapV2Options.EnrollURL — it's the
 	// same host the agent enrolled against.
-	DistributorBaseURL string
+	DistributorBaseURL func() string
 
 	// HTTPClient is preconfigured with the project CA in its root
 	// pool. Reused across phases so connection pooling lets the
@@ -385,7 +385,7 @@ func (u *UpgradeRunner) fail(stream io.ReadWriteCloser, err *upgradeError) error
 // message so the operator sees "404" rather than "manifest fetch
 // failed: <nothing>" when the channel typo'd.
 func (u *UpgradeRunner) fetchURL(ctx context.Context, path string) ([]byte, error) {
-	full := strings.TrimRight(u.DistributorBaseURL, "/") + path
+	full := strings.TrimRight(u.DistributorBaseURL(), "/") + path
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, full, nil)
 	if err != nil {
 		return nil, err
@@ -463,7 +463,7 @@ func (u *UpgradeRunner) download(
 	release string,
 	progressStream io.Writer,
 ) (tmpPath string, size uint64, err error) {
-	full := strings.TrimRight(u.DistributorBaseURL, "/") + "/v1/artifacts/" +
+	full := strings.TrimRight(u.DistributorBaseURL(), "/") + "/v1/artifacts/" +
 		url.PathEscape(art.OS) + "/" + url.PathEscape(art.Arch) + "/" + url.PathEscape(release)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, full, nil)
 	if err != nil {

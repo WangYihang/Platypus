@@ -216,9 +216,42 @@ systemctl disable --now platypus-agent 2>/dev/null; pkill -u "$(id -u)" platypus
 1. 给代理配置主机信任的证书，并让它在 `/api/v1/agent/link` 上放行 WebSocket 升级请求。
 2. 让代理连接服务端自己的 TLS 端口。或者用 `--listen-plain`（`PLATYPUS_LISTEN_PLAIN=1`）启动服务端，
    并把 `--listen` 设为**只有代理能访问**的地址：这时网页界面和 API 自己没有 TLS。
-3. 把 `--external-addr` 设为公网的 `host:port`。agent 使用的其他名称用 `--agent-hostname` 添加
-   （可以写多次；在 `PLATYPUS_AGENT_HOSTNAMES` 里用逗号分隔）。使用其他名称的 agent 和令牌会被拒绝。
-4. 生成新的安装命令，重新安装 agent。
+3. 把 `--external-addr` 设为公网的 `host:port`。其他地址在*管理 → 服务端设置 → 服务端地址*中添加，
+   其他名称也可以用 `--agent-hostname` 添加（可以写多次；在 `PLATYPUS_AGENT_HOSTNAMES` 里用逗号分隔）。
+   使用其他名称的 agent 会被拒绝。
+4. 把[新地址](#服务端的地址变更)告诉已有的 agent。
+
+## 服务端的地址变更
+
+只记录了旧地址的主机会离线，但主机记录会保留。处理步骤：
+
+1. 用新地址打开网页界面，以管理员身份登录。页面上方会询问地址是否已变更，选择*今后使用 …*。
+   如果已经设置了新的 `--external-addr` 并重新启动了服务端，则不会询问。
+2. 如果所有主机都已离线，*主机*页面会说明原因，并提供*生成命令*按钮。在每台主机上，以运行 agent 的用户执行这条命令。
+   其他新生成的安装命令效果相同。
+
+主机上的 agent 会改用新地址，并在几秒内重新连接。命令会显示结果，且不消耗安装令牌。
+如果该 agent 属于另一个服务端，则不做任何更改。
+
+| agent 的运行方式 | 处理方法 |
+|---|---|
+| 由安装命令启动，在后台运行 | 执行命令。macOS 上 v2.2.0 及更早版本的 agent 会提示需要修改的内容 |
+| systemd 服务 | 执行命令。v2.2.0 及更早版本的 agent 会提示需要修改的内容 |
+| Windows 服务 | 以管理员身份执行 Windows 命令 |
+| 在容器中运行 | 把容器的 `PLATYPUS_SERVER` 改为新地址，然后重新创建容器 |
+| 经由[其他主机](hosts-behind-hosts.md)连接 | 双方均为 v2.3.0 或更高版本时，中间的主机恢复后会自动恢复，无需处理 |
+
+**配置两个地址后**，其中一个失效时无需处理。在*管理 → 服务端设置 → 服务端地址*中每行填写一个地址，
+例如隧道的地址和内网地址。服务端会把这些地址告诉所有已连接的 agent（v2.3.0 或更高版本），
+agent 无法连接其中一个时，会尝试下一个。新的安装命令使用第一个地址。
+**不再由你控制的地址应当移除**，否则主机会继续尝试连接它。
+
+**Cloudflare 快速隧道**（`trycloudflare.com`）在每次启动 `cloudflared` 时都会得到新的随机名称。
+这类名称被其他地址取代后，服务端会将其从列表中移除，因为它可能分配给他人；其他地址则会保留，直到你将其移除。
+如需固定名称，请使用自己的域名创建命名隧道：先执行 `cloudflared tunnel create`，再执行 `cloudflared tunnel route dns`。
+详见 [Cloudflare 文档](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)（英文）。
+
+地址与安全的关系见[设计文档](../design/server-addresses.md#what-an-address-can-do-for-an-attacker)（英文）。
 
 ## 密钥
 

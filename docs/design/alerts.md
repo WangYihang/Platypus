@@ -374,6 +374,7 @@ off until then:
 | `plugin.installed`, `plugin.upgraded` | A host confirms the plugin a person sent to it | host, plugin id, version, `from_version` |
 | `enrollment_token.created` | An enrollment token or install command is created | its id, `type` |
 | `inspection.ended` | A run of an inspection ended (#470) | inspection id, run id, name, `result`, counts of hosts and changes |
+| `server.disk_low` | A disk of the server is low, then critical. Of no project, so only for channels of the server; on in a new one, since few messages come and after them none can | directory, `level`, free and total bytes |
 
 - *Common fields:* `id`, `event`, `at`, `actor` (type, id, name) and `url`.
 - *Never in an event:* commands, output, the shell, tokens, reasons and

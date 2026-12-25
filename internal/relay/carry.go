@@ -131,7 +131,7 @@ func (r *Relay) answer(in net.Conn, who string, req *http.Request) {
 		refuse(in, http.StatusServiceUnavailable)
 		return
 	}
-	w.Path = append([]string{r.cfg.Name}, w.Path...)
+	w.Path, w.Server = append([]string{r.cfg.Name}, w.Path...), r.cfg.Server()
 	if wait > 0 && len(w.Path) >= mostHops { // who waits has no way at all
 		select {
 		case r.needed <- struct{}{}:

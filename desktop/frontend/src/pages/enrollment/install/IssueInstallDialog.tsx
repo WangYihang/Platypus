@@ -9,6 +9,7 @@ import {
     issueInstallArtifact,
 } from "../../../lib/api";
 import { getSession } from "../../../lib/auth";
+import { withPort } from "../../../lib/serverAddress";
 import { formatSeconds } from "../../../lib/time";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -28,9 +29,6 @@ interface Props {
     onIssued: (r: IssueInstallResponse) => void;
     projectID: string;
 }
-
-// A URL leaves out the usual port, but agents need one.
-const withPort = (u: URL) => `${u.hostname}:${u.port || "443"}`;
 
 // IssueInstallDialog is the management-page form for generating a new
 // install command. Distinct from the four-step EnrollAgentWizard on

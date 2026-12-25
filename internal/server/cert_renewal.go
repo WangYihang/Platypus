@@ -21,10 +21,10 @@ func endsSoon(leaf *x509.Certificate, now time.Time) bool {
 	return leaf.NotAfter.Sub(now) < certRenewBefore
 }
 
-// keepCert runs check every certCheckEvery until ctx ends. A failed check
+// keepCert runs check every certCheckEvery, and at once after now, until ctx ends. A failed check
 // leaves the present certificate in use; each problem is logged once,
 // until another one or none takes its place.
-func keepCert(ctx context.Context, name string, check func(context.Context) error) {
+func keepCert(ctx context.Context, name string, now <-chan struct{}, check func(context.Context) error) {
 	t := time.NewTicker(certCheckEvery)
 	defer t.Stop()
 	problem := ""
@@ -33,6 +33,7 @@ func keepCert(ctx context.Context, name string, check func(context.Context) erro
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		case <-now:
 		}
 		err := check(ctx)
 		if err == nil {

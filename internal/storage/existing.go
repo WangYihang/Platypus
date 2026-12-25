@@ -29,7 +29,7 @@ func OpenExisting(url string) (*DB, error) {
 			return nil, err
 		}
 	} else {
-		connector, err := newPGConnector(url)
+		connector, err := newPGConnector(url, nil)
 		if err != nil {
 			return nil, fmt.Errorf("open postgres: %w", err)
 		}

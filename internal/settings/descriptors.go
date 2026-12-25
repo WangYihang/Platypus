@@ -299,6 +299,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete hourly usage older than this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyServerAddresses,
+		Type:        typeStringList,
+		Section:     "server",
+		Label:       "Addresses of this server",
+		Description: "HOST:PORT, one per line. New install commands use the first, and agents may use every one. The address of --external-addr always works.",
+	},
+	{
 		Key:         KeyRelayEnabled,
 		Type:        typeBool,
 		Section:     "relay",
@@ -503,6 +510,11 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return DefaultDistributorChannel
 	case KeyAlertTimeZone:
 		return ""
+	case KeyServerAddresses:
+		if r.cfg == nil || r.cfg.ExternalAddr == "" {
+			return []string{}
+		}
+		return []string{r.cfg.ExternalAddr}
 	case KeyDistributorPresignedTTL:
 		return int64(DefaultPresignedTTL.Seconds())
 	}
@@ -575,6 +587,8 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return r.DistributorChannel()
 	case KeyAlertTimeZone:
 		return r.AlertTimeZone()
+	case KeyServerAddresses:
+		return r.Addresses(context.Background())
 	case KeyDistributorPresignedTTL:
 		return int64(r.DistributorPresignedTTL().Seconds())
 	}

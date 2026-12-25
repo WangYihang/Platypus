@@ -460,7 +460,7 @@ func (d *Distributor) serveInstallScript(c *gin.Context) {
 		return
 	}
 
-	if bootstrapRes, ok := resolveBootstrapInstall(token); ok {
+	if bootstrapRes, ok := resolveBootstrapInstall(c.Request.Context(), token); ok {
 		var platforms []ManifestArtifact
 		if c.Query("format") != "bundle" {
 			platforms = d.LivePlatforms(c.Request.Context()).Artifacts

@@ -17,7 +17,7 @@ import (
 // place sets where m comes from: the project of ch, or those that a channel of
 // the server tells of.
 func (w *Channels) place(ctx context.Context, ch *storage.AlertChannel, m *message) error {
-	m.root = w.webURL + "/projects"
+	m.root = w.WebURL() + "/projects"
 	m.projects = map[string]*storage.Project{}
 	ids := []string{ch.ProjectID}
 	if m.server = ch.ProjectID == ""; m.server {

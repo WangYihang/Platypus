@@ -161,7 +161,7 @@ func upgradeAgent(t *testing.T, srv *httptest.Server, pub string) (*v2pb.Upgrade
 	}
 	progress := &progressLog{}
 	runner := &agent.UpgradeRunner{
-		DistributorBaseURL: srv.URL, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
+		DistributorBaseURL: func() string { return srv.URL }, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
 		BinaryPath: bin, CurrentVersion: "v2.0.0-rc.1", Restart: func() error { return nil },
 	}
 	_ = runner.Handle(context.Background(), progress, &v2pb.AgentUpgradeRequest{Channel: "stable"})

@@ -182,11 +182,7 @@ func linkDialOptions(id *Identity, opts BootstrapV2Options) (link.DialOptions, e
 	if block == nil || block.Type != "CERTIFICATE" {
 		return link.DialOptions{}, errors.New("agent: identity certificate is not a CERTIFICATE PEM block")
 	}
-	caPEM := opts.TLSCAPEM
-	if len(caPEM) == 0 {
-		caPEM = id.TLSCAPEM
-	}
-	tlsCfg, err := OuterTLSConfig(caPEM)
+	tlsCfg, err := OuterTLSConfig(id.tlsCAs(opts.TLSCAPEM))
 	if err != nil {
 		return link.DialOptions{}, err
 	}
@@ -195,6 +191,7 @@ func linkDialOptions(id *Identity, opts BootstrapV2Options) (link.DialOptions, e
 		TLSConfig: tlsCfg,
 		Static:    static,
 		Cert:      block.Bytes,
+		Addresses: true,
 		OnWelcome: func(w *link.Welcome) { rememberServerKeys(id, w.ServerKeys) },
 	}
 	if opts.Reach != nil {

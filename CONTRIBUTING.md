@@ -222,7 +222,7 @@ In `internal`, besides `agent`:
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`,
+- the rest: `settings`, `backup` (of the server), `datadisk` and `diskfree` (its own disks), `utils`, `apierror`, `httpgzip`,
   `hostuser` (names of users of a host), `llm`, `shellquote`, `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops),
   `rfb` and `rdp` (the protocols of VNC and RDP), `zmodem`, `website` (its address)
 
