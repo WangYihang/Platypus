@@ -109,11 +109,11 @@ func (s *Service) registerAgentRPCs() {
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "agent.sysinfo", Reads: true},
 	}, s.sysInfo(false))
 	s.BulkExec = define(s, Spec{
-		Name: "bulk_exec", Action: authz.HostsExec, SideEffect: Destructive, RateLimited: true,
+		Name: "bulk_exec", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "command.exec.bulk", Target: TargetProject},
 	}, s.bulkExec)
 	s.BulkConnect = define(s, Spec{
-		Name: "bulk_connect", Action: authz.HostsExec, SideEffect: Additive, RateLimited: true,
+		Name: "bulk_connect", Action: authz.HostsExec, HostUser: HostUserReport, SideEffect: Additive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "connection.check", Target: TargetProject},
 	}, s.bulkConnect)
 	s.BulkSysInfo = define(s, Spec{
@@ -121,7 +121,7 @@ func (s *Service) registerAgentRPCs() {
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "agent.sysinfo.bulk", Target: TargetProject, Reads: true},
 	}, s.bulkSysInfo)
 	s.BulkPluginCall = define(s, Spec{
-		Name: "bulk_plugin_call", Action: authz.RPCInvoke, SideEffect: Destructive, RateLimited: true,
+		Name: "bulk_plugin_call", Action: authz.RPCInvoke, HostUser: HostUserReport, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.call.bulk", Target: TargetProject},
 	}, s.bulkPluginCall)
 }
@@ -137,7 +137,7 @@ func (s *Service) sysInfo(classifyUnsupported bool) RunFunc[SysInfoRequest, SysI
 		if err != nil {
 			return nil, err
 		}
-		resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
+		resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
 			Payload: &v2pb.RpcRequest_SysInfo{SysInfo: &v2pb.SysInfoRequest{}},
 		}, classifyUnsupported)
 		if err != nil {
@@ -176,7 +176,7 @@ func (s *Service) bulkSysInfo(ctx context.Context, c *Call, req *BulkSysInfoRequ
 		return nil, err
 	}
 	c.setMeta("agents", len(req.Agents))
-	return s.fanOut(ctx, &req.BulkRequest, &v2pb.RpcRequest{
+	return s.fanOut(ctx, c, &req.BulkRequest, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_SysInfo{SysInfo: &v2pb.SysInfoRequest{}},
 	})
 }
@@ -192,7 +192,7 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 		return nil, Errorf(apierror.CodeInvalidArgument, "method is required")
 	}
 	c.setMeta("agents", len(req.Agents))
-	res, err := s.fanOut(ctx, &req.BulkRequest, &v2pb.RpcRequest{
+	res, err := s.fanOut(ctx, c, &req.BulkRequest, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
 			PluginId: req.PluginID, Method: req.Method, Payload: req.Payload, TimeoutMs: req.TimeoutMs,
 		}},
@@ -206,10 +206,10 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 	return res, nil
 }
 
-// fanOut sends rpc to every agent of req, at most MaxConcurrency at a
+// fanOut sends rpc for c to every agent of req, at most MaxConcurrency at a
 // time, and classifies each outcome. Per-agent failures never fail
 // the call.
-func (s *Service) fanOut(ctx context.Context, req *BulkRequest, rpc *v2pb.RpcRequest) (*BulkResult, error) {
+func (s *Service) fanOut(ctx context.Context, c *Call, req *BulkRequest, rpc *v2pb.RpcRequest) (*BulkResult, error) {
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
@@ -217,7 +217,7 @@ func (s *Service) fanOut(ctx context.Context, req *BulkRequest, rpc *v2pb.RpcReq
 		return nil, err
 	}
 	dispatch := func(dctx context.Context, agentID string, r *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
-		return core.CallAgentRPC(dctx, s.links, agentID, r)
+		return core.CallAgentRPC(dctx, s.links, c.hostAs(), agentID, r)
 	}
 	results := core.FanOutRPC(ctx, req.Agents, rpc, core.FanOutOptions{MaxConcurrency: req.MaxConcurrency}, dispatch)
 	out := &BulkResult{Replies: make([]BulkReply, len(results))}

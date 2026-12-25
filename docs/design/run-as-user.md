@@ -1,6 +1,6 @@
 # Terminals and commands as a chosen user of the host (#618)
 
-**Status: accepted, for v2.3.0.** The decisions are at the end. Built: step 1, the agent, and of step 2 the user in roles, who may give such a role, and the test over all routes. Until the calls to agents carry the user, commands and files are refused with such a role. "Tried" means: as root on Linux.
+**Status: accepted, for v2.3.0.** The decisions are at the end. Built: step 1, the agent, and step 2, the server. Files are refused with such a role until step 3. "Tried" means: as root on Linux.
 
 **In one sentence: a role can name a user of the host, such as `deploy`, and whatever people with this role run or open on a host happens as that
 user, or not at all.**
@@ -35,7 +35,7 @@ user, or not at all.**
 
 A new field `user` in the request would be dangerous: an old agent, and an old version of the plugin `sys-process`, drop fields they do not
 know and would run the command **as root**. So the server wraps the request in a stream of a new kind, `AS_USER {user, type, request}`. An agent that does not know
-it answers `unsupported_type` and starts nothing (tried with 2.0.0). The server looks at the agent's features first, to say "update the agent". In the agent the user belongs to the **call**, not to the plugin's request. The host functions read it there, so no plugin has to pass it on and none can change it. No plugin changed.
+it answers `unsupported_type` and starts nothing (tried with 2.0.0). The server makes "upgrade the agent" of that answer. In the agent the user belongs to the **call**, not to the plugin's request. The host functions read it there, so no plugin has to pass it on and none can change it. No plugin changed.
 
 The agent refuses twice: only terminals and commands may be wrapped, and in such a call a plugin gets only the host functions that start programs as the user or touch nothing of the host.
 A new host function is refused until somebody adds it to that list.
@@ -53,7 +53,7 @@ Whoever may write files as root writes a cron job and is root. So files follow.
 
 ## Every place that must follow
 
-`authz.Authorize` returns the user together with the permission. The calls to agents go through one function, which adds it; today about 30 places call agents directly, so step 2 changes them and a guard forbids new ones. No operation passes it by hand. An operation that
+`authz.Authorize` returns the user together with the permission. Every stream to an agent is opened in `internal/core`, which asks as whom and wraps it; a test finds code that goes around it. An operation that
 does not say how it works for such a role is refused, and a call or an open terminal ends when the role gets another user. The test
 calls every route and MCP tool as somebody whose role names a user, with an agent that writes down what arrives: **a program or file request without the wrapping fails the test**.
 
@@ -79,7 +79,7 @@ calls every route and MCP tool as somebody whose role names a user, with an agen
 ## Upgrade
 
 Nothing changes until a role names a user. During a rolling update an older server does not know the name. So with a name, the permissions it changes (`hosts:exec`, `files:*`, `rpc:invoke`, `plugins:manage`)
-are stored in a place of their own: the old server sees a role without them and refuses.
+are stored in a place of their own: the old server sees a role without them and refuses. And `host_user` is only taken in the document of a role, which an older server refuses because of the unknown field; as a plain field it would leave it out.
 
 ## Steps, with estimated lines without tests
 

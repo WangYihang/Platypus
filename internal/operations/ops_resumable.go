@@ -160,20 +160,20 @@ func (s *Service) registerResumable() {
 	s.ListResumableJobs = define(s, Spec{Name: "list_resumable_jobs", Action: authz.HostsRead}, s.listResumableJobs)
 	s.GetResumableJob = define(s, Spec{Name: "get_resumable_job", Action: authz.HostsRead}, s.getResumableJob)
 	s.StartResumableJob = define(s, Spec{
-		Name: "start_resumable_job", Action: authz.RPCInvoke, SideEffect: Destructive, RateLimited: true,
+		Name: "start_resumable_job", Action: authz.RPCInvoke, HostUser: HostUserReport, SideEffect: Destructive, RateLimited: true,
 		Audit: resumableAudit("resumable_job.start"),
 	}, s.startResumableJob)
 	s.CancelResumableJob = define(s, Spec{
-		Name: "cancel_resumable_job", Action: authz.RPCInvoke, SideEffect: Destructive,
+		Name: "cancel_resumable_job", Action: authz.RPCInvoke, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: resumableAudit("resumable_job.cancel"),
 	}, s.cancelResumableJob)
 	s.ListResumableSchedules = define(s, Spec{Name: "list_resumable_schedules", Action: authz.HostsRead}, s.listResumableSchedules)
 	s.CreateResumableSchedule = define(s, Spec{
-		Name: "create_resumable_schedule", Action: authz.RPCInvoke, SideEffect: Additive,
+		Name: "create_resumable_schedule", Action: authz.RPCInvoke, HostUser: HostUserReport, SideEffect: Additive,
 		Audit: resumableAudit("resumable_schedule.create"),
 	}, s.createResumableSchedule)
 	s.DeleteResumableSchedule = define(s, Spec{
-		Name: "delete_resumable_schedule", Action: authz.RPCInvoke, SideEffect: Destructive,
+		Name: "delete_resumable_schedule", Action: authz.RPCInvoke, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: resumableAudit("resumable_schedule.delete"),
 	}, s.deleteResumableSchedule)
 }

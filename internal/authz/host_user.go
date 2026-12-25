@@ -52,6 +52,14 @@ func NotAsHostUser(h HostUser) error {
 	return deny(ErrHostUser, "your role works on hosts as the user %s, and this cannot be done as that user", h.name)
 }
 
+// OtherHostUser refuses to go on with what began as another user than now.
+func OtherHostUser(now HostUser) error {
+	if now.name == "" {
+		return deny(ErrHostUser, "the role no longer names the user of the hosts that this began as")
+	}
+	return deny(ErrHostUser, "the role now works on hosts as another user, %s", now.name)
+}
+
 // Given is what an action gives to someone, or acts over: permissions, and the
 // users of the hosts that the roles with them name.
 type Given struct {

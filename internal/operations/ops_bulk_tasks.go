@@ -66,6 +66,9 @@ type BulkTaskView struct {
 	RetryOf       string `json:"retry_of,omitempty"`
 	CreatedBy     string `json:"created_by"`
 	CreatedByName string `json:"created_by_name,omitempty"`
+	// HostUser is the user of the hosts that it runs as, because of the role of
+	// who started it; absent for that of the agent.
+	HostUser      string `json:"host_user,omitempty"`
 	CreatedAtMs   int64  `json:"created_at_ms"`
 	CancelledAtMs int64  `json:"cancelled_at_ms,omitempty"`
 	CancelledBy   string `json:"cancelled_by,omitempty"`
@@ -195,9 +198,10 @@ func (s *Service) registerBulkTasks() {
 	s.CancelBulkTask = define(s, Spec{
 		Name: "bulk_task_cancel", Action: authz.HostsRead, HostUser: HostUserNoHost, SideEffect: Additive, Audit: audit("bulk_task.cancel"),
 	}, s.cancelBulkTask)
-	// The new task draws on the rate limit through its own operation.
+	// The new task draws on the rate limit through its own operation, which also
+	// decides about a user of the hosts.
 	s.RetryBulkTask = define(s, Spec{
-		Name: "bulk_task_retry", Action: authz.HostsRead, SideEffect: Destructive, Audit: audit("bulk_task.retry"),
+		Name: "bulk_task_retry", Action: authz.HostsRead, HostUser: HostUserNoHost, SideEffect: Destructive, Audit: audit("bulk_task.retry"),
 	}, s.retryBulkTask)
 }
 
@@ -260,7 +264,7 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	v := BulkTaskView{
 		ID: t.ID, ProjectID: t.ProjectID, Kind: t.Kind, Title: t.Title, State: bulkTaskRunning,
 		Hosts: t.Hosts(), Counts: map[string]int{}, Selector: t.Selector, MaxConcurrency: t.MaxConcurrency,
-		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, NewHosts: t.NewHosts, RetryOf: t.RetryOf, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
+		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, NewHosts: t.NewHosts, RetryOf: t.RetryOf, HostUser: t.HostUser, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
 		CancelledAtMs: t.CancelledAt, CancelledBy: t.CancelledBy, FinishedAtMs: t.FinishedAt,
 	}
 	for _, state := range storage.BulkStates {

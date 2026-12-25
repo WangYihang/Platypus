@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/hostuser"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -106,7 +107,7 @@ func (t *execTask) on(h *storage.Host) (string, []string) {
 
 func execBulkKind(links *core.AgentLinkService) bulkKind {
 	return bulkKind{
-		action: authz.HostsExec, category: storage.CategoryCommand,
+		action: authz.HostsExec, hostUser: HostUserRuns, category: storage.CategoryCommand,
 		prepare: func(_ context.Context, task *storage.BulkTask, secrets string) (*bulkWork, error) {
 			var (
 				t   execTask
@@ -125,9 +126,9 @@ func execBulkKind(links *core.AgentLinkService) bulkKind {
 			}
 			return &bulkWork{
 				timeout: time.Duration(t.TimeoutMs)*time.Millisecond + execReplyGrace,
-				run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+				run: func(ctx context.Context, h *storage.Host, as authz.HostUser, _ func(string)) bulkOutcome {
 					command, args := t.on(h)
-					resp, err := core.CallAgentRPC(ctx, links, h.AgentID, &v2pb.RpcRequest{
+					resp, err := core.CallAgentRPC(ctx, links, as, h.AgentID, &v2pb.RpcRequest{
 						Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
 							Command: command, Args: args, Cwd: t.Cwd, Env: env, TimeoutMs: t.TimeoutMs,
 						}},
@@ -176,6 +177,9 @@ func callFailed(agentID string, err error) bulkOutcome {
 		offline *core.ErrAgentNotConnected
 		unsent  *link.NotSentError
 	)
+	if refused, ok := errors.AsType[*core.HostUserError](err); ok {
+		return bulkOutcome{state: storage.BulkFailed, code: hostUserCode(refused), err: err.Error()}
+	}
 	switch {
 	case errors.As(err, &offline):
 		return bulkOutcome{state: storage.BulkOffline, err: offlineReplyPrefix + agentID}
@@ -185,6 +189,14 @@ func callFailed(agentID string, err error) bulkOutcome {
 		err = errors.New("no response")
 	}
 	return bulkOutcome{state: storage.BulkUnknown, code: bulkCodeNoReply, err: err.Error()}
+}
+
+// hostUserCode is the code of a host that could not become the user.
+func hostUserCode(e *core.HostUserError) string {
+	if e.Code == hostuser.CodeUnsupported {
+		return string(apierror.CodeNeedsAgentUpgrade)
+	}
+	return e.Code
 }
 
 func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (*BulkResult, error) {
@@ -280,6 +292,7 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 		t.ID = uuid.NewString()
 	}
 	t.ProjectID, t.Selector = c.Resource.ProjectID, req.Selector
+	t.HostUser = s.bulk.kinds[t.Kind].hostUser.on(c.As).Name()
 	t.CreatedBy, t.CreatedAt = c.Caller.UserID, time.Now().UnixMilli()
 	if c.Caller.Token {
 		t.TokenID = c.Caller.TokenID

@@ -103,9 +103,19 @@ type createRoleRequest struct {
 	IsProject   bool     `json:"is_project,omitempty" example:"true"`
 	Permissions []string `json:"permissions,omitempty" example:"hosts:read,files:write"`
 	// HostUser is the user of the hosts that people with the role work as,
-	// "" for the agent's own; only for a role in projects.
-	HostUser string `json:"host_user,omitempty" example:"deploy"`
+	// without it that of the agent; only for a role in projects. It needs
+	// version 1 and kind role: a server before 2.3.0 then refuses it, where it
+	// would leave a field out that it does not know.
+	HostUser string `json:"host_user,omitempty"`
+	// Version and Kind make the body a document.
+	Version int    `json:"version,omitempty"`
+	Kind    string `json:"kind,omitempty"`
 }
+
+// hostUserAsField is the answer to a host_user that is not in a document. An
+// older server beside this one would leave it out, and the role would work with
+// the rights of the agent; a document it refuses.
+const hostUserAsField = "host_user is only taken in a document of kind role: send version 1 and kind role with it, and to change a role the whole document with PUT"
 
 type updateRoleRequest struct {
 	// Pointer-typed so a missing field stays unchanged. The
@@ -116,8 +126,8 @@ type updateRoleRequest struct {
 	IsGlobal    *bool     `json:"is_global,omitempty"`
 	IsProject   *bool     `json:"is_project,omitempty"`
 	Permissions *[]string `json:"permissions,omitempty"`
-	// HostUser "" is the agent's own user.
-	HostUser *string `json:"host_user,omitempty" example:"deploy"`
+	// HostUser is refused: hostUserAsField.
+	HostUser *string `json:"host_user,omitempty" swaggerignore:"true"`
 	proofBody
 }
 
@@ -242,9 +252,13 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), "invalid body")
 		return
 	}
+	if doc == nil && body.HostUser != "" {
+		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), "%s", hostUserAsField)
+		return
+	}
 	req := &operations.CreateRoleRequest{
 		Slug: body.Slug, Name: body.Name, Description: body.Description,
-		IsGlobal: body.IsGlobal, IsProject: body.IsProject, Permissions: body.Permissions, HostUser: body.HostUser,
+		IsGlobal: body.IsGlobal, IsProject: body.IsProject, Permissions: body.Permissions,
 	}
 	if doc != nil {
 		req = operations.NewRoleFromDocument(doc)
@@ -284,9 +298,11 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	var req updateRoleRequest
 	doc, err := readAccessBody(c, accessdoc.KindRole, &req)
-	if err != nil || doc != nil {
+	if err != nil || doc != nil || req.HostUser != nil {
 		msg := "invalid body"
-		if doc != nil { // read as fields, its limits would be ignored
+		if err == nil && doc == nil {
+			msg = hostUserAsField
+		} else if doc != nil { // read as fields, its limits would be ignored
 			msg = "a document replaces the role: send it with PUT"
 		}
 		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}), "%s", msg)
@@ -294,7 +310,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	}
 	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{
 		Slug: c.Param("slug"), Name: req.Name, Description: req.Description,
-		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions, HostUser: req.HostUser, Proof: req.proof(),
+		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions, Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)

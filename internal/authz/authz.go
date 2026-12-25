@@ -315,6 +315,8 @@ type Grant struct {
 	// MadeBy is the user who made the URL. Only the activity log uses it:
 	// whoever has the URL may use it.
 	MadeBy string
+	// As is as whom the file is read: as when the URL was made.
+	As HostUser
 }
 
 // authenticated reports whether p is a verified subject: a user or a
@@ -573,7 +575,7 @@ func (a *Authorizer) decide(ctx context.Context, p *Principal, action Action, re
 		return HostUser{}, deny(ErrForbidden, "no action declared")
 	}
 	if p.Grant != nil {
-		return HostUser{}, grantAllows(p.Grant, action, res)
+		return p.Grant.As, grantAllows(p.Grant, action, res)
 	}
 	if p.Agent != nil {
 		return HostUser{}, agentAllows(p.Agent, action, res)

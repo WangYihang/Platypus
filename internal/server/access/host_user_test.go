@@ -35,12 +35,14 @@ var byAgent = lines(`
 	PLUGIN_MGMT get_logs
 	PLUGIN_MGMT list
 	RPC config_audit
+	RPC connect_check
 	RPC list_config_auditors
 	RPC list_security_checks
 	RPC process_list
 	RPC security_scan
 	RPC sys_info
 	TCP_CONNECT
+	plugin com.example.disk-monitor.read
 	plugin com.platypus.sys-autostart-linux.collect_autostart
 	plugin com.platypus.sys-command-history-linux.collect_history
 	plugin com.platypus.sys-containers-linux.collect_containers
@@ -78,12 +80,26 @@ var openWithHostUser = lines(`
 	GET /api/v1/projects/:pid/scripts
 	GET /api/v1/projects/:pid/scripts/:id
 	GET /api/v1/projects/:pid/transfers
+	POST /api/v1/projects/:pid/agents/bulk/connect
+	POST /api/v1/projects/:pid/agents/bulk/plugin_call
 	POST /api/v1/projects/:pid/agents/bulk/sys_info
 	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel
 	POST /api/v1/projects/:pid/inventory/compare/read
+	POST /api/v1/projects/:pid/resumable-job-schedules
+	DELETE /api/v1/projects/:pid/resumable-job-schedules/:sid
+	POST /api/v1/projects/:pid/resumable-jobs
+	POST /api/v1/projects/:pid/resumable-jobs/:jid/cancel
 	POST /api/v1/projects/:pid/transfers/:id/cancel
 	list_host_listeners
 	read_host_lists
+`)
+
+// testedElsewhere are routes that find nothing to do in this test.
+// TestRunsAsTheUserOfTheRole in internal/operations has them.
+var testedElsewhere = lines(`
+	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
+	POST /api/v1/projects/:pid/dispatch
+	POST /api/v1/projects/:pid/package_updates/install
 `)
 
 func lines(list string) map[string]bool {
@@ -312,6 +328,18 @@ var mustReach = map[string]string{
 	"fs_read": "FILE_READ",
 }
 
+// arriveAs are calls that have to arrive as the user of the host.
+var arriveAs = map[string]string{
+	"POST /api/v1/projects/:pid/agents/:agent_id/exec":              "RPC exec",
+	"POST /api/v1/projects/:pid/agents/bulk/exec":                   "RPC exec",
+	"POST /api/v1/projects/:pid/scripts/:id/run":                    "RPC exec",
+	"POST /api/v1/projects/:pid/package_updates/check":              "RPC exec",
+	"GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws":        "PROCESS_OPEN",
+	"GET /api/v1/projects/:pid/hosts/:hid/containers/:cid/logs":     "PROCESS_OPEN",
+	"POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/restart": "RPC exec",
+	"exec": "RPC exec",
+}
+
 // Whoever has a role that names a user of the hosts gets nothing done there with
 // the rights of the agent: every route and every tool, with an agent that
 // writes down what arrives.
@@ -329,6 +357,11 @@ func TestNothingArrivesWithoutTheHostUser(t *testing.T) {
 	for name := range openWithHostUser {
 		if r, ok := got[name]; !ok || r.refused() {
 			t.Errorf("%s: take it out of openWithHostUser: %s", name, r.answer)
+		}
+	}
+	for name, want := range arriveAs {
+		if want = "as " + hostUserName + ": " + want; !slices.Contains(got[name].arrived, want) {
+			t.Errorf("%s: %v arrived, want %q: %s", name, got[name].arrived, want, got[name].answer)
 		}
 	}
 	all := s.everyCall(t, a, root)
@@ -350,7 +383,7 @@ func (s *agentServer) checkHostUser(t *testing.T, name, need string, r result) {
 		}
 	}
 	works := slices.ContainsFunc(strings.Fields(need), func(p string) bool { return slices.Contains(storage.HostUserPermissions, p) })
-	if works && !strings.HasPrefix(need, "everywhere") && !wrapped && !r.refused() && !openWithHostUser[name] {
+	if works && !strings.HasPrefix(need, "everywhere") && !wrapped && !r.refused() && !openWithHostUser[name] && !testedElsewhere[name] {
 		t.Errorf("%s needs %s: it is not refused, nothing arrived as %s, and it is not in openWithHostUser: %.300s", name, need, hostUserName, r.answer)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -85,7 +86,7 @@ func TestReadProcess_Ends(t *testing.T) {
 	svc := New(Deps{DB: d.db, Links: links})
 	ctx, cancel := context.WithCancel(t.Context())
 	var got string
-	_, err := svc.readProcess(ctx, &Call{Host: d.dbA, Caller: d.operator()}, "x", nil, func(p []byte) { got += string(p); cancel() }, nil)
+	_, err := svc.readProcess(ctx, &Call{Spec: &Spec{HostUser: HostUserRuns}, As: authz.AsAgent(), Host: d.dbA, Caller: d.operator()}, "x", nil, func(p []byte) { got += string(p); cancel() }, nil)
 	if got != "one" || KindOf(err) != apierror.CodeCanceled {
 		t.Errorf("read %q, %v", got, err)
 	}

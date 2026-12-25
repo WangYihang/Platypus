@@ -19,3 +19,23 @@ func ValidName(name string) bool {
 	return name != "" && len(name) <= maxBytes && !strings.ContainsAny(name[:1], "+-") &&
 		!strings.ContainsFunc(name, bad) && strings.Trim(name, "0123456789") != ""
 }
+
+// Codes of an agent that cannot work as a user, in its StreamReject.
+const (
+	CodeNoSuchUser   = "no_such_user"
+	CodeUserIsRoot   = "user_is_root"
+	CodeCannotSwitch = "cannot_switch_user"
+	CodeBadName      = "bad_user_name"
+	CodeLookupFailed = "user_lookup_failed"
+	// CodeUnsupported is also the answer of an agent that is too old.
+	CodeUnsupported = "unsupported_type"
+)
+
+// IsCode says whether code is one of these.
+func IsCode(code string) bool {
+	switch code {
+	case CodeNoSuchUser, CodeUserIsRoot, CodeCannotSwitch, CodeBadName, CodeLookupFailed, CodeUnsupported:
+		return true
+	}
+	return false
+}

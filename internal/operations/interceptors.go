@@ -111,7 +111,11 @@ func (s *Service) nameUser(ctx context.Context, c *Call) {
 // authorize decides whether the call may run, and sets c.As. An operation that
 // does not say how it works as a user of the host is refused.
 func (s *Service) authorize(ctx context.Context, c *Call) error {
-	if err := s.authorizeScope(ctx, c); err != nil {
+	err := s.authorizeScope(ctx, c)
+	if name := c.hostAs().Name(); name != "" && c.Spec.HostUser != HostUserNoHost {
+		c.setMeta("host_user", name)
+	}
+	if err != nil {
 		return err
 	}
 	return c.takesHostUser()

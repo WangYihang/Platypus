@@ -1777,6 +1777,11 @@ export interface BulkTaskView {
     created_by: string;
     created_by_name?: string;
     finished_at_ms?: number;
+    /**
+     * HostUser is the user of the hosts that it runs as, because of the role of
+     * who started it; absent for that of the agent.
+     */
+    host_user?: string;
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
@@ -1951,7 +1956,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required" | (string & {});
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | (string & {});
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2285,14 +2290,19 @@ export interface CreateRoleRequest {
     description?: string;
     /**
      * HostUser is the user of the hosts that people with the role work as,
-     * "" for the agent's own; only for a role in projects.
+     * without it that of the agent; only for a role in projects. It needs
+     * version 1 and kind role: a server before 2.3.0 then refuses it, where it
+     * would leave a field out that it does not know.
      */
     host_user?: string;
     is_global?: boolean;
     is_project?: boolean;
+    kind?: string;
     name: string;
     permissions?: string[];
     slug: string;
+    /** Version and Kind make the body a document. */
+    version?: number;
 }
 
 export interface CreateUserRequest {
@@ -3879,6 +3889,8 @@ export interface HostWorkItem {
      */
     automatic: boolean;
     host_id: string;
+    /** HostUser is as whom it is done on the host; absent for the agent's user. */
+    host_user?: string;
     /** ID tells the entries apart. */
     id: string;
     kind: "terminal" | "desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
@@ -5991,6 +6003,11 @@ export interface RecordingView {
     host_alias?: string;
     host_hostname?: string;
     host_id: string;
+    /**
+     * HostUser is the user of the host that the shell ran as, because of the
+     * role; absent for that of the agent.
+     */
+    host_user?: string;
     id: string;
     kind: "terminal" | "desktop" | (string & {});
     project_id: string;
@@ -7717,8 +7734,6 @@ export interface UpdateRoleRequest {
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
     description?: string;
-    /** HostUser "" is the agent's own user. */
-    host_user?: string;
     is_global?: boolean;
     is_project?: boolean;
     /**

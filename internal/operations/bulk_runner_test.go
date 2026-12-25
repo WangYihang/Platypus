@@ -894,7 +894,7 @@ func TestBulkHostPanic(t *testing.T) {
 	s := newBulkServer(f.db, core.NewAgentLinkService(), "r1", "")
 	kind := s.svc.bulk.kinds[bulkKindExec]
 	kind.prepare = func(context.Context, *storage.BulkTask, string) (*bulkWork, error) {
-		return &bulkWork{timeout: time.Minute, run: func(_ context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+		return &bulkWork{timeout: time.Minute, run: func(_ context.Context, h *storage.Host, _ authz.HostUser, _ func(string)) bulkOutcome {
 			if h.ID == f.hostA.ID {
 				panic("unexpected answer")
 			}

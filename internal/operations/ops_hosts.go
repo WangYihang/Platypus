@@ -455,7 +455,7 @@ func (s *Service) listProcesses(ctx context.Context, c *Call, req *ListProcesses
 	if sortBy == "" {
 		sortBy = "cpu"
 	}
-	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
+	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_ProcessList{ProcessList: &v2pb.ProcessListRequest{TopN: top, SortBy: sortBy}},
 	}, false)
 	if err != nil {

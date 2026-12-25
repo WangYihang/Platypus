@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -64,7 +65,7 @@ func TestCallAgentRPC_Roundtrip(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	resp, err := CallAgentRPC(ctx, svc, "agent-x", &v2pb.RpcRequest{
+	resp, err := CallAgentRPC(ctx, svc, authz.AsAgent(), "agent-x", &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{Command: "date"}},
 	})
 	if err != nil {
@@ -79,7 +80,7 @@ func TestCallAgentRPC_Roundtrip(t *testing.T) {
 
 func TestCallAgentRPC_UnknownAgent(t *testing.T) {
 	svc := NewAgentLinkService()
-	_, err := CallAgentRPC(context.Background(), svc, "missing", &v2pb.RpcRequest{})
+	_, err := CallAgentRPC(context.Background(), svc, authz.AsAgent(), "missing", &v2pb.RpcRequest{})
 	if err == nil {
 		t.Fatal("want error for unknown agent id")
 	}

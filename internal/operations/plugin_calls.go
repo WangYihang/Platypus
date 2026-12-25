@@ -197,7 +197,13 @@ func (s *Service) authorizePluginCall(ctx context.Context, c *Call, ref *PluginR
 		return err
 	}
 	for _, action := range needs {
-		if _, err := s.authz.Authorize(ctx, &c.Caller.Principal, action, c.Resource); err != nil {
+		as, err := s.authz.Authorize(ctx, &c.Caller.Principal, action, c.Resource)
+		if err == nil && as.Name() != "" && action != authz.RPCInvoke {
+			// It runs a program, or opens a file, and the plugin does so with the
+			// rights of the agent.
+			err = authz.NotAsHostUser(as)
+		}
+		if err != nil {
 			return fromAuthz(err)
 		}
 	}

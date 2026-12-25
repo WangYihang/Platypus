@@ -185,7 +185,7 @@ func (s *Service) registerScripts() {
 		Name: "script_delete", Action: authz.HostsExec, SideEffect: Destructive, Audit: audit("script.delete", false),
 	}, s.deleteScript)
 	s.RunScript = define(s, Spec{
-		Name: "script_run", Action: authz.HostsExec, SideEffect: Destructive, RateLimited: true, Audit: audit("script.run", false),
+		Name: "script_run", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true, Audit: audit("script.run", false),
 	}, s.runScript)
 }
 

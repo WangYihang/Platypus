@@ -103,10 +103,10 @@ func (s *Service) recheckEvery() time.Duration {
 
 // mayStillUse is nil while caller, as they are now, may do action on
 // host, as it is now, and says as whom. Only an *authz.Denied or an *accessEnd
-// is a no. A signed URL has no answer to as whom.
+// is a no.
 func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.Action, host *storage.Host) (authz.HostUser, error) {
 	if caller.Grant != nil {
-		return authz.HostUser{}, nil // a signed URL: whoever has it may use it, for one file only
+		return caller.Grant.As, nil // a signed URL: whoever has it may use it, for one file only
 	}
 	p, err := s.principalNow(ctx, caller)
 	if err != nil {

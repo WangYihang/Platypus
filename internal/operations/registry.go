@@ -83,10 +83,26 @@ const (
 	HostUserRefused HostUserRule = iota
 	// HostUserNoHost is for what only reads or writes the database.
 	HostUserNoHost
-	// HostUserReport is for what the agent reads by itself for everybody, and
-	// the caller cannot say what: inventory and reports.
+	// HostUserReport is for what the agent does by itself for everybody, and
+	// the caller cannot say what to run or open: inventory, reports, and a
+	// connection that any user of the host could make.
 	HostUserReport
+	// HostUserRuns is for what runs programs on a host: they run as that user.
+	// The operation passes Call.hostAs to every call to an agent, and the agent
+	// refuses what it cannot do as a user.
+	HostUserRuns
 )
+
+// on is as whom to call an agent for somebody who works as h.
+func (r HostUserRule) on(h authz.HostUser) authz.HostUser {
+	if r == HostUserReport && h.Decided() {
+		return authz.AsAgent()
+	}
+	return h
+}
+
+// hostAs is as whom c calls an agent.
+func (c *Call) hostAs() authz.HostUser { return c.Spec.HostUser.on(c.As) }
 
 // Scope is the resource an operation acts on, as the request names
 // it. The authorize interceptor turns it into an authz.Resource.

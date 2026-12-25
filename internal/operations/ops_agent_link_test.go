@@ -115,7 +115,7 @@ func TestAfterConnectAsksForMachineIDAgain(t *testing.T) {
 				return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_SysInfo{SysInfo: s}}
 			}, "agent-new")
 			l := &AgentLink{agent: authz.Agent{AgentID: "agent-new", ProjectID: "A"}, s: New(Deps{DB: f.db, Links: links, AgentLinks: AgentLinkDeps{
-				SystemPlugins: func(context.Context, *link.Session, *storage.Host) { installed.Store(true) },
+				SystemPlugins: func(context.Context, *core.AgentStreams, *storage.Host) { installed.Store(true) },
 			}})}
 			sess, _ := links.Get("agent-new")
 			l.afterConnect(ctx, sess)
@@ -142,7 +142,7 @@ func TestTheDrainWaitsForTheWorkOfALink(t *testing.T) {
 	begun, release := make(chan struct{}), make(chan struct{})
 	var ended atomic.Bool
 	l := &AgentLink{agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}, s: New(Deps{DB: f.db, Links: core.NewAgentLinkService(), AgentLinks: AgentLinkDeps{
-		SystemPlugins: func(context.Context, *link.Session, *storage.Host) {
+		SystemPlugins: func(context.Context, *core.AgentStreams, *storage.Host) {
 			close(begun)
 			<-release
 			ended.Store(true)

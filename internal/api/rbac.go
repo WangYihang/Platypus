@@ -267,7 +267,7 @@ func (r *RBAC) RequireFsReadAuth(signer *PreviewSigner) gin.HandlerFunc {
 				abortUnauthorized(c, "invalid preview token")
 				return
 			}
-			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: pid, AgentID: aid, Path: path, MadeBy: user})
+			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: pid, AgentID: aid, Path: path, MadeBy: user, As: authz.AsAgent()})
 			c.Next()
 			return
 		}

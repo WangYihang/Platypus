@@ -15,3 +15,8 @@ CREATE TABLE role_host_user_permissions (
     perm_slug TEXT NOT NULL REFERENCES permissions(slug) ON DELETE CASCADE,
     PRIMARY KEY (role_slug, perm_slug)
 );
+
+-- As whom a bulk task runs, a terminal ran, and somebody works on a host now.
+ALTER TABLE bulk_tasks ADD COLUMN host_user TEXT NOT NULL DEFAULT '';
+ALTER TABLE terminal_recordings ADD COLUMN host_user TEXT NOT NULL DEFAULT '';
+ALTER TABLE host_work ADD COLUMN host_user TEXT NOT NULL DEFAULT '';

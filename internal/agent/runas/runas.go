@@ -13,11 +13,11 @@ import (
 
 // Codes of an Error. The server reads them from a StreamReject.
 const (
-	CodeNoSuchUser   = "no_such_user"
-	CodeUserIsRoot   = "user_is_root"
-	CodeCannotSwitch = "cannot_switch_user"
-	CodeBadName      = "bad_user_name"
-	CodeLookupFailed = "user_lookup_failed"
+	CodeNoSuchUser   = hostuser.CodeNoSuchUser
+	CodeUserIsRoot   = hostuser.CodeUserIsRoot
+	CodeCannotSwitch = hostuser.CodeCannotSwitch
+	CodeBadName      = hostuser.CodeBadName
+	CodeLookupFailed = hostuser.CodeLookupFailed
 )
 
 // Error is why a call cannot be done as a user.
