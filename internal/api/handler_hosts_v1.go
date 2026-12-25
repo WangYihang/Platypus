@@ -1,6 +1,9 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -432,8 +435,9 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// Places handles GET /projects/:pid/hosts/places. It revalidates like
-// List.
+// Places handles GET /projects/:pid/hosts/places. Its ETag is of the answer
+// itself: alerts, and what the caller may see of them, change it without the
+// revision of the host list.
 //
 // @Summary     List where a project's hosts are
 // @Description The places of the project's hosts by their public address, those with
@@ -441,7 +445,10 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 // @Description out. A place comes from the ip2region database and is approximate:
 // @Description precision says whether its city, province or only country is known, and
 // @Description a host behind a proxy or VPN is at its exit. The hosts of a place are
-// @Description listed by hosts?place=<id>. no_address counts the hosts without a
+// @Description listed by hosts?place=<id>. alerts counts the open alerts of the hosts of a
+// @Description place, of the kinds that the caller may read, and worst_alert is their highest
+// @Description severity; a muted alert is open, an acknowledged one is not. through_others counts
+// @Description the hosts that are connected through another one. no_address counts the hosts without a
 // @Description public address, unknown those with one the database does not place;
 // @Description database is false when the server has no location database. Answers
 // @Description 304 when If-None-Match names the current ETag. Needs hosts:read.
@@ -457,16 +464,21 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/places [get]
 func (h *HostsHandler) Places(c *gin.Context) {
-	pid := c.Param("pid")
-	if h.hostListUnchanged(c, pid) {
-		return
-	}
-	res, err := h.ops.HostPlaces.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
+	res, err := h.ops.HostPlaces.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, res)
+	body, err := json.Marshal(res)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	sum := sha256.Sum256(body)
+	if notModified(c, `"hp-`+hex.EncodeToString(sum[:12])+`"`) {
+		return
+	}
+	c.Data(http.StatusOK, gin.MIMEJSON+"; charset=utf-8", body)
 }
 
 // Get handles GET /projects/:pid/hosts/:hid. A host in project A must not

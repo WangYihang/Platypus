@@ -611,6 +611,36 @@ func (r *AlertsRepo) OpenBySeverity(ctx context.Context, projectID string, kinds
 	return out, rows.Err()
 }
 
+// HostAlerts are the open alerts of a host of one severity.
+type HostAlerts struct {
+	HostID   string
+	Severity string
+	Open     int
+}
+
+// OpenByHost counts the project's open alerts of these kinds that are about a
+// host, by host and severity.
+func (r *AlertsRepo) OpenByHost(ctx context.Context, projectID string, kinds []string) ([]HostAlerts, error) {
+	if len(kinds) == 0 {
+		return nil, nil
+	}
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where()
+	rows, err := r.db.QueryContext(ctx, `SELECT host_id, severity, COUNT(*) FROM alerts WHERE `+where+` AND host_id <> '' GROUP BY host_id, severity`, args...) //nolint:gosec // G202: constant fragments, values bound
+	if err != nil {
+		return nil, fmt.Errorf("alerts: count by host: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []HostAlerts
+	for rows.Next() {
+		var a HostAlerts
+		if err := rows.Scan(&a.HostID, &a.Severity, &a.Open); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 // Acknowledge marks the open ones of ids as seen by user and returns how
 // many that were. Unless every id is an alert of the project and of one
 // of these kinds nothing changes, and the error is ErrNotFound.

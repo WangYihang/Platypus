@@ -6117,11 +6117,28 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostCount:
     properties:
+      alerts:
+        description: |-
+          Alerts counts the open alerts of these hosts, of the kinds that the
+          caller may read. As in alerts_summary, a muted alert is open and an
+          acknowledged one is not.
+        type: integer
       hosts:
         type: integer
       online:
         type: integer
+      worst_alert:
+        description: WorstAlert is the highest severity among them; absent without
+          any.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
     required:
+    - alerts
     - hosts
     - online
     type: object
@@ -6515,6 +6532,12 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostPlace:
     properties:
+      alerts:
+        description: |-
+          Alerts counts the open alerts of these hosts, of the kinds that the
+          caller may read. As in alerts_summary, a muted alert is open and an
+          acknowledged one is not.
+        type: integer
       city:
         type: string
       country:
@@ -6538,7 +6561,18 @@ definitions:
         description: What is known of the place; its coordinates are of that.
       province:
         type: string
+      worst_alert:
+        description: WorstAlert is the highest severity among them; absent without
+          any.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
     required:
+    - alerts
     - country
     - country_code
     - hosts
@@ -6566,12 +6600,18 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace'
         type: array
+      through_others:
+        description: |-
+          ThroughOthers counts the hosts of all of these that are connected through
+          another host, or were when they were last online.
+        type: integer
       unknown:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
     required:
     - database
     - no_address
     - places
+    - through_others
     - unknown
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostRef:
@@ -31790,7 +31830,10 @@ paths:
         out. A place comes from the ip2region database and is approximate:
         precision says whether its city, province or only country is known, and
         a host behind a proxy or VPN is at its exit. The hosts of a place are
-        listed by hosts?place=<id>. no_address counts the hosts without a
+        listed by hosts?place=<id>. alerts counts the open alerts of the hosts of a
+        place, of the kinds that the caller may read, and worst_alert is their highest
+        severity; a muted alert is open, an acknowledged one is not. through_others counts
+        the hosts that are connected through another one. no_address counts the hosts without a
         public address, unknown those with one the database does not place;
         database is false when the server has no location database. Answers
         304 when If-None-Match names the current ETag. Needs hosts:read.

@@ -3418,8 +3418,16 @@ export interface HostControlProofResponse {
 }
 
 export interface HostCount {
+    /**
+     * Alerts counts the open alerts of these hosts, of the kinds that the
+     * caller may read. As in alerts_summary, a muted alert is open and an
+     * acknowledged one is not.
+     */
+    alerts: number;
     hosts: number;
     online: number;
+    /** WorstAlert is the highest severity among them; absent without any. */
+    worst_alert?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
 }
 
 export interface HostDiskSpace {
@@ -3657,6 +3665,12 @@ export interface HostNoteView {
 }
 
 export interface HostPlace {
+    /**
+     * Alerts counts the open alerts of these hosts, of the kinds that the
+     * caller may read. As in alerts_summary, a muted alert is open and an
+     * acknowledged one is not.
+     */
+    alerts: number;
     city?: string;
     country: string;
     country_code: string;
@@ -3669,6 +3683,8 @@ export interface HostPlace {
     /** What is known of the place; its coordinates are of that. */
     precision: Precision;
     province?: string;
+    /** WorstAlert is the highest severity among them; absent without any. */
+    worst_alert?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
 }
 
 export interface HostPlacesResult {
@@ -3684,6 +3700,11 @@ export interface HostPlacesResult {
     no_address: HostCount;
     /** Places have the most hosts first. */
     places: HostPlace[];
+    /**
+     * ThroughOthers counts the hosts of all of these that are connected through
+     * another host, or were when they were last online.
+     */
+    through_others: number;
     unknown: HostCount;
 }
 

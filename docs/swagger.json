@@ -12472,7 +12472,7 @@
         },
         "/api/v1/projects/{pid}/hosts/places": {
             "get": {
-                "description": "The places of the project's hosts by their public address, those with\nthe most hosts first, for a map. Hosts waiting for approval are left\nout. A place comes from the ip2region database and is approximate:\nprecision says whether its city, province or only country is known, and\na host behind a proxy or VPN is at its exit. The hosts of a place are\nlisted by hosts?place=\u003cid\u003e. no_address counts the hosts without a\npublic address, unknown those with one the database does not place;\ndatabase is false when the server has no location database. Answers\n304 when If-None-Match names the current ETag. Needs hosts:read.",
+                "description": "The places of the project's hosts by their public address, those with\nthe most hosts first, for a map. Hosts waiting for approval are left\nout. A place comes from the ip2region database and is approximate:\nprecision says whether its city, province or only country is known, and\na host behind a proxy or VPN is at its exit. The hosts of a place are\nlisted by hosts?place=\u003cid\u003e. alerts counts the open alerts of the hosts of a\nplace, of the kinds that the caller may read, and worst_alert is their highest\nseverity; a muted alert is open, an acknowledged one is not. through_others counts\nthe hosts that are connected through another one. no_address counts the hosts without a\npublic address, unknown those with one the database does not place;\ndatabase is false when the server has no location database. Answers\n304 when If-None-Match names the current ETag. Needs hosts:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -37519,15 +37519,31 @@
         "github_com_WangYihang_Platypus_internal_operations.HostCount": {
             "type": "object",
             "required": [
+                "alerts",
                 "hosts",
                 "online"
             ],
             "properties": {
+                "alerts": {
+                    "description": "Alerts counts the open alerts of these hosts, of the kinds that the\ncaller may read. As in alerts_summary, a muted alert is open and an\nacknowledged one is not.",
+                    "type": "integer"
+                },
                 "hosts": {
                     "type": "integer"
                 },
                 "online": {
                     "type": "integer"
+                },
+                "worst_alert": {
+                    "description": "WorstAlert is the highest severity among them; absent without any.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 }
             }
         },
@@ -38066,6 +38082,7 @@
         "github_com_WangYihang_Platypus_internal_operations.HostPlace": {
             "type": "object",
             "required": [
+                "alerts",
                 "country",
                 "country_code",
                 "hosts",
@@ -38076,6 +38093,10 @@
                 "precision"
             ],
             "properties": {
+                "alerts": {
+                    "description": "Alerts counts the open alerts of these hosts, of the kinds that the\ncaller may read. As in alerts_summary, a muted alert is open and an\nacknowledged one is not.",
+                    "type": "integer"
+                },
                 "city": {
                     "type": "string"
                 },
@@ -38111,6 +38132,17 @@
                 },
                 "province": {
                     "type": "string"
+                },
+                "worst_alert": {
+                    "description": "WorstAlert is the highest severity among them; absent without any.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 }
             }
         },
@@ -38120,6 +38152,7 @@
                 "database",
                 "no_address",
                 "places",
+                "through_others",
                 "unknown"
             ],
             "properties": {
@@ -38141,6 +38174,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace"
                     }
+                },
+                "through_others": {
+                    "description": "ThroughOthers counts the hosts of all of these that are connected through\nanother host, or were when they were last online.",
+                    "type": "integer"
                 },
                 "unknown": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount"

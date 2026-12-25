@@ -3260,8 +3260,15 @@ type HostControlProofResponse struct {
 }
 
 type HostCount struct {
+	// Alerts counts the open alerts of these hosts, of the kinds that the
+	// caller may read. As in alerts_summary, a muted alert is open and an
+	// acknowledged one is not.
+	Alerts int64 `json:"alerts"`
 	Hosts  int64 `json:"hosts"`
 	Online int64 `json:"online"`
+	// WorstAlert is the highest severity among them; absent without any.
+	// One of: critical, high, medium, low, info
+	WorstAlert string `json:"worst_alert,omitzero"`
 }
 
 type HostDiskSpace struct {
@@ -3485,6 +3492,10 @@ type HostNoteView struct {
 }
 
 type HostPlace struct {
+	// Alerts counts the open alerts of these hosts, of the kinds that the
+	// caller may read. As in alerts_summary, a muted alert is open and an
+	// acknowledged one is not.
+	Alerts      int64  `json:"alerts"`
 	City        string `json:"city,omitzero"`
 	Country     string `json:"country"`
 	CountryCode string `json:"country_code"`
@@ -3497,6 +3508,9 @@ type HostPlace struct {
 	// What is known of the place; its coordinates are of that.
 	Precision Precision `json:"precision"`
 	Province  string    `json:"province,omitzero"`
+	// WorstAlert is the highest severity among them; absent without any.
+	// One of: critical, high, medium, low, info
+	WorstAlert string `json:"worst_alert,omitzero"`
 }
 
 type HostPlacesResult struct {
@@ -3507,8 +3521,11 @@ type HostPlacesResult struct {
 	// whose address the database does not place.
 	NoAddress HostCount `json:"no_address"`
 	// Places have the most hosts first.
-	Places  []HostPlace `json:"places"`
-	Unknown HostCount   `json:"unknown"`
+	Places []HostPlace `json:"places"`
+	// ThroughOthers counts the hosts of all of these that are connected through
+	// another host, or were when they were last online.
+	ThroughOthers int64     `json:"through_others"`
+	Unknown       HostCount `json:"unknown"`
 }
 
 type HostRelayRequest struct {
