@@ -361,7 +361,7 @@ The operator sets the mail server, then admins of projects can enter recipients:
 always checked, and a server without STARTTLS gets no mail with `starttls`.
 
 - A channel sends at most one mail in 5 minutes.
-- The pictures come with the mail. Nothing is fetched when somebody opens it, so nobody learns of it.
+- The logo comes with the mail. Nothing is fetched when somebody opens it, so nobody learns of it.
 - Each recipient counts as one mail, and tests count too. At the limit the channel shows until when it waits;
   the alerts come in the next mail.
 - Recipients see each other and are not asked before.

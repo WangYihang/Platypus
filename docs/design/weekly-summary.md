@@ -82,18 +82,22 @@ week, or it could not be made) the mail stays as it is now. The other kinds of c
 
 ### The look of the mail
 
-**Status: built as A, waits for the choice of the owner.** The mails about alerts and the test mail have the same frame.
+**Status: built as D, waits for the choice of the owner.** It is the look of the web UI: no fill, hairlines, one black button, and red only
+where something is critical or high. The mails about alerts and the test mail have the same frame.
 
 | | 1440 | 390 |
 |---|---|---|
-| A: as the report | ![A](weekly-summary/mail-a-1440.webp) | ![A](weekly-summary/mail-a-390.webp) |
-| A in dark mode | ![A, dark](weekly-summary/mail-a-1440-dark.webp) | ![A, dark](weekly-summary/mail-a-390-dark.webp) |
-| B: dark head, tiles as boxes | ![B](weekly-summary/mail-b-1440.webp) | ![B](weekly-summary/mail-b-390.webp) |
-| An alert, in the frame of A | ![Alert](weekly-summary/mail-alert-1440.webp) | ![Alert](weekly-summary/mail-alert-390.webp) |
+| C: the numbers as cells | ![C](weekly-summary/mail-c-1440.webp) | ![C](weekly-summary/mail-c-390.webp) |
+| C in dark mode | ![C, dark](weekly-summary/mail-c-1440-dark.webp) | ![C, dark](weekly-summary/mail-c-390-dark.webp) |
+| D: the numbers as a list | ![D](weekly-summary/mail-d-1440.webp) | ![D](weekly-summary/mail-d-390.webp) |
+| D in dark mode | ![D, dark](weekly-summary/mail-d-1440-dark.webp) | ![D, dark](weekly-summary/mail-d-390-dark.webp) |
+| An alert | ![Alert](weekly-summary/mail-alert-1440.webp) | ![Alert](weekly-summary/mail-alert-390.webp) |
+| An alert in dark mode | ![Alert, dark](weekly-summary/mail-alert-1440-dark.webp) | |
 
-- Tables and inline styles; the two pictures come with the mail (15 kB), so nothing is fetched and nobody learns that it was opened. Without
-  pictures nothing is missing. A test refuses other elements, styles and addresses.
-- Outlook on Windows shows square corners, and its own dark colours, as Gmail does. The tiles are cells of a table there.
+- Tables and inline styles; the mark comes with the mail, so nothing is fetched and nobody learns that it was opened. A test
+  refuses other elements, styles and addresses.
+- Fonts are not loaded: Geist where it is installed, else that of the system.
+- Outlook on Windows shows square corners, and its own dark colours, as Gmail does.
 
 ### The report
 
