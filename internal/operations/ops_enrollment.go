@@ -285,10 +285,16 @@ func (s *Service) revokeEnrollmentToken(ctx context.Context, c *Call, req *Enrol
 	return &Done{}, nil
 }
 
+// knowsAddress reports whether addr leads to this server: one of its addresses,
+// or a name of its own with any port.
+func (s *Service) knowsAddress(ctx context.Context, addr string) bool {
+	return s.ownHost == nil || s.ownHost(link.NormalizeHost(addr)) || s.settings != nil && s.settings.HasAddress(ctx, addr)
+}
+
 // knowAddress lets agents use the address of an install link. One that is new
 // to the server is added to its settings, for a caller who may change them.
 func (s *Service) knowAddress(ctx context.Context, c *Call, addr string) error {
-	if s.agentHostAllowed == nil || s.agentHostAllowed(link.NormalizeHost(addr)) {
+	if s.knowsAddress(ctx, addr) {
 		return nil
 	}
 	unknown := Errorf(apierror.CodeInvalidArgument, "server_endpoint: this server does not know the address %s. "+

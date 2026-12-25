@@ -135,9 +135,12 @@ The same rules as for the [install command](server-addresses.md):
 - A key for an address that the server does not know adds it to the server's list. This needs `admin:settings`; others are told who can do it.
 - The sealed answer has the address of the key, or the current one if the server gave the old one up. So **a key with an old
   address still works where a host of the project answers**. Where only the address leads to the server, the image needs a new key.
-- After that the host is told all addresses, as every host.
+- After that the host is told all addresses, as every host. The address of a key in a file is not used any more then, as the file is
+  read at every start and may be older. Only `join <key>` gives a host that has joined another address.
+- Another port is another address: for the server's list, and for what a new host is told. The names of `--agent-hostname` and
+  loopback always mean this server, with any port, as a proxy in front of it may have its own.
 - On a host whose agent belongs to the server of the key, `join` enrolls nothing. The agent gets the address in the key; without one nothing
-  is changed. An ordinary user beside an agent of root or the Windows service is refused, as they would enroll the host a second time.
+  is changed. An ordinary user beside an agent of root (Linux, macOS) or the Windows service is refused, as they would enroll the host a second time.
 
 ## Limits, honestly
 
@@ -184,6 +187,7 @@ The same rules as for the [install command](server-addresses.md):
 | Killed three times while joining, 12 hosts | All online after the last start |
 | The server gave up the address in the image | Joined through a host, and knows the current address |
 | `join` on a host with an agent, as root and as an ordinary user | Not enrolled again; it says so |
+| The server moves while the answering host runs | That host goes on to pass new hosts on, to the new address |
 | No multicast | It says what to check. With the address of a host in the key it joins |
 
 Not tried: real Windows and macOS machines (compiled and vetted only), real clouds, IPv6 only.

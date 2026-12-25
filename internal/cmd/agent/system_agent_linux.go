@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,7 +17,7 @@ func agentOfSystem() (who, how string) {
 	if pid == 0 {
 		return "", ""
 	}
-	return fmt.Sprintf("of root (pid %d)", pid), "Run a new install command as root, for example in a shell started with \"sudo -i\""
+	return agentOfRoot(pid)
 }
 
 // rootAgentPID finds an agent of root in procDir, 0 if there is none or if the

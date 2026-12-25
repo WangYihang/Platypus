@@ -2,7 +2,7 @@
 """New hosts join by themselves with a join key (#680), in containers.
 
     scripts/task build -- go
-    python3 scripts/join_nettest/run.py [one clones refusals strangers middle cloud address] [--keep]
+    python3 scripts/join_nettest/run.py [one clones refusals strangers middle cloud address moving] [--keep]
 
 One server and one host g, which is also in a second network. All new hosts are
 only in the second one, from where nothing reaches the server but through g.
@@ -62,13 +62,13 @@ def say(text):
 class Platypus:
     def __init__(self, data):
         self.token = None
-        docker("network", "create", FRONT)
+        docker("network", "create", "--subnet", "10.213.74.0/24", FRONT)  # "moving" gives an address of it away
         docker("network", "create", INNER)
         docker("network", "create", "--internal", CLOUD)
         docker("run", "-d", "--name", "pjoin-server", "--network", FRONT, "-p", "127.0.0.1::9443", "-v", f"{BUILD}:/build:ro", "-v", f"{data}:/data",
                "-e", "PLATYPUS_EXTERNAL_ADDR=server:9443", "-e", "PLATYPUS_LISTEN=0.0.0.0:9443", "-e", "PLATYPUS_DATA_DIR=/data", "-e", "PLATYPUS_DEV=1",
                BASE, "/build/platypus-server")
-        self.base = "https://127.0.0.1:" + docker("port", "pjoin-server", "9443").rsplit(":", 1)[1] + "/api/v1"
+        self.find()
         secret = pathlib.Path(data) / "bootstrap.secret"
         wait("bootstrap secret", lambda: secret.read_text().strip())
         wait("server", lambda: self.call("GET", "/projects", refused=True))
@@ -88,6 +88,9 @@ class Platypus:
         self.call("POST", f"{self.project}/hosts/{g['id']}/approve")
         wait("g carries", lambda: docker("exec", "pjoin-g", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 7420), 1)", check=False) == ""
              and "Error" not in subprocess.run(["docker", "exec", "pjoin-g", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 7420), 1)"], capture_output=True, text=True).stderr)
+
+    def find(self):
+        self.base = "https://127.0.0.1:" + docker("port", "pjoin-server", "9443").rsplit(":", 1)[1] + "/api/v1"
 
     def call(self, method, path, body=None, refused=False):
         req = urllib.request.Request(self.base + path, method=method, data=None if body is None else json.dumps(body).encode())
@@ -325,7 +328,7 @@ def address(p):
     image(text)
     new("moved")
     say(f"an image with an address that the server no longer has: online through g after {p.joined('moved'):.1f} s")
-    has = lambda: docker("exec", "pjoin-moved", "cat", "/agent/servers").split()
+    has = lambda: docker("exec", "pjoin-moved", "cat", "/agent/servers", check=False).split()
     wait("the address now", lambda: "server:9443" in has())
     say(f"  it knows {has()}")
     r = subprocess.run(["docker", "exec", "pjoin-moved", "/usr/local/bin/platypus-agent", "join", p.key()[0], "--data-dir", "/agent"], capture_output=True, text=True, timeout=60)
@@ -338,8 +341,30 @@ def address(p):
     drop("moved")
 
 
+def moving(p):
+    """The server gets another address while g runs; the old one leads nowhere."""
+    old, was = ip("server", FRONT), docker("inspect", "-f", "{{.State.StartedAt}}", "pjoin-g")
+    # Docker's own name for the server follows it.
+    p.call("PUT", "/admin/settings/server.addresses", {"value": ["pjoin-server:9443"]})
+    knows = lambda: docker("exec", "pjoin-g", "cat", "/agent/servers", check=False).split()
+    wait("g is told", lambda: "pjoin-server:9443" in knows())
+    docker("network", "disconnect", FRONT, "pjoin-server")
+    docker("run", "-d", "--name", "pjoin-other", "--network", FRONT, "--ip", old, BASE, "sleep", "infinity")
+    docker("network", "connect", FRONT, "pjoin-server")
+    p.find()
+    assert ip("server", FRONT) != old
+    wait("g uses the new address", lambda: p.online("g") and knows()[0] == "pjoin-server:9443", 180)
+    text, _ = p.key(server_endpoint="pjoin-server:9443")
+    image(text)
+    new("after")
+    say(f"the server moved from {old} to {ip('server', FRONT)} while g ran: a new host is online through g after {p.joined('after'):.1f} s")
+    assert docker("inspect", "-f", "{{.State.StartedAt}}", "pjoin-g") == was, "g was started again"
+    drop("after", "other")
+
+
 def main():
-    parts = [f for f in (one, clones, refusals, strangers, middle, cloud, address) if f.__name__ in sys.argv[1:]] or (one, clones, refusals, strangers, middle, cloud, address)
+    every = (one, clones, refusals, strangers, middle, cloud, address, moving)
+    parts = [f for f in every if f.__name__ in sys.argv[1:]] or every
     cleanup()
     with tempfile.TemporaryDirectory() as data:
         try:

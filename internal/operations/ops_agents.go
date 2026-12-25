@@ -70,7 +70,7 @@ func (s *Service) enrollAgent(ctx context.Context, c *Call, req *EnrollAgentRequ
 	red := req.Redeemed
 	c.setTarget("agent", red.AgentID, req.Enroll.GetHostname())
 	if red.Repeated() {
-		c.setMeta("repeated", true)
+		c.skipAudit() // the first one is in the log
 		return s.enrolledBefore(ctx, req)
 	}
 	issued, err := svc.IssueAgentLeafFromCSR(ctx, pki.CSRInput{

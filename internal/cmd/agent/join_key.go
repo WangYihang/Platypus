@@ -53,8 +53,12 @@ func readJoinKey(opts *options.Options, identityDir string) (*joinkey.Key, error
 func givesJoinKey(opts *options.Options) bool { return opts.JoinKey != "" || opts.JoinKeyFile != "" }
 
 // useServerOf sets the server of opts to that in key, if opts names none and
-// key has one.
-func useServerOf(opts *options.Options, key *joinkey.Key) {
+// key has one. A key in a file is read at every start and may be older than
+// what this host was told since: its address counts only while none is known.
+func useServerOf(opts *options.Options, key *joinkey.Key, identityDir string) {
+	if opts.JoinKey == "" && len(readServers(identityDir)) > 0 {
+		return
+	}
 	if host, port, err := splitBundleHostPort(key.Server); serverOf(opts) == "" && err == nil {
 		opts.RemoteHost, opts.RemotePort = host, port
 	}
@@ -102,7 +106,7 @@ func joinedBefore(logger *slog.Logger, opts *options.Options, identityDir string
 		return
 	}
 	if id.PinsServerKey(key.ServerKey) {
-		useServerOf(opts, key)
+		useServerOf(opts, key, identityDir)
 		return
 	}
 	logger.Warn("the join key is of another server; this host stays with the one that it joined. To move it, delete its data directory",

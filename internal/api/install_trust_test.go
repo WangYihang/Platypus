@@ -62,7 +62,7 @@ func TestInstallIssue_RejectsBadEndpoints(t *testing.T) {
 	r.Use(func(c *gin.Context) {
 		SetPrincipal(c, &Principal{UserID: admin.ID, Role: user.RoleAdmin})
 	})
-	h := (&InstallTokensHandler{db: db}).WithAllowedHosts(func(h string) bool { return h == "platypus.example.com" })
+	h := (&InstallTokensHandler{db: db}).WithOwnHosts(func(h string) bool { return h == "platypus.example.com" })
 	r.POST("/projects/:pid/issue", h.Issue)
 	for endpoint, want := range map[string]string{
 		"other.example.com:443":                     "does not know the address other.example.com:443",

@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/netip"
@@ -13,7 +14,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/joinkey"
-	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -420,13 +420,10 @@ func setJoinTags(ctx context.Context, db *storage.DB, red *enrollment.RedeemResu
 // AddressNow is addr, or the current address of the server if agents can use
 // addr no more: a join key in an image may be older than a change.
 func (s *Service) AddressNow(ctx context.Context, addr string) string {
-	if s.settings == nil || s.agentHostAllowed == nil || s.agentHostAllowed(link.NormalizeHost(addr)) {
+	if s.settings == nil || s.knowsAddress(ctx, addr) {
 		return addr
 	}
-	if now := s.settings.Addresses(ctx); len(now) > 0 {
-		return now[0]
-	}
-	return addr
+	return cmp.Or(s.settings.Address(ctx), addr)
 }
 
 // joinDoorsFor is what a host that carries others is told of join keys.

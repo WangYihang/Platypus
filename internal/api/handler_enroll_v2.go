@@ -49,6 +49,7 @@ type EnrollV2Handler struct {
 	// auto_approve" — this is the safer default for tests.
 	approvalPolicy ApprovalPolicy
 	settings       *settings.Registry
+	ownHost        func(string) bool
 	ops            *operations.Service
 }
 
@@ -74,7 +75,7 @@ func (h *EnrollV2Handler) newOps() *operations.Service {
 	return operations.New(operations.Deps{
 		DB: h.db, Enrollment: h.enroll, PKI: h.pki,
 		AgentLinks: operations.AgentLinkDeps{Approval: h.approvalPolicy},
-		Settings:   h.settings, AgentHostAllowed: h.allowHost,
+		Settings:   h.settings, OwnHost: h.ownHost,
 	})
 }
 
@@ -82,14 +83,13 @@ func (h *EnrollV2Handler) newOps() *operations.Service {
 // the sealed request.
 func (h *EnrollV2Handler) WithAllowedHosts(allow func(string) bool) *EnrollV2Handler {
 	h.allowHost = allow
-	h.ops = h.newOps()
 	return h
 }
 
-// WithSettings tells the addresses of the server, for hosts that join with a
-// key.
-func (h *EnrollV2Handler) WithSettings(reg *settings.Registry) *EnrollV2Handler {
-	h.settings = reg
+// WithSettings tells the addresses of the server and its own names, for hosts
+// that join with a key.
+func (h *EnrollV2Handler) WithSettings(reg *settings.Registry, own func(string) bool) *EnrollV2Handler {
+	h.settings, h.ownHost = reg, own
 	h.ops = h.newOps()
 	return h
 }

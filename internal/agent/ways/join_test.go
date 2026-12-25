@@ -106,6 +106,18 @@ func TestJoin(t *testing.T) {
 		t.Errorf("a host to go first: %v", err)
 	}
 
+	// Through a host that runs since before the server moved. The address that
+	// it started with leads nowhere now.
+	moved := freePort(t)
+	l.before = at(freePort(t))
+	l.start("m", moved, yes)
+	l.before = ""
+	until(t, "m is linked", func() bool { _, ok := l.next("m"); return ok })
+	key.Addrs = []string{at(moved)}
+	if err := l.joining(t.TempDir(), key, false, 20); err != nil {
+		t.Errorf("through a host that knew the server by another address: %v", err)
+	}
+
 	// A no of the server is not the end.
 	l.refuse.Store(2)
 	if err := l.joining(t.TempDir(), &direct, true, 5); err != nil {

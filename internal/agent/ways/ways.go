@@ -445,7 +445,7 @@ func (w *Ways) start() bool {
 		Enroll: func(ctx context.Context, sealed []byte) (int, []byte, error) {
 			t := w.Transport(tlsCfg.Clone())
 			defer t.CloseIdleConnections()
-			return agent.PostEnroll(ctx, &http.Client{Transport: t}, "https://"+w.o.Server, sealed)
+			return agent.PostEnroll(ctx, &http.Client{Transport: t}, "https://"+w.addr(), sealed)
 		},
 	})}
 	go func(r *relay.Relay) {

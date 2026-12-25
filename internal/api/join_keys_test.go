@@ -9,6 +9,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/joinkey"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -64,6 +65,9 @@ func TestEnrollV2_JoinKey(t *testing.T) {
 	if err := db.Projects().SetJoinEnabled(ctx, proj.ID, true); err != nil {
 		t.Fatal(err)
 	}
+	rec := activity.New(db)
+	activity.SetRecorder(rec)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
 	csr, _ := generateEd25519CSR(t)
 	_, _, first := ask(token, csr, "clone")
 	if first == nil || first.ServerEndpoint != "platypus.test:9443" || first.ProjectId != proj.ID {
@@ -80,6 +84,11 @@ func TestEnrollV2_JoinKey(t *testing.T) {
 	// The same request again: the same host and certificate, and no use.
 	if _, _, again := ask(token, csr, "clone"); again == nil || again.AgentId != first.AgentId || !slices.Equal(again.CertPem, first.CertPem) || !slices.Equal(again.CaPem, first.CaPem) {
 		t.Errorf("again: %+v", again)
+	}
+	rec.Close()
+	activity.SetRecorder(nil)
+	if rows, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"agent.enroll"}}); err != nil || len(rows) != 1 {
+		t.Errorf("%d rows in the activity log for a request that came twice, want 1 (%v)", len(rows), err)
 	}
 	// A clone, with the same name, is a host of its own.
 	other, _ := generateEd25519CSR(t)

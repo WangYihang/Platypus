@@ -21,3 +21,7 @@ func besideAgentOfSystem(opts *options.Options) error {
 	return fmt.Errorf("this host already has an agent, %s, and this user may not change it. Nothing was changed. "+
 		"%s. For a second agent on purpose, set PLATYPUS_DATA_DIR to a directory of its own", who, how)
 }
+
+func agentOfRoot(pid int) (who, how string) {
+	return fmt.Sprintf("of root (pid %d)", pid), "Run a new install command as root, for example in a shell started with \"sudo -i\""
+}

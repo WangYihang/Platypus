@@ -67,6 +67,11 @@ func (r *Registry) Address(ctx context.Context) string {
 	return ""
 }
 
+// HasAddress reports whether addr is one of Addresses, with its port.
+func (r *Registry) HasAddress(ctx context.Context, addr string) bool {
+	return hasAddress(r.Addresses(ctx), addr)
+}
+
 // RememberedAddresses is the JSON value of KeyServerAddresses that also has
 // addr, for agents only: new install commands keep their address.
 func (r *Registry) RememberedAddresses(ctx context.Context, addr string) string {

@@ -81,7 +81,8 @@ func TestLeaveJoinKey(t *testing.T) {
 }
 
 // An agent that stopped takes the address of the key, as of an install command,
-// and tries those it knows after it.
+// and tries those it knows after it. That of a file, read at every start, may be
+// one that the server gave up.
 func TestJoinAgainTakesTheAddress(t *testing.T) {
 	key := testJoinKey(t)
 	dir := enrolledDir(t, key.ServerKey)
@@ -94,9 +95,16 @@ func TestJoinAgainTakesTheAddress(t *testing.T) {
 	}{
 		{"", []string{"old.test:443"}},
 		{"new.test:443", []string{"new.test:443", "old.test:443"}},
+		{"file.test:443", []string{"old.test:443"}},
 	} {
 		key.Server = c.server
 		opts := &options.Options{DataDir: dir, JoinKey: key.Text()}
+		if c.server == "file.test:443" {
+			opts = &options.Options{DataDir: dir, JoinKeyFile: filepath.Join(t.TempDir(), "key")}
+			if err := os.WriteFile(opts.JoinKeyFile, []byte(key.Text()), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if err := joinFirst(t.Context(), slog.New(slog.DiscardHandler), opts, dir); err != nil {
 			t.Fatal(err)
 		}

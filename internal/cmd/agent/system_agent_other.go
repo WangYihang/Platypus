@@ -1,6 +1,6 @@
-//go:build !linux && !windows
+//go:build !linux && !windows && !darwin
 
 package agent
 
-// agentOfSystem: only Linux and Windows tell without rights.
+// agentOfSystem is not known here.
 func agentOfSystem() (who, how string) { return "", "" }

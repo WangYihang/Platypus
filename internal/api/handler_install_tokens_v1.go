@@ -24,10 +24,7 @@ type InstallTokensHandler struct {
 	enroll *enrollment.Service
 	ops    *operations.Service
 
-	// allowHost, when set, vets the host of server_endpoint: agents
-	// bind that hostname into the link handshake and the server only
-	// answers for the hostnames it allows.
-	allowHost func(string) bool
+	ownHost func(string) bool // operations.Deps.OwnHost
 
 	settings *settings.Registry
 
@@ -47,7 +44,7 @@ func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, dist *c
 
 // newOps builds the operations with the handler's current settings.
 func (h *InstallTokensHandler) newOps() *operations.Service {
-	return operations.New(operations.Deps{DB: h.db, Enrollment: h.enroll, AgentHostAllowed: h.allowHost, Settings: h.settings})
+	return operations.New(operations.Deps{DB: h.db, Enrollment: h.enroll, OwnHost: h.ownHost, Settings: h.settings})
 }
 
 // WithSettings gives install commands a way through other hosts, where the
@@ -58,11 +55,11 @@ func (h *InstallTokensHandler) WithSettings(reg *settings.Registry) *InstallToke
 	return h
 }
 
-// WithAllowedHosts makes Issue refuse a server_endpoint whose host the
-// agent link would reject, so the mistake shows up when the install
+// WithOwnHosts makes Issue refuse a server_endpoint that is no address of the
+// server and none of its own names, so the mistake shows up when the install
 // command is made rather than on the host being installed.
-func (h *InstallTokensHandler) WithAllowedHosts(allow func(string) bool) *InstallTokensHandler {
-	h.allowHost = allow
+func (h *InstallTokensHandler) WithOwnHosts(own func(string) bool) *InstallTokensHandler {
+	h.ownHost = own
 	h.ops = h.newOps()
 	return h
 }

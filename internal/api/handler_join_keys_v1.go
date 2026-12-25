@@ -199,17 +199,17 @@ func (h *joinKeysHandler) revoke(c *gin.Context) {
 
 // JoinKeyDeps is what the routes of join keys need.
 type JoinKeyDeps struct {
-	DB           *storage.DB
-	Enrollment   *enrollment.Service
-	Settings     *settings.Registry
-	AllowedHosts func(string) bool // names of the server that agents may use, nil for any
+	DB         *storage.DB
+	Enrollment *enrollment.Service
+	Settings   *settings.Registry
+	OwnHosts   func(string) bool // operations.Deps.OwnHost
 }
 
 // RegisterV1JoinKeyRoutes mounts the keys by which hosts join by themselves
 // (#680).
 func RegisterV1JoinKeyRoutes(engine *gin.Engine, rbac *RBAC, d JoinKeyDeps) {
 	deps := rbac.deps(nil)
-	deps.DB, deps.Enrollment, deps.Settings, deps.AgentHostAllowed = d.DB, d.Enrollment, d.Settings, d.AllowedHosts
+	deps.DB, deps.Enrollment, deps.Settings, deps.OwnHost = d.DB, d.Enrollment, d.Settings, d.OwnHosts
 	h := &joinKeysHandler{ops: operations.New(deps)}
 	grp := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	grp.GET("/join_policy", h.policy)

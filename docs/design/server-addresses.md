@@ -15,7 +15,7 @@ on a host that had an agent. So after a change every host stayed offline until s
   `server_state` keeps the last one for that. There is no migration.
 - **Quick tunnels.** When another address takes the place of a name under `trycloudflare.com`, the old one leaves the
   list, also if `--external-addr` still has it. Such a name never comes back to this server, but may go to somebody else.
-- An install command for an unknown address adds that address behind the first. This is the operation *set a setting*
+- An install command for an unknown address adds that address behind the first. A known name with another port is unknown too. This is the operation *set a setting*
   inside *make an install command*: it needs `admin:settings` and is in the audit log. Others are told who can do it.
 - The web UI asks who has `admin:settings` whether to use the address of the page. Nothing is added without a click.
 - The wizard uses the current address, also with a preset that was saved with another one, and says so.

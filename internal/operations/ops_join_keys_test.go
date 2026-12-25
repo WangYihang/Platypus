@@ -34,7 +34,7 @@ func TestJoinKeys(t *testing.T) {
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 	rest := New(Deps{
 		DB: f.db, Settings: reg, Enrollment: enrollment.New(f.db),
-		AgentHostAllowed: func(h string) bool { return h == "p.example" },
+		OwnHost: func(h string) bool { return h == "p.example" },
 	})
 	set := func(who string, on *bool) error {
 		_, err := rest.SetJoinPolicy.Do(ctx, f.callers[who], &SetJoinPolicyRequest{Project: "A", Enabled: on})
@@ -222,9 +222,7 @@ func TestJoinKeys_Addresses(t *testing.T) {
 	core.SetInstallTrust(core.InstallTrust{ServerKey: func(context.Context) (string, error) { return testServerKey, nil }})
 	t.Cleanup(func() { core.SetInstallTrust(core.InstallTrust{}) })
 	reg := settings.New(f.db, &config.Options{ExternalAddr: "now.test:443"})
-	f.svc = New(Deps{DB: f.db, Settings: reg, Enrollment: enrollment.New(f.db), AgentHostAllowed: func(host string) bool {
-		return host == "inside" || slices.ContainsFunc(reg.Addresses(ctx), func(a string) bool { return link.NormalizeHost(a) == host })
-	}})
+	f.svc = New(Deps{DB: f.db, Settings: reg, Enrollment: enrollment.New(f.db), OwnHost: func(h string) bool { return h == "inside" }})
 	if err := f.db.Projects().SetJoinEnabled(ctx, "A", true); err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +233,7 @@ func TestJoinKeys_Addresses(t *testing.T) {
 	if err := create("admin", "new.test:443"); KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "admin:settings") {
 		t.Errorf("a new address from an administrator of the project: %v", err)
 	}
-	for addr, want := range map[string]string{"new.test:443": "now.test:443", "now.test:443": "now.test:443", "inside:9443": "inside:9443"} {
+	for addr, want := range map[string]string{"new.test:443": "now.test:443", "now.test:443": "now.test:443", "inside:9443": "inside:9443", "now.test:8443": "now.test:443"} {
 		if got := f.svc.AddressNow(ctx, addr); got != want {
 			t.Errorf("who joins with %s is told %s, want %s", addr, got, want)
 		}

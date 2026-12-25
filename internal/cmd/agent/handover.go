@@ -49,7 +49,7 @@ func forSameServer(opts *options.Options, dir string) (options.Options, bool) {
 			return o, false
 		}
 		o.ServerKey = key.ServerKey
-		useServerOf(&o, key)
+		useServerOf(&o, key, dir)
 	} else if expandInstallBundle(&o) != nil || o.ServerKey == "" || serverOf(&o) == "" {
 		return o, false
 	}
