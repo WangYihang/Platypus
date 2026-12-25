@@ -101,7 +101,8 @@ again when it changes. The activity log has who accepted one, and which one it r
 - **The keys** go to Windows by their place, and Windows reads them by the keyboard layout
   of the session. The box for input methods sends the characters themselves.
   The PowerShell prompt of Windows Server 2022 ignores characters sent that way: use the keyboard
-  there, or run `Remove-Module PSReadLine` first.
+  there, or run `Remove-Module PSReadLine` first. For PowerShell, a [terminal](terminal.md) of
+  Platypus is the better choice.
 - **There is no clipboard, no sound and no choice of quality** with RDP yet, and the desktop
   keeps the size that it had when it was opened.
 - **The picture can lag by some seconds** when very much moves, such as a film on a large screen.

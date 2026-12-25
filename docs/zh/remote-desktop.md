@@ -75,7 +75,7 @@ Platypus 会为这台主机记住证书，对所有用户有效，证书变化�
   你的桌面会结束。连接之前，如果已经有人打开了这台主机的桌面，页面会显示是谁（需要 `activity:read` 权限）。
 - **按键**按位置发给 Windows，由 Windows 按会话的键盘布局解释。输入法用的输入框直接发送字符。
   Windows Server 2022 的 PowerShell 提示符会忽略这样发送的字符，请直接用键盘输入，或先运行
-  `Remove-Module PSReadLine`。
+  `Remove-Module PSReadLine`。要使用 PowerShell，更好的办法是打开 Platypus 的[终端](terminal.md)。
 - **RDP 目前没有剪贴板、声音和画质选择**，桌面的大小保持打开时的样子。
 - **画面变化很多时可能会滞后几秒**，比如在大屏幕上播放影片。
 
