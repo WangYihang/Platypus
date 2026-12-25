@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleDot, CircleOff } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -10,15 +10,17 @@ import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import DesktopBar from "@/desktop/DesktopBar";
+import CertificateQuestion from "@/desktop/CertificateQuestion";
 import SignIn from "@/desktop/SignIn";
 import { useDesktop } from "@/desktop/useDesktop";
-import type { Quality } from "@/desktop/vnc";
+import type { Quality } from "@/desktop/viewer";
 import { useT } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref } from "@/layout/nav";
 import { type DesktopPolicy, getDesktopPolicy } from "@/lib/api";
 import { readText } from "@/lib/clipboard";
 import { qk } from "@/lib/queryKeys";
+import { focusOr } from "@/lib/returnFocus";
 
 import { HostActionButton, useHostContext } from "./HostContext";
 import type { PluginUIProps } from "./plugins/registry";
@@ -63,6 +65,24 @@ function Off({ policy }: { policy: DesktopPolicy }) {
     );
 }
 
+function portLabel(t: ReturnType<typeof useT>, value: string): string {
+    const [protocol, port = ""] = value.split(":");
+    return t(protocol === "rdp" ? "desktop:open.portRdp" : "desktop:open.port", { port });
+}
+
+/** What somebody must know before they connect. */
+function Notice({ vnc, recorded }: { vnc: boolean; recorded: boolean }) {
+    const t = useT();
+    return (
+        <>
+            <p className="max-w-180 text-sm text-text-secondary">{t(vnc ? "desktop:open.what" : "desktop:open.whatRdp")}</p>
+            <Alert tone="warning" icon={recorded ? <CircleDot className="text-danger" /> : <CircleOff className="text-warning" />}>
+                {t(recorded ? "desktop:open.recorded" : "desktop:open.notRecorded")}
+            </Alert>
+        </>
+    );
+}
+
 interface ScreenProps {
     projectID: string;
     agentID: string;
@@ -77,19 +97,36 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const [quality, setQuality] = useState<Quality>("balanced");
     const [chosen, setChosen] = useState("");
     const { state, viewer, start, stop } = useDesktop(picture, quality);
+    // What was used of an ended desktop is gone.
+    const choice = useRef<HTMLDivElement>(null);
+    const before = useRef(state.at);
+    useEffect(() => {
+        const ended = before.current !== "idle" && state.at === "idle";
+        before.current = state.at;
+        const now = document.activeElement;
+        if (ended && (now === document.body || whole.current?.contains(now))) {
+            focusOr(choice.current?.querySelector<HTMLElement>("[data-slot=button]"));
+        }
+    }, [state.at]);
     // As it was told, also if the switch changes while the desktop is open.
     const [recorded, setRecorded] = useState(policy.recorded);
     const which = policy.ports.includes(chosen) ? chosen : policy.ports[0]!;
+    const [protocol = "", port = ""] = which.split(":");
+    const vnc = protocol === "vnc";
+    const pastes = policy.clipboard && vnc;
 
     function connect() {
-        const [protocol = "", port = ""] = which.split(":");
         setRecorded(policy.recorded);
         void start({ projectID, agentID, protocol, port, recorded: policy.recorded });
+    }
+    function changeQuality(next: Quality) {
+        setQuality(next);
+        viewer.current?.setQuality?.(next);
     }
     async function paste() {
         try {
             const text = await readText();
-            viewer.current?.paste(text);
+            viewer.current?.paste?.(text);
             viewer.current?.focus();
         } catch {
             toast.error(t("desktop:bar.pasteFailed"));
@@ -97,7 +134,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     }
     // The clipboard is read when somebody pastes, and at no other time.
     function pasteKey(e: KeyboardEvent) {
-        if (!policy.clipboard || e.code !== "KeyV" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+        if (!pastes || e.code !== "KeyV" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
         e.preventDefault();
         e.stopPropagation();
         void paste();
@@ -107,12 +144,9 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
         <div className="grid gap-3">
             {state.at === "idle" && (
                 <>
-                    <p className="max-w-180 text-sm text-text-secondary">{t("desktop:open.what")}</p>
-                    <Alert tone="warning" icon={policy.recorded ? <CircleDot className="text-danger" /> : <CircleOff className="text-warning" />}>
-                        {t(policy.recorded ? "desktop:open.recorded" : "desktop:open.notRecorded")}
-                    </Alert>
+                    <Notice vnc={vnc} recorded={policy.recorded} />
                     {state.message && <Alert tone="warning">{state.message}</Alert>}
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div ref={choice} className="flex flex-wrap items-center gap-2">
                         {policy.ports.length > 1 && (
                             <OptionSelect
                                 size="sm"
@@ -120,7 +154,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                                 aria-label={t("desktop:open.which")}
                                 value={which}
                                 onChange={setChosen}
-                                options={policy.ports.map((value) => ({ value, label: t("desktop:open.port", { port: value.split(":")[1]! }) }))}
+                                options={policy.ports.map((value) => ({ value, label: portLabel(t, value) }))}
                             />
                         )}
                         <HostActionButton needs="desktops:open" size="sm" onClick={connect}>
@@ -133,21 +167,21 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
             {state.at === "signIn" && (
                 <SignIn
                     needs={state.needs}
+                    rdp={!vnc}
                     onSubmit={(credentials) => state.answer(credentials)}
                     onCancel={stop}
                 />
             )}
+            {state.at === "certificate" && <CertificateQuestion certificate={state.certificate} onAccept={state.accept} onCancel={stop} />}
             <div ref={whole} className={state.at === "open" ? "grid grid-rows-[auto_1fr] gap-2 bg-background" : "hidden"}>
                 <DesktopBar
                     recorded={recorded}
                     quality={quality}
-                    onQuality={(next) => {
-                        setQuality(next);
-                        viewer.current?.setQuality(next);
-                    }}
+                    onQuality={vnc ? changeQuality : undefined}
                     onType={(text) => viewer.current?.type(text)}
+                    typesByLayout={vnc}
                     onCtrlAltDel={() => viewer.current?.ctrlAltDel()}
-                    onPaste={policy.clipboard ? () => void paste() : undefined}
+                    onPaste={pastes ? () => void paste() : undefined}
                     onFullScreen={() => void whole.current?.requestFullscreen()}
                     onDisconnect={stop}
                 />

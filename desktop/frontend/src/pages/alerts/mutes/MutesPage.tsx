@@ -56,7 +56,7 @@ export default function MutesPage() {
                 toolbar={add}
                 empty={<StateView state="empty" icon={<BellOff />} title={t("alerts:mute.none")} description={t("alerts:mute.noneWhy")} action={add} />}
             />
-            {access.known && !mayMute && <p className="text-xs text-text-muted">{access.need("alerts:ack")}.</p>}
+            {access.known && !mayMute && <p className="text-xs text-text-muted">{access.need("alerts:ack")}{t("common:fullStop")}</p>}
             {adding && <MuteDialog projectID={project.id} onClose={() => setAdding(false)} />}
         </PageBody>
     );

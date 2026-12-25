@@ -41,7 +41,7 @@ export default function PortForwardingSettings() {
     };
     return (
         <div className="grid max-w-180 gap-4">
-            {access.known && !canChange && <Alert>{access.need("projects:settings")}.</Alert>}
+            {access.known && !canChange && <Alert>{access.need("projects:settings")}{t("common:fullStop")}</Alert>}
             {!policy.server_enabled && <ServerOff>{t("tunnels:policy.serverOff")}</ServerOff>}
             <SwitchCard policy={policy} save={save} canChange={canChange} />
             <TargetsCard policy={policy} save={save} canChange={canChange} />

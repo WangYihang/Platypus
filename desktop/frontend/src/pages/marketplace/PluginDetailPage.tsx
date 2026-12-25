@@ -19,6 +19,7 @@ import Mono from "@/components/Mono";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import { FIXED_TABLE } from "@/lib/useTableState";
+import { pluginAbout } from "@/lib/pluginName";
 import { severityTone } from "@/lib/severity";
 import { PageBody } from "@/components/PageShell";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -78,7 +79,7 @@ export default function PluginDetailPage() {
             <Header plugin={latest} />
             {latest.description && (
                 <p style={{ margin: 0, fontSize: font.size.sm, color: palette.textSecondary }}>
-                    {latest.description}
+                    {pluginAbout({ id: latest.plugin_id, description: latest.description })}
                 </p>
             )}
             <CapabilitiesSection plugin={latest} />

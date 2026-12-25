@@ -1,5 +1,5 @@
 # For cargo-about (licenses.sh). A licence that is not in this list stops it.
-accepted = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0"]
+accepted = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0", "ISC"]
 targets = ["wasm32-unknown-unknown"]
 ignore-build-dependencies = true
 ignore-dev-dependencies = true

@@ -15,7 +15,8 @@
         "pages/host/plugins/InstallFromFilesDialog.tsx": 1,
         "pages/host/plugins/InstallFromMarketplaceDialog.tsx": 1,
         "pages/host/plugins/InstallProgressView.tsx": 1,
-        "pages/host/plugins/UpgradePluginDialog.tsx": 1
+        "pages/host/plugins/UpgradePluginDialog.tsx": 1,
+        "pages/recordings/PreviewOverlay.tsx": 1
     },
     "fontSize": {
         "components/ui/input.tsx": 1,

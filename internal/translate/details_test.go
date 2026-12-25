@@ -25,7 +25,7 @@ func TestDetailExamples(t *testing.T) {
 		if got, _ := English.Detail(sent); got != sent {
 			t.Errorf("English: %s", got)
 		}
-		for _, line := range strings.Split(sent, "; ") {
+		for _, line := range append(strings.Split(sent, "; "), sent) {
 			for _, f := range detailForms {
 				if _, ok := f.chineseOf(line); ok {
 					used[f.source] = true

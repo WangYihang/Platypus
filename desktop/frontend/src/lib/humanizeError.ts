@@ -3,6 +3,7 @@
 
 import { ApiError, deniedPermission } from "./apiError";
 import { codeRefused, codeRefusedText } from "./codeRefused";
+import { reasonText } from "./detailText";
 import { formatSeconds } from "./time";
 import { t, translated } from "@/i18n";
 
@@ -83,11 +84,11 @@ export function humanizeError(e: unknown): string {
         // Strip the "Error: " prefix that String(err) adds in some
         // browsers; trim trailing punctuation so the toast formatter
         // can append its own period.
-        return capitalise(e.message.replace(/^Error:\s*/i, "").trim());
+        return said(e.message.replace(/^Error:\s*/i, "").trim());
     }
 
     const text = errorText(e).trim();
-    return text === "" ? t("common:error.unknown") : capitalise(text);
+    return text === "" ? t("common:error.unknown") : said(text);
 }
 
 // What to tell the user by the server's code, where it says more than the
@@ -95,10 +96,10 @@ export function humanizeError(e: unknown): string {
 const BY_CODE: Record<string, (e: ApiError) => string> = {
     offline: () => t("common:error.hostOffline"),
     confirmation_required: () => t("common:confirmIdentity.wrong"),
-    not_configured: (e) => t("common:error.notConfigured", { why: e.message }),
-    upstream: (e) => capitalise(e.message),
-    unsupported: (e) => capitalise(e.message),
-    unavailable: (e) => t("common:error.unavailable", { why: capitalise(e.message.replace(/, try again in a moment$/, "")) }),
+    not_configured: (e) => t("common:error.notConfigured", { why: reasonText(e.message) }),
+    upstream: (e) => said(e.message),
+    unsupported: (e) => said(e.message),
+    unavailable: (e) => t("common:error.unavailable", { why: said(e.message.replace(/, try again in a moment$/, "")) }),
     timeout: () => t("common:error.timeout"),
 };
 
@@ -107,8 +108,8 @@ function apiErrorText(e: ApiError): string {
     const byCode = e.code ? BY_CODE[e.code] : undefined;
     if (byCode) return byCode(e);
     // In English the server's own text says more, such as which job it is.
-    const said = e.code && translated("common:errorByCode", e.code, "");
-    if (said) return said;
+    const byItsCode = e.code && translated("common:errorByCode", e.code, "");
+    if (byItsCode) return byItsCode;
     switch (e.status) {
         case 401:
             return t("common:error.sessionExpired");
@@ -118,7 +119,7 @@ function apiErrorText(e: ApiError): string {
             return t("common:error.notFound");
         case 409:
             return e.body.error
-                ? t("common:error.conflictWith", { why: e.body.error })
+                ? t("common:error.conflictWith", { why: reasonText(e.body.error) })
                 : t("common:error.conflict");
         case 429:
             return e.retryAfter
@@ -127,7 +128,7 @@ function apiErrorText(e: ApiError): string {
     }
     if (e.status >= 500) return t("common:error.server", { status: e.status });
     // Another 4xx with a text: it is written for the user.
-    return e.body.error ? capitalise(e.body.error) : t("common:error.request", { status: e.status });
+    return e.body.error ? said(e.body.error) : t("common:error.request", { status: e.status });
 }
 
 // Which permission is missing tells the user what to ask an admin for.
@@ -138,9 +139,10 @@ function forbiddenText(e: ApiError): string {
         : t("common:error.forbidden");
 }
 
-function capitalise(s: string): string {
-    if (s.length === 0) return s;
-    return s.charAt(0).toUpperCase() + s.slice(1);
+/** What the server said, in the user's language if it has a form. A URL keeps its small letter. */
+function said(sent: string): string {
+    const s = reasonText(sent);
+    return /^[a-z]+:\/\//.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 // pluginIDDisplay strips the canonical "com.platypus." prefix so the

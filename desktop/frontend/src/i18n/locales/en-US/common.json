@@ -646,6 +646,8 @@
     },
     "deletedUser": "a deleted user",
     "listComma": ", ",
+    "comma": ", ",
+    "fullStop": ".",
     "approval": {
         "approved": "approved",
         "rejected": "rejected",

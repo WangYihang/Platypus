@@ -19,23 +19,23 @@ const needs = [...op.permissions, ...(op.administrator ? [t.administrator] : [])
   <div data-pagefind-ignore>
     <div lang="en">{op.description && op.description.split("\n\n").map((p) => <p>{p}</p>)}</div>
     <p class="needs"><span class="type">{t.needs}</span>{" "}
-      {op.caller === "anybody" ? t.nobody : op.caller === "session" ? <>{needs.length > 0 && <>{needs.join(", ")}; </>}{t.session}</> : needs.length ? <>{needs.map((n, i) => <>{i > 0 && ", "}{n === t.administrator ? n : <a href={permissions}><code>{n}</code></a>}</>)}, {t.token}</> : t.signedIn}
+      {op.caller === "anybody" ? t.nobody : op.caller === "session" ? <>{needs.length > 0 && <>{needs.join(t.comma)}{t.semicolon}</>}{t.session}</> : needs.length ? <>{needs.map((n, i) => <>{i > 0 && t.comma}{n === t.administrator ? n : <a href={permissions}><code>{n}</code></a>}</>)}{t.comma}{t.token}</> : t.signedIn}
     </p>
     {op.parameters.length > 0 && <>
       <h3>{t.parameters}</h3>
       <ul class="fields">
         {op.parameters.map((p) => (
           <li>
-            <code>{p.name}</code> <span class="type">{[p.type, t.in[p.in], ...(p.required ? [t.required] : [])].join(", ")}</span>
+            <code>{p.name}</code> <span class="type">{[p.type, t.in[p.in], ...(p.required ? [t.required] : [])].join(t.comma)}</span>
             {p.description && <p lang="en">{p.description}</p>}
-            {p.values.length > 0 && <p class="type">{t.values} {p.values.map((x, i) => <>{i > 0 && ", "}<code>{x}</code></>)}</p>}
+            {p.values.length > 0 && <p class="type">{t.values} {p.values.map((x, i) => <>{i > 0 && t.listComma}<code>{x}</code></>)}</p>}
           </li>
         ))}
       </ul>
     </>}
     {op.body && <>
       <h3>{t.body}</h3>
-      <p class="type"><code>{op.body.contentType}</code>{!op.body.required && `, ${t.optionalBody}`}</p>
+      <p class="type"><code>{op.body.contentType}</code>{!op.body.required && `${t.comma}${t.optionalBody}`}</p>
       {op.body.fields.length > 0 && <div lang="en"><Fields fields={op.body.fields} t={t} request /></div>}
     </>}
     <h3>{t.example}</h3>
@@ -50,7 +50,7 @@ const needs = [...op.permissions, ...(op.administrator ? [t.administrator] : [])
     {op.errors.length > 0 && <>
       <h3>{t.errors}</h3>
       <ul class="fields">
-        {op.errors.map((e) => <li><strong>{e.status}</strong> <span lang="en">{e.description}</span>{e.fields.length > 0 && <p class="type">{t.also} {e.fields.map((f, i) => <>{i > 0 && ", "}<code>{f.name}</code></>)}</p>}</li>)}
+        {op.errors.map((e) => <li><strong>{e.status}</strong> <span lang="en">{e.description}</span>{e.fields.length > 0 && <p class="type">{t.also} {e.fields.map((f, i) => <>{i > 0 && t.listComma}<code>{f.name}</code></>)}</p>}</li>)}
       </ul>
     </>}
   </div>

@@ -210,7 +210,7 @@ without a sign-in.
 **Alert channels** stay English until you choose Chinese in the channel. The Feishu bot of the
 server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` makes it English.
 
-**The database**: migrations 000127 to 000130 add columns, a table and indexes, and the permission
+**The database**: migrations 000127 to 000131 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel
 and scripts for new hosts, and turn on remote desktop, only when all of them are upgraded.
 

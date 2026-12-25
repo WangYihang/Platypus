@@ -118,6 +118,7 @@
             "description": "The saved URL, display name, and refresh token will be deleted from this client. The server itself is untouched — you can always add it back."
         },
         "subtitle": "Manage the Platypus servers saved in this client",
+        "oneInBrowser": "In a browser, open the address of another server to use it. The desktop app connects to several.",
         "addShort": "Add server",
         "empty": "No servers saved",
         "emptyHint": "Add the URL of a Platypus server to get started. Saved profiles persist locally and let you flip between servers from the top-bar switcher."

@@ -35,6 +35,7 @@ const english = {
     file: "The description for tools (Swagger 2.0)", count: (n: number) => (n === 1 ? "1 route" : `${n} routes`), routes: "Routes on this page", name: "Operation",
     needs: "Needs", nobody: "Nothing: no token, no session", signedIn: "A session or an access token", session: "The session of a signed-in user; an access token cannot call it", administrator: "an administrator", token: "with a session or an access token",
     parameters: "Parameters", body: "Body", optionalBody: "may be left out", example: "Example", answers: "Answer", errors: "Errors", required: "required", optional: "may be missing", nullable: "or null", values: "One of", also: "Also has",
+    comma: ", ", semicolon: "; ", listComma: ", ",
     in: { path: "in the path", query: "in the query", header: "header" },
 };
 const chinese: typeof english = {
@@ -47,6 +48,7 @@ const chinese: typeof english = {
     file: "供工具使用的接口描述（Swagger 2.0）", count: (n: number) => `${n} 个接口`, routes: "本页接口", name: "操作名称",
     needs: "需要", nobody: "无：不需要令牌，也不需要登录", signedIn: "已登录的会话或访问令牌", session: "已登录用户的会话；访问令牌不能调用", administrator: "管理员", token: "可用会话或访问令牌",
     parameters: "参数", body: "请求体", optionalBody: "可以省略", example: "示例", answers: "返回", errors: "错误", required: "必填", optional: "可能没有", nullable: "或 null", values: "可选值", also: "另有字段",
+    comma: "，", semicolon: "；", listComma: "、",
     in: { path: "路径参数", query: "查询参数", header: "请求头" },
 };
 export type ReferenceWords = typeof english;

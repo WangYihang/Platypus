@@ -334,6 +334,10 @@
         "project": "项目",
         "otherSystem": "“{{plugin}}”不能在 {{system}} 上运行。"
     },
+    "about": {
+        "sys-databases": "查看这台主机上 PostgreSQL、MySQL、MariaDB 和 Redis 的连接数与上限、复制延迟和大小。它只读取，不更改任何内容，也不保存或询问密码。检查 PostgreSQL、MySQL 和 MariaDB 需要 agent 以 root 运行。",
+        "sys-web-servers": "查看这台主机上 Nginx 和 Caddy 的站点及其地址、配置是否有效、证书何时到期，以及最近一天访问日志中 5xx 响应的比例。它不更改任何内容，只把名称、地址、路径和数字发给服务端。"
+    },
     "name": {
         "sys-autostart": "自启动项",
         "sys-command-history": "命令历史",

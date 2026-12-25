@@ -337,6 +337,10 @@
         "project": "Project",
         "otherSystem": "{{plugin}} does not run on {{system}}."
     },
+    "about": {
+        "sys-databases": "Connections against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis on this host. It stores and asks for no password.",
+        "sys-web-servers": "The sites of Nginx and Caddy on this host with their addresses, whether the configuration is valid, when the certificates end, and the share of 5xx answers."
+    },
     "name": {
         "sys-autostart": "Autostart",
         "sys-command-history": "Command history",

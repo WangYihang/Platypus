@@ -9,6 +9,7 @@ import { CrumbButton } from "./Crumb";
 import {
     ServerProfile,
     avatarFor,
+    severalServers,
 } from "../lib/servers";
 import { switchServer } from "../lib/auth";
 
@@ -93,19 +94,23 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                     />
                 </Suspense>
                 <div className="my-1 border-t border-border" />
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                        setOpen(false);
-                        onAddServer();
-                    }}
-                    data-testid="server-switcher-add"
-                    className="w-full justify-start px-2 font-normal"
-                >
-                    <Plus className="size-3.5" />
-                    {t("layout:servers.add")}
-                </Button>
+                {severalServers() ? (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                            setOpen(false);
+                            onAddServer();
+                        }}
+                        data-testid="server-switcher-add"
+                        className="w-full justify-start px-2 font-normal"
+                    >
+                        <Plus className="size-3.5" />
+                        {t("layout:servers.add")}
+                    </Button>
+                ) : (
+                    <p className="px-2 py-1 text-xs text-text-muted">{t("layout:servers.oneInBrowser")}</p>
+                )}
                 <Button
                     variant="ghost"
                     size="sm"

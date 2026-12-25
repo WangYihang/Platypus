@@ -1,7 +1,8 @@
 // What had the keyboard or was pressed, newest last. Safari does not focus
 // a button that is clicked, so what was pressed counts as well.
+// As many as a large dialog has controls, so that what opened it stays among them.
 let used: HTMLElement[] = [];
-const REMEMBERED = 10;
+const REMEMBERED = 100;
 const CONTROLS = "button, a[href], input, textarea, select, [tabindex]";
 
 function remember({ target }: { target: EventTarget | null }) {
