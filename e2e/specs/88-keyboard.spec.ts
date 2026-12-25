@@ -67,7 +67,7 @@ test("a day's work with the keyboard alone", async ({ page }) => {
     const src = path.join(dir, "report.txt");
     const remote = path.join(dir, "remote");
     mkdirSync(path.join(remote, "empty"), { recursive: true });
-    writeFileSync(src, "report");
+    writeFileSync(src, "what it reports");
     writeFileSync(path.join(remote, "a.txt"), "a");
     await fakeAlerts(page);
     // From the start: a key is faster than a listener.
@@ -142,6 +142,8 @@ test("a day's work with the keyboard alone", async ({ page }) => {
     await expect(row(page, "report.txt")).toBeFocused();
     await keys(page).press("F2");
     await expect(page.getByRole("dialog").getByRole("textbox")).toBeFocused();
+    // F2 selects the file: the preview has to read it before its name changes.
+    await expect(page.getByTestId("preview-pane")).toContainText("what it reports");
     await keys(page).press("Control+a");
     await keys(page).type("done.txt");
     await keys(page).press("Enter");
