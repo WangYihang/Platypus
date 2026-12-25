@@ -35,7 +35,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
   `GET /api/v1/projects/{pid}/host_work`; MCP: `list_host_work`. See
   [the guide](docs/hosts.md#who-works-on-a-host). Migration 000135.
-
 - (alerts) **Who works on an alert, and comments** (#655): *Take* shows the others your name in place of the state,
   *Take over* and *Give back* are in the details. Comments say what was wrong and what was done, and are shown again
   when the same happens on that host. A channel that told of the alert also tells when it is taken, silently, and
