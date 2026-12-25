@@ -34,18 +34,23 @@ func (s *Session) fromBrowser(r *bufio.Reader) error {
 		if msg == nil {
 			continue
 		}
-		if s.recorder != nil && isInput(msg[0]) {
-			if err := s.browser.Takes(); err != nil {
-				return err
-			}
-		}
-		if isKey(msg) {
-			s.ownerTypes.Wait()
-		}
-		if err := s.passOwner(msg); err != nil {
+		if err := s.ownerDoes(msg); err != nil {
 			return err
 		}
 	}
+}
+
+// ownerDoes passes a message on once the recording and the keys before it have room.
+func (s *Session) ownerDoes(msg []byte) error {
+	if s.recorder != nil && isInput(msg[0]) {
+		if err := s.browser.Takes(); err != nil {
+			return err
+		}
+	}
+	if isKey(msg) {
+		s.ownerTypes.Wait()
+	}
+	return s.passOwner(msg)
 }
 
 func isKey(msg []byte) bool { return msg[0] == msgKey || msg[0] == msgQEMU }

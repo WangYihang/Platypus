@@ -56,16 +56,20 @@ func (s *Session) Guest(p []byte) error {
 		if messages > GuestAtOnce {
 			return ErrManyAtOnce
 		}
-		if err := s.browser.Takes(); err != nil {
-			return err
-		}
-		if isKey(msg) {
-			s.guestTypes.Wait()
-		}
-		if err := s.turns.Guest(s.act(msg, func() Input { return s.guest }, s.sendGuests)); err != nil {
+		if err := s.guestDoes(msg); err != nil {
 			return err
 		}
 	}
+}
+
+func (s *Session) guestDoes(msg []byte) error {
+	if err := s.browser.Takes(); err != nil {
+		return err
+	}
+	if isKey(msg) {
+		s.guestTypes.Wait()
+	}
+	return s.turns.Guest(s.act(msg, func() Input { return s.guest }, s.sendGuests))
 }
 
 // ofGuest is what of msg a guest may send, or nil.

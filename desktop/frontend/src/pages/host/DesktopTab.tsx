@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type RefObject, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleDot, CircleOff } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -130,6 +130,31 @@ function useChosenPort(agentID: string, ports: readonly string[]) {
     return [ports.includes(chosen) ? chosen : ports[0]!, choose] as const;
 }
 
+function PortChoice({ ports, which, choose }: { ports: readonly string[]; which: string; choose: (next: string) => void }) {
+    const t = useT();
+    if (ports.length < 2) return null;
+    return (
+        <OptionSelect
+            size="sm"
+            className="w-auto"
+            aria-label={t("desktop:open.which")}
+            value={which}
+            onChange={choose}
+            options={ports.map((value) => ({ value, label: portLabel(t, value) }))}
+        />
+    );
+}
+
+function WhyEnded({ state, acts }: { state: State; acts: ComponentProps<typeof EndedByAct>["acts"] }) {
+    if (state.at !== "idle" || !state.message) return null;
+    return (
+        <Alert tone="warning">
+            {state.message}
+            {state.hostWentAway && <EndedByAct acts={acts} />}
+        </Alert>
+    );
+}
+
 function Screen({ projectID, agentID, policy }: ScreenProps) {
     const t = useT();
     const { host } = useHostContext();
@@ -175,26 +200,12 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
             {state.at === "idle" && (
                 <>
                     <Notice vnc={vnc} recorded={policy.recorded} />
-                    {state.message && (
-                        <Alert tone="warning">
-                            {state.message}
-                            {state.hostWentAway && <EndedByAct acts={acts} />}
-                        </Alert>
-                    )}
+                    <WhyEnded state={state} acts={acts} />
                     <OthersAtWork projectID={projectID} hostIDs={[host.id]} kind="desktop">
                         {!vnc && <p>{t("desktop:open.sameAccount")}</p>}
                     </OthersAtWork>
                     <div ref={choice} className="flex flex-wrap items-center gap-2">
-                        {policy.ports.length > 1 && (
-                            <OptionSelect
-                                size="sm"
-                                className="w-auto"
-                                aria-label={t("desktop:open.which")}
-                                value={which}
-                                onChange={choose}
-                                options={policy.ports.map((value) => ({ value, label: portLabel(t, value) }))}
-                            />
-                        )}
+                        <PortChoice ports={policy.ports} which={which} choose={choose} />
                         <HostActionButton needs="desktops:open" size="sm" onClick={connect}>
                             {t("desktop:open.connect")}
                         </HostActionButton>
