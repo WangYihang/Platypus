@@ -13,8 +13,8 @@ import (
 const inAlertScope = ` FROM hosts WHERE project_id = ? AND archived_at IS NULL AND approval_status = 'approved'`
 
 // CountScope counts the hosts of the project in scope.
-func (r *AlertsRepo) CountScope(ctx context.Context, projectID string, scope AlertScope) (int, error) {
-	q, args := scope.sql()
+func (r *AlertsRepo) CountScope(ctx context.Context, reach HostReach, projectID string, scope AlertScope) (int, error) {
+	q, args := scope.within(reach)
 	var n int
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+inAlertScope+q, append([]any{projectID}, args...)...).Scan(&n); err != nil {
 		return 0, fmt.Errorf("alerts: count scope: %w", err)
@@ -24,8 +24,8 @@ func (r *AlertsRepo) CountScope(ctx context.Context, projectID string, scope Ale
 
 // ScopeHosts returns up to limit hosts of the project in scope, in the
 // order of their ids after the one given.
-func (r *AlertsRepo) ScopeHosts(ctx context.Context, projectID string, scope AlertScope, after string, limit int) ([]OfflineHost, error) {
-	q, args := scope.sql()
+func (r *AlertsRepo) ScopeHosts(ctx context.Context, reach HostReach, projectID string, scope AlertScope, after string, limit int) ([]OfflineHost, error) {
+	q, args := scope.within(reach)
 	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `SELECT id, `+hostNameExpr+`, last_seen_at`+inAlertScope+q+` AND id > ? ORDER BY id LIMIT ?`,
 		append(append([]any{projectID}, args...), after, limit)...)
@@ -78,7 +78,7 @@ type ScopeFinding struct {
 // severities on hosts in scope, the worst first, and counts all of them
 // and their hosts.
 func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID string, scope AlertScope, severities []string, limit int) (found []ScopeFinding, total, hosts int, err error) {
-	where, args := findingsWhere(projectID, ListFindingsFilter{Severity: severities})
+	where, args := findingsWhere(AllHosts(), projectID, ListFindingsFilter{Severity: severities})
 	const cols = `SELECT f.host_id, f.severity, f.severity_rank, f.title, `
 	const auditCols = cols + `f.check_id AS finding_id`
 	q, scopeArgs := scope.sql()

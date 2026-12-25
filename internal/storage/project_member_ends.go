@@ -95,7 +95,7 @@ func (r *ProjectRepo) MembershipsOf(ctx context.Context, userID string) ([]Membe
 
 func membershipsOf(ctx context.Context, db queryer, userID, projectID string) ([]Membership, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT m.project_id, m.role, m.ends_at FROM project_members m
+		SELECT m.project_id, m.role, m.ends_at, m.host_tags FROM project_members m
 		 WHERE m.user_id = ? AND (? = '' OR m.project_id = ?) AND `+stillMember,
 		userID, projectID, projectID, endsNow())
 	if err != nil {
@@ -107,11 +107,12 @@ func membershipsOf(ctx context.Context, db queryer, userID, projectID string) ([
 		var (
 			m    Membership
 			ends int64
+			tags string
 		)
-		if err := rows.Scan(&m.ProjectID, &m.Role, &ends); err != nil {
+		if err := rows.Scan(&m.ProjectID, &m.Role, &ends, &tags); err != nil {
 			return nil, err
 		}
-		m.EndsAt = endTime(ends)
+		m.EndsAt, m.Hosts = endTime(ends), hostLimit(tags)
 		out = append(out, m)
 	}
 	return out, rows.Err()

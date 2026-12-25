@@ -125,7 +125,7 @@ func (b *BulkTasks) fileKind() bulkKind {
 }
 
 func (b *BulkTasks) restoreWork(ctx context.Context, task *sentFile) (*bulkWork, error) {
-	rows, err := b.db.BulkTasks().Hosts(ctx, task.Of, storage.BulkHostFilter{})
+	rows, err := b.db.BulkTasks().Hosts(ctx, storage.AllHosts(), task.Of, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errNotNow, err)
 	}

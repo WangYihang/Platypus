@@ -103,7 +103,7 @@ func activityRow(t *testing.T, db *storage.DB, action, outcome string, meta ...s
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		rows, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{})
+		rows, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{})
 		if err != nil {
 			t.Fatal(err)
 		}

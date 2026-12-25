@@ -4,10 +4,13 @@ import (
 	"context"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 func TestHostAnnotations_ReadAndEditPermissions(t *testing.T) {
@@ -236,4 +239,63 @@ func TestBulkTagHosts(t *testing.T) {
 	if err != nil || len(tags) != 0 {
 		t.Fatalf("tags left: %v %v", tags, err)
 	}
+}
+
+// A tag that the hosts of a member depend on gives access, so changing it needs
+// projects:settings, however it is written, and still when it is.
+func TestProtectedTags(t *testing.T) {
+	onBothDatabases(t, func(t *testing.T, l *lateChange) {
+		ctx := t.Context()
+		check := func(err error) {
+			t.Helper()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		l.svc.registerHostAnnotations()
+		now := time.Now().UTC()
+		check(l.db.Roles().Create(ctx, &storage.Role{Slug: "tagger", Name: "tagger", IsProject: true, CreatedAt: now, UpdatedAt: now},
+			[]string{string(authz.HostsRead), string(authz.HostsAnnotate)}))
+		tagger, lead := l.signedIn(t, "chen", user.RoleViewer, "tagger"), l.signedIn(t, "lead", user.RoleViewer, user.RoleAdmin)
+		host := HostTarget{Project: "A", Host: l.hostA.ID}
+		writes := map[string]func(c *Caller, key string) error{
+			"set": func(c *Caller, key string) error {
+				_, err := l.svc.SetHostTag.Do(ctx, c, &SetHostTagRequest{HostTarget: host, Key: key, Value: "web"})
+				return err
+			},
+			"delete": func(c *Caller, key string) error {
+				_, err := l.svc.DeleteHostTag.Do(ctx, c, &DeleteHostTagRequest{HostTarget: host, Key: key})
+				return err
+			},
+			"bulk set": func(c *Caller, key string) error {
+				_, err := l.svc.BulkTagHosts.Do(ctx, c, &BulkTagHostsRequest{Project: "A", HostIDs: []string{l.hostA.ID}, Key: key, Value: "db"})
+				return err
+			},
+			"bulk delete": func(c *Caller, key string) error {
+				_, err := l.svc.BulkTagHosts.Do(ctx, c, &BulkTagHostsRequest{Project: "A", HostIDs: []string{l.hostA.ID}, Key: key, Remove: true})
+				return err
+			},
+		}
+		limit := func() {
+			_, err := l.db.ExecContext(ctx, `UPDATE project_members SET host_tags = '["role=web"]' WHERE user_id = 'u-a-viewer'`)
+			check(err)
+		}
+		for name, write := range writes {
+			_, err := l.db.ExecContext(ctx, `UPDATE project_members SET host_tags = '' WHERE user_id = 'u-a-viewer'`)
+			check(err)
+			check(write(tagger, "role"))
+			l.between = limit
+			if err := write(tagger, " role "); KindOf(err) != apierror.CodeForbidden {
+				t.Errorf("%s: %v", name, err)
+			}
+			l.between = nil
+			check(write(tagger, "rack"))
+			check(write(lead, "role"))
+			// The limit comes after the first look at it.
+			c := &Call{Spec: &Spec{Action: authz.HostsAnnotate}, Caller: tagger, Resource: authz.Resource{ProjectID: "A"}, tagKey: "role"}
+			if err := l.db.HostAnnotations().SetTag(l.svc.checkWrites(ctx, c), l.hostA.ID, "A", "role", "late", "chen", 1); KindOf(err) != apierror.CodeForbidden {
+				t.Errorf("%s, too late: %v", name, err)
+			}
+		}
+	})
 }

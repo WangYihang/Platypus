@@ -377,8 +377,10 @@ type AuthEventFilter struct {
 	SinceUs, UntilUs int64
 }
 
-func (f AuthEventFilter) where() (string, []any) {
+func (f AuthEventFilter) where(reach HostReach) (string, []any) {
 	where, args := f.scope()
+	reached, reachArgs := reach.ofRows("e")
+	where, args = where+reached, append(args, reachArgs...)
 	add := func(cond string, vals ...any) {
 		where += " AND " + cond
 		args = append(args, vals...)
@@ -466,8 +468,8 @@ func scanAuthEvent(row rowScanner) (*AuthEvent, error) {
 // List returns one page of size events matching f, newest first, and the
 // cursor of the next page. What another source has of an event is merged
 // into it, unless f names a source.
-func (r *AuthEventRepo) List(ctx context.Context, f AuthEventFilter, cursor string, size int) ([]*AuthEvent, string, error) {
-	events, next, err := r.records(ctx, f, cursor, size)
+func (r *AuthEventRepo) List(ctx context.Context, reach HostReach, f AuthEventFilter, cursor string, size int) ([]*AuthEvent, string, error) {
+	events, next, err := r.records(ctx, reach, f, cursor, size)
 	if err != nil {
 		return nil, "", err
 	}
@@ -478,11 +480,11 @@ func (r *AuthEventRepo) List(ctx context.Context, f AuthEventFilter, cursor stri
 }
 
 // records is List without what other rows know of the events.
-func (r *AuthEventRepo) records(ctx context.Context, f AuthEventFilter, cursor string, size int) ([]*AuthEvent, string, error) {
+func (r *AuthEventRepo) records(ctx context.Context, reach HostReach, f AuthEventFilter, cursor string, size int) ([]*AuthEvent, string, error) {
 	if f.ProjectID == "" && f.HostID == "" {
 		return nil, "", errors.New("host_auth_events: a project or host is required")
 	}
-	where, args := f.where()
+	where, args := f.where(reach)
 	if cursor != "" {
 		key, err := decodeCursor(cursor, 2)
 		if err != nil {
@@ -650,8 +652,8 @@ type AuthKeyUse struct {
 }
 
 // LastKeyUse looks up when keys, pairs of a host id and a fingerprint,
-// last logged someone in, on that host and anywhere in the project.
-func (r *AuthEventRepo) LastKeyUse(ctx context.Context, projectID string, keys [][2]string) (map[[2]string]AuthKeyUse, error) {
+// last logged someone in, on that host and on any that reach has in the project.
+func (r *AuthEventRepo) LastKeyUse(ctx context.Context, reach HostReach, projectID string, keys [][2]string) (map[[2]string]AuthKeyUse, error) {
 	out := make(map[[2]string]AuthKeyUse, len(keys))
 	if len(keys) == 0 {
 		return out, nil
@@ -664,10 +666,12 @@ func (r *AuthEventRepo) LastKeyUse(ctx context.Context, projectID string, keys [
 		return `COALESCE((SELECT e.ts_us FROM host_auth_events e WHERE ` + cond + ` AND e.key_fingerprint = k.print
 			AND e.key_fingerprint <> '' AND e.kind = 'login' ORDER BY e.ts_us DESC LIMIT 1), 0)`
 	}
+	reached, reachArgs := reach.ofRows("e")
+	args = append(append(args, projectID), reachArgs...)
 	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `
 		WITH k(host_id, print) AS (VALUES `+valuesList(len(keys), "(?, ?)")+`)
-		SELECT k.host_id, k.print, `+last("e.host_id = k.host_id")+`, `+last("e.project_id = ?")+` FROM k`, append(args, projectID)...)
+		SELECT k.host_id, k.print, `+last("e.host_id = k.host_id")+`, `+last("e.project_id = ?"+reached)+` FROM k`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("host_auth_events: key use: %w", err)
 	}

@@ -36,11 +36,11 @@ func TestActivities_FullCommand(t *testing.T) {
 		{"hostname hunter2", true, 0, false, false},
 	} {
 		f := storage.ActivityFilter{Search: tc.q, FullCommands: tc.sees}
-		rows, _, err := db.Activities().List(t.Context(), f)
+		rows, _, err := db.Activities().List(t.Context(), storage.AllHosts(), f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		n, _, err := db.Activities().Count(t.Context(), f)
+		n, _, err := db.Activities().Count(t.Context(), storage.AllHosts(), f)
 		if err != nil || len(rows) != tc.found || int(n) != tc.found {
 			t.Errorf("%q, sees %t: %d rows, count %d, %v, want %d", tc.q, tc.sees, len(rows), n, err, tc.found)
 		}

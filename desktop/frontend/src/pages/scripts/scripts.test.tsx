@@ -147,3 +147,12 @@ test("one click copies a ready-made script, which does not run by itself", async
         },
     ]);
 });
+
+test("whoever sees only some hosts runs scripts, but saves none", async () => {
+    show(PATHS.one);
+    const answer = vi.mocked(authJSON).getMockImplementation()!;
+    vi.mocked(authJSON).mockImplementation(async (url, init) => (url.includes("/account/access") ? { permissions: [], host_tags: ["role=web"] } : answer(url, init)));
+    expect(await screen.findByRole("button", { name: "Run now…" })).toBeEnabled();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Delete" })).toBeNull());
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+});

@@ -119,7 +119,7 @@ func TestDownloadGoesOn(t *testing.T) {
 	if ft.BytesTransferred != int64(len(e.content)) || ft.ErrorMessage != "" || ft.FinishedAt == nil {
 		t.Errorf("transfer = %+v", ft)
 	}
-	if rows, _, err := e.fixture.DB.FileTransfers().List(t.Context(), storage.FileTransferFilter{}); err != nil || len(rows) != 1 {
+	if rows, _, err := e.fixture.DB.FileTransfers().List(t.Context(), storage.AllHosts(), storage.FileTransferFilter{}); err != nil || len(rows) != 1 {
 		t.Errorf("%d transfers, %v; want one", len(rows), err)
 	}
 	// The end may be lost although the server sent all of it.

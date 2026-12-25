@@ -32,7 +32,7 @@ func hostWithAddresses(t *testing.T, db *storage.DB, projectID, name string, add
 
 func machineStates(t *testing.T, db *storage.DB, f storage.NetworkMachineFilter) map[string]string {
 	t.Helper()
-	list, _, err := db.NetworkMachines().List(context.Background(), f, storage.PageOpts{Limit: 200})
+	list, _, err := db.NetworkMachines().List(context.Background(), storage.AllHosts(), f, storage.PageOpts{Limit: 200})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,11 +94,11 @@ func TestNetworkMachines_States(t *testing.T) {
 	if got := machineStates(t, db, f); len(got) != 2 {
 		t.Errorf("routers = %v", got)
 	}
-	counts, all, err := repo.Count(ctx, f)
+	counts, all, err := repo.Count(ctx, storage.AllHosts(), f)
 	if err != nil || all != 8 || counts[storage.MachineUnknown] != 2 || counts[storage.MachineRouter] != 2 || len(counts) != len(storage.MachineStates) {
 		t.Errorf("counts = %v of %d, %v", counts, all, err)
 	}
-	hosts, err := repo.HostsOf(ctx, p.ID, []string{"52:54:00:00:00:02", "52:54:00:00:00:03", "52:54:00:00:00:04"})
+	hosts, err := repo.HostsOf(ctx, storage.AllHosts(), p.ID, []string{"52:54:00:00:00:02", "52:54:00:00:00:03", "52:54:00:00:00:04"})
 	if err != nil || len(hosts) != 1 || hosts[0].HostID != web.ID {
 		t.Errorf("hosts = %v, %v", hosts, err)
 	}
@@ -123,7 +123,7 @@ func TestNetworkMachines_OverTime(t *testing.T) {
 	record("h1", seen(mac, 500, "192.0.2.1")) // what a host saw before the others
 	get := func() *storage.NetworkMachine {
 		t.Helper()
-		list, _, err := repo.List(ctx, storage.NetworkMachineFilter{ProjectID: p.ID, MACs: []string{mac}}, storage.PageOpts{})
+		list, _, err := repo.List(ctx, storage.AllHosts(), storage.NetworkMachineFilter{ProjectID: p.ID, MACs: []string{mac}}, storage.PageOpts{})
 		if err != nil || len(list) != 1 {
 			t.Fatal(list, err)
 		}
@@ -156,7 +156,7 @@ func TestNetworkMachines_OverTime(t *testing.T) {
 		var got []string
 		cursor := ""
 		for range 3 {
-			list, next, err := repo.List(ctx, storage.NetworkMachineFilter{ProjectID: p.ID, SortOpts: order}, storage.PageOpts{Limit: 2, Cursor: cursor})
+			list, next, err := repo.List(ctx, storage.AllHosts(), storage.NetworkMachineFilter{ProjectID: p.ID, SortOpts: order}, storage.PageOpts{Limit: 2, Cursor: cursor})
 			if err != nil || len(list) != 2 || next == "" {
 				t.Fatal(len(list), next, err)
 			}

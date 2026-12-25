@@ -62,7 +62,7 @@ func TestHostWork_List(t *testing.T) {
 
 	list := func(host string, limit int) []string {
 		t.Helper()
-		all, err := db.HostWork().List(ctx, p.ID, host, at(10), limit)
+		all, err := db.HostWork().List(ctx, storage.AllHosts(), p.ID, host, at(10), limit)
 		ok(err)
 		var out []string
 		for _, w := range all {
@@ -123,7 +123,7 @@ func TestHostWork_Forget(t *testing.T) {
 			if _, err := c.forget(db); err != nil {
 				t.Fatal(err)
 			}
-			left, err := db.HostWork().List(t.Context(), h.ProjectID, "", now, 9)
+			left, err := db.HostWork().List(t.Context(), storage.AllHosts(), h.ProjectID, "", now, 9)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -55,7 +55,8 @@ export function useInspectionActions(project: Pick<Project, "id" | "slug">, onDe
     );
     return {
         access,
-        mayRun: access.can("hosts:scan"),
+        // It covers every host.
+        mayRun: access.can("hosts:scan") && access.hostTags.length === 0,
         mayChange: access.can("alerts:manage"),
         run: run.mutate,
         starting: run.isPending ? run.variables : undefined,

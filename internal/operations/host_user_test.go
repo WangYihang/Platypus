@@ -58,7 +58,7 @@ func TestAuthorizeSaysAsWhom(t *testing.T) {
 		{f.callers["viewer"], authz.HostsExec, "", true},
 	} {
 		as, err := az.Authorize(t.Context(), &c.who.Principal, c.action, inA)
-		if (err != nil) != c.no || as.Name() != c.name || as.Decided() == c.no {
+		if (err != nil) != c.no || as.As.Name() != c.name || as.As.Decided() == c.no {
 			t.Errorf("%s, %s: as %+v, %v", c.who.Username, c.action, as, err)
 		}
 	}
@@ -67,7 +67,7 @@ func TestAuthorizeSaysAsWhom(t *testing.T) {
 	if err := f.db.Projects().AddMember(t.Context(), "A", root.UserID, "deployer"); err != nil {
 		t.Fatal(err)
 	}
-	if as, err := az.Authorize(t.Context(), &root.Principal, authz.HostsExec, inA); err != nil || as != authz.AsAgent() {
+	if as, err := az.Authorize(t.Context(), &root.Principal, authz.HostsExec, inA); err != nil || as.As != authz.AsAgent() {
 		t.Errorf("global admin: %+v, %v", as, err)
 	}
 	// A token cannot be made for what does not count.
@@ -235,10 +235,10 @@ func TestOperationsRefuseAHostUserByDefault(t *testing.T) {
 	li, ran := f.member(t, "li", "viewer", "deployer"), 0
 	run := func(context.Context, *Call, *TerminalRequest) (*Done, error) { ran++; return &Done{}, nil }
 	req := &TerminalRequest{HostTarget: HostTarget{Project: "A", Host: f.hostA.ID}}
-	if _, err := define(f.svc, Spec{Name: "says_nothing", Action: authz.HostsExec}, run).Do(t.Context(), li, req); !authz.IsHostUser(err) || ran != 0 {
+	if _, err := define(f.svc, Spec{Name: "says_nothing", Action: authz.HostsExec, Reach: ReachHost}, run).Do(t.Context(), li, req); !authz.IsHostUser(err) || ran != 0 {
 		t.Errorf("without a rule: %v, ran %d times", err, ran)
 	}
-	if _, err := define(f.svc, Spec{Name: "reads", Action: authz.HostsRead}, run).Do(t.Context(), li, req); err != nil || ran != 1 {
+	if _, err := define(f.svc, Spec{Name: "reads", Action: authz.HostsRead, Reach: ReachHost}, run).Do(t.Context(), li, req); err != nil || ran != 1 {
 		t.Errorf("another permission: %v, ran %d times", err, ran)
 	}
 }

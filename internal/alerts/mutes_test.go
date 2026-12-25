@@ -166,7 +166,7 @@ func TestMutesInOrder(t *testing.T) {
 	var got []string
 	f := storage.MuteFilter{ProjectID: r.host.ProjectID, Now: r.now, PageOpts: storage.PageOpts{Limit: 1}}
 	for {
-		page, next, err := repo.MutesPage(t.Context(), f)
+		page, next, err := repo.MutesPage(t.Context(), storage.AllHosts(), f)
 		r.must(err)
 		for _, m := range page {
 			got = append(got, m.Reason)

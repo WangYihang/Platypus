@@ -156,7 +156,7 @@ func TestTerminalV2_KeysTypedAgain(t *testing.T) {
 		t.Errorf("input %q in %s", got, cast)
 	}
 	tt.audit.Close()
-	rows, _, err := f.DB.Activities().List(t.Context(), storage.ActivityFilter{ProjectID: &f.ProjectID})
+	rows, _, err := f.DB.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{ProjectID: &f.ProjectID})
 	if err != nil || len(rows) == 0 {
 		t.Fatalf("%d activity rows, %v", len(rows), err)
 	}

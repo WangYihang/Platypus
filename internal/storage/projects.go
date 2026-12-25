@@ -248,6 +248,10 @@ type Membership struct {
 	Role      user.Role
 	// EndsAt is when it ends by itself; zero for never.
 	EndsAt time.Time
+	// Hosts are the tags of the hosts the member sees, nil for all.
+	Hosts HostLimit
+	// KeepHosts: a change leaves the member the tags they have.
+	KeepHosts bool
 }
 
 // InsertMember adds a member; a user who is one already is a unique
@@ -271,8 +275,8 @@ func (r *ProjectRepo) InsertMember(ctx context.Context, userID string, m Members
 
 func insertMember(ctx context.Context, db execer, userID string, m Membership) error {
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO project_members (project_id, user_id, role, ends_at) VALUES (?, ?, ?, ?)`,
-		m.ProjectID, userID, string(m.Role), endMillis(m.EndsAt))
+		`INSERT INTO project_members (project_id, user_id, role, ends_at, host_tags) VALUES (?, ?, ?, ?, ?)`,
+		m.ProjectID, userID, string(m.Role), endMillis(m.EndsAt), m.Hosts.column())
 	return err
 }
 
@@ -283,12 +287,13 @@ type UserProject struct {
 	ProjectName string
 	Role        user.Role
 	EndsAt      time.Time // zero for never
+	Hosts       HostLimit // nil for all
 }
 
 // Memberships are the members of every project, by project name.
 func (r *ProjectRepo) Memberships(ctx context.Context) ([]*UserProject, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.user_id, p.id, p.name, m.role, m.ends_at
+		SELECT m.user_id, p.id, p.name, m.role, m.ends_at, m.host_tags
 		  FROM project_members m
 		  JOIN projects p ON p.id = m.project_id
 		 WHERE `+stillMember+`
@@ -302,11 +307,12 @@ func (r *ProjectRepo) Memberships(ctx context.Context) ([]*UserProject, error) {
 		var (
 			m    UserProject
 			ends int64
+			tags string
 		)
-		if err := rows.Scan(&m.UserID, &m.ProjectID, &m.ProjectName, &m.Role, &ends); err != nil {
+		if err := rows.Scan(&m.UserID, &m.ProjectID, &m.ProjectName, &m.Role, &ends, &tags); err != nil {
 			return nil, err
 		}
-		m.EndsAt = endTime(ends)
+		m.EndsAt, m.Hosts = endTime(ends), hostLimit(tags)
 		out = append(out, &m)
 	}
 	return out, rows.Err()
@@ -347,13 +353,14 @@ type ProjectMember struct {
 	Username string
 	Role     user.Role
 	EndsAt   time.Time // zero for never
+	Hosts    HostLimit // nil for all
 }
 
 // ListMembers returns every member of a project joined with the user row
 // so the UI can render "alice (operator)" without a second lookup.
 func (r *ProjectRepo) ListMembers(ctx context.Context, projectID string) ([]*ProjectMember, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.user_id, u.username, m.role, m.ends_at
+		SELECT m.user_id, u.username, m.role, m.ends_at, m.host_tags
 		  FROM project_members m
 		  JOIN users u ON u.id = m.user_id
 		 WHERE m.project_id = ? AND `+stillMember+`
@@ -368,11 +375,12 @@ func (r *ProjectRepo) ListMembers(ctx context.Context, projectID string) ([]*Pro
 		var (
 			m    ProjectMember
 			ends int64
+			tags string
 		)
-		if err := rows.Scan(&m.UserID, &m.Username, &m.Role, &ends); err != nil {
+		if err := rows.Scan(&m.UserID, &m.Username, &m.Role, &ends, &tags); err != nil {
 			return nil, err
 		}
-		m.EndsAt = endTime(ends)
+		m.EndsAt, m.Hosts = endTime(ends), hostLimit(tags)
 		out = append(out, &m)
 	}
 	return out, rows.Err()

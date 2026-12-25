@@ -51,12 +51,12 @@ func (r *SetDesktopPolicyRequest) scope() Scope { return Scope{Project: r.Projec
 
 func (s *Service) registerDesktops() {
 	s.OpenDesktop = define(s, Spec{
-		Name: "open_desktop", Action: authz.DesktopsOpen, SideEffect: Destructive,
+		Name: "open_desktop", Action: authz.DesktopsOpen, Reach: ReachHost, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "desktop.open"},
 	}, s.openDesktop)
-	s.GetDesktopPolicy = define(s, Spec{Name: "get_desktop_policy", Action: authz.ProjectsRead}, s.getDesktopPolicy)
+	s.GetDesktopPolicy = define(s, Spec{Name: "get_desktop_policy", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.getDesktopPolicy)
 	s.SetDesktopPolicy = define(s, Spec{
-		Name: "set_desktop_policy", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_desktop_policy", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "desktop.policy.set", Target: TargetProject},
 	}, s.setDesktopPolicy)
 }

@@ -148,7 +148,7 @@ func (c *loginCollection) state(source string) *storage.AuthSourceState {
 
 func (c *loginCollection) users(source string) string {
 	c.Helper()
-	events, _, err := c.db.AuthEvents().List(context.Background(), storage.AuthEventFilter{HostID: c.host.ID, Source: source}, "", 1000)
+	events, _, err := c.db.AuthEvents().List(context.Background(), storage.AllHosts(), storage.AuthEventFilter{HostID: c.host.ID, Source: source}, "", 1000)
 	if err != nil {
 		c.Fatal(err)
 	}

@@ -119,15 +119,15 @@ func TestHostPlugins_ProjectPluginVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ids, next, err := db.HostPlugins().ProjectPluginIDs(ctx, p1.ID, storage.PageOpts{Limit: 1})
+	ids, next, err := db.HostPlugins().ProjectPluginIDs(ctx, storage.AllHosts(), p1.ID, storage.PageOpts{Limit: 1})
 	if err != nil || !reflect.DeepEqual(ids, []string{"x"}) || next == "" {
 		t.Fatalf("page 1 = %v %q %v", ids, next, err)
 	}
-	ids, next, err = db.HostPlugins().ProjectPluginIDs(ctx, p1.ID, storage.PageOpts{Limit: 1, Cursor: next})
+	ids, next, err = db.HostPlugins().ProjectPluginIDs(ctx, storage.AllHosts(), p1.ID, storage.PageOpts{Limit: 1, Cursor: next})
 	if err != nil || !reflect.DeepEqual(ids, []string{"y"}) || next != "" {
 		t.Fatalf("page 2 = %v %q %v", ids, next, err)
 	}
-	if _, _, err := db.HostPlugins().ProjectPluginIDs(ctx, p1.ID, storage.PageOpts{Cursor: "!"}); err == nil {
+	if _, _, err := db.HostPlugins().ProjectPluginIDs(ctx, storage.AllHosts(), p1.ID, storage.PageOpts{Cursor: "!"}); err == nil {
 		t.Fatal("bad cursor accepted")
 	}
 
@@ -136,7 +136,7 @@ func TestHostPlugins_ProjectPluginVersions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := db.HostPlugins().ProjectPluginVersions(ctx, p1.ID, []string{"x", "y", "z", "w"}, now.Add(-time.Minute))
+	got, err := db.HostPlugins().ProjectPluginVersions(ctx, storage.AllHosts(), p1.ID, []string{"x", "y", "z", "w"}, now.Add(-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,11 +191,11 @@ func TestHostPlugins_ProjectPluginHosts(t *testing.T) {
 		10: {{ID: m2.ID, AgentID: "agent-a", Name: "m2"}, {ID: m1.ID, AgentID: "agent-b", Name: "m1"}},
 		1:  {{ID: m2.ID, AgentID: "agent-a", Name: "m2"}},
 	} {
-		if got, err := repo.ProjectPluginHosts(ctx, p1.ID, "x", "k1", []string{"1.0.0", "1.1.0"}, limit); err != nil || !reflect.DeepEqual(got, want) {
+		if got, err := repo.ProjectPluginHosts(ctx, storage.AllHosts(), p1.ID, "x", "k1", []string{"1.0.0", "1.1.0"}, limit); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("at most %d: %v, %v", limit, got, err)
 		}
 	}
-	if got, err := repo.ProjectPluginHosts(ctx, p1.ID, "x", "k1", nil, 10); err != nil || len(got) != 0 {
+	if got, err := repo.ProjectPluginHosts(ctx, storage.AllHosts(), p1.ID, "x", "k1", nil, 10); err != nil || len(got) != 0 {
 		t.Fatalf("no versions = %v, %v", got, err)
 	}
 }

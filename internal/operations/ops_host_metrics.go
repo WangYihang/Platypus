@@ -65,7 +65,7 @@ type MetricsValue struct {
 
 func (s *Service) registerHostMetrics() {
 	s.HostMetrics = define(s, Spec{
-		Name: "host_metrics", Action: authz.HostsRead,
+		Name: "host_metrics", Action: authz.HostsRead, Reach: ReachHost,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "host.metrics.view", Reads: true, Target: TargetHost},
 	}, s.hostMetrics)
 }

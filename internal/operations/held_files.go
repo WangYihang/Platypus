@@ -75,7 +75,7 @@ type HeldFile struct {
 }
 
 func (s *Service) registerHeldFiles() {
-	s.HoldFile = define(s, Spec{Name: "files_hold", Action: authz.FilesWrite, SideEffect: Additive, RateLimited: true, Audit: transferAudit("file.hold")}, s.holdFile)
+	s.HoldFile = define(s, Spec{Name: "files_hold", Action: authz.FilesWrite, Reach: ReachNoHosts, SideEffect: Additive, RateLimited: true, Audit: transferAudit("file.hold")}, s.holdFile)
 }
 
 func (s *Service) holdFile(ctx context.Context, c *Call, req *HoldFileRequest) (*HeldFile, error) {

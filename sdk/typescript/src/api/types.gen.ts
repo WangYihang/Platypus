@@ -66,6 +66,15 @@ export interface AccessLevelsJSON {
     unused: string[];
 }
 
+export interface AccessResponse {
+    /**
+     * HostTags: the caller sees only the hosts of the project with all of these
+     * tags. Left out for every host.
+     */
+    host_tags?: string[];
+    permissions: PermissionAccess[];
+}
+
 export interface Account {
     /** AuthorizedKeys counts the account's keys that were kept. */
     authorized_keys: number;
@@ -223,11 +232,19 @@ export interface ActivityView {
 }
 
 export interface AddMemberRequest {
+    /** AllHosts takes the limit to chosen hosts away. */
+    all_hosts?: boolean;
     /**
      * EndsAt is when the access ends by itself. Without it, a member keeps the
      * end they have, and a new one has none.
      */
     ends_at?: string;
+    /**
+     * HostTags let the member see only hosts that have all of these tags, each
+     * "key" or "key=value". Without them, a member keeps the ones they have, and a
+     * new one sees every host.
+     */
+    host_tags?: string[];
     /** NoEnd takes the end away. */
     no_end?: boolean;
     role: string;
@@ -5168,6 +5185,13 @@ export interface McpSettings {
 export interface MemberResponse {
     /** EndsAt is when the access ends by itself, if it does. */
     ends_at?: string;
+    /**
+     * HostTags are the tags that a host must all have for the member to see it.
+     * Left out for somebody who sees only some hosts themselves.
+     */
+    host_tags?: string[];
+    /** Limited: only some of the project's hosts. */
+    limited?: boolean;
     role: string;
     user_id: string;
     username: string;
@@ -7207,7 +7231,8 @@ export interface ServerInfoResponse {
     /** Network identity. */
     public_addr: string;
     /**
-     * Counts over all projects, absent for a token for chosen projects.
+     * Counts over all projects, absent for a token for chosen projects and
+     * for who sees only some hosts of one.
      *
      * SessionCount stays as the legacy "live agent count" alias for
      * backwards-compat with older clients; new fields are
@@ -7760,6 +7785,11 @@ export interface TopologyLink {
     b: string;
     /** RTTNs is from B to the server and back, also if A is a host between. */
     rtt_ns?: number;
+    /**
+     * ThroughAnother: B is connected through a host that you do not see, and A is
+     * the server.
+     */
+    through_another?: boolean;
     up: boolean;
 }
 
@@ -8205,7 +8235,14 @@ export interface UserListing {
 export interface UserProject {
     /** EndsAt is when the access ends by itself, if it does. */
     ends_at?: string;
+    /**
+     * HostTags are the tags that a host must all have for the member to see it.
+     * Left out for somebody who sees only some hosts themselves.
+     */
+    host_tags?: string[];
     id: string;
+    /** Limited: only some of the project's hosts. */
+    limited?: boolean;
     name: string;
     role: string;
 }
@@ -8213,6 +8250,11 @@ export interface UserProject {
 export interface UserProjectRole {
     /** EndsAt is when the access ends by itself. Without it, it has no end. */
     ends_at?: string;
+    /**
+     * HostTags let the user see only hosts that have all of these tags, each
+     * "key" or "key=value". Without them, every host.
+     */
+    host_tags?: string[];
     project_id: string;
     role: string;
 }

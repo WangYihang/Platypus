@@ -119,16 +119,18 @@ func (r *TunnelsRepo) Before(ctx context.Context, t *Tunnel, now time.Time) (n T
 	return n, err
 }
 
-// List returns the connected tunnels of a project, the oldest first; with
+// List returns the connected tunnels of a project to hosts in reach, the oldest first; with
 // userID only those of that user.
-func (r *TunnelsRepo) List(ctx context.Context, projectID, userID string) ([]*Tunnel, error) {
+func (r *TunnelsRepo) List(ctx context.Context, reach HostReach, projectID, userID string) ([]*Tunnel, error) {
+	reached, args := reach.where("t.project_id", "t.host_id")
+	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT `+tunnelCols+`, u.username, h.hostname
 		  FROM tunnels t
 		  JOIN users u ON u.id = t.user_id
 		  JOIN hosts h ON h.id = t.host_id
-		 WHERE t.project_id = ? AND (t.user_id = ? OR ? = '') AND t.connected_at > 0
-		 ORDER BY t.created_at, t.id`, projectID, userID, userID)
+		 WHERE t.project_id = ? AND (t.user_id = ? OR ? = '') AND t.connected_at > 0`+reached+`
+		 ORDER BY t.created_at, t.id`, append([]any{projectID, userID, userID}, args...)...)
 	if err != nil {
 		return nil, err
 	}

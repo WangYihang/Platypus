@@ -3,9 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import FormDialog from "@/components/FormDialog";
+import InlineError from "@/components/InlineError";
+import AccessChanges from "@/components/AccessChanges";
 import OptionSelect from "@/components/OptionSelect";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { bulkTagHosts, type Host, MAX_BULK_TAG_HOSTS } from "@/lib/api";
+import { type TagChange, useAccessChanges, withTag } from "@/lib/hostLimit";
 import { qk } from "@/lib/queryKeys";
 
 import { formatTag } from "../tags/hostTags";
@@ -33,6 +36,8 @@ export default function BulkTagDialog({
     const keys = useMemo(() => tagKeys(hosts), [hosts]);
     const key = remove ? oldKey : tag.key.trim();
     const tooMany = hosts.length > MAX_BULK_TAG_HOSTS;
+
+    const { changes, error } = useAccessChanges(projectID, open && key ? hosts.map((h): TagChange => withTag(h.tags ?? [], key, remove ? null : tag.value)) : []);
 
     async function save() {
         const { changed } = await bulkTagHosts(projectID, {
@@ -83,6 +88,8 @@ export default function BulkTagDialog({
             ) : (
                 <TagFields tag={tag} onChange={setTag} />
             )}
+            <InlineError error={error} what={t("common:tagAccess.failed")} />
+            <AccessChanges projectID={projectID} tag={key} changes={changes} />
         </FormDialog>
     );
 }

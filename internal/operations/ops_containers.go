@@ -115,21 +115,25 @@ func (s *Service) registerContainers() {
 	s.GetHostContainers = define(s, Spec{
 		Name:   "get_host_containers",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.containers.view", Target: TargetHost},
 	}, s.getHostContainers)
 	s.ListHostContainers = define(s, Spec{
 		Name:   "list_host_containers",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.containers.list", Target: TargetHost},
 	}, s.listHostContainers)
 	s.ListHostContainerImages = define(s, Spec{
 		Name:   "list_host_container_images",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.containers.images", Target: TargetHost},
 	}, s.listHostContainerImages)
 	s.RefreshHostContainers = define(s, Spec{
 		Name:        "refresh_host_containers",
 		Action:      authz.InventoryRefresh,
+		Reach:       ReachHost,
 		SideEffect:  Additive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.containers.refresh", Target: TargetHost},

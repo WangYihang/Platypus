@@ -98,7 +98,7 @@ func TestScriptNewHosts(t *testing.T) {
 	for code, again := range map[string][]string{storage.BulkCodeCancelled: nil, "forbidden": {"forbidden"}} {
 		id, err := run("", host(code))
 		must(err)
-		_, _, err = tasks.CloseQueued(ctx, id, storage.BulkCancelled, code, "", "", now)
+		_, _, err = tasks.CloseQueued(ctx, storage.AllHosts(), id, storage.BulkCancelled, code, "", "", now)
 		must(err)
 		want(later, again...)
 		must(db.Hosts().Archive(ctx, hostID(t, db, "ag-"+code), fleet.Admin.ID, "", now))

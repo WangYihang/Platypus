@@ -58,8 +58,8 @@ func hostPlace(h *storage.Host) (string, geoplace.Place) {
 	return p.ID(), p
 }
 
-func (s *Service) hostPlaces(ctx context.Context, _ *Call, req *ProjectRequest) (*HostPlacesResult, error) {
-	hosts, err := s.db.Hosts().ListAddresses(ctx, storage.HostListOpts{
+func (s *Service) hostPlaces(ctx context.Context, c *Call, req *ProjectRequest) (*HostPlacesResult, error) {
+	hosts, err := s.db.Hosts().ListAddresses(ctx, c.visible(), storage.HostListOpts{
 		ProjectIDs: []string{req.Project},
 		// Hosts waiting for approval are not in the host list either.
 		States: []storage.HostState{storage.HostStateOnline, storage.HostStateOffline, storage.HostStateRejected},
@@ -100,8 +100,8 @@ func (s *Service) hostPlaces(ctx context.Context, _ *Call, req *ProjectRequest) 
 }
 
 // hostsAt are the ids of the hosts matching o that are at a place.
-func (s *Service) hostsAt(ctx context.Context, o storage.HostListOpts, place string) ([]string, error) {
-	hosts, err := s.db.Hosts().ListAddresses(ctx, o)
+func (s *Service) hostsAt(ctx context.Context, c *Call, o storage.HostListOpts, place string) ([]string, error) {
+	hosts, err := s.db.Hosts().ListAddresses(ctx, c.visible(), o)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}

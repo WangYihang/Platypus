@@ -122,16 +122,16 @@ type DispatchResult struct {
 
 func (s *Service) registerSessions() {
 	s.ListSessions = define(s, Spec{
-		Name: "list_sessions", Action: authz.HostsRead,
+		Name: "list_sessions", Action: authz.HostsRead, Reach: ReachFiltered,
 	}, s.listSessions)
 	s.ListHostSessions = define(s, Spec{
-		Name: "list_host_sessions", Action: authz.HostsRead,
+		Name: "list_host_sessions", Action: authz.HostsRead, Reach: ReachHost,
 	}, s.listHostSessions)
 	s.SessionStats = define(s, Spec{
-		Name: "session_stats", Action: authz.HostsRead,
+		Name: "session_stats", Action: authz.HostsRead, Reach: ReachFiltered,
 	}, s.sessionStats)
 	s.Dispatch = define(s, Spec{
-		Name: "dispatch", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive,
+		Name: "dispatch", Action: authz.HostsExec, Reach: ReachFiltered, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "command.dispatch", Target: TargetProject},
 	}, s.dispatch)
 }
@@ -170,7 +170,7 @@ func (s *Service) listSessions(ctx context.Context, c *Call, req *ListSessionsRe
 		return nil, err
 	}
 	pid := c.Resource.ProjectID
-	sessions, next, err := s.db.Sessions().ListForProject(ctx, pid, opts)
+	sessions, next, err := s.db.Sessions().ListForProject(ctx, c.visible(), pid, opts)
 	if err != nil {
 		return nil, listError("list sessions", err)
 	}
@@ -179,7 +179,7 @@ func (s *Service) listSessions(ctx context.Context, c *Call, req *ListSessionsRe
 	// live listing keeps only sessions whose host's agent is
 	// registered now. next_cursor still follows the DB rows.
 	if opts.Live != nil && *opts.Live {
-		hostAgent, err := s.liveAgentByHost(ctx, pid)
+		hostAgent, err := s.liveAgentByHost(ctx, c, pid)
 		if err != nil {
 			return nil, err
 		}
@@ -204,23 +204,23 @@ func (s *Service) sessionStats(ctx context.Context, c *Call, _ *SessionStatsRequ
 	out := &SessionStats{Since: since}
 	repo := s.db.Sessions()
 	var err error
-	if out.Hourly, err = repo.HourlyCounts(ctx, pid, since, SessionStatsHours); err != nil {
+	if out.Hourly, err = repo.HourlyCounts(ctx, c.visible(), pid, since, SessionStatsHours); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count sessions", Err: err}
 	}
 	for _, h := range out.Hourly {
 		out.Total += h.Count
 	}
-	if out.TopHosts, err = repo.TopHosts(ctx, pid, since, sessionStatsTopHosts); err != nil {
+	if out.TopHosts, err = repo.TopHosts(ctx, c.visible(), pid, since, sessionStatsTopHosts); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count sessions", Err: err}
 	}
-	if out.Recent, err = repo.RecentEvents(ctx, pid, since, sessionStatsRecent); err != nil {
+	if out.Recent, err = repo.RecentEvents(ctx, c.visible(), pid, since, sessionStatsRecent); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list session events", Err: err}
 	}
-	open, err := repo.OpenByHost(ctx, pid)
+	open, err := repo.OpenByHost(ctx, c.visible(), pid)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count sessions", Err: err}
 	}
-	live, err := s.liveAgentByHost(ctx, pid)
+	live, err := s.liveAgentByHost(ctx, c, pid)
 	if err != nil {
 		return nil, err
 	}
@@ -258,8 +258,8 @@ func (s *Service) liveAgents() map[string]struct{} {
 
 // liveAgentByHost maps hostID to agentID for every host of the project
 // whose agent is registered now: one host query for the whole page.
-func (s *Service) liveAgentByHost(ctx context.Context, projectID string) (map[string]string, error) {
-	hosts, err := s.db.Hosts().ListByProject(ctx, projectID)
+func (s *Service) liveAgentByHost(ctx context.Context, c *Call, projectID string) (map[string]string, error) {
+	hosts, err := s.db.Hosts().ListByProject(ctx, c.visible(), projectID)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
@@ -280,12 +280,12 @@ type dispatchTarget struct{ sessionID, hostID, agentID string }
 // project in session order. Rows whose agent is not registered are a
 // stale audit window (a crash before the next sweep) and are dropped
 // silently rather than reported as errors.
-func (s *Service) dispatchTargets(ctx context.Context, pid string) ([]dispatchTarget, error) {
-	open, err := s.db.Sessions().ListLiveForProject(ctx, pid)
+func (s *Service) dispatchTargets(ctx context.Context, c *Call, pid string) ([]dispatchTarget, error) {
+	open, err := s.db.Sessions().ListLiveForProject(ctx, c.visible(), pid)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list sessions", Err: err}
 	}
-	hostAgent, err := s.liveAgentByHost(ctx, pid)
+	hostAgent, err := s.liveAgentByHost(ctx, c, pid)
 	if err != nil {
 		return nil, err
 	}
@@ -302,13 +302,14 @@ func (s *Service) dispatchTargets(ctx context.Context, pid string) ([]dispatchTa
 }
 
 func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (*DispatchResult, error) {
+	reach := c.visible()
 	if req.Command == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "command is required")
 	}
 	if req.Timeout <= 0 {
 		req.Timeout = 3
 	}
-	targets, err := s.dispatchTargets(ctx, c.Resource.ProjectID)
+	targets, err := s.dispatchTargets(ctx, c, c.Resource.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -351,7 +352,9 @@ func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (
 	c.setMeta("timeout_s", req.Timeout)
 	c.setMeta("dispatched", len(out.Results))
 	c.setMeta("errors", errCount)
-	c.setMeta("live_agents", len(s.liveAgents()))
+	if !reach.Limited() {
+		c.setMeta("live_agents", len(s.liveAgents()))
+	}
 	return out, nil
 }
 

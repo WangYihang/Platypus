@@ -110,7 +110,7 @@ func TestBulkConnect(t *testing.T) {
 	}
 
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"connection.check"}})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"connection.check"}})
 	if err != nil || len(rows) != 8 { // 5 wrong, 1 refused, 2 done
 		t.Errorf("%d rows, %v", len(rows), err)
 	}

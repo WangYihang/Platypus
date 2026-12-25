@@ -82,6 +82,9 @@ export default function NewUserDialog({ roles, onClose, onLink }: Props) {
         if (!everywhere && projects.some((p) => !p.project_id)) {
             throw new Error(t("admin:users.new.emptyRow"));
         }
+        if (!everywhere && projects.some((p) => p.host_tags?.length === 0)) {
+            throw new Error(t("common:hostLimit.required"));
+        }
         if (byLink) {
             const link = await inviteUser({ recipient, role, projects });
             void queryClient.invalidateQueries({ queryKey: qk.accountLinks() });

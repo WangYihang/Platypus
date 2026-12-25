@@ -50,7 +50,7 @@ type SendFileRequest struct {
 
 func (s *Service) registerSendFile() {
 	s.SendFile = define(s, Spec{
-		Name: "files_send", Action: authz.FilesWrite, SideEffect: Destructive, RateLimited: true,
+		Name: "files_send", Action: authz.FilesWrite, Reach: ReachHost, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "file.send", Target: TargetProject},
 	}, s.sendFile)
 }
@@ -169,7 +169,7 @@ func (s *Service) restoreFiles(ctx context.Context, c *Call, of *storage.BulkTas
 	if json.Unmarshal([]byte(of.Request), &task) != nil {
 		return nil, Errorf(apierror.CodeConflict, "the stored request cannot be read")
 	}
-	hosts, err := s.hostsToRestore(ctx, of, req.Agents, func(h *storage.BulkTaskHost) bool {
+	hosts, err := s.hostsToRestore(ctx, c.visible(), of, req.Agents, func(h *storage.BulkTaskHost) bool {
 		f := fileChangeOf(h)
 		return f != nil && f.Copy != ""
 	})

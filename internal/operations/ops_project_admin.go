@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -77,6 +78,9 @@ type AddMemberRequest struct {
 	// EndsAt is when the access ends by itself, the zero time for never. Nil
 	// leaves a member the end they have.
 	EndsAt *time.Time `json:"ends_at,omitempty"`
+	// HostTags are the tags that a host must all have for the member to see it,
+	// empty for every host. Nil leaves a member the ones they have.
+	HostTags *[]string `json:"host_tags,omitempty"`
 }
 
 // The caller must hold every permission of the role it hands out and
@@ -103,30 +107,30 @@ func projectAudit(action string) *AuditSpec {
 
 func (s *Service) registerProjectAdmin() {
 	s.CreateProject = define(s, Spec{
-		Name: "create_project", Action: authz.ProjectsCreate, SideEffect: Additive,
+		Name: "create_project", Action: authz.ProjectsCreate, Reach: ReachNoHosts, SideEffect: Additive,
 		Audit: projectAudit("project.create"),
 	}, s.createProject)
-	s.GetProject = define(s, Spec{Name: "get_project", Action: authz.ProjectsRead}, s.getProject)
+	s.GetProject = define(s, Spec{Name: "get_project", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.getProject)
 	s.DeleteProject = define(s, Spec{
-		Name: "delete_project", Action: authz.ProjectsDelete, SideEffect: Destructive,
+		Name: "delete_project", Action: authz.ProjectsDelete, Reach: ReachNoHosts, SideEffect: Destructive,
 		Audit: projectAudit("project.delete"),
 	}, s.deleteProject)
 	s.SetAISummaries = define(s, Spec{
-		Name: "set_project_ai_summaries", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_project_ai_summaries", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.ai_summaries.set"),
 	}, s.setAISummaries)
 	s.SetLogForwardLevel = define(s, Spec{
-		Name: "set_project_log_forward_level", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_project_log_forward_level", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.log_forward_level.set"),
 	}, s.setLogForwardLevel)
-	s.ListMembers = define(s, Spec{Name: "list_project_members", Action: authz.ProjectsRead}, s.listMembers)
+	s.ListMembers = define(s, Spec{Name: "list_project_members", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.listMembers)
 	s.AddMember = define(s, Spec{
-		Name: "add_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "add_project_member", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.member_add"),
 	}, s.addMember)
-	s.ListProjectRoles = define(s, Spec{Name: "list_project_roles", Action: authz.ProjectsRead}, s.listProjectRoles)
+	s.ListProjectRoles = define(s, Spec{Name: "list_project_roles", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.listProjectRoles)
 	s.RemoveMember = define(s, Spec{
-		Name: "remove_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "remove_project_member", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.member_remove"),
 	}, s.removeMember)
 }
@@ -256,6 +260,14 @@ func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list members", Err: err}
 	}
+	// The tags in the limits of others are those of hosts that the caller may not see.
+	if c.visible().Limited() {
+		for _, m := range members {
+			if len(m.Hosts) > 0 && m.UserID != c.Caller.UserID {
+				m.Hosts = storage.HiddenLimit()
+			}
+		}
+	}
 	return &ProjectMembers{Members: members}, nil
 }
 
@@ -283,7 +295,10 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 	// The end that the caller was allowed to give, also where the request names
 	// none: the member's own may have passed since.
 	m := storage.Membership{ProjectID: c.Resource.ProjectID, Role: role, EndsAt: c.Resource.GrantEnds[0]}
-	if err := s.checkEnd(ctx, m); err != nil {
+	if err := s.memberHosts(ctx, &m, req); err != nil {
+		return nil, err
+	}
+	if err := s.checkMembership(ctx, m); err != nil {
 		return nil, err
 	}
 	setMembershipMeta(c, m)
@@ -337,8 +352,65 @@ func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, m s
 	return &Done{}, nil
 }
 
+// memberHosts sets the hosts that req gives m, or that the member has.
+func (s *Service) memberHosts(ctx context.Context, m *storage.Membership, req *AddMemberRequest) (err error) {
+	if req.HostTags != nil {
+		m.Hosts, err = parseHostLimit(*req.HostTags)
+		return err
+	}
+	m.KeepHosts = true
+	now, err := s.db.Projects().Member(ctx, m.ProjectID, req.UserID)
+	switch {
+	case err == nil:
+		m.Hosts = now.Hosts
+	case !errors.Is(err, storage.ErrNotFound):
+		return &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
+	}
+	return nil
+}
+
+// maxLimitTags is how many tags a limit has at most.
+const maxLimitTags = 20
+
+// parseHostLimit is the limit to hosts with all of tags, nil without tags.
+func parseHostLimit(tags []string) (storage.HostLimit, error) {
+	if len(tags) > maxLimitTags {
+		return nil, Errorf(apierror.CodeInvalidArgument, "at most %d tags can choose hosts", maxLimitTags)
+	}
+	var out storage.HostLimit
+	values := map[string]string{}
+	for _, tag := range tags {
+		f, err := ParseTagFilters([]string{tag})
+		if err != nil {
+			return nil, err
+		}
+		if len(f) == 0 {
+			return nil, Errorf(apierror.CodeInvalidArgument, "host_tags has an empty tag")
+		}
+		key, value := f[0].Key, f[0].Value
+		if err := validateTagValue(value); err != nil {
+			return nil, Errorf(apierror.CodeInvalidArgument, "tag value: %v", err)
+		}
+		if other, twice := values[key]; twice && other != value {
+			return nil, Errorf(apierror.CodeInvalidArgument, "a host has the tag %s once: give one value for it", key)
+		} else if twice {
+			continue
+		}
+		values[key] = value
+		if value != "" {
+			key += "=" + value
+		}
+		out = append(out, key)
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
 func setMembershipMeta(c *Call, m storage.Membership) {
 	c.setMeta("role", string(m.Role))
+	if len(m.Hosts) > 0 {
+		c.setMeta("host_tags", []string(m.Hosts))
+	}
 	if !m.EndsAt.IsZero() {
 		c.setMeta("ends_at", m.EndsAt.UTC().Format(time.RFC3339))
 	}

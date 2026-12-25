@@ -1267,6 +1267,9 @@
         "indirect_through": {
             "text": "It is connected through {{host}}. Without a host that connects it, it goes offline."
         },
+        "indirect_through_another": {
+            "text": "It is connected through another host. Without a host that connects it, it goes offline."
+        },
         "item_new": {
             "text": "New: {{name}}"
         },

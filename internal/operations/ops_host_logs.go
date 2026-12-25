@@ -55,7 +55,7 @@ type HostLogs struct {
 }
 
 func (s *Service) registerHostLogs() {
-	s.HostLogs = define(s, Spec{Name: "host_logs", Action: authz.HostsLogs}, s.hostLogs)
+	s.HostLogs = define(s, Spec{Name: "host_logs", Action: authz.HostsLogs, Reach: ReachHost}, s.hostLogs)
 }
 
 func (s *Service) hostLogs(ctx context.Context, c *Call, req *HostLogsRequest) (*HostLogs, error) {

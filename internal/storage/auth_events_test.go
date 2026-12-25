@@ -40,7 +40,7 @@ func listAuth(t testing.TB, db *storage.DB, f storage.AuthEventFilter, size int)
 	t.Helper()
 	var out []*storage.AuthEvent
 	for cursor := ""; ; {
-		page, next, err := db.AuthEvents().List(context.Background(), f, cursor, size)
+		page, next, err := db.AuthEvents().List(context.Background(), storage.AllHosts(), f, cursor, size)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -154,7 +154,7 @@ func TestAuthEvents_PagingUnderInserts(t *testing.T) {
 	seen := map[string]int{}
 	done := make(chan error, 1)
 	for cursor, page := "", 0; ; page++ {
-		events, next, err := db.AuthEvents().List(ctx, f, cursor, 7)
+		events, next, err := db.AuthEvents().List(ctx, storage.AllHosts(), f, cursor, 7)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,7 +189,7 @@ func TestAuthEvents_PagingUnderInserts(t *testing.T) {
 			t.Errorf("%s was listed %d times", id, n)
 		}
 	}
-	if _, _, err := db.AuthEvents().List(ctx, f, "garbage", 7); !errors.Is(err, storage.ErrInvalidCursor) {
+	if _, _, err := db.AuthEvents().List(ctx, storage.AllHosts(), f, "garbage", 7); !errors.Is(err, storage.ErrInvalidCursor) {
 		t.Errorf("bad cursor: %v", err)
 	}
 }
@@ -297,7 +297,7 @@ func TestAuthEvents_FiltersAndPrivateNames(t *testing.T) {
 	if err != nil || len(top) != 1 || top[0].Value != "root" || hidden != 2 {
 		t.Errorf("top failed users = %v, %d hidden, %v", top, hidden, err)
 	}
-	use, err := db.AuthEvents().LastKeyUse(context.Background(), a.ProjectID, [][2]string{{a.ID, "SHA256:k"}, {b.ID, "SHA256:k"}, {b.ID, "SHA256:never"}})
+	use, err := db.AuthEvents().LastKeyUse(context.Background(), storage.AllHosts(), a.ProjectID, [][2]string{{a.ID, "SHA256:k"}, {b.ID, "SHA256:k"}, {b.ID, "SHA256:never"}})
 	at := authAt + 4*second
 	if err != nil || use[[2]string{a.ID, "SHA256:k"}] != (storage.AuthKeyUse{Host: at, Project: at}) ||
 		use[[2]string{b.ID, "SHA256:k"}] != (storage.AuthKeyUse{Project: at}) || use[[2]string{b.ID, "SHA256:never"}] != (storage.AuthKeyUse{}) {
@@ -463,7 +463,7 @@ func TestAuthEvents_Flood(t *testing.T) {
 			got, cursor := 0, ""
 			f.ProjectID = h.ProjectID
 			for range pages {
-				events, next, err := db.AuthEvents().List(ctx, f, cursor, 50)
+				events, next, err := db.AuthEvents().List(ctx, storage.AllHosts(), f, cursor, 50)
 				if err != nil {
 					return err
 				}
@@ -500,7 +500,7 @@ func TestAuthEvents_Flood(t *testing.T) {
 	timed("project search, a hidden name", limit, list(storage.AuthEventFilter{User: "name7"}, 1, 0))
 	timed("project search, fingerprint not used", limit, list(storage.AuthEventFilter{Fingerprint: "SHA256:x"}, 1, 0))
 	timed("export of 10 000 events", 10*limit, func() error {
-		events, next, err := db.AuthEvents().List(ctx, storage.AuthEventFilter{ProjectID: h.ProjectID}, "", storage.MaxSearchLimit)
+		events, next, err := db.AuthEvents().List(ctx, storage.AllHosts(), storage.AuthEventFilter{ProjectID: h.ProjectID}, "", storage.MaxSearchLimit)
 		if err == nil && (len(events) != storage.MaxSearchLimit || next == "") {
 			err = fmt.Errorf("%d events", len(events))
 		}
@@ -543,7 +543,7 @@ func TestAuthEvents_Flood(t *testing.T) {
 		for i := range keys {
 			keys[i] = [2]string{h.ID, fmt.Sprintf("SHA256:%d", i)}
 		}
-		uses, err := db.AuthEvents().LastKeyUse(ctx, h.ProjectID, keys)
+		uses, err := db.AuthEvents().LastKeyUse(ctx, storage.AllHosts(), h.ProjectID, keys)
 		if err == nil && (len(uses) != 50 || uses[keys[7]].Host != authAt+second*60_000) {
 			err = fmt.Errorf("%v", uses[keys[7]])
 		}

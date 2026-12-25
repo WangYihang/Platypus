@@ -128,35 +128,41 @@ func (s *Service) registerHostAnnotations() {
 	s.GetHostAnnotations = define(s, Spec{
 		Name:   "get_host_annotations",
 		Action: authz.HostsRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.annotations.view", Reads: true, Target: TargetHost},
 	}, s.getHostAnnotations)
 	s.SetHostNote = define(s, Spec{
 		Name:       "set_host_note",
 		Action:     authz.HostsAnnotate,
+		Reach:      ReachHost,
 		SideEffect: Destructive,
 		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.note.set"},
 	}, s.setHostNote)
 	s.SetHostTag = define(s, Spec{
 		Name:       "set_host_tag",
 		Action:     authz.HostsAnnotate,
+		Reach:      ReachHost,
 		SideEffect: Additive,
 		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.tag.set"},
 	}, s.setHostTag)
 	s.DeleteHostTag = define(s, Spec{
 		Name:       "delete_host_tag",
 		Action:     authz.HostsAnnotate,
+		Reach:      ReachHost,
 		SideEffect: Destructive,
 		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.tag.delete"},
 	}, s.deleteHostTag)
 	s.BulkTagHosts = define(s, Spec{
 		Name:       "bulk_tag_hosts",
 		Action:     authz.HostsAnnotate,
+		Reach:      ReachFiltered,
 		SideEffect: Destructive,
 		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.tag.bulk", Target: TargetProject},
 	}, s.bulkTagHosts)
 	s.ListHostsByTag = define(s, Spec{
 		Name:   "list_hosts_by_tag",
 		Action: authz.HostsRead,
+		Reach:  ReachFiltered,
 	}, s.listHostsByTag)
 }
 
@@ -195,6 +201,9 @@ func (s *Service) setHostTag(ctx context.Context, c *Call, req *SetHostTagReques
 		return nil, err
 	}
 	c.setMeta("key", key)
+	if err := s.writesTag(ctx, c, key); err != nil {
+		return nil, err
+	}
 	now := time.Now().UTC().Unix()
 	if err := s.db.HostAnnotations().SetTag(ctx, c.Host.ID, c.Host.ProjectID, key, req.Value, c.Caller.Username, now); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "save host tag", Err: err}
@@ -209,11 +218,36 @@ func (s *Service) deleteHostTag(ctx context.Context, c *Call, req *DeleteHostTag
 		return nil, Errorf(apierror.CodeInvalidArgument, "tag key required")
 	}
 	c.setMeta("key", key)
+	if err := s.writesTag(ctx, c, key); err != nil {
+		return nil, err
+	}
 	removed, err := s.db.HostAnnotations().DeleteTag(ctx, c.Host.ID, key)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete host tag", Err: err}
 	}
 	return &DeleteHostTagResult{Removed: removed}, nil
+}
+
+// writesTag refuses c, which sets or removes the tag key, to somebody without
+// projects:settings if the hosts that a member sees depend on that key: the tag
+// gives access. The write asks again (stillAllowed).
+func (s *Service) writesTag(ctx context.Context, c *Call, key string) error {
+	c.tagKey = key
+	keys, err := s.db.Projects().ProtectedTagKeys(ctx, c.Resource.ProjectID)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "load protected tags", Err: err}
+	}
+	if !slices.Contains(keys, key) {
+		return nil
+	}
+	ok, err := s.authz.Uses(ctx, &c.Caller.Principal, authz.ProjectsSettings, authz.Resource{ProjectID: c.Resource.ProjectID})
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
+	}
+	if !ok {
+		return Errorf(apierror.CodeForbidden, "the tag %s decides which hosts a member sees: changing it needs %s", key, authz.ProjectsSettings)
+	}
+	return nil
 }
 
 // tagToSet is the trimmed key of a tag to write, if the tag is valid.
@@ -232,6 +266,7 @@ func tagToSet(key, value string) (string, error) {
 // them is archived or not in the project, on none. It touches only the
 // server's database, so it is no bulk task.
 func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRequest) (*BulkTagHostsResult, error) {
+	reach := c.visible()
 	key, err := tagToSet(req.Key, req.Value)
 	if err != nil {
 		return nil, err
@@ -250,6 +285,17 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 	c.setMeta("remove", req.Remove)
 	c.setMeta("hosts", len(ids))
 	c.setMeta("host_ids", ids)
+	if err := s.writesTag(ctx, c, key); err != nil {
+		return nil, err
+	}
+	seen, err := s.db.Hosts().Reached(ctx, reach, ids...)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
+	}
+	gone := Errorf(apierror.CodeNotFound, "some of the hosts are archived or not in the project; nothing changed")
+	if len(seen) < len(ids) {
+		return nil, gone
+	}
 	var changed int64
 	if tags := s.db.HostAnnotations(); req.Remove {
 		changed, err = tags.DeleteTagOnHosts(ctx, req.Project, ids, key)
@@ -257,7 +303,7 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 		changed, err = tags.SetTagOnHosts(ctx, req.Project, ids, key, req.Value, c.Caller.Username, time.Now().UTC().Unix())
 	}
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(apierror.CodeNotFound, "some of the hosts are archived or not in the project; nothing changed")
+		return nil, gone
 	}
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "tag hosts", Err: err}
@@ -266,12 +312,12 @@ func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRe
 	return &BulkTagHostsResult{Hosts: len(ids), Changed: int(changed)}, nil
 }
 
-func (s *Service) listHostsByTag(ctx context.Context, _ *Call, req *HostsByTagRequest) (*HostsByTagResult, error) {
+func (s *Service) listHostsByTag(ctx context.Context, c *Call, req *HostsByTagRequest) (*HostsByTagResult, error) {
 	key := strings.TrimSpace(req.Key)
 	if key == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "tag key required")
 	}
-	ids, err := s.db.HostAnnotations().HostIDsByTag(ctx, req.Project, key, req.Value)
+	ids, err := s.db.HostAnnotations().HostIDsByTag(ctx, c.visible(), req.Project, key, req.Value)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts by tag", Err: err}
 	}

@@ -113,7 +113,7 @@ func TestReaper_SweepPrunesFinishedBulkTasks(t *testing.T) {
 			t.Fatal(err)
 		}
 		if ended > 0 {
-			if _, _, err := db.BulkTasks().CloseQueued(ctx, id, storage.BulkCancelled, "", "", "", time.Now().Add(-ended)); err != nil {
+			if _, _, err := db.BulkTasks().CloseQueued(ctx, storage.AllHosts(), id, storage.BulkCancelled, "", "", "", time.Now().Add(-ended)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -129,7 +129,7 @@ func TestReaper_SweepPrunesFinishedBulkTasks(t *testing.T) {
 		t.Fatalf("%d tasks left with retention off, want 3", n)
 	}
 	NewReaper(db, fakeRetention{bulk: 30}, slog.Default()).sweep(ctx)
-	if _, err := db.BulkTasks().Get(ctx, "old"); !errors.Is(err, storage.ErrNotFound) || left() != 2 {
+	if _, err := db.BulkTasks().Get(ctx, storage.AllHosts(), "old"); !errors.Is(err, storage.ErrNotFound) || left() != 2 {
 		t.Errorf("old task: %v, %d left; want it gone and 2 left", err, left())
 	}
 }

@@ -223,7 +223,7 @@ func (b *reportBuild) alerts(sec *ReportSection) error {
 		return err
 	}
 	sec.hiddenAlertKinds(kinds)
-	total, err := b.s.db.Alerts().Count(b.ctx, storage.AlertFilter{
+	total, err := b.s.db.Alerts().Count(b.ctx, b.call.visible(), storage.AlertFilter{
 		ProjectID: b.call.Resource.ProjectID, HostID: req.HostID, Kinds: kinds,
 		States: []string{storage.AlertOpen, storage.AlertAcknowledged},
 	})

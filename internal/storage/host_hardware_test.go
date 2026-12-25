@@ -194,7 +194,7 @@ func TestAnotherMachineIsAChange(t *testing.T) {
 	a := newAgents(t)
 	changes := func() []*storage.InventoryChange {
 		t.Helper()
-		list, _, err := a.db.InventoryChanges().List(a.ctx, storage.InventoryChangeFilter{ProjectID: a.proj.ID, Items: []string{storage.ChangeItemMachine}})
+		list, _, err := a.db.InventoryChanges().List(a.ctx, storage.AllHosts(), storage.InventoryChangeFilter{ProjectID: a.proj.ID, Items: []string{storage.ChangeItemMachine}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -248,14 +248,14 @@ func TestMachinesAreCounted(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	facets, err := a.db.Hosts().Facets(a.ctx, a.proj.ID, online)
+	facets, err := a.db.Hosts().Facets(a.ctx, storage.AllHosts(), a.proj.ID, online)
 	if err != nil || facets.Machines != 5 || facets.SharedMachine != 3 {
 		t.Fatalf("machines %d, sharing %d, %v; want 5 and 3", facets.Machines, facets.SharedMachine, err)
 	}
 	names := func(o storage.HostListOpts) []string {
 		t.Helper()
 		o.ProjectIDs, o.OnlineAfter = []string{a.proj.ID}, online
-		page, err := a.db.Hosts().ListPage(a.ctx, o)
+		page, err := a.db.Hosts().ListPage(a.ctx, storage.AllHosts(), o)
 		if err != nil {
 			t.Fatal(err)
 		}

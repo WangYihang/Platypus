@@ -140,7 +140,7 @@ func TestAuthEventsHideTypedPasswords(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

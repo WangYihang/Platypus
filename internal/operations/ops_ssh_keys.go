@@ -42,14 +42,14 @@ type RemoveSSHKeysRequest struct {
 }
 
 func (s *Service) registerSSHKeys() {
-	spec := func(name, action string, effect SideEffect) Spec {
+	spec := func(name, action string, reach ReachRule, effect SideEffect) Spec {
 		return Spec{
-			Name: name, Action: authz.HostsExec, SideEffect: effect, RateLimited: true,
+			Name: name, Action: authz.HostsExec, Reach: reach, SideEffect: effect, RateLimited: true,
 			Audit: &AuditSpec{Category: storage.CategoryCommand, Action: action, Target: TargetProject},
 		}
 	}
-	s.AddSSHKeys = define(s, spec("ssh_keys_add", "ssh_keys.add", Additive), s.addSSHKeys)
-	s.RemoveSSHKeys = define(s, spec("ssh_keys_remove", "ssh_keys.remove", Destructive), s.removeSSHKeys)
+	s.AddSSHKeys = define(s, spec("ssh_keys_add", "ssh_keys.add", ReachHost, Additive), s.addSSHKeys)
+	s.RemoveSSHKeys = define(s, spec("ssh_keys_remove", "ssh_keys.remove", ReachHost, Destructive), s.removeSSHKeys)
 }
 
 // userName is one that means the same to every tool of the script.
@@ -133,7 +133,7 @@ func (s *Service) removeSSHKeys(ctx context.Context, c *Call, req *RemoveSSHKeys
 		if slices.Contains(task.Fingerprints, fp) {
 			continue
 		}
-		known, _, err := s.db.SSHAudits().Keys(ctx, storage.SSHKeyFilter{ProjectID: c.Resource.ProjectID, Fingerprint: fp}, storage.PageOpts{Limit: 1})
+		known, _, err := s.db.SSHAudits().Keys(ctx, c.visible(), storage.SSHKeyFilter{ProjectID: c.Resource.ProjectID, Fingerprint: fp}, storage.PageOpts{Limit: 1})
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "look up SSH key", Err: err}
 		}
@@ -160,7 +160,7 @@ func (s *Service) restoreSSHKeys(ctx context.Context, c *Call, of *storage.BulkT
 	if json.Unmarshal([]byte(of.Request), &task) != nil {
 		return nil, Errorf(apierror.CodeConflict, "the stored request cannot be read")
 	}
-	hosts, err := s.hostsToRestore(ctx, of, req.Agents, func(h *storage.BulkTaskHost) bool { return len(restorable(h)) > 0 })
+	hosts, err := s.hostsToRestore(ctx, c.visible(), of, req.Agents, func(h *storage.BulkTaskHost) bool { return len(restorable(h)) > 0 })
 	if err != nil {
 		return nil, err
 	}

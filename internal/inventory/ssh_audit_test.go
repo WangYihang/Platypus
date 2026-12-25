@@ -110,7 +110,7 @@ func collectFrom(t *testing.T, a *sshAgent, limits func(*sshAuditLimits)) (*stor
 
 func storedKeys(t *testing.T, db *storage.DB, host *storage.Host) map[string]int {
 	t.Helper()
-	keys, _, err := db.SSHAudits().Keys(context.Background(), storage.SSHKeyFilter{ProjectID: host.ProjectID, HostID: host.ID}, storage.PageOpts{Limit: 200})
+	keys, _, err := db.SSHAudits().Keys(context.Background(), storage.AllHosts(), storage.SSHKeyFilter{ProjectID: host.ProjectID, HostID: host.ID}, storage.PageOpts{Limit: 200})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestCollectSSHAudit_Pages(t *testing.T) {
 	if err := json.Unmarshal(snap.Payload, &stored); err != nil || len(stored.Accounts) != 2 {
 		t.Fatalf("stored = %+v, %v", stored, err)
 	}
-	findings, _, err := db.SSHAudits().Findings(ctx, host.ID)
+	findings, _, err := db.SSHAudits().Findings(ctx, storage.AllHosts(), host.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

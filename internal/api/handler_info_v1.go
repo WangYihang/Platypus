@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -21,9 +22,10 @@ var LiveAgentCounter func() int = func() int { return 0 }
 // Counts returns the cross-project host / session telemetry the
 // status bar polls at 1 Hz. main() wires this to storage.DB.Counts;
 // tests stub it. Defaults to an always-zero implementation so the
-// handler doesn't crash when no DB is attached.
-var Counts func(ctx context.Context) (storage.Counts, error) = func(_ context.Context) (storage.Counts, error) {
-	return storage.Counts{}, nil
+// handler doesn't crash when no DB is attached. It answers nil for a caller who
+// may not see them: one who sees only some of the hosts of a project.
+var Counts = func(context.Context, *operations.Caller) (*storage.Counts, error) {
+	return &storage.Counts{}, nil
 }
 
 // startedAt records when the process came up. Captured at import time
@@ -61,7 +63,8 @@ type serverInfoResponse struct {
 	// Network identity.
 	PublicAddr string `json:"public_addr"`
 
-	// Counts over all projects, absent for a token for chosen projects.
+	// Counts over all projects, absent for a token for chosen projects and
+	// for who sees only some hosts of one.
 	//
 	// SessionCount stays as the legacy "live agent count" alias for
 	// backwards-compat with older clients; new fields are
@@ -77,7 +80,7 @@ type serverInfoResponse struct {
 // GetServerInfoV1 returns build and runtime metadata for the server.
 //
 // @Summary     Get server info
-// @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
+// @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
 // @ID          get_server_info
 // @Tags        info
 // @Produce     json
@@ -103,13 +106,17 @@ func GetServerInfoV1(c *gin.Context) {
 
 		PublicAddr: PublicAddr,
 	}
-	if caller := restCaller(c); caller == nil || !caller.Limited() {
+	caller := restCaller(c)
+	counts, err := Counts(c.Request.Context(), caller)
+	if err != nil {
+		counts = &storage.Counts{}
+	}
+	if counts != nil && (caller == nil || !caller.Limited()) {
 		// session_count is what this server has in memory, for older clients;
 		// live_session_count comes from the database and is the one that
 		// counts. Without an answer of the database they are 0, and the
 		// status bar still has the rest.
 		live := LiveAgentCounter()
-		counts, _ := Counts(c.Request.Context())
 		info.SessionCount, info.LiveSessionCount, info.TotalSessionCount = &live, &counts.LiveSessions, &counts.Sessions
 		info.HostCount, info.LiveHostCount = &counts.Hosts, &counts.LiveHosts
 	}

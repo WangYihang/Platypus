@@ -27,7 +27,7 @@ var TimelineAuthKinds = append(append([]string{}, authKindsLogins...), authKinds
 // says which way Search takes.
 func SearchHistoryBothWays(ctx context.Context, db *DB, f CommandHistorySearch) (index, scan *CommandHistoryPage, scans bool, err error) {
 	r := db.CommandHistory()
-	where, args := f.where()
+	where, args := f.where(AllHosts())
 	var errs [3]error
 	index, errs[0] = r.page(ctx, where, args, f.Limit, f.Offset, nil)
 	scan, errs[1] = r.scanPage(ctx, where, args, f.Limit, f.Offset)

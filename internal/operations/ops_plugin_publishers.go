@@ -316,13 +316,13 @@ func publisherAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerPluginPublishers() {
-	s.ListPluginPublishers = define(s, Spec{Name: "list_plugin_publishers", Action: authz.AdminSettings}, s.listPluginPublishers)
+	s.ListPluginPublishers = define(s, Spec{Name: "list_plugin_publishers", Action: authz.AdminSettings, Reach: ReachNoHosts}, s.listPluginPublishers)
 	s.TrustPluginPublisher = define(s, Spec{
-		Name: "trust_plugin_publisher", Action: authz.AdminSettings, SideEffect: Destructive,
+		Name: "trust_plugin_publisher", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Destructive,
 		Audit: publisherAudit("plugin.publisher.trust"),
 	}, s.trustPluginPublisher)
 	s.UntrustPluginPublisher = define(s, Spec{
-		Name: "untrust_plugin_publisher", Action: authz.AdminSettings, SideEffect: Destructive,
+		Name: "untrust_plugin_publisher", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Destructive,
 		Audit: publisherAudit("plugin.publisher.untrust"),
 	}, s.untrustPluginPublisher)
 }

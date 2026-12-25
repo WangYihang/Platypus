@@ -9,7 +9,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const maxLinks = 40 // as the kernel
+const (
+	maxLinks = 40 // as the kernel
+	// maxSteps is how many directories a walk opens. Each ".." begins again at /,
+	// so links with many of them could keep the agent busy.
+	maxSteps = 16 << 10
+)
 
 // pathWalk follows an absolute path from / one component at a time, links too.
 // It goes on with what it holds open, so nobody can change what it has passed.
@@ -20,6 +25,7 @@ type pathWalk struct {
 	public bool
 	rest   []string
 	links  int
+	steps  int
 	// visit, if set, sees each directory on the way, and each link before it is
 	// followed, with the directory that it is in.
 	visit func(dir int, st *unix.Stat_t) error
@@ -63,8 +69,8 @@ func (w *pathWalk) to(path string) (string, error) {
 		case len(w.rest) == 0:
 			return part, nil
 		default:
-			err = w.enter(w.dir, part)
 			w.at = append(w.at, part)
+			err = w.enter(w.dir, part)
 		}
 		if err != nil {
 			return "", err
@@ -79,6 +85,9 @@ func (w *pathWalk) root() error {
 }
 
 func (w *pathWalk) enter(at int, name string) error {
+	if w.steps++; w.steps > maxSteps {
+		return unix.ELOOP
+	}
 	fd, err := openatRetry(at, name, dirSearchFlag|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
 	if err != nil {
 		return err

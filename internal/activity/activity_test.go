@@ -35,7 +35,7 @@ func TestRecorder_DrainsInOrder_ThenClose(t *testing.T) {
 	// in-flight).
 	r.Close()
 
-	events, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{Limit: 200})
+	events, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Limit: 200})
 	if err != nil {
 		t.Fatalf("Activities().List: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestRecorder_BackpressureBlocksWhenFull(t *testing.T) {
 	}
 	r.Close()
 
-	events, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{Limit: 200})
+	events, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Limit: 200})
 	if err != nil {
 		t.Fatalf("Activities().List: %v", err)
 	}
