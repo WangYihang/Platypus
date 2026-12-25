@@ -23,7 +23,7 @@ test("a terminal does not hold the stop, and its tab leads to a new one", async 
     await openBaselineHost(page);
     await page.getByTestId("host-header").getByRole("button", { name: "Open terminal", exact: true }).click();
     await expect(rows(page)).toContainText(/[$#]/);
-    await page.keyboard.type("echo be$((1))fore\n");
+    await page.keyboard.type("seq 1 5000; echo be$((1))fore\n");
     await expect(rows(page)).toContainText("be1fore");
 
     const took = await stopBackend();
@@ -45,8 +45,12 @@ test("a terminal does not hold the stop, and its tab leads to a new one", async 
     const r = await fetch(`${backendURL}/api/v1/projects/default/recordings?limit=2`, {
         headers: { Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
     });
-    const { items } = (await r.json()) as { items: { status: string }[] };
+    const { items } = (await r.json()) as { items: { id: string; status: string }[] };
     expect(items.map((it) => it.status)).toEqual(["recording", "completed"]);
+    const cast = await fetch(`${backendURL}/api/v1/projects/default/recordings/${items[1].id}/cast`, {
+        headers: { Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
+    });
+    expect(await cast.text()).toMatch(/5000[^]*be1fore/);
 });
 
 test("a download goes on after the server was stopped and started", async ({ page }) => {

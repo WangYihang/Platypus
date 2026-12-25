@@ -102,12 +102,16 @@ func (d FileArchiveDeps) on(files *operations.HostFiles) FileArchiveDeps {
 	return d
 }
 
+// errCanceledInList ends an archive that somebody canceled. The web UI starts
+// one again whose client only lost its connection, which is "canceled" too.
+var errCanceledInList = errors.New("canceled")
+
 // cutReason is err as the error message of a transfer that ctx carried. If a
 // server that stops cut it, that says so, unless the agent gave another reason.
 func (d FileArchiveDeps) cutReason(ctx context.Context, err error) string {
 	said, ok := errors.AsType[*operations.Error](err)
 	byAgent := ok && said.Err == nil
-	if !byAgent && !operations.AccessEnded(ctx) && (d.Drain.Draining() || d.moving != nil && d.moving()) {
+	if !byAgent && !operations.AccessEnded(ctx) && !errors.Is(context.Cause(ctx), errCanceledInList) && (d.Drain.Draining() || d.moving != nil && d.moving()) {
 		return drain.MovedMessage
 	}
 	return endReason(ctx, err)
@@ -487,9 +491,9 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 
 		// Per-transfer cancellable context so the cancel API can
 		// abort the in-flight stream.
-		streamCtx, cancel := context.WithCancel(c.Request.Context())
-		defer cancel()
-		deps.Cancels.Register(transferID, cancel)
+		streamCtx, cancel := context.WithCancelCause(c.Request.Context())
+		defer cancel(nil)
+		deps.Cancels.Register(transferID, func() { cancel(errCanceledInList) })
 		defer deps.Cancels.Unregister(transferID)
 
 		stream, err := openChunks(streamCtx, files, v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE, &v2pb.FileArchiveRequest{
@@ -554,7 +558,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			if len(ch.Data) > 0 {
 				if _, werr := c.Writer.Write(ch.Data); werr != nil {
 					// Client disconnect mid-stream — treat as cancel.
-					finalizeTransfer(deps, ft, storage.TransferStatusCanceled, sourceBytes, wireBytes, werr.Error(), body.Paths)
+					finalizeTransfer(deps, ft, storage.TransferStatusCanceled, sourceBytes, wireBytes, endReason(streamCtx, werr), body.Paths)
 					return
 				}
 				atomic.AddInt64(&wireBytes, int64(len(ch.Data)))
@@ -582,6 +586,9 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 // endReason is err as a transfer's error message: the reason ctx was
 // cancelled for when the caller's access ended.
 func endReason(ctx context.Context, err error) string {
+	if cause := context.Cause(ctx); errors.Is(cause, errCanceledInList) {
+		return cause.Error()
+	}
 	if operations.AccessEnded(ctx) {
 		return operations.ErrAccessEnded.Error()
 	}

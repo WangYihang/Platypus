@@ -137,7 +137,7 @@ once:
    closes. Behind a load balancer the agent lands on another replica.
    Requests for an agent in transit wait for it to land instead of
    failing.
-4. What never ends by itself is ended at once: terminals, remote
+4. What never ends by itself is ended at once, however long the grace: terminals, remote
    desktops, SSH connections and tunnels, also those that another
    replica shows for a host of this one. They close with WebSocket code
    1012 and reason `connection_moved`, and recordings are completed. The

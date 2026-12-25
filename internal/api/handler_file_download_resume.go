@@ -87,7 +87,7 @@ func (d *fileDownload) reopen(ctx context.Context, id string, offset int64) (*fi
 	}
 	if mtime != ft.SourceMtimeNS || file.size != ft.TotalBytes {
 		file.close()
-		return nil, operations.Errorf(apierror.CodeConflict, "the file changed since the download began; start again")
+		return nil, operations.Errorf(apierror.CodeChangedMeanwhile, "the file changed since the download began; start again")
 	}
 	return file, nil
 }

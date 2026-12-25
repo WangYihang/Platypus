@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,11 @@ export default function OverStrip({ shell, over }: { shell: ShellEntry; over: Ov
     const access = useAccess(shell.projectID);
     // What is known of the host is old while the server is away.
     const away = useConnectionState(useActiveServerId() ?? "") !== "connected";
+    // Nor did it say meanwhile that a right was taken away.
+    const client = useQueryClient();
+    useEffect(() => {
+        if (!away) void client.invalidateQueries({ queryKey: ["access"] });
+    }, [away, client]);
     const why = away ? t("terminal:over.serverAway") : whyNoTerminal(host, access);
     return (
         <Strip

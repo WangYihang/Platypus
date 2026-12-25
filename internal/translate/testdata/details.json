@@ -161,6 +161,7 @@
     "connection moved: the server is restarting for an upgrade; reopen to continue": "传输完成前，服务端停止运行",
     "open stream: link: open stream: link: agent link is moving to another server": "传输完成前，服务端停止运行",
     "the agent ended the stream early; the data is incomplete": "agent 提前结束了传输，数据不完整",
+    "canceled": "已取消",
     "the server is restarting; try again in a moment": "服务端正在重启，请稍后重试",
     "this download cannot go on: it was canceled, or the date of the file was not known; start again": "这次下载无法继续：它已被取消，或者不知道文件的修改时间。请重新下载",
     "the file changed since the download began; start again": "下载期间文件有改动，请重新下载"

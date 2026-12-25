@@ -64,7 +64,13 @@ it("has the file when only the end of the answer was lost", async () => {
     expect(fetches).toHaveBeenCalledOnce();
 });
 
-it("ends with what the server says to a download that was canceled, or whose file changed", async () => {
+it("begins anew when the file has changed, with nothing of the older version", async () => {
+    fetches.mockResolvedValueOnce(answer(0, 4)).mockRejectedValueOnce(refused(409, "changed_meanwhile")).mockResolvedValueOnce(answer(0));
+    expect(await read()).toBe(FILE);
+    expect(ranges()).toEqual([null, "bytes=4-", null]);
+});
+
+it("ends with what the server says to a download that was canceled", async () => {
     fetches.mockResolvedValueOnce(answer(0, 4)).mockRejectedValueOnce(refused(409, "conflict"));
     await expect(read()).rejects.toMatchObject({ status: 409 });
     expect(onWait).toHaveBeenLastCalledWith(false);

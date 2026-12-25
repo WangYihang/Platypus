@@ -30,6 +30,8 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **The server listens on UDP 9443** and tells agents the address they come from, nothing else. `--stun-listen=off` turns it off.
 - **A host can show another public address than before**, or more than one, each with how it was found.
 - **Behind a proxy in `--trusted-proxy`, the egress IP** of a host is its own address, no longer that of the proxy.
+- **A stop or restart of the server ends terminals at once**, and remote desktops, SSH connections and tunnels, also with a long
+  `PLATYPUS_SHUTDOWN_GRACE`. Only requests, commands and transfers [use that time](upgrading.md#what-the-server-does-on-sigterm).
 
 ## What is new since v2.4.0
 

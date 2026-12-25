@@ -278,13 +278,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/lib/archive-download.ts",
-      "func": "downloadArchive",
-      "score": 24
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/HostView.tsx",
       "func": "HostView",
       "score": 20

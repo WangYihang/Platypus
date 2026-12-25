@@ -243,13 +243,13 @@ describe("downloadArchive", () => {
                 }, { highWaterMark: 0 }),
                 { headers: { "X-Transfer-Id": id } },
             );
-        const listed = (status: string) =>
-            vi.mocked(listTransfers).mockResolvedValue({ items: [{ id: "ft-1", status }] } as Awaited<ReturnType<typeof listTransfers>>);
+        const listed = (status: string, error_message: string) =>
+            vi.mocked(listTransfers).mockResolvedValue({ items: [{ id: "ft-1", status, error_message }] } as Awaited<ReturnType<typeof listTransfers>>);
 
         it("starts again from the beginning, with nothing of the first try", async () => {
             const saved = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
             URL.revokeObjectURL = vi.fn();
-            listed("failed");
+            listed("canceled", "write: broken pipe");
             authFetchMock
                 .mockResolvedValueOnce(broken("ft-1"))
                 .mockRejectedValueOnce(new TypeError("Failed to fetch"))
@@ -261,14 +261,14 @@ describe("downloadArchive", () => {
         });
 
         it("does not when somebody canceled it", async () => {
-            listed("canceled");
+            listed("canceled", "canceled");
             authFetchMock.mockResolvedValueOnce(broken("ft-1"));
             await expect(downloadArchive(opts)).rejects.toThrow("The download was canceled.");
             expect(authFetchMock).toHaveBeenCalledOnce();
         });
 
         it("gives up after some tries", async () => {
-            listed("failed");
+            listed("failed", "the server stopped");
             authFetchMock.mockImplementation(() => Promise.resolve(broken("ft-1")));
             await expect(downloadArchive(opts)).rejects.toThrow("network error");
             expect(authFetchMock).toHaveBeenCalledTimes(4);
