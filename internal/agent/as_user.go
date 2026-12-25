@@ -34,7 +34,15 @@ func serveAsUser(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWrit
 		rejectStream(stream, "unsupported_type", req.GetType().String()+" is not done as a user of the host")
 		return
 	}
-	u, err := runas.Lookup(ctx, req.GetUser())
+	find := runas.Lookup
+	if req.GetSignedIn() {
+		if req.GetType() != v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD {
+			rejectStream(stream, "unsupported_type", req.GetType().String()+" is not done as who is signed in")
+			return
+		}
+		find = runas.SignedIn
+	}
+	u, err := find(ctx, req.GetUser())
 	if err == nil && isFileStream(req.GetType()) {
 		err = u.Do(func() {}) // whether it can
 	}

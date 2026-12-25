@@ -125,6 +125,10 @@ const (
 	// commands, and on Linux for files (docs/design/run-as-user.md). Not on Windows. That it can
 	// become a user, it says only when asked: it has to run as root.
 	FeatureRunAsUser = "run_as_user"
+	// FeatureDropPlace: the agent serves STREAM_TYPE_DROP_PLACE, where files
+	// belong that are dropped on a terminal or a desktop (#674), and on Windows
+	// takes an upload as who is signed in there.
+	FeatureDropPlace = "drop_place"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

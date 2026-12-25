@@ -23,6 +23,7 @@ type AgentHandlerDeps struct {
 	Upgrade    UpgradeHandler
 	PluginMgmt PluginMgmtHandler
 	DiskSpace  DiskSpaceHandler
+	DropPlace  DropPlaceHandler
 	End        EndHandler
 
 	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding:
@@ -67,6 +68,10 @@ type PluginMgmtHandler func(ctx context.Context, stream io.ReadWriteCloser, req 
 // DiskSpaceHandler processes one STREAM_TYPE_DISK_SPACE stream. Production
 // impl: (*diskspace.Searcher).Handle in internal/agent/diskspace.
 type DiskSpaceHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.DiskSpaceRequest) error
+
+// DropPlaceHandler processes one STREAM_TYPE_DROP_PLACE stream, see
+// (drop.Finder).Handle.
+type DropPlaceHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.DropPlaceRequest) error
 
 // EndHandler processes STREAM_TYPE_AGENT_END, see (*ending.Ender).Handle.
 type EndHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.AgentEndRequest) error
@@ -238,6 +243,8 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 		serveRequest(ctx, hdr, stream, "plugin-mgmt", deps.PluginMgmt)
 	case v2pb.StreamType_STREAM_TYPE_DISK_SPACE:
 		serveRequest(ctx, hdr, stream, "disk-space", deps.DiskSpace)
+	case v2pb.StreamType_STREAM_TYPE_DROP_PLACE:
+		serveRequest(ctx, hdr, stream, "drop-place", deps.DropPlace)
 	case v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN:
 		rejectWithoutPlugin(stream, "com.platypus.sys-process")
 	case v2pb.StreamType_STREAM_TYPE_FILE_READ, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE:

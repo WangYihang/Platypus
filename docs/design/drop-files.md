@@ -1,6 +1,6 @@
 # Files dropped on a desktop or a terminal (#674)
 
-**Status: a design for v2.5.0, nothing is built.** The [questions](#questions) are for the owner. "Tried" means on Ubuntu 24.04 as root, on a real Windows Server 2022 and in Chromium; what was only read says so.
+**Status: accepted, for v2.5.0.** The [decisions](#decisions) are at the end. "Tried" means on Ubuntu 24.04 as root, on a real Windows Server 2022 and in Chromium; what was only read says so.
 
 **In one sentence: the file goes through the upload of *Files*, into the folder that the agent found, as the user who sits there; where the agent is not sure, the page asks first.**
 
@@ -97,9 +97,9 @@ On Linux the terminal knows which program is in front (`TIOCGPGRP`), and `/proc`
 **Main risk:** a file in the wrong place, or written as root into a folder that somebody else controls. Hence: sure or ask, and as the user.
 **To be tried before step 3:** the name with our own RDP client; an agent that runs as a service; xrdp, Wayland and macOS.
 
-## Questions
+## Decisions
 
-1. **If we are sure, does the upload start at once?** You drop a drawing on the terminal in `/srv/share`. (a) At once: the folder was shown while you held the file. (b) Always a panel with a button first. **Recommended: a.** *Cancel* is there, and nothing is replaced without a question.
-2. **Folders?** (a) Yes, up to 1,000 files, also in *Files*, as the last step. (b) No: the page says that a folder must be packed first. **Recommended: a.**
-3. **A desktop of `anna`, and a role that names `deploy`?** (a) The page asks for a folder and writes as `deploy`. (b) Refused. **Recommended: a.** The file then belongs to `deploy`, and anna may not be able to open it, which the page says.
-4. **macOS?** (a) Always ask, and write as *Files* does, until somebody needs more. (b) Try it on a real Mac first. **Recommended: a.**
+1. If the place is sure, the upload starts at once: the folder was shown while the file was held. *Cancel* is there, and nothing is replaced without a question.
+2. Folders too, up to 1,000 files, also in *Files*.
+3. On the desktop of `anna`, a role that names `deploy` is asked for a folder, and the file belongs to `deploy`.
+4. On macOS the page always asks and writes as *Files* does, until somebody needs more.

@@ -129,6 +129,7 @@ func (pctx *pluginCtx) hostProcessSpawn(ctx context.Context, p *extism.CurrentPl
 			return
 		}
 		h.pty = sess
+		noteTerminal(sess)
 	} else {
 		stdin, perr := cmd.StdinPipe()
 		if perr != nil {
@@ -341,6 +342,7 @@ func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle, exited 
 	code, _ := h.pty.Wait()
 	exited()
 
+	forgetTerminal(h.pty)
 	_ = closePTYAfterDrain(h.pty, ptyDone)
 	select {
 	case <-ptyDone:
@@ -498,6 +500,7 @@ func (pctx *pluginCtx) reapProcessHandles() {
 					return
 				}
 				_, _ = h.pty.Wait()
+				forgetTerminal(h.pty)
 				_ = h.pty.Close()
 			}()
 		}

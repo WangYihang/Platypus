@@ -44,3 +44,19 @@ func TestStartPTY_Term(t *testing.T) {
 		})
 	}
 }
+
+// InFront knows a terminal from its start until its end.
+func TestInFront(t *testing.T) {
+	s := startTestPTY(t, exec.Command("/bin/sh", "-c", "read line"))
+	if _, known := InFront(s.Pid()); known {
+		t.Error("known before it was noted")
+	}
+	noteTerminal(s)
+	if front, known := InFront(s.Pid()); !known || front != s.Pid() {
+		t.Errorf("%d, %v, want %d", front, known, s.Pid())
+	}
+	forgetTerminal(s)
+	if _, known := InFront(s.Pid()); known {
+		t.Error("known after its end")
+	}
+}

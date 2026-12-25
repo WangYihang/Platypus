@@ -91,6 +91,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureWindowsSecurity,
 		// ConnectCheckRequest (internal/forward).
 		plugincompat.FeatureConnectCheck,
+		// STREAM_TYPE_DROP_PLACE (internal/agent/drop).
+		plugincompat.FeatureDropPlace,
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)

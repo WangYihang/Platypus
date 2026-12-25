@@ -29,27 +29,8 @@ func refuse(code, format string, args ...any) *Error {
 	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
-// User is a user of the host. Only Lookup makes one.
-type User struct {
-	name     string
-	uid, gid uint32
-	groups   []uint32 // the primary one first
-	home     string
-	shell    string
-	// self: the agent runs as this user already.
-	self bool
-}
-
 // Name is the name that the server asked for.
 func (u *User) Name() string { return u.name }
-
-// checkName refuses what is no name.
-func checkName(name string) *Error {
-	if !hostuser.ValidName(name) {
-		return refuse(CodeBadName, "%.64q is not the name of a user", name)
-	}
-	return nil
-}
 
 type userKey struct{}
 
