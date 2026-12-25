@@ -16,7 +16,7 @@ import { useT, withTexts } from "@/i18n";
 
 // Each brings its library and its data, and only when it is shown.
 const OverviewMap = lazyPart(withTexts(() => import("./OverviewMap"), "overview", "topology"));
-const HostTopology = lazyPart(withTexts(() => import("@/pages/fleet/HostTopology"), "topology"));
+const OverviewTopology = lazyPart(withTexts(() => import("./OverviewTopology"), "topology"));
 
 const VIEWS = [
     { value: "map", label: "layout:nav.map" },
@@ -50,7 +50,7 @@ export default function HostsCard({ project, hosts }: { project: Project; hosts:
                     // The key: one project's hosts never stand in for another's.
                     <Suspense key={project.id} fallback={<StateView state="loading" />}>
                         {view === "topology" ? (
-                            <HostTopology project={project} pageScrolls />
+                            <OverviewTopology project={project} />
                         ) : (
                             <OverviewMap
                                 project={project}

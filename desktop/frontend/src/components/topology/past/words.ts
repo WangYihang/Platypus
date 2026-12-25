@@ -83,8 +83,9 @@ function latency(t: T, changes: readonly Change[]): string | undefined {
     const [from, to] = [middle(known.map((c) => ns(c.before)))!, middle(known.map((c) => ns(c.after)))!];
     const [a, b] = [rttText(from), rttText(to)];
     if (a === b) return undefined;
-    const about = changes.length > 1 ? t("topology:past.about") : "";
-    return t(to > from ? "topology:past.slower" : "topology:past.faster", { a: spaced(`${about}${a}`), b: spaced(`${about}${b}`) });
+    // "about <1 ms" would say it twice.
+    const about = (ms = "") => spaced(changes.length > 1 && !ms.startsWith("<") ? `${t("topology:past.about")}${ms}` : ms);
+    return t(to > from ? "topology:past.slower" : "topology:past.faster", { a: about(a), b: about(b) });
 }
 
 const hosts = (changes: readonly Change[]) => new Set(changes.map((c) => c.host)).size;
@@ -128,7 +129,9 @@ function lostWords(s: Speaker, { changes, head, server }: Item): Told {
 /** What happened, in words. */
 export function tell(s: Speaker, item: Item): Told {
     const { title, more } = told(s, item);
-    return { title: title.trim(), more: more.map((m) => m.trim()) };
+    // A sign of full width has its space within; "<" is a Latin one.
+    const tidy = (text: string) => text.trim().replace(/([，（]) /g, "$1").replace(/(\p{Script=Han})</gu, "$1 <");
+    return { title: tidy(title), more: more.map(tidy) };
 }
 
 function told(s: Speaker, item: Item): Told {

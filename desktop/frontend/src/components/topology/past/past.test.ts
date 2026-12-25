@@ -92,6 +92,20 @@ describe("a single host", () => {
     });
 });
 
+it("a gateway without power was lost when those behind it last heard of it, not when the server noticed", () => {
+    const via = { way: "host" as const, via: "gw", start: iso(-9000) };
+    const rows = [
+        { host_id: "gw", way: "direct" as const, start: iso(-9999), end: iso(40), ended_by: "notice" as const },
+        { host_id: "a", ...via, end: iso(6), ended_by: "agent" as const },
+        { host_id: "a", way: "direct" as const, start: iso(9), why: "silent" as const },
+        { host_id: "b", ...via, end: iso(41), ended_by: "notice" as const },
+    ];
+    expect(said(read(rows))).toEqual([
+        "about 03:00:06 | gw went offline, and with it 2 hosts connected through it | 1 host came back within 3s, now directly connected | 2 hosts did not come back in this time",
+        "03:00:09 | a changed to a direct connection (before: through gw) | Reason: gw went offline, interrupted for 3s",
+    ]);
+});
+
 it("a stop of the server is one entry, not a failure of each host", () => {
     const links = read(["a", "b", "c"].flatMap((host_id) => [
         { host_id, way: "direct" as const, start: iso(-9999), end: iso(0), ended_by: "server" as const },

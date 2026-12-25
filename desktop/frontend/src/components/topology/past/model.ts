@@ -3,6 +3,7 @@
 import type { PastLink, TopologyHistory } from "@/lib/api";
 
 import { SERVER } from "../hostTree";
+import { correctLate } from "./late";
 
 /** In place of the host between, if the reader may not see it. */
 export const HIDDEN = "?";
@@ -38,6 +39,7 @@ export function linksOf({ links }: Pick<TopologyHistory, "links">, known: Readon
         if (list) list.push(link);
         else out.set(l.host_id, [link]);
     }
+    correctLate([...out.values()].flat());
     return out;
 }
 
