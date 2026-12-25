@@ -50,6 +50,9 @@ type Session struct {
 
 	// counted counts the bytes of a local session, see Traffic.
 	counted *countedConn
+
+	// calls end with the session, see stream.
+	calls calls
 }
 
 // ErrLinkMoving is returned when opening a stream on a link the server
@@ -94,7 +97,7 @@ func (s *Session) openTracked() (net.Conn, error) {
 		s.active.Add(-1)
 		return nil, err
 	}
-	return s.budgeted(&trackedStream{Stream: st, s: s}), nil
+	return s.budgeted(&trackedStream{stream: s.stream(st), s: s}), nil
 }
 
 // budgeted makes the writes of a stream keep to the budget, if there is one.
@@ -108,7 +111,7 @@ func (s *Session) budgeted(st net.Conn) net.Conn {
 // trackedStream is a yamux stream (deadlines included) whose Close
 // leaves the session's active count once.
 type trackedStream struct {
-	*yamux.Stream
+	*stream
 	s    *Session
 	once sync.Once
 }
@@ -117,6 +120,8 @@ func (t *trackedStream) Close() error {
 	t.once.Do(func() { t.s.active.Add(-1) })
 	return t.Stream.Close()
 }
+
+func (s *Session) stream(st *yamux.Stream) *stream { return &stream{Stream: st, calls: &s.calls} }
 
 // StreamOpener opens a raw stream to an agent whose link lives
 // elsewhere: the bytes written go to the agent as if written on a
@@ -197,7 +202,8 @@ func NewLimitedServerSession(conn net.Conn, waiting int, closing time.Duration) 
 func newSession(conn net.Conn, mux func(io.ReadWriteCloser, *yamux.Config) (*yamux.Session, error)) (*Session, error) {
 	cfg := yamux.DefaultConfig()
 	cfg.LogOutput = io.Discard // silence yamux's periodic info logs
-	s := &Session{counted: &countedConn{Conn: conn}}
+	s := &Session{}
+	s.counted = &countedConn{Conn: conn, onClose: s.calls.end}
 	if c, ok := conn.(*secureConn); ok && c.budget {
 		cfg.MaxStreamWindowSize = sharedWindow
 		s.arrivals = &arrivals{budget: newBudget(), open: s.openArrivals}
@@ -248,20 +254,8 @@ func (s *Session) Close() error {
 	if s.client {
 		notifyState(StateDisconnected)
 	}
-	// yamux tells the streams first, and until it has closed the connection and
-	// noticed that, each Read that waits runs in circles. With many links that
-	// takes the processor from what is to end it.
-	_ = s.counted.Close()
-	select {
-	case <-s.sess.CloseChan():
-	case <-time.After(closeNotice):
-	}
 	return s.sess.Close()
 }
-
-// closeNotice is how long a session may take to notice that its connection is
-// closed.
-const closeNotice = time.Second
 
 // Open starts a stream and writes its StreamHeader. metadata is the marshalled
 // request of the type of stream, see marshalMeta.
@@ -397,14 +391,14 @@ func (s *Session) AcceptRaw() (net.Conn, error) {
 	if s.opener != nil {
 		return nil, errors.New("link: Accept on a remote session")
 	}
-	stream, err := s.sess.AcceptStream()
+	st, err := s.sess.AcceptStream()
 	if err != nil {
 		if errors.Is(err, yamux.ErrSessionShutdown) {
 			return nil, io.EOF
 		}
 		return nil, fmt.Errorf("link: accept stream: %w", err)
 	}
-	return stream, nil
+	return s.stream(st), nil
 }
 
 // Begin reads the StreamHeader of a stream from AcceptRaw, and returns the
@@ -455,10 +449,11 @@ func (s *Session) SendDrain(reconnectWithin time.Duration, reason string, wait t
 	if s.opener != nil {
 		return errors.New("link: SendDrain on a remote session")
 	}
-	st, err := s.sess.OpenStream()
+	opened, err := s.sess.OpenStream()
 	if err != nil {
 		return fmt.Errorf("link: open drain stream: %w", err)
 	}
+	st := s.stream(opened)
 	defer func() { _ = st.Close() }()
 	meta, err := proto.Marshal(&v2pb.LinkDrain{
 		ReconnectWithinMs: uint32(reconnectWithin.Milliseconds()), //nolint:gosec // G115: a few seconds
