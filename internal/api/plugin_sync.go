@@ -151,8 +151,8 @@ func reconcileSystemPlugins(
 		specByID[s.PluginID] = s
 		hostBaseline = append(hostBaseline, s.PluginID)
 	}
-	desired := dedupeAppend(nil, hostBaseline)
-	desired = dedupeAppend(desired, mandatorySystemPlugins)
+	desired := dedupeAppend(nil, mandatorySystemPlugins)
+	desired = dedupeAppend(desired, hostBaseline)
 	if len(desired) == 0 {
 		return nil
 	}
