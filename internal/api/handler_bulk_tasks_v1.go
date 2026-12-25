@@ -69,6 +69,7 @@ func registerV1BulkTaskRoutes(engine *gin.Engine, ops *operations.Service, rbac 
 	g.GET("/:id/hosts/:seq", getBulkTaskHost(ops))
 	g.POST("/:id/cancel", cancelBulkTask(ops))
 	g.POST("/:id/retry", retryBulkTask(ops))
+	g.POST("/:id/restore", restoreBulkTask(ops))
 
 	updates := engine.Group("/api/v1/projects/:pid/package_updates", rbac.RequireAuth())
 	updates.POST("/check", checkPackageUpdates(ops))
@@ -98,7 +99,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore"
+// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       script_id query string false "only the runs of this script"
 // @Param       limit  query int    false "page size (default 50, max 200)"
@@ -288,6 +289,34 @@ func retryBulkTask(ops *operations.Service) gin.HandlerFunc {
 			req.States, req.Codes, req.ScopeApproval = body.States, body.Codes, body.approval()
 		}
 		res, err := ops.RetryBulkTask.Do(c.Request.Context(), restCaller(c), &req)
+		writeOpResult(c, http.StatusAccepted, res, err)
+	}
+}
+
+// restoreBulkTask puts back what a bulk task replaced.
+//
+// @Summary     Restore the files a bulk task replaced
+// @Description Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on
+// @Description the hosts that kept a copy. A file that was changed since stays as it is, with the code
+// @Description changed_since or target_changed. The answer is a bulk task of kind ssh_key_restore or
+// @Description file_restore. Needs the permission for the kind of the task: hosts:exec for keys,
+// @Description files:write for a file.
+// @ID          bulk_task_restore
+// @Tags        bulk-tasks
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id  path string true "ID of the bulk task to undo"
+// @Success     202 {object} operations.BulkTaskView
+// @Failure     400 {object} errorJSON "a task of this kind keeps no old files"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such task"
+// @Failure     409 {object} errorJSON "the task still runs, or replaced no file"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/restore [post]
+func restoreBulkTask(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.RestoreBulkTask.Do(c.Request.Context(), restCaller(c), &operations.RestoreBulkTaskRequest{BulkTaskRequest: bulkTaskTarget(c)})
 		writeOpResult(c, http.StatusAccepted, res, err)
 	}
 }

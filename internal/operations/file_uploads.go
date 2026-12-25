@@ -22,7 +22,7 @@ import (
 
 // Uploads in parts that survive a broken connection, a restart of the
 // server and a reload of the page (docs/design/resumable-upload.md).
-// The contents are on the host only. The database has the position and
+// The contents are on the host only, unlike those of held_files.go. The database has the position and
 // the checksum so far, so any replica can take the next request.
 
 const (
@@ -512,10 +512,14 @@ func (m *FileUploads) Cancel(ctx context.Context, ft *storage.FileTransfer, host
 
 // hostFiles is a handle for uploads on a connected host, else nil.
 func (m *FileUploads) hostFiles(host *storage.Host) *HostFiles {
-	if m.links == nil || host == nil {
+	return uploadsTo(m.links, host)
+}
+
+func uploadsTo(links *core.AgentLinkService, host *storage.Host) *HostFiles {
+	if links == nil || host == nil {
 		return nil
 	}
-	sess, ok := m.links.Get(host.AgentID)
+	sess, ok := links.Get(host.AgentID)
 	if !ok {
 		return nil
 	}
