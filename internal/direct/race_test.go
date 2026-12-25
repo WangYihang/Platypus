@@ -152,6 +152,7 @@ func TestRace(t *testing.T) {
 type pausing struct {
 	io.Reader
 	after, every int
+	times        int // at most; 0: no limit
 	pause, slept time.Duration
 }
 
@@ -161,7 +162,10 @@ func (p *pausing) Read(b []byte) (int, error) {
 		if p.after -= n; p.after <= 0 {
 			time.Sleep(p.pause)
 			p.slept += p.pause
-			p.after = p.every
+			if p.after = p.every; p.times == 1 {
+				p.after = 0
+			}
+			p.times--
 		}
 	}
 	return n, err
@@ -225,6 +229,91 @@ func TestRaceReaderPauses(t *testing.T) {
 				if t.Failed() {
 					return
 				}
+			}
+		})
+	}
+}
+
+// kernel holds what a line brought and nobody read yet, up to size bytes.
+type kernel struct {
+	*line
+	size int
+	had  time.Time // the line brought all until then
+}
+
+func buffered(at, speed, size int) *kernel {
+	return &kernel{open(at, always(speed)), size, time.Now()}
+}
+
+func (k *kernel) Read(p []byte) (int, error) {
+	if k.at == len(file) {
+		return 0, io.EOF
+	}
+	perByte := 10 * time.Millisecond / time.Duration(k.speed(0)*unit)
+	if full := time.Now().Add(-time.Duration(max(k.size, 1)) * perByte); k.had.Before(full) {
+		k.had = full
+	}
+	if time.Since(k.had) < 10*time.Millisecond {
+		select {
+		case <-k.ctx.Done():
+			return 0, k.ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	n := copy(p[:min(len(p), int(time.Since(k.had)/perByte))], file[k.at:])
+	k.at += n
+	k.had = k.had.Add(time.Duration(n) * perByte)
+	return n, nil
+}
+
+type bufferedWay struct {
+	way
+	units, size int
+}
+
+func (w bufferedWay) Open(_ context.Context, at int64) (io.ReadCloser, error) {
+	return buffered(int(at), w.units, w.size), nil
+}
+
+// A slow disk, or a pipe into a slow program, stalls often and from the start.
+// The faster way is found all the same.
+func TestRaceReaderStallsOften(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		kernel       int
+		direct       int
+		every, times int
+		pause        time.Duration
+		most         time.Duration // with the pauses
+	}{
+		{"300 ms, always", 0, 60, 128 << 10, 0, 300 * time.Millisecond, 32 * time.Second},
+		{"200 ms, for the first 2 MiB", 0, 20, 32 << 10, 64, 200 * time.Millisecond, 35 * time.Second},
+		{"50 ms, always", 0, 20, 16 << 10, 0, 50 * time.Millisecond, 32 * time.Second},
+		{"100 ms, before it ever has to wait", 256 << 10, 60, 16 << 10, 0, 100 * time.Millisecond, 20 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for range 2 {
+				synctest.Test(t, func(t *testing.T) {
+					var ended []bool
+					r := &direct.Race{
+						Server: buffered(0, 10, tc.kernel), Size: int64(len(file)),
+						Again: func(_ context.Context, at int64) (io.ReadCloser, error) { return buffered(int(at), 10, tc.kernel), nil },
+						Connect: func(context.Context) (direct.Way, error) {
+							return bufferedWay{way{nil, &ended}, tc.direct, tc.kernel}, nil
+						},
+					}
+					begin := time.Now()
+					got, err := io.ReadAll(&pausing{Reader: r, after: tc.every, every: tc.every, times: tc.times, pause: tc.pause})
+					took := time.Since(begin)
+					_ = r.Close()
+					synctest.Wait()
+					if err != nil || !bytes.Equal(got, file) {
+						t.Fatalf("%d bytes, %v", len(got), err)
+					}
+					if took > tc.most {
+						t.Errorf("took %s, more than %s; the ways ended %v", took, tc.most, ended)
+					}
+				})
 			}
 		})
 	}

@@ -25,7 +25,8 @@ const (
 	sure      = 3 * time.Second         // and then ahead: the first bytes are fast on a bad line too
 	raceLimit = 5 * time.Second
 	pause     = 15 * time.Second
-	stall     = 250 * time.Millisecond // of the reader: then what waited looks like speed
+	stall     = 10 * time.Millisecond // of the reader: something may have piled up since
+	waited    = time.Millisecond      // for data: nothing is piled up any more
 	tick      = 100 * time.Millisecond
 	chunk     = 128 << 10
 )
@@ -55,7 +56,8 @@ type Race struct {
 	ctx       context.Context
 	stop      context.CancelFunc
 	clock     Clock // stands still while nobody reads
-	stalled   bool  // the reader did, just now
+	fresh     Clock // and until what piled up meanwhile is read: for the server's speed
+	piled     bool  // fresh stands still for that
 	tick      *time.Ticker
 	rest      []byte // read, but not given yet
 	server    *lane  // nil once the direct way took over
@@ -70,13 +72,16 @@ type Race struct {
 
 // lane is one way that brings bytes.
 type lane struct {
-	at     int64
-	began  time.Time
-	last   time.Time   // it brought something
-	points []point     // ten a second
-	chunks chan []byte // closed at the end
-	err    error       // then
-	stop   func()
+	at      int64
+	clock   *Clock
+	counted int64 // bytes that came while clock ran
+	opened  point // by the clock on the wall
+	began   time.Time
+	last    time.Time   // it brought something
+	points  []point     // ten a second
+	chunks  chan []byte // closed at the end
+	err     error       // then
+	stop    func()
 }
 
 type point struct {
@@ -84,22 +89,23 @@ type point struct {
 	at int64
 }
 
-// speed over the last d before now, 0 if the lane is younger.
-func (l *lane) speed(now time.Time, d time.Duration) float64 {
+// speed over the last d, 0 if the lane is younger.
+func (l *lane) speed(d time.Duration) float64 {
+	now := l.clock.Now()
 	for len(l.points) > 1 && now.Sub(l.points[1].t) >= d {
 		l.points = l.points[1:]
 	}
 	if len(l.points) == 0 || now.Sub(l.points[0].t) < d {
 		return 0
 	}
-	return float64(l.at-l.points[0].at) / now.Sub(l.points[0].t).Seconds()
+	return float64(l.counted-l.points[0].at) / now.Sub(l.points[0].t).Seconds()
 }
 
-func (r *Race) lane(open func(ctx context.Context) (io.ReadCloser, error)) *lane {
+func (r *Race) lane(clock *Clock, open func(ctx context.Context) (io.ReadCloser, error)) *lane {
 	ctx, cancel := context.WithCancel(r.ctx)
 	now := r.clock.Now()
-	l := &lane{at: r.At, began: now, last: now, chunks: make(chan []byte, 4)}
-	l.points = []point{{now, l.at}}
+	l := &lane{at: r.At, began: now, last: now, clock: clock, chunks: make(chan []byte, 4)}
+	l.opened, l.points = point{time.Now(), l.at}, []point{{clock.Now(), 0}}
 	l.stop = sync.OnceFunc(cancel)
 	go func() {
 		defer close(l.chunks)
@@ -132,15 +138,17 @@ func (r *Race) lane(open func(ctx context.Context) (io.ReadCloser, error)) *lane
 func (r *Race) begin() {
 	r.ctx, r.stop = context.WithCancel(context.Background())
 	r.tick = time.NewTicker(tick)
-	r.server = r.lane(func(context.Context) (io.ReadCloser, error) { return r.Server, nil })
+	r.server = r.lane(&r.fresh, func(context.Context) (io.ReadCloser, error) { return r.Server, nil })
 }
 
 // Read implements io.Reader.
 func (r *Race) Read(p []byte) (int, error) {
 	if r.ctx == nil {
 		r.begin()
-	} else if r.clock.Go() > stall {
-		r.stalled = true
+	} else if d := r.clock.Go(); d > stall && !r.piled {
+		r.piled = true
+		r.fresh.skip(d)
+		r.fresh.Stop()
 	}
 	defer r.clock.Stop()
 	for len(r.rest) == 0 {
@@ -165,6 +173,13 @@ func (r *Race) step() error {
 	if r.direct != nil {
 		direct = r.direct.chunks
 	}
+	began := time.Now()
+	defer func() {
+		if r.piled && time.Since(began) >= waited {
+			r.piled = false
+			r.fresh.Go()
+		}
+	}()
 	select {
 	case b, ok := <-server:
 		if ok {
@@ -192,7 +207,7 @@ func (r *Race) step() error {
 		}
 		r.way = w
 		at := r.At
-		r.direct = r.lane(func(ctx context.Context) (io.ReadCloser, error) { return w.Open(ctx, at) })
+		r.direct = r.lane(&r.clock, func(ctx context.Context) (io.ReadCloser, error) { return w.Open(ctx, at) })
 	case <-r.tick.C:
 		return r.consider()
 	}
@@ -203,6 +218,9 @@ func (r *Race) step() error {
 // other brought first.
 func (r *Race) take(l *lane, b []byte) {
 	l.at, l.last = l.at+int64(len(b)), r.clock.Now()
+	if l == r.direct || !r.piled {
+		l.counted += int64(len(b))
+	}
 	if fresh := l.at - r.At; fresh > 0 {
 		b = b[max(0, int64(len(b))-fresh):]
 		if len(r.rest) == 0 {
@@ -232,18 +250,14 @@ func (r *Race) consider() error {
 	for _, l := range []*lane{r.server, r.direct} {
 		if l != nil {
 			r.drain(l)
-			l.points = append(l.points, point{now, l.at})
+			l.points = append(l.points, point{l.clock.Now(), l.counted})
 		}
 	}
-	if r.stalled && r.server != nil { // what waited in between is no speed of the server
-		r.server.points = r.server.points[len(r.server.points)-1:]
-	}
-	r.stalled = false
 	switch {
 	case r.direct == nil:
 		r.mayTry(now)
 	case r.server != nil:
-		age, fast := now.Sub(r.direct.began), r.direct.speed(now, time.Second) >= Faster*r.rate
+		age, fast := now.Sub(r.direct.began), r.direct.speed(time.Second) >= Faster*r.rate
 		if age >= judge && !fast || age >= raceLimit {
 			return r.leave()
 		}
@@ -252,7 +266,7 @@ func (r *Race) consider() error {
 			r.server = nil
 		}
 	default:
-		if s := r.direct.speed(now, Window); now.Sub(r.direct.last) > Quiet || s > 0 && s < r.rate {
+		if s := r.direct.speed(Window); now.Sub(r.direct.last) > Quiet || s > 0 && s < r.rate {
 			return r.leave()
 		}
 	}
@@ -261,8 +275,10 @@ func (r *Race) consider() error {
 
 // mayTry looks for a direct way if the rest takes long enough.
 func (r *Race) mayTry(now time.Time) {
-	if s := r.server.speed(now, Enough); s > 0 {
+	if s := r.server.speed(Enough); s > 0 {
 		r.rate = s
+	} else if d := time.Since(r.server.opened.t); d >= Window && r.rate == 0 { // the reader always pauses again before it has to wait
+		r.rate = float64(r.server.at-r.server.opened.at) / d.Seconds()
 	}
 	if r.connected == nil && r.rate > 0 && now.After(r.next) && float64(r.Size-r.At)/r.rate >= Worth.Seconds() {
 		r.try()
@@ -293,7 +309,7 @@ func (r *Race) leave() error {
 	r.later()
 	if r.server == nil {
 		at := r.At
-		r.server = r.lane(func(ctx context.Context) (io.ReadCloser, error) { return r.Again(ctx, at) })
+		r.server = r.lane(&r.fresh, func(ctx context.Context) (io.ReadCloser, error) { return r.Again(ctx, at) })
 	}
 	return nil
 }
