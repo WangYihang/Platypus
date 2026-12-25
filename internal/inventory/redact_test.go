@@ -188,6 +188,39 @@ func TestRedactor_Structured(t *testing.T) {
 	}
 }
 
+func TestRedactor_Names(t *testing.T) {
+	r, own := NewRedactor(masked(), true), NewRedactor(StrictPolicy(masked("author", "pin")), true)
+	for _, line := range []string{
+		`"accessKey":"x"`, `"access_key_id":"x"`, `"secretKey":"x"`, `"apiKey":"x"`, `"x-api-key":"x"`, `"privateKey":"x"`,
+		`"clientSecret":"x"`, `"authToken":"x"`, `"refreshToken":"x"`, `"encryptionKey":"x"`, `"databaseUrl":"x"`, `"dbPass":"x"`,
+		`"authorization":"x"`, `"Authorisation":"x"`, `"proxyAuthorization":"x"`, `"authorAuth":"x"`, `"auth":1`, `"password":1`,
+		`"pass":"x"`, `"pass":"1234"`, `"token":"x"`, `"token":1`, `"tokens":"x"`, `"tokens":12345678901`, `accessKey=x`, `pass=x`,
+	} {
+		n := strings.IndexAny(line, ":=") + 1
+		if got := r.Command("{" + line + "}"); got != "{"+line[:n]+Mask+"}" && got != "{"+line[:n]+Mask {
+			t.Errorf("%s = %s", line, got)
+		}
+	}
+	for _, line := range []string{
+		`"author":"x"`, `"authors":["x"]`, `"authority":"x"`, `"author_name":"x"`, `"GIT_AUTHOR_EMAIL":"x"`, `author=x`,
+		`"total_tokens":5`, `"max_tokens": 4096`, `"maxTokens":4096`, `"tokens":1.5`, `"token_count":7`, `total_tokens=5, n=1`, `--max-tokens 5`,
+		`"pass":12`, `"pass":true`, `pass=3`, `"passed":"x"`, `"bypass":"x"`, `"key":"x"`, `"keyboard":"x"`, `"monkey":"x"`,
+	} {
+		if got := r.Command("{" + line + "}"); got != "{"+line+"}" {
+			t.Errorf("%s = %s, want it unchanged", line, got)
+		}
+	}
+	if got := own.Command("author=x authority=x PIN=1 max_tokens=5"); got != "author="+Mask+" authority=x PIN="+Mask+" max_tokens=5" {
+		t.Errorf("own patterns = %s", got)
+	}
+	if got := r.Cmdline([]string{"run", "--max-tokens", "5", "--pass", "x", "--accessKey", "x"}); !slices.Equal(got, []string{"run", "--max-tokens", "5", "--pass", Mask, "--accessKey", Mask}) {
+		t.Errorf("arguments = %q", got)
+	}
+	if a, b := r.Value("GIT_AUTHOR_NAME", "x"), r.Value("ACCESSKEY", "x"); a != "x" || b != Mask {
+		t.Errorf("values = %q, %q", a, b)
+	}
+}
+
 func BenchmarkRedactor_Command(b *testing.B) {
 	r := NewRedactor(masked(), true)
 	for name, part := range map[string]string{

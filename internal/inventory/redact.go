@@ -30,11 +30,14 @@ const (
 
 // DefaultRedactPatterns are the variable-name patterns a masked policy
 // uses when it lists none. Matching is case-insensitive glob ("*"
-// any run, "?" one character) on the whole name.
+// any run, "?" one character) on the whole name. A pattern without "_" also
+// matches a name that has some, or "-": *APIKEY* finds api_key and apiKey.
 var DefaultRedactPatterns = []string{
 	"*TOKEN*", "*SECRET*", "*PASSWORD*", "*PASSWD*", "*PASSPHRASE*",
 	"*_KEY", "*_KEY_*", "*APIKEY*", "*CREDENTIAL*", "*PRIVATE*",
-	"*AUTH*", "*COOKIE*", "*SESSION*", "*_DSN", "DATABASE_URL", "*_PASS", "*_PWD",
+	"*AUTH*", "*COOKIE*", "*SESSION*", "*_DSN", "*DATABASEURL", "*_PASS", "*_PWD",
+	"*ACCESSKEY*", "*SIGNINGKEY*", "*ENCRYPTIONKEY*", "*MASTERKEY*", "*ACCOUNTKEY*", "*SHAREDKEY*", "*SSHKEY*",
+	"PASS", "DBPASS", "USERPASS", "DBPWD", "USERPWD",
 }
 
 // Limits on a policy's patterns.
@@ -237,8 +240,13 @@ type Redactor struct {
 	// masked whatever the caller may see (patterns are its patterns).
 	policy   bool
 	patterns []string
+	// builtin is how many of the first patterns are the default ones. Only
+	// those have exceptions.
+	builtin int
 	// parts has of each pattern what a name must have, "" where that is unclear.
-	parts  []string
+	parts []string
+	// names has what was found of names: logs have the same ones in each line.
+	names  map[string]hiding
 	masked int
 }
 
@@ -253,10 +261,14 @@ func NewRedactor(pol *storage.InventoryPolicy, canSeeValues bool) *Redactor {
 		if len(src) == 0 {
 			src = DefaultRedactPatterns
 		}
+		if n := len(DefaultRedactPatterns); len(src) >= n && slices.Equal(src[:n], DefaultRedactPatterns) {
+			r.builtin = n
+		}
+		r.names = map[string]hiding{}
 		r.patterns = make([]string, len(src))
 		for i, p := range src {
 			r.patterns[i] = strings.ToUpper(p)
-			r.parts = append(r.parts, longestPart(r.patterns[i]))
+			r.parts = append(r.parts, separators.Replace(longestPart(r.patterns[i])))
 		}
 	}
 	if !canSeeValues {
@@ -283,14 +295,77 @@ func (r *Redactor) Level() Redaction { return r.level }
 // Masked is the number of values masked so far.
 func (r *Redactor) Masked() int { return r.masked }
 
-func (r *Redactor) nameMatches(name string) bool {
-	up := strings.ToUpper(name)
-	for _, p := range r.patterns {
-		if ok, _ := path.Match(p, up); ok {
-			return true
+// hiding says which values of a name are secret.
+type hiding int
+
+const (
+	hideNone hiding = iota
+	hideText        // not numbers, true and false
+	hideAll
+)
+
+// maxNames is how many names a Redactor remembers.
+const maxNames = 1000
+
+// hides says whether value is a secret, by its name.
+func (r *Redactor) hides(name, value string) bool {
+	how, known := r.names[name]
+	if !known {
+		how = r.hiding(name)
+		if len(r.names) < maxNames {
+			r.names[name] = how
 		}
 	}
-	return false
+	return how == hideAll || how == hideText && !plainValue.MatchString(value)
+}
+
+// plainValue is a count or an answer. More digits may be a secret.
+var plainValue = regexp.MustCompile(`^(?i:-?[0-9]{1,10}(?:\.[0-9]+)?|true|false|null|none|nil)?[,;)\]}"']*$`)
+
+var separators = strings.NewReplacer("_", "", "-", "")
+
+func (r *Redactor) hiding(name string) hiding {
+	how, up := hideNone, strings.ToUpper(name)
+	for i, p := range r.patterns {
+		builtin := i < r.builtin
+		forms := []string{up, strings.ReplaceAll(up, "-", "_")}
+		if !strings.ContainsAny(p, "_-") {
+			forms = append(forms, separators.Replace(up))
+		}
+		if !slices.ContainsFunc(forms, func(form string) bool {
+			if builtin && p == "*AUTH*" {
+				form = withoutAuthor(form)
+			}
+			ok, _ := path.Match(p, form)
+			return ok
+		}) {
+			continue
+		}
+		joined := separators.Replace(up)
+		count := p == "*TOKEN*" && (strings.Contains(joined, "TOKENS") || strings.Contains(joined, "TOKENCOUNT"))
+		if !builtin || p != "PASS" && !count {
+			return hideAll
+		}
+		how = hideText
+	}
+	return how
+}
+
+// withoutAuthor takes author and authority out of a name, not authorization.
+func withoutAuthor(name string) string {
+	const author = "AUTHOR"
+	var out strings.Builder
+	for {
+		before, after, found := strings.Cut(name, author)
+		out.WriteString(before)
+		if !found {
+			return out.String()
+		}
+		if strings.HasPrefix(after, "IZ") || strings.HasPrefix(after, "IS") {
+			out.WriteString(author)
+		}
+		name = after
+	}
 }
 
 func longestPart(pattern string) string {
@@ -308,14 +383,8 @@ func longestPart(pattern string) string {
 // mayName: s can have a name that matches. Most lines of a log have none, and
 // to look at each name takes long.
 func (r *Redactor) mayName(s string) bool {
-	up := strings.ReplaceAll(strings.ToUpper(s), "-", "_")
-	return slices.ContainsFunc(r.parts, func(part string) bool {
-		return strings.Contains(up, strings.ReplaceAll(part, "-", "_"))
-	})
-}
-
-func (r *Redactor) flagMatches(flag string) bool {
-	return r.nameMatches(strings.ReplaceAll(flag, "-", "_"))
+	joined := separators.Replace(strings.ToUpper(s))
+	return slices.ContainsFunc(r.parts, func(part string) bool { return strings.Contains(joined, part) })
 }
 
 // Value masks one variable's value.
@@ -328,7 +397,7 @@ func (r *Redactor) Value(name, value string) string {
 		r.masked++
 		return Mask
 	case RedactPolicy:
-		if r.nameMatches(name) && value != "" {
+		if value != "" && r.hides(name, value) {
 			r.masked++
 			return Mask
 		}
@@ -386,8 +455,11 @@ func (r *Redactor) Command(cmd string) string {
 		if form == formQuote {
 			m[1] -= len(cmd[next:m[1]]) - len(strings.TrimRight(cmd[next:m[1]], `\"'`))
 		}
-		if r.nameMatches(name) || r.flagMatches(name) || form == formEqual && r.nameMatches(name[strings.LastIndexByte(name, '-')+1:]) {
-			if n := args.end(cmd[m[1]:], form); n > 0 {
+		if form == formEqual {
+			name = r.afterDash(name)
+		}
+		if r.hides(name, "x") {
+			if n := args.end(cmd[m[1]:], form); n > 0 && r.hides(name, cmd[m[1]:m[1]+n]) {
 				r.masked++
 				out.WriteString(cmd[:m[1]] + Mask)
 				cmd = cmd[m[1]+n:]
@@ -401,6 +473,15 @@ func (r *Redactor) Command(cmd string) string {
 	return r.detect(out.String())
 }
 
+// afterDash is what follows the last dash of a name that is no secret as a
+// whole.
+func (r *Redactor) afterDash(name string) string {
+	if r.hides(name, "x") {
+		return name
+	}
+	return name[strings.LastIndexByte(name, '-')+1:]
+}
+
 // Cmdline masks a process command line, argument by argument, as Command
 // does. The value of a flag is the rest of its argument, or the whole next
 // one unless that is a flag too.
@@ -409,16 +490,16 @@ func (r *Redactor) Cmdline(args []string) []string {
 		return args
 	}
 	out := make([]string, len(args))
-	secretNext := false
+	secretNext, name := false, ""
 	for i, a := range args {
 		flag := flagArgument.FindStringSubmatch(a)
 		switch {
-		case secretNext && a != "" && !strings.HasPrefix(a, "-"):
+		case secretNext && a != "" && !strings.HasPrefix(a, "-") && r.hides(name, a):
 			out[i], secretNext = Mask, false
 			r.masked++
-		case flag != nil && r.flagMatches(flag[1]):
-			out[i], secretNext = a, flag[2] == ""
-			if flag[2] != "" {
+		case flag != nil && r.hides(flag[1], "x"):
+			out[i], secretNext, name = a, flag[2] == "", flag[1]
+			if flag[2] != "" && r.hides(name, flag[2][1:]) {
 				out[i] = strings.TrimSuffix(a, flag[2]) + "=" + Mask
 				r.masked++
 			}
