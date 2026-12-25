@@ -33,7 +33,7 @@ export default function Shared() {
 function SharedSession({ id, uninvited }: { id: string; uninvited: boolean }) {
     const t = useT();
     const project = useCurrentProject();
-    const { setScreen, about, size, state, pointer, ended, ask, stop, redraw, type, input, fail } = useGuest(project.id, id, uninvited);
+    const { setScreen, about, size, state, pointer, ended, silent, ask, stop, redraw, type, input, fail } = useGuest(project.id, id, uninvited);
     if (ended) return <Over why={ended} what={whatOf(about)} owner={about?.owner} uninvited={uninvited} hosts={`/projects/${project.slug}/hosts`} />;
     const types = state?.you === "types";
     return (
@@ -56,6 +56,7 @@ function SharedSession({ id, uninvited }: { id: string; uninvited: boolean }) {
                             about={about}
                             pointer={pointer && { ...pointer, name: pointer.name ?? about.owner }}
                             mayType={types}
+                            silent={silent}
                             onInput={input}
                             onError={fail}
                         />

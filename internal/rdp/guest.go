@@ -40,7 +40,7 @@ func (s *Session) LetGuest(may bool, r rfb.Input) error {
 // page.
 func (s *Session) Guest(p []byte) error {
 	in := bufio.NewReader(bytes.NewReader(p))
-	for {
+	for messages := 1; ; messages++ {
 		f, err := readFrame(in, browserSide)
 		if errors.Is(err, io.EOF) {
 			return nil
@@ -55,9 +55,13 @@ func (s *Session) Guest(p []byte) error {
 		if err != nil {
 			return err
 		}
+		if messages > rfb.GuestAtOnce {
+			return rfb.ErrManyAtOnce
+		}
 		if err := s.browser.Takes(); err != nil {
 			return err
 		}
+		waitForKeys(s.guestTypes, events)
 		if err := s.turns.Guest(s.act(f.raw, events, &s.guest)); err != nil {
 			return err
 		}

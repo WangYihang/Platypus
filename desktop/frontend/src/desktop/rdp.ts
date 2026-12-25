@@ -19,7 +19,7 @@ export async function openRDP(at: HTMLElement, desktop: Desktop, on: Events): Pr
 
     // Without a certificate that is known, the server ends before the sign-in.
     function connect(credentials: Credentials, certificate?: string) {
-        shown = new Shown(canvas, input, credentials, socketFor(desktop, on.onShare, certificate), on.onOpen, (reason) => {
+        shown = new Shown(canvas, input, credentials, socketFor(desktop, on, certificate), on.onOpen, (reason) => {
             if (closed) return;
             const [what, sha256] = reason.startsWith(CERTIFICATE) ? reason.slice(CERTIFICATE.length).split(":") : [];
             if (!sha256) return on.onEnd(reason);
@@ -78,7 +78,7 @@ class Shown {
 
     close() {
         this.ended = true;
-        this.input.to = undefined;
+        this.input.control();
         this.socket.close();
     }
 
@@ -120,7 +120,7 @@ class Shown {
         if (pointer) this.canvas.style.cursor = cursor(pointer);
         if (this.open) return;
         this.open = true;
-        this.input.to = (message) => this.socket.send(message);
+        this.input.control((message) => this.socket.send(message));
         this.onOpen();
     }
 }

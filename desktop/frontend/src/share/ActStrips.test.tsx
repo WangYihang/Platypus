@@ -1,9 +1,9 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import type { HostActPayload } from "@/lib/notify";
 
-import { useActsOn } from "./ActStrips";
+import { EndedByAct, useActsOn } from "./ActStrips";
 
 const tell = vi.hoisted(() => ({ all: new Set<(data: unknown) => void>() }));
 vi.mock("@/lib/notify", async (original) => ({
@@ -27,4 +27,14 @@ it("keeps what others do to the host while something is open there", () => {
     expect(result.current[0].map((a) => a.target)).toEqual(["nginx"]);
     act(() => result.current[1]());
     expect(result.current[0]).toEqual([]);
+});
+
+it("names who ended what was open, after it ended", () => {
+    const { result, rerender } = renderHook(({ open }) => useActsOn("h1", open), { initialProps: { open: true } });
+    on("h1", "", "lina", "stop_agent");
+    on("h1", "nginx");
+    rerender({ open: false });
+    const { container } = render(<EndedByAct acts={result.current[0]} />);
+    expect(container).toHaveTextContent(/^lina is stopping the agent/);
+    expect(render(<EndedByAct acts={result.current[0].slice(1)} />).container).toBeEmptyDOMElement();
 });
