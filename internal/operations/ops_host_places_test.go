@@ -52,7 +52,7 @@ func TestHostPlaces(t *testing.T) {
 	if err := f.db.Sessions().Insert(ctx, &storage.Session{ID: "s1", ProjectID: "A", HostID: left.ID, ConnectedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Sessions().MarkDisconnected(ctx, "s1"); err != nil {
+	if err := f.db.Sessions().End(ctx, "s1", storage.EndedByPeer, nil); err != nil {
 		t.Fatal(err)
 	}
 	addHost(t, f.db, "A", "js", "1.1.2.1", approved, now)

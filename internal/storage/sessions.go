@@ -37,7 +37,11 @@ type SessionRepo struct {
 }
 
 func (r *SessionRepo) Insert(ctx context.Context, s *Session) error {
-	_, err := r.db.ExecContext(ctx, `
+	return r.insert(ctx, r.db, s)
+}
+
+func (r *SessionRepo) insert(ctx context.Context, db execer, s *Session) error {
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO sessions
 		  (id, project_id, ingress_addr, host_id, alias, "user", remote_addr,
 		   version, python2, python3, interfaces_json, group_dispatch,
@@ -170,23 +174,13 @@ func (r *SessionRepo) DeleteClosedOlderThan(ctx context.Context, cutoff time.Tim
 	return res.RowsAffected()
 }
 
-// MarkDisconnected stamps disconnected_at on the row if it's currently
-// NULL. Idempotent — a second call is a no-op.
-func (r *SessionRepo) MarkDisconnected(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx,
-		`UPDATE sessions SET disconnected_at = ?
-		  WHERE id = ? AND disconnected_at IS NULL`,
-		time.Now().UTC(), id)
-	return err
-}
-
 // StampOpenAuditRowsClosed closes every open row of sessions when the server
 // starts, and returns how many. No link is open then; a server that was killed
 // could not close its rows, and they would count as connected for ever. The
 // time is that of the start, so it may be late.
 func (r *SessionRepo) StampOpenAuditRowsClosed(ctx context.Context) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL`,
+		`UPDATE sessions SET ended_by = '`+EndedByServer+`', disconnected_at = ? WHERE disconnected_at IS NULL`,
 		time.Now().UTC())
 	if err != nil {
 		return 0, err
@@ -200,7 +194,7 @@ func (r *SessionRepo) StampOpenAuditRowsClosed(ctx context.Context) (int64, erro
 // never a link another live replica still holds.
 func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, replicaID string, liveSince time.Time) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL AND `+reclaimableOwnerClause,
+		`UPDATE sessions SET ended_by = '`+EndedByServer+`', disconnected_at = ? WHERE disconnected_at IS NULL AND `+reclaimableOwnerClause,
 		time.Now().UTC(), replicaID, liveSince.UTC())
 	if err != nil {
 		return 0, err
@@ -212,7 +206,7 @@ func (r *SessionRepo) StampReclaimableAuditRowsClosed(ctx context.Context, repli
 // heartbeat after liveSince.
 func (r *SessionRepo) StampDeadReplicaRowsClosed(ctx context.Context, liveSince time.Time) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE sessions SET disconnected_at = ? WHERE disconnected_at IS NULL AND `+deadOwnerClause,
+		`UPDATE sessions SET ended_by = '`+EndedByServer+`', disconnected_at = ? WHERE disconnected_at IS NULL AND `+deadOwnerClause,
 		time.Now().UTC(), liveSince.UTC())
 	if err != nil {
 		return 0, err

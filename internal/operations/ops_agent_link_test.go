@@ -42,7 +42,7 @@ func TestHeartbeatStoresLatency(t *testing.T) {
 	l := &AgentLink{s: New(Deps{DB: f.db}), agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}}
 	sess := fakeAgentSession(t, func(*v2pb.RpcRequest) *v2pb.RpcResponse { return nil })
 	done := make(chan struct{})
-	go func() { l.heartbeat(ctx, sess, AgentLinkPeer{}, "s1"); close(done) }()
+	go func() { l.heartbeat(ctx, sess, AgentLinkPeer{}, &liveSession{id: "s1"}); close(done) }()
 
 	deadline := time.Now().Add(5 * time.Second)
 	for {

@@ -33,6 +33,7 @@ type world struct {
 	// Links of the server, by host.
 	links map[string]*simLink
 	ups   map[string]int
+	left  []Left // why links ended, but for those that just closed
 	away  bool // the server
 }
 
@@ -425,8 +426,14 @@ func (h *host) agent(ctx context.Context) {
 		h.w.links[h.name] = l
 		h.w.ups[h.name]++
 		h.w.mu.Unlock()
-		_ = h.relay.Watch(ctx, way, l)
+		err = h.relay.Watch(ctx, way, l)
 		h.w.mu.Lock()
+		if why := (*Left)(nil); errors.As(err, &why) {
+			h.w.left = append(h.w.left, *why)
+			if quiet := time.Since(why.Alive); why.Why == "" || quiet < 0 || quiet > time.Minute {
+				h.w.t.Errorf("%s left with %+v", h.name, why)
+			}
+		}
 		delete(h.w.links, h.name)
 		h.w.mu.Unlock()
 		_ = c.Close()

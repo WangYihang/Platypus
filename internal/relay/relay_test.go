@@ -6,6 +6,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/link"
 )
 
 // slow is set with the race detector, which makes hours of simulated time take
@@ -82,8 +84,13 @@ func TestHeal(t *testing.T) {
 		w.settle(time.Minute)
 
 		gone := w.path("c3")[2]
-		w.set(func() { w.hosts[gone].dead = true })
+		w.set(func() { w.hosts[gone].dead, w.left = true, nil })
 		atMost(t, "a gateway without power", w.settle(time.Minute, gone), 7*time.Second)
+		w.set(func() {
+			if !slices.ContainsFunc(w.left, func(l Left) bool { return l.Why == link.LeftSilent }) {
+				t.Errorf("nobody says that the server was silent: %+v", w.left)
+			}
+		})
 		w.set(func() { w.hosts[gone].dead = false })
 		w.settle(time.Minute)
 

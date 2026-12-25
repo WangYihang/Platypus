@@ -63,7 +63,7 @@ func TestDB_Counts_HostsAndSessions(t *testing.T) {
 			// Insert always writes disconnected_at=NULL; flip it via
 			// MarkDisconnected so the row reflects the state our
 			// production handlers would record.
-			if err := db.Sessions().MarkDisconnected(ctx, p.id); err != nil {
+			if err := db.Sessions().End(ctx, p.id, storage.EndedByPeer, nil); err != nil {
 				t.Fatalf("mark disconnected %s: %v", p.id, err)
 			}
 		}
