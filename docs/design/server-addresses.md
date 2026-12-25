@@ -13,9 +13,12 @@ on a host that had an agent. So after a change every host stayed offline until s
 - The address of `--external-addr`, the loopback names and those of `--agent-hostname` are always accepted. When
   `--external-addr` is changed, the new one becomes the first at the next start and the old one stays in the list.
   `server_state` keeps the last one for that. There is no migration.
+- **Quick tunnels.** When another address takes the place of a name under `trycloudflare.com`, the old one leaves the
+  list, also if `--external-addr` still has it. Such a name never comes back to this server, but may go to somebody else.
 - An install command for an unknown address adds that address behind the first. This is the operation *set a setting*
   inside *make an install command*: it needs `admin:settings` and is in the audit log. Others are told who can do it.
 - The web UI asks who has `admin:settings` whether to use the address of the page. Nothing is added without a click.
+- The wizard uses the current address, also with a preset that was saved with another one, and says so.
 - The hosts page compares its own address with the one by which the last host connected (`last_address` of
   `hosts/filters`, only while no host is online).
 

@@ -369,7 +369,9 @@ install commands use the first. **Remove an address that is no longer yours**: t
 hosts would go on trying it.
 
 **Cloudflare quick tunnels** (`trycloudflare.com`) get a new random name each time
-`cloudflared` starts. For a name that stays, use a named tunnel with a domain of
+`cloudflared` starts. When another address takes the place of such a name, the
+server removes the old one from its list, as it may go to somebody else; other
+addresses stay until you remove them. For a name that stays, use a named tunnel with a domain of
 your own: `cloudflared tunnel create`, then `cloudflared tunnel route dns`. See
 [Cloudflare's guide](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/).
 

@@ -51,6 +51,13 @@ it("puts the address of the page first, once an administrator says so", async ()
     expect(updateSetting).toHaveBeenCalledExactlyOnceWith("server.addresses", ["new.test:443", "old.test:443", "lan.test:9443"]);
 });
 
+it("forgets the quick tunnel that the address of the page replaces", async () => {
+    known = ["a-b.trycloudflare.com:443", "lan.test:9443"];
+    renderWithQueryClient(<ServerAddressNotice />);
+    await userEvent.click(await screen.findByRole("button", { name: "Use new.test:443 from now on" }));
+    await waitFor(() => expect(known).toEqual(["new.test:443", "lan.test:9443"]));
+});
+
 it("does not ask again about an address that is no new one", async () => {
     const { unmount } = renderWithQueryClient(<ServerAddressNotice />);
     await userEvent.click(await screen.findByRole("button", { name: "It has not changed" }));

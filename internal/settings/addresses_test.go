@@ -69,3 +69,31 @@ func TestAddresses(t *testing.T) {
 	_ = db.Close()
 	wantAddresses(t, r, "lan.test:9443", "env.test:443", "new.test:443", "old.test:443")
 }
+
+// The random name of a quick tunnel goes when another address takes its place.
+func TestQuickTunnelIsForgotten(t *testing.T) {
+	db := newTestDB(t)
+	seedAdminUser(t, db, storage.SystemUserID)
+	ctx := context.Background()
+	start := func(external string) *settings.Registry {
+		t.Helper()
+		r := settings.New(db, &config.Options{ExternalAddr: external})
+		if err := r.ExternalAddrGiven(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	const a, b, c = "a.trycloudflare.com:443", "b.trycloudflare.com:443", "c.trycloudflare.com:443"
+	wantAddresses(t, start(a), a)
+	r := start(b)
+	wantAddresses(t, r, b)
+	remember(t, r, "lan.test:443")
+	wantAddresses(t, r, b, "lan.test:443")
+
+	// The button of the web UI, while --external-addr still has the old one.
+	if err := r.Set(ctx, settings.KeyServerAddresses, `["`+c+`","lan.test:443"]`, storage.SystemUserID); err != nil {
+		t.Fatal(err)
+	}
+	wantAddresses(t, start(b), c, "lan.test:443")
+	wantAddresses(t, start("fixed.test:443"), "fixed.test:443", "lan.test:443")
+}

@@ -14,4 +14,8 @@ export function serverAddress(): string {
     return url.protocol === "https:" && !local ? withPort(url) : "";
 }
 
+// quickTunnel is a random name of Cloudflare. Once it is replaced it never comes
+// back to this server, but may go to somebody else's.
+export const quickTunnel = (a: string) => /\.trycloudflare\.com:\d+$/i.test(a);
+
 export const sameAddress = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

@@ -397,7 +397,7 @@
             "metrics.minutes_retention_days": "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
             "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever.",
             "desktops.enabled": "Lets projects that turn it on show the desktops of their hosts in the browser. Turning it off ends every open desktop.",
-            "server.addresses": "HOST:PORT, one per line. New install commands use the first; agents are accepted at every one. The address in --external-addr is always accepted. Hosts that know only an address you remove lose the server at their next connection.",
+            "server.addresses": "HOST:PORT, one per line. New install commands use the first; agents are accepted at every one. The address in --external-addr is always accepted. When another address takes the place of a Cloudflare quick tunnel (trycloudflare.com), that one is removed: its name does not come back and may go to somebody else. Hosts that know only an address you remove lose the server at their next connection.",
             "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
             "tunnels.enabled": "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
             "tunnels.max_per_user": "How many tunnels a user may have open. 0 = no limit.",

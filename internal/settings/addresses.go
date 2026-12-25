@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/link"
@@ -21,7 +22,8 @@ const addressesFor = 10 * time.Second
 
 // Addresses are the addresses (HOST:PORT) that agents may use for this server.
 // New install commands use the first. The list has what an administrator set
-// and always --external-addr. See docs/design/server-addresses.md.
+// and --external-addr, unless that is a quick tunnel and another took its
+// place. See docs/design/server-addresses.md.
 func (r *Registry) Addresses(ctx context.Context) []string {
 	list, err := r.savedAddresses(ctx)
 	if err != nil {
@@ -31,7 +33,7 @@ func (r *Registry) Addresses(ctx context.Context) []string {
 			return slices.Clone(*last)
 		}
 	}
-	if r.cfg != nil && r.cfg.ExternalAddr != "" && !hasAddress(list, r.cfg.ExternalAddr) {
+	if r.cfg != nil && r.cfg.ExternalAddr != "" && !hasAddress(list, r.cfg.ExternalAddr) && (len(list) == 0 || !quickTunnel(r.cfg.ExternalAddr)) {
 		list = append(list, r.cfg.ExternalAddr)
 	}
 	if err == nil {
@@ -77,7 +79,7 @@ func (r *Registry) RememberedAddresses(ctx context.Context, addr string) string 
 
 // ExternalAddrGiven makes --external-addr the first address if it changed since
 // the last start: who changes it wants it used, also after a change in the web
-// UI. The one before stays known.
+// UI. The one before stays known, but for a quick tunnel.
 func (r *Registry) ExternalAddrGiven(ctx context.Context) error {
 	now, was := r.cfg.ExternalAddr, ""
 	if _, err := r.db.State(ctx, storage.StateExternalAddr, &was); err != nil || was == now {
@@ -91,7 +93,8 @@ func (r *Registry) ExternalAddrGiven(ctx context.Context) error {
 		list = slices.Insert(list, min(1, len(list)), was)
 	}
 	if len(list) > 0 {
-		list = slices.DeleteFunc(list, func(a string) bool { return link.SameEndpoint(a, now) })
+		replaced := list[0]
+		list = slices.DeleteFunc(list, func(a string) bool { return link.SameEndpoint(a, now) || quickTunnel(a) && (a == replaced || a == was) })
 		if err := r.Set(ctx, KeyServerAddresses, addressesJSON(slices.Insert(list, 0, now)), storage.SystemUserID); err != nil {
 			return err
 		}
@@ -120,6 +123,12 @@ func (r *Registry) savedAddresses(ctx context.Context) ([]string, error) {
 func addressesJSON(list []string) string {
 	raw, _ := json.Marshal(list[:min(len(list), maxAddresses)])
 	return string(raw)
+}
+
+// quickTunnel reports whether addr is a random name of Cloudflare. Once it is
+// replaced it never comes back to this server, but may go to somebody else's.
+func quickTunnel(addr string) bool {
+	return strings.HasSuffix(link.NormalizeHost(addr), ".trycloudflare.com")
 }
 
 func hasAddress(list []string, addr string) bool {

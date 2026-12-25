@@ -255,6 +255,7 @@ agent 无法连接其中一个时，会尝试下一个。新的安装命令使�
 **不再由您控制的地址应当移除**，否则主机会继续尝试连接它。
 
 **Cloudflare 快速隧道**（`trycloudflare.com`）在每次启动 `cloudflared` 时都会得到新的随机名称。
+这类名称被其他地址取代后，服务端会将其从列表中移除，因为它可能分配给他人；其他地址则会保留，直到您将其移除。
 如需固定名称，请使用自己的域名创建命名隧道：先执行 `cloudflared tunnel create`，再执行 `cloudflared tunnel route dns`。
 详见 [Cloudflare 文档](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)（英文）。
 
