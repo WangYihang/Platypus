@@ -15,6 +15,8 @@ const (
 	StateNewVersion = "new_version"
 	// StateHiddenVersion is the version whose notice an administrator hid.
 	StateHiddenVersion = "hidden_version"
+	// StateExternalAddr is --external-addr as given at the last start.
+	StateExternalAddr = "external_addr"
 )
 
 // NewVersion is the value of StateNewVersion: what the last check found.

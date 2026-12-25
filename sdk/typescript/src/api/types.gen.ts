@@ -3694,6 +3694,11 @@ export interface HostFacet {
 }
 
 export interface HostFacets {
+    /**
+     * LastAddress is the address of the server that the host which connected
+     * last had used, while none is online.
+     */
+    last_address?: string;
     machine_type: HostFacet[];
     /**
      * Machines is how many machines the hosts run on, as far as they are known

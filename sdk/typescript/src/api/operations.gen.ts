@@ -1627,7 +1627,8 @@ export class Operations {
     /**
      * Create an install link
      * Answers commands to paste on a host: they download the agent, install it
-     * and enroll it. The link is shown only this once. Needs hosts:enroll.
+     * and enroll it. The link is shown only this once. Needs hosts:enroll,
+     * and admin:settings for a server_endpoint that is new to the server, which then remembers it.
      */
     issueInstallArtifact(pid: string, body: t.IssueInstallRequest): Promise<t.IssueInstallResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/install-artifacts`, { body });

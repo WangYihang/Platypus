@@ -12272,6 +12272,12 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_storage.HostFacets:
     properties:
+      last_address:
+        description: |-
+          LastAddress is the address of the server that the host which connected
+          last had used, while none is online.
+        example: platypus.example.com:443
+        type: string
       machine_type:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
@@ -34050,7 +34056,8 @@ paths:
       - application/json
       description: |-
         Answers commands to paste on a host: they download the agent, install it
-        and enroll it. The link is shown only this once. Needs hosts:enroll.
+        and enroll it. The link is shown only this once. Needs hosts:enroll,
+        and admin:settings for a server_endpoint that is new to the server, which then remembers it.
       operationId: issue_install_artifact
       parameters:
       - description: Project ID
@@ -34073,8 +34080,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.issueInstallResponse'
         "400":
-          description: invalid body, or a server_endpoint this server does not answer
-            agents on
+          description: invalid body, or a server_endpoint this server does not know
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":

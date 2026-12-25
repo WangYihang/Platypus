@@ -118,7 +118,6 @@ func Run(cfg *config.Options) {
 		log.Error("bootstrap provisioning: %v", err)
 		os.Exit(1)
 	}
-	core.SetBootstrapInstall(cfg.BootstrapEnrollmentToken, cfg.ExternalAddr)
 
 	// Close the sessions that a crashed server left open in the database, for
 	// the history. Who is connected is known by AgentLinkService alone. With
@@ -139,8 +138,6 @@ func Run(cfg *config.Options) {
 	linkKeys := setupLinkKeys(ctx, db)
 
 	ingressAddr := cfg.Listen
-	publicAddr := cfg.ExternalAddr
-	api.PublicAddr = publicAddr
 
 	// pkiSvc is constructed here (rather than inside NewEngine)
 	// so openIngress can issue the server's own certificate from the
@@ -152,12 +149,20 @@ func Run(cfg *config.Options) {
 	// TTLs and distributor channel / presigned_ttl take effect on the
 	// next hot-path read without a restart.
 	settingsReg := settings.New(db, cfg)
+	if !cfg.ExternalAddrDefaulted() {
+		if err := settingsReg.ExternalAddrGiven(ctx); err != nil {
+			log.Error("--external-addr: %v", err)
+			os.Exit(1)
+		}
+	}
+	api.PublicAddr = settingsReg.Address
+	core.SetBootstrapInstall(cfg.BootstrapEnrollmentToken, settingsReg.Address)
 
 	// Public listener: the server's own TLS by default, plain HTTP
 	// behind a TLS-terminating proxy with --listen-plain. Install
 	// commands carry the pinned link key plus, when the server's own
 	// certificate needs one, an extra TLS anchor.
-	ingressLn := openIngress(ctx, cfg, pkiSvc, db)
+	ingressLn := openIngress(ctx, cfg, pkiSvc, db, settingsReg)
 	core.SetInstallTrust(core.InstallTrust{
 		ServerKey: func(ctx context.Context) (string, error) {
 			k, err := linkKeys.Primary(ctx)
@@ -206,7 +211,8 @@ func Run(cfg *config.Options) {
 
 	log.L.Info("ingress_ready",
 		"listen", ingressAddr,
-		"external_addr", publicAddr,
+		"external_addr", cfg.ExternalAddr,
+		"addresses", settingsReg.Addresses(ctx),
 		"custom_tls", ingressLn.customCert,
 		"plain_http", cfg.ListenPlain,
 	)
@@ -216,7 +222,7 @@ func Run(cfg *config.Options) {
 	operations.RecordServerEvent(context.Background(), "server.start", map[string]any{
 		"version":  version.Version,
 		"listen":   ingressAddr,
-		"external": publicAddr,
+		"external": cfg.ExternalAddr,
 		"data_dir": cfg.DataDir,
 	})
 	recordRestored(restores)

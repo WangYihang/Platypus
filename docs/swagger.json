@@ -22297,7 +22297,7 @@
                 ]
             },
             "post": {
-                "description": "Answers commands to paste on a host: they download the agent, install it\nand enroll it. The link is shown only this once. Needs hosts:enroll.",
+                "description": "Answers commands to paste on a host: they download the agent, install it\nand enroll it. The link is shown only this once. Needs hosts:enroll,\nand admin:settings for a server_endpoint that is new to the server, which then remembers it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -22336,7 +22336,7 @@
                         }
                     },
                     "400": {
-                        "description": "invalid body, or a server_endpoint this server does not answer agents on",
+                        "description": "invalid body, or a server_endpoint this server does not know",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -46820,6 +46820,11 @@
                 "tag"
             ],
             "properties": {
+                "last_address": {
+                    "description": "LastAddress is the address of the server that the host which connected\nlast had used, while none is online.",
+                    "type": "string",
+                    "example": "platypus.example.com:443"
+                },
                 "machine_type": {
                     "type": "array",
                     "items": {

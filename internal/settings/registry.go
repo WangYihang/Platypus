@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/schedule"
@@ -28,6 +29,9 @@ type Registry struct {
 	// so we don't retry the DB lookup on every read when nothing is
 	// overridden.
 	cache sync.Map // string → *cacheEntry
+
+	// addresses is what Addresses last read.
+	addresses atomic.Pointer[[]string]
 
 	// onChange hears every Set / Reset after the write, so the cluster
 	// bus can drop the key from the other replicas' caches.
@@ -517,6 +521,9 @@ func validate(key, rawJSON string) error {
 			if s == "" {
 				return fmt.Errorf("%w: list entry %d is empty", ErrBadValue, i)
 			}
+		}
+		if key == KeyServerAddresses {
+			return validateAddresses(l)
 		}
 	default:
 		return fmt.Errorf("%w: unknown descriptor type %q", ErrBadValue, d.Type)

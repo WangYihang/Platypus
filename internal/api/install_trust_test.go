@@ -65,7 +65,7 @@ func TestInstallIssue_RejectsBadEndpoints(t *testing.T) {
 	h := (&InstallTokensHandler{db: db}).WithAllowedHosts(func(h string) bool { return h == "platypus.example.com" })
 	r.POST("/projects/:pid/issue", h.Issue)
 	for endpoint, want := range map[string]string{
-		"other.example.com:443":                     "not a hostname this server answers agents on",
+		"other.example.com:443":                     "does not know the address other.example.com:443",
 		"platypus.example.com":                      "not HOST:PORT",
 		"platypus.example.com:0":                    "not a number from 1 to 65535",
 		"platypus.example.com:443\u2019; x; \u2018": "not a number from 1 to 65535",

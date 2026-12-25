@@ -381,6 +381,24 @@ func TestHostFacets(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
+
+	// Where the hosts connected last, once none is online.
+	hosts, err := db.Hosts().ListByProject(ctx, storage.AllHosts(), proj.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, addr := range []string{"old.test:443", "older.test:443", ""} {
+		if err := db.Sessions().Insert(ctx, &storage.Session{
+			ID: fmt.Sprint("s", i), ProjectID: proj.ID, HostID: hosts[0].ID, IngressAddr: addr, ConnectedAt: now.Add(-time.Duration(i) * time.Hour),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for after, want := range map[time.Time]string{now.Add(-time.Minute): "", now.Add(time.Minute): "old.test:443"} {
+		if got, err := db.Hosts().Facets(ctx, storage.AllHosts(), proj.ID, after); err != nil || got.LastAddress != want {
+			t.Fatalf("last address = %q, %v; want %q", got.LastAddress, err, want)
+		}
+	}
 }
 
 func TestPaging_ArchivedHosts(t *testing.T) {

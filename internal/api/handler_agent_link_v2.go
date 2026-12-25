@@ -236,9 +236,22 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		RemoteAddr:  c.Request.RemoteAddr,
 		ClientIP:    c.ClientIP(),
 		UserAgent:   c.Request.UserAgent(),
-		IngressAddr: PublicAddr,
+		IngressAddr: h.dialled(c.Request.Context(), peer.Host),
 		Start:       linkStart,
 	})
+}
+
+// dialled is the address with the host that the agent dialled: the handshake
+// tells no port.
+func (h *AgentLinkHandler) dialled(ctx context.Context, host string) string {
+	if h.settings != nil {
+		for _, addr := range h.settings.Addresses(ctx) {
+			if link.NormalizeHost(addr) == host {
+				return addr
+			}
+		}
+	}
+	return host
 }
 
 // accept authenticates the agent of a peer whose handshake completed

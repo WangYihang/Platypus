@@ -3496,6 +3496,9 @@ type HostFacet struct {
 }
 
 type HostFacets struct {
+	// LastAddress is the address of the server that the host which connected
+	// last had used, while none is online.
+	LastAddress string      `json:"last_address,omitzero"`
 	MachineType []HostFacet `json:"machine_type"`
 	// Machines is how many machines the hosts run on, as far as they are known
 	// by their hardware; a container counts for none. SharedMachine is how many

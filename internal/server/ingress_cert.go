@@ -29,10 +29,12 @@ import (
 // server's own pair is renewed, at a start and while it runs. Both keep
 // the project CA, which is what installed agents trust.
 type ingressCert struct {
-	cfg     *config.Options
-	pki     *pki.Service
-	cur     atomic.Pointer[tls.Certificate]
-	changed func(*tls.Certificate) // called after a change while running
+	cfg *config.Options
+	pki *pki.Service
+	// addresses are those of the server that agents use, for the names.
+	addresses func(context.Context) []string
+	cur       atomic.Pointer[tls.Certificate]
+	changed   func(*tls.Certificate) // called after a change while running
 }
 
 // load picks the certificate to start with: the pair on disk when it is
@@ -43,7 +45,7 @@ func (c *ingressCert) load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if disk != nil && c.good(disk.Leaf) {
+	if disk != nil && c.good(ctx, disk.Leaf) {
 		c.use(disk, "disk")
 		return nil
 	}
@@ -52,7 +54,7 @@ func (c *ingressCert) load(ctx context.Context) error {
 		return nil
 	}
 	log.L.Warn("ingress_tls_autoissue_failed", "error", issueErr.Error())
-	if disk != nil && c.namesHosts() && time.Now().Before(disk.Leaf.NotAfter) {
+	if disk != nil && c.namesHosts(ctx, disk.Leaf) && time.Now().Before(disk.Leaf.NotAfter) {
 		c.use(disk, "disk")
 		return nil
 	}
@@ -72,11 +74,13 @@ func (c *ingressCert) load(ctx context.Context) error {
 func (c *ingressCert) check(ctx context.Context) error {
 	cur := c.cur.Load()
 	disk, err := c.onDisk()
-	if err == nil && disk != nil && !bytes.Equal(disk.Certificate[0], cur.Certificate[0]) && c.good(disk.Leaf) {
+	if err == nil && disk != nil && !bytes.Equal(disk.Certificate[0], cur.Certificate[0]) && c.good(ctx, disk.Leaf) {
 		c.use(disk, "disk")
 		return nil
 	}
-	if err == nil && autoIssued(cur.Leaf) && endsSoon(cur.Leaf, time.Now()) {
+	// A stand-alone certificate names no host, and is what agents may trust.
+	unnamed := cur.Leaf.Subject.CommonName == ingressCertName && !c.namesHosts(ctx, cur.Leaf)
+	if err == nil && (unnamed || autoIssued(cur.Leaf) && endsSoon(cur.Leaf, time.Now())) {
 		return c.renew(ctx)
 	}
 	return err
@@ -102,7 +106,7 @@ func (c *ingressCert) onDisk() (*tls.Certificate, error) {
 // renew issues a certificate from the project CA and writes it over the
 // server's own pair.
 func (c *ingressCert) renew(ctx context.Context) error {
-	pair, certPEM, keyPEM, err := issueIngressLeafFromProjectCA(ctx, c.pki, c.cfg)
+	pair, certPEM, keyPEM, err := issueIngressLeafFromProjectCA(ctx, c.pki, c.cfg, c.hosts(ctx))
 	if err != nil {
 		return err
 	}
@@ -131,12 +135,20 @@ func (c *ingressCert) use(cert *tls.Certificate, source string) {
 
 // good tells whether to serve the pair on disk: an operator's always,
 // the server's own while it names the hosts and does not end soon.
-func (c *ingressCert) good(leaf *x509.Certificate) bool {
-	return !autoIssued(leaf) || c.namesHosts() && !endsSoon(leaf, time.Now())
+func (c *ingressCert) good(ctx context.Context, leaf *x509.Certificate) bool {
+	return !autoIssued(leaf) || c.namesHosts(ctx, leaf) && !endsSoon(leaf, time.Now())
 }
 
-func (c *ingressCert) namesHosts() bool {
-	return certCoversHosts(c.cfg.CertPath(), certHostsForSAN(c.cfg))
+func (c *ingressCert) namesHosts(ctx context.Context, leaf *x509.Certificate) bool {
+	return certCoversHosts(leaf, c.hosts(ctx))
+}
+
+// hosts are the names that the server's own certificate has to have.
+func (c *ingressCert) hosts(ctx context.Context) []string {
+	if c.addresses == nil {
+		return certHostsForSAN(c.cfg.ExternalAddr)
+	}
+	return certHostsForSAN(c.cfg.ExternalAddr, c.addresses(ctx)...)
 }
 
 // tlsConfig is the listener's configuration, which follows cur.
@@ -150,10 +162,13 @@ func (c *ingressCert) tlsConfig() *tls.Config {
 	}
 }
 
+// ingressCertName is the common name that pki.Service.IssueServerCert gives.
+const ingressCertName = "platypus-ingress"
+
 // autoIssued tells a certificate the server made itself, from the
 // project CA or as the stand-alone fallback, from an operator's.
 func autoIssued(leaf *x509.Certificate) bool {
-	return leaf.Subject.CommonName == "platypus-ingress" ||
+	return leaf.Subject.CommonName == ingressCertName ||
 		// internal/utils/crypto.Generate, which names no host.
 		slices.Equal(leaf.Subject.Organization, []string{"Acme Co"}) && slices.Equal(leaf.DNSNames, []string{""})
 }
@@ -186,10 +201,10 @@ func readLeaf(path string) *x509.Certificate {
 }
 
 // issueIngressLeafFromProjectCA issues the server's TLS certificate from the
-// project's CA, for the host of cfg.ExternalAddr. The install command gives
+// project's CA, for hosts. The install command gives
 // agents that CA for HTTPS. On an error, as without a KEK, the caller falls
 // back to a self-signed one.
-func issueIngressLeafFromProjectCA(ctx context.Context, pkiSvc *pki.Service, cfg *config.Options) (*tls.Certificate, string, string, error) {
+func issueIngressLeafFromProjectCA(ctx context.Context, pkiSvc *pki.Service, cfg *config.Options, hosts []string) (*tls.Certificate, string, string, error) {
 	projectID := cfg.ServerCertProject
 	if projectID == "" {
 		projectID = storage.DefaultProjectID
@@ -199,7 +214,6 @@ func issueIngressLeafFromProjectCA(ctx context.Context, pkiSvc *pki.Service, cfg
 	if _, err := pkiSvc.EnsureCA(ctx, projectID, storage.SystemUserID); err != nil {
 		return nil, "", "", fmt.Errorf("ensure project CA: %w", err)
 	}
-	hosts := certHostsForSAN(cfg)
 	if len(hosts) == 0 {
 		return nil, "", "", errors.New("--external-addr is empty")
 	}
@@ -214,69 +228,29 @@ func issueIngressLeafFromProjectCA(ctx context.Context, pkiSvc *pki.Service, cfg
 	return &leaf, res.CertPEM, res.KeyPEM, nil
 }
 
-// certHostsForSAN returns the host of cfg.ExternalAddr and the names of
-// loopback, so that https://localhost works too. Empty without ExternalAddr.
-func certHostsForSAN(cfg *config.Options) []string {
-	addr := cfg.ExternalAddr
-	if addr == "" {
+// certHostsForSAN returns the host of external, the names of loopback, so that
+// https://localhost works too, and the hosts of more. Empty without external.
+func certHostsForSAN(external string, more ...string) []string {
+	if external == "" {
 		return nil
 	}
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		host = addr // no port — treat the whole string as the hostname
-	}
-	hosts := []string{host}
-	for _, extra := range []string{"localhost", "127.0.0.1", "::1"} {
-		if extra != host {
-			hosts = append(hosts, extra)
+	hosts := []string{hostOf(external)}
+	for _, h := range append([]string{"localhost", "127.0.0.1", "::1"}, more...) {
+		if h = hostOf(h); !slices.ContainsFunc(hosts, func(have string) bool { return strings.EqualFold(have, h) }) {
+			hosts = append(hosts, h)
 		}
 	}
 	return hosts
 }
 
-// certCoversHosts returns true iff the leaf cert at certPath covers
-// every host in `wants` via DNSNames or IPAddresses. Any read / parse
-// failure also returns false so the caller re-issues — better to mint
-// a fresh cert than to keep serving an unparseable one.
-func certCoversHosts(certPath string, wants []string) bool {
-	if len(wants) == 0 {
-		return true
-	}
-	pemBytes, err := os.ReadFile(certPath)
-	if err != nil {
-		return false
-	}
-	block, _ := pem.Decode(pemBytes)
-	if block == nil {
-		return false
-	}
-	leaf, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return false
-	}
-	have := make(map[string]struct{}, len(leaf.DNSNames)+len(leaf.IPAddresses))
-	for _, d := range leaf.DNSNames {
-		have[strings.ToLower(d)] = struct{}{}
-	}
-	for _, ip := range leaf.IPAddresses {
-		have[ip.String()] = struct{}{}
-	}
-	for _, w := range wants {
-		key := strings.ToLower(w)
-		if _, ok := have[key]; ok {
-			continue
-		}
-		// IP literals are stored canonicalised on the cert side
-		// (`net.IP.String()`); compare again that way to catch
-		// "::1" vs "0:0:0:0:0:0:0:1" style differences.
+// certCoversHosts reports whether leaf names every host of wants.
+func certCoversHosts(leaf *x509.Certificate, wants []string) bool {
+	return !slices.ContainsFunc(wants, func(w string) bool {
 		if ip := net.ParseIP(w); ip != nil {
-			if _, ok := have[ip.String()]; ok {
-				continue
-			}
+			return !slices.ContainsFunc(leaf.IPAddresses, ip.Equal)
 		}
-		return false
-	}
-	return true
+		return !slices.ContainsFunc(leaf.DNSNames, func(have string) bool { return strings.EqualFold(have, w) })
+	})
 }
 
 // persistAutoIssuedLeaf writes the freshly-minted leaf to disk so the

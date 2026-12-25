@@ -94,6 +94,9 @@ func newAlertChannels(cfg *config.Options, db *storage.DB, settingsReg *settings
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress)
 	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
 	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
+	if cfg.WebURL == cfg.DefaultWebURL() {
+		channels.WebURL = func() string { return "https://" + settingsReg.Address(context.Background()) }
+	}
 	channels.Proxies, channels.OldBot, channels.TelegramAPI = proxies, cfg.OldBotSettings(), cfg.TelegramAPIURL
 	channels.SMTP, channels.MailsPerHour = cfg.SMTP(), cfg.SMTPHourlyLimit
 	channels.AlertDays, channels.DefaultZone = settingsReg.AlertRetentionDays, settingsReg.AlertTimeZone
@@ -196,13 +199,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	accessDocumentsH := api.NewAccessDocumentsHandler(db)
 	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole).WithPasswords(authH.PasswordThrottle())
 
-	// /api/v1/install/<token> and /v1/manifest/* now live on the same
-	// gin engine — no dedicated distributor port. distributorBase is
-	// the public HTTPS origin the server is reachable at so
-	// admin-minted install links copy straight into `curl -k ... | sh`.
-	distributorBase := "https://" + api.PublicAddr
-	allowAgentHost := agentHostAllowlist(cfg)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
+	allowAgentHost := agentHostAllowlist(cfg, settingsReg.Addresses)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).
@@ -486,7 +484,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	handleBootstrapSecret(ctx, cfg, db, auth.GetSecret())
 	log.L.Info("api_ready",
 		"bootstrap_secret", "<redacted; see bootstrap.secret in data dir on first run>",
-		"public_base", "https://"+api.PublicAddr,
+		"public_base", "https://"+settingsReg.Address(ctx),
 	)
 
 	// recMgr escapes so the shutdown path can drain in-flight

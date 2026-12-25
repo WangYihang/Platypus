@@ -35,7 +35,7 @@ var needsMore = map[string]string{
 	"add_project_member":     "No user was added",
 	"inspect_plugin":         "manifest_b64",
 	"install_plugin":         "manifest_b64",
-	"issue_install_artifact": "is not a hostname this server answers agents on",
+	"issue_install_artifact": "does not know the address",
 	"replace_role":           "a role keeps its slug",
 	"set_second_factor":      "the secret is not one that this server made",
 	"trust_plugin_publisher": "pubkey has key id 1fe8b442180f62e7, not ghost",

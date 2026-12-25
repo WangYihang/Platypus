@@ -99,6 +99,9 @@ const (
 
 	KeyRelayEnabled = "relay.enabled"
 
+	// KeyServerAddresses: see Registry.Addresses.
+	KeyServerAddresses = "server.addresses"
+
 	// Known vulnerabilities of installed packages.
 	KeyVulnerabilitiesEnabled  = "vulnerabilities.enabled"
 	KeyVulnerabilitiesDownload = "vulnerabilities.download"

@@ -51,21 +51,23 @@ type Channels struct {
 	client *notify.WebhookClient
 	report sync.Mutex // one PDF at a time, for the memory
 	known  factsCache
+	// WebURL is the address of the web UI, for links.
+	WebURL func() string
 	// factsWithin is the constant but in tests.
 	factsWithin time.Duration
-	webURL      string
 	logger      *slog.Logger
 	now         func() time.Time
 }
 
 // NewChannels builds the sender. webURL is the address of the web UI,
-// for links.
+// for links; where that may change, set WebURL.
 func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, logger *slog.Logger) *Channels {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	webURL = strings.TrimRight(webURL, "/")
 	return &Channels{
-		db: db, client: client, MailsPerHour: DefaultMailsPerHour, AlertDays: func() int { return 0 }, DefaultZone: func() string { return "" }, webURL: strings.TrimRight(webURL, "/"),
+		db: db, client: client, MailsPerHour: DefaultMailsPerHour, AlertDays: func() int { return 0 }, DefaultZone: func() string { return "" }, WebURL: func() string { return webURL },
 		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now, factsWithin: factsWithin,
 	}
 }

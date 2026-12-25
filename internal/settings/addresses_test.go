@@ -1,0 +1,71 @@
+package settings_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/utils/config"
+)
+
+func wantAddresses(t *testing.T, r *settings.Registry, want ...string) {
+	t.Helper()
+	if got := r.Addresses(context.Background()); !slices.Equal(got, want) {
+		t.Fatalf("addresses = %v, want %v", got, want)
+	}
+}
+
+func remember(t *testing.T, r *settings.Registry, addr string) {
+	t.Helper()
+	ctx := context.Background()
+	if err := r.Set(ctx, settings.KeyServerAddresses, r.RememberedAddresses(ctx, addr), storage.SystemUserID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAddresses(t *testing.T) {
+	db := newTestDB(t)
+	seedAdminUser(t, db, storage.SystemUserID)
+	ctx := context.Background()
+	start := func(external string) *settings.Registry {
+		t.Helper()
+		r := settings.New(db, &config.Options{ExternalAddr: external})
+		if err := r.ExternalAddrGiven(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	set := func(r *settings.Registry, v string) error {
+		return r.Set(ctx, settings.KeyServerAddresses, v, storage.SystemUserID)
+	}
+
+	r := start("old.test:443")
+	wantAddresses(t, r, "old.test:443")
+	remember(t, r, "lan.test:9443") // install commands keep their address
+	remember(t, r, "LAN.test:9443")
+	wantAddresses(t, r, "old.test:443", "lan.test:9443")
+
+	// The button of the web UI, which a restart keeps.
+	if err := set(r, `["new.test:443","lan.test:9443"]`); err != nil {
+		t.Fatal(err)
+	}
+	wantAddresses(t, start("old.test:443"), "new.test:443", "lan.test:9443", "old.test:443")
+
+	// Another --external-addr comes first, one that is known too.
+	wantAddresses(t, start("env.test:443"), "env.test:443", "new.test:443", "old.test:443", "lan.test:9443")
+	r = start("lan.test:9443")
+	wantAddresses(t, r, "lan.test:9443", "env.test:443", "new.test:443", "old.test:443")
+
+	for _, bad := range []string{`["new.test"]`, `["new.test:0"]`, `"new.test:443"`, `[""]`} {
+		if err := set(r, bad); !errors.Is(err, settings.ErrBadValue) {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+
+	// Agents keep their addresses while the database does not answer.
+	_ = db.Close()
+	wantAddresses(t, r, "lan.test:9443", "env.test:443", "new.test:443", "old.test:443")
+}

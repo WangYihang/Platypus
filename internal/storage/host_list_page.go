@@ -2,6 +2,8 @@ package storage
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -368,6 +370,9 @@ type HostFacets struct {
 	// hosts are on a machine that has several.
 	Machines      int `json:"machines"`
 	SharedMachine int `json:"shared_machine"`
+	// LastAddress is the address of the server that the host which connected
+	// last had used, while none is online.
+	LastAddress string `json:"last_address,omitempty" example:"platypus.example.com:443"`
 }
 
 // Facets counts the project's live hosts in reach by each filter of ListPage.
@@ -403,6 +408,14 @@ func (r *HostRepo) Facets(ctx context.Context, reach HostReach, projectID string
 	}
 	out.Machines += shared - sharing
 	out.SharedMachine = sharing
+	if slices.ContainsFunc(out.Status, func(f HostFacet) bool { return f.Value == string(HostStateOnline) }) {
+		return out, nil
+	}
+	err := r.db.QueryRowContext(ctx, `SELECT ingress_addr FROM sessions WHERE ingress_addr <> '' AND host_id IN (SELECT id`+decided+`)
+		ORDER BY connected_at DESC LIMIT 1`, of...).Scan(&out.LastAddress) //nolint:gosec // G202: constant fragments, values bound via args
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("hosts: last address: %w", err)
+	}
 	return out, nil
 }
 

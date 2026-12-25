@@ -33,11 +33,9 @@ var Counts = func(context.Context, *operations.Caller) (*storage.Counts, error) 
 // uptime to be stable across requests.
 var startedAt = time.Now()
 
-// PublicAddr is the host:port agents should dial to reach this
-// server's unified-ingress port. Set once during startup by main.go
-// so the /api/v1/info response and install-script templates don't
-// have to re-parse cfg.Ingress.
-var PublicAddr string
+// PublicAddr returns the host:port that new install commands give agents
+// (settings.Registry.Address). Set once during startup.
+var PublicAddr = func(context.Context) string { return "" }
 
 // serverInfoResponse is the shape of GET /api/v1/info. A roll-up of
 // build metadata + runtime stats + cross-project counts so the
@@ -104,7 +102,7 @@ func GetServerInfoV1(c *gin.Context) {
 		MemAllocBytes: ms.Alloc,
 		CPUPercent:    CPUPercent(),
 
-		PublicAddr: PublicAddr,
+		PublicAddr: PublicAddr(c.Request.Context()),
 	}
 	caller := restCaller(c)
 	counts, err := Counts(c.Request.Context(), caller)
