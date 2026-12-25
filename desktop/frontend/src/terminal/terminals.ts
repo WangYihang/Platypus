@@ -71,7 +71,7 @@ export const logHost = (h: Host): LogHost => ({ id: h.id, projectID: h.project_i
 export interface ShownLog {
     /** The host whose page was open last, or the one chosen since. */
     host?: LogHost;
-    /** One of logs/channels. */
+    /** PREPARATION, AGENT, or the ID of a plugin. */
     channel: string;
     /** The preparation to begin at, instead of at the end. */
     round?: string;
@@ -79,6 +79,8 @@ export interface ShownLog {
 
 /** The first of the channels: what was installed on the host. */
 export const PREPARATION = "preparation";
+/** The second: what the agent itself wrote. */
+export const AGENT = "agent";
 
 interface TerminalsState {
     shells: ShellEntry[];
@@ -159,8 +161,8 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     activate: (id) => set(({ focus }) => ({ activeID: id, part: "terminal", open: true, focus: focus + 1 })),
     // On a phone half of the page would hold six lines.
     showPart: (part) => set(({ focus, maximized }) => ({ part, open: true, maximized: maximized || (part === "log" && isPhone()), focus: focus + 1 })),
-    showLog: (log = {}) => {
-        set({ log: { channel: PREPARATION, ...log } });
+    showLog: ({ channel = PREPARATION, ...log } = {}) => {
+        set({ log: { channel, ...log } });
         get().showPart("log");
     },
     seeHost: (host) => set(({ log }) => ({ log: log.host?.id === host.id ? { ...log, host } : { host, channel: log.channel } })),

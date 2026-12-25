@@ -67,8 +67,8 @@ const (
 // Plugin and host security actions, seeded by migration
 // 000056.
 const (
-	// PluginsRead lists the plugins installed on a host, reads their
-	// logs and the host's plugin compatibility report.
+	// PluginsRead lists the plugins installed on a host, how they were
+	// installed, and their compatibility.
 	PluginsRead Action = "plugins:read"
 	// PluginsManage installs, upgrades, removes, enables and disables
 	// plugins on hosts, and refreshes the server's marketplace index.

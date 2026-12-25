@@ -3622,8 +3622,15 @@ export interface HostLogForwarding {
 }
 
 export interface HostLogsResponse {
+    /**
+     * Counts is how many lines the server keeps from each plugin, by its ID,
+     * and from the agent itself, as "agent".
+     */
+    counts: Record<string, number>;
     entries: Entry[];
     forwarding: HostLogForwarding;
+    /** Since is when the server started: it has no line from before. */
+    since: string;
 }
 
 export interface HostMachineView {

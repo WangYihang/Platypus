@@ -3447,8 +3447,13 @@ type HostLogForwarding struct {
 }
 
 type HostLogsResponse struct {
+	// Counts is how many lines the server keeps from each plugin, by its ID,
+	// and from the agent itself, as "agent".
+	Counts     map[string]int64  `json:"counts"`
 	Entries    []Entry           `json:"entries"`
 	Forwarding HostLogForwarding `json:"forwarding"`
+	// Since is when the server started: it has no line from before.
+	Since string `json:"since"`
 }
 
 type HostMachineView struct {

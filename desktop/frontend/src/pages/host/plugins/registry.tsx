@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import ConfigTab from "../ConfigTab";
 import InfoTab from "../InfoTab";
-import LogsTab from "../logs/LogsTab";
+import SystemLog from "../logs/SystemLog";
 import ProcessesTab from "../ProcessesTab";
 import ReportsTab from "../ReportsTab";
 import SecurityTab from "../SecurityTab";
@@ -44,7 +44,7 @@ const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"),
 // Large views that not every visit opens: not part of every page of a host.
 export const loadFiles = withTexts(() => import("../FilesTab"), "files", "host", "transfers");
 const FilesTab = lazyPart(loadFiles);
-const PluginsTab = lazyPart(withTexts(() => import("../PluginsTab"), "host", "logs", "plugins"));
+const PluginsTab = lazyPart(withTexts(() => import("../PluginsTab"), "host", "plugins"));
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
 const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "hosts", "inventory", "plugins", "problems", "security", "services", "system"));
 const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "findings", "host", "hosts", "inventory", "plugins", "problems", "system"));
@@ -116,7 +116,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     firewall: Firewall,
     "file-caps": FileCaps,
     config: ConfigTab,
-    logs: LogsTab,
+    logs: SystemLog,
     history: HistoryActivity,
     plugins: PluginsView,
 };

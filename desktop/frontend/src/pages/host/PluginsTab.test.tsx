@@ -33,10 +33,6 @@ vi.mock("../../lib/api/marketplace", () => ({
     pluginVersions: vi.fn(),
 }));
 
-vi.mock("../../lib/api/hostLogs", () => ({
-    hostLogs: vi.fn(),
-}));
-
 vi.mock("../../lib/api/system_plugins", () => ({
     listSystemPlugins: vi.fn(),
 }));
@@ -52,11 +48,11 @@ import {
     upgradePlugin,
 } from "../../lib/api/agents/plugins";
 import { pluginVersions } from "../../lib/api/marketplace";
-import { hostLogs } from "../../lib/api/hostLogs";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
 import { ApiError } from "../../lib/apiError";
 import { MemoryRouter } from "react-router-dom";
 import PluginsTab from "./PluginsTab";
+import { useTerminals } from "@/terminal/terminals";
 
 function makeClient(): QueryClient {
     return new QueryClient({
@@ -79,7 +75,6 @@ function renderTab(active = true, hostOS = "linux", at = ["/"]) {
     return render(
         <PluginsTab
             projectID="proj1"
-            hostID="agent-a1"
             agentID="agent-a1"
             hostOS={hostOS}
             active={active}
@@ -92,7 +87,6 @@ const mocked = {
     listPlugins: vi.mocked(listPlugins),
     enablePlugin: vi.mocked(enablePlugin),
     uninstallPlugin: vi.mocked(uninstallPlugin),
-    hostLogs: vi.mocked(hostLogs),
     installFromSystem: vi.mocked(installFromSystem),
     listSystemPlugins: vi.mocked(listSystemPlugins),
     getPluginCompat: vi.mocked(getPluginCompat),
@@ -109,7 +103,6 @@ beforeEach(() => {
     mocked.listPlugins.mockReset();
     mocked.enablePlugin.mockReset();
     mocked.uninstallPlugin.mockReset();
-    mocked.hostLogs.mockReset();
     mocked.installFromSystem.mockReset();
     mocked.listSystemPlugins.mockReset();
     // Default: empty system catalog so the legacy specs don't have
@@ -339,6 +332,17 @@ describe("<PluginsTab>", () => {
                 false,
             );
         });
+    });
+
+    it("opens the log of a plugin in the panel", async () => {
+        mocked.listPlugins.mockResolvedValueOnce([
+            { id: "org.db", name: "Database", version: "1.0.0", author: "a", enabled: true, granted_capabilities: [], install_unix: 0, publisher_key_id: "k", publisher_status: "trusted" },
+        ]);
+        const user = userEvent.setup();
+        renderTab();
+        await user.click(await screen.findByRole("button", { name: /more actions/i }));
+        await user.click(await screen.findByRole("menuitem", { name: "View logs" }));
+        expect(useTerminals.getState()).toMatchObject({ part: "log", log: { channel: "org.db" } });
     });
 
     it("uninstall opens a confirm dialog and calls uninstallPlugin on accept", async () => {
@@ -686,14 +690,14 @@ describe("<PluginsTab> agent enrolls while mounted", () => {
         }
 
         const { rerender } = render(
-            <PluginsTab projectID="proj1" hostID="h1" agentID="" hostOS="linux" active />,
+            <PluginsTab projectID="proj1" agentID="" hostOS="linux" active />,
             { wrapper: Wrapper },
         );
         expect(await screen.findByText(/Agent not enrolled/i)).toBeInTheDocument();
 
         // The host query refetches with agent_id populated.
         rerender(
-            <PluginsTab projectID="proj1" hostID="h1" agentID="agent-a1" hostOS="linux" active />,
+            <PluginsTab projectID="proj1" agentID="agent-a1" hostOS="linux" active />,
         );
 
         await waitFor(() => {

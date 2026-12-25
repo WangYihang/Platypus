@@ -257,6 +257,7 @@ hosts:exec
 	POST /api/v1/projects/:pid/dispatch
 	POST /api/v1/projects/:pid/hosts/:hid/control-proof/rotate
 hosts:logs
+	GET /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/logs
 	GET /api/v1/projects/:pid/hosts/:hid/logs
 hosts:manage
 	DELETE /api/v1/projects/:pid/hosts/:hid
@@ -428,7 +429,6 @@ plugins:read
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview
 	GET /api/v1/projects/:pid/agents/:agent_id/plugin_compat
 	GET /api/v1/projects/:pid/agents/:agent_id/plugins
-	GET /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/logs
 	GET /api/v1/projects/:pid/plugins/updates
 projects:create
 	POST /api/v1/projects

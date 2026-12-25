@@ -4,6 +4,9 @@
 panel at the bottom. A host can have several terminals open at a time.
 Closing one ends its shell.
 
+On a [new host](hosts.md#a-new-host) the terminal says that the host is being prepared, and opens by itself
+as soon as it can.
+
 The shell runs as the user the agent runs as, often root. `TERM` is
 `xterm-256color` when neither the agent's environment nor the request
 sets it (Linux and macOS).

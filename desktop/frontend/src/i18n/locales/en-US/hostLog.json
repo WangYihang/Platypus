@@ -17,6 +17,27 @@
         "failed": "Failed",
         "done": "Ready",
         "partly": "Ended",
-        "interrupted": "Interrupted"
+        "interrupted": "Interrupted",
+        "error": "Error",
+        "warn": "Warning",
+        "info": "Info",
+        "debug": "Debug"
+    },
+    "channel": {
+        "label": "Log",
+        "preparation": "Host preparation",
+        "agent": "Agent",
+        "wrote": "Plugins that wrote something",
+        "silent": "Other plugins",
+        "lines_one": "{{count}} line",
+        "lines_other": "{{count}} lines"
+    },
+    "empty": {
+        "plugin": "This plugin wrote nothing. Most plugins write only when something goes wrong.",
+        "agent": "The agent wrote nothing at the level {{level}} or above.",
+        "since": "The server has only lines since it started, {{time}}, and at most 1,000 of a host.",
+        "unsupported": "The agent of this host does not forward logs. Install it again to see them.",
+        "off": "Log forwarding is off for this project. It is in the project's settings.",
+        "offline": "The agent is not connected. These lines came before."
     }
 }

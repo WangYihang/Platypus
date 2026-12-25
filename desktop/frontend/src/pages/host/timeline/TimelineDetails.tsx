@@ -15,7 +15,7 @@ import { useShowMore } from "@/lib/queries/showMore";
 import { formatSeconds } from "@/lib/time";
 import ActivityDetail from "@/pages/activities/ActivityDetail";
 import { kindOf } from "@/pages/alerts/kinds";
-import { roundOf } from "@/preparation/event";
+import { failedPlugin, roundOf } from "@/preparation/event";
 import { logHost, useTerminals } from "@/terminal/terminals";
 
 import ChangeDetails from "../changes/ChangeDetails";
@@ -57,7 +57,7 @@ function LogButton({ event: { activity } }: { event: TimelineEvent }) {
     const round = activity && roundOf(activity);
     if (!round || !access.can("plugins:read")) return null;
     return (
-        <Button size="sm" variant="outline" onClick={() => showLog({ host: logHost(host), round })}>
+        <Button size="sm" variant="outline" onClick={() => showLog({ host: logHost(host), channel: failedPlugin(activity), round })}>
             {t("prepare:log")}
         </Button>
     );

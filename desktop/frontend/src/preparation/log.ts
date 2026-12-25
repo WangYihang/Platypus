@@ -1,4 +1,5 @@
 import type { Preparation, PreparationRound, PreparedPlugin } from "@/lib/api";
+import type { HostLogEntry } from "@/lib/api/hostLogs";
 import { formatBytes } from "@/lib/format";
 import { locale, t } from "@/i18n";
 
@@ -6,7 +7,10 @@ import type { Sign } from "@/components/StateSign";
 import type { Group } from "./state";
 import { lasted, reasonOf } from "./words";
 
-export type Step = "began" | "resumed" | "downloading" | "downloaded" | "installing" | "installed" | "failed" | "done" | "partly" | "interrupted";
+/** The levels of the lines that agents and plugins write. */
+type Level = "error" | "warn" | "info" | "debug";
+
+export type Step = "began" | "resumed" | "downloading" | "downloaded" | "installing" | "installed" | "failed" | "done" | "partly" | "interrupted" | Level;
 
 /** One line of a log. Times are Unix milliseconds. */
 export interface Line {
@@ -19,6 +23,8 @@ export interface Line {
     /** Why it failed, in words and as the host said it. */
     reason?: string;
     detail?: string;
+    /** What the agent or the plugin wrote. */
+    text?: string;
 }
 
 export const SIGN: Record<Step, Sign> = {
@@ -32,6 +38,10 @@ export const SIGN: Record<Step, Sign> = {
     done: "done",
     partly: "failed",
     interrupted: "again",
+    error: "error",
+    warn: "warn",
+    info: "note",
+    debug: "note",
 };
 
 function linesOfPlugin(p: PreparedPlugin): Line[] {
@@ -60,6 +70,22 @@ function linesOfRound(r: PreparationRound, plugins: readonly PreparedPlugin[]): 
 /** What was done in all rounds that are kept, the oldest first. */
 export const preparationLines = (p: Preparation): Line[] => [...p.rounds].reverse().flatMap((r) => linesOfRound(r, p.plugins));
 
+/** What was done with one plugin in these rounds. */
+export const pluginLines = (p: Preparation, id: string): Line[] =>
+    p.plugins
+        .filter((one) => one.plugin_id === id)
+        .flatMap(linesOfPlugin)
+        .sort((a, b) => a.at - b.at);
+
+const LEVELS: readonly string[] = ["error", "warn", "info", "debug"];
+const isLevel = (level: string): level is Level => LEVELS.includes(level);
+
+/** A line that the agent or a plugin wrote. */
+export function ownLine({ time, level, message, attrs = {} }: HostLogEntry): Line {
+    const text = [message, ...Object.entries(attrs).map(([k, v]) => `${k}=${v}`)].join(" ");
+    return { at: Date.parse(time), step: isLevel(level) ? level : "info", text };
+}
+
 /** The time of a line: 10:14:05.4 */
 export function lineTime(at: number): string {
     const d = new Date(at);
@@ -81,6 +107,7 @@ export const logText = (lines: readonly Line[]): string =>
                 l.plugin?.version,
                 l.bytes && formatBytes(l.bytes),
                 l.ms !== undefined && lasted(l.ms),
+                l.text,
                 l.reason,
                 l.detail,
             ]

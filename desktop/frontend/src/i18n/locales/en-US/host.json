@@ -644,7 +644,6 @@
         "after": "It happened after {{at}}.",
         "unknown": "When it happened is not known."
     },
-    "logs": "logs",
     "config": {
         "background": "Background audit",
         "failed": "Audit failed",

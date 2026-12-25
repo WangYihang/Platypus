@@ -33,5 +33,8 @@ export function preparationTitle(a: ActivityItem): string | undefined {
 export const preparationSign = (a: ActivityItem): Sign | undefined =>
     a.action === "host.prepare_failed" || (a.action === "host.prepared" && a.outcome !== "success") ? "failed" : a.action === "host.prepared" ? "done" : undefined;
 
+/** The plugin that the entry is of, if one failed. */
+export const failedPlugin = (a: ActivityItem) => (a.action === "host.prepare_failed" ? metaOf(a).plugin_id : undefined);
+
 /** The round in the log of the host that the entry is of. */
 export const roundOf = (a: ActivityItem) => (a.action.startsWith("host.prepare") ? metaOf(a).round : undefined);

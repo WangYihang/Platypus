@@ -52,7 +52,7 @@ describe("host views", () => {
             expect(viewLimits(view, "windows")).toBeTruthy();
         }
         expect(guidesInstall(findView("disks").view!, "linux")).toBe(true);
-        expect(guidesInstall(findView("logs").view!, "darwin")).toBe(false);
+        expect(guidesInstall(findView("logs").view!, "darwin")).toBe(true);
     });
 
     it("keep their old addresses", () => {

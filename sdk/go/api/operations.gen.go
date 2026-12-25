@@ -1707,7 +1707,7 @@ type HostLogsQuery struct {
 
 // HostLogs: Recent log lines a host's agent forwarded
 // Newest forwarded agent and plugin log lines, oldest first, from the
-// server's in-memory window, plus whether the agent supports and is
+// server's in-memory window, how many lines each plugin has there, plus whether the agent supports and is
 // currently streaming log forwarding.
 func (c *Client) HostLogs(ctx context.Context, pid string, hid string, q *HostLogsQuery) (*HostLogsResponse, error) {
 	return call[HostLogsResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/logs", query: query(q)})
@@ -3660,7 +3660,7 @@ type PluginLogsAnswer struct {
 }
 
 // PluginLogs: Read the log of a plugin
-// What the agent keeps in memory, oldest first. Needs plugins:read.
+// What the agent keeps in memory, oldest first. Needs hosts:logs.
 func (c *Client) PluginLogs(ctx context.Context, pid string, agentID string, pluginID string, q *PluginLogsQuery) (*PluginLogsAnswer, error) {
 	return call[PluginLogsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/logs", query: query(q)})
 }

@@ -484,7 +484,7 @@
         "inventory:policy": "Change host inventory collection and redaction policies.",
         "inventory:refresh": "Collect host environment and command history on demand.",
         "inventory:accept": "Accept changes of watched files.",
-        "plugins:read": "List the plugins of hosts, read their logs and compatibility.",
+        "plugins:read": "List the plugins of hosts and their compatibility.",
         "plugins:manage": "Install, remove, enable and disable plugins on hosts.",
         "rpc:invoke": "Invoke arbitrary agent RPCs (programmatic interface).",
         "recordings:read": "List terminal recordings, read and download them.",

@@ -17,6 +17,8 @@ const BELOW = "grid gap-0.5 pt-0.5 wrap-anywhere max-sm:pl-[6.5rem] sm:pl-[13.5r
 interface Props {
     lines: readonly Line[];
     label: string;
+    /** All lines are of one plugin, which is not named again. */
+    single?: boolean;
     /** Begins at this time, instead of at the end. */
     from?: number;
     /** What is said below the lines. */
@@ -25,7 +27,7 @@ interface Props {
 
 /** LogLines are the lines of a log over the whole width. It stays at the end
  *  while lines come, unless the reader scrolled up. */
-export default function LogLines({ lines, label, from, note }: Props) {
+export default function LogLines({ lines, label, single = false, from, note }: Props) {
     const t = useT();
     const box = useRef<HTMLDivElement>(null);
     const [follows, setFollows] = useState(from === undefined);
@@ -59,7 +61,7 @@ export default function LogLines({ lines, label, from, note }: Props) {
                     return (
                         <div key={i} data-from={i === begin ? "" : undefined}>
                             {dated && (i === 0 || lineDay(lines[i - 1]!.at) !== day) && <div className="px-4 pt-2 pb-1 text-text-muted md:px-8">{day}</div>}
-                            <Row line={l} />
+                            <Row line={l} single={single} />
                         </div>
                     );
                 })}
@@ -75,7 +77,9 @@ export default function LogLines({ lines, label, from, note }: Props) {
     );
 }
 
-function Row({ line: l }: { line: Line }) {
+const NAME = "truncate text-text-primary max-sm:order-last max-sm:col-span-2 max-sm:col-start-2 max-sm:pl-5";
+
+function Row({ line: l, single }: { line: Line; single: boolean }) {
     const t = useT();
     const sign = SIGN[l.step];
     return (
@@ -88,17 +92,7 @@ function Row({ line: l }: { line: Line }) {
                     <StateSign state={sign} />
                     {t(`hostLog:step.${l.step}`)}
                 </span>
-                <span className={cn("truncate text-text-primary max-sm:order-last max-sm:col-span-2 max-sm:col-start-2 max-sm:pl-5", !l.plugin && "max-sm:hidden")}>
-                    {l.plugin && (
-                        <>
-                            {nameOf(l.plugin.id)}
-                            <span className="ml-2 text-text-muted">{l.plugin.version}</span>
-                        </>
-                    )}
-                </span>
-                <span className="truncate text-text-secondary max-lg:hidden">{l.plugin && t(`prepare:group.${l.plugin.group}`)}</span>
-                <span className="text-right text-text-secondary max-sm:hidden">{!!l.bytes && formatBytes(l.bytes)}</span>
-                <span className="text-right text-text-secondary">{l.ms !== undefined && lasted(l.ms)}</span>
+                {l.text ? <span className={cn(NAME, "wrap-anywhere whitespace-pre-wrap sm:col-[3/-1]")}>{l.text}</span> : <Done line={l} single={single} />}
             </div>
             {l.reason && (
                 <div className={BELOW}>
@@ -107,5 +101,25 @@ function Row({ line: l }: { line: Line }) {
                 </div>
             )}
         </div>
+    );
+}
+
+/** What was done with a plugin, as cells of the row. */
+function Done({ line: { plugin, bytes, ms }, single }: { line: Line; single: boolean }) {
+    const t = useT();
+    return (
+        <>
+            <span className={cn(NAME, !plugin && "max-sm:hidden")}>
+                {plugin && (
+                    <>
+                        {!single && nameOf(plugin.id)}
+                        <span className={cn("text-text-muted", !single && "ml-2")}>{plugin.version}</span>
+                    </>
+                )}
+            </span>
+            <span className="truncate text-text-secondary max-lg:hidden">{plugin && !single && t(`prepare:group.${plugin.group}`)}</span>
+            <span className="text-right text-text-secondary max-sm:hidden">{!!bytes && formatBytes(bytes)}</span>
+            <span className="text-right text-text-secondary">{ms !== undefined && lasted(ms)}</span>
+        </>
     );
 }

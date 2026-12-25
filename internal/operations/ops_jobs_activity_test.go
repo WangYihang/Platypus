@@ -54,6 +54,8 @@ func (fakeRunner) Config() resumable.Config { return resumable.Config{DefaultPau
 
 type fakeLogs struct{}
 
+func (fakeLogs) Counts(string) map[string]int { return map[string]int{"": 1} }
+func (fakeLogs) Since() time.Time             { return time.Time{} }
 func (fakeLogs) Recent(agentID string, _ logingest.Query) []logingest.Entry {
 	return []logingest.Entry{{Message: "line of " + agentID}}
 }

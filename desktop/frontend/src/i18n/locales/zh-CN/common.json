@@ -345,7 +345,7 @@
         "inventory:policy": "修改主机资产的采集和脱敏策略",
         "inventory:refresh": "随时重新采集环境变量和命令历史",
         "inventory:accept": "接受受监控文件的变化",
-        "plugins:read": "查看主机上的插件、插件日志和兼容情况",
+        "plugins:read": "查看主机上的插件和兼容情况",
         "plugins:manage": "在主机上安装、删除、启用和停用插件",
         "rpc:invoke": "调用 agent 的任意 RPC（编程接口）",
         "recordings:read": "查看和下载终端录像",

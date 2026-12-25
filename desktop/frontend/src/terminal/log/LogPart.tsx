@@ -6,70 +6,97 @@ import StateView from "@/components/StateView";
 import { useShell } from "@/layout/ProjectShell";
 import { useRouteHost } from "@/layout/useRouteHost";
 import { listPreparations } from "@/lib/api";
-import { useHost } from "@/lib/queries/hosts";
 import { qk } from "@/lib/queryKeys";
-import { logText, preparationLines } from "@/preparation/log";
-import { usePreparation } from "@/preparation/usePreparation";
-import { useT } from "@/i18n";
+import { clockTime } from "@/lib/time";
+import { logText } from "@/preparation/log";
+import { type T, useT } from "@/i18n";
 
 import DockControls from "../DockControls";
 import PanelTabs from "../PanelTabs";
-import { type LogHost, logHost, useTerminals } from "../terminals";
+import { AGENT, type LogHost, PREPARATION, logHost, useTerminals } from "../terminals";
+import ChannelSelect, { TRIGGER } from "./ChannelSelect";
 import LogLines from "./LogLines";
+import { type HostLog, isPlugin, notForwarded, useHostLog } from "./channels";
 
-const TRIGGER = "min-w-0 gap-1 border-transparent px-2 py-0 text-xs shadow-none data-[size=sm]:h-7 dark:bg-transparent";
-
-/** LogPart is the log of a host in the dock: that of the page, or on a page
- *  without a host the one that is chosen. */
-export default function LogPart({ toggle }: { toggle: () => void }) {
-    const t = useT();
+/** The host whose log is shown: that of the page, or on a page without a host
+ *  the one that is chosen. */
+function useShownHost() {
     const { project } = useShell();
-    const { log, maximized } = useTerminals();
+    const chosen = useTerminals((s) => s.log.host);
     const page = useRouteHost();
-    const hosts = useLogHosts(project?.id ?? log.host?.projectID);
-    const host = page.hostID ? page.host && logHost(page.host) : (hosts.find((h) => h.id === log.host?.id) ?? hosts[0]);
-    const read = useLog(host);
+    const hosts = useLogHosts(project?.id ?? chosen?.projectID);
+    if (page.hostID) return { ofPage: true, hosts, host: page.host && logHost(page.host) };
+    return { ofPage: false, hosts, host: hosts.find((h) => h.id === chosen?.id) ?? hosts[0] };
+}
+
+/** LogPart is a log of a host in the dock. */
+export default function LogPart({ toggle }: { toggle: () => void }) {
+    const round = useTerminals((s) => s.log.round);
+    const channel = useTerminals((s) => s.log.channel);
+    const { host, hosts, ofPage } = useShownHost();
+    const log = useHostLog(host, channel);
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex h-9 shrink-0 items-center gap-1 px-2 md:px-6">
                 <PanelTabs />
-                <span className="ml-auto flex min-w-0 items-center">
-                    {host && !page.hostID && <HostSelect hosts={hosts} value={host} />}
-                    {/* The page, which names the host, is covered. */}
-                    {host && page.hostID && maximized && <span className="truncate px-2 text-xs text-text-secondary">{host.name}</span>}
-                    {read.lines.length > 0 && <CopyButton iconOnly text={logText(read.lines)} label={t("hostLog:copy")} />}
-                </span>
+                <span className="ml-auto flex min-w-0 items-center">{host && <Which host={host} hosts={ofPage ? undefined : hosts} log={log} />}</span>
                 <DockControls toggle={toggle} />
             </div>
-            {host && read.lines.length > 0 ? <Lines key={`${host.id} ${log.round}`} host={host} read={read} /> : <NoLines hasHost={!!host || !!page.hostID} read={read} />}
+            {host && log.lines.length > 0 ? (
+                <Lines key={`${host.id} ${log.channel} ${round}`} host={host} log={log} />
+            ) : (
+                <NoLines hasHost={ofPage || !!host} log={log} />
+            )}
         </div>
     );
 }
 
-type Read = ReturnType<typeof useLog>;
-
-/** What was done on a host, and is still being done. */
-function useLog(host: LogHost | undefined) {
-    const { data: row } = useHost(host?.projectID ?? "", host?.id ?? "");
-    const { data, error, refetch } = usePreparation(host && { id: host.id, project_id: host.projectID, preparing: row?.preparing }, true);
-    return { data, error, refetch, lines: data ? preparationLines(data) : [] };
+/** Which log it is. The hosts are there on a page without a host. */
+function Which({ host, hosts, log }: { host: LogHost; hosts?: LogHost[]; log: HostLog }) {
+    const t = useT();
+    const { maximized, showLog } = useTerminals();
+    return (
+        <>
+            {hosts && <HostSelect hosts={hosts} value={host} />}
+            {/* The page, which names the host, is covered. */}
+            {!hosts && maximized && <span className="truncate px-2 text-xs text-text-secondary">{host.name}</span>}
+            <ChannelSelect log={log} onChange={(channel) => showLog({ host, channel })} />
+            {log.lines.length > 0 && <CopyButton iconOnly text={logText(log.lines)} label={t("hostLog:copy")} />}
+        </>
+    );
 }
 
-function Lines({ host, read: { data, lines } }: { host: LogHost; read: Read }) {
+function Lines({ host, log }: { host: LogHost; log: HostLog }) {
     const t = useT();
+    const { channel, lines, preparation } = log;
     const asked = useTerminals((s) => s.log.round);
-    const round = data?.rounds.find((r) => r.id === asked);
-    return <LogLines lines={lines} from={round?.started_at} label={t("hostLog:of", { host: host.name })} note={asked && !round && t("hostLog:gone")} />;
+    const round = preparation?.rounds.find((r) => r.id === asked);
+    const silent = isPlugin(channel) && !lines.some((l) => l.text);
+    const note = asked && !round ? t("hostLog:gone") : silent ? whyNone(log, t) : isOffline(log) && t("hostLog:empty.offline");
+    return <LogLines lines={lines} single={isPlugin(channel)} from={round?.started_at} label={t("hostLog:of", { host: host.name })} note={note} />;
 }
 
-function NoLines({ hasHost, read }: { hasHost: boolean; read: Read }) {
+const isOffline = ({ channel, logs }: HostLog) => channel !== PREPARATION && logs?.forwarding.streaming === false;
+
+/** Why the agent or a plugin has no lines here. It never says that all is well. */
+function whyNone({ channel, logs }: HostLog, t: T): string | undefined {
+    if (channel === PREPARATION) return t("hostLog:noneRound");
+    if (!logs) return undefined;
+    const why = notForwarded(logs.forwarding);
+    if (why) return t(`hostLog:empty.${why}`);
+    const none = channel === AGENT ? t("hostLog:empty.agent", { level: t(`logs:level.${logs.forwarding.level}`) }) : t("hostLog:empty.plugin");
+    return `${none} ${t("hostLog:empty.since", { time: clockTime(logs.since) ?? "" })}`;
+}
+
+function NoLines({ hasHost, log }: { hasHost: boolean; log: HostLog }) {
     const t = useT();
+    const waits = hasHost && (log.loading || !!log.error);
     return (
         <div className="flex min-h-0 flex-1 flex-col justify-center overflow-auto border-t border-border bg-main">
-            {!hasHost || read.data ? (
-                <StateView state="empty" title={t("hostLog:none")} description={t(hasHost ? "hostLog:noneRound" : "hostLog:noHost")} />
+            {waits ? (
+                <StateView state="loading" error={log.error} onRetry={log.refetch} />
             ) : (
-                <StateView state="loading" error={read.error} onRetry={read.refetch} />
+                <StateView state="empty" title={t("hostLog:none")} description={hasHost ? whyNone(log, t) : t("hostLog:noHost")} />
             )}
         </div>
     );

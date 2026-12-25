@@ -81,7 +81,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
 | `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
-| `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
+| `plugins:read` | List a host's plugins and its plugin compatibility; read how its plugins were installed | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy and [which files are watched](inventory/changes.md#file-integrity), and the [backup checks](inventory/health.md#backups) | | | ✓ |
 | `projects:settings` | Change the project's settings and members, also the switches of remote desktop and port forwarding, with their ports and targets (every member may see them); see and end the tunnels of others; [look on at and end](terminal.md#sharing-a-terminal) the terminals and desktops of others | | | ✓ |

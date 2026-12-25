@@ -5,6 +5,7 @@ import { Link, MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 
 import type { Host } from "@/lib/api";
+import type { HostLogEntry, HostLogsQuery } from "@/lib/api/hostLogs";
 import { nth } from "@/lib/list";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -25,7 +26,7 @@ const host = (over: Partial<Host> = {}): Host => ({
     ...over,
 });
 
-const state = vi.hoisted(() => ({ role: "admin" as string | string[], hosts: [] as unknown[], server: "s1", preparation: undefined as unknown }));
+const state = vi.hoisted(() => ({ role: "admin" as string | string[], hosts: [] as unknown[], server: "s1", preparation: undefined as unknown, logs: undefined as unknown as (q: HostLogsQuery) => unknown }));
 vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
     getHost: vi.fn((_: string, id: string) => Promise.resolve(state.hosts.find((h) => (h as Host).id === id) ?? state.hosts[0])),
@@ -35,6 +36,8 @@ vi.mock("@/lib/api", async (original) => ({
     listPreparations: vi.fn(() => Promise.resolve([{ host_id: "h2", name: "db-1", round: {} }])),
     listRecordings: vi.fn().mockResolvedValue({ items: [], total: 0, recording_enabled: true }),
 }));
+vi.mock("@/lib/api/hostLogs", () => ({ hostLogs: vi.fn((_p: string, _h: string, q: HostLogsQuery) => Promise.resolve(state.logs(q))) }));
+vi.mock("@/lib/api/agents/plugins", () => ({ listPlugins: vi.fn(() => Promise.resolve([{ id: "com.platypus.sys-info", enabled: true }])), listPluginReports: vi.fn() }));
 vi.mock("@/lib/useAccess", async () => {
     const { accessAs } = await import("@/testing/access");
     return { useAccess: () => accessAs(state.role as never) };
@@ -88,6 +91,8 @@ function renderDock(path = "/projects/x/hosts/h1/info") {
         </MemoryRouter>,
     );
 }
+const wrote = (more: Partial<HostLogEntry> = {}): HostLogEntry => ({ time: new Date(START + 1000).toISOString(), level: "warn", source: "plugin", message: "cannot read /etc/shadow", ...more });
+const logs = (entries: HostLogEntry[], over: object = {}) => ({ entries, counts: { "org.db": 1 }, since: new Date(START).toISOString(), forwarding: { supported: true, streaming: true, level: "warn", ...over } });
 const dock = () => screen.queryByTestId("terminal-dock");
 const open = (over?: Partial<Host>) => act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(over) }));
 const started = async (term: string, shell: string) => {
@@ -102,6 +107,7 @@ beforeEach(() => {
     state.role = "admin";
     state.hosts = [host()];
     state.preparation = preparation({ state: "none" });
+    state.logs = () => logs([]);
     let n = 0;
     OpenTerminal.mockReset().mockImplementation(() => Promise.resolve(`t${++n}`));
     CloseTerminal.mockReset().mockResolvedValue(undefined);
@@ -373,6 +379,66 @@ describe("the log in the dock (#677)", () => {
         await userEvent.click(screen.getByRole("combobox", { name: "Host" }));
         await userEvent.click(await screen.findByRole("option", { name: "db-1" }));
         expect(await screen.findByRole("log", { name: "Log of db-1" })).toBeInTheDocument();
+    });
+
+    const choose = async (name: string | RegExp) => {
+        await userEvent.click(screen.getByRole("combobox", { name: "Log" }));
+        await userEvent.click(await screen.findByRole("option", { name }));
+    };
+
+    it("has a log of the agent and of each plugin, those that wrote something first", async () => {
+        state.preparation = preparation({ state: "done", plugins: [plugin("org.db"), plugin("com.platypus.sys-files-read")] });
+        state.logs = ({ plugin: id }) => logs(id === "org.db" ? [wrote({ plugin: id })] : []);
+        renderDock();
+        await screen.findByText("No open sessions");
+        await userEvent.click(tab("Log"));
+        await screen.findByRole("log", { name: "Log of web-1" });
+        await userEvent.click(screen.getByRole("combobox", { name: "Log" }));
+        await screen.findByRole("option", { name: "org.db 1 line" });
+        const [prepare, agent, db, ...others] = screen.getAllByRole("option").map((o) => o.textContent);
+        expect([prepare, agent, db]).toEqual(["Host preparation", "Agent", "org.db 1 line"]);
+        // Also one that no round has, as it was installed before.
+        expect(others).toHaveLength(2);
+        await userEvent.click(screen.getByRole("option", { name: "org.db 1 line" }));
+        // What was done with it, and what it wrote, by time.
+        await screen.findByText("cannot read /etc/shadow");
+        expect(lines()).toHaveLength(3);
+        expect(lines()[2]).toMatch(/Warning.*cannot read/);
+
+        await choose("Agent");
+        expect(await screen.findByText(/^The agent wrote nothing at the level Warning or above\. The server has only lines since/)).toBeInTheDocument();
+    });
+
+    it("keeps the channel on the next host that has it, or else shows the preparation", async () => {
+        state.hosts = [host(), host({ id: "h2", hostname: "db-1", agent_id: "" })];
+        state.preparation = preparation({ state: "done", plugins: [plugin("org.db")] });
+        renderDock();
+        await screen.findByText("No open sessions");
+        act(() => useTerminals.getState().showLog({ host: useTerminals.getState().log.host, channel: "org.db" }));
+        const shown = () => screen.getByRole("combobox", { name: "Log" });
+        await waitFor(() => expect(shown()).toHaveTextContent("org.db"));
+        fireEvent.click(screen.getByText("other host"));
+        await screen.findByRole("log", { name: "Log of db-1" });
+        expect(shown()).toHaveTextContent("org.db");
+        act(() => useTerminals.getState().showLog({ host: useTerminals.getState().log.host, channel: "org.gone" }));
+        await waitFor(() => expect(shown()).toHaveTextContent("Host preparation"));
+    });
+
+    it("says why a plugin has no lines, and offers no logs to who may not read them", async () => {
+        state.preparation = preparation({ state: "done", plugins: [plugin("org.db")] });
+        state.logs = () => logs([], { level: "off" });
+        const { unmount } = renderDock();
+        await screen.findByText("No open sessions");
+        act(() => useTerminals.getState().showLog({ channel: "org.db" }));
+        expect(await screen.findByText("Log forwarding is off for this project. It is in the project's settings.")).toBeInTheDocument();
+        unmount();
+
+        state.role = ["plugins:read"];
+        renderDock();
+        await userEvent.click(await screen.findByRole("tab", { name: "Log" }));
+        await screen.findByRole("log");
+        await userEvent.click(screen.getByRole("combobox", { name: "Log" }));
+        expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Host preparation"]);
     });
 
     it("leaves the terminals running, and the shortcut leads back to them", async () => {

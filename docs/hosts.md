@@ -8,6 +8,25 @@ hosts, find them, see what they use, and run something on many of them at once.
 Who may do what is in [permissions](permissions.md). Scripts can do the same with the
 [REST API](api.md).
 
+## A new host
+
+When the agent of a new host connects, the server installs its plugins: about 30 on Linux and
+half as many on Windows and macOS. On a fast network this takes a few seconds. Until then the
+host says *Preparing* in the list, and its page has a bar with the parts that are ready: first
+terminal and commands, then files, then the others. The time left is shown once it can be
+estimated. What you open before its part is ready waits and goes on by itself.
+
+**View log** opens the log in the panel at the bottom, with each plugin, its version and how
+long it took. The last 5 times are kept. If a plugin cannot be installed, the page says why, and
+**Retry** installs what is missing; the server also tries again when the agent connects the next
+time. The [timeline](host-timeline.md) has an entry for the whole and one for each failure.
+
+After an upgrade of the server the plugins of all hosts are upgraded in the same way. The pages
+of the hosts work meanwhile.
+
+Everybody who sees the host sees the bar. The log and the names of the plugins need
+`plugins:read`, *Retry* needs `plugins:manage`.
+
 ## Notes and tags
 
 ![Host page: the sidebar with its views in groups, and Info with the tags, the current load, the note and the system details](screenshots/host-info.webp)

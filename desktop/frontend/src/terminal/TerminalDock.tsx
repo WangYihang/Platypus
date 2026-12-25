@@ -31,7 +31,7 @@ const DockTabs = lazyPart(loadTabs);
 const loadOpen = withTexts(() => import("./OpenTerminal"), "terminal", "transfers");
 const loadTerminal = () => Promise.all([loadTabs(), loadOpen()]);
 const DockOffer = lazyPart(withTexts(() => import("./DockOffer"), "terminal"));
-const LogPart = lazyPart(withTexts(() => import("./log/LogPart"), "hostLog", "plugins", "prepare", "terminal"));
+const LogPart = lazyPart(withTexts(() => import("./log/LogPart"), "hostLog", "logs", "plugins", "prepare", "terminal"));
 
 // Below this an open terminal has fewer rows than the shell is told (see
 // MIN_TERM_ROWS in pages/Terminal).
@@ -88,7 +88,7 @@ export default function TerminalDock() {
 // offers says whether there is something to open: on the page of a host, and
 // after that the log of the host on every page.
 const offers = (host: Host | undefined, { can }: Access, seen: boolean) =>
-    host ? host.approval_status !== "pending" && (can("hosts:exec") || can("plugins:read")) : seen && can("plugins:read");
+    host ? host.approval_status !== "pending" && can("hosts:exec", "plugins:read", "hosts:logs") : seen && can("plugins:read", "hosts:logs");
 
 // UnderTheTabs is what the dock shows in the place of the terminals: a log, or
 // that there are none.

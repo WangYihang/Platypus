@@ -7723,7 +7723,7 @@
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/logs": {
             "get": {
-                "description": "What the agent keeps in memory, oldest first. Needs plugins:read.",
+                "description": "What the agent keeps in memory, oldest first. Needs hosts:logs.",
                 "produces": [
                     "application/json"
                 ],
@@ -7786,7 +7786,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing plugins:read",
+                        "description": "missing hosts:logs",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -7810,7 +7810,7 @@
                     }
                 ],
                 "x-permissions": [
-                    "plugins:read"
+                    "hosts:logs"
                 ]
             }
         },
@@ -17114,7 +17114,7 @@
         },
         "/api/v1/projects/{pid}/hosts/{hid}/logs": {
             "get": {
-                "description": "Newest forwarded agent and plugin log lines, oldest first, from the\nserver's in-memory window, plus whether the agent supports and is\ncurrently streaming log forwarding.",
+                "description": "Newest forwarded agent and plugin log lines, oldest first, from the\nserver's in-memory window, how many lines each plugin has there, plus whether the agent supports and is\ncurrently streaming log forwarding.",
                 "produces": [
                     "application/json"
                 ],
@@ -48557,10 +48557,19 @@
         "internal_api.hostLogsResponse": {
             "type": "object",
             "required": [
+                "counts",
                 "entries",
-                "forwarding"
+                "forwarding",
+                "since"
             ],
             "properties": {
+                "counts": {
+                    "description": "Counts is how many lines the server keeps from each plugin, by its ID,\nand from the agent itself, as \"agent\".",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
                 "entries": {
                     "type": "array",
                     "items": {
@@ -48569,6 +48578,10 @@
                 },
                 "forwarding": {
                     "$ref": "#/definitions/internal_api.hostLogForwarding"
+                },
+                "since": {
+                    "description": "Since is when the server started: it has no line from before.",
+                    "type": "string"
                 }
             }
         },

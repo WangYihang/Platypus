@@ -153,8 +153,6 @@ export const hostRoutes: Routes = {
     [`GET ${HOST}/processes`]: (c) => processes(liveHost(c), c.query),
     [`GET ${HOST}/control-proof`]: (c) => proof(hostOf(c)),
     [`GET ${HOST}/inventory/status`]: (c) => inventoryStatus(hostOf(c)),
-    // Forwarding is off, as it is until somebody turns it on.
-    [`GET ${HOST}/logs`]: (): api.HostLogsResponse => ({ entries: [], forwarding: { level: "off", streaming: false, supported: true } }),
     [`GET ${HOST}/annotations`]: (c) => annotations(hostOf(c)),
     [`PUT ${HOST}/note`]: async (c) => {
         const host = hostOf(c);

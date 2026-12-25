@@ -569,6 +569,12 @@ time. Switch one off instead to be without it.
 
 ## Reading plugin logs
 
+On the page of a host, open **Log** in the panel at the bottom and choose the plugin, or use
+**View logs** in the plugin's menu. You see what the plugin wrote and when the server
+installed or upgraded it. Most plugins write only when something goes wrong, so an empty log
+does not say that all is well. See [log forwarding](../observability.md#agent-log-forwarding)
+for which lines are there. Over the API, with `hosts:logs`:
+
 ```
 GET /api/v1/projects/:pid/agents/:agent_id/plugins/com.acme.disk-monitor/logs?tail=100
 ```

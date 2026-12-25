@@ -19,7 +19,7 @@ const SERVER_STARTED = OPENED - 16 * DAY - 7 * HOUR - 2291;
 
 const project = ({ id, name }: ProjectData): api.ProjectResponse => ({
     id, slug: id, name, created_at: iso(STARTED), created_by: USER.id, ai_summaries_enabled: false,
-    log_forward_level: "off", signs_server_certificate: true, host_count: hostsIn(id).length, online_count: online(hostsIn(id)).length,
+    log_forward_level: "warn", signs_server_certificate: true, host_count: hostsIn(id).length, online_count: online(hostsIn(id)).length,
 });
 
 const online = (hosts = fleet) => hosts.filter((h) => h.online);

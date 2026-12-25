@@ -1,23 +1,7 @@
 {
     "source": {
-        "system": "System log",
-        "agent": "Agent and plugins",
         "offline": "The system log is read from the host",
         "offlineHint": "Nothing of it is stored. It is here again when the host is back online."
-    },
-    "view": {
-        "title": "Agent and plugin logs",
-        "pluginDescription": "Most recent lines this plugin logged on the agent, as forwarded to the server. Refreshes every {{seconds}}s.",
-        "empty": "No forwarded log lines yet.",
-        "unsupported": "This host's agent does not forward logs. Reinstall the agent to see its logs here.",
-        "notStreaming": "The agent is not connected; showing the lines received before it disconnected.",
-        "off": "Log forwarding is off for this project. Change it in the project settings.",
-        "level": "Forwarding {{level}} and above"
-    },
-    "filter": {
-        "all": "All sources",
-        "agent": "Agent",
-        "plugin": "Plugins"
     },
     "settings": {
         "title": "Log forwarding",

@@ -43,5 +43,5 @@ export async function hostLogs(
         `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/logs` +
             (qs ? `?${qs}` : ""),
     );
-    return { entries: r.entries ?? [], forwarding: r.forwarding };
+    return { ...r, entries: r.entries ?? [], counts: r.counts ?? {} };
 }

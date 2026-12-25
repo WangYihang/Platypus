@@ -1,9 +1,9 @@
 # A new host while its plugins are installed (#677)
 
-**Status: proposed**, nothing is built. The owner agreed to the bar and milestones, and asked
-for the log in the panel at the bottom, as in VS Code, and for colours.
+**Status: built** for v2.3.0, as agreed with the owner: a bar with milestones, the current step,
+and the log in the panel at the bottom with a channel for each plugin, as in VS Code.
 
-## Today
+## Before
 
 After an agent connects, the server installs the system plugins, one after another: 31 for Linux
 (9.8 MB), 17 for Windows (3.9 MB), 16 for macOS (4.5 MB). At most 8 hosts have their turn at
@@ -32,7 +32,7 @@ to the front. One to three runs each.
 
 ## 1. The order, and the milestones
 
-Terminal, commands and files first comes with v2.2.0. The rest is sorted so that the milestones
+Terminal, commands and files first came with v2.2.0. The rest is sorted so that the milestones
 come one after another. Each is a group of plugins, named like the parts of the host's sidebar,
 and lights up when all of its plugins are in:
 
@@ -65,8 +65,7 @@ contrast in the log is 6.0:1.
 
 Enough already, without a change of the protocol: a frame at each step, such as `RECEIVE`
 (ready), `VERIFY_SHA` (has every byte), and `INSTALLED` or `FAILED` with a code and a text.
-Today the server reads them only at the end; it has to look at each as it comes, and take the
-time by its own clock.
+The server looks at each as it comes, and takes the time by its own clock.
 
 - **Downloading** is `RECEIVE` to `VERIFY_SHA`, **installing** from there to the end. The three
   steps inside are too short to show.
@@ -121,12 +120,17 @@ terminal loses no height. Collapsed, both names show. Ctrl+` still leads to the 
   technical text from the plugin's column to the edge. The row under the pointer gets a ground.
   The end is followed until one scrolls up; "跳到最新" follows again. Copied as plain text, with the
   IDs.
-- **Full width at every size.** The first drawing ended at 57 %: its grid had `minmax(0, 24rem)`
-  for the name and no column that grows. The two middle columns have to be `minmax(0, 1fr)`; no
-  `max-w` on rows or text. Under 1024 px the group goes, on a phone a row has two lines.
-- **Which log**: two lists, host and channel (section 6). Hosts: those in preparation, that of
-  the page, those with a terminal or a kept round. It needs `GET .../preparations`, read when
-  the list opens. The choice stays when one goes to another page.
+- **Full width at every size**: the two middle columns grow. Under 1024 px the group goes, on a
+  phone a row has two lines.
+- **Which log**: on the page of a host it is always the log of that host, and one chooses only
+  the channel (section 6). It follows when one goes to another host: the channel stays if that
+  host has it, else it is 准备主机. In full size, where the page is covered, the name of the host
+  stands before the choice, as text.
+- **On a page without a host** (lists, overview, settings) the host is chosen before the channel,
+  at first the one seen last. The hosts are that one, those in preparation, those with a terminal
+  and those with a kept round (`GET .../preparations`). The collapsed bar is there once a host
+  was seen; outside a project there is none.
+- The terminals stay as they are when one goes from host to host.
 - **Opened only by a person**: "查看日志" at the bar, beside "Retry", or in the timeline's entry,
   which goes to its own round.
 - **Add-host dialog**: it covers the panel, so "查看日志" closes it and goes to the page of the host
@@ -138,28 +142,26 @@ Later, bulk tasks, plugin updates and transfers could write here too; not now.
 
 ## 6. A channel for each plugin
 
-Today a plugin's lines are in a drawer, and those of the agent and all plugins on the page 日志.
-Both read `host_logs`: the newest 1000 lines (512 KB) of a host, in the server's memory, from
-the project's level on (warnings by default). They become channels of the tab: 准备主机 (all kept
-rounds, by time), agent, and each plugin.
+The channels are 准备主机 (all kept rounds, by time), agent, and each plugin; never mixed. The
+lines of agent and plugins come from `host_logs`: the newest 1000 lines (512 KB) of a host, in
+the server's memory, from the project's level on (warnings by default).
 
 - **The list**: plugins that wrote something first, with the number of lines; the others below
-  in grey, because their installation can still be read. For the numbers `host_logs` has to
-  count per plugin.
+  in grey, because their installation can still be read. `host_logs` counts the lines for this.
 - **A plugin's channel** puts its lines of the rounds and its own lines together by time, with a
   heading for each day. Own lines: time, level (错误 red, 警告 amber, 信息 and 调试 grey), text to the
   edge.
 - **Empty**: only 8 of 58 plugins write lines at all, and only warnings. So:
   "这个插件没有写日志。插件通常只在遇到问题时才写。" It never says that all is well. If forwarding is off, the agent
-  cannot forward, or the server has started since, the text says that instead.
-- **Current**: read every 5 s, as today, only while the tab is open and the window visible.
-  Offline, the last lines stay, with the words the page has for that.
+  cannot forward, the text says that instead. An empty agent channel names the level. Both say
+  since when the server has lines.
+- **Current**: read every 5 s, only while the tab is open and the window visible.
+  Offline, the last lines stay, and a line says so.
 - **Rights**: 准备主机 needs `plugins:read`; agent and plugins need `hosts:logs`, and are not in the
-  list without it. The limit to hosts by tag (#612, not built) then counts here like for every
-  operation on a host; the list of `preparations` has to respect it too.
-- **A gap today**: `plugin_logs` gives the same lines, of every level, for `plugins:read` alone.
-  The UI does not use it. It should ask for `hosts:logs`.
-- **What goes**: the drawer, and "agent" on the page 日志, which keeps the log of the system.
+  list without it. The limit to hosts by tag (#612) counts for all of them, also for the list
+  of `preparations`.
+- `plugin_logs`, which gives the same lines of every level, needs `hosts:logs` too.
+- **What went**: the drawer of a plugin, and "agent" on the page 日志, which kept the log of the system.
   "查看日志" at a plugin, and at a failed one, opens its channel.
 - **Known limits, unchanged**: the lines are lost when the server restarts; one plugin that
   writes much pushes out the others; with several replicas an offline host's lines are only on
@@ -167,13 +169,6 @@ rounds, by time), agent, and each plugin.
 
 A filter by level and a search are for later: by default there are only warnings, and the search
 of the browser finds what is shown.
-
-**Two steps.** Lines of code, roughly guessed, without tests:
-
-| Step | Server | Agent | UI |
-|---|---|---|---|
-| 1. Preparation: rounds, bar, tab 日志 with 准备主机 | 600 | 0 | 700 |
-| 2. Channels: numbers per plugin, a plugin's lines of the rounds, `hosts:logs` | 80 | 0 | 250, and 260 removed |
 
 ## 7. Failure
 
@@ -191,5 +186,3 @@ missing.
   20 small writes a second, one list query per browser every 3 s.
 
 **Left out**: several plugins at once, compressed plugins, a new event type.
-
-**Question for the owner**: keep the logs of the last 5 rounds of a host? Recommended: yes.

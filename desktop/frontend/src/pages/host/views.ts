@@ -199,8 +199,6 @@ const TABLE = [
         key: "logs",
         group: "logs",
         plugins: { linux: sys("journald-linux"), darwin: sys("log-darwin"), windows: sys("log-windows") },
-        // The agent's own log is there without the plugin.
-        explainsMissing: true,
     },
     {
         key: "history",

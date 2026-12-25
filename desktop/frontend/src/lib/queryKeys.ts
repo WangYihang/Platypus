@@ -30,6 +30,7 @@ export const qk = {
         ["host", projectId, hostId] as const,
     preparation: (projectId: string, hostId: string) =>
         ["preparation", projectId, hostId] as const,
+    hostLogs: (projectID: string, hostID: string, channel: string) => ["host-logs", projectID, hostID, channel] as const,
     preparations: (projectId: string) =>
         ["preparations", projectId] as const,
     hostSysInfo: (projectId: string, hostId: string) =>

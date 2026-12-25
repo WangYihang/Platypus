@@ -1,7 +1,9 @@
 package api
 
 import (
+	"maps"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -49,6 +51,11 @@ type hostLogForwarding struct {
 type hostLogsResponse struct {
 	Entries    []logingest.Entry `json:"entries"`
 	Forwarding hostLogForwarding `json:"forwarding"`
+	// Counts is how many lines the server keeps from each plugin, by its ID,
+	// and from the agent itself, as "agent".
+	Counts map[string]int `json:"counts"`
+	// Since is when the server started: it has no line from before.
+	Since time.Time `json:"since"`
 }
 
 // List handles GET /projects/:pid/hosts/:hid/logs?limit=N&plugin=ID&source=agent|plugin.
@@ -57,7 +64,7 @@ type hostLogsResponse struct {
 //
 // @Summary     Recent log lines a host's agent forwarded
 // @Description Newest forwarded agent and plugin log lines, oldest first, from the
-// @Description server's in-memory window, plus whether the agent supports and is
+// @Description server's in-memory window, how many lines each plugin has there, plus whether the agent supports and is
 // @Description currently streaming log forwarding.
 // @ID          host_logs
 // @Tags        hosts
@@ -86,8 +93,15 @@ func (h *HostLogsHandler) List(c *gin.Context) {
 	if res.Relayed {
 		return
 	}
+	counts := maps.Clone(res.Counts)
+	if n, ok := counts[""]; ok {
+		delete(counts, "")
+		counts["agent"] = n
+	}
 	c.JSON(http.StatusOK, hostLogsResponse{
 		Entries: res.Entries,
+		Counts:  counts,
+		Since:   res.Since,
 		Forwarding: hostLogForwarding{
 			Supported: res.Supported,
 			Streaming: res.Streaming,

@@ -16,7 +16,7 @@ export function useDockParts(): DockPart[] {
     const { project } = useShell();
     const { can } = useAccess(project?.id);
     const { shells, open, part } = useTerminals();
-    const log = can("plugins:read") || (open && part === "log");
+    const log = can("plugins:read", "hosts:logs") || (open && part === "log");
     const terminal = can("hosts:exec") || shells.length > 0 || !log;
     return [...(terminal ? (["terminal"] as const) : []), ...(log ? (["log"] as const) : [])];
 }

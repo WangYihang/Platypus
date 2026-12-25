@@ -14243,15 +14243,27 @@ definitions:
     type: object
   internal_api.hostLogsResponse:
     properties:
+      counts:
+        additionalProperties:
+          type: integer
+        description: |-
+          Counts is how many lines the server keeps from each plugin, by its ID,
+          and from the agent itself, as "agent".
+        type: object
       entries:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_logingest.Entry'
         type: array
       forwarding:
         $ref: '#/definitions/internal_api.hostLogForwarding'
+      since:
+        description: 'Since is when the server started: it has no line from before.'
+        type: string
     required:
+    - counts
     - entries
     - forwarding
+    - since
     type: object
   internal_api.hostRelayRequest:
     properties:
@@ -22596,7 +22608,7 @@ paths:
       - plugins:manage
   /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/logs:
     get:
-      description: What the agent keeps in memory, oldest first. Needs plugins:read.
+      description: What the agent keeps in memory, oldest first. Needs hosts:logs.
       operationId: plugin_logs
       parameters:
       - description: Project ID
@@ -22638,7 +22650,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing plugins:read
+          description: missing hosts:logs
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -22655,7 +22667,7 @@ paths:
       tags:
       - plugins
       x-permissions:
-      - plugins:read
+      - hosts:logs
   /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade:
     post:
       consumes:
@@ -29422,7 +29434,7 @@ paths:
     get:
       description: |-
         Newest forwarded agent and plugin log lines, oldest first, from the
-        server's in-memory window, plus whether the agent supports and is
+        server's in-memory window, how many lines each plugin has there, plus whether the agent supports and is
         currently streaming log forwarding.
       operationId: host_logs
       parameters:

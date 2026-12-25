@@ -1484,7 +1484,7 @@ export class Operations {
     /**
      * Recent log lines a host's agent forwarded
      * Newest forwarded agent and plugin log lines, oldest first, from the
-     * server's in-memory window, plus whether the agent supports and is
+     * server's in-memory window, how many lines each plugin has there, plus whether the agent supports and is
      * currently streaming log forwarding.
      */
     hostLogs(pid: string, hid: string, query?: HostLogsQuery): Promise<t.HostLogsResponse> {
@@ -2569,7 +2569,7 @@ export class Operations {
 
     /**
      * Read the log of a plugin
-     * What the agent keeps in memory, oldest first. Needs plugins:read.
+     * What the agent keeps in memory, oldest first. Needs hosts:logs.
      */
     pluginLogs(pid: string, agentId: string, pluginId: string, query?: PluginLogsQuery): Promise<{ entries?: t.PluginLogEntryJSON[] }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/logs`, { query });

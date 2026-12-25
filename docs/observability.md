@@ -150,8 +150,11 @@ Agents send their log, and that of their plugins, to the server over their conne
 The server writes it to its own log. So if you collect the log of the server, you have all
 of them.
 
-The newest lines of a host are on its page under **Logs & plugins → Logs**. They are kept in
-memory only: after a restart of the server they are gone.
+The newest lines of a host are in the panel at the bottom of its page, under **Log**. At the
+right, choose the agent or one plugin; a plugin that wrote something shows how many lines. They
+are kept in memory only: after a restart of the server they are gone. Reading them needs
+`hosts:logs`. The first entry, **Host preparation**, is about [how its plugins were
+installed](hosts.md#a-new-host).
 
 Each project sets which lines are sent, in **Settings → Data collection**:
 

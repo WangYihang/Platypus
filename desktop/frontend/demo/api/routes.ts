@@ -33,6 +33,7 @@ import { neighbourRoutes } from "./neighbours";
 import { networkSecurityRoutes } from "./network_security";
 import { packageAuditRoutes } from "./package_audit";
 import { pluginRoutes } from "./plugins";
+import { hostLogRoutes } from "./host_logs";
 import { preparationRoutes } from "./preparation";
 import { problemRoutes } from "./problems";
 import { projectRoutes } from "./project";
@@ -53,5 +54,5 @@ import type { Routes } from "./server";
 
 /** The first route that fits answers, so a named one comes before one with a parameter. */
 export const routes: Routes = noted(collecting({
-    ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...containerRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...logSearchRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...alertMuteRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...activityRoutes, ...inspectionRoutes, ...backupRoutes, ...compareRoutes, ...desktopRoutes, ...developerRoutes, ...environmentRoutes, ...hardwareRoutes, ...neighbourRoutes, ...packageAuditRoutes, ...preparationRoutes, ...problemRoutes, ...vulnerabilityRoutes, ...packageUpdateRoutes, ...accessRoutes, ...accountTokenRoutes, ...adminRoutes, ...bulkTaskRoutes, ...scriptRoutes, ...enrollmentRoutes, ...marketplaceRoutes, ...projectSettingRoutes, ...reportRoutes, ...tunnelRoutes,
+    ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...containerRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...logSearchRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...alertMuteRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...activityRoutes, ...inspectionRoutes, ...backupRoutes, ...compareRoutes, ...desktopRoutes, ...developerRoutes, ...environmentRoutes, ...hardwareRoutes, ...neighbourRoutes, ...packageAuditRoutes, ...hostLogRoutes, ...preparationRoutes, ...problemRoutes, ...vulnerabilityRoutes, ...packageUpdateRoutes, ...accessRoutes, ...accountTokenRoutes, ...adminRoutes, ...bulkTaskRoutes, ...scriptRoutes, ...enrollmentRoutes, ...marketplaceRoutes, ...projectSettingRoutes, ...reportRoutes, ...tunnelRoutes,
 }));

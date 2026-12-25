@@ -3,6 +3,7 @@ package logingest
 import (
 	"context"
 	"io"
+	"maps"
 	"net"
 	"strings"
 	"sync"
@@ -223,6 +224,9 @@ func TestRecentQuery(t *testing.T) {
 	}
 	if got := hub.Recent("a1", Query{Source: "agent", Limit: 1}); len(got) != 1 || got[0].Message != "agent 2" {
 		t.Errorf("source filter + limit keeps the newest: %+v", got)
+	}
+	if got := hub.Counts("a1"); !maps.Equal(got, map[string]int{"": 2, "p": 1, "q": 1}) {
+		t.Errorf("counts: %v", got)
 	}
 	if got := hub.Recent("nobody", Query{}); got == nil || len(got) != 0 {
 		t.Errorf("unknown agent: %#v", got)
