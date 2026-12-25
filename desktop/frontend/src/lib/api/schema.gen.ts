@@ -4459,6 +4459,11 @@ export interface InspectResponse {
      */
     publisher_status?: "system" | "trusted" | "marketplace" | "unknown";
     requires_features?: string[];
+    /**
+     * SecretFields are JSON pointers of the settings that take a secret of the
+     * project: the plugin can read the value of each that it is given.
+     */
+    secret_fields?: string[];
     sig_file: string;
     version: string;
     /** WithdrawnReason is set if the plugin index withdrew the version. */
@@ -5457,6 +5462,11 @@ export interface MarketplaceBuildInfo {
     plugin_id: string;
     publisher_key_id?: string;
     requires_features?: string[];
+    /**
+     * SecretFields are JSON pointers of the settings that take a secret of the
+     * project: the plugin can read the value of each that it is given.
+     */
+    secret_fields?: string[];
     sig_file: string;
     version: string;
 }

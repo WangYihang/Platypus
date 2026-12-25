@@ -51236,6 +51236,13 @@
                         "type": "string"
                     }
                 },
+                "secret_fields": {
+                    "description": "SecretFields are JSON pointers of the settings that take a secret of the\nproject: the plugin can read the value of each that it is given.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "sig_file": {
                     "type": "string"
                 },
@@ -52426,6 +52433,13 @@
                     "type": "string"
                 },
                 "requires_features": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "secret_fields": {
+                    "description": "SecretFields are JSON pointers of the settings that take a secret of the\nproject: the plugin can read the value of each that it is given.",
                     "type": "array",
                     "items": {
                         "type": "string"

@@ -15343,6 +15343,13 @@ definitions:
         items:
           type: string
         type: array
+      secret_fields:
+        description: |-
+          SecretFields are JSON pointers of the settings that take a secret of the
+          project: the plugin can read the value of each that it is given.
+        items:
+          type: string
+        type: array
       sig_file:
         type: string
       version:
@@ -16258,6 +16265,13 @@ definitions:
       publisher_key_id:
         type: string
       requires_features:
+        items:
+          type: string
+        type: array
+      secret_fields:
+        description: |-
+          SecretFields are JSON pointers of the settings that take a secret of the
+          project: the plugin can read the value of each that it is given.
         items:
           type: string
         type: array

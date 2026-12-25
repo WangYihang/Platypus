@@ -4214,8 +4214,11 @@ type InspectResponse struct {
 	// One of: system, trusted, marketplace, unknown
 	PublisherStatus  string   `json:"publisher_status,omitzero"`
 	RequiresFeatures []string `json:"requires_features,omitzero"`
-	SigFile          string   `json:"sig_file"`
-	Version          string   `json:"version"`
+	// SecretFields are JSON pointers of the settings that take a secret of the
+	// project: the plugin can read the value of each that it is given.
+	SecretFields []string `json:"secret_fields,omitzero"`
+	SigFile      string   `json:"sig_file"`
+	Version      string   `json:"version"`
 	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitzero"`
 }
@@ -5151,8 +5154,11 @@ type MarketplaceBuildInfo struct {
 	PluginID         string            `json:"plugin_id"`
 	PublisherKeyID   string            `json:"publisher_key_id,omitzero"`
 	RequiresFeatures []string          `json:"requires_features,omitzero"`
-	SigFile          string            `json:"sig_file"`
-	Version          string            `json:"version"`
+	// SecretFields are JSON pointers of the settings that take a secret of the
+	// project: the plugin can read the value of each that it is given.
+	SecretFields []string `json:"secret_fields,omitzero"`
+	SigFile      string   `json:"sig_file"`
+	Version      string   `json:"version"`
 }
 
 type MatchBlock struct {
