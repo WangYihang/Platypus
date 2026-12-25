@@ -3468,11 +3468,13 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 type OpenDesktopQuery struct {
 	// What the user was told about the recording: another value than it is ends the desktop
 	Recorded *bool `url:"recorded"`
+	// For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>
+	Certificate string `url:"certificate"`
 }
 
 // OpenDesktop: Open the desktop of a host
-// A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
-// the host itself. A program sends its token in the Authorization header; a browser
+// A WebSocket that speaks RFB, the protocol of VNC, or RDP beginning with
+// RDCleanPath, with a desktop on a port of the host itself. A program sends its token in the Authorization header; a browser
 // cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
 // Both switches must be on, and the project must list the port. Whoever opens it
 // signs in at the desktop as with any VNC viewer; the server never learns the password.
@@ -4187,7 +4189,7 @@ func (c *Client) SecurityScan(ctx context.Context, pid string, hid string, body 
 
 // SetDesktopPolicy: Change the remote desktop settings of a project
 // Replaces all of them, also for open desktops: one that is not allowed any more
-// ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+// ends. A desktop is named by protocol and port, such as vnc:5900 or rdp:3389. Needs
 // projects:settings.
 func (c *Client) SetDesktopPolicy(ctx context.Context, pid string, body *DesktopPolicyRequest) (*DesktopPolicyResponse, error) {
 	return call[DesktopPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/desktop_policy", body: body})

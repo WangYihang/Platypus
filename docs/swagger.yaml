@@ -20235,8 +20235,8 @@ paths:
   /api/v1/projects/{pid}/agents/{agent_id}/desktop/ws:
     get:
       description: |-
-        A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
-        the host itself. A program sends its token in the Authorization header; a browser
+        A WebSocket that speaks RFB, the protocol of VNC, or RDP beginning with
+        RDCleanPath, with a desktop on a port of the host itself. A program sends its token in the Authorization header; a browser
         cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
         Both switches must be on, and the project must list the port. Whoever opens it
         signs in at the desktop as with any VNC viewer; the server never learns the password.
@@ -20261,6 +20261,7 @@ paths:
       - description: The protocol
         enum:
         - vnc
+        - rdp
         in: query
         name: protocol
         required: true
@@ -20277,6 +20278,12 @@ paths:
         in: query
         name: recorded
         type: boolean
+      - description: 'For RDP: the SHA-256 in hex of the certificate that the user
+          accepts. One that nobody accepted ends the desktop with desktop_certificate:
+          new:<SHA-256>, or changed:<SHA-256>'
+        in: query
+        name: certificate
+        type: string
       responses:
         "200":
           description: 'never: it answers 101 and becomes the WebSocket'
@@ -24938,7 +24945,7 @@ paths:
       - application/json
       description: |-
         Replaces all of them, also for open desktops: one that is not allowed any more
-        ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+        ends. A desktop is named by protocol and port, such as vnc:5900 or rdp:3389. Needs
         projects:settings.
       operationId: set_desktop_policy
       parameters:

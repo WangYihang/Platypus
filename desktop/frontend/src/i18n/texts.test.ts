@@ -10,7 +10,7 @@ const FILES: Record<string, object> = import.meta.glob("./locales/*/*.json", { i
 type Texts = Map<string, string>;
 
 // Only in Chinese: English shows what the server and plugins sent. A test in
-// scripts/finding_texts compares the two. The details are loaded with them.
+// scripts/finding_texts compares the two. The details are loaded with the frame.
 const FINDINGS = "findings";
 const CHINESE_ONLY = [FINDINGS, "details"];
 

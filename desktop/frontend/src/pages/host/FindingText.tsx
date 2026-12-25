@@ -17,7 +17,7 @@ interface Finding {
 
 // Of these the server writes the evidence itself, a detail in each line.
 const evidence = (f: Finding) =>
-    /^(hardware|services)\./.test(f.check_id) ? f.evidence.split("\n").map(detailText).join("\n") : f.evidence;
+    /^(hardware|services|package_audit)\./.test(f.check_id) ? f.evidence.split("\n").map(detailText).join("\n") : f.evidence;
 
 // FindingText is what a security finding says: what is wrong, where, and
 // what to do.

@@ -33,12 +33,13 @@ var (
 // desktopScene is a host with a desktop that rings all the time.
 type desktopScene struct {
 	*agentServer
-	agent   *link.Session
-	root    string
-	member  string
-	port    int
-	project string
-	cut     chan struct{} // the desktop's end was cut
+	agent    *link.Session
+	root     string
+	member   string
+	port     int
+	project  string
+	listener net.Listener
+	cut      chan struct{} // the desktop's end was cut
 }
 
 func newDesktopScene(t *testing.T) *desktopScene {
@@ -47,7 +48,7 @@ func newDesktopScene(t *testing.T) *desktopScene {
 	desktop, err := net.Listen("tcp", "127.0.0.1:0")
 	must(t, err)
 	t.Cleanup(func() { _ = desktop.Close() })
-	s := &desktopScene{agentServer: a, project: "/api/v1/projects/" + a.here.id, port: desktop.Addr().(*net.TCPAddr).Port, cut: make(chan struct{})}
+	s := &desktopScene{agentServer: a, project: "/api/v1/projects/" + a.here.id, port: desktop.Addr().(*net.TCPAddr).Port, cut: make(chan struct{}), listener: desktop}
 	go func() {
 		conn, err := desktop.Accept()
 		if err != nil {

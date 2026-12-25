@@ -40,6 +40,7 @@ import ContainerSheet from "./ContainerSheet";
 import { useCollectWhenOpened } from "./useCollectWhenOpened";
 import { nameOf, useContainerActions } from "./useContainerActions";
 import { useT, word } from "@/i18n";
+import { reasonText } from "@/lib/detailText";
 
 const FILTERS = ["state", "flags", "runtime"] as const;
 const IMAGE_FILTERS = ["use"] as const;
@@ -142,7 +143,7 @@ function Runtimes({ runtimes }: { runtimes: RuntimeStatus[] }) {
                                 </Badge>
                                 {r.version && <span>{r.version}</span>}
                                 {r.message && (
-                                    <span className="min-w-0 text-xs wrap-anywhere text-text-secondary">{r.message}</span>
+                                    <span className="min-w-0 text-xs wrap-anywhere text-text-secondary">{reasonText(r.message)}</span>
                                 )}
                             </div>
                         ),

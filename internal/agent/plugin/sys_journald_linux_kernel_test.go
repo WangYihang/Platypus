@@ -48,7 +48,8 @@ func TestSysJournald_Kernel(t *testing.T) {
 		t.Skipf("the journal has %d entries, %d of programs: nothing to tell apart", all, programs)
 	}
 	// Programs can write to the kernel's log too, as journald does.
-	if kernelPrograms, kernel := query(true); kernel == 0 || kernel >= all || kernelPrograms >= programs {
+	// Both may be cut at the limit, so only the share of programs tells.
+	if kernelPrograms, kernel := query(true); kernel == 0 || kernelPrograms*all >= programs*kernel {
 		t.Errorf("%d entries, %d of programs; all: %d and %d", kernel, kernelPrograms, all, programs)
 	}
 }

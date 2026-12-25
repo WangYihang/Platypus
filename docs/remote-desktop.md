@@ -1,8 +1,8 @@
 # Remote desktop
 
 See the desktop of a host in the browser, and use it with mouse and keyboard. The
-desktop must already run on the host as a VNC server: Platypus does not start or
-install one. The agent connects to it on the host itself, so its port does not
+desktop must already be there, as the Remote Desktop of Windows (RDP) or as a VNC
+server: Platypus does not start or install one. The agent connects to it on the host itself, so its port does not
 have to be open to the network.
 
 [中文](zh/remote-desktop.md)
@@ -23,8 +23,9 @@ It is off until it is on in both places:
 2. **The project**: *Settings → Remote desktop* in the project (needs
    `projects:settings`). Here are also:
    - **Desktops of the hosts**: the ports where a host may have one, at first
-     `vnc:5900`. A second desktop is usually `vnc:5901`. No other port can be
-     opened, and only on the host itself.
+     `vnc:5900`. A second desktop is usually `vnc:5901`, and a Windows host has
+     `rdp:3389`: add it if you need it. No other port can be opened, and only on the
+     host itself.
    - **Send the clipboard**, off at first. See
      [what to know before](#what-to-know-before).
 
@@ -36,15 +37,20 @@ An agent started with `--no-forwarding` opens no desktop either.
 
 ## Prepare a host
 
-Any VNC server will do that signs in with a VNC password, or without one. Let it
+**Windows** has all that is needed, except on the Home editions: turn on *Settings →
+System → Remote Desktop*, and leave *Require devices to use Network Level Authentication*
+on. Without it Platypus refuses, as the server could then read the password. Who signs in
+must be an administrator or in the group *Remote Desktop Users*. Tried with Windows
+Server 2022. xrdp on Linux has no such sign-in: use VNC there.
+
+For the others any VNC server will do that signs in with a VNC password, or without one. Let it
 listen on `127.0.0.1` only: the agent is on the same machine.
 
 | System | For example |
 |---|---|
 | Linux, a desktop of its own | TigerVNC: `vncpasswd`, then `vncserver -localhost yes :1` is port 5901 |
-| Linux, the screen that is there (X11) | `x11vnc -storepasswd`, then `x11vnc -localhost -forever -usepw -display :0` is port 5900 |
+| Linux, the screen that is there (X11) | `x11vnc -storepasswd`, then `x11vnc -localhost -forever -usepw -skip_lockkeys -display :0` is port 5900. Without `-skip_lockkeys`, Caps Lock turns small and capital letters round |
 | macOS | *System Settings → General → Sharing → Screen Sharing*, with *VNC viewers may control screen with password*. Not tried yet |
-| Windows | A VNC server such as TightVNC, which must be told to accept connections from the same computer (*Allow loopback connections*). Not tried yet |
 
 A desktop that offers only encrypted sign-ins (VeNCrypt, RA2) cannot be opened. The
 way from the browser over the server to the agent is encrypted in any case.
@@ -58,14 +64,38 @@ Platypus does not store it.
 - **Full screen**, and **Ctrl+Alt+Del**, which your own computer would keep for itself.
 - **The box beside them** is for an input method, for example for Chinese: write there
   and press Enter. TigerVNC takes every character; other servers may take only those of
-  their keyboard layout.
-- **Quality**: choose *For slow networks* if the picture lags.
+  their keyboard layout, and QEMU drops the rest without a word. Pasting
+  takes every character with TigerVNC, but not with x11vnc.
+- **Quality**: choose *For slow networks* if the picture lags. If your connection suddenly gets
+  very slow, keys may wait up to a minute behind the pictures that are on their way.
+- **If the connection is lost**, for example as the computer slept for more than 5 minutes,
+  choose **Connect** and sign in again. What was open on the host is still there.
 - **The size** of the desktop follows the page if the VNC server can do that. Otherwise
   the picture is made smaller.
 - **Paste** with the button or with Ctrl+V (Cmd+V), if the project sends the clipboard.
+  QEMU shares its clipboard only if it runs with `qemu-vdagent` and the guest with `spice-vdagent`.
 
 For a whole day of work a VNC program of your own is better: open a tunnel with
 [port forwarding](port-forwarding.md).
+
+### Windows
+
+You sign in before the desktop opens, with an account of the host or of its domain
+(`DOMAIN\name`). The password goes to the host encrypted, so the server cannot read it, and
+Platypus does not store it.
+
+**The certificate.** The first time, the page shows the fingerprint of the desktop's
+certificate, with a command that shows it on the host. Compare them: your password goes to
+whoever has this certificate. Platypus remembers it for this host, for all users, and asks
+again when it changes. The activity log has who accepted one, and which one it replaced.
+
+- Windows shows each account's own session. If the account is in use at the screen of the
+  host, that screen is locked, and if somebody else opens the same one, yours ends.
+- **The keys** go to Windows by their place, and Windows reads them by the keyboard layout
+  of the session. The box for input methods sends the characters themselves.
+- **There is no clipboard, no sound and no choice of quality** with RDP yet, and the desktop
+  keeps the size that it had when it was opened.
+- **The picture can lag by some seconds** when very much moves, such as a film on a large screen.
 
 ## What to know before
 
@@ -81,6 +111,9 @@ For a whole day of work a VNC program of your own is better: open a tunnel with
 - **A VNC password is weak.** It has at most 8 characters. The password itself is not sent, but
   who reads the traffic on the host, or has taken over the server, can find it from
   the sign-in.
+- **The sign-in of Windows** passes through the server encrypted. Who has taken over the
+  server cannot read the password from it, but can try out guesses against it: a long
+  password withstands that.
 - **The activity log** has who opened which desktop, how long it was open and why it
   ended. What was on it is in [the recording](#the-recording).
 
@@ -102,6 +135,9 @@ jump, play at up to 8 times the speed, skip pauses, and hide the keys.
   pasted texts take `recordings:read-input`**, which only Admin has at first; each look at
   them is in the activity log as `recording.input_read`. What the screen showed is in the
   picture for everybody, as it is with terminals.
+- **With RDP, the keys are written as on a US keyboard**, because Windows is told only their
+  places. On another layout some characters are different ones; what the host made of them
+  is in the picture.
 - Half a minute of work in a terminal took about 1 MB, a desktop where nothing
   happens takes almost nothing. When there is more than 1 GB an hour, such as a film, the
   recording keeps one picture every 5 seconds until it is calm again; the time line and
@@ -132,7 +168,9 @@ replicas, 10 on each of them.
 | The page says | What to do |
 |---|---|
 | No desktop answers on this port | Is the VNC server running, and on this port? On the host: `ss -ltn`. It must listen on `127.0.0.1` |
-| It cannot be shown | The program on this port is not a VNC server, or offers only sign-ins that Platypus does not have |
+| It cannot be shown | The program on this port is not a VNC server or a Windows desktop, or offers only sign-ins that Platypus does not have. The text after it says which |
+| The user name or the password is wrong | For an account of a domain write `DOMAIN\name`. After several wrong ones Windows locks the account for a while |
+| This account may not sign in at the desktop | Add it to the group *Remote Desktop Users* on the host |
 | The desktop refused the sign-in | The password of the VNC server is wrong. After a few wrong ones many servers wait before they allow another try |
 | The desktop does not open, as it cannot be recorded | Is the disk of the server full? The log of the server has the reason |
 | The agent does not connect to ports | [Upgrade the agent](upgrading.md), or it was started with `--no-forwarding` |

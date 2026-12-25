@@ -117,8 +117,8 @@ let next: Language = "en-US";
 
 async function load(lang: Language, namespaces: Iterable<Namespace>) {
     await Promise.all(
-        // The details of problems go with the findings.
-        [...namespaces].flatMap((ns) => (ns === "findings" ? [ns, DETAILS] : ns)).map(async (ns) => {
+        // Every page may show an error that has a form.
+        [...namespaces].flatMap((ns) => (ns === "common" ? [ns, DETAILS] : ns)).map(async (ns) => {
             const file = files[`./locales/${lang}/${ns}.json`];
             // Findings and details have no file in English.
             if (file && !i18n.hasResourceBundle(lang, ns)) i18n.addResourceBundle(lang, ns, await file());

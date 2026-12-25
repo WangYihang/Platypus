@@ -2377,8 +2377,8 @@ export class Operations {
 
     /**
      * Open the desktop of a host
-     * A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
-     * the host itself. A program sends its token in the Authorization header; a browser
+     * A WebSocket that speaks RFB, the protocol of VNC, or RDP beginning with
+     * RDCleanPath, with a desktop on a port of the host itself. A program sends its token in the Authorization header; a browser
      * cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
      * Both switches must be on, and the project must list the port. Whoever opens it
      * signs in at the desktop as with any VNC viewer; the server never learns the password.
@@ -2389,7 +2389,7 @@ export class Operations {
      * @param protocol The protocol
      * @param port The port on the host
      */
-    openDesktop(pid: string, agentId: string, protocol: "vnc" | (string & {}), port: number, query?: OpenDesktopQuery): Promise<void> {
+    openDesktop(pid: string, agentId: string, protocol: "vnc" | "rdp" | (string & {}), port: number, query?: OpenDesktopQuery): Promise<void> {
         return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/desktop/ws`, { query: { protocol: protocol, port: port, ...query } });
     }
 
@@ -3044,7 +3044,7 @@ export class Operations {
     /**
      * Change the remote desktop settings of a project
      * Replaces all of them, also for open desktops: one that is not allowed any more
-     * ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+     * ends. A desktop is named by protocol and port, such as vnc:5900 or rdp:3389. Needs
      * projects:settings.
      */
     setDesktopPolicy(pid: string, body: t.DesktopPolicyRequest): Promise<t.DesktopPolicyResponse> {
@@ -4693,6 +4693,8 @@ export interface ListWatchedFilesQuery {
 export interface OpenDesktopQuery {
     /** What the user was told about the recording: another value than it is ends the desktop */
     recorded?: boolean;
+    /** For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256> */
+    certificate?: string;
 }
 
 /** What pluginLogs can be asked for. */

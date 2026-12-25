@@ -62,7 +62,7 @@ import { HostActionButton } from "./HostContext";
 import PluginItem from "./PluginItem";
 import { lazyPart } from "@/components/lazyPart";
 import { t, useT, withTexts } from "@/i18n";
-import { pluginName } from "@/lib/pluginName";
+import { pluginAbout, pluginName } from "@/lib/pluginName";
 
 const UpgradePluginDialog = lazyPart(withTexts(() => import("./plugins/UpgradePluginDialog"), "plugins"), ({ open, onClose }) => ({
     open,
@@ -648,7 +648,7 @@ function AvailablePluginRow({
             id={plugin.id}
             name={pluginName(plugin)}
             version={plugin.version}
-            description={plugin.description}
+            description={pluginAbout(plugin)}
             capabilities={plugin.capabilities}
             actions={
                 <Button size="sm" variant="outline" onClick={onInstall} loading={installing}>

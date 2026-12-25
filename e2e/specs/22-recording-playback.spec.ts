@@ -249,6 +249,15 @@ test.describe("recording playback", () => {
                         `[${label}] sub-floor resize event in cast: ${cols}x${rows} (line: ${line})`,
                     ).toBe(true);
                 }
+
+                // It is a dialog: Tab stays in it, and closing it leads back.
+                for (let i = 0; i < 12; i++) {
+                    await page.keyboard.press("Tab");
+                    expect(await preview.evaluate((e) => e.contains(document.activeElement))).toBe(true);
+                }
+                await page.keyboard.press("Escape");
+                await expect(preview).toHaveCount(0);
+                await expect(page.getByRole("button", { name: "Preview", exact: true }).first()).toBeFocused();
             }
         });
     }

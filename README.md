@@ -39,7 +39,7 @@ The hosts, users and findings in the pictures are examples.
 - [Alerts](./docs/alerts.md) by Slack, Telegram, email, phone push or webhook
 - [Bulk actions](./docs/hosts.md#bulk-actions) on many hosts: commands, [saved scripts](./docs/scripts.md) by hand or on a schedule, [updates](./docs/inventory/software.md#installing-updates), agent upgrades and plugins
 - [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, or to [all of that network as with a VPN](./docs/port-forwarding.md#a-whole-network-as-with-a-vpn), and [hosts that reach the server only through another host](./docs/hosts-behind-hosts.md)
-- The [remote desktop](./docs/remote-desktop.md) of a host in the browser, over VNC
+- The [remote desktop](./docs/remote-desktop.md) of a host in the browser, over RDP or VNC
 - [Plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox
 - [Roles](./docs/permissions.md) for each project, and a [second factor](./docs/hardening.md#a-second-factor) to sign in
 - A [REST API](./docs/api.md) with [SDKs](./docs/sdk.md) for Python, Go and TypeScript, and an [MCP server](./docs/mcp.md) for AI clients

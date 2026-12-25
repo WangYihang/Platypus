@@ -23,7 +23,7 @@ export default function ApiOperation({ op }: { op: Operation }) {
                         {op.parameters.map((p) => (
                             <li key={`${p.in} ${p.name}`}>
                                 <code>{p.name}</code>{" "}
-                                <span className="note">{[p.type, t(`help:api.in.${p.in}`), ...(p.required ? [t("help:api.required")] : [])].join(", ")}</span>
+                                <span className="note">{[p.type, t(`help:api.in.${p.in}`), ...(p.required ? [t("help:api.required")] : [])].join(t("common:comma"))}</span>
                                 {p.description && <p lang="en">{p.description}</p>}
                                 <Values values={p.values} />
                             </li>
@@ -34,7 +34,7 @@ export default function ApiOperation({ op }: { op: Operation }) {
             {op.body && (
                 <>
                     <h3>{t("help:api.body")}</h3>
-                    <p className="note"><code>{op.body.contentType}</code>{!op.body.required && `, ${t("help:api.optionalBody")}`}</p>
+                    <p className="note"><code>{op.body.contentType}</code>{!op.body.required && `${t("common:comma")}${t("help:api.optionalBody")}`}</p>
                     <ApiFields fields={op.body.fields} request />
                 </>
             )}
@@ -97,7 +97,7 @@ function Needs({ op }: { op: Operation }) {
     return (
         <p>
             <span className="note">{t("help:api.needs")}</span>{" "}
-            {needs.map((n) => [n, ", "])}
+            {needs.map((n) => [n, t("common:comma")])}
             {how}
         </p>
     );

@@ -42,8 +42,8 @@ type desktopsHandler struct{ ops *operations.Service }
 // open handles GET /projects/:pid/agents/:agent_id/desktop/ws.
 //
 // @Summary     Open the desktop of a host
-// @Description A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
-// @Description the host itself. A program sends its token in the Authorization header; a browser
+// @Description A WebSocket that speaks RFB, the protocol of VNC, or RDP beginning with
+// @Description RDCleanPath, with a desktop on a port of the host itself. A program sends its token in the Authorization header; a browser
 // @Description cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
 // @Description Both switches must be on, and the project must list the port. Whoever opens it
 // @Description signs in at the desktop as with any VNC viewer; the server never learns the password.
@@ -55,9 +55,10 @@ type desktopsHandler struct{ ops *operations.Service }
 // @Tags        desktops
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       protocol query string true "The protocol" Enums(vnc)
+// @Param       protocol query string true "The protocol" Enums(vnc, rdp)
 // @Param       port query int true "The port on the host" example(5900)
 // @Param       recorded query bool false "What the user was told about the recording: another value than it is ends the desktop"
+// @Param       certificate query string false "For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>"
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
 // @Failure     400 {object} errorJSON "not a WebSocket, or no such protocol"
 // @Failure     403 {object} deniedJSON "missing desktops:open"
@@ -68,7 +69,7 @@ type desktopsHandler struct{ ops *operations.Service }
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/desktop/ws [get]
 func (h *desktopsHandler) open(c *gin.Context) {
 	d, err := h.ops.OpenDesktop.Do(c.Request.Context(), restCaller(c), &operations.DesktopRequest{
-		HostTarget: restAgentTarget(c), Protocol: c.Query("protocol"), Port: c.Query("port"), Recorded: c.Query("recorded"),
+		HostTarget: restAgentTarget(c), Protocol: c.Query("protocol"), Port: c.Query("port"), Recorded: c.Query("recorded"), Certificate: c.Query("certificate"),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -170,7 +171,7 @@ func writeDesktopPolicy(c *gin.Context, p *operations.DesktopPolicyView, err err
 //
 // @Summary     Change the remote desktop settings of a project
 // @Description Replaces all of them, also for open desktops: one that is not allowed any more
-// @Description ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+// @Description ends. A desktop is named by protocol and port, such as vnc:5900 or rdp:3389. Needs
 // @Description projects:settings.
 // @ID          set_desktop_policy
 // @Tags        desktops

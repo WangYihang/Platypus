@@ -26,9 +26,9 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ### Remote desktop
 
-- [The desktop of a host in the browser](remote-desktop.md), over VNC, for a desktop that
-  already runs there. An administrator turns it on, for the server and for each project. It was
-  not tried with macOS and Windows yet.
+- [The desktop of a host in the browser](remote-desktop.md): over RDP on Windows, elsewhere
+  over a VNC server that already runs. An administrator turns it on, for the server and for
+  each project. It was tried with Windows Server 2022, and not with macOS yet.
 - Every desktop is recorded with all input, unless recording is turned off for the server. The
   player shows the pointer, the clicks and the keys.
 
