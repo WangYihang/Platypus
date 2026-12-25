@@ -347,20 +347,20 @@ func ObjectMissing(err error, kind string) bool {
 	return KindOf(err) == apierror.CodeNotFound && err.Error() == kind+" not found"
 }
 
-// resolveGrants turns g into the permissions the caller must hold and
-// sets them on res, the resource the call is authorized on.
+// resolveGrants turns g into what the caller must hold and sets it on res,
+// the resource the call is authorized on.
 func (s *Service) resolveGrants(ctx context.Context, res *authz.Resource, g *GrantRef) error {
 	roles, err := s.grantRoles(ctx, res.ProjectID, g)
 	if err != nil {
 		return err
 	}
-	perms, err := s.rolePermissions(ctx, roles...)
+	res.Grants, err = s.givenByRoles(ctx, roles...)
 	if err != nil {
 		return err
 	}
-	res.Grants = append(perms, g.Permissions...)
-	slices.Sort(res.Grants)
-	res.Grants = slices.Compact(res.Grants)
+	if err := s.addGiven(ctx, &res.Grants, g); err != nil {
+		return err
+	}
 	if !res.Server {
 		return nil
 	}
@@ -370,18 +370,42 @@ func (s *Service) resolveGrants(ctx context.Context, res *authz.Resource, g *Gra
 	return err
 }
 
-// projectGrants are the permissions a server-wide change acts over in
-// single projects: those of a user's role in each of their projects, and
-// those of an edited role (perms) wherever a member has it.
-func (s *Service) projectGrants(ctx context.Context, perms []string, g *GrantRef) (map[string][]string, error) {
-	out := map[string][]string{}
+// addGiven adds the permissions that g names itself. For an edited role they
+// are what it will give: a field that does not change is as it was.
+func (s *Service) addGiven(ctx context.Context, given *authz.Given, g *GrantRef) error {
+	perms, hostUser := g.Permissions, ""
+	if g.EditedRole != "" && (g.Permissions == nil || g.HostUser == nil) {
+		role, err := s.db.Roles().Get(ctx, g.EditedRole)
+		if errors.Is(err, storage.ErrNotFound) {
+			role, err = &storage.Role{}, nil
+		}
+		if err != nil {
+			return &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
+		}
+		if hostUser = role.HostUser; perms == nil {
+			perms = role.Permissions
+		}
+	}
+	if g.HostUser != nil {
+		hostUser = *g.HostUser
+	}
+	given.Add(perms, hostUser)
+	given.Compact()
+	return nil
+}
+
+// projectGrants is what a server-wide change acts over in single projects: that
+// of a user's role in each of their projects, and that of an edited role
+// (given) wherever a member has it.
+func (s *Service) projectGrants(ctx context.Context, given authz.Given, g *GrantRef) (map[string]authz.Given, error) {
+	out := map[string]authz.Given{}
 	if g.EditedRole != "" {
 		ids, err := s.db.Projects().IDsUsingRole(ctx, g.EditedRole)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
 		}
 		for _, pid := range ids {
-			out[pid] = perms
+			out[pid] = given
 		}
 	}
 	if g.UserProjects != "" {
@@ -390,7 +414,7 @@ func (s *Service) projectGrants(ctx context.Context, perms []string, g *GrantRef
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
 		}
 		for pid, role := range roles {
-			if out[pid], err = s.rolePermissions(ctx, string(role)); err != nil {
+			if out[pid], err = s.givenByRoles(ctx, string(role)); err != nil {
 				return nil, err
 			}
 		}
@@ -398,19 +422,18 @@ func (s *Service) projectGrants(ctx context.Context, perms []string, g *GrantRef
 	return out, nil
 }
 
-// rolePermissions are the permissions of the roles together; an unknown
-// role has none.
-func (s *Service) rolePermissions(ctx context.Context, roles ...string) ([]string, error) {
-	var out []string
+// givenByRoles is what the roles give together; an unknown role gives nothing.
+func (s *Service) givenByRoles(ctx context.Context, roles ...string) (authz.Given, error) {
+	var out authz.Given
 	for _, role := range roles {
 		r, err := s.db.Roles().Get(ctx, role)
 		if errors.Is(err, storage.ErrNotFound) {
 			continue
 		}
 		if err != nil {
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
+			return authz.Given{}, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
 		}
-		out = append(out, r.Permissions...)
+		out.Add(r.Permissions, r.HostUser)
 	}
 	return out, nil
 }

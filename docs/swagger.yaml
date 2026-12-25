@@ -12864,6 +12864,12 @@ definitions:
     properties:
       description:
         type: string
+      host_user:
+        description: |-
+          HostUser is the user of the hosts that people with the role work as,
+          "" for the agent's own; only for a role in projects.
+        example: deploy
+        type: string
       is_global:
         type: boolean
       is_project:
@@ -15112,6 +15118,11 @@ definitions:
         type: string
       description:
         type: string
+      host_user:
+        description: |-
+          HostUser is the user of the hosts that people with the role work as;
+          absent for the agent's own, often root.
+        type: string
       is_builtin:
         type: boolean
       is_global:
@@ -15145,6 +15156,11 @@ definitions:
         type: string
       document:
         type: object
+      host_user:
+        description: |-
+          HostUser is the user of the hosts that people with the role work as;
+          absent for the agent's own, often root.
+        type: string
       is_builtin:
         type: boolean
       is_global:
@@ -15962,6 +15978,10 @@ definitions:
           have one.
         type: string
       description:
+        type: string
+      host_user:
+        description: HostUser "" is the agent's own user.
+        example: deploy
         type: string
       is_global:
         type: boolean
@@ -17853,6 +17873,7 @@ paths:
       tags:
       - roles
       x-example:
+        host_user: deploy
         is_project: true
         name: Deployer
         permissions:
@@ -17986,6 +18007,7 @@ paths:
       tags:
       - roles
       x-example:
+        host_user: deploy
         name: Deployer
       x-permissions:
       - admin:roles

@@ -263,7 +263,7 @@ func (s *Service) openRecordingCast(ctx context.Context, c *Call, _ *RecordingRe
 func (s *Service) recordingWithInput(ctx context.Context, c *Call, kind string) (*storage.TerminalRecording, error) {
 	rec := recordingOf(c)
 	c.setTarget("recording", rec.ID, "")
-	if err := s.authz.Authorize(ctx, &c.Caller.Principal, authz.RecordingsReadInput, c.Resource); err != nil {
+	if _, err := s.authz.Authorize(ctx, &c.Caller.Principal, authz.RecordingsReadInput, c.Resource); err != nil {
 		return nil, refuse(fromAuthz(err))
 	}
 	return rec, s.readable(rec, kind)

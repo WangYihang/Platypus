@@ -185,11 +185,11 @@ func (s *Service) registerBulkTasks() {
 	}
 	s.ListBulkTasks = define(s, Spec{Name: "bulk_task_list", Action: authz.HostsRead}, s.listBulkTasks)
 	// The interceptor asks for the permission of the task's kind.
-	s.GetBulkTask = define(s, Spec{Name: "bulk_task_get", Action: authz.HostsRead}, s.getBulkTask)
-	s.ListBulkTaskHosts = define(s, Spec{Name: "bulk_task_hosts", Action: authz.HostsRead}, s.listBulkTaskHosts)
-	s.GetBulkTaskHost = define(s, Spec{Name: "bulk_task_host", Action: authz.HostsRead}, s.getBulkTaskHost)
+	s.GetBulkTask = define(s, Spec{Name: "bulk_task_get", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.getBulkTask)
+	s.ListBulkTaskHosts = define(s, Spec{Name: "bulk_task_hosts", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.listBulkTaskHosts)
+	s.GetBulkTaskHost = define(s, Spec{Name: "bulk_task_host", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.getBulkTaskHost)
 	s.CancelBulkTask = define(s, Spec{
-		Name: "bulk_task_cancel", Action: authz.HostsRead, SideEffect: Additive, Audit: audit("bulk_task.cancel"),
+		Name: "bulk_task_cancel", Action: authz.HostsRead, HostUser: HostUserNoHost, SideEffect: Additive, Audit: audit("bulk_task.cancel"),
 	}, s.cancelBulkTask)
 	// The new task draws on the rate limit through its own operation.
 	s.RetryBulkTask = define(s, Spec{

@@ -1,6 +1,6 @@
 # Terminals and commands as a chosen user of the host (#618)
 
-**Status: accepted, for v2.3.0.** The decisions are at the end. Step 1, the agent, is built. "Tried" means: as root on Linux.
+**Status: accepted, for v2.3.0.** The decisions are at the end. Built: step 1, the agent, and of step 2 the user in roles, who may give such a role, and the test over all routes. Until the calls to agents carry the user, commands and files are refused with such a role. "Tried" means: as root on Linux.
 
 **In one sentence: a role can name a user of the host, such as `deploy`, and whatever people with this role run or open on a host happens as that
 user, or not at all.**
@@ -53,7 +53,8 @@ Whoever may write files as root writes a cron job and is root. So files follow.
 
 ## Every place that must follow
 
-`authz.Authorize` returns the user together with the permission. The calls to agents go through one function, which adds it; today about 30 places call agents directly, so step 2 changes them and a guard forbids new ones. No operation passes it by hand. The test
+`authz.Authorize` returns the user together with the permission. The calls to agents go through one function, which adds it; today about 30 places call agents directly, so step 2 changes them and a guard forbids new ones. No operation passes it by hand. An operation that
+does not say how it works for such a role is refused, and a call or an open terminal ends when the role gets another user. The test
 calls every route and MCP tool as somebody whose role names a user, with an agent that writes down what arrives: **a program or file request without the wrapping fails the test**.
 
 | Place | With a user in the role |
@@ -73,11 +74,11 @@ calls every route and MCP tool as somebody whose role names a user, with an agen
 | SSH keys on many hosts; sending a file to many hosts | Refused: both write as root |
 | Inventory, inspections, reports, also of databases and web servers, alerts, metrics; upgrade or stop the agent | As today, by the agent |
 | Activity log, timeline, recordings, session list, bulk results | Show the user. A host without the user gets a code of its own, the others go on. For a schedule it counts as failed and opens the alert |
-| Members and roles | Only somebody whose own role names the same user, or none, may give such a role |
+| Members and roles | Somebody whose own role names a user may give, change or take away only roles that name the same user, or that hold nothing the name changes. Only roles for projects can name one, and no built-in role: make a copy |
 
 ## Upgrade
 
-Nothing changes until a role names a user. During a rolling update an older server does not know the name. So with a name, the permissions it changes (`hosts:exec`, `files:*`)
+Nothing changes until a role names a user. During a rolling update an older server does not know the name. So with a name, the permissions it changes (`hosts:exec`, `files:*`, `rpc:invoke`, `plugins:manage`)
 are stored in a place of their own: the old server sees a role without them and refuses.
 
 ## Steps, with estimated lines without tests
@@ -87,7 +88,7 @@ are stored in a place of their own: the old server sees a role without them and 
 | 1 | Agent: find the user, switch, environment, terminal, the wrapped request; Linux, then macOS and BSD on real machines | 700 |
 | 2 | Server: the user in roles and `Authorize`, wrapping, refusals, the test over all routes, activity log | 1200 |
 | 3 | Files on Linux; until then refused | 500 |
-| 4 | Role form, terminal, bulk results, JSON of roles, guide. **Only now can a role name a user** | 500 |
+| 4 | Role form (it says that desktops, port forwarding and reports are not affected), terminal, bulk results, guide | 500 |
 | 5 | Windows, if wanted | 900 |
 
 It needs nothing of #612, but both change `Authorize`: **#618 first**, as it is smaller. **Main risk:** a place that forgets

@@ -117,7 +117,7 @@ func (s *Service) registerAgentRPCs() {
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "connection.check", Target: TargetProject},
 	}, s.bulkConnect)
 	s.BulkSysInfo = define(s, Spec{
-		Name: "bulk_sysinfo", Action: authz.RPCInvoke, RateLimited: true,
+		Name: "bulk_sysinfo", Action: authz.RPCInvoke, HostUser: HostUserReport, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "agent.sysinfo.bulk", Target: TargetProject, Reads: true},
 	}, s.bulkSysInfo)
 	s.BulkPluginCall = define(s, Spec{

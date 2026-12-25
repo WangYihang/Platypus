@@ -2143,7 +2143,10 @@ type CreateResumableScheduleRequest struct {
 }
 
 type CreateRoleRequest struct {
-	Description *string  `json:"description,omitzero"`
+	Description *string `json:"description,omitzero"`
+	// HostUser is the user of the hosts that people with the role work as,
+	// "" for the agent's own; only for a role in projects.
+	HostUser    *string  `json:"host_user,omitzero"`
 	IsGlobal    *bool    `json:"is_global,omitzero"`
 	IsProject   *bool    `json:"is_project,omitzero"`
 	Name        string   `json:"name"`
@@ -6087,8 +6090,11 @@ type RoleChoice struct {
 }
 
 type RoleDTO struct {
-	CreatedAt   string   `json:"created_at"`
-	Description string   `json:"description,omitzero"`
+	CreatedAt   string `json:"created_at"`
+	Description string `json:"description,omitzero"`
+	// HostUser is the user of the hosts that people with the role work as;
+	// absent for the agent's own, often root.
+	HostUser    string   `json:"host_user,omitzero"`
 	IsBuiltin   bool     `json:"is_builtin"`
 	IsGlobal    bool     `json:"is_global"`
 	IsProject   bool     `json:"is_project"`
@@ -6102,13 +6108,16 @@ type RoleDetail struct {
 	CreatedAt   string         `json:"created_at"`
 	Description string         `json:"description,omitzero"`
 	Document    map[string]any `json:"document"`
-	IsBuiltin   bool           `json:"is_builtin"`
-	IsGlobal    bool           `json:"is_global"`
-	IsProject   bool           `json:"is_project"`
-	Name        string         `json:"name"`
-	Permissions []string       `json:"permissions,omitzero"`
-	Slug        string         `json:"slug"`
-	UpdatedAt   string         `json:"updated_at"`
+	// HostUser is the user of the hosts that people with the role work as;
+	// absent for the agent's own, often root.
+	HostUser    string   `json:"host_user,omitzero"`
+	IsBuiltin   bool     `json:"is_builtin"`
+	IsGlobal    bool     `json:"is_global"`
+	IsProject   bool     `json:"is_project"`
+	Name        string   `json:"name"`
+	Permissions []string `json:"permissions,omitzero"`
+	Slug        string   `json:"slug"`
+	UpdatedAt   string   `json:"updated_at"`
 }
 
 type Runtime struct {
@@ -7170,8 +7179,10 @@ type UpdateRoleRequest struct {
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code        *string `json:"code,omitzero"`
 	Description *string `json:"description,omitzero"`
-	IsGlobal    *bool   `json:"is_global,omitzero"`
-	IsProject   *bool   `json:"is_project,omitzero"`
+	// HostUser "" is the agent's own user.
+	HostUser  *string `json:"host_user,omitzero"`
+	IsGlobal  *bool   `json:"is_global,omitzero"`
+	IsProject *bool   `json:"is_project,omitzero"`
 	// Pointer-typed so a missing field stays unchanged. The
 	// permissions slice is required if present (empty list = strip
 	// everything, allowed for non-admin roles).

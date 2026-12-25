@@ -65,9 +65,13 @@ type hostAccess struct {
 
 // newHostAccess is the access call c was just granted on its host.
 func (s *Service) newHostAccess(c *Call) *hostAccess {
-	caller, action, host := *c.Caller, c.Spec.Action, *c.Host
+	caller, action, host, as := *c.Caller, c.Spec.Action, *c.Host, c.As
 	return &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
-		return s.mayStillUse(ctx, &caller, action, &host)
+		now, err := s.mayStillUse(ctx, &caller, action, &host)
+		if err == nil && now != as {
+			return ErrAccessEnded // the role has another user of the host
+		}
+		return err
 	}}
 }
 
@@ -95,21 +99,22 @@ func (s *Service) recheckEvery() time.Duration {
 }
 
 // mayStillUse is nil while caller, as they are now, may do action on
-// host, as it is now. Only an *authz.Denied or an *accessEnd is a no.
-func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.Action, host *storage.Host) error {
+// host, as it is now, and says as whom. Only an *authz.Denied or an *accessEnd
+// is a no. A signed URL has no answer to as whom.
+func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.Action, host *storage.Host) (authz.HostUser, error) {
 	if caller.Grant != nil {
-		return nil // a signed URL: whoever has it may use it, for one file only
+		return authz.HostUser{}, nil // a signed URL: whoever has it may use it, for one file only
 	}
 	p, err := s.principalNow(ctx, caller)
 	if err != nil {
-		return err
+		return authz.HostUser{}, err
 	}
 	now, err := s.db.Hosts().GetByID(ctx, host.ID)
 	if errors.Is(err, storage.ErrNotFound) {
-		return &accessEnd{TunnelEndedByUser} // deleted with its project
+		return authz.HostUser{}, &accessEnd{TunnelEndedByUser} // deleted with its project
 	}
 	if err != nil {
-		return fmt.Errorf("host lookup: %w", err)
+		return authz.HostUser{}, fmt.Errorf("host lookup: %w", err)
 	}
 	return s.authz.Authorize(ctx, p, action, authz.Resource{
 		ProjectID: host.ProjectID,

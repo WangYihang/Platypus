@@ -436,7 +436,11 @@ func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.B
 		err = b.authz.CheckScope(&caller.Principal, action)
 	}
 	if err == nil {
-		err = b.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: t.ProjectID})
+		var as authz.HostUser
+		as, err = b.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: t.ProjectID})
+		if err == nil && as.Name() != "" {
+			err = authz.NotAsHostUser(as)
+		}
 	}
 	if err != nil {
 		var no *authz.Denied

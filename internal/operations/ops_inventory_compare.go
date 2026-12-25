@@ -170,6 +170,7 @@ func (s *Service) registerInventoryCompare() {
 	s.ReadHostLists = define(s, Spec{
 		Name:        "read_host_lists",
 		Action:      authz.RPCInvoke,
+		HostUser:    HostUserReport,
 		SideEffect:  Additive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.compare.read"},

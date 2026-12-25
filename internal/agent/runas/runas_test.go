@@ -20,20 +20,6 @@ func code(err error) string {
 	return ""
 }
 
-func TestCheckName(t *testing.T) {
-	for _, name := range []string{"deploy", "_apt", "www-data", "li@corp.example.com", `CORP\li`, "svc$", "李雷", "7zip", "a.b"} {
-		if err := checkName(name); err != nil {
-			t.Errorf("%q: %v", name, err)
-		}
-	}
-	// getent takes a number, also one with a sign, for a uid.
-	for _, name := range []string{"", "0", "1000", "+0", "-1", "-u", "+x", "a b", " root", "root ", "root\n", "a:b", "a/b", "a\x00", "\xff", "a,b", strings.Repeat("a", 257)} {
-		if err := checkName(name); err == nil || err.Code != CodeBadName {
-			t.Errorf("%q: %v", name, err)
-		}
-	}
-}
-
 func TestLookup_Refuses(t *testing.T) {
 	if u, err := Lookup(t.Context(), "no-such-user"); u != nil || code(err) != CodeNoSuchUser {
 		t.Fatalf("got %v, %v", u, err)

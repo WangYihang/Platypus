@@ -171,10 +171,10 @@ func (s *Service) registerScripts() {
 	audit := func(action string, reads bool) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryCommand, Action: action, Reads: reads}
 	}
-	s.ListScripts = define(s, Spec{Name: "script_list", Action: authz.HostsExec, Audit: audit("script.list", true)}, s.listScripts)
-	s.GetScript = define(s, Spec{Name: "script_get", Action: authz.HostsExec, Audit: audit("script.get", true)}, s.getScript)
-	s.ReadyScripts = define(s, Spec{Name: "ready_script_list", Action: authz.HostsExec}, s.readyScripts)
-	s.ScriptHosts = define(s, Spec{Name: "script_hosts", Action: authz.HostsExec}, s.scriptHosts)
+	s.ListScripts = define(s, Spec{Name: "script_list", Action: authz.HostsExec, HostUser: HostUserNoHost, Audit: audit("script.list", true)}, s.listScripts)
+	s.GetScript = define(s, Spec{Name: "script_get", Action: authz.HostsExec, HostUser: HostUserNoHost, Audit: audit("script.get", true)}, s.getScript)
+	s.ReadyScripts = define(s, Spec{Name: "ready_script_list", Action: authz.HostsExec, HostUser: HostUserNoHost}, s.readyScripts)
+	s.ScriptHosts = define(s, Spec{Name: "script_hosts", Action: authz.HostsExec, HostUser: HostUserNoHost}, s.scriptHosts)
 	s.CreateScript = define(s, Spec{
 		Name: "script_create", Action: authz.HostsExec, SideEffect: Additive, Audit: audit("script.create", false),
 	}, s.createScript)

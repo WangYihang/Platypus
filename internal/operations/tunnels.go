@@ -247,7 +247,10 @@ func (s *Service) newTunnel(row *storage.Tunnel, host *storage.Host, caller *Cal
 		ts: s.tunnels, row: row, host: host, caller: *caller, sess: sess,
 		connected: now, unused: now, conns: map[*tunnelConn]struct{}{}, poke: newPoke(),
 	}
-	t.allowed = func(ctx context.Context) error { return s.mayStillUse(ctx, &t.caller, authz.TunnelsOpen, host) }
+	t.allowed = func(ctx context.Context) error {
+		_, err := s.mayStillUse(ctx, &t.caller, authz.TunnelsOpen, host)
+		return err
+	}
 	every := s.accessRecheck
 	if every <= 0 {
 		every = TunnelCheckInterval

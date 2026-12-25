@@ -61,6 +61,7 @@ Later, a role for the hosts with a tag (#612):
 | `projects` | Tokens only, required: a list of slugs, or `"all"` for every project of the owner, future ones too. An empty list is an error. |
 | `expires_in_days` | Only when creating; 1 to 365, 90 without it. |
 | `addresses` | Tokens only: `["203.0.113.0/24", "2001:db8::7"]`. Without it: from anywhere. An empty list is an error, and so is a range written from its middle (`203.0.113.7/24`). |
+| `host_user` | Roles in projects only: the user of the hosts as whom people with the role work ([#618](run-as-user.md)). Without it: the user of the agent. An empty text or a number is an error. |
 | `hosts` | With #612. A host must have **all** of the tags, written as in the filter of the host list: `key` or `key=value`. |
 | `$schema` | Allowed and ignored, for editors. |
 

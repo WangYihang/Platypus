@@ -2263,6 +2263,11 @@ export interface CreateResumableScheduleRequest {
 
 export interface CreateRoleRequest {
     description?: string;
+    /**
+     * HostUser is the user of the hosts that people with the role work as,
+     * "" for the agent's own; only for a role in projects.
+     */
+    host_user?: string;
     is_global?: boolean;
     is_project?: boolean;
     name: string;
@@ -6370,6 +6375,11 @@ export interface RoleChoice {
 export interface RoleDTO {
     created_at: string;
     description?: string;
+    /**
+     * HostUser is the user of the hosts that people with the role work as;
+     * absent for the agent's own, often root.
+     */
+    host_user?: string;
     is_builtin: boolean;
     is_global: boolean;
     is_project: boolean;
@@ -6383,6 +6393,11 @@ export interface RoleDetail {
     created_at: string;
     description?: string;
     document: Record<string, unknown>;
+    /**
+     * HostUser is the user of the hosts that people with the role work as;
+     * absent for the agent's own, often root.
+     */
+    host_user?: string;
     is_builtin: boolean;
     is_global: boolean;
     is_project: boolean;
@@ -7525,6 +7540,8 @@ export interface UpdateRoleRequest {
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
     description?: string;
+    /** HostUser "" is the agent's own user. */
+    host_user?: string;
     is_global?: boolean;
     is_project?: boolean;
     /**

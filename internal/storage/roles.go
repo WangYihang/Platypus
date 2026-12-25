@@ -22,7 +22,23 @@ type Role struct {
 	IsProject   bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	// HostUser is the user of the hosts that people with the role work as;
+	// empty for the agent's own.
+	HostUser    string
 	Permissions []string
+}
+
+// HostUserPermissions are those that work with the rights of the agent on a
+// host, so a role with a HostUser gives them in another way.
+var HostUserPermissions = []string{"files:delete", "files:read", "files:write", "hosts:exec", "plugins:manage", "rpc:invoke"}
+
+// permissionTable is where the permission of a role is stored: migration
+// 000137 says why there are two.
+func permissionTable(hostUser, perm string) string {
+	if hostUser != "" && slices.Contains(HostUserPermissions, perm) {
+		return "role_host_user_permissions"
+	}
+	return "role_permissions"
 }
 
 // RoleFilter narrows List by slot affinity. Both fields nil = no
@@ -41,9 +57,13 @@ type RoleRepo struct {
 
 const (
 	selectRole = `
-	SELECT slug, name, description, is_builtin, is_global, is_project, created_at, updated_at
+	SELECT slug, name, description, is_builtin, is_global, is_project, created_at, updated_at, host_user
 	  FROM roles`
-	selectRolePermissions = `SELECT perm_slug FROM role_permissions WHERE role_slug = ? ORDER BY perm_slug`
+	selectRolePermissions = `
+	SELECT perm_slug FROM (
+	  SELECT role_slug, perm_slug FROM role_permissions
+	  UNION SELECT role_slug, perm_slug FROM role_host_user_permissions) AS held
+	 WHERE role_slug = ? ORDER BY perm_slug`
 )
 
 // List returns roles matching the filter, ordered by slug. Permissions
@@ -111,19 +131,42 @@ func (r *RoleRepo) HasPermission(ctx context.Context, roleSlug, permSlug string)
 }
 
 func hasPermission(ctx context.Context, db queryRower, roleSlug, permSlug string) (bool, error) {
-	var one int
-	err := db.QueryRowContext(ctx, `
-		SELECT 1 FROM role_permissions
-		 WHERE role_slug = ? AND perm_slug = ? LIMIT 1`,
-		roleSlug, permSlug,
-	).Scan(&one)
+	ok, _, err := permissionAs(ctx, db, roleSlug, permSlug)
+	return ok, err
+}
+
+// PermissionAs is HasPermission together with the HostUser of the role, both
+// from the same moment.
+func (r *RoleRepo) PermissionAs(ctx context.Context, roleSlug, permSlug string) (ok bool, hostUser string, err error) {
+	return permissionAs(ctx, r.db, roleSlug, permSlug)
+}
+
+func permissionAs(ctx context.Context, db queryRower, roleSlug, permSlug string) (ok bool, hostUser string, err error) {
+	err = db.QueryRowContext(ctx, `
+		SELECT host_user FROM roles
+		 WHERE slug = ? AND (
+		   EXISTS (SELECT 1 FROM role_permissions WHERE role_slug = roles.slug AND perm_slug = ?)
+		   OR EXISTS (SELECT 1 FROM role_host_user_permissions WHERE role_slug = roles.slug AND perm_slug = ?))`,
+		roleSlug, permSlug, permSlug,
+	).Scan(&hostUser)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return false, "", nil
 	}
-	if err != nil {
-		return false, err
+	return err == nil, hostUser, err
+}
+
+// HostUser is that of a role; empty also for one that does not exist.
+func (r *RoleRepo) HostUser(ctx context.Context, slug string) (string, error) {
+	return roleHostUser(ctx, r.db, slug)
+}
+
+func roleHostUser(ctx context.Context, db queryRower, slug string) (string, error) {
+	var name string
+	err := db.QueryRowContext(ctx, `SELECT host_user FROM roles WHERE slug = ?`, slug).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
 	}
-	return true, nil
+	return name, err
 }
 
 // Create inserts a custom role and the role_permissions rows for its
@@ -142,20 +185,17 @@ func (r *RoleRepo) Create(ctx context.Context, role *Role, perms []string) error
 	}()
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO roles (slug, name, description, is_builtin, is_global, is_project, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO roles (slug, name, description, is_builtin, is_global, is_project, created_at, updated_at, host_user)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		role.Slug, role.Name, nullableString(role.Description),
 		boolToInt(role.IsBuiltin), boolToInt(role.IsGlobal), boolToInt(role.IsProject),
-		role.CreatedAt.UTC(), role.UpdatedAt.UTC(),
+		role.CreatedAt.UTC(), role.UpdatedAt.UTC(), role.HostUser,
 	); err != nil {
 		return err
 	}
 
 	for _, p := range perms {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO role_permissions (role_slug, perm_slug) VALUES (?, ?)`,
-			role.Slug, p,
-		); err != nil {
+		if err := addPermission(ctx, tx, role, p); err != nil {
 			return err
 		}
 	}
@@ -254,25 +294,44 @@ func writeRole(ctx context.Context, tx *sql.Tx, role *Role, before []string) err
 	role.UpdatedAt = time.Now().UTC()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE roles
-		   SET name = ?, description = ?, is_global = ?, is_project = ?, updated_at = ?
+		   SET name = ?, description = ?, is_global = ?, is_project = ?, updated_at = ?, host_user = ?
 		 WHERE slug = ?`,
 		role.Name, nullableString(role.Description),
 		boolToInt(role.IsGlobal), boolToInt(role.IsProject),
-		role.UpdatedAt, role.Slug,
+		role.UpdatedAt, role.HostUser, role.Slug,
 	); err != nil {
 		return err
 	}
+	// All of these again: a new HostUser moves them to the other table.
+	for _, p := range HostUserPermissions {
+		for _, q := range []string{
+			`DELETE FROM role_permissions WHERE role_slug = ? AND perm_slug = ?`,
+			`DELETE FROM role_host_user_permissions WHERE role_slug = ? AND perm_slug = ?`,
+		} {
+			if _, err := tx.ExecContext(ctx, q, role.Slug, p); err != nil {
+				return err
+			}
+		}
+	}
+	before = without(before, HostUserPermissions)
 	for _, p := range without(before, role.Permissions) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM role_permissions WHERE role_slug = ? AND perm_slug = ?`, role.Slug, p); err != nil {
 			return err
 		}
 	}
 	for _, p := range without(role.Permissions, before) {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO role_permissions (role_slug, perm_slug) VALUES (?, ?)`, role.Slug, p); err != nil {
+		if err := addPermission(ctx, tx, role, p); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func addPermission(ctx context.Context, tx *sql.Tx, role *Role, perm string) error {
+	_, err := tx.ExecContext(ctx,
+		`INSERT INTO `+permissionTable(role.HostUser, perm)+` (role_slug, perm_slug) VALUES (?, ?)`, //nolint:gosec // G202: one of two literals
+		role.Slug, perm)
+	return err
 }
 
 // Delete removes a role. Refuses on builtin (ErrRoleBuiltin) or when
@@ -339,7 +398,7 @@ func scanRole(s rowScanner) (*Role, error) {
 	err := s.Scan(
 		&role.Slug, &role.Name, &desc,
 		&isBuiltin, &isGlobal, &isProject,
-		&role.CreatedAt, &role.UpdatedAt,
+		&role.CreatedAt, &role.UpdatedAt, &role.HostUser,
 	)
 	if err != nil {
 		return nil, err

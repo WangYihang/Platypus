@@ -197,7 +197,7 @@ func (s *Service) authorizePluginCall(ctx context.Context, c *Call, ref *PluginR
 		return err
 	}
 	for _, action := range needs {
-		if err := s.authz.Authorize(ctx, &c.Caller.Principal, action, c.Resource); err != nil {
+		if _, err := s.authz.Authorize(ctx, &c.Caller.Principal, action, c.Resource); err != nil {
 			return fromAuthz(err)
 		}
 	}

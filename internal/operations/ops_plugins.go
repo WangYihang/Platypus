@@ -152,7 +152,7 @@ func (s *Service) registerPlugins() {
 	}, s.listPlugins)
 	s.PluginLogs = define(s, Spec{Name: "plugin_logs", Action: authz.PluginsRead}, s.pluginLogs)
 	s.PluginCompat = define(s, Spec{Name: "plugin_compat", Action: authz.PluginsRead}, s.pluginCompat)
-	s.PluginReports = define(s, Spec{Name: "plugin_reports", Action: authz.RPCInvoke}, s.pluginReports)
+	s.PluginReports = define(s, Spec{Name: "plugin_reports", Action: authz.RPCInvoke, HostUser: HostUserReport}, s.pluginReports)
 	s.UninstallPlugin = define(s, Spec{
 		Name: "uninstall_plugin", Action: authz.PluginsManage, SideEffect: Destructive,
 		Audit: pluginAudit("plugin.uninstall"),

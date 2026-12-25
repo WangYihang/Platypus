@@ -7,8 +7,8 @@ package runas
 import (
 	"context"
 	"fmt"
-	"strings"
-	"unicode"
+
+	"github.com/WangYihang/Platypus/internal/hostuser"
 )
 
 // Codes of an Error. The server reads them from a StreamReject.
@@ -43,17 +43,9 @@ type User struct {
 // Name is the name that the server asked for.
 func (u *User) Name() string { return u.name }
 
-const maxNameBytes = 256
-
-// checkName refuses what is no name: a number, which getent would take for a
-// uid, an option of a program, and what separates the fields of passwd. Names
-// of a directory service may have @, a backslash and other letters.
+// checkName refuses what is no name.
 func checkName(name string) *Error {
-	bad := func(r rune) bool {
-		return r == ':' || r == '/' || r == ',' || r == unicode.ReplacementChar || unicode.IsSpace(r) || !unicode.IsPrint(r)
-	}
-	if name == "" || len(name) > maxNameBytes || strings.ContainsAny(name[:1], "+-") ||
-		strings.ContainsFunc(name, bad) || strings.Trim(name, "0123456789") == "" {
+	if !hostuser.ValidName(name) {
 		return refuse(CodeBadName, "%.64q is not the name of a user", name)
 	}
 	return nil

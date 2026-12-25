@@ -61,6 +61,9 @@ type roleDTO struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	Permissions []string  `json:"permissions,omitempty"`
+	// HostUser is the user of the hosts that people with the role work as;
+	// absent for the agent's own, often root.
+	HostUser string `json:"host_user,omitempty"`
 }
 
 func toRoleDTO(r *storage.Role) roleDTO {
@@ -74,6 +77,7 @@ func toRoleDTO(r *storage.Role) roleDTO {
 		CreatedAt:   r.CreatedAt,
 		UpdatedAt:   r.UpdatedAt,
 		Permissions: r.Permissions,
+		HostUser:    r.HostUser,
 	}
 }
 
@@ -98,6 +102,9 @@ type createRoleRequest struct {
 	IsGlobal    bool     `json:"is_global,omitempty"`
 	IsProject   bool     `json:"is_project,omitempty" example:"true"`
 	Permissions []string `json:"permissions,omitempty" example:"hosts:read,files:write"`
+	// HostUser is the user of the hosts that people with the role work as,
+	// "" for the agent's own; only for a role in projects.
+	HostUser string `json:"host_user,omitempty" example:"deploy"`
 }
 
 type updateRoleRequest struct {
@@ -109,6 +116,8 @@ type updateRoleRequest struct {
 	IsGlobal    *bool     `json:"is_global,omitempty"`
 	IsProject   *bool     `json:"is_project,omitempty"`
 	Permissions *[]string `json:"permissions,omitempty"`
+	// HostUser "" is the agent's own user.
+	HostUser *string `json:"host_user,omitempty" example:"deploy"`
 	proofBody
 }
 
@@ -235,7 +244,7 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 	}
 	req := &operations.CreateRoleRequest{
 		Slug: body.Slug, Name: body.Name, Description: body.Description,
-		IsGlobal: body.IsGlobal, IsProject: body.IsProject, Permissions: body.Permissions,
+		IsGlobal: body.IsGlobal, IsProject: body.IsProject, Permissions: body.Permissions, HostUser: body.HostUser,
 	}
 	if doc != nil {
 		req = operations.NewRoleFromDocument(doc)
@@ -285,7 +294,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	}
 	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{
 		Slug: c.Param("slug"), Name: req.Name, Description: req.Description,
-		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions, Proof: req.proof(),
+		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions, HostUser: req.HostUser, Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)

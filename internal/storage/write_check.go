@@ -118,6 +118,16 @@ func (w *WriteReader) HasPermission(ctx context.Context, roleSlug, permSlug stri
 	return hasPermission(ctx, w.db, roleSlug, permSlug)
 }
 
+// PermissionAs is RoleRepo.PermissionAs.
+func (w *WriteReader) PermissionAs(ctx context.Context, roleSlug, permSlug string) (bool, string, error) {
+	return permissionAs(ctx, w.db, roleSlug, permSlug)
+}
+
+// HostUser is RoleRepo.HostUser.
+func (w *WriteReader) HostUser(ctx context.Context, slug string) (string, error) {
+	return roleHostUser(ctx, w.db, slug)
+}
+
 func memberRole(ctx context.Context, db queryRower, projectID, userID string) (user.Role, error) {
 	return queryRole(ctx, db, `SELECT role FROM project_members WHERE project_id = ? AND user_id = ?`, projectID, userID)
 }

@@ -259,10 +259,11 @@ func (s *Service) agentInProject(ctx context.Context, c *Call, agentID string) (
 	default:
 		res.Hosts = []authz.Host{{ID: h.ID, ProjectID: h.ProjectID, AgentID: h.AgentID}}
 	}
-	if err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res); err != nil {
+	as, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res)
+	if err != nil {
 		return nil, refuse(fromAuthz(err))
 	}
-	c.Host, c.Resource = h, res
+	c.Host, c.Resource, c.As = h, res, as
 	return h, nil
 }
 

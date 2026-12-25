@@ -1845,6 +1845,7 @@
                     }
                 ],
                 "x-example": {
+                    "host_user": "deploy",
                     "is_project": true,
                     "name": "Deployer",
                     "permissions": [
@@ -2132,6 +2133,7 @@
                     }
                 ],
                 "x-example": {
+                    "host_user": "deploy",
                     "name": "Deployer"
                 },
                 "x-permissions": [
@@ -45140,6 +45142,11 @@
                 "description": {
                     "type": "string"
                 },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as,\n\"\" for the agent's own; only for a role in projects.",
+                    "type": "string",
+                    "example": "deploy"
+                },
                 "is_global": {
                     "type": "boolean"
                 },
@@ -48126,6 +48133,10 @@
                 "description": {
                     "type": "string"
                 },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as;\nabsent for the agent's own, often root.",
+                    "type": "string"
+                },
                 "is_builtin": {
                     "type": "boolean"
                 },
@@ -48173,6 +48184,10 @@
                 },
                 "document": {
                     "type": "object"
+                },
+                "host_user": {
+                    "description": "HostUser is the user of the hosts that people with the role work as;\nabsent for the agent's own, often root.",
+                    "type": "string"
                 },
                 "is_builtin": {
                     "type": "boolean"
@@ -49283,6 +49298,11 @@
                 },
                 "description": {
                     "type": "string"
+                },
+                "host_user": {
+                    "description": "HostUser \"\" is the agent's own user.",
+                    "type": "string",
+                    "example": "deploy"
                 },
                 "is_global": {
                     "type": "boolean"

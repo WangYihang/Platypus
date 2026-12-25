@@ -63,11 +63,30 @@ type Spec struct {
 	// resource. Required: there is no unauthorized operation.
 	Action     authz.Action
 	SideEffect SideEffect
+	// HostUser says what the operation does for a caller whose role names a
+	// user of the hosts. Without it the call is refused.
+	HostUser HostUserRule
 	// RateLimited draws one token from the caller's RPC budget.
 	RateLimited bool
 	// Audit, when set, records one activity row per call.
 	Audit *AuditSpec
 }
+
+// HostUserRule is what an operation does for a caller whose role names a user
+// of the hosts, if its Action works with the rights of the agent there
+// (docs/design/run-as-user.md).
+type HostUserRule int
+
+// Rules for a user of the hosts.
+const (
+	// HostUserRefused is the default: whoever adds an operation has to decide.
+	HostUserRefused HostUserRule = iota
+	// HostUserNoHost is for what only reads or writes the database.
+	HostUserNoHost
+	// HostUserReport is for what the agent reads by itself for everybody, and
+	// the caller cannot say what: inventory and reports.
+	HostUserReport
+)
 
 // Scope is the resource an operation acts on, as the request names
 // it. The authorize interceptor turns it into an authz.Resource.
@@ -128,7 +147,8 @@ type Scope struct {
 }
 
 // GrantRef names what an operation gives or acts over: a role, the role of a
-// user or a project member, or permissions. The authorize interceptor resolves
+// user or a project member, or permissions with the user of the hosts that
+// they work as. The authorize interceptor resolves
 // it into permissions. One that does not exist adds none, and the operation
 // rejects the request itself.
 type GrantRef struct {
@@ -140,6 +160,8 @@ type GrantRef struct {
 	// are a member of. For a change that takes over or removes the user.
 	UserProjects string
 	Permissions  []string
+	// HostUser is the one a role gets; nil when an edit does not change it.
+	HostUser *string
 }
 
 // ObjectRef names a project-owned object by kind and id. Kinds are the
@@ -162,6 +184,9 @@ type Call struct {
 	Request Scoped
 	// Set by the authorize interceptor.
 	Resource authz.Resource
+	// As is as whom the call works on hosts; decided only if the Action is a
+	// permission.
+	As       authz.HostUser
 	Host     *storage.Host
 	Hosts    []*storage.Host
 	Transfer *storage.FileTransfer

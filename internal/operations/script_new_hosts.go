@@ -92,7 +92,7 @@ type NewHostRuns struct {
 }
 
 func (s *Service) registerNewHostRuns() {
-	s.NewHostRuns = define(s, Spec{Name: "new_host_runs", Action: authz.HostsExec}, s.newHostRuns)
+	s.NewHostRuns = define(s, Spec{Name: "new_host_runs", Action: authz.HostsExec, HostUser: HostUserNoHost}, s.newHostRuns)
 }
 
 func (s *Service) newHostRuns(ctx context.Context, c *Call, _ *NewHostRunsRequest) (*NewHostRuns, error) {

@@ -85,7 +85,7 @@ func account(ctx context.Context, name string) (*User, error) {
 }
 
 func noSuchUser(name string) *Error {
-	return refuse(CodeNoSuchUser, "there is no user %s on this host", name)
+	return refuse(CodeNoSuchUser, "the user %s was not found on this host, or its directory service did not answer", name)
 }
 
 // getent returns the line of passwd for name. known is false when the host
