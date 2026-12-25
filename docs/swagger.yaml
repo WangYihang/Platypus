@@ -13535,7 +13535,7 @@ definitions:
         description: |-
           HostUser is the user of the hosts that people with the role work as,
           without it that of the agent; only for a role in projects. It needs
-          version 1 and kind role: a server before 2.3.0 then refuses it, where it
+          version 1 and kind role: a server before 2.2.0 then refuses it, where it
           would leave a field out that it does not know.
         type: string
       is_global:
