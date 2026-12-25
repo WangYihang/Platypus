@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -158,8 +159,23 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 func (s *accessServer) givesPluginSecret(t *testing.T, root string, created map[string]any, value string) {
 	t.Helper()
 	const id, field = "com.example.canary", "/password"
-	agent := s.listen(t)
-	sess := agent.connect(t, s.here)
+	// Not through the server, which would go on preparing the host, and logging,
+	// after the test has put back the log.
+	near, far := net.Pipe()
+	ready := make(chan *link.Session, 1)
+	go func() {
+		srv, err := link.NewServerSession(near)
+		if err != nil {
+			t.Error(err)
+		}
+		ready <- srv
+	}()
+	sess, err := link.NewClientSession(far)
+	must(t, err)
+	srv := <-ready
+	t.Cleanup(func() { _, _ = sess.Close(), srv.Close() })
+	s.links.Register(s.here.host.AgentID, srv)
+	must(t, s.db.Hosts().Approve(t.Context(), s.here.host.ID, s.root.ID, "", time.Now()))
 	must(t, s.db.Hosts().SetAgentSupport(t.Context(), s.here.host.AgentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeaturePluginSettings}}))
 	given := make(chan string, 8)
 	go serve(sess, func(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
