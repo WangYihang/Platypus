@@ -37,6 +37,7 @@
         "noPorts": "本项目还没有允许任何桌面。项目管理员可以在项目设置中添加。",
         "agent": "这台主机的 agent 不连接端口：版本太旧，或者启动时用了 --no-forwarding。管理员可以升级 agent；是否使用 --no-forwarding 由管理这台主机的人决定。",
         "settings": "项目设置",
+        "sameAccount": "同一个 Windows 账户同时只能由一个人使用：用相同的账户登录，会断开对方的桌面。",
         "connecting": "正在连接…",
         "recorded": "会全程录像：包括屏幕画面，以及你输入、粘贴和点击的所有内容，密码也不例外。",
         "notRecorded": "不会录像：服务端管理员关闭了录像。活动日志只记录谁打开了桌面、打开了多久。",
@@ -70,7 +71,10 @@
         "slow": "适合慢速网络",
         "screen": "{{host}} 的桌面",
         "recorded": "正在录像，包括你输入的所有内容",
-        "notRecorded": "没有录像"
+        "notRecorded": "没有录像",
+        "typing": "正在输入…",
+        "silentGuest": "主机没有传来任何数据，画面可能不是最新的。连接恢复后，这条提示会自动消失。",
+        "silent": "已收不到主机的任何数据，现在输入的内容可能送不到主机。连接恢复后，这条提示会消失；也可以断开后重新连接。"
     },
     "end": {
         "access_ended": "桌面已结束：你已退出登录，或者不再有权限打开它。",
@@ -87,6 +91,7 @@
         "cut": "与服务端的连接断开了，或者服务端没有打开桌面。每个用户最多同时打开 10 个桌面。",
         "desktop_unrecorded": "无法录像，所以没有打开这个桌面：{{text}}",
         "recording_changed": "服务端的录像刚刚被开启或关闭。请重新看一下提示，再连接。",
+        "unreachableRdp": "主机的这个端口上没有桌面响应：{{text}}。Windows 是否开启了远程桌面？请在“设置 → 系统 → 远程桌面”中查看。",
         "ended_by": "{{name}} 结束了这个桌面。"
     },
     "certificate": {
@@ -103,5 +108,18 @@
         "password_must_change": "密码已过期，或者必须先修改。请在主机上修改密码，再重新连接。",
         "disabled": "这个账户已停用或已过期。",
         "not_allowed": "这个账户不能登录这台主机的桌面，或者当前时段不允许登录。在 Windows 上，账户必须是管理员，或者属于 Remote Desktop Users 组。"
+    },
+    "windows": {
+        "disconnected_by_admin": "主机的管理员断开了这个桌面。主机上打开的内容还在，请重新连接。",
+        "signed_out_by_admin": "主机的管理员让你退出了 Windows。",
+        "idle": "一段时间没有操作，Windows 结束了这个桌面。",
+        "time_over": "Windows 结束了这个桌面：已达到允许的最长时间。",
+        "taken_over": "有人用同一个账户打开了桌面，所以你的桌面结束了。打开的内容还在，现在显示在对方的屏幕上。",
+        "disconnected": "桌面在 Windows 中被断开。主机上打开的内容还在，请重新连接。",
+        "signed_out": "你已退出 Windows。",
+        "shutdown": "Windows 正在关机。",
+        "restart": "Windows 正在重启。请几分钟后重新连接。",
+        "screen_locked": "Windows 锁定了屏幕，并结束了这个桌面。重新连接即可继续。",
+        "other": "Windows 结束了这个桌面，编号是 {{number}}。"
     }
 }

@@ -39,11 +39,16 @@ func (s *Session) fromBrowser(r *bufio.Reader) error {
 				return err
 			}
 		}
+		if isKey(msg) {
+			s.ownerTypes.Wait()
+		}
 		if err := s.passOwner(msg); err != nil {
 			return err
 		}
 	}
 }
+
+func isKey(msg []byte) bool { return msg[0] == msgKey || msg[0] == msgQEMU }
 
 // passOwner sends a message, and records its input. What noVNC says about the
 // clipboard by itself is nothing that its user does.

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
@@ -63,6 +64,7 @@ type desktopsHandler struct {
 // @Param       protocol query string true "The protocol" Enums(vnc, rdp)
 // @Param       port query int true "The port on the host" example(5900)
 // @Param       recorded query bool false "What the user was told about the recording: another value than it is ends the desktop"
+// @Param       alive query bool false "With true, a text message {type: alive} comes every 5 seconds as long as the agent answers; those of the desktop are binary"
 // @Param       tell_id query bool false "Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal"
 // @Param       certificate query string false "For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>"
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
@@ -93,11 +95,33 @@ func (h *desktopsHandler) open(c *gin.Context) {
 		return
 	}
 	defer func() { _ = ws.CloseNow() }()
-	d.Closed(serveDesktop(c.Request.Context(), ws, d, h.hub, c.Query("tell_id") == "true"))
+	d.Closed(serveDesktop(c.Request.Context(), ws, d, h.hub, pageWants{id: c.Query("tell_id") == "true", alive: c.Query("alive") == "true"}))
+}
+
+// pageWants are the text messages that a page asked for, beside the desktop.
+type pageWants struct{ id, alive bool }
+
+// aliveEvery is how often a page hears that the way to the agent works.
+const aliveEvery = 5 * time.Second
+
+// tellAlive sends a text message as long as the agent answers: a page cannot see
+// pings, and a desktop where nothing moves is as silent as a line that is cut.
+func tellAlive(ctx context.Context, ws *websocket.Conn, answers func() bool) {
+	for tick := time.NewTicker(aliveEvery); ; {
+		select {
+		case <-ctx.Done():
+			tick.Stop()
+			return
+		case <-tick.C:
+		}
+		if answers() && writePage(ctx, ws, share.Message{Text: true, Data: []byte(`{"type":"alive"}`)}) != nil {
+			return
+		}
+	}
 }
 
 // serveDesktop shows d on ws, closes it with the reason, and returns that.
-func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop, hub *share.Hub, tellID bool) (reason string, failed bool) {
+func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop, hub *share.Hub, wants pageWants) (reason string, failed bool) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	dr := drain.FromContext(ctx)
@@ -111,6 +135,9 @@ func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop
 	defer stop()
 	browser := &desktopSocket{Conn: websocket.NetConn(context.Background(), ws, websocket.MessageBinary)}
 	go keepSocketAlive(ctx, ws, socketPing, socketGone, &browser.reading)
+	if wants.alive {
+		go tellAlive(ctx, ws, d.Answers)
+	}
 	defer context.AfterFunc(watched, func() {
 		if operations.AccessEnded(watched) {
 			closeAccessEnded(ws, operations.AccessEndReason(watched))
@@ -121,7 +148,7 @@ func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop
 		Hub: hub,
 		End: func(by string) { end(operations.EndedBy(by)) },
 		Tell: func(id string) {
-			if tellID {
+			if wants.id {
 				_ = writePage(ctx, ws, share.Message{Text: true, Data: fmt.Appendf(nil, `{"id":%q}`, id)}) // what follows fails too
 			}
 		},

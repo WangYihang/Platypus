@@ -91,7 +91,8 @@ func sharedRequest(c *gin.Context) *operations.SharedRequest {
 // @Description Of a desktop, a binary message is one update of the picture: messages of RFB,
 // @Description each after its length in 32 bits (little-endian), as one frame of zstd. What the
 // @Description guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
-// @Description {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+// @Description {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+// @Description {"type": "alive"} comes every 5 seconds as long as the agent answers.
 // @Description Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
 // @Description To type needs hosts:exec too, and at a desktop desktops:open instead.
 // @ID          look_on_terminal
@@ -147,6 +148,9 @@ func (h *shareHandler) lookOn(c *gin.Context) {
 			closeAccessEnded(ws, operations.AccessEndReason(watched))
 		}
 	})()
+	if sh.Answers != nil {
+		go tellAlive(ctx, ws, sh.Answers)
+	}
 	servePage(ctx, ws, g.Next, func(typ websocket.MessageType, data []byte) error {
 		if typ == websocket.MessageBinary {
 			return g.Input(data)

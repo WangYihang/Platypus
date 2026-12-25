@@ -39,7 +39,7 @@ func (s *Session) LetGuest(may bool, r Input) error {
 // Guest passes on the input in messages of a guest, and leaves out the others.
 func (s *Session) Guest(p []byte) error {
 	in := bufio.NewReader(bytes.NewReader(p))
-	for {
+	for messages := 1; ; messages++ {
 		msg, err := readBrowserMessage(in)
 		if errors.Is(err, io.EOF) {
 			return nil
@@ -53,8 +53,14 @@ func (s *Session) Guest(p []byte) error {
 		if msg == nil {
 			continue
 		}
+		if messages > GuestAtOnce {
+			return ErrManyAtOnce
+		}
 		if err := s.browser.Takes(); err != nil {
 			return err
+		}
+		if isKey(msg) {
+			s.guestTypes.Wait()
 		}
 		if err := s.turns.Guest(s.act(msg, func() Input { return s.guest }, s.sendGuests)); err != nil {
 			return err

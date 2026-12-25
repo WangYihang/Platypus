@@ -25,7 +25,7 @@ export const vncKeys = (rfb: RFBType): Keys => ({
             rfb.sendKey(CAPS_LOCK, "CapsLock");
             rfb._remoteCapsLock = null;
         }
-        typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down));
+        return typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down));
     },
     paste: (text) => {
         rfb.clipboardPasteFrom(text);
@@ -38,7 +38,7 @@ export const vncKeys = (rfb: RFBType): Keys => ({
 /** Shows a desktop in an element. */
 export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Quality, on: Events): Promise<Viewer> {
     const { default: RFB } = await import("@novnc/novnc");
-    const socket = socketFor(desktop, on.onShare);
+    const socket = socketFor(desktop, on);
     const rfb = new RFB(at, socket);
     let closed = false;
     let refused = "";

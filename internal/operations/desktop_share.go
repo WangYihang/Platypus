@@ -42,7 +42,7 @@ type sharedDesktop struct {
 func (d *Desktop) openToGuests(s desktopSession, rec *recording.DesktopSession, screen rfb.Screen, to Guests) (over func()) {
 	sd := &sharedDesktop{desktopSession: s, rec: rec}
 	sd.guests = to.Hub.Open(share.Config{
-		ID: d.WorkID, SignIn: d.caller.TokenID, Stream: sd, InPictures: true, End: to.End, Toggled: d.shared,
+		ID: d.WorkID, SignIn: d.caller.TokenID, Stream: sd, InPictures: true, End: to.End, Toggled: d.shared, Answers: d.Answers,
 		About: func() any {
 			return aboutDesktop{
 				Type: "about", Owner: d.caller.Username, HostID: d.Host.ID, Host: d.Host.Hostname, Protocol: d.protocol, Port: d.port,

@@ -5,13 +5,13 @@ import { humanizeError } from "@/lib/humanizeError";
 
 import { type OwnShare, followGuests } from "@/share/owner";
 
-import { endText } from "./end";
+import { endText, hostWentAway } from "./end";
 import type { Certificate, Desktop, Events, Quality, Viewer } from "./viewer";
 
 type Answer = Parameters<Events["onSignIn"]>[1];
 
 export type State =
-    | { at: "idle"; message?: string }
+    | { at: "idle"; message?: string; hostWentAway?: boolean }
     | { at: "connecting" }
     | { at: "signIn"; needs: string[]; answer: Answer }
     | { at: "certificate"; certificate: Certificate; accept: () => void }
@@ -26,6 +26,7 @@ async function open(at: HTMLElement, desktop: Desktop, quality: Quality, on: Eve
 export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quality) {
     const viewer = useRef<Viewer | null>(null);
     const [state, setState] = useState<State>({ at: "idle" });
+    const [silent, setSilent] = useState(false);
     const [shareID, setShareID] = useState<string>();
     const [share, setShare] = useState<OwnShare>();
     useEffect(() => (shareID ? followGuests(shareID, setShare) : undefined), [shareID]);
@@ -57,10 +58,11 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
     async function start(desktop: Desktop) {
         if (!screen.current) return;
         setState({ at: "connecting" });
+        setSilent(false);
         let wasOpen = false;
-        const ended = (message: string) => {
+        const ended = (message: string, away = false) => {
             stop();
-            setState({ at: "idle", message });
+            setState({ at: "idle", message, hostWentAway: away });
         };
         const connecting =
             <T extends unknown[]>(next: (...args: T) => void) =>
@@ -76,9 +78,10 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
                     wasOpen = true;
                     setState({ at: "open" });
                 },
+                onSilent: setSilent,
                 onShare: setShareID,
                 onCopied: (text) => void writeText(text),
-                onEnd: (reason) => ended(endText(reason, wasOpen)),
+                onEnd: (reason) => ended(endText(reason, wasOpen, desktop.protocol), hostWentAway(reason)),
             });
             if (gone.current) opened.close();
             else viewer.current = opened;
@@ -86,5 +89,5 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
             ended(humanizeError(e));
         }
     }
-    return { state, viewer, start, stop, share };
+    return { state, silent, viewer, start, stop, share };
 }

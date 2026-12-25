@@ -35,6 +35,10 @@ const (
 	buttonForward
 )
 
+// maxEvents bounds those of one message, which goes to the desktop as a whole:
+// many keys at once would be too fast for it.
+const maxEvents = 15
+
 // mouse is where the pointer is and which buttons are down.
 type mouse struct{ x, y, buttons int }
 
@@ -58,6 +62,9 @@ func readInput(f frame) ([]event, error) {
 	count := int(f.raw[0] >> 2 & 0x0f)
 	if count == 0 {
 		count = r.u8()
+	}
+	if count > maxEvents {
+		return nil, broken("the browser sent %d events in one message, more than %d", count, maxEvents)
 	}
 	events := make([]event, 0, count)
 	for range count {

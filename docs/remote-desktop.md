@@ -68,10 +68,13 @@ Platypus does not store it.
   takes every character with TigerVNC, but not with x11vnc. If the desktop says that its
   Caps Lock is on, as QEMU and TigerVNC do, it is turned off first; with others it may swap
   small and capital letters.
+  A long text is typed at the speed that the desktop can follow, about 50 characters a second, and
+  can be cancelled. Until it is through, the desktop takes no other keys or clicks.
 - **Quality**: choose *For slow networks* if the picture lags. If your connection suddenly gets
   very slow, keys may wait up to a minute behind the pictures that are on their way.
 - **If the connection is lost**, for example as the computer slept for more than 5 minutes,
-  choose **Connect** and sign in again. What was open on the host is still there.
+  choose **Connect** and sign in again. What was open on the host is still there. If nothing arrives
+  any more, the page says so over the picture within 15 seconds; this goes away when the line is back.
 - **The size** of the desktop follows the page if the VNC server can do that. Otherwise
   the picture is made smaller.
 - **Paste** with the button or with Ctrl+V (Cmd+V), if the project sends the clipboard, up to
@@ -93,9 +96,12 @@ whoever has this certificate. Platypus remembers it for this host, for all users
 again when it changes. The activity log has who accepted one, and which one it replaced.
 
 - Windows shows each account's own session. If the account is in use at the screen of the
-  host, that screen is locked, and if somebody else opens the same one, yours ends.
+  host, that screen is locked, and if somebody else opens the same one, yours ends. Before you connect, the page says who
+  has a desktop open on the host already (with `activity:read`).
 - **The keys** go to Windows by their place, and Windows reads them by the keyboard layout
   of the session. The box for input methods sends the characters themselves.
+  The PowerShell prompt of Windows Server 2022 ignores characters sent that way: use the keyboard
+  there, or run `Remove-Module PSReadLine` first.
 - **There is no clipboard, no sound and no choice of quality** with RDP yet, and the desktop
   keeps the size that it had when it was opened.
 - **The picture can lag by some seconds** when very much moves, such as a film on a large screen.
@@ -186,6 +192,10 @@ the server or the project, when its port is removed from the list, or when the h
 removed. Also when the agent or the server restarts: connect again. The desktop on the
 host and its programs go on.
 
+Windows ends one too, and the page says why: you signed out there, an administrator
+disconnected you, somebody else opened the same account, or Windows restarts, for example.
+The recording is complete then.
+
 It does not end by time: it may be open for hours, also in a tab in the background. But
 it ends with your sign-in to Platypus. That lasts as long as you use the web UI or have a
 desktop or a terminal open, and 30 days at the most.
@@ -197,7 +207,8 @@ replicas, 10 on each of them.
 
 | The page says | What to do |
 |---|---|
-| No desktop answers on this port | Is the VNC server running, and on this port? On the host: `ss -ltn`. It must listen on `127.0.0.1` |
+| No desktop answers on this port | Is the VNC server running, and on this port? On the host: `ss -ltn`. It must listen on `127.0.0.1`. On Windows: is *Remote Desktop* turned on in the settings? |
+| Windows ended the desktop, with a number | The number is one of the [error codes of RDP](https://learn.microsoft.com/openspecs/windows_protocols/ms-rdpbcgr/a21a1bd9-2303-49c1-90ec-3932435c248c), which says why |
 | It cannot be shown | The program on this port is not a VNC server or a Windows desktop, or offers only sign-ins that Platypus does not have. The text after it says which |
 | The user name or the password is wrong | For an account of a domain write `DOMAIN\name`. After several wrong ones Windows locks the account for a while |
 | This account may not sign in at the desktop | Add it to the group *Remote Desktop Users* on the host |

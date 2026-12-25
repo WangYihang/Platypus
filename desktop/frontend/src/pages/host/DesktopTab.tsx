@@ -14,7 +14,9 @@ import { pasteInto } from "@/desktop/clipboard";
 import { pasteKey } from "@/desktop/DesktopKeys";
 import LivePointer from "@/desktop/LivePointer";
 import SignIn from "@/desktop/SignIn";
+import SilentNotice from "@/desktop/SilentNotice";
 import { type State, useDesktop } from "@/desktop/useDesktop";
+import { useTyping } from "@/desktop/useTyping";
 import type { Quality } from "@/desktop/viewer";
 import { useT } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
@@ -23,12 +25,13 @@ import { type DesktopPolicy, getDesktopPolicy } from "@/lib/api";
 import { pageAddress } from "@/lib/clientSetup";
 import { qk } from "@/lib/queryKeys";
 import { focusOr } from "@/lib/returnFocus";
-import ActStrips, { useActsOn } from "@/share/ActStrips";
+import ActStrips, { EndedByAct, useActsOn } from "@/share/ActStrips";
 import ShareBar from "@/share/ShareBar";
 import ShareButton from "@/share/ShareButton";
 import type { OwnShare } from "@/share/owner";
 
 import { HostActionButton, useHostContext } from "./HostContext";
+import OthersAtWork from "./work/OthersAtWork";
 import type { PluginUIProps } from "./plugins/registry";
 
 // DesktopTab shows a desktop of the host in the page (#645).
@@ -135,7 +138,8 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const picture = useRef<HTMLDivElement>(null);
     const [quality, setQuality] = useState<Quality>("balanced");
     const [which, choose] = useChosenPort(agentID, policy.ports);
-    const { state, viewer, start, stop, share } = useDesktop(picture, quality);
+    const { state, silent, viewer, start, stop, share } = useDesktop(picture, quality);
+    const typing = useTyping(viewer);
     const [acts, forgetActs] = useActsOn(host.id, state.at === "open");
     // What was used of an ended desktop is gone.
     const choice = useRef<HTMLDivElement>(null);
@@ -156,6 +160,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
 
     function connect() {
         setRecorded(policy.recorded);
+        forgetActs();
         void start({ projectID, agentID, protocol, port, recorded: policy.recorded });
     }
     function changeQuality(next: Quality) {
@@ -170,7 +175,15 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
             {state.at === "idle" && (
                 <>
                     <Notice vnc={vnc} recorded={policy.recorded} />
-                    {state.message && <Alert tone="warning">{state.message}</Alert>}
+                    {state.message && (
+                        <Alert tone="warning">
+                            {state.message}
+                            {state.hostWentAway && <EndedByAct acts={acts} />}
+                        </Alert>
+                    )}
+                    <OthersAtWork projectID={projectID} hostIDs={[host.id]} kind="desktop">
+                        {!vnc && <p>{t("desktop:open.sameAccount")}</p>}
+                    </OthersAtWork>
                     <div ref={choice} className="flex flex-wrap items-center gap-2">
                         {policy.ports.length > 1 && (
                             <OptionSelect
@@ -194,9 +207,14 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                     recorded={recorded}
                     quality={quality}
                     onQuality={vnc ? changeQuality : undefined}
-                    onType={(text) => viewer.current?.type(text)}
+                    onType={typing.type}
+                    typing={typing.progress}
+                    onCancelTyping={typing.cancel}
                     typesByLayout={vnc}
-                    onCtrlAltDel={() => viewer.current?.ctrlAltDel()}
+                    onCtrlAltDel={() => {
+                        viewer.current?.ctrlAltDel();
+                        back();
+                    }}
                     onPaste={paste}
                     share={share && <ShareButton what="desktop" className="h-8" share={share} link={pageAddress() + sharedHref(slug, share.id)} onDone={back} />}
                     onFullScreen={() => void whole.current?.requestFullscreen()}
@@ -210,9 +228,11 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                         role="application"
                         aria-label={t("desktop:bar.screen", { host: host.hostname ?? "" })}
                         className="size-full"
+                        inert={typing.busy}
                         onKeyDownCapture={paste && pasteKey(paste)}
                     />
                     <GuestPointer screen={picture} share={share} />
+                    {silent && <SilentNotice text={t("desktop:bar.silent")} />}
                 </div>
             </div>
         </div>
