@@ -1,6 +1,6 @@
 # Your own SSH tools for a host (#669)
 
-**Status: proposed**, for v2.5.0. "Tried" means: throwaway code, a real server and agent on Linux, OpenSSH 9.6 and VS Code 1.151.
+**Status: accepted**, for v2.5.0; the answers of the owner are at the end. "Tried" means: throwaway code, a real server and agent on Linux, OpenSSH 9.6 and VS Code 1.151.
 
 **In one sentence: `platypus-cli ssh setup` once, then `ssh web-01`, `scp`, `rsync`, `git` and VS Code work, as the user that your role names, on a host without an SSH server, an open port or a key.**
 
@@ -48,8 +48,8 @@ The program (`/root/.platypus/agent/bin`, mode 0700) is root's alone, so it star
 | Must be on the host | sshd running, an account, your key, `host:22` in the project's targets | OpenSSH server installed | **Nothing** |
 | Who you become | Whoever the key opens. Tried: a role that names `deploy` got root | The role's user | **The role's user** |
 | Tried | Works once a key is there; without: `Permission denied` | As `deploy` yes. Fails for accounts with `nologin`, and as root if sshd never ran | **All tools below** |
-| Platypus can record | Host, time, bytes. The rest is encrypted for it | The same | **Also commands and forwarded ports** |
-| Windows hosts | Where sshd is installed | Not tried | Later, see question 3 |
+| Platypus can record | Host, time, bytes. The rest is encrypted for it | The same | **Also shells, commands and forwarded ports** |
+| Windows hosts | Where sshd is installed | Not tried | **Yes**, without a role that names a user |
 | New lines | 200 | 300 | **1,050** |
 
 **C, because only it has one step for the user, the right user on the host and nothing to install.** A stays possible by hand:
@@ -75,15 +75,19 @@ would each need a way of their own to the host, and still a new agent.
 
 - The permission is `hosts:exec`, as for the terminal: SSH can do nothing that a terminal cannot. The sign-in of `platypus-cli` has it already.
 - Tags (#612), the role's user (#618), losing access and the checks while connected are those of the terminal, as it is the same operation.
-- Forwarding (`-L`, `-D`) reaches **only localhost of the host**, which VS Code needs. Everything else stays with
-  [`platypus-cli forward`](../port-forwarding.md) and the project's list of targets. An agent with `--no-forwarding` refuses localhost too.
+- Forwarding (`-L`, `-D`) reaches **only localhost of the host**, which VS Code needs, also where port forwarding is off in the project or the agent
+  runs with `--no-forwarding`: a shell on the host reaches it anyway. Everything else stays with [`platypus-cli forward`](../port-forwarding.md) and the project's list of targets.
+- **A switch for each project**, on by default, in the project's settings. Off refuses new connections with the reason and cuts open ones.
+- A host without the plugin for terminals has no SSH either.
 
 ## What is recorded, and what is not
 
-- **Recorded** in the activity log: who, which host, as which user, from when to when; each command that a tool starts, such as
-  `rsync --server … /srv/site/`; that a shell or a file transfer (SFTP) was opened; each forwarded port. Secrets are masked as in other commands.
-- **Not recorded**: what is typed in a shell and what it prints, names and content of files sent by `scp`, and what happens in VS Code, which appears as `bash`
-  and a port. The server passes on encrypted bytes; the list comes from the agent. The page and the guide say so.
+- **Recorded like a terminal**, where the server records terminals: every shell or command with a terminal (`ssh web-01`, `ssh -t web-01 htop`), picture and input,
+  with the same rules for who may see it. If the recording cannot begin, the shell does not start.
+- **In the activity log only**: who, which host, as which user, from when to when; each command without a terminal, such as
+  `rsync --server … /srv/site/`; that a file transfer (SFTP) was opened; each forwarded port. Secrets are masked as in other commands.
+- **Nowhere**: names and content of files sent by `scp`, and what happens in VS Code, which appears as `bash` and a port.
+- The agent ends the encryption, so it says what is started and sends picture and input of a terminal. It starts nothing before the server has answered.
 
 ![The page of a host](ssh-tools/1-host-1440.webp)
 
@@ -91,12 +95,12 @@ would each need a way of their own to the host, and still a new agent.
 
 | Part | Lines |
 |---|---|
-| Agent: SSH server with terminal, commands, SFTP and localhost; starting it as the user. Uses `golang.org/x/crypto/ssh` (there already) and `github.com/pkg/sftp` (new; both make the agent 0.7 MB larger) | 430 |
-| Server: a new kind of stream, the WebSocket, rows of the activity log | 220 |
+| Agent: SSH server with terminal, commands, SFTP and localhost; starting it as the user; Windows. Uses `golang.org/x/crypto/ssh` (there already) and `github.com/pkg/sftp` (new; both make the agent 0.7 MB larger) | 750 |
+| Server: a new kind of stream, the WebSocket, recording, the switch, rows of the activity log | 450 |
 | CLI: `ssh setup`, `ssh setup --remove`, `ssh proxy` | 220 |
-| Web UI: the page above | 180 |
+| Web UI: the page above, the switch | 250 |
 
-The throwaway code has 690. **No plugin changes, no migration.** Server and agent need v2.5.0. A direct connection (#646) would carry it without a change here.
+**No plugin changes.** One migration, 154, for the switch. Server and agent need v2.5.0. A direct connection (#646) would carry it without a change here.
 
 **Out**: an SSH port on the server, `ssh -R`, your SSH agent on the host (`ssh -A`), X11, containers, choosing the user.
 
@@ -107,14 +111,8 @@ The throwaway code has 690. **No plugin changes, no migration.** Server and agen
 - CLI: `setup` twice changes nothing; own entries stay; doubled and odd names (`-x`, `a b`, `*`) never reach the file.
 - By hand before the release: VS Code, and the OpenSSH of macOS and Windows.
 
-## Questions for the owner
+## Answers of the owner
 
-1. **Is an SSH shell recorded where terminals are?** The server records terminals. Li works with `ssh web-01`, and later you want to see what Li did.
-   (a) The activity log only: "Li opened a shell, 14 minutes". (b) The screen of `ssh` shells too, about 60 lines more; VS Code and `scp` still leave gaps.
-   **Recommended: a**, and the page says it. A recording with gaps looks complete and is not.
-2. **Does SSH need a switch of its own?** Port forwarding is off in the project shop, and Li types `ssh -L 5432:localhost:5432 web-01`.
-   (a) No switch: it works, as Li can use that database from the terminal anyway. (b) SSH is off until an admin turns it on for the project.
-   **Recommended: a.** With b, the one step of setup becomes two people and two steps.
-3. **Windows hosts in v2.5.0?** Li types `ssh win-01`. (a) "Not for Windows hosts yet", and `platypus-cli terminal win-01` works as today.
-   (b) Also Windows, about 350 lines more and tests on a real machine, without a role that names a user (#618 refuses that there).
-   **Recommended: a**, and b when somebody asks.
+1. **Shells of SSH are recorded where terminals are**, by the same rules; the page and the guide say what is not in a recording.
+2. **A switch for each project**, on by default, that an admin of the project can turn off.
+3. **Windows hosts too, in v2.5.0**: `ssh`, `scp` and VS Code, with the shell that a terminal of Platypus opens there. A role that names a user stays refused there (#618).
