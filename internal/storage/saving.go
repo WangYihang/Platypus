@@ -160,10 +160,15 @@ func (s *saving) over() bool {
 	return true
 }
 
+// TrySave writes something small.
+func (db *DB) TrySave(ctx context.Context) error {
+	return db.SetState(ctx, stateSaveTry, time.Now().Unix())
+}
+
 // opened starts to watch db.
 func (s *saving) opened(db *DB) *DB {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.try = func(ctx context.Context) error { return db.SetState(ctx, stateSaveTry, time.Now().Unix()) }
+	s.try = db.TrySave
 	return db
 }

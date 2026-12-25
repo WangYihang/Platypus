@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -47,20 +48,25 @@ func readinessProbes(cfg *config.Options, db *storage.DB, objects objstore.Store
 	return ops.NewProbes(append(checks, extra...)...), nil
 }
 
-// savingCheck fails while the database takes no writes. A ping and a read work
-// all the same then.
+// savingCheck is degraded while the database takes no writes: pages, terminals
+// and commands work all the same then, and a server that is taken away or
+// restarted loses the activity rows that wait in memory. One that starts has
+// to have written something first.
 func savingCheck(db *storage.DB) ops.Check {
-	return ops.Check{Name: "database_writes", Fn: func(context.Context) error {
-		switch db.Saving().Problem {
-		case "":
-			return nil
-		case storage.SaveDiskFull:
-			return errors.New("the database cannot be written: its disk is full")
-		case storage.SaveReadOnly:
-			return errors.New("the database cannot be written: it is read-only")
-		default:
-			return errors.New("the database cannot be written")
+	var wrote atomic.Bool
+	return ops.Check{Name: "database_writes", Fn: func(ctx context.Context) error {
+		if !wrote.Load() && db.TrySave(ctx) == nil {
+			wrote.Store(true)
 		}
+		switch problem := db.Saving().Problem; {
+		case problem == storage.SaveDiskFull:
+			return ops.Degraded(errors.New("the database cannot be written: its disk is full"))
+		case problem == storage.SaveReadOnly:
+			return ops.Degraded(errors.New("the database cannot be written: it is read-only"))
+		case problem != "", !wrote.Load():
+			return ops.Degraded(errors.New("the database cannot be written"))
+		}
+		return nil
 	}}
 }
 

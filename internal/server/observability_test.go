@@ -190,20 +190,24 @@ func httpGet(t *testing.T, url string, want int) string {
 	return string(b)
 }
 
-// The database answers and is read, yet nothing can be stored.
-func TestReadyzFailsWhenNothingCanBeSaved(t *testing.T) {
+// A server that can no longer save stays ready and says so. One that starts
+// then is not ready.
+func TestReadyzWhenNothingCanBeSaved(t *testing.T) {
 	dir := t.TempDir()
 	db := openObsDB(t, dir)
-	h := probeEngine(t, dir, db)
 	db.LimitConnections(1)
+	running := probeEngine(t, dir, db)
+	check := func(h http.Handler, code int, status string) {
+		t.Helper()
+		got, rep := getReport(t, h, "/readyz")
+		if got != code || rep.Status != status || rep.Checks["database_writes"].Status != status || rep.Checks["database"].Status != ops.StatusOK {
+			t.Errorf("/readyz = %d %+v; want %d %s", got, rep, code, status)
+		}
+	}
+	check(running, http.StatusOK, ops.StatusOK)
 	if _, err := db.ExecContext(t.Context(), `PRAGMA query_only = ON`); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetState(t.Context(), "x", 1); err == nil {
-		t.Fatal("the write worked")
-	}
-	code, rep := getReport(t, h, "/readyz")
-	if code != http.StatusServiceUnavailable || rep.Checks["database_writes"].Status != ops.StatusFail || rep.Checks["database"].Status != ops.StatusOK {
-		t.Errorf("/readyz = %d %+v", code, rep)
-	}
+	check(probeEngine(t, dir, db), http.StatusServiceUnavailable, ops.StatusFail)
+	check(running, http.StatusOK, ops.StatusDegraded)
 }

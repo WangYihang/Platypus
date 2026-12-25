@@ -45,7 +45,8 @@ less on a very small disk), and again below 200 MB. Administrators see it in the
 it, unless you switch `server.disk_low` off.
 
 When it is full, the web UI shows a notice on every page, and administrators see how much is free. The log has one
-line, `database.cannot_save`, and `/readyz` fails.
+line, `database.cannot_save`, and `/readyz` says [`degraded`](observability.md#health-checks) but
+stays `200`, so that nothing restarts the server.
 
 - **Goes on**: the agents stay connected, and their hosts online. Terminals, commands and downloads work.
 - **Waits**: entries of the activity log, up to 4096 of them, in memory. They are written once there is room.
