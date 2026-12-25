@@ -1,5 +1,5 @@
 import { Terminal as Xterm } from "@xterm/xterm";
-import { type RefObject, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import "@xterm/xterm/css/xterm.css";
 
 import { font } from "@/layout/theme";
@@ -16,7 +16,7 @@ import type { Screen } from "./useGuest";
 const SMALLEST_FONT = 8;
 
 interface Props {
-    screenRef: RefObject<Screen | null>;
+    setScreen: (screen: Screen | null) => void;
     mayType: boolean;
     onType: (text: string) => void;
     /** The owner sees lines that never came here. */
@@ -24,7 +24,7 @@ interface Props {
 }
 
 /** The terminal of somebody else, in the size of theirs. */
-export default function GuestTerminal({ screenRef, mayType, onType, onMissing }: Props) {
+export default function GuestTerminal({ setScreen, mayType, onType, onMissing }: Props) {
     const around = useRef<HTMLDivElement>(null);
     const inside = useRef<HTMLDivElement>(null);
     const term = useRef<Xterm>(null);
@@ -65,7 +65,7 @@ export default function GuestTerminal({ screenRef, mayType, onType, onMissing }:
         watch.observe(box);
         term.current = xterm;
         let begun = false;
-        screenRef.current = {
+        setScreen({
             clear: () => {
                 begun = false;
                 xterm.reset();
@@ -84,7 +84,7 @@ export default function GuestTerminal({ screenRef, mayType, onType, onMissing }:
                 begun = true;
                 xterm.write(data);
             },
-        };
+        });
         let gone = false;
         // xterm keeps the size of a cell until its font is set to another.
         void loadFont("Geist Mono").then((loaded) => {
@@ -96,12 +96,12 @@ export default function GuestTerminal({ screenRef, mayType, onType, onMissing }:
         const untouch = touchScroll(xterm, inside.current!, box);
         return () => {
             gone = true;
-            screenRef.current = null;
+            setScreen(null);
             untouch();
             watch.disconnect();
             xterm.dispose();
         };
-    }, [screenRef]);
+    }, [setScreen]);
 
     useEffect(() => {
         const xterm = term.current!;

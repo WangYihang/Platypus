@@ -16,7 +16,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `shell.share`, `shell.unshare`, `shell.join`, `shell.leave`, `shell.typing_begin`,
   `shell.typing_end` and `shell.end_by_other`. Routes `/api/v1/projects/{pid}/shared/{id}` and
   `/ws` below it, and `/api/v1/shared/{id}/owner/ws`. Upgrade all servers before you share.
-- (terminal) Who has a terminal open is told above it when somebody else restarts or stops a
+- (desktop) **Share an open desktop** (#619), with VNC and Windows, as a terminal: who opens the link
+  sees the whole screen. They use the keyboard and mouse only after the owner allows it, with
+  `desktops:open` of their own; the owner's keys and clicks come first. What is copied on the host
+  goes only to the owner. The recording has who acted, and the activity log has `desktop.share`,
+  `desktop.unshare`, `desktop.join`, `desktop.leave`, `desktop.typing_begin`,
+  `desktop.typing_end` and `desktop.end_by_other`.
+- (terminal, desktop) Who has a terminal or a desktop open is told above it when somebody else restarts or stops a
   service, a container or the host, installs updates, or upgrades, stops or removes the agent
   (#619).
 - (roles) **Run as a chosen user of the host** (#618): a role for projects can name a user of the

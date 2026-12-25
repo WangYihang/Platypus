@@ -21,7 +21,7 @@ import { useHostWork } from "@/lib/queries/hostWork";
 import { workList } from "./others";
 
 const ICONS: Record<HostWorkItem["kind"], LucideIcon> = {
-    terminal: SquareTerminal, shared_terminal: SquareTerminal, desktop: MonitorUp, download: FolderDown, upload: FolderUp, command: SquareChevronRight, tunnel: Cable, task: ListChecks,
+    terminal: SquareTerminal, shared_terminal: SquareTerminal, desktop: MonitorUp, shared_desktop: MonitorUp, download: FolderDown, upload: FolderUp, command: SquareChevronRight, tunnel: Cable, task: ListChecks,
 };
 
 // HostWork is who works on the host now. Nothing when nobody does, and one
@@ -37,22 +37,23 @@ export default function HostWork({ host, access }: { host: Host; access: Access 
     return (
         <Section title={t("work:title")}>
             <ul className="max-h-80 divide-y overflow-y-auto rounded-lg border" data-testid="host-work">
-                {data.work.map((w) => <Row key={w.id} work={w}>{mayEnd && ofOther(w) && <TerminalOfOther projectID={host.project_id} work={w} mayLookOn={access.can("recordings:read")} />}</Row>)}
+                {data.work.map((w) => <Row key={w.id} work={w}>{mayEnd && ofOther(w) && <SessionOfOther projectID={host.project_id} work={w} mayLookOn={access.can("recordings:read")} />}</Row>)}
             </ul>
             {mayEnd && data.work.some(ofOther) && <p className="mt-2 text-xs text-text-secondary">{t("work:looksOnHint")}</p>}
         </Section>
     );
 }
 
-const ofOther = (w: HostWorkItem) => w.kind === "terminal" && !w.mine;
+const ofOther = (w: HostWorkItem) => (w.kind === "terminal" || w.kind === "desktop") && !w.mine;
 
-/** What an administrator can do with the terminal of somebody else. */
-function TerminalOfOther({ projectID, work: w, mayLookOn }: { projectID: string; work: HostWorkItem; mayLookOn: boolean }) {
+/** What an administrator can do with the terminal or desktop of somebody else. */
+function SessionOfOther({ projectID, work: w, mayLookOn }: { projectID: string; work: HostWorkItem; mayLookOn: boolean }) {
     const t = useT();
     const { slug } = useCurrentProject();
     const client = useQueryClient();
     const [ending, setEnding] = useState(false);
     const name = w.username || t("common:deletedUser");
+    const what = w.kind === "desktop" ? "desktop" : "terminal";
     const end = async () => {
         await endTerminal(projectID, w.id);
         void client.invalidateQueries({ queryKey: qk.hostWork(projectID, w.host_id) });
@@ -68,9 +69,9 @@ function TerminalOfOther({ projectID, work: w, mayLookOn }: { projectID: string;
             <ConfirmDialog
                 open={ending}
                 onOpenChange={setEnding}
-                title={t("work:end.title", { name })}
-                description={t("work:end.description", { name })}
-                confirmLabel={t("work:end.confirm")}
+                title={t(`work:end.title.${what}`, { name })}
+                description={t(`work:end.description.${what}`, { name })}
+                confirmLabel={t(`work:end.confirm.${what}`)}
                 destructive
                 onConfirm={end}
             />

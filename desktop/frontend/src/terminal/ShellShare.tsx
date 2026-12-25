@@ -12,5 +12,5 @@ export default function ShellShare({ shell, share }: { shell: ShellEntry; share:
     const { open, activate } = useTerminals();
     const project = projects.find((p) => p.id === shell.projectID);
     if (!project) return null;
-    return <ShareButton key={shell.id} share={share} link={pageAddress() + sharedHref(project.slug, share.id)} onDone={() => open && activate(shell.id)} />;
+    return <ShareButton what="terminal" key={shell.id} share={share} link={pageAddress() + sharedHref(project.slug, share.id)} onDone={() => open && activate(shell.id)} />;
 }

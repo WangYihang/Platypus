@@ -18,7 +18,7 @@ beforeEach(async () => {
 
 it("takes no keyboard, and its buttons work only after a second", () => {
     const done = vi.fn();
-    render(<ShareBar share={share({ guests: [{ id: 7, name: "lina", asks: true }] })} onDone={done} />);
+    render(<ShareBar what="terminal" share={share({ guests: [{ id: 7, name: "lina", asks: true }] })} onDone={done} />);
     expect(screen.getByRole("status")).toHaveTextContent("lina asks to type in this terminal");
     expect(document.body).toHaveFocus();
     const allow = screen.getByRole("button", { name: "Allow typing" });
@@ -32,7 +32,7 @@ it("takes no keyboard, and its buttons work only after a second", () => {
 });
 
 it("takes the right to type back, and names who was not invited", () => {
-    render(<ShareBar share={share({ guests: [{ id: 7, name: "lina" }, { id: 8, name: "root-admin", uninvited: true }], typing: 7 })} onDone={() => {}} />);
+    render(<ShareBar what="terminal" share={share({ guests: [{ id: 7, name: "lina" }, { id: 8, name: "root-admin", uninvited: true }], typing: 7 })} onDone={() => {}} />);
     expect(screen.getAllByRole("status").map((s) => s.firstElementChild?.nextElementSibling?.textContent)).toEqual(["Looking on: root-admin", "lina may type in this terminal"]);
     act(() => void vi.advanceTimersByTime(BUTTONS_WAIT_MS));
     fireEvent.click(screen.getByRole("button", { name: "Take back" }));

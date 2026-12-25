@@ -1,17 +1,33 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { Pointer } from "./owner";
 import { type Ended, stayConnected } from "./socket";
 
-// The guest's side of a shared terminal: internal/share/people.go.
+// The guest's side of a shared terminal or desktop: internal/share/people.go.
 
-export interface About {
+interface Opened {
     owner: string;
     host_id: string;
     host: string;
+}
+
+export interface AboutTerminal extends Opened {
+    protocol?: undefined;
     container?: string;
     /** "on", "off" or "failed" */
     recorded: string;
 }
+
+/** internal/operations/desktop_share.go */
+export interface AboutDesktop extends Opened {
+    protocol: "vnc" | "rdp";
+    clipboard: boolean;
+    recorded: boolean;
+    width: number;
+    height: number;
+}
+
+export type About = AboutTerminal | AboutDesktop;
 
 export interface GuestState {
     /** Who else types. */
@@ -29,9 +45,9 @@ export interface Size {
     rows: number;
 }
 
-type FromServer = ({ type: "about" } & About) | ({ type: "size" } & Size) | ({ type: "state" } & GuestState);
+type FromServer = ({ type: "about" } & About) | ({ type: "size" } & Size) | ({ type: "pointer" } & Pointer) | ({ type: "state" } & GuestState);
 
-/** What draws the terminal, in the order in which it comes. */
+/** What draws the terminal or desktop, in the order in which it comes. */
 export interface Screen {
     /** Another connection: what was drawn does not hold. */
     clear: () => void;
@@ -41,7 +57,7 @@ export interface Screen {
 
 const encoder = new TextEncoder();
 
-/** useGuest looks on at a terminal. Draw on the screen that the ref holds. */
+/** useGuest looks on at a terminal or desktop. Give setScreen what to draw on. */
 export function useGuest(projectID: string, id: string, uninvited: boolean) {
     const screen = useRef<Screen>(null);
     const send = useRef<(data: string | Uint8Array<ArrayBuffer>) => void>(() => {});
@@ -49,22 +65,38 @@ export function useGuest(projectID: string, id: string, uninvited: boolean) {
     const [size, setSize] = useState<Size>();
     const [state, setState] = useState<GuestState>();
     const [ended, setEnded] = useState<Ended>();
+    const [pointer, setPointer] = useState<Pointer>();
+    /** Came before there was something to draw on. */
+    const early = useRef<((on: Screen) => void)[]>([]);
+    const setScreen = useCallback((on: Screen | null) => {
+        screen.current = on;
+        if (on) early.current.splice(0).forEach((draw) => draw(on));
+    }, []);
 
     useEffect(() => {
+        const draw = (what: (on: Screen) => void) => {
+            if (screen.current) what(screen.current);
+            else early.current.push(what);
+        };
         const path = `/api/v1/projects/${encodeURIComponent(projectID)}/shared/${encodeURIComponent(id)}/ws`;
         return stayConnected(uninvited ? `${path}?uninvited=true` : path, {
             onOpen: (to) => {
                 send.current = to;
+                early.current = [];
                 screen.current?.clear();
             },
             onMessage: (data) => {
-                if (typeof data !== "string") return screen.current?.output(data);
+                if (typeof data !== "string") return draw((on) => on.output(data));
                 const message = JSON.parse(data) as FromServer;
                 if (message.type === "about") setAbout(message);
-                else if (message.type === "state") setState(message);
+                else if (message.type === "pointer") setPointer(message);
+                else if (message.type === "state") {
+                    setState(message);
+                    setPointer((p) => (p?.name && p.name !== message.typing ? undefined : p));
+                }
                 else {
                     setSize(message);
-                    screen.current?.size(message);
+                    draw((on) => on.size(message));
                 }
             },
             onAway: () => setState(undefined),
@@ -76,16 +108,20 @@ export function useGuest(projectID: string, id: string, uninvited: boolean) {
     }, [projectID, id, uninvited]);
 
     return {
-        screen,
+        setScreen,
         about,
         size,
         /** None while there is no connection. */
         state,
+        /** Of the owner, or of another guest with this name. */
+        pointer,
         ended,
         ask: () => send.current(JSON.stringify({ type: "ask" })),
         /** For the whole screen again. */
         redraw: () => send.current(JSON.stringify({ type: "redraw" })),
         stop: () => send.current(JSON.stringify({ type: "stop" })),
         type: (text: string) => send.current(encoder.encode(text)),
+        input: (message: Uint8Array<ArrayBuffer>) => send.current(message),
+        fail: (error: unknown) => setEnded({ error }),
     };
 }

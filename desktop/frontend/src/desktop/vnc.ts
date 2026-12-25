@@ -1,13 +1,27 @@
+import type RFBType from "@novnc/novnc";
+
 import { typeText } from "./keysym";
-import { type Desktop, type Events, QUALITIES, type Quality, type Viewer, socketFor } from "./viewer";
+import { type Desktop, type Events, type Keys, QUALITIES, type Quality, type Viewer, socketFor } from "./viewer";
 
 const CONTROL = 0xffe3;
 const LETTER_V = 0x76;
 
+/** What a browser cannot type into rfb by itself. */
+export const vncKeys = (rfb: RFBType): Keys => ({
+    ctrlAltDel: () => rfb.sendCtrlAltDel(),
+    type: (text) => typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down)),
+    paste: (text) => {
+        rfb.clipboardPasteFrom(text);
+        rfb.sendKey(CONTROL, "ControlLeft", true);
+        rfb.sendKey(LETTER_V, "KeyV");
+        rfb.sendKey(CONTROL, "ControlLeft", false);
+    },
+});
+
 /** Shows a desktop in an element. */
 export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Quality, on: Events): Promise<Viewer> {
     const { default: RFB } = await import("@novnc/novnc");
-    const socket = socketFor(desktop);
+    const socket = socketFor(desktop, on.onShare);
     const rfb = new RFB(at, socket);
     let closed = false;
     let refused = "";
@@ -36,14 +50,7 @@ export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Qualit
             closed = true;
         },
         focus: () => rfb.focus(),
-        ctrlAltDel: () => rfb.sendCtrlAltDel(),
-        type: (text) => typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down)),
-        paste: (text) => {
-            rfb.clipboardPasteFrom(text);
-            rfb.sendKey(CONTROL, "ControlLeft", true);
-            rfb.sendKey(LETTER_V, "KeyV");
-            rfb.sendKey(CONTROL, "ControlLeft", false);
-        },
         setQuality,
+        ...vncKeys(rfb),
     };
 }

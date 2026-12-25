@@ -7,6 +7,7 @@
         "terminal": "terminal",
         "shared_terminal": "typing in a shared terminal",
         "desktop": "remote desktop",
+        "shared_desktop": "controlling a shared desktop",
         "download": "download",
         "upload": "upload",
         "command": "command",
@@ -32,11 +33,20 @@
         "unknown": "Could not check whether others are working there."
     },
     "lookOn": "Look on",
-    "looksOnHint": "When you look on at a terminal that is not shared, it shows your user name.",
+    "looksOnHint": "When you look on at what is not shared, your user name is shown there.",
     "end": {
         "button": "End",
-        "title": "End {{name}}'s terminal?",
-        "description": "What runs in it ends too. {{name}} is told that you ended it.",
-        "confirm": "End terminal"
+        "title": {
+            "terminal": "End {{name}}'s terminal?",
+            "desktop": "End {{name}}'s remote desktop?"
+        },
+        "description": {
+            "terminal": "What runs in it ends too. {{name}} is told that you ended it.",
+            "desktop": "The connection is cut. What is open on the host keeps running. {{name}} is told that you ended it."
+        },
+        "confirm": {
+            "terminal": "End terminal",
+            "desktop": "End desktop"
+        }
     }
 }

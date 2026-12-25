@@ -7,12 +7,11 @@ import type { HostActPayload } from "@/lib/notify";
 import type { Access } from "@/lib/permissions";
 import { DEFAULT_SHELL, rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { hostOnline } from "@/lib/time";
+import { withAct } from "@/share/acts";
 import type { OwnShare } from "@/share/owner";
 import { t } from "@/i18n";
 
 const MAX_SHELLS = 8;
-// More would hide the terminal.
-const MAX_ACTS = 3;
 
 export interface ShellContainer {
     id: string;
@@ -139,7 +138,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     setShare: (id, share) => patch(set, id, { share }),
     addAct: (act) =>
         set(({ shells }) => ({
-            shells: shells.map((s) => (s.host.id === act.host_id ? { ...s, acts: [...(s.acts ?? []), act].slice(-MAX_ACTS) } : s)),
+            shells: shells.map((s) => (s.host.id === act.host_id ? { ...s, acts: withAct(s.acts, act) } : s)),
         })),
     closeActs: (id) => patch(set, id, { acts: undefined }),
     setHostUser: (id, hostUser) => patch(set, id, { hostUser }),

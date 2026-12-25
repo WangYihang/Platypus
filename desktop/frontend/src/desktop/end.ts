@@ -1,5 +1,6 @@
 import { type TextKey, t } from "@/i18n";
 import { reasonText } from "@/lib/detailText";
+import { endedBy } from "@/lib/terminalClose";
 
 // The reasons that the server closes a desktop with (internal/operations/desktops.go).
 // A text of the desktop may follow after ": ".
@@ -29,6 +30,8 @@ const REFUSALS: Record<string, TextKey> = {
 
 /** What to tell about a desktop whose WebSocket closed with this reason, after it was open or before. */
 export function endText(reason: string, wasOpen: boolean): string {
+    const name = endedBy(reason);
+    if (name !== undefined) return t("desktop:end.ended_by", { name });
     const at = reason.indexOf(": ");
     const kind = at < 0 ? reason : reason.slice(0, at);
     if (!Object.hasOwn(ENDS, kind)) return t(wasOpen ? "desktop:end.lost" : "desktop:end.cut");

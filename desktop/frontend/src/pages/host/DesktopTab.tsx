@@ -1,8 +1,7 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleDot, CircleOff } from "lucide-react";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
 
 import OptionSelect from "@/components/OptionSelect";
 import Section from "@/components/Section";
@@ -11,16 +10,22 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import DesktopBar from "@/desktop/DesktopBar";
 import CertificateQuestion from "@/desktop/CertificateQuestion";
+import { pasteInto, pasteKey } from "@/desktop/DesktopKeys";
+import LivePointer from "@/desktop/LivePointer";
 import SignIn from "@/desktop/SignIn";
-import { useDesktop } from "@/desktop/useDesktop";
+import { type State, useDesktop } from "@/desktop/useDesktop";
 import type { Quality } from "@/desktop/viewer";
 import { useT } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { projectHref } from "@/layout/nav";
+import { projectHref, sharedHref } from "@/layout/nav";
 import { type DesktopPolicy, getDesktopPolicy } from "@/lib/api";
-import { readText } from "@/lib/clipboard";
+import { pageAddress } from "@/lib/clientSetup";
 import { qk } from "@/lib/queryKeys";
 import { focusOr } from "@/lib/returnFocus";
+import ActStrips, { useActsOn } from "@/share/ActStrips";
+import ShareBar from "@/share/ShareBar";
+import ShareButton from "@/share/ShareButton";
+import type { OwnShare } from "@/share/owner";
 
 import { HostActionButton, useHostContext } from "./HostContext";
 import type { PluginUIProps } from "./plugins/registry";
@@ -89,14 +94,36 @@ interface ScreenProps {
     policy: DesktopPolicy;
 }
 
+/** What is on the page until the desktop is. */
+function Opening({ state, rdp, onCancel }: { state: State; rdp: boolean; onCancel: () => void }) {
+    const t = useT();
+    switch (state.at) {
+        case "connecting":
+            return <StateView state="loading" text={t("desktop:open.connecting")} />;
+        case "signIn":
+            return <SignIn needs={state.needs} rdp={rdp} onSubmit={(credentials) => state.answer(credentials)} onCancel={onCancel} />;
+        case "certificate":
+            return <CertificateQuestion certificate={state.certificate} onAccept={state.accept} onCancel={onCancel} />;
+        default:
+            return null;
+    }
+}
+
+function GuestPointer({ screen, share }: { screen: RefObject<HTMLElement | null>; share?: OwnShare }) {
+    const guest = share?.guests.find((g) => g.id === share.typing);
+    return guest && share?.pointer && <LivePointer screen={screen} pointer={share.pointer} name={guest.name} />;
+}
+
 function Screen({ projectID, agentID, policy }: ScreenProps) {
     const t = useT();
     const { host } = useHostContext();
+    const { slug } = useCurrentProject();
     const whole = useRef<HTMLDivElement>(null);
     const picture = useRef<HTMLDivElement>(null);
     const [quality, setQuality] = useState<Quality>("balanced");
     const [chosen, setChosen] = useState("");
-    const { state, viewer, start, stop } = useDesktop(picture, quality);
+    const { state, viewer, start, stop, share } = useDesktop(picture, quality);
+    const [acts, forgetActs] = useActsOn(host.id, state.at === "open");
     // What was used of an ended desktop is gone.
     const choice = useRef<HTMLDivElement>(null);
     const before = useRef(state.at);
@@ -123,22 +150,8 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
         setQuality(next);
         viewer.current?.setQuality?.(next);
     }
-    async function paste() {
-        try {
-            const text = await readText();
-            viewer.current?.paste?.(text);
-            viewer.current?.focus();
-        } catch {
-            toast.error(t("desktop:bar.pasteFailed"));
-        }
-    }
-    // The clipboard is read when somebody pastes, and at no other time.
-    function pasteKey(e: KeyboardEvent) {
-        if (!pastes || e.code !== "KeyV" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
-        e.preventDefault();
-        e.stopPropagation();
-        void paste();
-    }
+    const paste = pastes ? () => void pasteInto(viewer.current) : undefined;
+    const back = () => viewer.current?.focus();
 
     return (
         <div className="grid gap-3">
@@ -163,17 +176,8 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                     </div>
                 </>
             )}
-            {state.at === "connecting" && <StateView state="loading" text={t("desktop:open.connecting")} />}
-            {state.at === "signIn" && (
-                <SignIn
-                    needs={state.needs}
-                    rdp={!vnc}
-                    onSubmit={(credentials) => state.answer(credentials)}
-                    onCancel={stop}
-                />
-            )}
-            {state.at === "certificate" && <CertificateQuestion certificate={state.certificate} onAccept={state.accept} onCancel={stop} />}
-            <div ref={whole} className={state.at === "open" ? "grid grid-rows-[auto_1fr] gap-2 bg-background" : "hidden"}>
+            <Opening state={state} rdp={!vnc} onCancel={stop} />
+            <div ref={whole} className={state.at === "open" ? "flex flex-col gap-2 bg-background" : "hidden"}>
                 <DesktopBar
                     recorded={recorded}
                     quality={quality}
@@ -181,17 +185,23 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                     onType={(text) => viewer.current?.type(text)}
                     typesByLayout={vnc}
                     onCtrlAltDel={() => viewer.current?.ctrlAltDel()}
-                    onPaste={pastes ? () => void paste() : undefined}
+                    onPaste={paste}
+                    share={share && <ShareButton what="desktop" className="h-8" share={share} link={pageAddress() + sharedHref(slug, share.id)} onDone={back} />}
                     onFullScreen={() => void whole.current?.requestFullscreen()}
                     onDisconnect={stop}
                 />
-                <div
-                    ref={picture}
-                    role="application"
-                    aria-label={t("desktop:bar.screen", { host: host.hostname ?? "" })}
-                    className="h-[70vh] min-h-80 w-full overflow-hidden rounded-lg bg-surface in-[:fullscreen]:h-full"
-                    onKeyDownCapture={pasteKey}
-                />
+                {share && <ShareBar what="desktop" share={share} onDone={back} />}
+                <ActStrips acts={acts} onClose={() => { forgetActs(); back(); }} />
+                <div className="relative h-[70vh] min-h-80 w-full overflow-hidden rounded-lg bg-surface in-[:fullscreen]:h-auto in-[:fullscreen]:flex-1">
+                    <div
+                        ref={picture}
+                        role="application"
+                        aria-label={t("desktop:bar.screen", { host: host.hostname ?? "" })}
+                        className="size-full"
+                        onKeyDownCapture={paste && pasteKey(paste)}
+                    />
+                    <GuestPointer screen={picture} share={share} />
+                </div>
             </div>
         </div>
     );

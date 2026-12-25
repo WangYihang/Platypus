@@ -9,12 +9,15 @@ import { listWords } from "@/lib/listWords";
 
 import type { OwnShare, OwnerMessage } from "./owner";
 
+/** What is shared, as the texts name it. */
+export type What = "terminal" | "desktop";
+
 /** So long after a bar appeared, no click can be one that was meant for what it covers. */
 export const BUTTONS_WAIT_MS = 1000;
 
 /** What the owner is told and asked above what they share. It takes no keyboard: the
  *  owner is typing. onDone gives it back after a click. */
-export default function ShareBar({ share, onDone }: { share: OwnShare; onDone: () => void }) {
+export default function ShareBar({ what, share, onDone }: { what: What; share: OwnShare; onDone: () => void }) {
     const t = useT();
     const tell = (message: OwnerMessage) => {
         share.tell(message);
@@ -29,19 +32,19 @@ export default function ShareBar({ share, onDone }: { share: OwnShare; onDone: (
             )}
             {typing && (
                 <Strip key={`types ${typing.id}`} icon={<Keyboard className="text-info" />} className="bg-info-soft" buttons={(ready) => (
-                    <Button size="sm" variant="outline" disabled={!ready} onClick={() => tell({ type: "take_back" })}>{t("share:owner.takeBack")}</Button>
+                    <Button size="sm" variant="outline" disabled={!ready} onClick={() => tell({ type: "take_back" })}>{t(`share:owner.takeBack.${what}`)}</Button>
                 )}>
-                    <Trans k="share:owner.types" parts={{ name: <strong className="font-medium">{typing.name}</strong> }} />
+                    <Trans k={`share:owner.types.${what}`} parts={{ name: <strong className="font-medium">{typing.name}</strong> }} />
                 </Strip>
             )}
             {share.guests.filter((g) => g.asks).map((g) => (
                 <Strip key={`asks ${g.id}`} icon={<Keyboard className="text-info" />} className="bg-info-soft" buttons={(ready) => (
                     <>
                         <Button size="sm" variant="outline" disabled={!ready} onClick={() => tell({ type: "refuse", guest: g.id })}>{t("share:owner.refuse")}</Button>
-                        <Button size="sm" disabled={!ready} onClick={() => tell({ type: "allow", guest: g.id })}>{t("share:owner.allow")}</Button>
+                        <Button size="sm" disabled={!ready} onClick={() => tell({ type: "allow", guest: g.id })}>{t(`share:owner.allow.${what}`)}</Button>
                     </>
                 )}>
-                    <Trans k="share:owner.asks" parts={{ name: <strong className="font-medium">{g.name}</strong> }} />
+                    <Trans k={`share:owner.asks.${what}`} parts={{ name: <strong className="font-medium">{g.name}</strong> }} />
                 </Strip>
             ))}
         </>

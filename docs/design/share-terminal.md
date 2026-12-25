@@ -112,6 +112,7 @@ into a root shell. The guest's page says so and has no button to ask; the server
 | A picture held by the server, packed for each guest | RDP has one, VNC does not: the server would have to paint every form of picture, JPEG too. And each guest costs again: measured 9 to 12 % of a core for one and 54 to 71 % for five, where one packing for all costs 13 to 20 % |
 
 - **Joining.** The guest needs a full picture. RDP: the server has it. VNC: one normal request to the desktop, as the recording makes every 30 seconds. Its answer also goes to the owner, as one more full picture.
+- **The ID.** The bytes of a desktop have no place for the ID of the share. With `tell_id=true` in the address the first text message has it, and the page takes it out before noVNC or the RDP code reads anything.
 - **A slow guest.** Each has a queue of 4 MB. If it is full, it is emptied and the guest goes on with the next full picture. Nothing waits for a guest: neither the owner nor the file. For VNC a guest who falls behind again and again
   gets a full picture after 5, 10, 20, then every 60 seconds, so it costs the owner's line next to nothing.
 - **When recording is off** the server today passes RDP and VNC on without unpacking them, and could not begin in the middle. So it will always read along, and only the file is left out. That costs what recording costs now, without the
@@ -150,7 +151,7 @@ may play the recording gets them; the keys still need `recordings:read-input`. T
 ## Order of building
 
 1. **Terminals**, with `internal/share`, the link, the page and everything above. After #618.
-2. **Desktops**: the second taker of the pictures, the guest's input, the recording, the page. After the RDP of #645, and it can be released later. Until then a desktop has no button.
+2. **Desktops**: the second taker of the pictures, the guest's input, the recording, the page. After the RDP of #645, and it can be released later.
 
 ## Limits
 
@@ -164,8 +165,8 @@ may play the recording gets them; the keys still need `recordings:read-input`. T
 | Changed, server | `handler_terminal_v2.go` and `handler_terminal_transfer.go` (output also to guests, input with a name, the question for the screen), `ops_terminal.go` and `host_work.go` (the id), `recording/cast.go` and `manager.go` (marker), `replica_forward.go`, `cluster.go` (address of a replica), `notify_hub.go`, `access/rules.go`; one line in the operations of the list above |
 | New, UI | `src/share/` (button, bar, the second WebSocket), `src/terminal/snapshot.ts`, `src/pages/Shared.tsx`, texts `share.json` |
 | Changed, UI | `pages/Terminal.tsx`, `DockTabs.tsx`, `terminals.ts`, `platform/App.web.ts`, `HostWork.tsx`, `playback/terminalKeys.ts`, `RecordingPlayer.tsx`, `routes.tsx` |
-| Desktops, server | new `internal/rfb/feed.go` (pictures for guests), `guest.go` and `internal/rdp/guest.go` (their input, what they hold); changed `rfb` and `rdp` sessions (always read along, input with a person), `desktoprec/input.go`, `operations/desktops.go`, `host_work.go` |
-| Desktops, UI | new `src/desktop/guest.ts`; changed `player.ts` (its picture is used by both), `rdpControls.ts`, `PointerMark.tsx`, `DesktopBar.tsx`, `DesktopTab.tsx`, `recording.ts` |
+| Desktops, server | new `internal/rfb/feed.go` (pictures for guests), `turns.go` (who acts, what they hold), `guest.go` and `internal/rdp/guest.go` (their input), `internal/share/pictures.go` (queues of pictures), `internal/operations/desktop_share.go`; changed `rfb` and `rdp` sessions (always read along, input with a person), `desktoprec/input.go`, `operations/desktops.go`, `host_work.go` |
+| Desktops, UI | new `src/desktop/GuestDesktop.tsx`, `DesktopKeys.tsx` (for the owner and a guest), `picture.ts` (for the player and a guest), `LivePointer.tsx`; changed `rdpControls.ts`, `PointerMark.tsx`, `DesktopBar.tsx`, `DesktopTab.tsx`, `recording.ts` |
 | Guide | `terminal.md`, `remote-desktop.md`, `permissions.md`, both languages |
 
 **Beside #618:** it changes `ops_terminal.go`, `access_watch.go`, and how `handler_terminal_v2.go` opens the shell. Sharing begins after the shell is open, so both meet only in small places. Typing needs the host user

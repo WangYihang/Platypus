@@ -9,23 +9,27 @@ import { cn } from "@/lib/cn";
 import { listWords } from "@/lib/listWords";
 
 import type { OwnShare } from "./owner";
+import type { What } from "./ShareBar";
 
 interface Props {
+    what: What;
     share: OwnShare;
     /** Of the page that a guest opens. */
     link: string;
+    className?: string;
     /** The popover is closed: the keyboard goes back to what is shared. */
     onDone: () => void;
 }
 
 /** Shares what is open, and says that it is shared and with how many. */
-export default function ShareButton({ share: { shared, guests, tell }, link, onDone }: Props) {
+export default function ShareButton({ what, share: { shared, guests, tell }, link, className, onDone }: Props) {
     const t = useT();
     const count = guests.length;
     return (
-        <Popover>
+        // In full screen, a popover would be behind what is shared.
+        <Popover onOpenChange={(open) => { if (open && document.fullscreenElement) void document.exitFullscreen(); }}>
             <PopoverTrigger asChild>
-                <Button variant={shared ? "outline" : "ghost"} size="xs" className={cn("h-7", !shared && "text-text-secondary")} data-testid="share">
+                <Button variant={shared ? "outline" : "ghost"} size="xs" className={cn("h-7", !shared && "text-text-secondary", className)} data-testid="share">
                     <Users className="size-3.5!" />
                     {!shared ? t("share:button.share") : count === 0 ? t("share:button.shared") : t("share:button.sharedWith", { count })}
                 </Button>
@@ -39,9 +43,9 @@ export default function ShareButton({ share: { shared, guests, tell }, link, onD
                     if (document.activeElement === document.body) onDone();
                 }}
             >
-                <h2 className="font-semibold">{t("share:popover.title")}</h2>
-                <p className="text-text-secondary">{t("share:popover.what")}</p>
-                <p className="text-text-secondary">{t("share:popover.typing")}</p>
+                <h2 className="font-semibold">{t(`share:popover.title.${what}`)}</h2>
+                <p className="text-text-secondary">{t(`share:popover.what.${what}`)}</p>
+                <p className="text-text-secondary">{t(`share:popover.typing.${what}`)}</p>
                 {shared && (
                     <div className="flex items-center gap-2">
                         <Input readOnly aria-label={t("share:popover.link")} value={link} className="h-8 font-mono text-xs" onFocus={(e) => e.target.select()} />
