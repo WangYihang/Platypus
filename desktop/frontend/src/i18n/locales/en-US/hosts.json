@@ -114,6 +114,14 @@
         "title": "No hosts yet",
         "hint": "A host appears here once its agent enrolls into this project. Generate an install command or an enrollment token, then run the agent on the target machine."
     },
+    "lost": {
+        "title": "All hosts are offline: they know this server as {{known}}, and this page is open at {{here}}",
+        "why": "If {{known}} no longer leads to this server, the hosts do not come back by themselves. Give them the new address with one command on each host.",
+        "make": "Make the command",
+        "run": "Run this on each host with Linux or macOS, as the user the agent runs as (usually root):",
+        "runWindows": "Run this on each host with Windows, in a PowerShell started as administrator:",
+        "keeps": "The hosts keep their records. The command works for one day."
+    },
     "rc1": {
         "note": "An agent of v2.0.0-rc.1 that the install command started cannot upgrade itself. Run this on its Linux or macOS host instead:",
         "docs": "Agents of v2.0.0-rc.1"

@@ -1,0 +1,64 @@
+import { useMutation } from "@tanstack/react-query";
+
+import CopyBlock from "@/components/CopyBlock";
+import InlineError from "@/components/InlineError";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n";
+import { type HostFilterValues, issueInstallArtifact } from "@/lib/api";
+import { useServerAddresses } from "@/lib/queries/serverAddresses";
+import { sameAddress, serverAddress } from "@/lib/serverAddress";
+import { useAccess } from "@/lib/useAccess";
+
+const DAY_S = 86_400;
+
+// LostHostsNotice is for hosts that are all offline because they only know an
+// address that the server had before.
+export default function LostHostsNotice({ projectID, values }: { projectID: string; values?: HostFilterValues }) {
+    const t = useT();
+    const { can } = useAccess(projectID);
+    const here = serverAddress();
+    const addresses = useServerAddresses();
+    const commands = useMutation({
+        mutationFn: async (v: HostFilterValues) => {
+            // The next install command needs it too.
+            if (addresses.missing) await addresses.use();
+            const all = v.os.reduce((n, os) => n + os.count, 0);
+            const windows = v.os.find((os) => os.value === "windows")?.count ?? 0;
+            const make = async (target_os: string, hosts: number) =>
+                hosts > 0
+                    ? (await issueInstallArtifact(projectID, { server_endpoint: here, target_os, max_uses: hosts, ttl_seconds: DAY_S })).install_command
+                    : undefined;
+            return { unix: await make("", all - windows), windows: await make("windows", windows) };
+        },
+    });
+    const offline = values?.status.find((s) => s.value === "offline")?.count ?? 0;
+    const known = values?.last_address;
+    if (!values || offline === 0 || !known || !here || sameAddress(known, here)) return null;
+    return (
+        <Alert
+            tone="warning"
+            title={t("hosts:lost.title", { known, here })}
+            action={
+                can("hosts:enroll") &&
+                !commands.data && (
+                    <Button size="sm" loading={commands.isPending} onClick={() => commands.mutate(values)}>
+                        {t("hosts:lost.make")}
+                    </Button>
+                )
+            }
+        >
+            <p>{t("hosts:lost.why", { known })}</p>
+            {commands.error && <InlineError error={commands.error} />}
+            {commands.data && (
+                <div className="mt-2 grid gap-2">
+                    {commands.data.unix && <p>{t("hosts:lost.run")}</p>}
+                    {commands.data.unix && <CopyBlock text={commands.data.unix} />}
+                    {commands.data.windows && <p>{t("hosts:lost.runWindows")}</p>}
+                    {commands.data.windows && <CopyBlock text={commands.data.windows} />}
+                    <p>{t("hosts:lost.keeps")}</p>
+                </div>
+            )}
+        </Alert>
+    );
+}
