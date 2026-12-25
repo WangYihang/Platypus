@@ -499,17 +499,32 @@ func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields,
 	return s.applySummary(ctx, c, f, w)
 }
 
-// deliveryChanged reports whether an update changes where or how a channel
-// delivers — its address or credentials — as opposed to only what it tells
-// (host_details, weekly_report, both checked as they go on), its name, its
-// on/off state, its language or its events.
-func deliveryChanged(settings map[string]string) bool {
-	for name := range settings {
-		if name != alerts.SettingHostDetails && name != alerts.SettingWeeklyReport {
-			return true
+// addressChanged reports whether the update changes where or how a channel
+// delivers: a setting that is not a content switch (host_details,
+// weekly_report) whose value differs from the stored one. The web form
+// resends unchanged settings with every save, so only a differing value
+// counts, or a rename would look like a move. Settings that cannot be read
+// count as changed, so the check is never skipped by accident.
+func (s *Service) addressChanged(ctx context.Context, channelID string, change map[string]string) (bool, error) {
+	if len(change) == 0 {
+		return false, nil
+	}
+	stored, err := s.db.Alerts().ChannelSettings(ctx, channelID)
+	if errors.Is(err, storage.ErrChannelSettings) {
+		return true, nil
+	}
+	if err != nil {
+		return false, &Error{Kind: apierror.CodeInternal, Msg: "read channel settings", Err: err}
+	}
+	for name, value := range change {
+		if name == alerts.SettingHostDetails || name == alerts.SettingWeeklyReport {
+			continue
+		}
+		if value != stored[name] {
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // stillMayTell refuses to change where an existing channel sends when the
@@ -544,15 +559,25 @@ func (s *Service) stillMayTell(ctx context.Context, c *Call, f *AlertChannelFiel
 			return err
 		}
 	}
-	if on(alerts.SettingWeeklyReport) || w.Summary.Every != "" {
+	// A message not yet sent still carries what it holds to the new address, so
+	// it counts for what the channel tells: its events, and a weekly summary,
+	// are a stored snapshot (host details are read afresh when sent, so they
+	// follow the live switch above and need no snapshot check).
+	weekly := on(alerts.SettingWeeklyReport) || w.Summary.Every != ""
+	if !weekly {
+		unsent, err := s.db.Alerts().HasUnsentSummary(ctx, w.ID)
+		if err != nil {
+			return &Error{Kind: apierror.CodeInternal, Msg: "read unsent summary", Err: err}
+		}
+		weekly = unsent
+	}
+	if weekly {
 		for _, needs := range []authz.Action{authz.HostsRead, authz.InventoryRead} {
 			if err := need(needs, "weekly_summary"); err != nil {
 				return err
 			}
 		}
 	}
-	// A message of an event switched off but not yet sent still carries it to
-	// the new address, so it counts for what the channel still tells.
 	undelivered, err := s.db.Alerts().UndeliveredEvents(ctx, w.ID)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "read undelivered events", Err: err}
@@ -616,7 +641,11 @@ func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAl
 	if err := s.applyTold(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
-	if deliveryChanged(req.Settings) {
+	moved, err := s.addressChanged(ctx, w.ID, req.Settings)
+	if err != nil {
+		return nil, err
+	}
+	if moved {
 		if err := s.stillMayTell(ctx, c, &req.AlertChannelFields, w); err != nil {
 			return nil, err
 		}

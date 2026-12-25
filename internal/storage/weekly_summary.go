@@ -177,6 +177,19 @@ func (r *AlertsRepo) AddSummary(ctx context.Context, w *AlertChannel, s *WeeklyS
 	})
 }
 
+// HasUnsentSummary reports whether the channel has a weekly summary in a
+// message not yet sent (pending or failed) that could be sent again to a new
+// address: its text is a stored snapshot, not made anew at send.
+func (r *AlertsRepo) HasUnsentSummary(ctx context.Context, channelID string) (bool, error) {
+	var has bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM alert_deliveries
+		WHERE channel_id = ? AND state <> '`+DeliverySent+`' AND summary <> '')`, channelID).Scan(&has)
+	if err != nil {
+		return false, fmt.Errorf("alert_deliveries: unsent summary: %w", err)
+	}
+	return has, nil
+}
+
 // DeliverySummary returns the weekly summary that a message is, nil for
 // another message.
 func (r *AlertsRepo) DeliverySummary(ctx context.Context, deliveryID string) (*WeeklySummary, error) {

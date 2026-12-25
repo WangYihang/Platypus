@@ -152,3 +152,111 @@ func TestUpdateAlertChannelRepointCountsUndeliveredEvents(t *testing.T) {
 		t.Errorf("admin repoint: %v", err)
 	}
 }
+
+// manageOnly makes a member of project A whose custom role holds only
+// alerts:manage, and returns a caller for it.
+func manageOnly(t *testing.T, f *fixture, slug string) *Caller {
+	t.Helper()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	if err := f.db.Roles().Create(ctx, &storage.Role{Slug: slug, Name: slug, IsGlobal: true, IsProject: true, CreatedAt: now, UpdatedAt: now}, []string{string(authz.AlertsManage)}); err != nil {
+		t.Fatal(err)
+	}
+	u := &user.User{ID: "u-" + slug, Username: slug, PasswordHash: "x", Role: user.Role(slug), CreatedAt: now}
+	if err := f.db.Users().Create(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Projects().AddMember(ctx, "A", u.ID, user.Role(slug)); err != nil {
+		t.Fatal(err)
+	}
+	return &Caller{UserID: u.ID, Username: slug, Role: user.Role(slug), Origin: OriginREST}
+}
+
+// The web form resends every setting on each save, so an unchanged value must
+// not read as a move: a caller with alerts:manage only may still rename a
+// channel that tells of what they cannot read, as long as the address stays
+// the same. Only a setting whose value differs counts as a change of address.
+func TestUpdateAlertChannelRenameKeepsAddress(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx := context.Background()
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	f.svc.channels.SMTP = &notify.SMTP{Address: "mail.example:25", From: "alerts@example.com"}
+
+	admin := f.callers["admin"]
+	ch, err := f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{
+		Project: "A", Kind: "email",
+		AlertChannelFields: AlertChannelFields{
+			Name:     new("Mail"),
+			Events:   &[]string{storage.EventTerminalOpened}, // needs activity:read
+			Settings: map[string]string{"recipients": "ops@example.com"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	role := manageOnly(t, f, "alerts-only-rename")
+
+	// Rename, resending the same recipients: the address is unchanged, so it
+	// is allowed although the role may not read the event the channel tells.
+	if _, err := f.svc.UpdateAlertChannel.Do(ctx, role, &UpdateAlertChannelRequest{
+		Project: "A", ID: ch.ID,
+		AlertChannelFields: AlertChannelFields{Name: new("Renamed"), Settings: map[string]string{"recipients": "ops@example.com"}},
+	}); err != nil {
+		t.Errorf("rename resending the same recipients was refused: %v", err)
+	}
+
+	// Changing the recipients is a real move, and is refused.
+	if _, err := f.svc.UpdateAlertChannel.Do(ctx, role, &UpdateAlertChannelRequest{
+		Project: "A", ID: ch.ID,
+		AlertChannelFields: AlertChannelFields{Settings: map[string]string{"recipients": "attacker@example.com"}},
+	}); KindOf(err) != apierror.CodeForbidden {
+		t.Errorf("changing the recipients should be refused: got %v, want forbidden", err)
+	}
+}
+
+// A weekly summary in a message is a stored snapshot, like an event. So a
+// summary that failed and still waits, left behind when the summary was
+// switched off, counts when the address changes: it would be retried to the
+// new address.
+func TestUpdateAlertChannelRepointCountsUnsentSummary(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx := context.Background()
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+
+	admin := f.callers["admin"]
+	ch, err := f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{
+		Project: "A", Kind: "slack",
+		AlertChannelFields: AlertChannelFields{
+			Name:     new("Weekly"),
+			Settings: map[string]string{"url": "https://hooks.example/known"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A weekly summary that failed and still waits to be retried: its text is a
+	// stored snapshot, so switching the summary off would not remove it.
+	ms := f.svc.now().UnixMilli()
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO alert_deliveries (id, channel_id, state, attempts, next_attempt_at, error, created_at, finished_at, summary)
+		VALUES (?, ?, 'failed', 3, 0, 'boom', ?, ?, '{}')`, "del-s", ch.ID, ms, ms); err != nil {
+		t.Fatal(err)
+	}
+
+	role := manageOnly(t, f, "alerts-only-summary")
+
+	// Repointing is refused: the failed summary would reach the new address,
+	// and the caller may not read what a summary is of.
+	_, err = f.svc.UpdateAlertChannel.Do(ctx, role, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: map[string]string{"url": "https://elsewhere.example/new"}}})
+	if KindOf(err) != apierror.CodeForbidden {
+		t.Errorf("repoint with a failed summary: got %v, want forbidden", err)
+	} else if msg := err.Error(); !strings.Contains(msg, "weekly_summary") || !strings.Contains(msg, string(authz.HostsRead)) {
+		t.Errorf("refusal should name the weekly summary and the missing right: %q", msg)
+	}
+
+	// The admin, who may read it, may still repoint.
+	if _, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: map[string]string{"url": "https://elsewhere.example/ok"}}}); err != nil {
+		t.Errorf("admin repoint: %v", err)
+	}
+}
