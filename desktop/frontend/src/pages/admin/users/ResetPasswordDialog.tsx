@@ -1,0 +1,85 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "@/lib/zod";
+
+import Choices from "@/components/Choices";
+import FormDialog from "@/components/FormDialog";
+import { Form, FormRow } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { type UserRow, newPasswordLink, updateUser } from "@/lib/api";
+import { getSessionUser } from "@/lib/auth";
+import { qk } from "@/lib/queryKeys";
+import { t, useT } from "@/i18n";
+
+import type { MadeLink } from "./LinkDialog";
+
+const schema = z.object({
+    password: z.string().min(8, { error: () => t("common:password.min") }),
+});
+
+interface Props {
+    user: UserRow;
+    onClose: () => void;
+    onLink: (link: MadeLink) => void;
+}
+
+// ResetPasswordDialog makes a link with which the user sets a new password,
+// or sets one for them. Mount it to open it.
+export default function ResetPasswordDialog({ user, onClose, onLink }: Props) {
+    const t = useT();
+    const queryClient = useQueryClient();
+    // Nobody makes a link for themselves.
+    const self = user.id === getSessionUser()?.id;
+    const [how, setHow] = useState<"link" | "password">(self ? "password" : "link");
+    const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { password: "" } });
+
+    async function makeLink() {
+        const link = await newPasswordLink(user.id);
+        void queryClient.invalidateQueries({ queryKey: qk.accountLinks() });
+        onLink({ ...link, kind: "password", recipient: user.username });
+        onClose();
+    }
+
+    async function setPassword(v: z.infer<typeof schema>) {
+        await updateUser(user.id, { password: v.password });
+        void queryClient.invalidateQueries({ queryKey: qk.accountLinks() });
+        toast.success(t("admin:users.reset.done"));
+        onClose();
+    }
+
+    const byLink = how === "link";
+    return (
+        <Form {...form}>
+            <FormDialog
+                open
+                onOpenChange={onClose}
+                title={t("admin:users.reset.of", { user: user.username })}
+                description={t(byLink ? "admin:users.reset.linkDescription" : "admin:users.reset.description")}
+                submitLabel={t(byLink ? "admin:links.create" : "admin:users.reset.do")}
+                onSubmit={byLink ? makeLink : form.handleSubmit(setPassword)}
+            >
+                {!self && (
+                    <Choices
+                        label={t("admin:users.reset.how")}
+                        value={how}
+                        onChange={setHow}
+                        options={[
+                            { value: "link", label: t("admin:users.reset.byLink") },
+                            { value: "password", label: t("admin:links.typePassword") },
+                        ]}
+                    />
+                )}
+                {byLink ? (
+                    user.second_factor && <p className="text-sm text-text-secondary">{t("admin:users.reset.factorStays")}</p>
+                ) : (
+                    <FormRow control={form.control} name="password" label={t("admin:users.reset.password")} description={t("common:password.hint")}>
+                        {(field) => <Input type="password" autoFocus {...field} />}
+                    </FormRow>
+                )}
+            </FormDialog>
+        </Form>
+    );
+}

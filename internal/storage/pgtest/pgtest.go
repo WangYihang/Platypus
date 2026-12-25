@@ -199,11 +199,15 @@ func startContainer() (string, error) {
 	}
 	// fsync off and a tmpfs data directory: a test server, not a
 	// durable one.
-	out, err := exec.CommandContext(ctx, "docker", "run", "-d", "--rm", "-p", "127.0.0.1::5432", //nolint:gosec // G204: fixed args + pinned image
+	// Only stdout is the id: the progress of a download goes to stderr.
+	var stderr bytes.Buffer
+	run := exec.CommandContext(ctx, "docker", "run", "-d", "--rm", "-p", "127.0.0.1::5432", //nolint:gosec // G204: fixed args + pinned image
 		"-e", "POSTGRES_PASSWORD="+testPassword, "--tmpfs", "/var/lib/postgresql/data",
-		image, "-c", "fsync=off", "-c", "full_page_writes=off", "-c", "max_connections=300").CombinedOutput()
+		image, "-c", "fsync=off", "-c", "full_page_writes=off", "-c", "max_connections=300")
+	run.Stderr = &stderr
+	out, err := run.Output()
 	if err != nil {
-		return "", fmt.Errorf("docker run %s: %s", image, firstLine(out, err))
+		return "", fmt.Errorf("docker run %s: %s", image, firstLine(stderr.Bytes(), err))
 	}
 	container = strings.TrimSpace(string(out))
 	out, err = exec.CommandContext(ctx, "docker", "port", container, "5432/tcp").Output() //nolint:gosec // G204: id from docker run

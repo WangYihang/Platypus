@@ -14,9 +14,10 @@ import { qk } from "@/lib/queryKeys";
 import { ruleName } from "@/lib/sentence";
 import { useT } from "@/i18n";
 
-import Choices from "./Choices";
+import Choices from "@/components/Choices";
+import TimeInput from "@/components/TimeInput";
 import { at, span } from "./words";
-import { endOf, type Length, LengthField, lengthLabel, MOST, nextHour, TimeInput } from "./times";
+import { endOf, type Length, LengthField, lengthLabel, MOST, nextHour } from "./times";
 
 type Hosts = "one" | "tag" | "all";
 

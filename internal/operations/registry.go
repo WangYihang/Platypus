@@ -132,7 +132,10 @@ type Scope struct {
 // it into permissions. One that does not exist adds none, and the operation
 // rejects the request itself.
 type GrantRef struct {
-	Role       string
+	Role string
+	// Ends is until when Role is given in the project, zero for never; nil
+	// leaves the end that the member has.
+	Ends       *time.Time
 	UserRole   string // a user id: that user's global role
 	MemberRole string // a user id: that user's role in the call's project
 	EditedRole string // a role slug: that role's current permissions, also wherever a member has it
@@ -327,17 +330,24 @@ func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, 
 // so that a caller without access is refused and not told what is wrong with
 // the body.
 func (o *Op[Req, Res]) Check(ctx context.Context, caller *Caller, req *Req) error {
+	_, err := o.authorized(ctx, caller, req)
+	return err
+}
+
+// authorized is Check, and returns the call with what it was checked for.
+func (o *Op[Req, Res]) authorized(ctx context.Context, caller *Caller, req *Req) (*Call, error) {
 	if caller == nil {
-		return refuse(Errorf(apierror.CodeUnauthenticated, "unauthenticated"))
+		return nil, refuse(Errorf(apierror.CodeUnauthenticated, "unauthenticated"))
 	}
 	if req == nil {
 		req = new(Req)
 	}
 	scoped, _ := any(req).(Scoped)
-	if err := o.check(ctx, &Call{Spec: &o.spec, Caller: caller, Request: scoped, Start: time.Now()}); err != nil {
-		return refuse(err)
+	c := &Call{Spec: &o.spec, Caller: caller, Request: scoped, Start: time.Now()}
+	if err := o.check(ctx, c); err != nil {
+		return nil, refuse(err)
 	}
-	return nil
+	return c, nil
 }
 
 // RunFunc is an operation's business logic.

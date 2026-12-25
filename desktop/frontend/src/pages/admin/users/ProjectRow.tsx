@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import EndField from "@/components/EndField";
 import OptionSelect from "@/components/OptionSelect";
 import RoleSelect from "@/components/RoleSelect";
 import type { Project } from "@/lib/api";
@@ -9,6 +10,7 @@ import { useT } from "@/i18n";
 export interface ProjectRole {
     project_id: string;
     role: string;
+    ends_at?: string;
 }
 
 export const NEW_ROW: ProjectRole = { project_id: "", role: "viewer" };
@@ -62,6 +64,10 @@ export default function ProjectRow({
                 {children}
             </div>
             {role?.description && <p className="text-xs text-text-muted">{role.description}</p>}
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+                {t("common:end.label")}
+                <EndField value={value.ends_at} onChange={(ends_at) => onChange({ ...value, ends_at })} />
+            </div>
         </div>
     );
 }

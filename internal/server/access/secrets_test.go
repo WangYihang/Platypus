@@ -108,6 +108,13 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	keep("enrollment token", "token", call(http.MethodPost, project+"/pat-tokens", root, map[string]any{"description": "d"}))
 	install := keep("install link", "download_token", call(http.MethodPost, project+"/install-artifacts", root, map[string]any{"server_endpoint": "localhost:443"}))
 	call(http.MethodGet, "/api/v1/install/"+install, "", nil)
+	invitation := keep("invitation", "secret", call(http.MethodPost, "/api/v1/account-links", root, map[string]any{"recipient": "Ann", "role": "viewer"}))
+	call(http.MethodPost, "/api/v1/auth/link", "", map[string]any{"secret": invitation})
+	call(http.MethodPost, "/api/v1/auth/link/account", "", map[string]any{"secret": invitation, "username": "ann", "password": secrets["password"]})
+	canary, err := s.db.Users().GetByUsername(t.Context(), "canary-user")
+	must(t, err)
+	password := keep("password link", "secret", call(http.MethodPost, "/api/v1/users/"+canary.ID+"/password-link", root, nil))
+	call(http.MethodPost, "/api/v1/auth/link", "", map[string]any{"secret": password})
 	preview := keep("preview link", "token", call(http.MethodPost, project+"/agents/"+s.here.host.AgentID+"/fs/preview-token", root, map[string]any{"path": "/a.mp4"}))
 	call(http.MethodGet, project+"/agents/"+s.here.host.AgentID+"/fs/read?path=/a.mp4&exp=1&preview_token="+preview, "", nil)
 
@@ -117,7 +124,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 		fmt.Fprintf(&traced, "%s %v %v %v\n", sp.Name, sp.Attributes, sp.Events, sp.Status)
 	}
 	places["traces"] = traced.String()
-	for _, path := range []string{"/api/v1/activities?limit=200", "/api/v1/users", "/api/v1/account/pat", "/api/v1/auth/sessions", "/api/v1/admin/settings", project + "/secrets", project + "/alert_channels", project + "/pat-tokens", project + "/install-artifacts"} {
+	for _, path := range []string{"/api/v1/activities?limit=200", "/api/v1/users", "/api/v1/account-links", "/api/v1/account/pat", "/api/v1/auth/sessions", "/api/v1/admin/settings", project + "/secrets", project + "/alert_channels", project + "/pat-tokens", project + "/install-artifacts"} {
 		w := s.do(http.MethodGet, path, root, "")
 		if w.Code != http.StatusOK {
 			t.Errorf("%s: %d", path, w.Code)

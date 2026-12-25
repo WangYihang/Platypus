@@ -178,7 +178,7 @@ func TestRestoreOnAUsedServer(t *testing.T) {
 }
 
 // A session could have been ended since the backup.
-func TestRestoreEndsSessionsAndKeepsTokens(t *testing.T) {
+func TestRestoreEndsSessionsAndLinksAndKeepsTokens(t *testing.T) {
 	src := newServer(t, kekA, nil)
 	db, err := storage.OpenExisting(src.DatabaseDSN())
 	if err != nil {
@@ -189,6 +189,7 @@ func TestRestoreEndsSessionsAndKeepsTokens(t *testing.T) {
 		db.Users().Create(t.Context(), &user.User{ID: "u-1", Username: "ada", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: now}),
 		db.AuthTokens().CreateSession(t.Context(), &storage.UserSession{TokenID: "session", SecretHash: hash, UserID: "u-1", CreatedAt: now, ExpiresAt: later, IdleExpiresAt: later}),
 		db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{TokenID: "token", SecretHash: hash, UserID: "u-1", Name: "ci", Scopes: []string{"hosts:read"}, Projects: storage.TokenProjects{All: true}, CreatedAt: now, ExpiresAt: later}),
+		db.AccountLinks().Create(t.Context(), &storage.AccountLink{ID: "link", SecretHash: hash, Role: "viewer", MadeBy: "u-1", CreatedAt: now, ExpiresAt: later}, nil),
 		db.Close(),
 	); err != nil {
 		t.Fatal(err)
@@ -208,6 +209,17 @@ func TestRestoreEndsSessionsAndKeepsTokens(t *testing.T) {
 		if _, got, _ := db.AuthTokens().Verify(t.Context(), id, []byte("secret"), c.kind, now); got != c.want {
 			t.Errorf("%s: %s, want %s", id, got, c.want)
 		}
+	}
+	// It may have been used or taken back since the backup.
+	if links, err := db.AccountLinks().List(t.Context(), now); err != nil || len(links) != 0 {
+		t.Errorf("links after the restore: %v, %v", links, err)
+	}
+	// An older backup has no such table.
+	if _, err := db.ExecContext(t.Context(), `DROP TABLE account_links`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AccountLinks().DeleteAll(t.Context()); err != nil {
+		t.Error(err)
 	}
 }
 

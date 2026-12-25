@@ -223,6 +223,13 @@ export interface ActivityView {
 }
 
 export interface AddMemberRequest {
+    /**
+     * EndsAt is when the access ends by itself. Without it, a member keeps the
+     * end they have, and a new one has none.
+     */
+    ends_at?: string;
+    /** NoEnd takes the end away. */
+    no_end?: boolean;
     role: string;
     user_id?: string;
     username?: string;
@@ -2233,6 +2240,13 @@ export interface CreateHostReportRequest {
      * inventory:secrets.
      */
     values?: boolean;
+}
+
+export interface CreateInvitationRequest {
+    projects?: UserProjectRole[];
+    /** Recipient says whom it is for. Only the list and the activity log show it. */
+    recipient: string;
+    role: string;
 }
 
 export interface CreateProjectRequest {
@@ -4630,6 +4644,11 @@ export interface IssuedCertItem {
     serial: number;
 }
 
+export interface JoinedByLink {
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+}
+
 export interface Key {
     all_repositories: boolean;
     created_unix?: number;
@@ -4690,11 +4709,37 @@ export interface Line {
     text: string;
 }
 
+export interface LinkAccountRequest {
+    password: string;
+    secret: string;
+    username: string;
+}
+
 export interface LinkBackupRequest {
     /** AccountPassword is that of the caller. */
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+}
+
+export interface LinkPasswordRequest {
+    password: string;
+    secret: string;
+}
+
+export interface LinkPurpose {
+    expires_at: string;
+    kind: "invitation" | "password";
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+    projects: UserProject[];
+    role?: string;
+    /** Username is the user who gets a new password. */
+    username?: string;
+}
+
+export interface LinkRequest {
+    secret: string;
 }
 
 export interface ListActivitiesResponse {
@@ -4861,6 +4906,8 @@ export interface McpSettings {
 }
 
 export interface MemberResponse {
+    /** EndsAt is when the access ends by itself, if it does. */
+    ends_at?: string;
     role: string;
     user_id: string;
     username: string;
@@ -5043,6 +5090,16 @@ export interface NewHostRuns {
     runs: NewHostRunView[];
 }
 
+export interface NewLinkJSON {
+    expires_at: string;
+    id: string;
+    /**
+     * Secret is shown only here. The link is the address of the server with
+     * /link# and the secret.
+     */
+    secret: string;
+}
+
 export interface NewSecondFactor {
     secret: string;
     /** URI is what the QR code holds. */
@@ -5098,6 +5155,27 @@ export interface OomKill {
     service?: string;
     /** ServiceLimit: the service reached its own limit. */
     service_limit?: boolean;
+}
+
+export interface OpenLinkJSON {
+    created_at: string;
+    expires_at: string;
+    id: string;
+    kind: "invitation" | "password";
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+    /** that the caller cannot see */
+    other_projects: number;
+    projects: UserProject[];
+    recipient?: string;
+    /**
+     * Refused says why the link would not work now: maker, who made it may not
+     * give this any more; changed, a role, project or user in it is not what it was.
+     */
+    refused?: "maker" | "changed";
+    role?: string;
+    /** Username is the user who gets a new password. */
+    username?: string;
 }
 
 export interface OpenTunnelRequest {
@@ -7749,6 +7827,8 @@ export interface UserBody {
 
 export interface UserListing {
     id: string;
+    /** JoinedByLink is there for a user who joined with an invitation link. */
+    joined_by_link?: JoinedByLink;
     /** OtherProjects counts the user's projects the caller cannot see. */
     other_projects: number;
     /** Those the caller can see. */
@@ -7760,12 +7840,16 @@ export interface UserListing {
 }
 
 export interface UserProject {
+    /** EndsAt is when the access ends by itself, if it does. */
+    ends_at?: string;
     id: string;
     name: string;
     role: string;
 }
 
 export interface UserProjectRole {
+    /** EndsAt is when the access ends by itself. Without it, it has no end. */
+    ends_at?: string;
     project_id: string;
     role: string;
 }

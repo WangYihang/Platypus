@@ -328,8 +328,12 @@ func (r *AuthTokenRepo) RevokeAllSessions(ctx context.Context, reason string, at
 // RevokeAllPATsForUser revokes every live personal access token of a
 // user in one statement and returns their ids, for cache invalidation.
 // Called by an admin password reset, and by a password change that
-// asks for it.
+// asks for it. The links that the user made end too: whoever had the
+// account could come back with one.
 func (r *AuthTokenRepo) RevokeAllPATsForUser(ctx context.Context, userID, byUser, reason string, at time.Time) ([]string, error) {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM account_links WHERE made_by = ?`, userID); err != nil {
+		return nil, err
+	}
 	rows, err := r.db.QueryContext(ctx, `
 		UPDATE auth_tokens
 		   SET revoked_at = ?, revoked_by_user = ?, revoked_reason = ?

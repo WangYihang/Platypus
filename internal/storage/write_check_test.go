@@ -60,8 +60,15 @@ func TestTheCheckedPasswordIsStillTheOne(t *testing.T) {
 	if err := db.AuthTokens().CreateSessionIf(ctx, sessionRow("ses_1", u.ID), old); err != nil {
 		t.Fatal(err)
 	}
+	now := time.Now()
+	if err := db.AccountLinks().Create(ctx, &storage.AccountLink{ID: "pli_1", UserID: u.ID, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}, nil); err != nil {
+		t.Fatal(err)
+	}
 	if err := db.Users().ReplacePasswordHash(ctx, u.ID, old, "second"); err != nil {
 		t.Fatal(err)
+	}
+	if links, err := db.AccountLinks().List(ctx, now); err != nil || len(links) != 0 {
+		t.Errorf("a link would set yet another password: %v %v", links, err)
 	}
 	if err := db.AuthTokens().CreateSessionIf(ctx, sessionRow("ses_2", u.ID), old); !errors.Is(err, storage.ErrPasswordChanged) {
 		t.Errorf("sign in with the old one: %v", err)

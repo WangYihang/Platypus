@@ -37,6 +37,10 @@
         }
     },
     "users": {
+        "joined": {
+            "title": "Joined",
+            "link": "By a link of {{user}}"
+        },
         "new": {
             "usernameRequired": "username is required",
             "roleRequired": "role is required",
@@ -92,7 +96,12 @@
             "title": "Reset password",
             "description": "All of the user's active sessions are invalidated.",
             "do": "Reset",
-            "password": "New password"
+            "password": "New password",
+            "of": "Reset the password of {{user}}",
+            "how": "How they get a new one",
+            "byLink": "Send a link",
+            "linkDescription": "With the link they set a new password within 24 hours. Then their sessions and tokens end; until then nothing changes.",
+            "factorStays": "The second factor stays: signing in still takes a code."
         },
         "subtitle": "Manage who can log in and what they can do",
         "counts": "{{n}} total, {{admins}} admin, {{operators}} operator",
@@ -376,5 +385,44 @@
             "vulnerabilities.download": "While known vulnerabilities are on: get the files once a day from osv-vulnerabilities.storage.googleapis.com and security-metadata.canonical.com, for the distributions that the hosts have. They then see the address of this server. When off, only files that somebody copied into the directory vulnerabilities of the data directory are read.",
             "updates.notice": "The server asks GitHub once a day which versions of Platypus there are. It sends nothing about itself; GitHub sees the address the request comes from."
         }
+    },
+    "links": {
+        "title": "Links not used yet",
+        "whenUsed": "When a link was used is in the activity log.",
+        "how": "How they get in",
+        "invite": "Send an invitation link",
+        "typePassword": "Set a password myself",
+        "description": "Whoever opens the link chooses their own user name and password.",
+        "recipient": "For",
+        "recipientHint": "Only to find the link in the list. They choose the user name and password themselves.",
+        "recipientRequired": "Say whom it is for",
+        "noAdministrator": "An invitation cannot make an administrator: change the role after they have joined.",
+        "create": "Create link",
+        "made": {
+            "invitation": "The invitation is ready",
+            "password": "The link for a new password is ready",
+            "description": "Send it to {{recipient}}. It works once, until {{until}}.",
+            "invitationNote": "Whoever has the link can join, so send it to nobody else. You can take it back in the list.",
+            "passwordNote": "Whoever has the link can set the password, so make sure who asked, and send it to nobody else. You can take it back in the list."
+        },
+        "kind": "Purpose",
+        "kinds": {
+            "invitation": "Invitation",
+            "password": "New password"
+        },
+        "gives": "Gives",
+        "givesPassword": "A new password",
+        "noProject": "No project",
+        "madeBy": "Made by",
+        "nobody": "a deleted user",
+        "until": "Works until",
+        "refused": {
+            "maker": "Does not work: {{user}} may no longer give this",
+            "changed": "Does not work: a role, project or user in it has changed"
+        },
+        "takeBack": "Take back",
+        "takeBackTitle": "Take back the link for {{recipient}}?",
+        "takeBackNote": "It stops working at once. You can make a new one.",
+        "takenBack": "The link no longer works"
     }
 }

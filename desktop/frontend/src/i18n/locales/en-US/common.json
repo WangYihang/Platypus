@@ -145,6 +145,8 @@
         "login event_other": "login events",
         "machine_one": "machine",
         "machine_other": "machines",
+        "link_one": "link",
+        "link_other": "links",
         "member_one": "member",
         "member_other": "members",
         "module_one": "module",
@@ -283,6 +285,8 @@
         "login event_other": "{{n}} login events",
         "machine_one": "{{n}} machine",
         "machine_other": "{{n}} machines",
+        "link_one": "{{n}} link",
+        "link_other": "{{n}} links",
         "member_one": "{{n}} member",
         "member_other": "{{n}} members",
         "module_one": "{{n}} module",
@@ -719,5 +723,22 @@
         }
     },
     "removeNamed": "Remove {{name}}",
-    "serverSettings": "Server settings"
+    "serverSettings": "Server settings",
+    "end": {
+        "label": "Access ends",
+        "column": "Access until",
+        "never": "No end",
+        "days_one": "In 1 day",
+        "days_other": "In {{count}} days",
+        "choose": "At a time I choose",
+        "at": "The time it ends",
+        "until": "until {{time}}",
+        "change": "Change end",
+        "title": "When the access of {{user}} to {{project}} ends",
+        "what": "Then the terminals, transfers and tunnels that {{user}} has open in this project close, and their tokens and schedules can no longer use it. The account stays.",
+        "lastAdmin": "A project keeps at least one admin whose access has no end.",
+        "saved": "Saved when the access of {{user}} ends",
+        "role": "{{project}}: {{role}}",
+        "roleUntil": "{{project}}: {{role}}, until {{time}}"
+    }
 }
