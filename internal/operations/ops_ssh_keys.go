@@ -41,14 +41,6 @@ type RemoveSSHKeysRequest struct {
 	RetryOf   string
 }
 
-// RestoreSSHKeysRequest puts back what a task replaced.
-type RestoreSSHKeysRequest struct {
-	BulkTaskRequest
-	// Agents, when given, are the only hosts of the task to restore.
-	Agents  []string
-	RetryOf string
-}
-
 func (s *Service) registerSSHKeys() {
 	spec := func(name, action string, reach ReachRule, effect SideEffect) Spec {
 		return Spec{
@@ -58,7 +50,6 @@ func (s *Service) registerSSHKeys() {
 	}
 	s.AddSSHKeys = define(s, spec("ssh_keys_add", "ssh_keys.add", ReachHost, Additive), s.addSSHKeys)
 	s.RemoveSSHKeys = define(s, spec("ssh_keys_remove", "ssh_keys.remove", ReachHost, Destructive), s.removeSSHKeys)
-	s.RestoreSSHKeys = define(s, spec("ssh_keys_restore", "ssh_keys.restore", ReachFiltered, Destructive), s.restoreSSHKeys)
 }
 
 // userName is one that means the same to every tool of the script.
@@ -164,30 +155,14 @@ func fingerprintHex(fp string) (string, error) {
 	return hex.EncodeToString(raw), err
 }
 
-func (s *Service) restoreSSHKeys(ctx context.Context, c *Call, req *RestoreSSHKeysRequest) (*BulkTaskView, error) {
-	of, reach := c.Object.(*storage.BulkTask), c.visible()
-	c.setTarget("bulk_task", of.ID, of.Kind)
+func (s *Service) restoreSSHKeys(ctx context.Context, c *Call, of *storage.BulkTask, req *RestoreBulkTaskRequest) (*BulkTaskView, error) {
 	var task sshKeyTask
-	switch {
-	case of.Kind != bulkKindSSHKeyAdd && of.Kind != bulkKindSSHKeyRemove:
-		return nil, Errorf(apierror.CodeInvalidArgument, "the task did not change SSH keys")
-	case of.FinishedAt == 0:
-		return nil, Errorf(apierror.CodeConflict, "the task is still running")
-	case json.Unmarshal([]byte(of.Request), &task) != nil:
+	if json.Unmarshal([]byte(of.Request), &task) != nil {
 		return nil, Errorf(apierror.CodeConflict, "the stored request cannot be read")
 	}
-	rows, err := s.db.BulkTasks().Hosts(ctx, reach, of.ID, storage.BulkHostFilter{})
+	hosts, err := s.hostsToRestore(ctx, c.visible(), of, req.Agents, func(h *storage.BulkTaskHost) bool { return len(restorable(h)) > 0 })
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
-	}
-	var hosts []*storage.BulkTaskHost
-	for _, h := range rows {
-		if len(restorable(h)) > 0 && (req.Agents == nil || slices.Contains(req.Agents, h.AgentID)) {
-			hosts = append(hosts, &storage.BulkTaskHost{HostID: h.HostID, AgentID: h.AgentID, Hostname: h.Hostname})
-		}
-	}
-	if len(hosts) == 0 {
-		return nil, Errorf(apierror.CodeConflict, "the task replaced no file, so there is none to restore")
+		return nil, err
 	}
 	task = sshKeyTask{Of: of.ID, OfKind: of.Kind, Fingerprints: task.Fingerprints, Names: task.Names}
 	return s.startSSHKeyTask(ctx, c, &BulkRequest{Selector: of.Selector, MaxConcurrency: of.MaxConcurrency},
@@ -225,6 +200,6 @@ func (s *Service) retrySSHKeyTask(ctx context.Context, caller *Caller, t *storag
 	case bulkKindSSHKeyRemove:
 		return s.RemoveSSHKeys.Do(ctx, caller, &RemoveSSHKeysRequest{BulkRequest: to, Fingerprints: task.Fingerprints, LastWayIn: task.LastWayIn, RetryOf: t.ID})
 	default:
-		return s.RestoreSSHKeys.Do(ctx, caller, &RestoreSSHKeysRequest{BulkTaskRequest: BulkTaskRequest{Project: t.ProjectID, ID: task.Of}, Agents: agents, RetryOf: t.ID})
+		return s.RestoreBulkTask.Do(ctx, caller, &RestoreBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: t.ProjectID, ID: task.Of}, Agents: agents, RetryOf: t.ID})
 	}
 }

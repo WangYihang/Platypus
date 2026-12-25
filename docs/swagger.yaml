@@ -2549,7 +2549,10 @@ definitions:
           type: string
         type: array
       host_events:
-        description: HostEvents has the channel told of hosts that go online or offline.
+        description: |-
+          HostEvents has the channel told of hosts that go online or offline, with
+          what is known of them. To turn it on also needs hosts:read and
+          inventory:read.
         type: boolean
       language:
         description: |-
@@ -2569,18 +2572,29 @@ definitions:
           json, feishu and dingtalk may have signing_key: the key of the HMAC,
           and the bot's signing secret. json may have host_details, "true" for
           messages with the addresses, tags and system of their hosts, which also
-          needs hosts:read. telegram has bot_token, chat_id and
+          needs hosts:read. All may have people and note, and all but json addresses:
+          "true" for messages about a host with the names of the people who worked
+          on it, its note and its IP addresses; people needs activity:read, the
+          others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
           optionally topic_id, ntfy topic and optionally token, gotify token,
-          bark device_key, and email recipients, separated by commas. In a
-          change "" removes one, and those that are absent stay.
+          bark device_key, and email recipients, separated by commas. email may
+          have weekly_report, "true" for a weekly summary with a PDF that names
+          all hosts concerned; it needs what weekly_summary needs. In a change ""
+          removes one, and those that are absent stay.
         type: object
+      time_zone:
+        description: |-
+          TimeZone is that of the times in the messages and of the weekly summary,
+          a name of the IANA database such as Europe/Berlin. A new channel that
+          names none has that of the server.
+        type: string
       weekly_summary:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: |-
           WeeklySummary has the channel told once a week of disks that are
           nearly full, security updates, alerts and hosts that are gone; every is
-          week, {} for never. To turn it on also needs hosts:read and
+          week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
           inventory:read.
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelTest:
@@ -2664,6 +2678,11 @@ definitions:
           Target says where it sends to: the host of a URL, a chat id,
           or the recipients of mails.
         type: string
+      time_zone:
+        description: |-
+          TimeZone is that of the times in its messages and of its weekly
+          summary, a name of the IANA database.
+        type: string
       updated_at_ms:
         type: integer
       updated_by:
@@ -2674,8 +2693,8 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: |-
-          WeeklySummary is when it is told what the project needs, absent for
-          never.
+          WeeklySummary is when it is told what the project needs, in the time zone of
+          the channel; absent for never.
     required:
     - created_at_ms
     - enabled
@@ -2688,6 +2707,7 @@ definitions:
     - project_id
     - settings
     - target
+    - time_zone
     - updated_at_ms
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage:
@@ -2703,6 +2723,11 @@ definitions:
           ServerBot: the server has a bot of its own that is told of the hosts
           of all projects.
         type: boolean
+      time_zone:
+        description: |-
+          TimeZone is that of a new channel that names none, absent when nobody
+          chose one for the server; then it is UTC.
+        type: string
       unavailable:
         additionalProperties:
           type: string
@@ -4251,6 +4276,10 @@ definitions:
           code and the start of what it printed, for a list. A command that
           failed shows its stderr, if it wrote any.
         type: integer
+      file:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChange'
+        description: File is what sending or restoring a file did on the host.
       finished_at_ms:
         type: integer
       host_id:
@@ -4329,6 +4358,11 @@ definitions:
         type: string
       created_by_name:
         type: string
+      file_until_ms:
+        description: |-
+          FileUntilMs is until when the file of a finished task that sent one can
+          be sent again; then the server deletes it.
+        type: integer
       finished_at_ms:
         type: integer
       host_user:
@@ -4353,6 +4387,8 @@ definitions:
         - ssh_key_add
         - ssh_key_remove
         - ssh_key_restore
+        - file_send
+        - file_restore
         type: string
       max_concurrency:
         type: integer
@@ -4374,7 +4410,8 @@ definitions:
           confirm_scope_change and scope_digest. For package updates:
           security_only, and for an install check_id and restart. For SSH keys:
           fingerprints and names (their comments), to add them user and keys, to
-          remove them last_way_in, to restore files of (a task) and of_kind.
+          remove them last_way_in, to restore files of (a task) and of_kind. For a
+          file: name, path, size, sha256, owner and mode, and to restore of.
         type: object
       retry_of:
         description: RetryOf is the task this one repeats for some of its hosts.
@@ -5227,6 +5264,35 @@ definitions:
     - note
     - problem
     type: object
+  github_com_WangYihang_Platypus_internal_operations.FileChange:
+    properties:
+      copy:
+        description: Copy is the old file.
+        type: string
+      old_sha256:
+        type: string
+      path:
+        description: Path is the file itself, where the path that was asked for is
+          a link.
+        type: string
+      sha256:
+        description: SHA256 is of the file that is there now, OldSHA256 of the copy.
+        type: string
+      state:
+        description: |-
+          State is replaced, new (there was none), same (nothing was changed) or
+          restored.
+        enum:
+        - replaced
+        - new
+        - same
+        - restored
+        type: string
+    required:
+    - path
+    - sha256
+    - state
+    type: object
   github_com_WangYihang_Platypus_internal_operations.FileChanges:
     properties:
       changes:
@@ -5496,6 +5562,23 @@ definitions:
     - plugin_id
     - reasons
     - version
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HeldFile:
+    properties:
+      expires_at_ms:
+        description: ExpiresAtMs is when it is deleted unless a task has taken it.
+        type: integer
+      id:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+    required:
+    - expires_at_ms
+    - id
+    - sha256
+    - size
     type: object
   github_com_WangYihang_Platypus_internal_operations.HistoryEntry:
     properties:
@@ -6986,6 +7069,8 @@ definitions:
         - ssh_key_add
         - ssh_key_remove
         - ssh_key_restore
+        - file_send
+        - file_restore
         type: string
       user_id:
         type: string
@@ -7858,6 +7943,98 @@ definitions:
       ttl_seconds:
         example: 86400
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.LogEntry:
+    properties:
+      cut:
+        description: 'Cut: it was longer.'
+        type: boolean
+      source:
+        description: Source is the program, the file or the container.
+        type: string
+      text:
+        type: string
+      time:
+        description: Time is by the clock of the host, RFC 3339, or "" when it has
+          none.
+        type: string
+    required:
+    - source
+    - text
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.LogSearchEnd:
+    properties:
+      entries:
+        type: integer
+      hosts:
+        type: integer
+      masked_values:
+        description: MaskedValues is how many secrets the inventory policy masked.
+        type: integer
+    required:
+    - entries
+    - hosts
+    - masked_values
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.LogSearchHost:
+    properties:
+      agent_id:
+        type: string
+      code:
+        description: |-
+          Code is no_journal, no_file, not_a_file, not_readable, no_container,
+          no_tool, not_reached (the search ended before its turn), or that of an error.
+        type: string
+      entries:
+        description: Entries are the newest first; those without a time come last.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogEntry'
+        type: array
+      error:
+        type: string
+      from:
+        description: From and Until are what was searched of a partial host, where
+          known.
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+      own_only:
+        description: 'OwnOnly: the agent may not read the entries of others in the
+          journal.'
+        type: boolean
+      skipped:
+        description: 'Skipped: there are files compressed in another way than gzip.'
+        type: boolean
+      state:
+        description: |-
+          State is done; partial, when Stopped says why not everything was
+          searched; or failed, when Code says why.
+        enum:
+        - done
+        - partial
+        - failed
+        type: string
+      stopped:
+        description: |-
+          Stopped is entries or bytes (there are more), read (the files are too
+          large), time or error.
+        enum:
+        - entries
+        - bytes
+        - read
+        - time
+        - error
+        type: string
+      until:
+        type: string
+    required:
+    - agent_id
+    - entries
+    - host_id
+    - hostname
+    - state
     type: object
   github_com_WangYihang_Platypus_internal_operations.MarkNetworkMachineRequest:
     properties:
@@ -11689,7 +11866,10 @@ definitions:
           type: string
         type: array
       host_events:
-        description: HostEvents has the channel told of hosts that go online or offline.
+        description: |-
+          HostEvents has the channel told of hosts that go online or offline, with
+          what is known of them. To turn it on also needs hosts:read and
+          inventory:read.
         type: boolean
       kind:
         enum:
@@ -11723,18 +11903,29 @@ definitions:
           json, feishu and dingtalk may have signing_key: the key of the HMAC,
           and the bot's signing secret. json may have host_details, "true" for
           messages with the addresses, tags and system of their hosts, which also
-          needs hosts:read. telegram has bot_token, chat_id and
+          needs hosts:read. All may have people and note, and all but json addresses:
+          "true" for messages about a host with the names of the people who worked
+          on it, its note and its IP addresses; people needs activity:read, the
+          others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
           optionally topic_id, ntfy topic and optionally token, gotify token,
-          bark device_key, and email recipients, separated by commas. In a
-          change "" removes one, and those that are absent stay.
+          bark device_key, and email recipients, separated by commas. email may
+          have weekly_report, "true" for a weekly summary with a PDF that names
+          all hosts concerned; it needs what weekly_summary needs. In a change ""
+          removes one, and those that are absent stay.
         type: object
+      time_zone:
+        description: |-
+          TimeZone is that of the times in the messages and of the weekly summary,
+          a name of the IANA database such as Europe/Berlin. A new channel that
+          names none has that of the server.
+        type: string
       weekly_summary:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: |-
           WeeklySummary has the channel told once a week of disks that are
           nearly full, security updates, alerts and hosts that are gone; every is
-          week, {} for never. To turn it on also needs hosts:read and
+          week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
           inventory:read.
     required:
     - kind
@@ -12061,6 +12252,10 @@ definitions:
           code and the start of what it printed, for a list. A command that
           failed shows its stderr, if it wrote any.
         type: integer
+      file:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.FileChange'
+        description: File is what sending or restoring a file did on the host.
       finished_at_ms:
         type: integer
       host_id:
@@ -12200,6 +12395,48 @@ definitions:
     - every
     - method
     - plugin_id
+    type: object
+  internal_api.FileSend:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      file_id:
+        description: FileID is the id that the server gave the file (files_hold).
+        example: 7f3c1f4e-2d0b-4a52-9a39-0f1f8a3f6a11
+        type: string
+      mode:
+        description: Mode is three octal digits. Without it the mode stays; a new
+          file gets 0644.
+        example: "0640"
+        type: string
+      name:
+        description: Name is what the file is called where it comes from. It is shown
+          only.
+        example: nginx.conf
+        type: string
+      owner:
+        description: |-
+          Owner is a user or user:group. Without it the owner stays; a new file is
+          that of the agent, root.
+        example: root:www-data
+        type: string
+      path:
+        description: Path is the full path of the file on the hosts. Its folder must
+          exist.
+        example: /etc/nginx/nginx.conf
+        type: string
+      selector:
+        description: |-
+          Selector is how the hosts were chosen, such as "tag:env=prod". It is
+          recorded only.
+        type: string
+    required:
+    - agent_ids
+    - file_id
+    - name
+    - path
     type: object
   internal_api.PackageCheck:
     properties:
@@ -14012,6 +14249,11 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView'
         type: array
+      takes_files:
+        description: |-
+          TakesFiles: a file can be sent to it with others (files_send): it runs
+          Linux, and the agent is new enough.
+        type: boolean
       timezone:
         type: string
       usage:
@@ -14031,6 +14273,7 @@ definitions:
     - last_seen_at
     - online
     - project_id
+    - takes_files
     type: object
   internal_api.incompatibleJSON:
     properties:
@@ -14897,6 +15140,56 @@ definitions:
     - complete
     - entries
     - paged
+    type: object
+  internal_api.logSearchBody:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      name:
+        description: |-
+          Name is a service of the journal (may be empty), the path of a file, or the
+          name of a container.
+        example: /var/log/nginx/error.log
+        type: string
+      selector:
+        description: Selector is how the hosts were chosen, for the activity log only.
+        example: tag=web
+        type: string
+      since:
+        example: "2026-01-31T07:00:00Z"
+        type: string
+      source:
+        enum:
+        - journal
+        - file
+        - container
+        example: file
+        type: string
+      text:
+        example: A-10023
+        type: string
+      until:
+        example: "2026-01-31T08:00:00Z"
+        type: string
+    required:
+    - agent_ids
+    - since
+    - source
+    - text
+    - until
+    type: object
+  internal_api.logSearchEvent:
+    properties:
+      code:
+        type: string
+      error:
+        type: string
+      host:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchHost'
+      result:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchEnd'
     type: object
   internal_api.loginRequest:
     properties:
@@ -24339,7 +24632,7 @@ paths:
         x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
       - description: 'only these kinds, separated by commas: exec, connect_check,
           agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install,
-          ssh_key_add, ssh_key_remove, ssh_key_restore'
+          ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore'
         in: query
         name: kind
         type: string
@@ -24649,10 +24942,12 @@ paths:
   /api/v1/projects/{pid}/bulk_tasks/{id}/restore:
     post:
       description: |-
-        Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
-        changed since stays as it is, with the code changed_since. The answer is a bulk task of
-        kind ssh_key_restore. Needs hosts:exec.
-      operationId: ssh_keys_restore
+        Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on
+        the hosts that kept a copy. A file that was changed since stays as it is, with the code
+        changed_since or target_changed. The answer is a bulk task of kind ssh_key_restore or
+        file_restore. Needs the permission for the kind of the task: hosts:exec for keys,
+        files:write for a file.
+      operationId: bulk_task_restore
       parameters:
       - description: Project ID
         in: path
@@ -24674,7 +24969,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
         "400":
-          description: the task did not change SSH keys
+          description: a task of this kind keeps no old files
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
@@ -24695,9 +24990,9 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Restore SSH keys
+      summary: Restore the files a bulk task replaced
       tags:
-      - ssh-keys
+      - bulk-tasks
       x-permissions:
       - hosts:exec
   /api/v1/projects/{pid}/bulk_tasks/{id}/retry:
@@ -25399,6 +25694,135 @@ paths:
       x-permissions:
       - hosts:enroll
       x-web-ui: true
+  /api/v1/projects/{pid}/files/held:
+    post:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Keeps the body, encrypted, so that files_send can write it to many hosts. At most 64 MiB,
+        or less if the server allows less for uploads. A file that no task takes is deleted after
+        an hour, the file of a task 7 days after the end of the last task that sent it. Only who
+        gave a file can send it. Needs files:write.
+      operationId: files_hold
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: the file
+        in: body
+        name: body
+        required: true
+        schema:
+          items:
+            type: integer
+          type: array
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HeldFile'
+        "400":
+          description: the body ended early
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: project not found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the project keeps too many files already
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "413":
+          description: the file is too large
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server has nowhere to keep files
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Give the server a file to send
+      tags:
+      - files
+      x-permissions:
+      - files:write
+  /api/v1/projects/{pid}/files/send:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Writes a file that files_hold keeps to the same path on each host, five hosts at a time.
+        A link stays, the file behind it is replaced. The old file stays beside it, in the folder
+        .platypus; bulk_task_restore puts it back. A host that has the same file already is not
+        changed. After the first failure no other host is begun. Linux hosts only. The answer is a
+        bulk task of kind file_send: its hosts say what was done. Needs files:write.
+      operationId: files_send
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: the file, its path and the hosts
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.FileSend'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, path, owner or mode, no host or more than 500
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: the server no longer keeps the file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Send a file to hosts
+      tags:
+      - files
+      x-example:
+        agent_ids:
+        - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        file_id: 7f3c1f4e-2d0b-4a52-9a39-0f1f8a3f6a11
+        mode: "0640"
+        name: nginx.conf
+        owner: root:www-data
+        path: /etc/nginx/nginx.conf
+      x-permissions:
+      - files:write
   /api/v1/projects/{pid}/host_work:
     get:
       description: |-
@@ -33659,6 +34083,84 @@ paths:
       - inventory
       x-permissions:
       - inventory:read
+  /api/v1/projects/{pid}/logs/search:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Looks for a text, upper and lower case alike, in the journal, in a file with its
+        rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+        over at most 7 days. The logs are read on the hosts now, and nothing of them is
+        stored. The answer has a line of JSON with host for each host as it is done; the
+        last line has result, or error and code. A search that fails before the first line
+        answers with a status as usual. Closing the request ends it on the hosts too. A
+        host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+        give at most 5000 entries; stopped says when there is more. Secrets are masked by
+        the inventory policy before the text is compared. The text is kept in the activity
+        log, for those with inventory:history. One search runs per person. Needs files:read.
+        Rate limited.
+      operationId: search_logs
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: What to look for, and where
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.logSearchBody'
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: one per line
+          schema:
+            $ref: '#/definitions/internal_api.logSearchEvent'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: another search of yours is running (already_running)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: too many searches are running (unavailable)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Search the logs of many hosts
+      tags:
+      - files
+      x-example:
+        agent_ids:
+        - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        name: /var/log/nginx/error.log
+        selector: tag=web
+        since: "2026-01-31T07:00:00Z"
+        source: file
+        text: A-10023
+        until: "2026-01-31T08:00:00Z"
+      x-permissions:
+      - files:read
   /api/v1/projects/{pid}/members:
     get:
       description: Needs projects:read.

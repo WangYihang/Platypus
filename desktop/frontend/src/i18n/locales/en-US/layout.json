@@ -27,6 +27,7 @@
         "activity": "Activity",
         "sessions": "Sessions",
         "events": "Events",
+        "logSearch": "Logs",
         "tasks": "Tasks",
         "recordings": "Recordings",
         "transfers": "Transfers",
@@ -93,7 +94,7 @@
         "enroll": "Enroll agent",
         "terminal": "Open terminal on {{host}}",
         "goInProject": "Go to a page, host or project, or run a command…",
-        "go": "Go to a page or project…",
+        "go": "Go to a page, host or project…",
         "suggestions": "Suggestions"
     },
     "servers": {

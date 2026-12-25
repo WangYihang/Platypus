@@ -14,12 +14,10 @@ on:
       - "plugins/system/*/platforms.yaml"
       - "internal/server/sysplugins/embedded/**"
       - "internal/api/plugin_sync.go"
-      - "desktop/frontend/src/components/hostmap/**"
-      - "desktop/frontend/src/lib/capabilityData.ts"
-      - "desktop/frontend/src/lib/guideText.ts"
-      - "desktop/frontend/src/lib/docsLinks.ts"
-      - "desktop/frontend/src/i18n/locales/en-US/plugins.json"
-      - "desktop/frontend/src/style.css"
+      # The demo is the whole web UI.
+      - "desktop/frontend/**"
+      - "internal/hostreport/report.css"
+      - "internal/readyscripts/**"
       - ".goreleaser.yaml"
       # What the install page is compared with.
       - "deploy/compose/**"
@@ -65,7 +63,9 @@ jobs:
         with:
           node-version: "26"
           cache: pnpm
-          cache-dependency-path: website/pnpm-lock.yaml
+          cache-dependency-path: |
+            website/pnpm-lock.yaml
+            desktop/frontend/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm build

@@ -23,7 +23,7 @@ import (
 
 const (
 	// maxHostReports are made or read at a time: one of a host that filled
-	// every text takes about 200 MB (hostreport/pdf_budget.go).
+	// every text takes about 200 MB (pdfbook/budget.go).
 	maxHostReports = 1
 	// reportOldAfter is the age from which a section is called old.
 	reportOldAfter = storage.SSHAuditStaleAfter

@@ -28,16 +28,24 @@ const (
 	barkText = 2_500
 )
 
-// settingFormats are what settings must look like, such as those that go
-// into URLs and headers.
-var settingFormats = map[string]struct {
+type settingFormat struct {
 	valid *regexp.Regexp
 	is    string
-}{
-	settingTopic:       {regexp.MustCompile(`^[-_A-Za-z0-9]{1,64}$`), "1 to 64 letters, digits, - and _"},
-	settingToken:       {regexp.MustCompile(`^[!-~]{1,500}$`), "a token without spaces"},
-	settingDeviceKey:   {regexp.MustCompile(`^[-_A-Za-z0-9]{1,200}$`), "the key that the Bark app shows"},
-	SettingHostDetails: {regexp.MustCompile(`^true$`), `"true", or "" for off`},
+}
+
+var onOff = settingFormat{regexp.MustCompile(`^true$`), `"true", or "" for off`}
+
+// settingFormats are what settings must look like, such as those that go
+// into URLs and headers.
+var settingFormats = map[string]settingFormat{
+	settingTopic:        {regexp.MustCompile(`^[-_A-Za-z0-9]{1,64}$`), "1 to 64 letters, digits, - and _"},
+	settingToken:        {regexp.MustCompile(`^[!-~]{1,500}$`), "a token without spaces"},
+	settingDeviceKey:    {regexp.MustCompile(`^[-_A-Za-z0-9]{1,200}$`), "the key that the Bark app shows"},
+	SettingHostDetails:  onOff,
+	SettingWeeklyReport: onOff,
+	SettingAddresses:    onOff,
+	SettingPeople:       onOff,
+	SettingNote:         onOff,
 }
 
 // priority is what a push service calls the severities.
@@ -140,10 +148,13 @@ const discordChars = 2_000
 // sendDiscord uses Discord's own format. The Slack format, which it takes
 // at /slack, cannot turn mentions off or keep names from being markup.
 func sendDiscord(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
-	body, err := json.Marshal(map[string]any{
-		"content": m.discord(), "allowed_mentions": map[string]any{"parse": []string{}},
-		"flags": 1 << 2, // no preview of the link
-	})
+	said := map[string]any{"allowed_mentions": map[string]any{"parse": []string{}}}
+	if m.hostsAbout != nil {
+		said["embeds"] = m.aboutDiscord()
+	} else {
+		said["content"], said["flags"] = m.discord(), 1<<2 // no preview of the link
+	}
+	body, err := json.Marshal(said)
 	if err != nil {
 		return errUnwritten
 	}

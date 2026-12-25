@@ -280,7 +280,7 @@ func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *Bu
 
 // BulkTaskListQuery is what BulkTaskList can be asked for.
 type BulkTaskListQuery struct {
-	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
+	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
 	Kind string `url:"kind"`
 	// unfinished tasks only
 	Active *bool `url:"active"`
@@ -298,6 +298,16 @@ type BulkTaskListQuery struct {
 // hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
 func (c *Client) BulkTaskList(ctx context.Context, pid string, q *BulkTaskListQuery) (*BulkTasksResponse, error) {
 	return call[BulkTasksResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks", query: query(q)})
+}
+
+// BulkTaskRestore: Restore the files a bulk task replaced
+// Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on
+// the hosts that kept a copy. A file that was changed since stays as it is, with the code
+// changed_since or target_changed. The answer is a bulk task of kind ssh_key_restore or
+// file_restore. Needs the permission for the kind of the task: hosts:exec for keys,
+// files:write for a file.
+func (c *Client) BulkTaskRestore(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/restore"})
 }
 
 // BulkTaskRetry: Retry a bulk task
@@ -962,6 +972,28 @@ type ExportInspectionResultsQuery struct {
 // Rate limited.
 func (c *Client) ExportInspectionResults(ctx context.Context, pid string, id string, q *ExportInspectionResultsQuery) (*http.Response, error) {
 	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inspection_runs/" + url.PathEscape(id) + "/results/export", query: query(q)})
+}
+
+// FilesHoldBody is what FilesHold sends.
+type FilesHoldBody []int64
+
+// FilesHold: Give the server a file to send
+// Keeps the body, encrypted, so that files_send can write it to many hosts. At most 64 MiB,
+// or less if the server allows less for uploads. A file that no task takes is deleted after
+// an hour, the file of a task 7 days after the end of the last task that sent it. Only who
+// gave a file can send it. Needs files:write.
+func (c *Client) FilesHold(ctx context.Context, pid string, body *FilesHoldBody) (*HeldFile, error) {
+	return call[HeldFile](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/files/held", body: body})
+}
+
+// FilesSend: Send a file to hosts
+// Writes a file that files_hold keeps to the same path on each host, five hosts at a time.
+// A link stays, the file behind it is replaced. The old file stays beside it, in the folder
+// .platypus; bulk_task_restore puts it back. A host that has the same file already is not
+// changed. After the first failure no other host is begun. Linux hosts only. The answer is a
+// bulk task of kind file_send: its hosts say what was done. Needs files:write.
+func (c *Client) FilesSend(ctx context.Context, pid string, body *FileSend) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/files/send", body: body})
 }
 
 // FSArchive: Download files and directories as an archive
@@ -4130,6 +4162,22 @@ func (c *Client) SearchHostDiskSpace(ctx context.Context, pid string, hid string
 	return call[DiskSpaceEvent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/disk-space/search", body: body})
 }
 
+// SearchLogs: Search the logs of many hosts
+// Looks for a text, upper and lower case alike, in the journal, in a file with its
+// rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+// over at most 7 days. The logs are read on the hosts now, and nothing of them is
+// stored. The answer has a line of JSON with host for each host as it is done; the
+// last line has result, or error and code. A search that fails before the first line
+// answers with a status as usual. Closing the request ends it on the hosts too. A
+// host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+// give at most 5000 entries; stopped says when there is more. Secrets are masked by
+// the inventory policy before the text is compared. The text is kept in the activity
+// log, for those with inventory:history. One search runs per person. Needs files:read.
+// Rate limited.
+func (c *Client) SearchLogs(ctx context.Context, pid string, body *LogSearchBody) (*LogSearchEvent, error) {
+	return call[LogSearchEvent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/logs/search", body: body})
+}
+
 // SearchMarketplaceQuery is what SearchMarketplace can be asked for.
 type SearchMarketplaceQuery struct {
 	// Text in the name, ID or description
@@ -4276,14 +4324,6 @@ func (c *Client) SSHKeysAdd(ctx context.Context, pid string, body *SSHKeysAdd) (
 // ssh_key_remove. Needs hosts:exec.
 func (c *Client) SSHKeysRemove(ctx context.Context, pid string, body *SSHKeysRemove) (*BulkTaskView, error) {
 	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_keys/remove", body: body})
-}
-
-// SSHKeysRestore: Restore SSH keys
-// Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
-// changed since stays as it is, with the code changed_since. The answer is a bulk task of
-// kind ssh_key_restore. Needs hosts:exec.
-func (c *Client) SSHKeysRestore(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
-	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/restore"})
 }
 
 // StartContainer: Start a container

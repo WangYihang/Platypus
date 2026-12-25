@@ -1,38 +1,11 @@
 package hostreport
 
 import (
-	"fmt"
 	"strconv"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/WangYihang/Platypus/internal/operations"
 )
-
-// showInvisible writes control and format characters, such as those that
-// change the reading direction, as \u202e.
-func showInvisible(s string) string {
-	return escape(s, func(r rune) bool {
-		return r != '\n' && r != '\t' && unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp)
-	})
-}
-
-// escape writes the characters that hidden finds as \u202e.
-func escape(s string, hidden func(rune) bool) string {
-	if strings.IndexFunc(s, hidden) < 0 {
-		return s
-	}
-	var out strings.Builder
-	for _, r := range s {
-		if hidden(r) {
-			fmt.Fprintf(&out, `\u%04x`, r)
-		} else {
-			out.WriteRune(r)
-		}
-	}
-	return out.String()
-}
 
 func (l Language) state(sec *operations.ReportSection) string {
 	switch sec.State {

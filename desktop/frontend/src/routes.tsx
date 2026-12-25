@@ -1,7 +1,6 @@
 import { type ComponentType, Suspense } from "react";
 import {
     RouteObject,
-    createBrowserRouter,
     matchRoutes,
     useRouteError,
 } from "react-router-dom";
@@ -14,6 +13,7 @@ import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import { type Namespace, useT, withTexts } from "@/i18n";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
+import { createRouter } from "@/platform/router";
 import { Button } from "@/components/ui/button";
 
 // Every page component is code-split into its own chunk. The app shell
@@ -59,6 +59,7 @@ const ScriptsPage = page(() => import("./pages/scripts/ScriptsPage"), "plugins",
 const ReadyScriptsPage = page(() => import("./pages/scripts/ReadyScriptsPage"), "scripts");
 const ScriptPage = page(() => import("./pages/scripts/ScriptPage"), "hosts", "plugins", "scripts", "tasks");
 const ScriptFormPage = page(() => import("./pages/scripts/ScriptFormPage"), "scripts");
+const LogSearchPage = page(() => import("./pages/logs/LogSearchPage"), "logSearch");
 const TransfersPage = page(() => import("./pages/TransfersPage"), "transfers");
 const EnrollmentPage = page(() => import("./pages/enrollment/EnrollmentPage"));
 const ApprovalsPage = page(() => import("./pages/ApprovalsPage"), "enrollment", "hosts");
@@ -242,6 +243,7 @@ export const routeTree: RouteObject[] = [
                                     { index: true, element: <Redirect to={`${PROJECT}/activity/sessions`} /> },
                                     { path: "sessions", ...SessionsPanel },
                                     { path: "events", ...ActivitiesPage },
+                                    { path: "logs", ...LogSearchPage },
                                     { path: "tasks", ...TasksPage },
                                     { path: "tasks/:taskId", ...TaskPage },
                                     { path: "scripts", ...ScriptsPage },
@@ -302,13 +304,13 @@ export const routeTree: RouteObject[] = [
     },
 ];
 
-export const router = createBrowserRouter(routeTree);
+export const router = createRouter(routeTree);
 
 // fetchPages asks for the chunks of every route at an address together.
 // Left to rendering they come one after the other: a page's only once its
 // frame is there, and that only once the projects are.
 function fetchPages(at: { pathname: string }) {
-    const loads = (matchRoutes(routeTree, at) ?? []).flatMap(({ route }) => {
+    const loads = (matchRoutes(router.routes, at) ?? []).flatMap(({ route }) => {
         const handle = route.handle as ReturnType<typeof page>["handle"] | undefined;
         return handle ? [handle.load()] : [];
     });
@@ -318,5 +320,5 @@ function fetchPages(at: { pathname: string }) {
 let fetched: Promise<unknown>;
 /** Settles when the code of the page that is open is there. */
 export const pageCode = () => fetched;
-fetchPages(window.location);
+fetchPages(router.state.location);
 router.subscribe(({ location }) => fetchPages(location));

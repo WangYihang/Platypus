@@ -133,6 +133,18 @@ func (a *arrivals) add(what string) {
 	a.seen[what] = true
 }
 
+// wait gives a slow machine time for what has to arrive.
+func (a *arrivals) wait(want string) {
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		a.mu.Lock()
+		here := a.seen[want] || a.seen["as "+hostUserName+": "+want]
+		a.mu.Unlock()
+		if here {
+			return
+		}
+	}
+}
+
 // answer notes a stream and refuses it.
 func (a *arrivals) answer(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
 	prefix, typ, metadata := "", hdr.GetType(), hdr.GetMetadata()
@@ -251,6 +263,9 @@ func (s *agentServer) everyCall(t *testing.T, a *arrivals, token string) map[str
 		})}
 		if !strings.HasPrefix(name, "GET ") {
 			time.Sleep(20 * time.Millisecond) // what it starts, such as a bulk task, goes on after the answer
+		}
+		if want := mustReach[name]; want != "" && !r.refused() {
+			a.wait(want)
 		}
 		r.arrived = a.take()
 		out[name] = r

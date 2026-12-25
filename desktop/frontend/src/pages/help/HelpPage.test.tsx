@@ -50,7 +50,7 @@ it("opens a guide at the section, with a link to the newest text and the files o
     open("/help/alerts#mutes");
     expect(scrolled).toHaveBeenLastCalledWith("mutes");
     expect(await screen.findByText(/version v2\.2\.0/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "read the newest text" })).toHaveAttribute("href", "https://platypus.execve.workers.dev/docs/alerts/");
+    expect(screen.getByRole("link", { name: "read the newest text" })).toHaveAttribute("href", "https://platypus.overflow.host/docs/alerts/");
     expect(screen.getByRole("link", { name: "the file" })).toHaveAttribute("href", "https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/x.md");
 });
 
@@ -102,7 +102,7 @@ it("says in Chinese that a guide is in English, and leads to main from a develop
     await setLanguage("zh-CN");
     open("/help/alerts");
     expect(screen.getByText("这篇文档还没有中文版，下面是英文原文。")).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "阅读官网上的版本" })).toHaveAttribute("href", "https://platypus.execve.workers.dev/zh/docs/alerts/");
+    expect(await screen.findByRole("link", { name: "阅读官网上的版本" })).toHaveAttribute("href", "https://platypus.overflow.host/zh/docs/alerts/");
     expect(screen.getByRole("link", { name: "the file" })).toHaveAttribute("href", "https://github.com/WangYihang/Platypus/blob/main/docs/x.md");
 });
 

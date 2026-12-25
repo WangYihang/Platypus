@@ -65,7 +65,9 @@ Platypus does not store it.
 - **The box beside them** is for an input method, for example for Chinese: write there
   and press Enter. TigerVNC takes every character; other servers may take only those of
   their keyboard layout, and QEMU drops the rest without a word. Pasting
-  takes every character with TigerVNC, but not with x11vnc.
+  takes every character with TigerVNC, but not with x11vnc. If the desktop says that its
+  Caps Lock is on, as QEMU and TigerVNC do, it is turned off first; with others it may swap
+  small and capital letters.
 - **Quality**: choose *For slow networks* if the picture lags. If your connection suddenly gets
   very slow, keys may wait up to a minute behind the pictures that are on their way.
 - **If the connection is lost**, for example as the computer slept for more than 5 minutes,

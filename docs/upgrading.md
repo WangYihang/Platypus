@@ -179,10 +179,19 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
-## From v2.2.0 to v2.3.0
+## From v2.1.0 to v2.2.0
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
-them. No setting has to change, and the agents need no upgrade.
+them. No setting has to change. The agents go on working as they are; only
+[a file to many hosts](transfers.md#one-file-to-many-hosts) and a role that names a user of the hosts need new ones.
+
+**The Swagger UI is gone.** `/swagger/index.html` leads to the API reference under *Help*,
+which needs a sign-in. In place of *Try it out*, every route has a `curl` command to copy;
+it takes an [access token](api.md#tokens). Programs still read the description at `/swagger/doc.json`,
+without a sign-in.
+
+**Alert channels** stay English until you choose Chinese in the channel. The Feishu bot of the
+server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` makes it English.
 
 **Webhook (JSON)**: an alert in a message can now also have the `event` `taken` or `released`, when somebody
 [takes it or gives it back](alerts.md#who-works-on-an-alert). Change a program that takes everything but
@@ -197,22 +206,7 @@ end without saying so, and does not know the link. Nor does it know the limit to
 [some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. The same holds after
 going back to an older release, so remove those members before.
 
-**The database**: the migrations add tables and columns and change no data that is there.
-
-## From v2.1.0 to v2.2.0
-
-The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
-them. No setting has to change, and the agents need no upgrade.
-
-**The Swagger UI is gone.** `/swagger/index.html` leads to the API reference under *Help*,
-which needs a sign-in. In place of *Try it out*, every route has a `curl` command to copy;
-it takes an [access token](api.md#tokens). Programs still read the description at `/swagger/doc.json`,
-without a sign-in.
-
-**Alert channels** stay English until you choose Chinese in the channel. The Feishu bot of the
-server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` makes it English.
-
-**The database**: migrations 000127 to 000131 add columns, tables and indexes, and the permission
+**The database**: migrations 000127 to 000138 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel
 and scripts for new hosts, and turn on remote desktop, only when all of them are upgraded.
 
@@ -602,7 +596,7 @@ password alone is enough to sign in, also for users who have one. The same holds
 replica runs, and an older release ignores the ends. Before going back to one, remove
 the members whose access should end.
 
-**While you update several replicas to v2.3.0**, reset no passwords until all of them are new. An
+**While you update several replicas to v2.2.0**, reset no passwords until all of them are new. An
 older replica does not end the [links](permissions.md#links-to-join-and-for-a-new-password) that the
 user made, nor an open link for their password, so they would go on working after the reset.
 
@@ -636,9 +630,7 @@ connected. What each side promises:
   agent simply reconnects with its own backoff when its link closes.
   Upgrade the agents after the servers. An agent newer than v2.0.0-rc.1
   gets no plugins from a server of v2.0.0-rc.1, as those are signed in the
-  older way, and so has no terminal, files or commands there. See
-  [Compatibility](https://platypus.execve.workers.dev/platforms/) for the
-  versions that were tested together.
+  older way, and so has no terminal, files or commands there.
 
 ## Upgrading agents
 

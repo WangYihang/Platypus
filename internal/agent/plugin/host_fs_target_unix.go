@@ -91,13 +91,7 @@ func (t *fsTarget) enters(st *unix.Stat_t) {
 		in := strings.Join(at[:len(at)-1], "/")
 		t.homes = slices.DeleteFunc(t.homes, func(h home) bool { return h.open && h.sticky == in })
 	}
-	for i := range t.homes {
-		h := &t.homes[i]
-		// A walk that begins again at / may have left it.
-		if len(at) == 0 || int64(st.Uid) != h.uid && st.Mode&unix.S_IXOTH == 0 {
-			h.open = false
-		}
-	}
+	t.closes(st)
 	// The kernel gives a process's directory to its user, who can put nothing there.
 	if len(at) > 0 && (at[0] == "proc" || at[0] == "sys") {
 		return
@@ -111,6 +105,17 @@ func (t *fsTarget) enters(st *unix.Stat_t) {
 			h.sticky = where
 		}
 		t.below(h)
+	}
+}
+
+// closes notes where the directory st ends the way of a user.
+func (t *fsTarget) closes(st *unix.Stat_t) {
+	for i := range t.homes {
+		h := &t.homes[i]
+		// A walk that begins again at / may have left it.
+		if len(t.walk.at) == 0 || int64(st.Uid) != h.uid && st.Mode&unix.S_IXOTH == 0 {
+			h.open = false
+		}
 	}
 }
 

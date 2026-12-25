@@ -10,7 +10,7 @@ with the [demo in containers](#just-have-a-look), which you can remove with one 
 | [Docker Compose](#docker-compose) | You want to keep it running with Docker |
 | [Helm](#helm) | You have a Kubernetes cluster |
 
-All of them install 2.0.0. Read [hardening](hardening.md) before the server faces a
+All of them install 2.1.0. Read [hardening](hardening.md) before the server faces a
 network that you do not trust.
 
 Put the name or address of your server in place of `platypus.example.com`:
@@ -70,7 +70,7 @@ Full guide: [quickstart](quickstart.md).
 docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
   -p 9443:9443 -v platypus_data:/app/data \
   -e PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 \
-  ghcr.io/wangyihang/platypus-server:v2.0.0
+  ghcr.io/wangyihang/platypus-server:v2.1.0
 ```
 
 **First admin.** Open `https://platypus.example.com:9443` and paste the secret
@@ -156,7 +156,7 @@ You need `helm` 3.14 or later, a default StorageClass and a cluster that gives a
 LoadBalancer an address:
 
 ```bash
-helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0 \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.1.0 \
   -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false
@@ -199,7 +199,7 @@ Ingress, your own certificate, several replicas and monitoring are in
 the server and three demo hosts in containers, on your own computer only. It
 needs Docker 28 or later. The hosts hold invented mistakes for Platypus to find.
 [Where to look, what the containers may do and what leaves your
-computer](https://platypus.execve.workers.dev/try/) is on a page of its own.
+computer](https://platypus.overflow.host/try/) is on a page of its own.
 
 In an empty folder (in Windows PowerShell with `curl.exe` in place of `curl`):
 

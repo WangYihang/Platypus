@@ -3,10 +3,15 @@
 package plugin
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
+	"time"
+
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 func (h *uploadHost) replace(id, name string, data []byte) {
@@ -196,7 +201,8 @@ func TestUpload_StepStaysInItsFolder(t *testing.T) {
 	}
 }
 
-// The clean-up deletes no file of the same name in another folder.
+// The clean-up deletes no file of the same name in another folder, and its own
+// once the folder is back.
 func TestUpload_AbortStaysInItsFolder(t *testing.T) {
 	h := newUploadHost(t)
 	other := t.TempDir()
@@ -222,6 +228,13 @@ func TestUpload_AbortStaysInItsFolder(t *testing.T) {
 	if _, err := os.Lstat(kept); err != nil {
 		t.Error(err)
 	}
+	if err := errors.Join(os.Remove(h.path("a")), os.Rename(h.path("a2"), h.path("a"))); err != nil {
+		t.Fatal(err)
+	}
+	h.reg.cleanUploads(time.Now().Add(9 * 24 * time.Hour))
+	if left, _ := os.ReadDir(h.path("a")); len(left) != 0 {
+		t.Errorf("left: %v", left)
+	}
 	h.refused(h.abort("u1"), "unknown_upload")
 }
 
@@ -240,5 +253,89 @@ func TestUpload_NewFileObeysUmask(t *testing.T) {
 	}
 	if info.Mode() != 0o640 {
 		t.Fatalf("mode %v, want 0640", info.Mode())
+	}
+}
+
+// An exact upload goes to the path itself: a link on the way ends each step,
+// also one that comes later.
+func TestUpload_Exact(t *testing.T) {
+	h := newUploadHost(t)
+	data := randomData(testPart)
+	for _, d := range []string{"a", "b"} {
+		if err := os.Mkdir(h.path(d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.write("b/old", "old", 0o600)
+	for name, target := range map[string]string{"folder": "b", "file": "b/old"} {
+		if err := os.Symlink(target, h.path(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func(id, name string) *v2pb.FileUploadReply {
+		o := openReq(id, h.path(name), len(data))
+		o.Exact, o.Replace = true, true
+		return h.open(id, o)
+	}
+	for _, name := range []string{"folder/new", "folder/old", "file"} {
+		h.refused(open("u1", name), "target_changed")
+	}
+
+	h.ok(open("u2", "a/f"))
+	if err := errors.Join(os.Rename(h.path("a"), h.path("a2")), os.Symlink("b", h.path("a"))); err != nil {
+		t.Fatal(err)
+	}
+	h.refused(h.part("u2", 0, data), "target_changed")
+	if err := errors.Join(os.Remove(h.path("a")), os.Rename(h.path("a2"), h.path("a"))); err != nil {
+		t.Fatal(err)
+	}
+	h.sendAll("u2", data, 0)
+	h.ok(h.finish("u2", data, false))
+	h.want("a/f", data)
+	h.want("b/old", []byte("old"))
+	if left, _ := os.ReadDir(h.path("b")); len(left) != 1 {
+		t.Errorf("the other folder has %v", left)
+	}
+}
+
+// Owner and mode are those of the part file before it gets its name.
+func TestUpload_SetsOwnerAndMode(t *testing.T) {
+	h := newUploadHost(t)
+	uid, gid := os.Geteuid(), os.Getegid()
+	if uid == 0 {
+		uid, gid = 12345, 23456
+	}
+	data := randomData(testPart)
+	defer syscall.Umask(syscall.Umask(0o077))
+	h.write("old", "old", 0o644)
+	for i, c := range []struct {
+		name string
+		mode uint32
+	}{{"old", 0o600}, {"new", 0o664}, {"none", 0}} {
+		id := fmt.Sprint("u", i)
+		o := openReq(id, h.path(c.name), len(data))
+		o.Replace, o.Owner, o.SetMode = true, &v2pb.FileUploadOwner{Uid: uint32(uid), Gid: uint32(gid)}, &c.mode
+		h.ok(h.open(id, o))
+		h.sendAll(id, data, 0)
+		u, err := h.reg.openForStep(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, old, err := u.dir.statTarget(u.Target)
+		if err == nil {
+			err = u.dress(u.dir, u.part, u.info, old)
+		}
+		info, statErr := u.part.Stat()
+		u.Close()
+		if err := errors.Join(err, statErr); err != nil {
+			t.Fatal(err)
+		}
+		if hasUID, hasGID, _ := fileOwner(info); int(hasUID) != uid || int(hasGID) != gid || info.Mode() != os.FileMode(c.mode) {
+			t.Errorf("%s: %d:%d %v before the rename", c.name, hasUID, hasGID, info.Mode())
+		}
+		h.ok(h.finish(id, data, false))
+		if info, err = os.Stat(h.path(c.name)); err != nil || info.Mode() != os.FileMode(c.mode) {
+			t.Errorf("%s: %v, %v", c.name, info.Mode(), err)
+		}
 	}
 }

@@ -134,6 +134,41 @@ informs you. You can still go on.
 - Work without Platypus is not in it, such as an SSH login. Those are under *Logins*.
 - API: `GET /api/v1/projects/{pid}/host_work`. For AI clients: [`list_host_work`](mcp.md#tools).
 
+## Search logs
+
+*Activity → Logs* looks for a text in the logs of up to 100 hosts at once, such as the number of an order on
+all web servers and databases in the last hour. The hosts are a tag, chosen ones, or those ticked in the
+list of hosts. What is found is one list by time, the newest first.
+
+| Where | What is read |
+|---|---|
+| System journal | all of it, or one service such as `nginx.service` |
+| File | one path, with its rotated files (`app.log.1`, `app.log-20260131`), also those compressed with gzip |
+| Container | the log of the container with this name, in Docker or Podman |
+
+- The text is found as it is, in upper or lower case. It is not a regular expression. An entry of
+  several lines, such as a stack trace, stays whole.
+- The logs are read on the hosts when you search, and the server stores nothing of them. **Stop**, or closing
+  the page, ends the search on the hosts too.
+- It needs `files:read`. Secrets are masked as the [inventory policy](host-inventory.md#policy)
+  says, and cannot be found by their value then; others stay. The activity log keeps who searched, where, and
+  [the text](permissions.md#commands-in-the-activity-log).
+- Times are by the clock of each host. If one is wrong, its entries are in the wrong place.
+- Only Linux so far. A host without systemd, such as Alpine, has no journal: search its files.
+
+A host reads for at most 30 seconds and the newest 256 MiB of files (32 MiB with BusyBox). All hosts
+together give at most 5000 entries, one host 500, and a search covers at most 7 days. The page says
+which hosts were not searched to the end, and how far they got. Two things to know:
+
+- A file compressed with gzip is read from its start and counts as ten times its size. If the time is over
+  before its end, the page counts the file as not searched, even if some of its entries are listed.
+- With a [policy](host-inventory.md#policy) that masks secrets, an entry is masked as a whole before the
+  page cuts it. An entry is left out without a note if the text is only within a masked secret, or if the
+  text comes after more than its first 64 KiB, which is too long to check. Older entries can then be
+  missing too. A note would tell that the text is in a secret.
+
+In the API: `POST /api/v1/projects/{pid}/logs/search`.
+
 ## The host map
 
 *Hosts → Map* shows where the hosts are, on a flat map or a **globe**. Each marker has
@@ -234,8 +269,8 @@ once; its tooltip says how old the page is. Your filters, input and terminals st
 
 ## Bulk actions
 
-Tick hosts in the list, then choose **Run command…**, **Check a connection…**, **Install updates…**, **Add SSH keys…**, **Tag…**, **Upgrade…** or **Install
-plugin…**. The box in the header ticks the loaded hosts, and **Select all N hosts** every one that
+Tick hosts in the list, then choose **Run command…**, **Check a connection…**, **Install updates…**, **Add SSH keys…**, **Send file…**, **Tag…**,
+**Upgrade…** or **Install plugin…**. The box in the header ticks the loaded hosts, and **Select all N hosts** every one that
 matches. If you filter by tag, **Bulk actions (N)** does it for all matching hosts without ticking.
 
 The dialog lists the hosts once more, so you can leave some out. A host that matches the filter only later is not included. An offline host is
@@ -247,11 +282,12 @@ reported as offline. **One action takes 500 agents at most.**
 | Check a connection | `hosts:exec` | `connection.check` |
 | [Install updates](inventory/software.md#installing-updates) | `hosts:exec` | `package_updates.check`, `package_updates.install` |
 | [Add SSH keys](inventory/access.md#adding-and-removing-keys) | `hosts:exec` | `ssh_keys.add` |
+| [Send file](transfers.md#one-file-to-many-hosts) | `files:write` | `file.hold`, `file.send` |
 | Tag | `hosts:annotate` | `host.tag.bulk` |
 | Upgrade agents | `hosts:upgrade` | `agent.upgrade.bulk`, and `agent.upgrade` for each |
 | Install plugin | `plugins:manage` | `plugin.install.bulk` |
 
-Operators can run commands, check connections and install updates, admins can do everything, viewers nothing of it.
+Operators can run commands, check connections, install updates, add SSH keys and send files, admins can do everything, viewers nothing of it.
 
 ### Tag hosts
 
@@ -308,7 +344,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 |---|---|
 | `queued`, `running` | Not started yet; started |
 | `succeeded` | The command ended with 0; the connection works; the agent has the new version and restarts; the plugin is installed |
-| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates) or a task for [SSH keys](inventory/access.md#adding-and-removing-keys) |
+| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates) a task for [SSH keys](inventory/access.md#adding-and-removing-keys) or [a file](transfers.md#one-file-to-many-hosts) |
 | `offline` | The agent was not connected. Nothing was sent |
 | `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`) |
 | `unknown` | The server stopped (`server_stopped`), or no answer came (`no_reply`). **The command may have run**, and an upgrade or installation may still finish. Look at the host first |
@@ -323,6 +359,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 | `publisher_not_trusted`, `publisher_key_conflict`, `manifest_not_signed` | See [plugins](plugins/USERS.md). |
 | `not_root`, `unsupported`, `no_security_list`, `interrupted`, `not_back` | See [installing updates](inventory/software.md#installing-updates). |
 | `not_writable`, `changed_since`, `still_there`, `no_user`, `no_key_file` | See [SSH keys](inventory/access.md#adding-and-removing-keys). |
+| `no_folder`, `no_owner`, `target_changed`, `file_gone` and others of a sent file | See [one file to many hosts](transfers.md#one-file-to-many-hosts). |
 | `request_unreadable` | Start a new task. The [KEK](configuration.md#the-ca-key-encryption-key) changed, or the plugin is gone. |
 
 - **Cancel task…** leaves out the hosts that have not started. A command that runs cannot be stopped.

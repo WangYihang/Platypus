@@ -40,7 +40,7 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore"`
+	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
@@ -73,6 +73,9 @@ type BulkTaskView struct {
 	CancelledAtMs int64  `json:"cancelled_at_ms,omitempty"`
 	CancelledBy   string `json:"cancelled_by,omitempty"`
 	FinishedAtMs  int64  `json:"finished_at_ms,omitempty"`
+	// FileUntilMs is until when the file of a finished task that sent one can
+	// be sent again; then the server deletes it.
+	FileUntilMs int64 `json:"file_until_ms,omitempty"`
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms, interpreter (of a script,
 	// whose text is the command) and env_names (the names
@@ -84,7 +87,8 @@ type BulkTaskView struct {
 	// confirm_scope_change and scope_digest. For package updates:
 	// security_only, and for an install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
-	// remove them last_way_in, to restore files of (a task) and of_kind.
+	// remove them last_way_in, to restore files of (a task) and of_kind. For a
+	// file: name, path, size, sha256, owner and mode, and to restore of.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -165,6 +169,8 @@ type BulkTaskHostView struct {
 	Packages *PackageUpdates `json:"packages,omitempty"`
 	// SSHKeys is what an SSH key task changed on the host.
 	SSHKeys *SSHKeyChanges `json:"ssh_keys,omitempty"`
+	// File is what sending or restoring a file did on the host.
+	File *FileChange `json:"file,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -276,6 +282,9 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	}
 	if t.FinishedAt != 0 {
 		v.State = bulkTaskFinished
+		if t.Kind == bulkKindFileSend {
+			v.FileUntilMs = heldUntil(t).UnixMilli()
+		}
 	}
 	if t.Request != "" {
 		v.Request = json.RawMessage(t.Request)
@@ -385,6 +394,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		v.Packages = packageUpdatesOf(h)
 	case bulkKindSSHKeyAdd, bulkKindSSHKeyRemove, bulkKindSSHKeyRestore:
 		v.SSHKeys = sshKeyChangesOf(h)
+	case bulkKindFileSend, bulkKindFileRestore:
+		v.File = fileChangeOf(h)
 	}
 	return v
 }
@@ -489,6 +500,8 @@ func (s *Service) retryOnAgents(ctx context.Context, caller *Caller, t *storage.
 		return s.retryPackageTask(ctx, caller, t, agents)
 	case bulkKindSSHKeyAdd, bulkKindSSHKeyRemove, bulkKindSSHKeyRestore:
 		return s.retrySSHKeyTask(ctx, caller, t, agents)
+	case bulkKindFileSend, bulkKindFileRestore:
+		return s.retryFileTask(ctx, caller, t, agents)
 	case bulkKindAgentUpgrade:
 		return s.retryUpgradeBatch(ctx, caller, t, agents)
 	case bulkKindConnect:

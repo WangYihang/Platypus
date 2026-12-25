@@ -132,6 +132,7 @@ layout and its serif font:
 *Chosen: fpdf.* It has no dependencies and is MIT. A browser on the server
 would add hundreds of MB to the image and run host text through one.
 
+- **Layout:** `internal/pdfbook` draws any such book; its text comes from the report.
 - **Order:** `hostreport.newBook` puts the sections into chapters: what was
   found, what needs attention, the host, the state of the data, and the long
   lists as appendices. A usual host has 36 pages, 16 of them before the

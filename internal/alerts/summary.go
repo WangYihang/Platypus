@@ -55,18 +55,39 @@ func (w *Channels) addSummary(ctx context.Context, ch *storage.AlertChannel) err
 	return w.db.Alerts().AddSummary(ctx, ch, s, next, now)
 }
 
-// summarize reads what a project needs now.
-func (w *Channels) summarize(ctx context.Context, projectID string, now time.Time) (*storage.WeeklySummary, error) {
-	s := &storage.WeeklySummary{From: now.Add(-week).UTC().Truncate(time.Second), To: now.UTC().Truncate(time.Second)}
-	var err error
-	if s.Alerts, err = w.db.Alerts().AlertsSince(ctx, projectID, s.From); err != nil {
-		return nil, err
-	}
-	audits, err := w.db.HostAudits(storage.InventoryKindPackageAudit).OneOfEach(ctx, projectID, packageaudit.TypeUpdates, s.From)
+// weekHost is a host of a summary and what only the report says of it.
+type weekHost struct {
+	storage.SummaryHost
+	updates            *packageaudit.Updates
+	checked            time.Time
+	noDisks, noUpdates bool
+}
+
+// weekHosts sorts the hosts of a project into the lists of a summary.
+type weekHosts struct {
+	until                        time.Time
+	audits                       map[string]storage.ItemOfHost
+	all                          int
+	full, updates, gone, unknown []weekHost
+}
+
+func (w *Channels) summarize(ctx context.Context, projectID string, until time.Time) (*storage.WeeklySummary, error) {
+	hosts, err := w.weekHosts(ctx, projectID, until)
 	if err != nil {
 		return nil, err
 	}
-	of := summaryHosts{now: now, audits: audits}
+	s := hosts.summary()
+	s.Alerts, _, err = w.db.Alerts().AlertsBetween(ctx, projectID, s.From, s.To)
+	return s, err
+}
+
+// weekHosts reads how the hosts of a project are at until.
+func (w *Channels) weekHosts(ctx context.Context, projectID string, until time.Time) (*weekHosts, error) {
+	audits, err := w.db.HostAudits(storage.InventoryKindPackageAudit).OneOfEach(ctx, projectID, packageaudit.TypeUpdates, until.Add(-week))
+	if err != nil {
+		return nil, err
+	}
+	of := &weekHosts{until: until, audits: audits}
 	for after := ""; ; {
 		hosts, err := w.db.Alerts().ScopeHosts(ctx, storage.AllHosts(), projectID, storage.AlertScope{}, after, batch)
 		if err != nil {
@@ -76,12 +97,12 @@ func (w *Channels) summarize(ctx context.Context, projectID string, now time.Tim
 			break
 		}
 		after = hosts[len(hosts)-1].ID
-		s.Hosts += len(hosts)
+		of.all += len(hosts)
 		ids := make([]string, len(hosts))
 		for i, h := range hosts {
 			ids[i] = h.ID
 		}
-		usage, err := w.db.HostUsage().Latest(ctx, ids, now.Add(-goneAfter))
+		usage, err := w.db.HostUsage().Latest(ctx, ids, until.Add(-goneAfter))
 		if err != nil {
 			return nil, err
 		}
@@ -89,31 +110,32 @@ func (w *Channels) summarize(ctx context.Context, projectID string, now time.Tim
 			of.add(h, usage[h.ID].Disks)
 		}
 	}
-	s.DisksNearlyFull = firstOf(of.full, func(h storage.SummaryHost) int64 { return -int64(h.Percent) })
-	s.SecurityUpdates = firstOf(of.updates, func(h storage.SummaryHost) int64 { return -int64(h.Updates) })
-	s.Offline = firstOf(of.gone, func(h storage.SummaryHost) int64 { return h.LastSeenAt.Unix() })
-	s.WithoutData = firstOf(of.unknown, func(storage.SummaryHost) int64 { return 0 })
-	return s, nil
+	for list, by := range map[*[]weekHost]func(weekHost) int64{
+		&of.full:    func(h weekHost) int64 { return -int64(h.Percent) },
+		&of.updates: func(h weekHost) int64 { return -int64(h.Updates) },
+		&of.gone:    func(h weekHost) int64 { return h.LastSeenAt.Unix() },
+		&of.unknown: func(weekHost) int64 { return 0 },
+	} {
+		slices.SortFunc(*list, func(a, b weekHost) int {
+			return cmp.Or(cmp.Compare(by(a), by(b)), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
+		})
+	}
+	return of, nil
 }
 
-// summaryHosts sorts hosts into the lists of a summary.
-type summaryHosts struct {
-	now                          time.Time
-	audits                       map[string]json.RawMessage
-	full, updates, gone, unknown []storage.SummaryHost
-}
-
-func (s *summaryHosts) add(h storage.OfflineHost, disks map[string]float64) {
-	host := storage.SummaryHost{ID: h.ID, Name: h.Name}
-	if h.LastSeenAt.Before(s.now.Add(-goneAfter)) {
+func (s *weekHosts) add(h storage.OfflineHost, disks map[string]float64) {
+	host := weekHost{SummaryHost: storage.SummaryHost{ID: h.ID, Name: h.Name}}
+	if h.LastSeenAt.Before(s.until.Add(-goneAfter)) {
 		seen := h.LastSeenAt.UTC()
 		host.LastSeenAt = &seen
 		s.gone = append(s.gone, host)
 		return
 	}
 	disk, percent := fullest(disks)
-	pending := securityUpdates(s.audits[h.ID])
-	if disk == "" || pending == nil {
+	audit := s.audits[h.ID]
+	host.updates, host.checked = updatesOf(audit.Item), audit.CollectedAt
+	host.noDisks, host.noUpdates = disk == "", host.updates == nil
+	if host.noDisks || host.noUpdates {
 		s.unknown = append(s.unknown, host)
 	}
 	if KindOf(storage.AlertUsageHigh).Params.high(percent) {
@@ -121,10 +143,28 @@ func (s *summaryHosts) add(h storage.OfflineHost, disks map[string]float64) {
 		full.Disk, full.Percent = disk, int(percent)
 		s.full = append(s.full, full)
 	}
-	if pending != nil && *pending > 0 {
-		host.Updates = *pending
+	if !host.noUpdates && *host.updates.SecurityTotal > 0 {
+		host.Updates = *host.updates.SecurityTotal
 		s.updates = append(s.updates, host)
 	}
+}
+
+// summary has all but the alerts.
+func (s *weekHosts) summary() *storage.WeeklySummary {
+	to := s.until.UTC().Truncate(time.Second)
+	return &storage.WeeklySummary{
+		From: to.Add(-week), To: to, Hosts: s.all,
+		DisksNearlyFull: firstOf(s.full), SecurityUpdates: firstOf(s.updates), Offline: firstOf(s.gone), WithoutData: firstOf(s.unknown),
+	}
+}
+
+// firstOf counts hosts and keeps the first.
+func firstOf(hosts []weekHost) storage.SummaryHosts {
+	out := storage.SummaryHosts{Count: len(hosts), First: []storage.SummaryHost{}}
+	for _, h := range hosts[:min(len(hosts), maxNamed)] {
+		out.First = append(out.First, h.SummaryHost)
+	}
+	return out
 }
 
 // fullest is the disk that is the most full, "" when none is known.
@@ -137,21 +177,13 @@ func fullest(disks map[string]float64) (disk string, percent float64) {
 	return disk, percent
 }
 
-// securityUpdates is nil when the host does not know them.
-func securityUpdates(audit json.RawMessage) *int {
+// updatesOf is nil when the host does not know its security updates.
+func updatesOf(audit json.RawMessage) *packageaudit.Updates {
 	var item packageaudit.Item
-	if json.Unmarshal(audit, &item) != nil || item.Updates == nil {
+	if json.Unmarshal(audit, &item) != nil || item.Updates == nil || item.Updates.SecurityTotal == nil {
 		return nil
 	}
-	return item.Updates.SecurityTotal
-}
-
-// firstOf counts hosts and keeps those with the least by.
-func firstOf(hosts []storage.SummaryHost, by func(storage.SummaryHost) int64) storage.SummaryHosts {
-	slices.SortFunc(hosts, func(a, b storage.SummaryHost) int {
-		return cmp.Or(cmp.Compare(by(a), by(b)), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
-	})
-	return storage.SummaryHosts{Count: len(hosts), First: append([]storage.SummaryHost{}, hosts[:min(len(hosts), maxNamed)]...)}
+	return item.Updates
 }
 
 // summaryPart is a count, what it counts, and the page that shows more.
@@ -168,10 +200,15 @@ func (m message) summaryTitle() string {
 
 // localTime is t in the time zone of the summary.
 func (m message) localTime(t time.Time, format string) string {
+	return t.In(m.weekZone()).Format(format)
+}
+
+// weekZone is that of the summary.
+func (m message) weekZone() *time.Location {
 	if zone, err := time.LoadLocation(m.summary.TimeZone); err == nil {
-		t = t.In(zone)
+		return zone
 	}
-	return t.Format(format)
+	return time.UTC
 }
 
 // summaryParts leaves out what there is nothing to tell of.

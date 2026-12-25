@@ -40,6 +40,13 @@ func answerRPC(stream io.ReadWriter, handle func(req *v2pb.RpcRequest) *v2pb.Rpc
 // by serve; the returned session is the server's end.
 func fakeStreamSession(t *testing.T, serve func(*v2pb.StreamHeader, io.ReadWriteCloser)) *link.Session {
 	t.Helper()
+	return fakeStreamSessionOver(t, func(c net.Conn) net.Conn { return c }, serve)
+}
+
+// fakeStreamSessionOver is fakeStreamSession with a connection of the server
+// that over changed.
+func fakeStreamSessionOver(t *testing.T, over func(net.Conn) net.Conn, serve func(*v2pb.StreamHeader, io.ReadWriteCloser)) *link.Session {
+	t.Helper()
 	clientConn, serverConn := net.Pipe()
 	serverCh := make(chan *link.Session, 1)
 	go func() {
@@ -50,7 +57,7 @@ func fakeStreamSession(t *testing.T, serve func(*v2pb.StreamHeader, io.ReadWrite
 		}
 		serverCh <- s
 	}()
-	clientSess, err := link.NewClientSession(clientConn)
+	clientSess, err := link.NewClientSession(over(clientConn))
 	if err != nil {
 		t.Fatalf("client session: %v", err)
 	}

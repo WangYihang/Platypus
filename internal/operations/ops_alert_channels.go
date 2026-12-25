@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/notify"
+	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/translate"
 )
@@ -41,12 +42,15 @@ type AlertChannelView struct {
 	Enabled bool   `json:"enabled"`
 	// Language is that of its messages. Those of json are always in English.
 	Language string `json:"language" enums:"en-US,zh-CN"`
+	// TimeZone is that of the times in its messages and of its weekly
+	// summary, a name of the IANA database.
+	TimeZone string `json:"time_zone"`
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool `json:"host_events"`
 	// Events are the other events it is told of.
 	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
-	// WeeklySummary is when it is told what the project needs, absent for
-	// never.
+	// WeeklySummary is when it is told what the project needs, in the time zone of
+	// the channel; absent for never.
 	WeeklySummary *storage.Schedule `json:"weekly_summary,omitempty"`
 	// Settings are the names of the settings that are stored. Their values
 	// are never returned.
@@ -69,6 +73,9 @@ type AlertChannelsPage struct {
 	// ServerBot: the server has a bot of its own that is told of the hosts
 	// of all projects.
 	ServerBot bool `json:"server_bot"`
+	// TimeZone is that of a new channel that names none, absent when nobody
+	// chose one for the server; then it is UTC.
+	TimeZone string `json:"time_zone,omitempty"`
 	// Unavailable are the kinds this server cannot send to, with the reason.
 	Unavailable map[string]string `json:"unavailable"`
 }
@@ -146,7 +153,13 @@ type AlertChannelFields struct {
 	// Language is that of the messages, en-US for a new channel that names
 	// none. json has no other: it is for programs.
 	Language *string `json:"language,omitempty" enums:"en-US,zh-CN"`
-	// HostEvents has the channel told of hosts that go online or offline.
+	// TimeZone is that of the times in the messages and of the weekly summary,
+	// a name of the IANA database such as Europe/Berlin. A new channel that
+	// names none has that of the server.
+	TimeZone *string `json:"time_zone,omitempty"`
+	// HostEvents has the channel told of hosts that go online or offline, with
+	// what is known of them. To turn it on also needs hosts:read and
+	// inventory:read.
 	HostEvents *bool `json:"host_events,omitempty"`
 	// Events are the other events the channel is told of, [] for none. To
 	// add one also needs activity:read, and enrollment_token.created
@@ -154,17 +167,22 @@ type AlertChannelFields struct {
 	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
-	// week, {} for never. To turn it on also needs hosts:read and
+	// week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
 	// inventory:read.
 	WeeklySummary *storage.Schedule `json:"weekly_summary,omitempty"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. telegram has bot_token, chat_id and
+	// needs hosts:read. All may have people and note, and all but json addresses:
+	// "true" for messages about a host with the names of the people who worked
+	// on it, its note and its IP addresses; people needs activity:read, the
+	// others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
-	// bark device_key, and email recipients, separated by commas. In a
-	// change "" removes one, and those that are absent stay.
+	// bark device_key, and email recipients, separated by commas. email may
+	// have weekly_report, "true" for a weekly summary with a PDF that names
+	// all hosts concerned; it needs what weekly_summary needs. In a change ""
+	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitempty"`
 }
 
@@ -266,13 +284,15 @@ func alertDeliveryView(d storage.AlertDelivery) AlertDeliveryView {
 
 func (s *Service) alertChannelView(ctx context.Context, w *storage.AlertChannel, names map[string]string) AlertChannelView {
 	v := AlertChannelView{
-		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, Language: string(w.Language), HostEvents: w.HostEvents,
+		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, Language: string(w.Language), TimeZone: w.TimeZone, HostEvents: w.HostEvents,
 		Settings: append([]string{}, w.Settings...), Events: append([]string{}, w.Events...),
 		LastOKMs: w.LastOKAt, LastError: w.LastError, LastErrorAtMs: w.LastErrorAt, CreatedAtMs: w.CreatedAt,
 		UpdatedAtMs: w.UpdatedAt, UpdatedBy: w.UpdatedBy, UpdatedByName: s.username(ctx, w.UpdatedBy, names),
 	}
 	if w.Summary != (storage.Schedule{}) {
-		v.WeeklySummary = &w.Summary
+		summary := w.Summary
+		summary.TimeZone = ""
+		v.WeeklySummary = &summary
 	}
 	return v
 }
@@ -289,7 +309,7 @@ func (s *Service) listAlertChannels(ctx context.Context, c *Call, req *ListAlert
 	names := map[string]string{}
 	out := &AlertChannelsPage{Channels: make([]AlertChannelView, len(rows)), NextCursor: next, Unavailable: map[string]string{}}
 	if s.channels != nil {
-		out.ServerBot, out.Unavailable = s.channels.ServerBot != "", s.channels.Unavailable()
+		out.ServerBot, out.TimeZone, out.Unavailable = s.channels.ServerBot != "", s.channels.DefaultZone(), s.channels.Unavailable()
 	}
 	for i, w := range rows {
 		out.Channels[i] = s.alertChannelView(ctx, w, names)
@@ -350,6 +370,12 @@ func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *st
 	if err := applyLanguage(f, w); err != nil {
 		return err
 	}
+	if w.TimeZone = cmp.Or(w.TimeZone, s.channels.DefaultZone(), "UTC"); f.TimeZone != nil {
+		w.TimeZone = *f.TimeZone
+	}
+	if err := schedule.CheckZone(w.TimeZone); err != nil {
+		return Errorf(apierror.CodeInvalidArgument, "%v", err)
+	}
 	check := s.channels.CheckChange
 	if w.ID == "" {
 		check = s.channels.CheckNew
@@ -359,9 +385,11 @@ func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *st
 		return Errorf(apierror.CodeInvalidArgument, "%v", err)
 	}
 	w.Target = cmp.Or(target, w.Target)
-	if f.HostEvents != nil {
-		w.HostEvents = *f.HostEvents
-	}
+	return nil
+}
+
+// notTwice refuses to tell an address of hosts that the server's bot tells.
+func (s *Service) notTwice(ctx context.Context, f *AlertChannelFields, w *storage.AlertChannel) error {
 	if !w.HostEvents || !w.Enabled {
 		return nil
 	}
@@ -388,12 +416,15 @@ func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChann
 	c.setMeta("target", w.Target)
 	c.setMeta("enabled", w.Enabled)
 	c.setMeta("language", string(w.Language))
+	c.setMeta("time_zone", w.TimeZone)
 	c.setMeta("host_events", w.HostEvents)
 	c.setMeta("events", w.Events)
 	c.setMeta("weekly_summary", w.Summary.Every != "")
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
-	if v, ok := f.Settings[alerts.SettingHostDetails]; ok {
-		c.setMeta(alerts.SettingHostDetails, v != "")
+	for _, name := range []string{alerts.SettingHostDetails, alerts.SettingWeeklyReport, alerts.SettingAddresses, alerts.SettingPeople, alerts.SettingNote} {
+		if v, ok := f.Settings[name]; ok {
+			c.setMeta(name, v != "")
+		}
 	}
 }
 
@@ -417,8 +448,14 @@ func (s *Service) mayTell(ctx context.Context, c *Call, needs authz.Action, what
 // applyEvents sets the events w is told of. Who adds one, or the details of
 // hosts, has to be allowed to read where it comes from.
 func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
-	if f.Settings[alerts.SettingHostDetails] != "" && !slices.Contains(w.Settings, alerts.SettingHostDetails) {
-		if err := s.mayTell(ctx, c, authz.HostsRead, alerts.SettingHostDetails); err != nil {
+	for name, needs := range map[string]authz.Action{
+		alerts.SettingHostDetails: authz.HostsRead, alerts.SettingAddresses: authz.HostsRead, alerts.SettingNote: authz.HostsRead,
+		alerts.SettingPeople: authz.ActivityRead,
+	} {
+		if f.Settings[name] == "" || slices.Contains(w.Settings, name) {
+			continue
+		}
+		if err := s.mayTell(ctx, c, needs, name); err != nil {
 			return err
 		}
 	}
@@ -445,20 +482,47 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 	return nil
 }
 
+// mayTellHosts refuses a caller who may not read what a weekly summary, or a
+// message about a host, says.
+func (s *Service) mayTellHosts(ctx context.Context, c *Call, what string) error {
+	for _, needs := range []authz.Action{authz.HostsRead, authz.InventoryRead} {
+		if err := s.mayTell(ctx, c, needs, what); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) wantSummary(ctx context.Context, c *Call, wanted storage.Schedule, w *storage.AlertChannel) error {
+	if wanted.Every == storage.EveryDay {
+		return Errorf(apierror.CodeInvalidArgument, "weekly_summary: every has to be week")
+	}
+	if wanted.TimeZone != "" {
+		return Errorf(apierror.CodeInvalidArgument, "weekly_summary: it has the time_zone of the channel")
+	}
+	if w.Summary == (storage.Schedule{}) && wanted != w.Summary {
+		if err := s.mayTellHosts(ctx, c, "weekly_summary"); err != nil {
+			return err
+		}
+	}
+	w.Summary = wanted
+	return nil
+}
+
 // applySummary sets when w is told the weekly summary, and the next time.
 func (s *Service) applySummary(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
-	if wanted := f.WeeklySummary; wanted != nil {
-		if wanted.Every == storage.EveryDay {
-			return Errorf(apierror.CodeInvalidArgument, "weekly_summary: every has to be week")
+	if f.Settings[alerts.SettingWeeklyReport] != "" && !slices.Contains(w.Settings, alerts.SettingWeeklyReport) {
+		if err := s.mayTellHosts(ctx, c, alerts.SettingWeeklyReport); err != nil {
+			return err
 		}
-		if w.Summary == (storage.Schedule{}) && *wanted != w.Summary {
-			for _, needs := range []authz.Action{authz.HostsRead, authz.InventoryRead} {
-				if err := s.mayTell(ctx, c, needs, "weekly_summary"); err != nil {
-					return err
-				}
-			}
+	}
+	if f.WeeklySummary != nil {
+		if err := s.wantSummary(ctx, c, *f.WeeklySummary, w); err != nil {
+			return err
 		}
-		w.Summary = *wanted
+	}
+	if w.Summary.Every != "" {
+		w.Summary.TimeZone = w.TimeZone
 	}
 	var err error
 	if w.Summary, w.SummaryNextAt, err = nextRun(w.Summary, s.now()); err != nil {
@@ -472,7 +536,18 @@ func (s *Service) applySummary(ctx context.Context, c *Call, f *AlertChannelFiel
 
 // applyTold sets what w is told of besides alerts.
 func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	if f.HostEvents != nil {
+		if *f.HostEvents && !w.HostEvents {
+			if err := s.mayTellHosts(ctx, c, "host_events"); err != nil {
+				return err
+			}
+		}
+		w.HostEvents = *f.HostEvents
+	}
 	if err := s.applyEvents(ctx, c, f, w); err != nil {
+		return err
+	}
+	if err := s.notTwice(ctx, f, w); err != nil {
 		return err
 	}
 	return s.applySummary(ctx, c, f, w)
@@ -519,7 +594,7 @@ func (s *Service) changedAlertChannel(ctx context.Context, c *Call, id string) (
 func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAlertChannelRequest) (*AlertChannelView, error) {
 	w := c.Object.(*storage.AlertChannel)
 	c.setTarget("alert_channel", w.ID, w.Name)
-	if req.Name == nil && req.Enabled == nil && req.Language == nil && req.HostEvents == nil && req.Events == nil && req.WeeklySummary == nil && len(req.Settings) == 0 {
+	if req.Name == nil && req.Enabled == nil && req.Language == nil && req.TimeZone == nil && req.HostEvents == nil && req.Events == nil && req.WeeklySummary == nil && len(req.Settings) == 0 {
 		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
 	before := w.Target

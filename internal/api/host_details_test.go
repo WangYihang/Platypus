@@ -32,7 +32,8 @@ func TestWebhookHostDetailsAreThoseOfTheAPI(t *testing.T) {
 		return out
 	}
 	api, sent := fields(response), fields(alerts.NewHostDetails(h, []storage.HostTag{{Key: "env", Value: "prod", CreatedBy: "alice"}}))
-	if all := reflect.TypeFor[alerts.HostDetails]().NumField(); len(sent) != all {
+	// HostFacts is one of the fields, and no part of the host in the API.
+	if all := reflect.TypeFor[alerts.HostDetails]().NumField() - 1; len(sent) != all {
 		t.Errorf("%d of %d fields are filled here: %v", len(sent), all, sent)
 	}
 	for name, value := range sent {

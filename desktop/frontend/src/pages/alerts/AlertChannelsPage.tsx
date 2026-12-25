@@ -97,6 +97,7 @@ export default function AlertChannelsPage() {
                     projectID={project.id}
                     channel={dialog.channel}
                     serverBot={data?.server_bot}
+                    serverZone={data?.time_zone}
                     unavailableKinds={data?.unavailable}
                     onClose={() => setDialog(null)}
                     onSaved={reload}
@@ -180,7 +181,7 @@ function channelColumns(t: T, { testing, test, turn, open }: Actions): CompleteC
                         </span>
                     )}
                     {w.weekly_summary && (
-                        <span className="text-text-secondary" title={scheduleText(w.weekly_summary)}>
+                        <span className="text-text-secondary" title={scheduleText({ ...w.weekly_summary, time_zone: w.time_zone })}>
                             {" "}
                             · {t("alerts:message.weeklySummary")}
                         </span>

@@ -13,12 +13,12 @@ Production：1 条新告警，1 条告警已结束
 ## alert login_after_failures
 
 1 new alert, 1 alert is over in Production
-[critical] web-01: root logged in from 203.0.113.200 after 37 failed logins. The login was at 2026-12-22 05:12 UTC by the host's clock.
+[critical] web-01: root logged in from 203.0.113.200 after 37 failed logins. The login was at 05:12 (UTC) by the host's clock.
 [over] web-01: root logged in from 203.0.113.200 after 37 failed logins. The rule was turned off.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[严重] web-01：root 从 203.0.113.200 登录成功，此前失败了 37 次。登录时间是 2026-12-22 05:12 UTC（主机时钟）。
+[严重] web-01：root 从 203.0.113.200 登录成功，此前失败了 37 次。登录时间是 05:12（UTC）（主机时钟）。
 [已结束] web-01：root 从 203.0.113.200 登录成功，此前失败了 37 次。规则已关闭。
 (查看告警)
 
@@ -49,12 +49,12 @@ Production：1 条新告警，1 条告警已结束
 ## alert host_offline
 
 1 new alert, 1 alert is over in Production
-[medium] web-01: Host is offline. Last seen 2026-12-22 05:12 UTC.
+[medium] web-01: Host is offline. Last seen 05:12 (UTC).
 [over] web-01: Host is offline. The host is back online.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] web-01：主机离线。最后在线：2026-12-22 05:12 UTC。
+[中] web-01：主机离线。最后在线：05:12（UTC）。
 [已结束] web-01：主机离线。主机重新上线了。
 (查看告警)
 
@@ -73,12 +73,12 @@ Production：1 条新告警，1 条告警已结束
 ## alert usage_high
 
 1 new alert, 1 alert is over in Production
-[medium] web-01: Disk /var is 93% full. At 90% or more for 15 min, up to 2026-12-22 05:12 UTC.
+[medium] web-01: Disk /var is 93% full. At 90% or more for 15 min, up to 05:12 (UTC).
 [over] web-01: Disk /var is 93% full. Down to 71%.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 2026-12-22 05:12 UTC。
+[中] web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 05:12（UTC）。
 [已结束] web-01：磁盘 /var 已用 93%。降到了 71%。
 (查看告警)
 
@@ -109,12 +109,12 @@ Production：1 条新告警，1 条告警已结束
 ## alert backup_problem
 
 1 new alert, 1 alert is over in Production
-[high] web-01: Backup too old: restic. The last change of the newest, /backup/db.gz, was at 2026-12-19 05:12 UTC, more than 26 hours ago.
+[high] web-01: Backup too old: restic. The last change of the newest, /backup/db.gz, was at Dec 19, 05:12 (UTC), more than 26 hours ago.
 [over] web-01: Backup too old: restic. It was marked as expected.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[高] web-01：备份太旧：restic。最新的文件 /backup/db.gz 最后修改于 2026-12-19 05:12 UTC，已超过 26 小时。
+[高] web-01：备份太旧：restic。最新的文件 /backup/db.gz 最后修改于 12月19日 05:12（UTC），已超过 26 小时。
 [已结束] web-01：备份太旧：restic。它被标记为预期内。
 (查看告警)
 
@@ -133,48 +133,48 @@ Production：1 条新告警，1 条告警已结束
 ## alert oom_kill
 
 1 new alert, 1 alert is over in Production
-[medium] web-01: java ran out of memory in service app.service. The kernel ended it at 2026-12-22 05:12 UTC, when it used 3072 MB.
+[medium] web-01: java ran out of memory in service app.service. The kernel ended it at 05:12 (UTC), when it used 3072 MB.
 [over] web-01: java ran out of memory in service app.service. Not again for 24 hours.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 2026-12-22 05:12 UTC 终止了它，当时它占用 3072 MB。
+[中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 05:12（UTC）终止了它，当时它占用 3072 MB。
 [已结束] web-01：服务 app.service 里的 java 耗尽了内存。24 小时内没有再发生。
 (查看告警)
 
 ## alert item_new
 
 1 new alert, 1 alert is over in Production
-[medium] web-01: New: 0.0.0.0:8080/tcp. It came between 2026-12-22 04:00 UTC and 2026-12-22 05:12 UTC.
+[medium] web-01: New: 0.0.0.0:8080/tcp. It came between 04:00 (UTC) and 05:12.
 [over] web-01: New: 0.0.0.0:8080/tcp. The rule was turned off.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] web-01：新增：0.0.0.0:8080/tcp。出现在 2026-12-22 04:00 UTC 到 2026-12-22 05:12 UTC 之间。
+[中] web-01：新增：0.0.0.0:8080/tcp。出现在 04:00（UTC）到 05:12 之间。
 [已结束] web-01：新增：0.0.0.0:8080/tcp。规则已关闭。
 (查看告警)
 
 ## alert file_changed
 
 1 new alert, 1 alert is over in Production
-[high] web-01: Watched file changed: /etc/ssh/sshd_config. It happened between 2026-12-22 04:00 UTC and 2026-12-22 05:12 UTC, and not by a package update.
+[high] web-01: Watched file changed: /etc/ssh/sshd_config. It happened between 04:00 (UTC) and 05:12, and not by a package update.
 [over] web-01: Watched file changed: /etc/ssh/sshd_config. The change was accepted or undone.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[高] web-01：受监控的文件有变化：/etc/ssh/sshd_config。发生在 2026-12-22 04:00 UTC 到 2026-12-22 05:12 UTC 之间，不是软件包更新造成的。
+[高] web-01：受监控的文件有变化：/etc/ssh/sshd_config。发生在 04:00（UTC）到 05:12 之间，不是软件包更新造成的。
 [已结束] web-01：受监控的文件有变化：/etc/ssh/sshd_config。这个变化已被接受或撤销。
 (查看告警)
 
 ## alert machine_changed
 
 1 new alert, 1 alert is over in Production
-[medium] web-01: Runs on a different machine. Its hardware changed between 2026-12-22 04:00 UTC and 2026-12-22 05:12 UTC.
+[medium] web-01: Runs on a different machine. Its hardware changed between 04:00 (UTC) and 05:12.
 [over] web-01: Runs on a different machine. The rule was turned off.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] web-01：换到了另一台机器上。硬件在 2026-12-22 04:00 UTC 到 2026-12-22 05:12 UTC 之间变了。
+[中] web-01：换到了另一台机器上。硬件在 04:00（UTC）到 05:12 之间变了。
 [已结束] web-01：换到了另一台机器上。规则已关闭。
 (查看告警)
 
@@ -233,21 +233,21 @@ Production：5 条新告警
 ## alert told late
 
 1 new alert in Production
-[medium] web-01: java ran out of memory in service app.service. The kernel ended it at 2026-12-22 05:12 UTC, when it used 3072 MB. It is over since 2026-12-22 05:12 UTC.
+[medium] web-01: java ran out of memory in service app.service. The kernel ended it at 05:12 (UTC), when it used 3072 MB. It is over since 05:12.
 (Open alerts)
 
 Production：1 条新告警
-[中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 2026-12-22 05:12 UTC 终止了它，当时它占用 3072 MB。已于 2026-12-22 05:12 UTC 结束。
+[中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 05:12（UTC）终止了它，当时它占用 3072 MB。已于 05:12 结束。
 (查看告警)
 
 ## alert with somebody on it
 
 1 new alert in Production
-[medium] web-01: Disk /var is 93% full. At 90% or more for 15 min, up to 2026-12-22 05:12 UTC. lina is working on it.
+[medium] web-01: Disk /var is 93% full. At 90% or more for 15 min, up to 05:12 (UTC). lina is working on it.
 (Open alerts)
 
 Production：1 条新告警
-[中] web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 2026-12-22 05:12 UTC。lina 正在处理。
+[中] web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 05:12（UTC）。lina 正在处理。
 (查看告警)
 
 ## alerts taken
@@ -305,15 +305,15 @@ Production：告警已被删除
 ## hosts
 
 2 hosts went offline, 1 host came online in Production
-[online] web-01: since 2026-12-22 05:12 UTC
-[offline] web-02: last seen 2026-12-22 05:12 UTC
-[offline] web-03: last seen 2026-12-22 04:57 UTC. It is online since 2026-12-22 05:12 UTC.
+[online] web-01: since 05:12 (UTC)
+[offline] web-02: last seen 05:12
+[offline] web-03: last seen 04:57. It is online since 05:12.
 (Open hosts)
 
 Production：2 台主机离线，1 台主机上线
-[上线] web-01，上线时间：2026-12-22 05:12 UTC
-[离线] web-02，最后在线：2026-12-22 05:12 UTC
-[离线] web-03，最后在线：2026-12-22 04:57 UTC。之后在 2026-12-22 05:12 UTC 上线。
+[上线] web-01，上线时间：05:12（UTC）
+[离线] web-02，最后在线：05:12
+[离线] web-03，最后在线：04:57。之后在 05:12 上线。
 (查看主机)
 
 ## many hosts, back by now

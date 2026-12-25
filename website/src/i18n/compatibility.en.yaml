@@ -1,10 +1,10 @@
 # The words of /platforms/, the page Compatibility. After a change here, change
 # compatibility.zh.yaml too and run "pnpm zh:done".
 title: Compatibility, Platypus
-description: The systems, processors and versions that Platypus runs on and was tested with, and what each feature does on Linux, macOS and Windows.
+description: The systems and processors that Platypus runs on and was tested with, and what each feature does on Linux, macOS and Windows.
 crumb: Compatibility
 h1: Compatibility
-lead: The systems and processors that Platypus has programs for, which versions work together, and what each feature does on each system.
+lead: The systems and processors that Platypus has programs for, and what each feature does on each system.
 hint: Point at a mark, or tap it, for more about it. With the keyboard, go to a mark with Tab and to the others with the arrow keys.
 gap: " "
 comma: ", "
@@ -38,11 +38,7 @@ systems:
 programs: { server: Server, cli: Command line tool, desktop: Desktop app }
 versions:
   h2: Versions
-  p: Upgrade the server first, then the agents. Version 1 does not work with version 2.
-  agent: Agent {v}
-  server: Server {v}
-  next: next version
-  nextP: “Next version” is the main branch at the commit that was tested.
+  p: Upgrade the server and then its agents, so that all have one version. An older agent stays connected, so that it can be upgraded; what is too new for it says that the agent needs an upgrade. Version 1 does not work with version 2.
 lines:
   means: Meaning
   test: Last test
@@ -62,11 +58,6 @@ says:
   expected: The {what} is built for it, and nobody has recorded a test yet.
   none: There is no {what} for this system and processor.
   fails: The {what} ran there and cannot be used.
-  pairs:
-    tested: This agent and this server were connected, and every check passed.
-    limited: This agent and this server were connected. A part did not work.
-    fails: This agent and this server were connected, but they cannot be used together.
-  pairNone: No test of these two versions is recorded.
   on: "{date}, {release}, {environment}, commit {commit}"
   answered: "{n} of {all} that were called answered"
   cost: "about {seconds} seconds to call every plugin once, {mb} MB of memory at most"
@@ -92,7 +83,6 @@ limits:
   freebsd: &bsd The agent does not start by itself after a reboot; run it as a service of the system. Processes, services, packages and other data that the Linux plugins read are not there.
   openbsd: *bsd
   netbsd: *bsd
-  main/v2.0.0-rc.1: The server cannot install its plugins on this agent, and without them it has no terminal, files or commands. Upgrade the server first.
 features:
   h2: Features
   p: “Tested” means that a recorded test ran there and passed. Open a row to see what the feature reads, what it needs and what is missing.

@@ -311,7 +311,11 @@ export interface AlertChannelCreateRequest {
      * hosts:enroll.
      */
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
-    /** HostEvents has the channel told of hosts that go online or offline. */
+    /**
+     * HostEvents has the channel told of hosts that go online or offline, with
+     * what is known of them. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
     host_events?: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
     /**
@@ -325,16 +329,27 @@ export interface AlertChannelCreateRequest {
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
      * and the bot's signing secret. json may have host_details, "true" for
      * messages with the addresses, tags and system of their hosts, which also
-     * needs hosts:read. telegram has bot_token, chat_id and
+     * needs hosts:read. All may have people and note, and all but json addresses:
+     * "true" for messages about a host with the names of the people who worked
+     * on it, its note and its IP addresses; people needs activity:read, the
+     * others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
-     * bark device_key, and email recipients, separated by commas. In a
-     * change "" removes one, and those that are absent stay.
+     * bark device_key, and email recipients, separated by commas. email may
+     * have weekly_report, "true" for a weekly summary with a PDF that names
+     * all hosts concerned; it needs what weekly_summary needs. In a change ""
+     * removes one, and those that are absent stay.
      */
     settings?: Record<string, string>;
     /**
+     * TimeZone is that of the times in the messages and of the weekly summary,
+     * a name of the IANA database such as Europe/Berlin. A new channel that
+     * names none has that of the server.
+     */
+    time_zone?: string;
+    /**
      * WeeklySummary has the channel told once a week of disks that are
      * nearly full, security updates, alerts and hosts that are gone; every is
-     * week, {} for never. To turn it on also needs hosts:read and
+     * week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
      * inventory:read.
      */
     weekly_summary?: Schedule;
@@ -377,7 +392,11 @@ export interface AlertChannelFields {
      * hosts:enroll.
      */
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
-    /** HostEvents has the channel told of hosts that go online or offline. */
+    /**
+     * HostEvents has the channel told of hosts that go online or offline, with
+     * what is known of them. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
     host_events?: boolean;
     /**
      * Language is that of the messages, en-US for a new channel that names
@@ -390,16 +409,27 @@ export interface AlertChannelFields {
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
      * and the bot's signing secret. json may have host_details, "true" for
      * messages with the addresses, tags and system of their hosts, which also
-     * needs hosts:read. telegram has bot_token, chat_id and
+     * needs hosts:read. All may have people and note, and all but json addresses:
+     * "true" for messages about a host with the names of the people who worked
+     * on it, its note and its IP addresses; people needs activity:read, the
+     * others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
-     * bark device_key, and email recipients, separated by commas. In a
-     * change "" removes one, and those that are absent stay.
+     * bark device_key, and email recipients, separated by commas. email may
+     * have weekly_report, "true" for a weekly summary with a PDF that names
+     * all hosts concerned; it needs what weekly_summary needs. In a change ""
+     * removes one, and those that are absent stay.
      */
     settings?: Record<string, string>;
     /**
+     * TimeZone is that of the times in the messages and of the weekly summary,
+     * a name of the IANA database such as Europe/Berlin. A new channel that
+     * names none has that of the server.
+     */
+    time_zone?: string;
+    /**
      * WeeklySummary has the channel told once a week of disks that are
      * nearly full, security updates, alerts and hosts that are gone; every is
-     * week, {} for never. To turn it on also needs hosts:read and
+     * week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
      * inventory:read.
      */
     weekly_summary?: Schedule;
@@ -441,12 +471,17 @@ export interface AlertChannelView {
      * or the recipients of mails.
      */
     target: string;
+    /**
+     * TimeZone is that of the times in its messages and of its weekly
+     * summary, a name of the IANA database.
+     */
+    time_zone: string;
     updated_at_ms: number;
     updated_by?: string;
     updated_by_name?: string;
     /**
-     * WeeklySummary is when it is told what the project needs, absent for
-     * never.
+     * WeeklySummary is when it is told what the project needs, in the time zone of
+     * the channel; absent for never.
      */
     weekly_summary?: Schedule;
 }
@@ -459,6 +494,11 @@ export interface AlertChannelsPage {
      * of all projects.
      */
     server_bot: boolean;
+    /**
+     * TimeZone is that of a new channel that names none, absent when nobody
+     * chose one for the server; then it is UTC.
+     */
+    time_zone?: string;
     /** Unavailable are the kinds this server cannot send to, with the reason. */
     unavailable: Record<string, string>;
 }
@@ -1741,6 +1781,8 @@ export interface BulkTaskHostResponse {
      * failed shows its stderr, if it wrote any.
      */
     exit_code?: number;
+    /** File is what sending or restoring a file did on the host. */
+    file?: FileChange;
     finished_at_ms?: number;
     host_id: string;
     hostname: string;
@@ -1795,6 +1837,8 @@ export interface BulkTaskHostView {
      * failed shows its stderr, if it wrote any.
      */
     exit_code?: number;
+    /** File is what sending or restoring a file did on the host. */
+    file?: FileChange;
     finished_at_ms?: number;
     host_id: string;
     hostname: string;
@@ -1864,6 +1908,11 @@ export interface BulkTaskView {
     created_at_ms: number;
     created_by: string;
     created_by_name?: string;
+    /**
+     * FileUntilMs is until when the file of a finished task that sent one can
+     * be sent again; then the server deletes it.
+     */
+    file_until_ms?: number;
     finished_at_ms?: number;
     /**
      * HostUser is the user of the hosts that it runs as, because of the role of
@@ -1873,7 +1922,7 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | (string & {});
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | (string & {});
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
     new_hosts?: boolean;
@@ -1890,7 +1939,8 @@ export interface BulkTaskView {
      * confirm_scope_change and scope_digest. For package updates:
      * security_only, and for an install check_id and restart. For SSH keys:
      * fingerprints and names (their comments), to add them user and keys, to
-     * remove them last_way_in, to restore files of (a task) and of_kind.
+     * remove them last_way_in, to restore files of (a task) and of_kind. For a
+     * file: name, path, size, sha256, owner and mode, and to restore of.
      */
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
@@ -2831,6 +2881,21 @@ export interface ExpectProblemRequest {
     problem: string;
 }
 
+export interface FileChange {
+    /** Copy is the old file. */
+    copy?: string;
+    old_sha256?: string;
+    /** Path is the file itself, where the path that was asked for is a link. */
+    path: string;
+    /** SHA256 is of the file that is there now, OldSHA256 of the copy. */
+    sha256: string;
+    /**
+     * State is replaced, new (there was none), same (nothing was changed) or
+     * restored.
+     */
+    state: "replaced" | "new" | "same" | "restored" | (string & {});
+}
+
 export interface FileChanges {
     changes: FileVersionView[];
     /**
@@ -2894,6 +2959,28 @@ export interface FileGroups {
     groups: FileGroup[];
     /** Total may be more than are listed. */
     total: number;
+}
+
+export interface FileSend {
+    agent_ids: string[];
+    /** FileID is the id that the server gave the file (files_hold). */
+    file_id: string;
+    /** Mode is three octal digits. Without it the mode stays; a new file gets 0644. */
+    mode?: string;
+    /** Name is what the file is called where it comes from. It is shown only. */
+    name: string;
+    /**
+     * Owner is a user or user:group. Without it the owner stays; a new file is
+     * that of the agent, root.
+     */
+    owner?: string;
+    /** Path is the full path of the file on the hosts. Its folder must exist. */
+    path: string;
+    /**
+     * Selector is how the hosts were chosen, such as "tag:env=prod". It is
+     * recorded only.
+     */
+    selector?: string;
 }
 
 export interface FileState {
@@ -3106,6 +3193,14 @@ export interface HeldBackPlugin {
     reasons: string[];
     /** The version held back, not the one installed. */
     version: string;
+}
+
+export interface HeldFile {
+    /** ExpiresAtMs is when it is deleted unless a task has taken it. */
+    expires_at_ms: number;
+    id: string;
+    sha256: string;
+    size: number;
 }
 
 export interface HistoryEntry {
@@ -3840,6 +3935,11 @@ export interface HostResponse {
     security_severity_counts?: SeverityCounts;
     /** Tags are the host's tags, ordered by key (list only). */
     tags?: HostTagView[];
+    /**
+     * TakesFiles: a file can be sent to it with others (files_send): it runs
+     * Linux, and the agent is new enough.
+     */
+    takes_files: boolean;
     timezone?: string;
     /**
      * Usage is what the host used in the last minute recorded (#553), as
@@ -3992,7 +4092,7 @@ export interface HostWorkItem {
     /** TaskID is there only for who may open the task. */
     task_id?: string;
     /** TaskKind is what a task does. */
-    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | (string & {});
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | (string & {});
     user_id: string;
     /** Username is empty for a user that was deleted. */
     username: string;
@@ -4922,6 +5022,76 @@ export interface ListenerOwner {
     ppid: number;
     unit?: string;
     user: string;
+}
+
+export interface LogEntry {
+    /** Cut: it was longer. */
+    cut?: boolean;
+    /** Source is the program, the file or the container. */
+    source: string;
+    text: string;
+    /** Time is by the clock of the host, RFC 3339, or "" when it has none. */
+    time?: string;
+}
+
+export interface LogSearchBody {
+    agent_ids: string[];
+    /**
+     * Name is a service of the journal (may be empty), the path of a file, or the
+     * name of a container.
+     */
+    name?: string;
+    /** Selector is how the hosts were chosen, for the activity log only. */
+    selector?: string;
+    since: string;
+    source: "journal" | "file" | "container" | (string & {});
+    text: string;
+    until: string;
+}
+
+export interface LogSearchEnd {
+    entries: number;
+    hosts: number;
+    /** MaskedValues is how many secrets the inventory policy masked. */
+    masked_values: number;
+}
+
+export interface LogSearchEvent {
+    code?: string;
+    error?: string;
+    host?: LogSearchHost;
+    result?: LogSearchEnd;
+}
+
+export interface LogSearchHost {
+    agent_id: string;
+    /**
+     * Code is no_journal, no_file, not_a_file, not_readable, no_container,
+     * no_tool, not_reached (the search ended before its turn), or that of an error.
+     */
+    code?: string;
+    /** Entries are the newest first; those without a time come last. */
+    entries: LogEntry[];
+    error?: string;
+    /** From and Until are what was searched of a partial host, where known. */
+    from?: string;
+    host_id: string;
+    hostname: string;
+    /** OwnOnly: the agent may not read the entries of others in the journal. */
+    own_only?: boolean;
+    /** Skipped: there are files compressed in another way than gzip. */
+    skipped?: boolean;
+    /**
+     * State is done; partial, when Stopped says why not everything was
+     * searched; or failed, when Code says why.
+     */
+    state: "done" | "partial" | "failed" | (string & {});
+    /**
+     * Stopped is entries or bytes (there are more), read (the files are too
+     * large), time or error.
+     */
+    stopped?: "entries" | "bytes" | "read" | "time" | "error" | (string & {});
+    until?: string;
 }
 
 export interface LoginRequest {

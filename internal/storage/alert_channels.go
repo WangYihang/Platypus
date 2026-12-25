@@ -69,6 +69,9 @@ type AlertChannel struct {
 	Enabled bool
 	// Language is that of its messages.
 	Language translate.Language
+	// TimeZone is that of the times in its messages and of Summary, a name of
+	// the IANA database.
+	TimeZone string
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool
 	// Events are those of ChannelEvents it is told of.
@@ -149,13 +152,13 @@ type AlertDelivery struct {
 	FinishedAt    int64
 }
 
-const alertChannelCols = `id, project_id, name, kind, target, enabled, language, host_events, events, summary, summary_next_at, setting_names, last_ok_at, last_error, last_error_at,
+const alertChannelCols = `id, project_id, name, kind, target, enabled, language, time_zone, host_events, events, summary, summary_next_at, setting_names, last_ok_at, last_error, last_error_at,
 	created_by, created_at, updated_by, updated_at`
 
 func scanAlertChannel(s rowScanner) (*AlertChannel, error) {
 	w := &AlertChannel{}
 	var names, events, summary string
-	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.Language, &w.HostEvents, &events, &summary, &w.SummaryNextAt, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
+	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.Language, &w.TimeZone, &w.HostEvents, &events, &summary, &w.SummaryNextAt, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
 		&w.CreatedBy, &w.CreatedAt, &w.UpdatedBy, &w.UpdatedAt)
 	w.Settings, w.Events = splitNames(names), splitNames(events)
 	if summary != "" {
@@ -233,10 +236,10 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	}
 	ms := now.UnixMilli()
 	res, err := checkedExec(ctx, r.db, `INSERT INTO alert_channels
-		(id, project_id, name, kind, target, setting_names, settings, enabled, language, host_events, events, summary, summary_next_at, created_by, created_at, updated_by, updated_at)
-		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS BIGINT), ?, ?, ?, ? FROM projects
+		(id, project_id, name, kind, target, setting_names, settings, enabled, language, time_zone, host_events, events, summary, summary_next_at, created_by, created_at, updated_by, updated_at)
+		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS BIGINT), ?, ?, ?, ? FROM projects
 		 WHERE id = ? AND (SELECT COUNT(*) FROM alert_channels WHERE project_id = ?) < ?`,
-		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), string(w.Language), boolInt(w.HostEvents), strings.Join(w.Events, ","), summary, w.SummaryNextAt, by, ms, by, ms, w.ProjectID, w.ProjectID, most)
+		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), string(w.Language), w.TimeZone, boolInt(w.HostEvents), strings.Join(w.Events, ","), summary, w.SummaryNextAt, by, ms, by, ms, w.ProjectID, w.ProjectID, most)
 	if err != nil {
 		return fmt.Errorf("alert_channels: create: %w", err)
 	}
@@ -247,7 +250,7 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	return nil
 }
 
-// UpdateChannel stores the name, target, Enabled, Language, HostEvents,
+// UpdateChannel stores the name, target, Enabled, Language, TimeZone, HostEvents,
 // Events and Summary of w, and changes the settings that change has: "" removes one. Turning it,
 // HostEvents or an event off gives up what was not sent yet. The time of the
 // next summary stays unless Summary or Enabled changes: the leader may have
@@ -265,8 +268,8 @@ func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change 
 		// First, so its row lock makes two changes take turns.
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?,
 			summary_next_at = CASE WHEN summary = ? AND enabled = ? THEN summary_next_at ELSE CAST(? AS BIGINT) END, summary = ?,
-			enabled = ?, language = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-			w.Name, w.Target, summary, boolInt(w.Enabled), w.SummaryNextAt, summary, boolInt(w.Enabled), string(w.Language), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, w.ID); err != nil {
+			enabled = ?, language = ?, time_zone = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+			w.Name, w.Target, summary, boolInt(w.Enabled), w.SummaryNextAt, summary, boolInt(w.Enabled), string(w.Language), w.TimeZone, boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, w.ID); err != nil {
 			return err
 		}
 		if err := changeSettings(ctx, tx, w.ID, change); err != nil {
@@ -574,6 +577,11 @@ type NoticedAlert struct {
 	*Alert
 }
 
+const (
+	takenByName = `COALESCE((SELECT u.username FROM users u WHERE u.id = alerts.taken_by AND u.username NOT LIKE '%@%'), '')`
+	worstFirst  = `CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
+)
+
 // DeliveryAlerts returns up to limit alerts of a message, what opened
 // before the rest and the worst first, and counts all by event.
 func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limit int) ([]NoticedAlert, map[string]int, error) {
@@ -595,9 +603,9 @@ func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limi
 		return nil, nil, err
 	}
 	listed, err := r.db.QueryContext(ctx, `SELECT `+alertCols+`, event,
-			COALESCE((SELECT u.username FROM users u WHERE u.id = alerts.taken_by AND u.username NOT LIKE '%@%'), '') FROM alerts JOIN (
+			`+takenByName+` FROM alerts JOIN (
 			SELECT alert_id, event FROM alert_notices WHERE delivery_id = ?) n ON n.alert_id = alerts.id
-		ORDER BY event, CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, hostname, id
+		ORDER BY event, `+worstFirst+`, hostname, id
 		LIMIT ?`, deliveryID, limit)
 	if err != nil {
 		return nil, nil, fmt.Errorf("alert_notices: list: %w", err)

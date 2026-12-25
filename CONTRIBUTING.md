@@ -104,7 +104,7 @@ TypeScript clients; the Python client is built from it too. So the Go type has t
 * **One of a few words**: list them, `enums:"open,resolved"`. On a slice they
   are the values of its items.
 
-The [API reference](https://platypus.execve.workers.dev/docs/api-reference/) is made
+The [API reference](https://platypus.overflow.host/docs/api-reference/) is made
 from the same file. `scripts/api_spec` adds what the annotations do not say, and
 fails when something is missing:
 
@@ -216,14 +216,13 @@ In `internal`, besides `agent`:
   `hardwareid` tells whether two hosts are one machine, `vulnerabilities` which
   packages have a known vulnerability
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `schedule` (when something runs by itself), `readyscripts` (scripts to copy), `alerts`, `sentence` (texts by code), `translate` (their Chinese), `notify`,
-  `hostreport`, `activity`
+  `hostreport`, `weeklyreport`, `pdfbook` (the layout of their PDFs), `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
 - the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`,
-  `hostuser` (names of users of a host), `llm`, `shellquote`,
-  `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops),
+  `hostuser` (names of users of a host), `llm`, `shellquote`, `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops),
   `rfb` and `rdp` (the protocols of VNC and RDP), `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent

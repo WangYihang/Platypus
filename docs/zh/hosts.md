@@ -111,6 +111,34 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 - 不通过 Platypus 的操作不在其中，例如直接用 SSH 登录。这些登录在*登录记录*里查看。
 - API：`GET /api/v1/projects/{pid}/host_work`。AI 客户端使用 [`list_host_work`](mcp.md#工具)。
 
+## 搜索日志
+
+*活动 → 日志*可以同时在最多 100 台主机的日志里查找一段文字，例如在所有 Web 服务器和数据库最近一小时的日志里查找一个订单号。
+主机可以按标签选择，可以逐个选择，也可以先在主机列表里选中。找到的内容按时间排成一个列表，最新的在前。
+
+| 日志来源 | 读取的内容 |
+|---|---|
+| 系统日志 | 整个 journal，或一个服务，例如 `nginx.service` |
+| 文件 | 一个路径，以及它轮转出来的旧文件（`app.log.1`、`app.log-20260131`），包括用 gzip 压缩的 |
+| 容器 | Docker 或 Podman 中使用这个名称的容器的日志 |
+
+- 按原样查找，不区分大小写，不支持正则表达式。一条日志有多行时，例如调用栈，会完整显示。
+- 日志在搜索时直接从主机上读取，服务端不保存。点击**停止**或关闭页面，主机上的搜索也会结束。
+- 需要 `files:read` 权限。敏感信息按[资产策略](host-inventory.md#策略)遮盖，遮盖后也无法通过它的值搜索到；未能识别的敏感信息仍会显示。
+  活动日志会记录谁搜索了哪些主机，以及[查找的内容](permissions.md#活动日志里的命令)。
+- 时间以各主机的时钟为准。某台主机的时钟不准时，它的日志会排在错误的位置。
+- 目前只支持 Linux。没有 systemd 的主机（例如 Alpine）没有 journal，可以改为搜索文件。
+
+每台主机最多读取 30 秒，以及最新的 256 MiB 文件（使用 BusyBox 的主机为 32 MiB）。所有主机合计最多返回 5000 条，每台最多 500 条，
+一次搜索最多覆盖 7 天。页面会说明哪些主机没有查完，以及查到了什么时间。另外需要注意：
+
+- 用 gzip 压缩的文件从头开始读取，按其大小的十倍计算。如果到时间还没有读完，即使列出了其中的一部分日志，页面也会把这个文件算作没有查完。
+- 如果[策略](host-inventory.md#策略)开启了脱敏，每条日志会先整体脱敏，再截短显示。如果查找内容只出现在被遮盖的敏感信息里，
+  或者出现在一条日志的前 64 KiB 之后（太长，无法检查），这条日志不会显示，更早的日志也可能会缺少。
+  页面不会提示，因为提示会透露敏感信息里含有这段内容。
+
+API：`POST /api/v1/projects/{pid}/logs/search`。
+
 ## 主机地图
 
 *主机 → 地图*显示主机在哪里，可以用平面地图，也可以用**地球仪**。每个标记上是那个地点的主机数量，圆环的绿色部分是在线的比例。
@@ -199,7 +227,7 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 
 ## 批量操作
 
-在列表里勾选主机，然后选择一种操作：**执行命令…**、**检查连通性…**、**安装更新…**、**添加 SSH 公钥…**、**标签…**、**升级…**、**安装插件…**。表头的复选框勾选已加载的主机，
+在列表里勾选主机，然后选择一种操作：**执行命令…**、**检查连通性…**、**安装更新…**、**添加 SSH 公钥…**、**发送文件…**、**标签…**、**升级…**、**安装插件…**。表头的复选框勾选已加载的主机，
 **选中全部 N 台主机**则勾选所有符合条件的主机。按标签筛选时，不用勾选，点击**批量操作（N）**，就能对所有符合的主机执行操作。
 
 对话框会再次列出这些主机，你可以去掉其中一些。之后才符合条件的主机不包括在内。离线的主机在结果里显示为离线。
@@ -211,6 +239,7 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 | 检查连通性 | `hosts:exec` | `connection.check` |
 | [安装更新](inventory/software.md#安装更新) | `hosts:exec` | `package_updates.check`、`package_updates.install` |
 | [添加 SSH 公钥](inventory/access.md#添加和移除公钥) | `hosts:exec` | `ssh_keys.add` |
+| [发送文件](transfers.md#向多台主机发送同一个文件) | `files:write` | `file.hold`、`file.send` |
 | 标签 | `hosts:annotate` | `host.tag.bulk` |
 | 升级 agent | `hosts:upgrade` | `agent.upgrade.bulk`，以及每个 agent 的 `agent.upgrade` |
 | 安装插件 | `plugins:manage` | `plugin.install.bulk` |
@@ -269,7 +298,7 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 |---|---|
 | `queued`、`running` | 还没开始；已经开始 |
 | `succeeded` | 命令的退出码是 0；或连接可用；或 agent 已有新版本，正在重启；或插件已安装 |
-| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 报告了错误（`agent_error`），或[连接有问题](#检查连通性)。如果是其他代码，说明什么也没有执行（[安装更新](inventory/software.md#安装更新)和 [SSH 公钥](inventory/access.md#添加和移除公钥)的任务除外） |
+| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 报告了错误（`agent_error`），或[连接有问题](#检查连通性)。如果是其他代码，说明什么也没有执行（[安装更新](inventory/software.md#安装更新)、[SSH 公钥](inventory/access.md#添加和移除公钥)和[发送文件](transfers.md#向多台主机发送同一个文件)的任务除外） |
 | `offline` | agent 没有连接，什么也没有发送 |
 | `cancelled` | 什么也没有发送：任务被取消，主机被归档、拒绝或移走，或者发起任务的人失去了权限（`forbidden`） |
 | `unknown` | 服务端停止了（`server_stopped`），或者没有收到结果（`no_reply`）。**命令可能已经运行**，升级或安装也可能仍会完成。请先查看主机 |
@@ -284,6 +313,7 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 | `publisher_not_trusted`、`publisher_key_conflict`、`manifest_not_signed` | 见[插件](plugins/USERS.md)。 |
 | `not_root`、`unsupported`、`no_security_list`、`interrupted`、`not_back` | 见[安装更新](inventory/software.md#安装更新)。 |
 | `not_writable`、`changed_since`、`still_there`、`no_user`、`no_key_file` | 见 [SSH 公钥](inventory/access.md#添加和移除公钥)。 |
+| `no_folder`、`no_owner`、`target_changed`、`file_gone` 等发送文件的代码 | 见[向多台主机发送同一个文件](transfers.md#向多台主机发送同一个文件)。 |
 | `request_unreadable` | 重新发起一个任务。原因是 [KEK](configuration.md#ca-的密钥加密密钥kek) 换了，或者插件文件已经不在。 |
 
 - **取消任务…**：还没开始的主机不再执行。正在运行的命令无法停止。

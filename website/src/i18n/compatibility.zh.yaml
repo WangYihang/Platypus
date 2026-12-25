@@ -1,10 +1,10 @@
 # /zh/platforms/（兼容性）的中文文字，键与 compatibility.en.yaml 相同。英文改了
 # 以后，先改这里，再运行 "pnpm zh:done"。功能名称的中文在 directory.zh.yaml。
 title: 兼容性，Platypus
-description: Platypus 支持的系统和处理器、服务端与 agent 的版本兼容性，以及各项功能在 Linux、macOS 和 Windows 上的支持情况。
+description: Platypus 支持的系统和处理器，以及各项功能在 Linux、macOS 和 Windows 上的支持情况。
 crumb: 兼容性
 h1: 兼容性
-lead: Platypus 支持的系统和处理器、服务端与 agent 的版本兼容性，以及各项功能在各系统上的支持情况。
+lead: Platypus 支持的系统和处理器，以及各项功能在各系统上的支持情况。
 hint: 将鼠标移到标记上或点击标记，可查看详细说明。使用键盘时，按 Tab 移到标记，再用方向键切换。
 gap: ""
 comma: 、
@@ -38,11 +38,7 @@ systems:
 programs: { server: 服务端, cli: 命令行工具, desktop: 桌面应用 }
 versions:
   h2: 版本
-  p: 请先升级服务端，再升级 agent。1.x 版本与 2.x 版本不兼容。
-  agent: Agent {v}
-  server: 服务端 {v}
-  next: 下一版本
-  nextP: “下一版本”指测试所用的 main 分支提交。
+  p: 请先升级服务端，再升级 agent，使两者版本一致。较旧的 agent 仍会保持连接，以便升级；对它来说过新的功能会提示需要升级 agent。1.x 版本与 2.x 版本不兼容。
 lines:
   means: 含义
   test: 最近测试
@@ -62,11 +58,6 @@ says:
   expected: 已提供{what}，但尚无测试记录。
   none: 没有适用于这个系统和处理器的{what}。
   fails: "{what}已在此环境中测试，无法使用。"
-  pairs:
-    tested: 已测试此 agent 与此服务端的连接，所有检查均通过。
-    limited: 已测试此 agent 与此服务端的连接，部分功能不可用。
-    fails: 已测试此 agent 与此服务端的连接，两者不兼容。
-  pairNone: 没有这两个版本配合使用的测试记录。
   on: "{date}，{release}，{environment}，提交 {commit}"
   answered: 调用了 {all} 个，{n} 个正常返回
   cost: 每个插件调用一次共约 {seconds} 秒，内存最多 {mb} MB
@@ -92,7 +83,6 @@ limits:
   freebsd: &bsd 主机重启后 agent 不会自动启动，需要将其设为系统服务。不提供进程、服务、软件包等由 Linux 插件读取的数据。
   openbsd: *bsd
   netbsd: *bsd
-  main/v2.0.0-rc.1: 服务端无法在此 agent 上安装插件；没有插件，终端、文件和命令功能均不可用。请先升级服务端。
 features:
   h2: 功能
   p: “已测试”表示已在该系统上通过测试，并有记录可查。展开一行，可查看该功能读取的内容、所需条件和限制。

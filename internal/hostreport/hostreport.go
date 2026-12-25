@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pdfbook"
 )
 
 //go:embed report.css
@@ -54,5 +55,11 @@ func WriteHTML(w io.Writer, r *operations.HostReport, l Language) error {
 		return fmt.Errorf("render host report: %w", err)
 	}
 	_, err := io.WriteString(w, showInvisible(buf.String()))
+	return err
+}
+
+// WritePDF writes the report as a PDF for A4 paper.
+func WritePDF(w io.Writer, r *operations.HostReport, l Language) error {
+	_, err := pdfbook.Write(w, newBook(r, l))
 	return err
 }

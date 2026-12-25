@@ -43,12 +43,20 @@ type Channels struct {
 	SMTP *notify.SMTP
 	// MailsPerHour is how many mails a project may send.
 	MailsPerHour int
+	// DefaultZone is the time zone of a new channel that names none, or "".
+	DefaultZone func() string
+	// AlertDays is how many days alerts that are over are kept, 0 for ever.
+	AlertDays func() int
 
 	db     *storage.DB
 	client *notify.WebhookClient
-	webURL string
-	logger *slog.Logger
-	now    func() time.Time
+	report sync.Mutex // one PDF at a time, for the memory
+	known  factsCache
+	// factsWithin is the constant but in tests.
+	factsWithin time.Duration
+	webURL      string
+	logger      *slog.Logger
+	now         func() time.Time
 }
 
 // NewChannels builds the sender. webURL is the address of the web UI,
@@ -58,8 +66,8 @@ func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, lo
 		logger = slog.Default()
 	}
 	return &Channels{
-		db: db, client: client, MailsPerHour: DefaultMailsPerHour, webURL: strings.TrimRight(webURL, "/"),
-		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now,
+		db: db, client: client, MailsPerHour: DefaultMailsPerHour, AlertDays: func() int { return 0 }, DefaultZone: func() string { return "" }, webURL: strings.TrimRight(webURL, "/"),
+		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now, factsWithin: factsWithin,
 	}
 }
 
@@ -223,6 +231,18 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
 	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug)
-	m.now, m.channel, m.language = w.now(), ch.Name, ch.Language
+	m.now, m.channel, m.language, m.zone = w.now(), ch.Name, ch.Language, zoneOf(ch)
+	if len(m.hosts) > 0 && ch.Kind != ChannelJSON {
+		w.aboutHosts(ctx, settings, &m)
+	}
 	return kind.send(ctx, w, settings, m)
+}
+
+// zoneOf is the time zone of ch, UTC when this server does not know it.
+func zoneOf(ch *storage.AlertChannel) *time.Location {
+	zone, err := time.LoadLocation(ch.TimeZone)
+	if err != nil {
+		return time.UTC
+	}
+	return zone
 }

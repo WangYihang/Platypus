@@ -7,6 +7,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.3.0)
 
+- (alerts) **A message about a host says what is known of it** (#673): when one or two hosts go offline or come back, the
+  message has what is bad (a full disk, lack of memory, failed services, open alerts), what changed, what was done through Platypus
+  before, the usage, tags, containers, system and hardware. It names facts, not a cause, and does not wait longer than two seconds for them.
+  IP addresses, names of people and the note of a host have a switch each in the channel, off at first. In a webhook the `details` have the same.
+  To switch on *Tell when a host goes online or offline* now also needs `hosts:read` and `inventory:read`.
+- (alerts) **A time zone for each channel** (#673), for the times in its messages and for the weekly summary, whose own time zone is gone: in the API
+  `time_zone` of the channel takes the place of `weekly_summary.time_zone`, which is refused. New channels start with the setting
+  `alerts.time_zone`. Migration 000141.
+
+### Added (v2.2.0)
+
 - (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some
   tags, in *New user*, in an invitation, in *Add member* and with *Change hosts*. The other hosts do not exist for them, in no list, number, alert or
   tool, and the permissions about the whole project do not count. Setting a tag that such a limit uses needs `projects:settings`, and the page says before
@@ -40,6 +51,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   hosts, and *Restore…* puts them back. For Linux hosts; needs `hosts:exec`. API: `POST ssh_keys/add`,
   `ssh_keys/remove` and `bulk_tasks/{id}/restore` of a project. See
   [the guide](docs/inventory/access.md#adding-and-removing-keys).
+- (hosts, files) **One file to many hosts** (#651): *Hosts → Send file…* writes a file of up to 64 MiB
+  to the same path on many Linux hosts, five at a time and none after a failure. The old file stays beside it, in
+  `.platypus`, and *Restore old file…* puts it back. **The server now keeps such a file**, encrypted, until
+  7 days after the task ended (`bulk-files/` in the object store; not in a backup). Needs `files:write` and an
+  updated agent (`file_upload_exact`). API: `POST files/held` and `files/send` of a project; hosts have `takes_files`. See
+  [the guide](docs/transfers.md#one-file-to-many-hosts).
+- (hosts, files) **Search the logs of many hosts** (#652): *Activity → Logs* looks for a text in the journal, a file with
+  its rotated ones, or a container, on up to 100 Linux hosts at once, and shows what is found in one list by time.
+  The server stores no logs. Needs `files:read`. API: `POST logs/search` of a project. See
+  [the guide](docs/hosts.md#search-logs).
+- (inventory) **Secrets in JSON and private keys over several lines are masked** in logs too, and a pattern
+  of the policy without `_` also matches names with `_` or `-`.
 - (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
   and staged.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
@@ -58,16 +81,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the alerts of the week and hosts that are gone, at a weekday and time of your choice and in the language of the channel.
   Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
   [the guide](docs/alerts.md#weekly-summary). Migration 000138.
-
-### Changed (v2.3.0)
-
-- (agent, plugins) What collectors read on their own in a user's directory is a file of that user, or one that everybody
-  may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
-  *not read: belongs to another user*, and the collection goes on. Files that you open
-  in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
-
-### Added (v2.2.0)
-
+  **A mail has the whole lists as a PDF**, in the style of the host report, with what to do first. API: the setting
+  `weekly_report` of a mail channel.
+- (alerts) **Mails have a designed page** (#654), also in dark mode. Nothing is fetched when a mail is opened, and the plain text
+  stays for programs without HTML.
 - (ui) **A browser no longer offers to add a second server**, which its page may not
   connect to. It says to open the address of the other server instead; the desktop app
   still connects to several, and `Alt+1` to `Alt+9` belong to it.
@@ -75,6 +92,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a remote desktop and *Show more*. The preview of a recording is a dialog now.
 - (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
   containers takes them in turn, and names each one that the time did not reach.
+  A runtime that takes too long is named, and what it had said before is kept. Needs
+  `sys-containers-linux` 1.0.2, which still has to be signed and staged.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -144,7 +163,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   files has *Upload*, *New folder* and *New file*. `/` and `?` can be switched off in the
   preferences. See the
   [guide](docs/keyboard.md) (#664).
-- (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
+- (docs) An [API reference](https://platypus.overflow.host/docs/api-reference/) on the
   website: every route with its parameters, answers, errors, the permission it
   needs, whether a token may call it, and an example with curl, the SDKs and
   `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
@@ -152,6 +171,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.2.0)
 
+- (agent, plugins) What collectors read on their own in a user's directory is a file of that user, or one that everybody
+  may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
+  *not read: belongs to another user*, and the collection goes on. Files that you open
+  in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
 - (ui) The plugins that come with the server have short names, in English and in Chinese.
   In Chinese, a host report also says why a collection is incomplete in Chinese, for the
   reasons that the server and its plugins write themselves. AlmaLinux, CentOS, openSUSE and
@@ -165,8 +188,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   commands are in one project: 0.4 to 1 s with 1 million commands instead of 1.5 to 2.6 s.
   See [performance](docs/performance.md#known-limits) (#665).
 - (web) Less code before the first page: 261 kB instead of 279 kB. A page of a host needs
-  about 60 kB less on top of that; the file browser, the plugins, the open terminal and the
-  list of transfers come when they are opened (#664).
+  about 60 kB less on top of that; the plugins and the list of transfers come when they are
+  opened, the file browser and the terminal once the page of a host is there (#664).
+
+### Fixed (v2.2.0)
+
+- (ui) `Ctrl+K` finds hosts outside of a project too, a host keeps the desktop that was chosen, and *Containers* no
+  longer says that all could be read when Docker refused the agent.
+- (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of
+  hosts that nobody had called offline, and never told of a host that died meanwhile. It now stores what it told last, and
+  waits 5 minutes before it calls a host offline, as the channels of projects do. See
+  [the guide](docs/notifications.md). Migration 000140.
+- (server) A browser or proxy that refuses compression as `gzip;Q=0` or `gzip;q=0.` gets an answer without
+  it. Thanks to @basil-k-aji-dev (#671).
+- (files) An upload of several parts could fail when the agent confirmed a part very early.
+  The old file stayed as it was.
 
 ### Removed (v2.2.0)
 
@@ -174,6 +210,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   reference under *Help*, which needs a sign-in; it has a `curl` command for each
   route in place of *Try it out*. `/swagger/doc.json` stays, without a sign-in. The
   server binary is 12.4 MB smaller ([upgrading](docs/upgrading.md#from-v210-to-v220), #663).
+
+## v2.1.0 (2026-12-25)
 
 ### Added (v2.1.0)
 
@@ -464,6 +502,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (install, agents) **The install command works with every server key.** The key of about
+  one server in 64 starts with `-`. There the agent stopped with `expected string value`:
+  on Windows, and with a command that runs an installed `platypus-agent`. The key stays
+  as it is. With v2.0.0, write `--server-key=` with an equals sign in place of the blank;
+  the Windows script has it in the line that starts with `& $Bin`.
 - (enrollment) The step *Plugins* offers two choices that are true, the required plugins
   only or all, instead of six sets that every host got anyway. It fits on a phone.
 - (access) **What gives access or goes on after a request** asks again, with the write

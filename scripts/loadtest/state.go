@@ -226,7 +226,7 @@ func enrolFleet(ctx context.Context, c config, p place, st *state) error {
 		}
 	}
 	for i := range mostPeople {
-		user := map[string]any{"username": personName(i), "password": password, "role": "admin"}
+		user := map[string]any{"username": personName(i), "password": password, "role": "admin", "account_password": password}
 		if err := admin.do(ctx, http.MethodPost, "/api/v1/users", user, nil); err != nil {
 			return err
 		}

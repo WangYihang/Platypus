@@ -138,7 +138,7 @@ func (w writer) alerts(l *operations.ReportList[operations.AlertView]) []block {
 			texts = &storage.AlertTexts{}
 		}
 		what := txt(w.alertTitle(&a))
-		what.add(w.sentences(a.Detail, texts.Detail), soft)
+		what.Add(w.sentences(a.Detail, texts.Detail), soft)
 		state := w.word("alert_state", a.State)
 		if a.AcknowledgedByName != "" {
 			state = w.t("%s by %s", state, a.AcknowledgedByName)
@@ -225,15 +225,15 @@ func (w writer) sshKey(k operations.SSHKeyView) []cell {
 		key += " " + strconv.FormatInt(k.Bits, 10)
 	}
 	what := txt(key)
-	what.add(k.Fingerprint, code)
-	what.add(withLine(k.Path, k.Line), softCode)
+	what.Add(k.Fingerprint, code)
+	what.Add(withLine(k.Path, k.Line), softCode)
 	options := cell{}
 	for _, o := range k.Options {
 		option := o.Name
 		if o.Value != nil {
 			option += "=" + *o.Value
 		}
-		options.add(option, code)
+		options.Add(option, code)
 	}
 	return []cell{txt(owner), what, txt(k.Comment), options, txt(last)}
 }
@@ -321,7 +321,7 @@ func (w writer) autostart(l *operations.ReportList[operations.ReportEntry]) []bl
 		if w.r.Commands {
 			commands := cell{}
 			for _, c := range e.Commands {
-				commands.add(c.Command, code)
+				commands.Add(c.Command, code)
 			}
 			row = append(row, commands)
 		}
@@ -335,7 +335,7 @@ func (w writer) autostart(l *operations.ReportList[operations.ReportEntry]) []bl
 func (w writer) flags(group string, ids []string) cell {
 	c := cell{}
 	for _, id := range ids {
-		c.add(w.word(group, id), plain)
+		c.Add(w.word(group, id), plain)
 	}
 	return c
 }
@@ -346,13 +346,13 @@ func (w writer) containers(l *operations.ReportContainers) []block {
 	return append(out, listed(w, l.ReportList, tabled(cols...), func(c operations.ReportContainer) []cell {
 		name, image := txt(c.Name), txt(c.Image)
 		if c.Pod != "" {
-			name.add(w.t("pod %s", c.Pod), soft)
+			name.Add(w.t("pod %s", c.Pod), soft)
 		}
 		runtime := c.Runtime
 		if c.User != "" {
 			runtime = w.t("%s, user %s", c.Runtime, c.User)
 		}
-		image.add(runtime, soft)
+		image.Add(runtime, soft)
 		row := []cell{name, image, txt(w.word("container_state", c.State)), lines(code, c.Ports...)}
 		if w.r.Commands {
 			row = append(row, mono(c.Command))

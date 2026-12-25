@@ -186,6 +186,7 @@ files:read
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/preview-token
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/read
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/scan
+	POST /api/v1/projects/:pid/logs/search
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/stat
 	GET /api/v1/projects/:pid/hosts/:hid/transfers
 	GET /api/v1/projects/:pid/transfers
@@ -199,6 +200,8 @@ files:write
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/write
+	POST /api/v1/projects/:pid/files/held
+	POST /api/v1/projects/:pid/files/send
 	POST /api/v1/projects/:pid/transfers/:id/cancel
 hosts:annotate
 	PUT /api/v1/projects/:pid/hosts/:hid/note

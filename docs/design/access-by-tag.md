@@ -1,6 +1,6 @@
 # Access to chosen hosts of a project, by tag (#612)
 
-**Status: accepted and built**, for v2.3.0. For users: [only some hosts of a project](../permissions.md#only-some-hosts-of-a-project). It builds on [roles and tokens](access-policies.md). The decisions are at the end.
+**Status: accepted and built**, for v2.2.0. For users: [only some hosts of a project](../permissions.md#only-some-hosts-of-a-project). It builds on [roles and tokens](access-policies.md). The decisions are at the end.
 
 **In one sentence: when you add a person to a project you can say "only hosts with these tags", and for that person the
 other hosts of the project do not exist.**

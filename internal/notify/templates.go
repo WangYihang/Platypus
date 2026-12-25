@@ -380,7 +380,7 @@ func hostPresenceProject(h storage.HostPresence) string {
 }
 
 func hostPresenceSystem(h storage.HostPresence) string {
-	base := osName(h)
+	base := OSName(h.Platform, h.OS)
 	if h.PlatformVersion != "" {
 		base = strings.TrimSpace(base + " " + h.PlatformVersion)
 	}
@@ -471,7 +471,7 @@ func osEmoji(osName, platform string) string {
 }
 
 func formatOSText(h storage.HostPresence) string {
-	name := osName(h)
+	name := OSName(h.Platform, h.OS)
 	if name == "" {
 		return ""
 	}

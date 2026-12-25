@@ -60,7 +60,7 @@
         "pasteFailed": "The browser did not give the clipboard: allow it for this page.",
         "type": "Type text",
         "typeHint": "For input methods: type here, Enter sends it",
-        "typeLayout": "Text from this box may arrive only as far as the desktop's keyboard layout has the characters.",
+        "typeLayout": "Text from this box may arrive only as far as the desktop's keyboard layout has the characters. With Caps Lock on, some desktops swap small and capital letters.",
         "typePaste": "If some are missing, try to paste it.",
         "quality": "Picture",
         "sharp": "Sharp",

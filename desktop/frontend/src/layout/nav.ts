@@ -37,8 +37,8 @@ const named = (pages: readonly Page[]): readonly NavPage[] =>
         },
     }));
 
-// What starts a task on many hosts: a command, an upgrade or a plugin.
-export const TASKS = ["hosts:exec", "hosts:upgrade", "plugins:manage"] as const satisfies readonly Permission[];
+// What starts a task on many hosts: a command, an upgrade, a plugin or a file.
+export const TASKS = ["hosts:exec", "hosts:upgrade", "plugins:manage", "files:write"] as const satisfies readonly Permission[];
 
 // mayOpen is whether a page is one for the caller.
 export const mayOpen = ({ can }: Access, page: NavPage | undefined) => !page?.needs || can(...page.needs);
@@ -87,6 +87,7 @@ export const PROJECT_NAV = named([
         children: [
             { path: "activity/sessions", label: "layout:nav.sessions" },
             { path: "activity/events", label: "layout:nav.events", keywords: "audit" },
+            { path: "activity/logs", label: "layout:nav.logSearch", needs: ["files:read"], keywords: "search journal container grep syslog" },
             // Whoever may start a task may read what became of it.
             { path: "activity/tasks", label: "layout:nav.tasks", needs: TASKS, keywords: "bulk commands upgrades installs running" },
             { path: "activity/scripts", label: "layout:nav.scripts", needs: ["hosts:exec"], keywords: "saved schedule cron bash python powershell" },
@@ -222,6 +223,12 @@ export function hostsHref(
 export function compareHref(slug: string, hostIDs: readonly string[]): string {
     const search = new URLSearchParams(hostIDs.map((id) => ["host", id]));
     return projectHref(slug, `inventory/compare?${search}`);
+}
+
+// logSearchHref is the search in the logs, of these hosts.
+export function logSearchHref(slug: string, hostIDs: readonly string[] = []): string {
+    const search = new URLSearchParams(hostIDs.map((id) => ["host", id]));
+    return projectHref(slug, `activity/logs?${search}`);
 }
 
 // allPages is a navigation with its sub-tabs, parents first. A sub-tab

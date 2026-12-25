@@ -260,6 +260,18 @@ export class Operations {
     }
 
     /**
+     * Restore the files a bulk task replaced
+     * Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on
+     * the hosts that kept a copy. A file that was changed since stays as it is, with the code
+     * changed_since or target_changed. The answer is a bulk task of kind ssh_key_restore or
+     * file_restore. Needs the permission for the kind of the task: hosts:exec for keys,
+     * files:write for a file.
+     */
+    bulkTaskRestore(pid: string, id: string): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/restore`);
+    }
+
+    /**
      * Retry a bulk task
      * Starts a new task (retry_of names the old one) on the hosts in the
      * given states: failed and offline by default. On unknown hosts it may
@@ -792,6 +804,29 @@ export class Operations {
      */
     exportInspectionResults(pid: string, id: string, query?: ExportInspectionResultsQuery): Promise<Answer> {
         return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/inspection_runs/${encodeURIComponent(id)}/results/export`, { query });
+    }
+
+    /**
+     * Give the server a file to send
+     * Keeps the body, encrypted, so that files_send can write it to many hosts. At most 64 MiB,
+     * or less if the server allows less for uploads. A file that no task takes is deleted after
+     * an hour, the file of a task 7 days after the end of the last task that sent it. Only who
+     * gave a file can send it. Needs files:write.
+     */
+    filesHold(pid: string, body: number[]): Promise<t.HeldFile> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/files/held`, { body });
+    }
+
+    /**
+     * Send a file to hosts
+     * Writes a file that files_hold keeps to the same path on each host, five hosts at a time.
+     * A link stays, the file behind it is replaced. The old file stays beside it, in the folder
+     * .platypus; bulk_task_restore puts it back. A host that has the same file already is not
+     * changed. After the first failure no other host is begun. Linux hosts only. The answer is a
+     * bulk task of kind file_send: its hosts say what was done. Needs files:write.
+     */
+    filesSend(pid: string, body: t.FileSend): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/files/send`, { body });
     }
 
     /**
@@ -3007,6 +3042,24 @@ export class Operations {
     }
 
     /**
+     * Search the logs of many hosts
+     * Looks for a text, upper and lower case alike, in the journal, in a file with its
+     * rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+     * over at most 7 days. The logs are read on the hosts now, and nothing of them is
+     * stored. The answer has a line of JSON with host for each host as it is done; the
+     * last line has result, or error and code. A search that fails before the first line
+     * answers with a status as usual. Closing the request ends it on the hosts too. A
+     * host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+     * give at most 5000 entries; stopped says when there is more. Secrets are masked by
+     * the inventory policy before the text is compared. The text is kept in the activity
+     * log, for those with inventory:history. One search runs per person. Needs files:read.
+     * Rate limited.
+     */
+    searchLogs(pid: string, body: t.LogSearchBody): Promise<t.LogSearchEvent> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/logs/search`, { body });
+    }
+
+    /**
      * List the plugins of the marketplace
      * By name, each in its newest version.
      */
@@ -3154,16 +3207,6 @@ export class Operations {
      */
     sshKeysRemove(pid: string, body: t.SSHKeysRemove): Promise<t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/remove`, { body });
-    }
-
-    /**
-     * Restore SSH keys
-     * Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
-     * changed since stays as it is, with the code changed_since. The answer is a bulk task of
-     * kind ssh_key_restore. Needs hosts:exec.
-     */
-    sshKeysRestore(pid: string, id: string): Promise<t.BulkTaskView> {
-        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/restore`);
     }
 
     /**
@@ -3455,7 +3498,7 @@ export interface BulkTaskHostsQuery {
 
 /** What bulkTaskList can be asked for. */
 export interface BulkTaskListQuery {
-    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore */
+    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore */
     kind?: string;
     /** unfinished tasks only */
     active?: boolean;

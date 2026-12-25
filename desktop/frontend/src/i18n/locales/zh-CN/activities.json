@@ -25,7 +25,9 @@
         "requestId": "请求 ID",
         "meta": "元数据",
         "command": "命令",
-        "commandShortened": "这里只显示命令的一部分。查看完整命令需要 {{permission}} 权限。"
+        "commandShortened": "这里只显示命令的一部分。查看完整命令需要 {{permission}} 权限。",
+        "searched": "查找内容",
+        "searchedHidden": "查看查找内容需要 {{permission}} 权限。"
     },
     "column": {
         "action": "操作",

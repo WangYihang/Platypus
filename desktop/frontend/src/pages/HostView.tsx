@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
 import Disclosure from "@/components/Disclosure";
+import LoadLater from "@/components/LoadLater";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import StatusDot from "@/components/StatusDot";
@@ -27,7 +28,7 @@ import { HostContextProvider } from "./host/HostContext";
 import HostHeader from "./host/HostHeader";
 import HostSidebar from "./host/HostSidebar";
 import RequiresPlugins from "./host/RequiresPlugins";
-import { HOST_VIEW_COMPONENTS, prepareView } from "./host/plugins/registry";
+import { HOST_VIEW_COMPONENTS, loadFiles, prepareView } from "./host/plugins/registry";
 import { type HostView as View, type HostViewKey, findView, viewPlugins } from "./host/views";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
@@ -99,6 +100,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                 refreshSysInfo: () => void sysInfo.refetch(),
             }}
         >
+            {live && <LoadLater load={loadFiles} />}
             <div className="flex min-h-0 flex-1">
                 <aside className="w-58 shrink-0 overflow-y-auto border-r border-border bg-rail pt-5 pr-4 pb-8 pl-6 max-md:hidden">
                     {sidebar}

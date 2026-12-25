@@ -96,7 +96,7 @@ type HostWorkItem struct {
 	// is then the one who set it up.
 	Automatic bool `json:"automatic" jsonschema:"A schedule or a new host began the task, not a person."`
 	// TaskKind is what a task does.
-	TaskKind string `json:"task_kind,omitempty" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore"`
+	TaskKind string `json:"task_kind,omitempty" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore"`
 	// TaskID is there only for who may open the task.
 	TaskID      string `json:"task_id,omitempty"`
 	StartedAtMs int64  `json:"started_at_ms" jsonschema:"Unix milliseconds."`

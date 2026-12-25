@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/translate"
+	"github.com/WangYihang/Platypus/internal/weeklyreport"
 )
 
 // message is what one delivery tells, before a channel kind formats it.
@@ -26,7 +27,16 @@ type message struct {
 	details  map[string]*HostDetails // by host, nil when the channel does not want them
 	summary  *storage.WeeklySummary  // the message is this and nothing else, nil for others
 	brief    bool                    // a summary has only its counts
+	report   []byte                  // the PDF that a mail with a summary has, nil without
+	digest   weeklyreport.Digest     // what the mail shows of it
+	noReport bool                    // it could not be made
 	now      time.Time
+	zone     *time.Location
+	clock    *clock            // of lines
+	badOf    map[string]string // what is bad on the hosts that lines name, by id
+	// hostsAbout has the hosts when the message is about one or two of them and nothing
+	// else, or is nil.
+	hostsAbout []hostMessage
 }
 
 // alerts counts the alerts of the message, listed or not.
@@ -49,6 +59,8 @@ func (m message) link() (href, label string) {
 	switch {
 	case m.summary != nil:
 		return m.web + "/overview", openOverview.In(m.language)
+	case len(m.hostsAbout) == 1:
+		return m.hostsAbout[0].href, openHost.In(m.language)
 	case m.alerts() > 0:
 	case m.onOff() > 0:
 		return m.web + "/hosts", openHosts.In(m.language)
@@ -73,10 +85,21 @@ func (m message) title() string {
 	if m.summary != nil {
 		return m.summaryTitle()
 	}
+	if len(m.hostsAbout) == 1 {
+		return m.hostsAbout[0].title
+	}
 	name := shorten(m.project.Name, 200, plain)
 	if m.test {
 		return titleTest.In(m.language, name)
 	}
+	if news := m.news(); news != "" {
+		return titleIn.In(m.language, news, name)
+	}
+	return titleDeleted.In(m.language, name)
+}
+
+// news counts everything in the message, "" when all of it has been deleted.
+func (m message) news() string {
 	var parts []string
 	parts = m.counted(parts, m.total[storage.AlertEventOpened], newAlerts)
 	parts = m.counted(parts, m.total[storage.AlertEventResolved], alertsOver)
@@ -85,10 +108,7 @@ func (m message) title() string {
 	parts = m.counted(parts, m.hostsAll.Offline, hostsOffline)
 	parts = m.counted(parts, m.hostsAll.Online, hostsOnline)
 	parts = m.countedEvents(parts)
-	if len(parts) == 0 {
-		return titleDeleted.In(m.language, name)
-	}
-	return titleIn.In(m.language, strings.Join(parts, comma.In(m.language)), name)
+	return strings.Join(parts, comma.In(m.language))
 }
 
 func plain(s string) string { return s }
@@ -113,23 +133,39 @@ func (m message) text(limit int, clean func(string) string) string {
 	if m.summary != nil {
 		return m.summaryText(limit, clean)
 	}
-	var b strings.Builder
-	told := 0
+	if m.hostsAbout != nil {
+		return m.aboutText(limit, clean)
+	}
+	lines, rest := m.told(limit, clean)
+	if rest != "" {
+		lines = append(lines, line{text: rest})
+	}
+	texts := make([]string, len(lines))
+	for i, l := range lines {
+		texts[i] = l.text
+	}
+	return strings.Join(texts, "\n")
+}
+
+// told is text without its last line, which says how much is left out.
+func (m message) told(limit int, clean func(string) string) (lines []line, rest string) {
+	size, told := 0, 0
 	for i, l := range m.lines() {
-		line := clean(l.text)
+		text := clean(l.text)
 		if i == 0 {
-			line = shorten(l.text, limit, clean)
+			text = shorten(l.text, limit, clean)
 		}
-		if i == maxListed || b.Len()+len(line) > limit {
+		if i == maxListed || size+len(text) > limit {
 			break
 		}
-		b.WriteString(line + "\n")
+		lines = append(lines, line{text, l.tells, l.host})
+		size += len(text) + 1
 		told += l.tells
 	}
-	if rest := m.count() - told; rest > 0 {
-		b.WriteString(restText.In(m.language, rest, m.count()) + "\n")
+	if n := m.count() - told; n > 0 {
+		rest = restText.In(m.language, n, m.count())
 	}
-	return strings.TrimSuffix(b.String(), "\n")
+	return lines, rest
 }
 
 // alertPath is the page about an alert: the alerts of its host, or for one

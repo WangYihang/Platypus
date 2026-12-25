@@ -22,8 +22,3 @@ export function addSSHKeys(pid: string, body: api.SSHKeysAdd): Promise<BulkTask>
 export function removeSSHKeys(pid: string, body: api.SSHKeysRemove): Promise<BulkTask> {
     return postJSON(`${base(pid)}/remove`, body);
 }
-
-/** Puts back the files that a task replaced. */
-export function restoreSSHKeys(pid: string, taskID: string): Promise<BulkTask> {
-    return postJSON(`/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(taskID)}/restore`, {});
-}

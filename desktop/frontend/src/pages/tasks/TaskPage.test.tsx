@@ -264,13 +264,13 @@ describe("the list and the status bar", () => {
         expect(screen.getByRole("button", { name: /Kind/ })).toBeInTheDocument();
     });
 
-    it("offers an operator the kinds that need the right to run commands", async () => {
+    it("offers an operator the kinds that it may start", async () => {
         role.value = "operator";
         vi.mocked(listBulkTasks).mockResolvedValue({ items: [exec] });
         show("/projects/shop/activity/tasks?state=running");
         await screen.findByRole("link", { name: "uptime" });
         await userEvent.click(screen.getByRole("button", { name: /Kind/ }));
-        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates", "Add SSH keys", "Remove SSH keys", "Restore SSH keys"]);
+        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates", "Add SSH keys", "Remove SSH keys", "Restore SSH keys", "Send file", "Restore file"]);
         expect(listBulkTasks).toHaveBeenCalledWith("p1", { kinds: [], active: true }, undefined);
     });
 
