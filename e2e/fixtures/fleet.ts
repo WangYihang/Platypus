@@ -1255,6 +1255,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             return reply(route, {
                 approved: approved.length,
                 online: approved.length - offline.length,
+                waiting: 0,
                 offline: offline.length,
                 recently_offline: offline.length,
                 recently_offline_days: 7,

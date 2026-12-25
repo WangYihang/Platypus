@@ -116,6 +116,9 @@ type hostResponse struct {
 	// 304 from the list endpoint can leave stale while the host stays
 	// online.
 	Online bool `json:"online"`
+	// Waiting: it has not connected again since the server stopped, and still
+	// may. A minute after the first host is back it is offline.
+	Waiting bool `json:"waiting,omitempty"`
 	// LatencyMS is the round trip between the server and the agent, in
 	// milliseconds, measured on the link with every heartbeat. Absent
 	// while the host is offline or not measured yet. In the list it is at
@@ -410,7 +413,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 // hostViewResponse is a host with its tags and its latest scan summary.
 func hostViewResponse(v operations.HostView) hostResponse {
 	row := toHostResponse(v.Row)
-	row.Online, row.LatencyMS, row.Usage = v.Online, v.LatencyMS, v.Usage
+	row.Online, row.Waiting, row.LatencyMS, row.Usage = v.Online, v.Waiting, v.LatencyMS, v.Usage
 	row.Preparing = v.Preparing
 	row.Tags = v.Tags
 	row.DuplicateAgent, row.Machine = v.DuplicateAgent, v.Machine

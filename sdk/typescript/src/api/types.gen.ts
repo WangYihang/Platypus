@@ -4227,6 +4227,11 @@ export interface HostResponse {
      * its usage is not recorded.
      */
     usage?: HostUsageNow;
+    /**
+     * Waiting: it has not connected again since the server stopped, and still
+     * may. A minute after the first host is back it is offline.
+     */
+    waiting?: boolean;
 }
 
 export interface HostSSHAudit {
@@ -4284,7 +4289,7 @@ export interface HostSSHKeys {
 }
 
 export interface HostSummary {
-    /** Approved = Online + Offline. */
+    /** Approved = Online + Waiting + Offline. */
     approved: number;
     offline: number;
     online: number;
@@ -4303,6 +4308,8 @@ export interface HostSummary {
      * first.
      */
     recently_offline_hosts: StorageHostRef[];
+    /** Waiting have not connected again since the server stopped, and still may. */
+    waiting: number;
 }
 
 export interface HostTagView {

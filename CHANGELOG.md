@@ -70,8 +70,8 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   reason. In the topology of now, a host that takes another way moves there and is lit for a moment, and an offline host stays
   behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
   known from the upgrade of the server on, and why they changed from that of their agents on. After a stop of the
-  server the topology says *Reconnecting* and not offline, until a minute after the first host is back. See
-  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`. Migration 000147.
+  server the topology, the host list and the overview say *Reconnecting* and not offline, until a minute after the first host is back. See
+  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`; hosts have `waiting`, and `hosts/summary` counts them there and no longer in `offline`. Migration 000147.
 - (hosts, alerts) **When a disk will be full** (#670): *Usage* and *Disk space* of a host say it for a disk that has grown
   steadily for 17 days and will be full within 14. The new built-in rule *Disk filling up* (`disk_filling`) is **on** in all projects: it
   looks once a day and alerts 7 days before (`within_days`, 1 to 14). After the upgrade such disks can alert at once; no channel gets it until you choose one in the rule.
@@ -80,6 +80,9 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 
 ### Changed (v2.4.0)
 
+- (alerts) **Hosts that go offline together are one message**, such as a site that loses its connection; it was one every 30 seconds
+  while the server noticed them. The message waits while more hosts are silent, for up to 90 seconds. A host that goes alone is told as
+  soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
 - (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
 
 ## v2.3.0 (Unreleased)

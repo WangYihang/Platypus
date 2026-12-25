@@ -53,8 +53,8 @@ export default function ChangeList({ speaker, items, current, t: at, open, chose
             <ul ref={list} className="relative min-h-0 flex-1 overflow-y-auto">
                 {items.length === 0 && <li className="px-3 py-3 text-sm text-text-secondary">{t(tooMany ? "topology:past.tooMany" : "topology:past.none")}</li>}
                 {items.toReversed().map((item) => (
-                    <li key={item.id} ref={current === item ? here : undefined} className={cn("border-b border-border", at !== undefined && item.from > at && "opacity-50")}>
-                        <Entry speaker={speaker} item={item} on={current === item} open={open === item.id} onOpen={onOpen} />
+                    <li key={item.id} ref={current === item ? here : undefined} className="border-b border-border">
+                        <Entry speaker={speaker} item={item} later={at !== undefined && item.from > at} on={current === item} open={open === item.id} onOpen={onOpen} />
                         {open === item.id && item.changes.length > 1 && (
                             <ul className="border-t border-border bg-main py-1">
                                 {item.changes.map((c) => (
@@ -82,7 +82,7 @@ export default function ChangeList({ speaker, items, current, t: at, open, chose
     );
 }
 
-function Entry({ speaker, item, on, open, onOpen }: { speaker: Speaker; item: Item; on: boolean; open: boolean; onOpen: Props["onOpen"] }) {
+function Entry({ speaker, item, later, on, open, onOpen }: { speaker: Speaker; item: Item; /** After the chosen time. */ later: boolean; on: boolean; open: boolean; onOpen: Props["onOpen"] }) {
     const { title, more } = tell(speaker, item);
     const many = item.changes.length > 1;
     const Arrow = open ? ChevronDown : ChevronRight;
@@ -94,13 +94,13 @@ function Entry({ speaker, item, on, open, onOpen }: { speaker: Speaker; item: It
             className={cn(ROW, "gap-2.5 border-l-2 border-transparent py-2.5 pr-3 pl-2.5 has-[>svg]:pr-3 has-[>svg]:pl-2.5", on && "border-text-primary bg-surface", many && open && "sticky top-0 z-10 bg-surface")}
             onClick={() => onOpen(item)}
         >
-            {SIGN[item.kind]}
+            <span className={cn("shrink-0", later && "opacity-50")}>{SIGN[item.kind]}</span>
             <span className="min-w-0 flex-1">
                 <span className="flex justify-between text-xs text-text-secondary tabular-nums">
                     {when(speaker.t, item)}
                     {many && <Arrow aria-hidden className="size-3.5" />}
                 </span>
-                <span className="block break-words text-text-primary">{title}</span>
+                <span className={cn("block break-words", later ? "text-text-secondary" : "text-text-primary")}>{title}</span>
                 {more.map((m) => (
                     <span key={m} className="mt-0.5 block text-xs text-text-secondary">
                         {m}

@@ -64,6 +64,7 @@ export function busyProject() {
         hosts: {
             approved: 18,
             online: 15,
+            waiting: 0,
             offline: 3,
             recently_offline: 3,
             recently_offline_days: 7,

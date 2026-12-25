@@ -1,5 +1,6 @@
 {
     "online": "{{n}} online",
+    "waiting": "{{n}} reconnecting",
     "offline": "{{n}} offline",
     "list": "List",
     "worst": {

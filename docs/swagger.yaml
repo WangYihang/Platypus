@@ -7410,7 +7410,7 @@ definitions:
   github_com_WangYihang_Platypus_internal_operations.HostSummary:
     properties:
       approved:
-        description: Approved = Online + Offline.
+        description: Approved = Online + Waiting + Offline.
         type: integer
       offline:
         type: integer
@@ -7438,6 +7438,10 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostRef'
         type: array
+      waiting:
+        description: Waiting have not connected again since the server stopped, and
+          still may.
+        type: integer
     required:
     - approved
     - offline
@@ -7447,6 +7451,7 @@ definitions:
     - recently_offline
     - recently_offline_days
     - recently_offline_hosts
+    - waiting
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostTagView:
     properties:
@@ -15205,6 +15210,11 @@ definitions:
           Usage is what the host used in the last minute recorded (#553), as
           old as LatencyMS in the list. Absent while the host is offline or
           its usage is not recorded.
+      waiting:
+        description: |-
+          Waiting: it has not connected again since the server stopped, and still
+          may. A minute after the first host is back it is offline.
+        type: boolean
     required:
     - approval_status
     - fingerprint

@@ -1,13 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { fetchTopologySnapshot, fetchTopologyTraffic } from "../../lib/api";
+import { WAITING_MS } from "../../lib/queries/hosts";
 import { qk } from "../../lib/queryKeys";
 
 /** What the hosts use is recorded once a minute. */
 const USAGE_MS = 60_000;
-/** While hosts come back after a stop of the server: who does not is offline
- *  soon, and nothing else says so. */
-const WAITING_MS = 5_000;
 
 /** The hosts, their nodes and the links between them. useLiveHosts reads them
  *  again when the hosts change. */

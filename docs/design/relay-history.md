@@ -48,7 +48,7 @@ bad nights in which every host changes four times, are 19,000 rows: 14 MB, of wh
   Why gw-01 itself was lost is not known and not said; only whether its agent restarted.
 - A server that stops closes all rows at once and marks them (`ended_by`). It says nothing of
   the hosts: they wait ("等待重连") until a minute after any host is back, and only then are
-  offline (`past/stops.ts`; for the topology of now the server says it, `waiting`). A stop is one entry, a grey line on the bar and never red.
+  offline (`past/stops.ts`; for now the server says it, `waiting`, in `host_waiting.go`). A stop is one entry, a grey line on the bar and never red.
 
 **Several replicas.** The one that holds the link writes the row, by its own clock. For one
 host the order is `(connected_at, id)`, and a row that overlaps the next ends where that
