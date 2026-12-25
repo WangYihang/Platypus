@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -486,7 +487,9 @@ func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
 			return recording.NewWithStore(db, store, "", filepath.Join(file, "spool"), true)
 		},
 	} {
-		env := setupTerminalV2Test(t, "agent-term-recorded")
+		// Terminals of other cases may write their last row only now.
+		agent := "agent-term-recorded-" + want
+		env := setupTerminalV2Test(t, agent)
 		db := env.fixture.DB
 		r := gin.New()
 		RegisterV2TerminalRoute(r, env.svc, env.fixture.RBAC, manager(db))
@@ -512,12 +515,15 @@ func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
 		}
 		var rows []*storage.Activity
 		for range 100 { // the handler writes the last one after the close
-			if rows, _, _ = db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"shell.close", "shell.unrecorded"}}); len(rows) > 0 && rows[0].Action == "shell.close" {
+			rows, _, _ = db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"shell.close", "shell.unrecorded"}})
+			rows = slices.DeleteFunc(rows, func(a *storage.Activity) bool { return a.TargetID != agent })
+			if len(rows) > 0 && rows[0].Action == "shell.close" {
 				break
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
 		if len(rows) == 0 || !strings.Contains(rows[0].Meta, `"recorded":`+strconv.FormatBool(want == "5on")) || (len(rows) == 2) != (want == "5failed") {
+			t.Errorf("%s: %d rows", want, len(rows))
 			for _, row := range rows {
 				t.Errorf("%s: %+v", want, *row)
 			}
