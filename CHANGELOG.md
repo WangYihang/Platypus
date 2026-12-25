@@ -51,6 +51,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (alerts) **Mails have a designed page** (#654), also in dark mode. Nothing is fetched when a mail is opened, and the plain text
   stays for programs without HTML.
 
+### Fixed (v2.2.0)
+
+- (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of
+  hosts that nobody had called offline, and never told of a host that died meanwhile. It now stores what it told last, and
+  waits 5 minutes before it calls a host offline, as the channels of projects do. See
+  [the guide](docs/notifications.md). Migration 000140.
+
 ### Added (v2.2.0)
 
 - (ui) **A browser no longer offers to add a second server**, which its page may not
