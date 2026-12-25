@@ -1,4 +1,4 @@
-package hostreport
+package pdfbook
 
 // What belongs together stays on a page: a title with what follows it, a
 // finding, a small table.
@@ -12,20 +12,20 @@ const (
 
 // opening is the height of the blocks that should not be parted from what is
 // before them: the first ones up to a table or until it is enough.
-func (p *paper) opening(blocks []block, enough float64) float64 {
+func (p *paper) opening(blocks []Block, enough float64) float64 {
 	h := 0.0
 	for i := range blocks {
 		b := &blocks[i]
 		h += p.tall(b)
-		if h > enough || b.Kind == table || b.Kind == facts || b.Kind == list || b.Kind == finding {
+		if h > enough || b.Kind == Table || b.Kind == Facts || b.Kind == List || b.Kind == Finding {
 			break
 		}
 	}
 	return min(h, mostKept)
 }
 
-func (p *paper) tall(b *block) float64 {
-	lines := func(l line, size, width float64, keep bool) float64 {
+func (p *paper) tall(b *Block) float64 {
+	lines := func(l Line, size, width float64, keep bool) float64 {
 		n := 0
 		for _, s := range l {
 			n += len(s.Text)
@@ -36,15 +36,15 @@ func (p *paper) tall(b *block) float64 {
 		return float64(len(p.wrap(l, size, width, keep))) * size * leading
 	}
 	switch b.Kind {
-	case paragraph:
+	case Paragraph:
 		return lines(b.Line, bodySize, textWidth, false) + 7
-	case heading:
+	case Heading:
 		return lines(b.Line, bodySize, textWidth, false) + 17
-	case preformatted, warning, note:
+	case Preformatted, Warning, Note:
 		return lines(b.Line, codeSize, textWidth-2*boxPad, true) + 25
-	case finding:
+	case Finding:
 		return 60 + p.opening(b.Blocks[1:], mostKept)
-	case list:
+	case List:
 		return min(70, float64(len(b.Items))*20)
 	}
 	return min(someRows, 60+float64(len(b.Rows))*p.size*2.4)

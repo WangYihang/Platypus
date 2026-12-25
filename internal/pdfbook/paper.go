@@ -1,4 +1,4 @@
-package hostreport
+package pdfbook
 
 import (
 	"fmt"
@@ -6,12 +6,15 @@ import (
 	"slices"
 
 	"codeberg.org/go-pdf/fpdf"
+
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // paper is what the layout draws on: pages with a place on the last one.
 type paper struct {
 	pdf               *fpdf.Fpdf
-	language          Language
+	language          translate.Language
+	cutHere           string
 	serif, sans, mono *face
 	y                 float64
 	// size is that of the text in tables, tables how many there are.
@@ -36,17 +39,17 @@ type laterLine struct {
 	glyphs     []glyph
 }
 
-func newPaper(b *book) (*paper, error) {
+func newPaper(b *Book) (*paper, error) {
 	f := fpdf.New("P", "pt", "A4", "")
 	f.SetAutoPageBreak(false, 0)
-	f.SetTitle(showInvisible(b.Footer), true)
+	f.SetTitle(ShowInvisible(b.Footer), true)
 	f.SetLang(string(b.Language))
 	f.SetCreator("Platypus", true)
 	// The same report gives the same file.
 	f.SetCreationDate(b.Made)
 	f.SetModificationDate(b.Made)
 	f.SetCatalogSort(true)
-	p := &paper{pdf: f, language: b.Language, size: tableSize, runs: map[int]string{}, links: map[string]int{}, pages: map[string]int{}, budget: budget{cuts: map[string]int{}}}
+	p := &paper{pdf: f, language: b.Language, cutHere: b.CutHere, size: tableSize, runs: map[int]string{}, links: map[string]int{}, pages: map[string]int{}, budget: budget{cuts: map[string]int{}}}
 	for _, font := range []struct {
 		face   **face
 		name   string
@@ -140,15 +143,15 @@ func (p *paper) finish(w io.Writer, footer string) error {
 	}
 	const size, top, bottom = 8.5, 44.0, pageHeight - 52
 	total := p.pdf.PageCount()
-	name := p.wrap(styled(footer, soft), size, textWidth-80, false)[0]
+	name := p.wrap(Styled(footer, Soft), size, textWidth-80, false)[0]
 	for i := 2; i <= total; i++ { // not on the cover
 		p.goTo(i)
 		p.logo(marginX, top, 12)
-		p.set(marginX+18, top, p.glyphs(line{{Text: "Platypus", Style: strong}}, size), size)
-		p.setRight(top, styled(p.runs[i], soft), size, 0)
+		p.set(marginX+18, top, p.glyphs(Line{{Text: "Platypus", Style: Strong}}, size), size)
+		p.setRight(top, Styled(p.runs[i], Soft), size, 0)
 		p.fill(marginX, top+19, textWidth, .4, ink)
 		p.set(marginX, bottom, name, size)
-		p.setRight(bottom, styled(fmt.Sprintf("%d / %d", i, total), soft), size, 0)
+		p.setRight(bottom, Styled(fmt.Sprintf("%d / %d", i, total), Soft), size, 0)
 	}
 	return p.pdf.Output(w)
 }
@@ -168,13 +171,13 @@ func (p *paper) withPages(gs []glyph, size float64) []glyph {
 		case g.of.PageOf == "":
 			out = append(out, g)
 		case i == 0 || gs[i-1].of != g.of:
-			out = append(out, p.glyphs(line{{Text: fmt.Sprint(p.pages[g.of.PageOf]), Style: g.of.Style, Link: g.of.Link}}, size)...)
+			out = append(out, p.glyphs(Line{{Text: fmt.Sprint(p.pages[g.of.PageOf]), Style: g.of.Style, Link: g.of.Link}}, size)...)
 		}
 	}
 	return out
 }
 
-func (p *paper) setRight(y float64, l line, size, room float64) {
+func (p *paper) setRight(y float64, l Line, size, room float64) {
 	gs := p.glyphs(l, size)
 	p.set(pageWidth-marginX-room-widthOf(gs), y, gs, size)
 }

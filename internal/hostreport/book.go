@@ -4,38 +4,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pdfbook"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // The PDF is a book: a cover, contents, numbered chapters that refer to each
 // other, and the long lists in appendices. Its text is that of the HTML file.
-
-type book struct {
-	Language Language
-	// Kind is what it is, Title whose, Footer says both and when.
-	Kind, Title, Footer, ContentsTitle string
-	// Cover has names and values, About says who made it.
-	Cover    [][2]line
-	About    string
-	Made     time.Time
-	Chapters []chapter
-}
-
-// part is a section of a chapter, or the start of one.
-type part struct {
-	ID, Number, Title string
-	Blocks            []block
-}
-
-func (p *part) heading() string { return p.Number + "  " + p.Title }
-
-type chapter struct {
-	part
-	Parts             []part
-	NewPage, Appendix bool
-}
 
 // IDs of the places that are not a section of the report.
 const (
@@ -64,14 +40,15 @@ func newBook(r *operations.HostReport, l Language) *book {
 	}
 	d := w.document()
 	b := &book{
-		Language: l, Kind: d.Kind, Title: d.Title, Footer: d.Footer, Made: d.Made,
+		Language: translate.Language(l), CutHere: l.t("Cut here: the section is too long for the PDF. The HTML and JSON files have all of it."),
+		Kind: d.Kind, Title: d.Title, Footer: d.Footer, Made: d.Made,
 		ContentsTitle: l.t("Table of contents"), About: l.t("Made with Platypus, open source host management."),
 	}
 	b.Cover = w.cover()
 	b.Chapters = w.outline()
 	for i := range b.Chapters {
 		c := &b.Chapters[i]
-		w.name(&c.part, c.Appendix)
+		w.name(&c.Part, c.Appendix)
 		for j := range c.Parts {
 			w.name(&c.Parts[j], false)
 		}
@@ -79,7 +56,7 @@ func newBook(r *operations.HostReport, l Language) *book {
 	w.nameProblems()
 	for i := range b.Chapters {
 		c := &b.Chapters[i]
-		c.Blocks = w.write(&c.part)
+		c.Blocks = w.write(&c.Part)
 		for j := range c.Parts {
 			c.Parts[j].Blocks = w.write(&c.Parts[j])
 		}
@@ -102,10 +79,10 @@ func (w *bookWriter) outline() []chapter {
 		return first
 	}
 	out := []chapter{
-		{part: part{ID: placeSummary, Number: "1", Title: w.t("Summary")}},
-		{part: part{ID: placeAttention, Number: "2", Title: w.t("What needs attention")}, Parts: parts("2", nil, "findings", "alerts", "config")},
-		{part: part{ID: placeHost, Number: "3", Title: w.t("The host")}, Parts: parts("3", []part{{ID: placeFacts, Title: w.t("System")}}, "ssh", "logins", "containers", "listeners")},
-		{part: part{ID: placeData, Number: "4", Title: w.t("State of the data")}, Parts: parts("4", []part{{ID: placeSources, Title: w.t("Sources")}, {ID: placeVersions, Title: w.t("Versions")}})},
+		{Part: part{ID: placeSummary, Number: "1", Title: w.t("Summary")}},
+		{Part: part{ID: placeAttention, Number: "2", Title: w.t("What needs attention")}, Parts: parts("2", nil, "findings", "alerts", "config")},
+		{Part: part{ID: placeHost, Number: "3", Title: w.t("The host")}, Parts: parts("3", []part{{ID: placeFacts, Title: w.t("System")}}, "ssh", "logins", "containers", "listeners")},
+		{Part: part{ID: placeData, Number: "4", Title: w.t("State of the data")}, Parts: parts("4", []part{{ID: placeSources, Title: w.t("Sources")}, {ID: placeVersions, Title: w.t("Versions")}})},
 	}
 	for i := range out {
 		out[i].NewPage = true
@@ -113,7 +90,7 @@ func (w *bookWriter) outline() []chapter {
 	appendix := 'A'
 	for i := range w.r.Sections {
 		if sec := &w.r.Sections[i]; sec.State == operations.ReportIncluded && inAppendix(sec) {
-			out = append(out, chapter{part: part{ID: sec.Section, Number: w.t("Appendix %s", string(appendix)), Title: w.sectionTitle(sec)}, NewPage: appendix == 'A', Appendix: true})
+			out = append(out, chapter{Part: part{ID: sec.Section, Number: w.t("Appendix %s", string(appendix)), Title: w.sectionTitle(sec)}, NewPage: appendix == 'A', Appendix: true})
 			appendix++
 		}
 	}
@@ -185,14 +162,7 @@ func sectionOf(check string) string {
 
 // with is a sentence with other lines in the places of its %s.
 func (w *bookWriter) with(sentence string, parts ...line) line {
-	var out line
-	rest := w.t(sentence)
-	for _, p := range parts {
-		before, after, _ := strings.Cut(rest, "%s")
-		out = append(append(out, span{Text: before}), p...)
-		rest = after
-	}
-	return append(out, span{Text: rest})
+	return pdfbook.With(w.t(sentence), parts...)
 }
 
 // ref refers to a place, with its page. The number of the page comes from the

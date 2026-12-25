@@ -1,11 +1,11 @@
-package hostreport
+package pdfbook
 
 import "math"
 
 const cellGap = 12.0
 
 // columns has short texts in columns, read from left to right.
-func (p *paper) columns(b *block) {
+func (p *paper) columns(b *Block) {
 	n := 3
 	if b.Caption == "" { // the places of a problem
 		n = 2
@@ -13,31 +13,31 @@ func (p *paper) columns(b *block) {
 		p.size = smallSize
 	}
 	n = max(1, min(n, len(b.Items)))
-	rows := make([][]cell, 0, len(b.Items)/n+1)
+	rows := make([][]Cell, 0, len(b.Items)/n+1)
 	for i := 0; i < len(b.Items); i += n {
-		row := make([]cell, n)
+		row := make([]Cell, n)
 		for j := range min(n, len(b.Items)-i) {
-			row[j] = cell{Lines: []line{b.Items[i+j]}}
+			row[j] = Cell{Lines: []Line{b.Items[i+j]}}
 		}
 		rows = append(rows, row)
 	}
-	p.table(b.Caption, make([]column, n), rows)
+	p.table(b.Caption, make([]Column, n), rows)
 }
 
 // facts are names with their values.
-func (p *paper) facts(b *block) {
-	rows := make([][]cell, len(b.Rows))
+func (p *paper) facts(b *Block) {
+	rows := make([][]Cell, len(b.Rows))
 	for i, pair := range b.Rows {
-		rows[i] = []cell{{Lines: []line{styled(pair[0].Lines[0][0].Text, soft)}}, pair[1]}
+		rows[i] = []Cell{{Lines: []Line{Styled(pair[0].Lines[0][0].Text, Soft)}}, pair[1]}
 	}
-	p.table(b.Caption, []column{{Share: 1}, {Share: 2.6}}, rows)
+	p.table(b.Caption, []Column{{Share: 1}, {Share: 2.6}}, rows)
 }
 
 // grid is a table being drawn, with lines as in papers: above, below its head
 // and at the end. One without a caption, inside a finding, has none.
 type grid struct {
 	*paper
-	cols   []column
+	cols   []Column
 	widths []float64
 	head   []wrapped
 	ruled  bool
@@ -45,9 +45,9 @@ type grid struct {
 
 // table repeats its head on each page. A row that does not fit goes to the
 // next one, a tall one is split.
-func (p *paper) table(caption string, cols []column, rows [][]cell) {
+func (p *paper) table(caption string, cols []Column, rows [][]Cell) {
 	g := &grid{paper: p, cols: cols, widths: make([]float64, len(cols)), ruled: caption != ""}
-	sum, names := 0.0, make([]cell, len(cols))
+	sum, names := 0.0, make([]Cell, len(cols))
 	hasHead := false
 	for i, c := range cols {
 		g.widths[i] = c.Share
@@ -55,7 +55,7 @@ func (p *paper) table(caption string, cols []column, rows [][]cell) {
 			g.widths[i] = 1
 		}
 		sum += g.widths[i]
-		names[i] = cell{Lines: []line{styled(c.Name, strong)}}
+		names[i] = Cell{Lines: []Line{Styled(c.Name, Strong)}}
 		hasHead = hasHead || c.Name != ""
 	}
 	for i := range g.widths {
@@ -88,7 +88,7 @@ func (p *paper) table(caption string, cols []column, rows [][]cell) {
 
 // kept is how much of the table should be on the page where it starts: all of
 // it if it is small.
-func (g *grid) kept(rows [][]cell) float64 {
+func (g *grid) kept(rows [][]Cell) float64 {
 	const caption = 50
 	if !g.ruled {
 		return 3 * g.size * leading
@@ -109,7 +109,7 @@ func (g *grid) kept(rows [][]cell) float64 {
 func (p *paper) caption(s string) {
 	p.tables++
 	const size = 9.5
-	for _, gs := range p.wrap(line{{Text: p.language.t("Table %d", p.tables) + "  ", Style: strong}, {Text: s}}, size, textWidth, false) {
+	for _, gs := range p.wrap(Line{{Text: tableNumber.In(p.language, p.tables) + "  ", Style: Strong}, {Text: s}}, size, textWidth, false) {
 		p.set(marginX+(textWidth-widthOf(gs))/2, p.y, gs, size)
 		p.gap(size * leading)
 	}
@@ -140,12 +140,12 @@ func (g *grid) next() {
 
 type wrapped [][]glyph
 
-func (g *grid) wrapRow(r []cell) []wrapped {
+func (g *grid) wrapRow(r []Cell) []wrapped {
 	out := make([]wrapped, len(r))
 	for i, c := range r {
 		for _, l := range c.Lines {
 			if c.Link != "" {
-				l = leadsTo(l, c.Link)
+				l = LeadsTo(l, c.Link)
 			}
 			out[i] = append(out[i], g.wrap(l, g.size, g.widths[i]-cellGap, false)...)
 		}
@@ -205,8 +205,9 @@ func (g *grid) cell(lines [][]glyph, x, width float64, number bool) {
 	}
 }
 
-func leadsTo(l line, id string) line {
-	out := make(line, len(l))
+// LeadsTo makes a line a link to a place.
+func LeadsTo(l Line, id string) Line {
+	out := make(Line, len(l))
 	for i, s := range l {
 		out[i] = s
 		out[i].Link = id

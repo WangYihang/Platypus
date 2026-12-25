@@ -1,4 +1,4 @@
-package hostreport
+package pdfbook
 
 import (
 	"cmp"
@@ -12,7 +12,7 @@ type glyph struct {
 	r    rune
 	w    float32
 	face *face
-	of   *span
+	of   *Span
 }
 
 // pageRoom is what a page number takes until it is known.
@@ -20,7 +20,7 @@ const pageRoom = "0000"
 
 // glyphs sets a line in size. Characters that no font has are written out,
 // such as \u1f680, since a box or nothing would hide them.
-func (p *paper) glyphs(l line, size float64) []glyph {
+func (p *paper) glyphs(l Line, size float64) []glyph {
 	var out []glyph
 	for _, s := range l {
 		if s.PageOf != "" {
@@ -28,7 +28,7 @@ func (p *paper) glyphs(l line, size float64) []glyph {
 		}
 		first := p.faceOf(s.Style)
 		missing := func(r rune) bool { return r != '\n' && !p.sans.has(r) && !first.has(r) }
-		text := escape(showInvisible(strings.ReplaceAll(s.Text, "\t", "    ")), missing)
+		text := escape(ShowInvisible(strings.ReplaceAll(s.Text, "\t", "    ")), missing)
 		// A text is not in two faces that take turns, as names with a rare
 		// character would be. Code has its Chinese from the other face anyway.
 		if first == p.serif && strings.ContainsFunc(text, func(r rune) bool { return r != '\n' && !first.has(r) }) {
@@ -47,9 +47,9 @@ func (p *paper) glyphs(l line, size float64) []glyph {
 
 // faceOf: headings and words that stand out are in the sans-serif face, as
 // Chinese papers have them.
-func (p *paper) faceOf(s style) *face {
+func (p *paper) faceOf(s Style) *face {
 	switch {
-	case strings.HasPrefix(string(s), string(code)):
+	case strings.HasPrefix(string(s), string(Code)):
 		return p.mono
 	case isBold(s):
 		return p.sans
@@ -59,7 +59,7 @@ func (p *paper) faceOf(s style) *face {
 
 // wrap breaks text into lines of width. Line breaks of the text count only if
 // keep is set, as in HTML.
-func (p *paper) wrap(l line, size, width float64, keep bool) [][]glyph {
+func (p *paper) wrap(l Line, size, width float64, keep bool) [][]glyph {
 	rest := p.glyphs(l, size)
 	if !keep {
 		for i, g := range rest {

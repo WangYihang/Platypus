@@ -1,10 +1,8 @@
-package hostreport
+package pdfbook
 
 import (
 	"io"
 	"strings"
-
-	"github.com/WangYihang/Platypus/internal/operations"
 )
 
 // A4 in points, its margins (27 mm at the sides, so that a line has 40 Chinese
@@ -33,26 +31,25 @@ var (
 	tint     = colour{246, 246, 248}
 	linked   = colour{26, 62, 122}
 
-	severityColours = map[style]colour{
+	severityColours = map[Style]colour{
 		"sev critical": {155, 28, 49}, "sev high": {180, 56, 14}, "sev medium": {138, 90, 0}, "sev low": {31, 95, 168},
 	}
 )
 
-func colourOf(s style) colour {
+func colourOf(s Style) colour {
 	if c, ok := severityColours[s]; ok {
 		return c
 	}
-	if s == soft || s == softCode || s == "sev info" {
+	if s == Soft || s == SoftCode || s == "sev info" {
 		return grey
 	}
 	return ink
 }
 
-func isBold(s style) bool { return s == strong || strings.HasPrefix(string(s), "sev ") }
+func isBold(s Style) bool { return s == Strong || strings.HasPrefix(string(s), "sev ") }
 
-// WritePDF writes the report as a PDF for A4 paper.
-func WritePDF(w io.Writer, r *operations.HostReport, l Language) error {
-	b := newBook(r, l)
+// Write writes b as a PDF.
+func Write(w io.Writer, b *Book) error {
 	p, err := newPaper(b)
 	if err != nil {
 		return err
@@ -67,8 +64,8 @@ func WritePDF(w io.Writer, r *operations.HostReport, l Language) error {
 	return p.finish(w, b.Footer)
 }
 
-func (p *paper) chapter(c *chapter) {
-	p.running = c.heading()
+func (p *paper) chapter(c *Chapter) {
+	p.running = c.Heading()
 	if c.Appendix {
 		p.size = smallSize
 	}
@@ -79,9 +76,9 @@ func (p *paper) chapter(c *chapter) {
 	} else {
 		p.gap(40)
 	}
-	p.title(&c.part, 0, 24)
+	p.title(&c.Part, 0, 24)
 	p.gap(20)
-	p.limited(&c.part)
+	p.limited(&c.Part)
 	for i := range c.Parts {
 		h := &c.Parts[i]
 		if len(c.Blocks) > 0 || i > 0 {
@@ -95,13 +92,13 @@ func (p *paper) chapter(c *chapter) {
 }
 
 // title is that of a chapter or a section.
-func (p *paper) title(h *part, level int, size float64) {
+func (p *paper) title(h *Part, level int, size float64) {
 	if p.y == marginTop {
 		p.runs[p.pdf.PageNo()] = p.running
 	}
 	p.mark(h.ID)
-	p.pdf.Bookmark(h.heading(), level, p.y)
-	for _, gs := range p.wrap(styled(h.heading(), strong), size, textWidth, false) {
+	p.pdf.Bookmark(h.Heading(), level, p.y)
+	for _, gs := range p.wrap(Styled(h.Heading(), Strong), size, textWidth, false) {
 		p.set(marginX, p.y, gs, size)
 		p.gap(size * 1.4)
 	}
@@ -116,13 +113,13 @@ func (p *paper) need(h float64) {
 	}
 }
 
-func (p *paper) blocks(blocks []block) {
+func (p *paper) blocks(blocks []Block) {
 	for i := range blocks {
 		p.block(&blocks[i])
 	}
 }
 
-func (p *paper) block(b *block) {
+func (p *paper) block(b *Block) {
 	if p.full() {
 		if b.ID != "" {
 			p.mark(b.ID) // what refers to it leads to where the section was cut
@@ -130,34 +127,34 @@ func (p *paper) block(b *block) {
 		return
 	}
 	switch b.Kind {
-	case paragraph:
+	case Paragraph:
 		p.write(b.Line, bodySize)
 		p.gap(7)
-	case heading:
+	case Heading:
 		p.gap(12)
 		p.need(80)
 		p.write(emphasised(b.Line), bodySize)
 		p.gap(5)
-	case preformatted, warning:
+	case Preformatted, Warning:
 		p.boxed(b.Line, tint, nil)
-	case note:
+	case Note:
 		p.boxed(b.Line, white, &hairline)
-	case finding:
+	case Finding:
 		p.finding(b)
-	case list:
+	case List:
 		p.columns(b)
-	case facts:
+	case Facts:
 		p.facts(b)
-	case table:
+	case Table:
 		p.table(b.Caption, b.Columns, b.Rows)
 	}
 }
 
-func emphasised(l line) line {
-	out := make(line, len(l))
+func emphasised(l Line) Line {
+	out := make(Line, len(l))
 	for i, s := range l {
-		if out[i] = s; s.Style == plain {
-			out[i].Style = strong
+		if out[i] = s; s.Style == Plain {
+			out[i].Style = Strong
 		}
 	}
 	return out
@@ -166,21 +163,21 @@ func emphasised(l line) line {
 const findingSize = 12.5
 
 // finding has its number and title in a line, and the name of its check below.
-func (p *paper) finding(b *block) {
+func (p *paper) finding(b *Block) {
 	head := b.Blocks[0].Line
 	name := head[len(head)-1]
 	p.gap(8)
 	p.need(60 + p.opening(b.Blocks[1:], mostKept))
 	p.mark(b.ID)
-	p.write(append(line{{Text: b.Number + "  ", Style: strong}}, emphasised(head[:len(head)-1])...), findingSize)
-	p.write(line{name}, codeSize)
+	p.write(append(Line{{Text: b.Number + "  ", Style: Strong}}, emphasised(head[:len(head)-1])...), findingSize)
+	p.write(Line{name}, codeSize)
 	p.gap(6)
 	p.blocks(b.Blocks[1:])
 	p.gap(16)
 }
 
 // write writes a line of text, wrapped, over as many pages as it takes.
-func (p *paper) write(l line, size float64) {
+func (p *paper) write(l Line, size float64) {
 	for _, gs := range p.wrap(l, size, textWidth, false) {
 		if p.full() {
 			break
@@ -194,7 +191,7 @@ func (p *paper) write(l line, size float64) {
 const boxPad = 10.0
 
 // boxed writes text on a ground, with a bar at the left.
-func (p *paper) boxed(l line, ground colour, bar *colour) {
+func (p *paper) boxed(l Line, ground colour, bar *colour) {
 	const size, h, edge = codeSize, codeSize * leading, 6.0
 	p.gap(3)
 	back := func(height float64) {

@@ -216,7 +216,7 @@ In `internal`, besides `agent`:
   `hardwareid` tells whether two hosts are one machine, `vulnerabilities` which
   packages have a known vulnerability
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `schedule` (when something runs by itself), `readyscripts` (scripts to copy), `alerts`, `sentence` (texts by code), `translate` (their Chinese), `notify`,
-  `hostreport`, `activity`
+  `hostreport` and `pdfbook` (its PDF), `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
