@@ -10,6 +10,8 @@ import { fleet, hostByID } from "../world/world";
 
 /** Where the made-up server is. Nothing is ever sent there. */
 export const SERVER = "https://platypus.example.com";
+/** What a display asks, of the server that its page is from. */
+export const DISPLAY = "/api/v1/display";
 
 export interface Call {
     method: string;
@@ -19,6 +21,7 @@ export interface Call {
     query: URLSearchParams;
     json: <T>() => Promise<T>;
     body: BodyInit | null | undefined;
+    headers: Headers;
 }
 
 export type Answer = object | Response | undefined;
@@ -87,11 +90,11 @@ export function serve(routes: Routes, onUnknown: (request: string) => void = () 
         const url = new URL(input instanceof Request ? input.url : input, SERVER);
         const method = (init.method ?? "GET").toUpperCase();
         for (const route of compiled) {
-            const match = route.method === method && url.origin === SERVER ? route.pattern.exec(url.pathname) : null;
+            const match = route.method === method && (url.origin === SERVER || url.pathname === DISPLAY) ? route.pattern.exec(url.pathname) : null;
             if (!match) continue;
             const at = Object.fromEntries(Object.entries(match.groups ?? {}).map(([k, v]) => [k, decodeURIComponent(v)]));
             const call: Call = {
-                method, path: url.pathname, at, query: url.searchParams, body: init.body,
+                method, path: url.pathname, at, query: url.searchParams, body: init.body, headers: new Headers(init.headers),
                 json: () => new Response(init.body).json(),
             };
             catchUp(fleet, now());

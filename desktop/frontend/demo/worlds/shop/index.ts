@@ -31,6 +31,7 @@ export const shop: World = {
             { id: "shop-dump", name: "Dump of the shop database", path: "/var/lib/postgresql/backup/shop-*.dump", tag: "role=db", max_age_sec: 26 * HOUR, min_size: GB },
         ],
         busyRule: { name: "Shop servers busy", tag: "role=web" }, channel: "Phone of ada", inspection: "Weekly baseline",
+        displays: [{ name: "Reception", names: false, from: "198.51.100.64" }],
         // Of two of them nobody has said yet what they are.
         machines: [
             machine("192.0.2.1", { router: true, quiet: 11 }), expected("192.0.2.53", "DNS of the provider", 176, { quiet: 23 }), machine("192.0.2.99", { firstSeen: OPENED - 3 * DAY - 9341, quiet: 17 * MINUTE }),

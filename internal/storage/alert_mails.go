@@ -11,7 +11,7 @@ import (
 // Mails are N mails that a project wants to send. Limit is the most it may
 // send in an hour of the clock.
 type Mails struct {
-	ProjectID string
+	ProjectID string // "" for the server
 	N, Limit  int
 }
 
@@ -32,8 +32,8 @@ func (r *AlertsRepo) ReserveMails(ctx context.Context, mails Mails, now time.Tim
 // limit below N does not stop a channel for good.
 func reserveMails(ctx context.Context, tx *sql.Tx, m Mails, now time.Time) error {
 	hour := now.Unix() / 3600
-	n, err := execCount(ctx, tx, `INSERT INTO alert_mails (project_id, hour, mails) VALUES (?, ?, ?)
-		ON CONFLICT (project_id) DO UPDATE SET hour = excluded.hour,
+	n, err := execCount(ctx, tx, `INSERT INTO alert_mails (project_id, hour, mails) VALUES (NULLIF(CAST(? AS TEXT), ''), ?, ?)
+		ON CONFLICT ((COALESCE(project_id, ''))) DO UPDATE SET hour = excluded.hour,
 			mails = CASE WHEN alert_mails.hour = excluded.hour THEN alert_mails.mails ELSE 0 END + excluded.mails
 		WHERE alert_mails.hour <> excluded.hour OR alert_mails.mails + excluded.mails <= ?`, m.ProjectID, hour, m.N, m.Limit)
 	if err == nil && n == 0 {

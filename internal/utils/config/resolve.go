@@ -44,16 +44,6 @@ func (o *Options) Resolve() error {
 		return err
 	}
 	o.LLMAPIKey = key
-	feishuWebhook, err := secretfile.Resolve("--feishu-webhook", o.FeishuWebhook, o.FeishuWebhookFile)
-	if err != nil {
-		return err
-	}
-	o.FeishuWebhook = feishuWebhook
-	feishuSecret, err := secretfile.Resolve("--feishu-webhook-secret", o.FeishuWebhookSecret, o.FeishuWebhookSecretFile)
-	if err != nil {
-		return err
-	}
-	o.FeishuWebhookSecret = feishuSecret
 	channelProxy, err := secretfile.Resolve(notify.ProxyFlag, o.AlertChannelProxy, o.AlertChannelProxyFile)
 	if err != nil {
 		return err

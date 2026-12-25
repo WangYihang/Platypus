@@ -179,6 +179,17 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
+## From v2.2.0 to v2.3.0
+
+**The Feishu bot of the server is gone.** If you set `--feishu-webhook`, that group gets no message about hosts after the upgrade until you
+[add a channel for all projects](notifications.md) with the same address. The other old settings of the bot do nothing either, and the server starts with
+them.
+
+**Alert channels**: the time zone of the weekly summary is now that of the channel, for all times in its messages. In the API it is
+`time_zone` of the channel; `weekly_summary.time_zone` is refused.
+
+v2.2.0 cannot use the database afterwards: to go back, restore the backup.
+
 ## From v2.1.0 to v2.2.0
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
@@ -206,7 +217,7 @@ end without saying so, and does not know the link. Nor does it know the limit to
 [some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. The same holds after
 going back to an older release, so remove those members before.
 
-**The database**: migrations 000127 to 000138 add columns, tables and indexes, and the permission
+**The database**: migrations 000127 to 000140 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel
 and scripts for new hosts, and turn on remote desktop, only when all of them are upgraded.
 

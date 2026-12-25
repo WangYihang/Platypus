@@ -20,6 +20,34 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   its plugins were installed, and what the agent and each plugin wrote. It replaces *Agent and
   plugins* on the page *Logs* and the drawer of a plugin. `GET .../hosts/{id}/logs` also has
   `counts` and `since`.
+- (ui) **Big screen** (#676): a project in large numbers, which takes turns between the map, the open alerts and the usage. *Big screen* on
+  the overview opens it. A display on a wall opens it without a sign-in, with a link from *Settings → Displays* that reads only this. It has no
+  addresses, no people and no texts of alerts, and names of hosts only if the link says so. The link ends for good when it is removed, when its maker may no
+  longer change the project, or after 90 days without use. The display says when the server does not answer any more. API:
+  `/projects/{pid}/display`, `/projects/{pid}/displays` and `/display`, the error `display_ended`. Upgrade all servers before you make a
+  link. See [the guide](docs/big-screen.md). Migration 000145.
+- (ui) **The hosts on the project overview** (#675): the map is of the area where the hosts are, and beside it is each place with its hosts,
+  how many are offline and their open alerts, those with a problem first. A click on a place moves the map there and lists its hosts. The first view is
+  the flat map, or the topology if all hosts are in one place or more than half of them are connected through others; what is chosen instead stays. With up to
+  6 hosts the card is lower. The markers show open alerts and near places apart, and the flat map has names of large cities, on *Hosts → Map* too. API:
+  `hosts/places` has `alerts` and `worst_alert` of each place, of the alerts the caller may read, and `through_others`. See
+  [the guide](docs/hosts.md#the-project-overview).
+- (alerts) **A message about a host says what is known of it** (#673): when one or two hosts go offline or come back, the
+  message has what is bad (a full disk, lack of memory, failed services, open alerts), what changed, what was done through Platypus
+  before, the usage, tags, containers, system and hardware. It names facts, not a cause, and does not wait longer than two seconds for them.
+  IP addresses, names of people and the note of a host have a switch each in the channel, off at first. In a webhook the `details` have the same.
+  To switch on *Tell when a host goes online or offline* now also needs `hosts:read` and `inventory:read`.
+- (alerts) **A time zone for each channel** (#673), for the times in its messages and for the weekly summary, whose own time zone is gone: in the API
+  `time_zone` of the channel takes the place of `weekly_summary.time_zone`, which is refused. New channels start with the setting
+  `alerts.time_zone`. Migration 000141.
+- (alerts) **Channels for all projects** (#673): with `admin:settings`, *Admin → Server channels* adds channels of every kind that are
+  told of the hosts and events of all projects, and of alerts from a chosen severity on. A message about several projects names the project
+  in each line; in a webhook each alert, host and event has its `project`, in place of the one at the top. Whoever manages the alerts of a project sees
+  which of these channels there are, not where they send to. Saving a channel warns when another one of the server sends to the same address.
+  Migration 000142.
+- (alerts) **A template of one's own in a channel** (#673), for the title and text of messages about one or two hosts that go offline or come back, with a
+  preview about an example or a real host. It has fields, `if` and the usual conditions, nothing that loops or calls. Fields on addresses
+  and the note need their switch. In the API `host_template`, and `POST .../alert_channels/preview`. Migration 000143.
 
 ### Changed (v2.3.0)
 
@@ -28,6 +56,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   gives it. Of the built-in roles, those that had one have the other.
 - (hosts) The server installs the plugins in groups: terminal and commands, files, system,
   services, security.
+- (activity) While the database is busy or away, the server tries to write a row of the activity log again until it
+  succeeds, in order, together with the messages to channels about it. It writes what is waiting before it ends. Up to
+  4096 rows wait; then each action waits up to 3 seconds more. A row that is not written after all is named in the
+  server's log as `activity.lost`, with the action, the host and the user, and counted in the metric
+  `platypus_activity_lost_total`.
+
+### Removed (v2.3.0)
+
+- (alerts) **The Feishu bot of the whole server** (#673): `--feishu-webhook` and its file and secret, `--notify-language`, `--notify-title-template` and
+  `--notify-body-template` do nothing any more. **If you use it, add a Feishu channel under *Admin → Server channels* after the update; until then nothing is sent to that group.**
+  The log and that page name the old settings that are still there. [The guide](docs/notifications.md) has the steps. `--web-url` stays. In the API
+  `server_bot` is gone from the list of channels. Migration 000144.
 
 ### Added (v2.2.0)
 
@@ -94,8 +134,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [the guide](docs/hosts.md#search-logs).
 - (inventory) **Secrets in JSON and private keys over several lines are masked** in logs too, and a pattern
   of the policy without `_` also matches names with `_` or `-`.
-- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
-  and staged.
+- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
   tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
   a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
@@ -124,9 +163,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
   containers takes them in turn, and names each one that the time did not reach.
   A runtime that takes too long is named, and what it had said before is kept. Needs
-  `sys-containers-linux` 1.0.2, which still has to be signed and staged.
+  `sys-containers-linux` 1.0.2.
 - (inventory) **Check files has 4 minutes** instead of 80 seconds, which a desktop with many packages needs, and goes on
-  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1, which still has to be signed and staged.
+  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -231,9 +270,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Fixed (v2.2.0)
 
 - (terminal, api, scripts) In the first seconds of a new host, while its plugins are being installed, a terminal said that
-  the agent is too old. Terminals, commands and files now wait up to 8 seconds for the plugins, also in bulk tasks and
-  scheduled scripts. If they are not there by then, the error is `host_preparing` (503) and nothing was done; a bulk task has
-  `not_sent`. Without the plugin on another host a terminal says `plugin_not_installed`.
+  the agent is too old. The server now installs the plugins for terminals, commands and files first, and these wait up to
+  8 seconds for them, also in bulk tasks and scheduled scripts. If they are not there by then, the error is
+  `host_preparing` (503) and nothing was done; a bulk task has `not_sent`. Without the plugin on another host a terminal
+  says `plugin_not_installed`.
 - (ui) `Ctrl+K` finds hosts outside of a project too, a host keeps the desktop that was chosen, and *Containers* no
   longer says that all could be read when Docker refused the agent.
 - (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of

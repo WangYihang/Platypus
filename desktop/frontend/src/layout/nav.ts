@@ -128,6 +128,7 @@ export const PROJECT_NAV = named([
             { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
             { path: "settings/port-forwarding", label: "layout:nav.portForwarding", keywords: "tunnels socks proxy targets" },
             { path: "settings/remote-desktop", label: "layout:nav.remoteDesktop", keywords: "vnc rdp screen clipboard" },
+            { path: "settings/displays", label: "layout:nav.displays", needs: ["projects:settings"], keywords: "wall big screen kiosk tv link" },
         ],
     },
 ]);
@@ -146,6 +147,7 @@ export const GLOBAL_NAV = named([
             { path: "admin/users", label: "layout:nav.users", needs: ["admin:users"] },
             { path: "admin/access-control", label: "layout:nav.accessControl", needs: ["admin:roles"], keywords: "roles permissions" },
             { path: "admin/settings", label: "layout:nav.serverSettings", needs: ["admin:settings"] },
+            { path: "admin/channels", label: "layout:nav.serverChannels", needs: ["admin:settings"], keywords: "notifications messages feishu slack telegram email webhook" },
             { path: "admin/plugin-publishers", label: "layout:nav.pluginPublishers", needs: ["admin:settings"], keywords: "trust keys" },
             { path: "admin/server", label: "layout:nav.serverStatus", needs: ["admin:settings"], keywords: "metrics memory cpu goroutines uptime version" },
         ],

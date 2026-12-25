@@ -156,6 +156,12 @@ export const CHANNEL_EVENTS: readonly ChannelEvent[] = [
 ];
 
 /** An event in the words of the form; a newer server may have others. */
+/** Which alerts a channel of the server gets. */
+export function alertsFrom(least: string): string {
+    if (least === "info") return t("alerts:serverChannels.allAlerts");
+    return t(least === "critical" ? "alerts:serverChannels.only" : "alerts:serverChannels.from", { severity: severityLabel(least) });
+}
+
 export const eventLabel = (event: ChannelEvent) => (CHANNEL_EVENTS.includes(event) ? t(`alerts:event.${event}`) : event);
 
 /** A setting of a channel, as the form asks for it. */
@@ -163,6 +169,8 @@ export interface ChannelSetting {
     name: string;
     readonly label: string;
     hint: TextKey;
+    /** What it adds to messages about hosts, in few words. */
+    adds?: TextKey;
     placeholder?: string;
     optional?: boolean;
     /** It is hidden while it is typed. */
@@ -182,7 +190,7 @@ interface ChannelKindInfo {
     help?: readonly TextKey[];
 }
 
-type More = Pick<ChannelSetting, "placeholder" | "optional" | "secret" | "target" | "shown" | "onOff">;
+type More = Pick<ChannelSetting, "placeholder" | "optional" | "secret" | "target" | "shown" | "onOff" | "adds">;
 
 // The labels are in the language of the moment they are read.
 const setting = (name: string, label: TextKey, hint: TextKey, more: More): ChannelSetting => ({
@@ -202,12 +210,20 @@ const channel = (kind: ChannelKind, settings: readonly ChannelSetting[], help?: 
     get label() {
         return t(`alerts:channelKind.${kind}`);
     },
-    settings,
+    // The details in JSON always have the addresses.
+    settings: [...settings, ...ABOUT_HOSTS.filter((s) => kind !== "json" || s.name !== "addresses")],
     help,
 });
 
 /** The setting that has messages say more about their hosts. */
 export const HOST_DETAILS = "host_details";
+
+/** What messages about a host say only when it is chosen; the dialog shows them below what they add to. */
+export const ABOUT_HOSTS: readonly ChannelSetting[] = [
+    setting("addresses", "alerts:setting.addresses", "alerts:hint.addresses", { adds: "alerts:content.addresses", optional: true, onOff: true }),
+    setting("people", "alerts:setting.people", "alerts:hint.people", { adds: "alerts:content.people", optional: true, onOff: true }),
+    setting("note", "alerts:setting.note", "alerts:hint.note", { adds: "alerts:content.note", optional: true, onOff: true }),
+];
 
 /** The setting that gives the weekly summary its PDF; WeeklySummary shows it. */
 export const WEEKLY_REPORT = "weekly_report";
@@ -264,7 +280,7 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
     json: channel("json", [
         url("alerts:hint.jsonUrl"),
         signingKey("alerts:hint.jsonKey"),
-        setting(HOST_DETAILS, "alerts:setting.hostDetails", "alerts:hint.hostDetails", { optional: true, onOff: true }),
+        setting(HOST_DETAILS, "alerts:setting.hostDetails", "alerts:hint.hostDetails", { adds: "alerts:content.hostDetails", optional: true, onOff: true }),
     ]),
 };
 

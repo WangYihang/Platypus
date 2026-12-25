@@ -36,9 +36,12 @@ const maxMessageEvents = 50
 
 // ChannelEvent is an event in a message.
 type ChannelEvent struct {
-	ID    string // the same for every channel and attempt
-	Event string
-	At    int64 // Unix milliseconds
+	ID string // the same for every channel and attempt
+	// ProjectID is "" for one of an older server, which is of the project of
+	// its channel.
+	ProjectID string
+	Event     string
+	At        int64 // Unix milliseconds
 	EventData
 }
 
@@ -229,10 +232,10 @@ func userActor(ctx context.Context, tx *sql.Tx, id string) (EventActor, error) {
 	return actor, err
 }
 
-// noteEvent writes a notice for each channel of the project that wants to
-// know. It asks for the data only if there is one.
+// noteEvent writes a notice for each channel of the project, or of the server,
+// that wants to know. It asks for the data only if there is one.
 func noteEvent(ctx context.Context, tx *sql.Tx, projectID, event string, at time.Time, data func() (EventData, error)) error {
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM alert_channels WHERE project_id = ? AND enabled = 1 AND ',' || events || ',' LIKE ?`,
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM alert_channels WHERE (project_id = ? OR project_id IS NULL) AND enabled = 1 AND ',' || events || ',' LIKE ?`,
 		projectID, "%,"+event+",%")
 	if err != nil {
 		return err
@@ -254,8 +257,8 @@ func noteEvent(ctx context.Context, tx *sql.Tx, projectID, event string, at time
 		return err
 	}
 	for _, ch := range channels {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO event_notices (id, channel_id, event, at, data, due_at) VALUES (?, ?, ?, ?, ?, ?)`,
-			id.String(), ch, event, at.UnixMilli(), string(raw), at.UnixMilli()); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO event_notices (id, channel_id, project_id, event, at, data, due_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			id.String(), ch, projectID, event, at.UnixMilli(), string(raw), at.UnixMilli()); err != nil {
 			return err
 		}
 	}
@@ -324,7 +327,7 @@ func noteInspection(ctx context.Context, tx *sql.Tx, runID string, at time.Time)
 
 // DeliveryEvents returns the events of a message, the oldest first.
 func (r *AlertsRepo) DeliveryEvents(ctx context.Context, deliveryID string) ([]ChannelEvent, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, event, at, data FROM event_notices WHERE delivery_id = ? ORDER BY at, id`, deliveryID)
+	rows, err := r.db.QueryContext(ctx, `SELECT id, project_id, event, at, data FROM event_notices WHERE delivery_id = ? ORDER BY at, id`, deliveryID)
 	if err != nil {
 		return nil, fmt.Errorf("event_notices: list: %w", err)
 	}
@@ -333,7 +336,7 @@ func (r *AlertsRepo) DeliveryEvents(ctx context.Context, deliveryID string) ([]C
 	for rows.Next() {
 		var e ChannelEvent
 		var data string
-		if err := rows.Scan(&e.ID, &e.Event, &e.At, &data); err != nil {
+		if err := rows.Scan(&e.ID, &e.ProjectID, &e.Event, &e.At, &data); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(data), &e.EventData); err != nil {

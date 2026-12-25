@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // ContainerPort is a port of a container. HostPort is 0 when it is not
@@ -209,6 +210,18 @@ func (r *ContainersRepo) List(ctx context.Context, f ContainerFilter, page PageO
 		table: containerTable, cols: containerItemCols,
 		scan: scanContainer, seq: func(c *Container) int64 { return c.Seq },
 	}.page(ctx, r.db, f.HostID, where, args, page)
+}
+
+// Running counts the host's containers that ran when they were read since
+// then, 0 when they were not.
+func (r *ContainersRepo) Running(ctx context.Context, hostID string, since time.Time) (n int, at time.Time, err error) {
+	var unix int64
+	err = r.db.QueryRowContext(ctx, `SELECT s.collected_at_unix, (SELECT COUNT(*) FROM `+containerTable+` i WHERE i.host_id = s.host_id AND i.state = 'running')
+		FROM `+containersTable+` s WHERE s.host_id = ? AND s.collected_at_unix >= ?`, hostID, since.Unix()).Scan(&unix, &n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, time.Time{}, nil
+	}
+	return n, time.Unix(unix, 0), err
 }
 
 // Find returns the host's container with this ID, or ErrNotFound.

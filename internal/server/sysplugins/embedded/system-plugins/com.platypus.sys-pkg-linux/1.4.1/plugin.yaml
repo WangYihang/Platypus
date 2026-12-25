@@ -1,0 +1,82 @@
+api_version: 1
+id: com.platypus.sys-pkg-linux
+name: Package management (linux)
+version: 1.4.1
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  What the package manager of this Linux host has installed and could
+  update: apt, dnf, yum, zypper, pacman or apk, the first one found.
+
+    - list_installed(query?, max_results?): installed packages.
+    - list_upgradable(): packages with a newer version.
+    - pending_updates(): the same with repository, whether an update fixes a
+      security flaw where the package manager says so, the keys in the RPM
+      database, and apt's settings for automatic updates and for repositories
+      without a signature.
+    - changed_files(): programs and libraries whose content is not what their
+      package installed. It reads every installed file, which can take
+      minutes, so it is only done when asked for.
+    - config_checksums(paths): what the package of each of these configuration
+      files delivers: its checksum, or that the file is as delivered.
+
+  It never refreshes package lists, connects or changes a package, so an
+  answer is as old as the lists of the host. Without lists, or when the
+  package manager is busy, it says that the updates are not known. dnf 5
+  is only asked when the agent runs as root: for another user it would first
+  copy all lists.
+
+runtime:
+  type: wasm
+  entry: sys_pkg_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: list_installed
+    request:  { proto: PkgListInstalledRequest }
+    response: { proto: PkgListInstalledResponse }
+  - name: list_upgradable
+    request:  { proto: PkgListUpgradableRequest }
+    response: { proto: PkgListUpgradableResponse }
+  - name: pending_updates
+  - name: changed_files
+  - name: config_checksums
+
+# /bin/sh only runs "command -v <package manager>", "readlink -f /usr/bin/dnf"
+# and "id -u". setpriv runs zypper as nobody, and nothing else: as root zypper
+# connects even with --no-refresh. The arguments of all commands are constant
+# (src/pending.rs, src/changed.rs,
+# src/checksums.rs).
+#
+# The agent checks the command, not its arguments. sh, setpriv and the package
+# managers can start any program, so granting this list trusts the plugin's
+# code with all that the agent's user may do.
+capabilities:
+  exec:
+    commands:
+      - "/bin/sh"
+      - "/usr/bin/dpkg-query"
+      - "/usr/bin/dpkg"
+      - "/usr/bin/apt"
+      - "/usr/bin/apt-cache"
+      - "/usr/bin/apt-config"
+      - "/usr/bin/dnf"
+      - "/usr/bin/yum"
+      - "/usr/bin/rpm"
+      - "/usr/bin/zypper"
+      - "/usr/bin/setpriv"
+      - "/usr/bin/pacman"
+      - "/sbin/apk"
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 270000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_pkg_linux.wasm.minisig

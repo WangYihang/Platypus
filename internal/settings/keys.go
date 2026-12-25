@@ -64,6 +64,8 @@ const (
 	KeyBulkTaskRetentionDays = "bulk_tasks.retention_days"
 	// Alert retention.
 	KeyAlertRetentionDays = "alerts.retention_days"
+	// KeyAlertTimeZone: the time zone of the messages of a new channel.
+	KeyAlertTimeZone = "alerts.time_zone"
 
 	// KeyBackupWarnDays: the web UI warns when the last backup of the server
 	// is older. 0 = never.

@@ -503,6 +503,15 @@ func (c *Client) CreateBackupCheck(ctx context.Context, pid string, body *SaveBa
 	return call[BackupCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/backup-checks", body: body})
 }
 
+// CreateDisplay: Make a link for a display on a wall
+// Whoever has the link sees the big screen of the project, and nothing else. It works
+// while the caller may change the project, and ends for good after that or after
+// 90 days without use. A project can have 20.
+// Needs projects:settings, hosts:read and a signed-in session.
+func (c *Client) CreateDisplay(ctx context.Context, pid string, body *CreateDisplayRequest) (*NewDisplayJSON, error) {
+	return call[NewDisplayJSON](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/displays", body: body})
+}
+
 // CreateHostReport: Make a report on a host
 // Stores one document with what the server has stored about the host, and answers
 // with its entry in the list. Nothing is read from the agent, so it works for an
@@ -572,6 +581,14 @@ func (c *Client) CreateRole(ctx context.Context, body *CreateRoleRequest) (*Role
 	return call[RoleDetail](ctx, c, request{method: "POST", path: "/api/v1/admin/roles", body: body})
 }
 
+// CreateServerChannel: Create an alert channel of the server
+// Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
+// rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
+// What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+func (c *Client) CreateServerChannel(ctx context.Context, body *AlertChannelCreateRequest) (*AlertChannelView, error) {
+	return call[AlertChannelView](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_channels", body: body})
+}
+
 // CreateUser: Create a user
 // role is the role on the server. projects gives roles in projects in the same
 // step, and needs projects:settings in each. The caller must hold every
@@ -611,6 +628,12 @@ func (c *Client) DeleteAlertRule(ctx context.Context, pid string, id string) (*D
 // inventory:policy.
 func (c *Client) DeleteBackupCheck(ctx context.Context, pid string, cid string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/backup-checks/" + url.PathEscape(cid)})
+}
+
+// DeleteDisplay: Remove a display
+// Its link stops working, and its screen is empty within 15 seconds. Needs projects:settings.
+func (c *Client) DeleteDisplay(ctx context.Context, pid string, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/displays/" + url.PathEscape(id)})
 }
 
 // DeleteHostReport: Delete a report on a host
@@ -657,6 +680,12 @@ func (c *Client) DeleteResumableSchedule(ctx context.Context, pid string, sid st
 // Needs admin:roles.
 func (c *Client) DeleteRole(ctx context.Context, slug string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/admin/roles/" + url.PathEscape(slug)})
+}
+
+// DeleteServerChannel: Delete an alert channel of the server
+// Needs admin:settings. Its messages are deleted too, also those not sent yet.
+func (c *Client) DeleteServerChannel(ctx context.Context, id string) (*DeletedAlertChannel, error) {
+	return call[DeletedAlertChannel](ctx, c, request{method: "DELETE", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id)})
 }
 
 // DeleteUser: Delete a user
@@ -2180,6 +2209,17 @@ func (c *Client) ListConfigAudits(ctx context.Context, pid string, hid string, q
 	return call[ListConfigAuditsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/config-audits", query: query(q)})
 }
 
+// ListDisplaysAnswer is the answer of ListDisplays.
+type ListDisplaysAnswer struct {
+	Displays []DisplayLinkJSON `json:"displays,omitzero"`
+}
+
+// ListDisplays: List the links for displays of a project
+// Needs projects:settings.
+func (c *Client) ListDisplays(ctx context.Context, pid string) (*ListDisplaysAnswer, error) {
+	return call[ListDisplaysAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/displays"})
+}
+
 // ListEnrollmentTokensQuery is what ListEnrollmentTokens can be asked for.
 type ListEnrollmentTokensQuery struct {
 	// Also revoked, used up and expired ones
@@ -3276,6 +3316,35 @@ func (c *Client) ListSecurityScans(ctx context.Context, pid string, hid string, 
 	return call[ListSecurityScansAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/security-scans", query: query(q)})
 }
 
+// ListServerChannelDeliveriesQuery is what ListServerChannelDeliveries can be asked for.
+type ListServerChannelDeliveriesQuery struct {
+	// page size (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ListServerChannelDeliveries: List the messages to an alert channel of the server
+// Needs admin:settings. The latest first.
+func (c *Client) ListServerChannelDeliveries(ctx context.Context, id string, q *ListServerChannelDeliveriesQuery) (*AlertChannelDeliveriesPage, error) {
+	return call[AlertChannelDeliveriesPage](ctx, c, request{method: "GET", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id) + "/deliveries", query: query(q)})
+}
+
+// ListServerChannelsQuery is what ListServerChannels can be asked for.
+type ListServerChannelsQuery struct {
+	// page size (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ListServerChannels: List the alert channels of the server
+// Needs admin:settings. These channels are told of all projects. The oldest first, without the values
+// of the settings.
+func (c *Client) ListServerChannels(ctx context.Context, q *ListServerChannelsQuery) (*AlertChannelsPage, error) {
+	return call[AlertChannelsPage](ctx, c, request{method: "GET", path: "/api/v1/admin/alert_channels", query: query(q)})
+}
+
 // ListSessionsQuery is what ListSessions can be asked for.
 type ListSessionsQuery struct {
 	// Only open (true) or closed (false) ones
@@ -3492,7 +3561,8 @@ type LookOnTerminalQuery struct {
 // Of a desktop, a binary message is one update of the picture: messages of RFB,
 // each after its length in 32 bits (little-endian), as one frame of zstd. What the
 // guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
-// {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+// {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+// {"type": "alive"} comes every 5 seconds as long as the agent answers.
 // Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
 // To type needs hosts:exec too, and at a desktop desktops:open instead.
 func (c *Client) LookOnTerminal(ctx context.Context, pid string, id string, q *LookOnTerminalQuery) error {
@@ -3556,6 +3626,8 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 type OpenDesktopQuery struct {
 	// What the user was told about the recording: another value than it is ends the desktop
 	Recorded *bool `url:"recorded"`
+	// With true, a text message {type: alive} comes every 5 seconds as long as the agent answers; those of the desktop are binary
+	Alive *bool `url:"alive"`
 	// Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal
 	TellID *bool `url:"tell_id"`
 	// For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>
@@ -3703,11 +3775,43 @@ func (c *Client) PluginUpgradePreview(ctx context.Context, pid string, agentID s
 	return call[PluginUpgradePreview](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade_preview", body: body})
 }
 
+// PreviewHostMessage: Preview a message about a host
+// Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,
+// activity:read. Sends and stores nothing. A template that cannot be used is no error of
+// the request: the answer has the problem with its line. fields are those that a template
+// may have with these settings.
+func (c *Client) PreviewHostMessage(ctx context.Context, pid string, body *PreviewHostMessageFields) (*HostPreview, error) {
+	return call[HostPreview](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_channels/preview", body: body})
+}
+
+// PreviewServerHostMessage: Preview a message about a host for a channel of the server
+// Needs admin:settings, and with host_id the permissions of the preview of a project's
+// channel in all projects.
+func (c *Client) PreviewServerHostMessage(ctx context.Context, body *PreviewHostMessageFields) (*HostPreview, error) {
+	return call[HostPreview](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_channels/preview", body: body})
+}
+
+// ProjectDisplay: Read what a big screen shows of a project
+// Its hosts by place, the open alerts and what the hosts use, in one small answer:
+// no addresses, no titles of alerts and no people. It counts the hosts and alerts
+// that the caller may see, and is up to 10 seconds old. Needs hosts:read.
+func (c *Client) ProjectDisplay(ctx context.Context, pid string) (*Display, error) {
+	return call[Display](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/display"})
+}
+
 // PutFileWatch: Change which files a project watches
 // Replaces the project's own paths, at most 50, and the defaults that are off. The
 // next scan of each host uses it. Needs inventory:policy.
 func (c *Client) PutFileWatch(ctx context.Context, pid string, body *PutFileWatchRequest) (*FileWatchView, error) {
 	return call[FileWatchView](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/file-watch", body: body})
+}
+
+// ReadDisplay: Read what a display on a wall shows
+// The bearer token is the secret of a link for a display (create_display). The hosts
+// are named only if the link says so. The code display_ended says that the link does
+// not work, or not any more; every other error may pass. A link may ask 30 times a minute.
+func (c *Client) ReadDisplay(ctx context.Context) (*Display, error) {
+	return call[Display](ctx, c, request{method: "GET", path: "/api/v1/display"})
 }
 
 // ReadHostLists: Read packages, services or listening ports for a comparison
@@ -3992,6 +4096,12 @@ func (c *Client) RetryAlertDelivery(ctx context.Context, pid string, id string) 
 // nothing while they are being installed already. Needs plugins:manage.
 func (c *Client) RetryPreparation(ctx context.Context, pid string, hid string) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/preparation/retry"})
+}
+
+// RetryServerDelivery: Send a failed message of the server again
+// Needs admin:settings. The message goes out within seconds, with all its attempts.
+func (c *Client) RetryServerDelivery(ctx context.Context, id string) (*RetriedAlertDelivery, error) {
+	return call[RetriedAlertDelivery](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_deliveries/" + url.PathEscape(id) + "/retry"})
 }
 
 // RevokeEnrollmentTokenQuery is what RevokeEnrollmentToken can be asked for.
@@ -4475,6 +4585,12 @@ func (c *Client) TestAlertChannel(ctx context.Context, pid string, id string) (*
 	return call[AlertChannelTest](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_channels/" + url.PathEscape(id) + "/test"})
 }
 
+// TestServerChannel: Send a test message to an alert channel of the server
+// Needs admin:settings. It waits for the answer of the receiver.
+func (c *Client) TestServerChannel(ctx context.Context, id string) (*AlertChannelTest, error) {
+	return call[AlertChannelTest](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id) + "/test"})
+}
+
 // Topology: Get a project's topology
 // The hosts of the project and how they are connected, live and as last
 // stored. Needs hosts:read.
@@ -4602,6 +4718,12 @@ func (c *Client) UpdateRecording(ctx context.Context, pid string, id string, bod
 // (and code). Needs admin:roles.
 func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRequest) (*RoleDetail, error) {
 	return call[RoleDetail](ctx, c, request{method: "PATCH", path: "/api/v1/admin/roles/" + url.PathEscape(slug), body: body})
+}
+
+// UpdateServerChannel: Change an alert channel of the server
+// Needs admin:settings. Absent fields stay.
+func (c *Client) UpdateServerChannel(ctx context.Context, id string, body *AlertChannelFields) (*AlertChannelView, error) {
+	return call[AlertChannelView](ctx, c, request{method: "PATCH", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id), body: body})
 }
 
 // UpdateUser: Change the role or password of a user

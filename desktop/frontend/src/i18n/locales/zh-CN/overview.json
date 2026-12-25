@@ -42,9 +42,7 @@
         "none": "没有位置已知的主机",
         "noAddress_other": "服务端看不到 {{count}} 台主机的公网地址。",
         "unknown_other": "位置库里没有 {{count}} 台主机的地址。",
-        "source": "按 IP 地址估计的大致位置。数据：GeoNames、Natural Earth。",
-        "places_other": "{{count}} 个地点",
-        "nowhere_other": "，{{count}} 台主机不在地图上"
+        "source": "按 IP 地址估计的大致位置。数据：GeoNames、Natural Earth。"
     },
     "hostsFailed": "无法加载主机",
     "attention": {
@@ -130,5 +128,19 @@
         "env": "环境变量",
         "shell": "shell",
         "webapp": "Web 应用"
-    }
+    },
+    "hostViews": {
+        "flat": "平面",
+        "globe": "地球仪",
+        "topology": "拓扑",
+        "automatic": "按主机分布自动选择"
+    },
+    "places": {
+        "place": "地点",
+        "hosts": "主机",
+        "offline": "离线",
+        "alerts": "告警",
+        "elsewhere": "位置未知"
+    },
+    "bigScreen": "大屏模式"
 }

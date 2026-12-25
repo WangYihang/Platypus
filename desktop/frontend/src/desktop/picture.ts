@@ -18,7 +18,10 @@ export class Picture {
     private constructor(
         readonly rfb: RFBType,
         private readonly wire: Wire,
-    ) {}
+        readonly canvas: HTMLCanvasElement,
+    ) {
+        this.control();
+    }
 
     static async open(at: HTMLElement, width: number, height: number): Promise<Picture> {
         const { default: RFB } = await import("@novnc/novnc");
@@ -29,9 +32,8 @@ export class Picture {
             close: () => queueMicrotask(() => wire.onclose?.({ code: 1000, reason: "" })),
         };
         const rfb = new RFB(at, wire as unknown as WebSocket);
-        rfb.viewOnly = true;
         rfb.scaleViewport = true;
-        const picture = new Picture(rfb, wire);
+        const picture = new Picture(rfb, wire, at.querySelector("canvas")!);
         const connected = new Promise((done) => rfb.addEventListener("connect", done));
         picture.show(new TextEncoder().encode("RFB 003.008\n"));
         picture.show(new Uint8Array([1, 1]));
@@ -63,6 +65,8 @@ export class Picture {
             if (INPUT.has(message[0]!)) to?.(message.slice());
         };
         this.rfb.viewOnly = !to;
+        // noVNC catches the mouse of the whole page at a click, viewOnly or not.
+        this.canvas.style.pointerEvents = to ? "" : "none";
     }
 
     close() {

@@ -1,4 +1,4 @@
-// Which names stand on the map. A name is below its marker and must touch
+// Which names stand on the map. A name is below or above its marker and must touch
 // neither another marker nor another name.
 
 /** A marker in sight, in pixels, with its name. */
@@ -35,24 +35,27 @@ const touch = (a: Box, b: Box, room: number) =>
 
 const markerBox = ({ x, y, size }: Labelled): Box => ({ x, y, width: size, height: size });
 
-const labelBox = ({ x, y, size, width }: Labelled): Box => ({
-    x,
-    y: y + size / 2 + LABEL_GAP + LABEL_HEIGHT / 2,
-    width,
-    height: LABEL_HEIGHT,
-});
+/** A name goes above its marker, clear of the badge, if there is no room below. */
+export type Side = "below" | "above";
+export const labelTop = (size: number, side: Side) => (side === "below" ? size / 2 + LABEL_GAP : -size / 2 - LABEL_GAP - LABEL_HEIGHT - 6);
 
-/** visibleLabels are the markers whose name has room. Of two names in each
- *  other's way, the one with more hosts stays. */
-export function visibleLabels<T extends Labelled>(markers: readonly T[]): Set<T> {
-    const visible = new Map<T, Box>();
+const labelBox = ({ x, y, size, width }: Labelled, side: Side): Box => ({ x, y: y + labelTop(size, side) + LABEL_HEIGHT / 2, width, height: LABEL_HEIGHT });
+
+/** visibleLabels are the markers whose name has room, and where. Of two names
+ *  in each other's way, the one with more hosts stays. */
+export function visibleLabels<T extends Labelled>(markers: readonly T[]): Map<T, Side> {
+    const visible = new Map<T, { box: Box; side: Side }>();
     for (const m of [...markers].sort((a, b) => b.hosts - a.hosts)) {
-        const box = labelBox(m);
         const room = m.shown ? KEEP : COME;
-        const free =
-            markers.every((o) => o === m || !touch(box, markerBox(o), room)) &&
-            [...visible.values()].every((o) => !touch(box, o, room));
-        if (free) visible.set(m, box);
+        for (const side of ["below", "above"] as const) {
+            const box = labelBox(m, side);
+            const free =
+                markers.every((o) => o === m || !touch(box, markerBox(o), room)) &&
+                [...visible.values()].every((o) => !touch(box, o.box, room));
+            if (!free) continue;
+            visible.set(m, { box, side });
+            break;
+        }
     }
-    return new Set(visible.keys());
+    return new Map([...visible].map(([m, { side }]) => [m, side]));
 }

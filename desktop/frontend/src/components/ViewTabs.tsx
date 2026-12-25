@@ -4,7 +4,7 @@ import { useShownTab } from "@/lib/shownTab";
 interface Props<V extends string> {
     value: V;
     onChange: (value: V) => void;
-    options: readonly { value: V; label: string }[];
+    options: readonly { value: V; label: string; title?: string }[];
     /** Each view is a page: the arrow keys only move the focus, and Enter
      *  opens. Otherwise a click, which also focuses, would open it twice
      *  before the router has moved. */
@@ -27,7 +27,7 @@ export default function ViewTabs<V extends string>({ value, onChange, options, p
             <TabsList ref={list} className="h-8" {...rest}>
                 {options.map((o) => (
                     // The view is not a panel of these tabs.
-                    <TabsTrigger key={o.value} value={o.value} aria-controls={undefined}>
+                    <TabsTrigger key={o.value} value={o.value} title={o.title} aria-controls={undefined}>
                         {o.label}
                     </TabsTrigger>
                 ))}

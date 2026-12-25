@@ -304,6 +304,9 @@ func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role, ch
 	if err := check.of(ctx, tx, string(role)); err != nil {
 		return err
 	}
+	if err := endDisplays(ctx, tx); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

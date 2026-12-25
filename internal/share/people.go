@@ -103,6 +103,8 @@ func (o *Owner) Allow(guest int) {
 	}
 	may, stop, err := t.guest.person.BeginTyping()
 	var late bool
+	// Until the turn has begun: what the guest types once they are told waits for it.
+	s.turn.Lock()
 	s.change(func() func() {
 		switch {
 		case s.typing != t: // taken back meanwhile
@@ -114,13 +116,16 @@ func (o *Owner) Allow(guest int) {
 		}
 		return nil
 	})
+	if !late && err == nil {
+		s.beginTurn(t)
+	}
+	s.turn.Unlock()
 	if late {
 		stop()
 		t.guest.person.TypingEnded(0, 0, TakenBack)
 		return
 	}
 	if err == nil {
-		s.beginTurn(t)
 		context.AfterFunc(may, func() { s.end(t, NoAccess) })
 	}
 }

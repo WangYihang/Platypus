@@ -184,6 +184,8 @@ export const qk = {
         ["alerts", projectId, "channels"] as const,
     alertMutes: (projectId: string, query: object) =>
         ["alerts", projectId, "mutes", query] as const,
+    hostPreview: (projectId: string, message: string, host: string, online: boolean) =>
+        ["host-preview", projectId, message, host, online] as const,
     channelDeliveries: (projectId: string, id: string) =>
         ["alerts", projectId, "channels", id, "deliveries"] as const,
     alert: (projectId: string, id: string) =>
@@ -252,6 +254,7 @@ export const qk = {
     // --- Admin (server-wide) -------------------------------------
     adminUsers: () => ["adminUsers"] as const,
     accountLinks: () => ["accountLinks"] as const,
+    displays: (projectID: string) => ["displays", projectID] as const,
     linkPurpose: (secret: string) => ["linkPurpose", secret] as const,
     globalRoles: (userId: string | undefined) => ["globalRoles", userId] as const,
     adminRoles: () => ["adminRoles"] as const,

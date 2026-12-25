@@ -34,7 +34,7 @@ const update = (id: string, version: string, behind: number) => ({
     behind_agent_ids: ["agent-web-fra-01", "agent-api-fra-01"],
 });
 
-const place = (country: string, city: string, lat: number, lon: number, hosts: number, online = hosts) => ({
+const place = (country: string, city: string, lat: number, lon: number, hosts: number, online = hosts, alerts = 0) => ({
     id: `${country}|${city}|${city}`,
     country,
     country_code: country,
@@ -45,6 +45,7 @@ const place = (country: string, city: string, lat: number, lon: number, hosts: n
     lon,
     hosts,
     online,
+    alerts,
 });
 
 const HOURLY = [6, 7, 9, 8, 5, 4, 3, 2, 2, 1, 1, 0, 1, 2, 2, 4, 7, 9, 11, 12, 10, 8, 11, 6];
@@ -100,8 +101,9 @@ export function busyProject() {
                 place("US", "San Jose", 37.3, -121.9, 3),
                 place("BR", "São Paulo", -23.5, -46.6, 1),
             ],
-            no_address: { hosts: 1, online: 1 },
-            unknown: { hosts: 0, online: 0 },
+            no_address: { hosts: 1, online: 1, alerts: 0 },
+            unknown: { hosts: 0, online: 0, alerts: 0 },
+            through_others: 0,
             database: true,
         },
         stats: {
@@ -201,6 +203,44 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
         return reply(route, { ...info, public_addr: "platypus.example.com:9443" });
     });
     return { asked, broken, release };
+}
+
+/** busyDisplay is a project on the big screen. */
+export function busyDisplay() {
+    const now = Date.now();
+    const use = (average: number, over_80: number, over_90: number, top: Record<string, number>) => ({
+        average, over_80, over_90, hosts: 15, top: Object.entries(top).map(([host, percent]) => ({ host, percent })),
+    });
+    const alert = (severity: string, kind: string, host: string, place: string, minutes: number, more = {}) => ({ severity, kind, host, place, opened_at_ms: now - minutes * 60_000, ...more });
+    // A backup that begins 20 minutes ago.
+    const cpu = [22, 24, 21, 23, 27, 25, 22, 21, 24, 26, 23, 22, 28, 41, 44, 39, 43, 37, 30, 27];
+    return {
+        project: "Default", version: "v2.3.0", at_ms: now, names: true, hosts: 18, online: 15,
+        places: [
+            place("DE", "Frankfurt", 50.1, 8.7, 8, 7, 3),
+            place("NL", "Amsterdam", 52.4, 4.9, 4, 2, 2),
+            place("SG", "Singapore", 1.35, 103.8, 2),
+            place("US", "San Jose", 37.3, -121.9, 3),
+            place("BR", "São Paulo", -23.5, -46.6, 1),
+        ].map((p) => (p.alerts > 0 ? { ...p, worst_alert: "high" } : p)),
+        elsewhere: { hosts: 0, online: 0, alerts: 0 },
+        alerts: {
+            open: 5, by_severity: { high: 2, medium: 3 },
+            worst: [
+                alert("high", "service_failed", "db-fra-01", "DE|Frankfurt|Frankfurt", 34),
+                alert("high", "backup_problem", "files-ams-01", "NL|Amsterdam|Amsterdam", 6 * HOUR),
+                alert("medium", "usage_high", "db-fra-02", "DE|Frankfurt|Frankfurt", 71, { what: "disk", percent: 91 }),
+                alert("medium", "host_offline", "ci-ams-03", "NL|Amsterdam|Amsterdam", 12),
+                alert("medium", "host_offline", "cache-fra-01", "DE|Frankfurt|Frankfurt", 2 * HOUR),
+            ],
+        },
+        usage: {
+            cpu: use(27, 0, 0, { "build-mac-01": 74, "db-fra-01": 61, "web-fra-01": 38, "api-fra-01": 33 }),
+            memory: use(48, 1, 0, { "db-fra-01": 83, "db-fra-02": 77, "api-fra-01": 64, "web-fra-01": 52 }),
+            disk: use(44, 2, 1, { "db-fra-02": 91, "files-ams-01": 82, "build-mac-01": 63, "web-fra-02": 51 }),
+            hour: cpu.map((value, i) => ({ at_ms: now - (cpu.length - i) * 180_000, cpu: value, memory: 47 + (i > 12 ? 1 : 0) })),
+        },
+    };
 }
 
 // fakeTopology answers with eight hosts, two of them behind another one, and

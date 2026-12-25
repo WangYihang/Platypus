@@ -437,6 +437,17 @@ export class Operations {
     }
 
     /**
+     * Make a link for a display on a wall
+     * Whoever has the link sees the big screen of the project, and nothing else. It works
+     * while the caller may change the project, and ends for good after that or after
+     * 90 days without use. A project can have 20.
+     * Needs projects:settings, hosts:read and a signed-in session.
+     */
+    createDisplay(pid: string, body: t.CreateDisplayRequest): Promise<t.NewDisplayJSON> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/displays`, { body });
+    }
+
+    /**
      * Make a report on a host
      * Stores one document with what the server has stored about the host, and answers
      * with its entry in the list. Nothing is read from the agent, so it works for an
@@ -522,6 +533,16 @@ export class Operations {
     }
 
     /**
+     * Create an alert channel of the server
+     * Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
+     * rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
+     * What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+     */
+    createServerChannel(body: t.AlertChannelCreateRequest): Promise<t.AlertChannelView> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels`, { body });
+    }
+
+    /**
      * Create a user
      * role is the role on the server. projects gives roles in projects in the same
      * step, and needs projects:settings in each. The caller must hold every
@@ -572,6 +593,14 @@ export class Operations {
      */
     deleteBackupCheck(pid: string, cid: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/backup-checks/${encodeURIComponent(cid)}`);
+    }
+
+    /**
+     * Remove a display
+     * Its link stops working, and its screen is empty within 15 seconds. Needs projects:settings.
+     */
+    deleteDisplay(pid: string, id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/displays/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -632,6 +661,14 @@ export class Operations {
      */
     deleteRole(slug: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/admin/roles/${encodeURIComponent(slug)}`);
+    }
+
+    /**
+     * Delete an alert channel of the server
+     * Needs admin:settings. Its messages are deleted too, also those not sent yet.
+     */
+    deleteServerChannel(id: string): Promise<t.DeletedAlertChannel> {
+        return this.#http.json("DELETE", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -1759,6 +1796,14 @@ export class Operations {
     }
 
     /**
+     * List the links for displays of a project
+     * Needs projects:settings.
+     */
+    listDisplays(pid: string): Promise<{ displays?: t.DisplayLinkJSON[] }> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/displays`);
+    }
+
+    /**
      * List enrollment tokens
      * Newest first, without the tokens themselves. Needs hosts:enroll.
      */
@@ -2272,6 +2317,23 @@ export class Operations {
     }
 
     /**
+     * List the messages to an alert channel of the server
+     * Needs admin:settings. The latest first.
+     */
+    listServerChannelDeliveries(id: string, query?: ListServerChannelDeliveriesQuery): Promise<t.AlertChannelDeliveriesPage> {
+        return this.#http.json("GET", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}/deliveries`, { query });
+    }
+
+    /**
+     * List the alert channels of the server
+     * Needs admin:settings. These channels are told of all projects. The oldest first, without the values
+     * of the settings.
+     */
+    listServerChannels(query?: ListServerChannelsQuery): Promise<t.AlertChannelsPage> {
+        return this.#http.json("GET", `/api/v1/admin/alert_channels`, { query });
+    }
+
+    /**
      * List the connections of the hosts of a project
      * Newest first unless sort says otherwise. next_cursor is "" on the last
      * page. Needs hosts:read.
@@ -2393,7 +2455,8 @@ export class Operations {
      * Of a desktop, a binary message is one update of the picture: messages of RFB,
      * each after its length in 32 bits (little-endian), as one frame of zstd. What the
      * guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
-     * {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+     * {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+     * {"type": "alive"} comes every 5 seconds as long as the agent answers.
      * Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
      * To type needs hosts:exec too, and at a desktop desktops:open instead.
      */
@@ -2612,12 +2675,52 @@ export class Operations {
     }
 
     /**
+     * Preview a message about a host
+     * Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,
+     * activity:read. Sends and stores nothing. A template that cannot be used is no error of
+     * the request: the answer has the problem with its line. fields are those that a template
+     * may have with these settings.
+     */
+    previewHostMessage(pid: string, body: t.PreviewHostMessageFields): Promise<t.HostPreview> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alert_channels/preview`, { body });
+    }
+
+    /**
+     * Preview a message about a host for a channel of the server
+     * Needs admin:settings, and with host_id the permissions of the preview of a project's
+     * channel in all projects.
+     */
+    previewServerHostMessage(body: t.PreviewHostMessageFields): Promise<t.HostPreview> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels/preview`, { body });
+    }
+
+    /**
+     * Read what a big screen shows of a project
+     * Its hosts by place, the open alerts and what the hosts use, in one small answer:
+     * no addresses, no titles of alerts and no people. It counts the hosts and alerts
+     * that the caller may see, and is up to 10 seconds old. Needs hosts:read.
+     */
+    projectDisplay(pid: string): Promise<t.Display> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/display`);
+    }
+
+    /**
      * Change which files a project watches
      * Replaces the project's own paths, at most 50, and the defaults that are off. The
      * next scan of each host uses it. Needs inventory:policy.
      */
     putFileWatch(pid: string, body: t.PutFileWatchRequest): Promise<t.FileWatchView> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/file-watch`, { body });
+    }
+
+    /**
+     * Read what a display on a wall shows
+     * The bearer token is the secret of a link for a display (create_display). The hosts
+     * are named only if the link says so. The code display_ended says that the link does
+     * not work, or not any more; every other error may pass. A link may ask 30 times a minute.
+     */
+    readDisplay(): Promise<t.Display> {
+        return this.#http.json("GET", `/api/v1/display`);
     }
 
     /**
@@ -2929,6 +3032,14 @@ export class Operations {
      */
     retryPreparation(pid: string, hid: string): Promise<void> {
         return this.#http.none("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/preparation/retry`);
+    }
+
+    /**
+     * Send a failed message of the server again
+     * Needs admin:settings. The message goes out within seconds, with all its attempts.
+     */
+    retryServerDelivery(id: string): Promise<t.RetriedAlertDelivery> {
+        return this.#http.json("POST", `/api/v1/admin/alert_deliveries/${encodeURIComponent(id)}/retry`);
     }
 
     /**
@@ -3359,6 +3470,14 @@ export class Operations {
     }
 
     /**
+     * Send a test message to an alert channel of the server
+     * Needs admin:settings. It waits for the answer of the receiver.
+     */
+    testServerChannel(id: string): Promise<t.AlertChannelTest> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}/test`);
+    }
+
+    /**
      * Get a project's topology
      * The hosts of the project and how they are connected, live and as last
      * stored. Needs hosts:read.
@@ -3492,6 +3611,14 @@ export class Operations {
      */
     updateRole(slug: string, body: t.UpdateRoleRequest): Promise<t.RoleDetail> {
         return this.#http.json("PATCH", `/api/v1/admin/roles/${encodeURIComponent(slug)}`, { body });
+    }
+
+    /**
+     * Change an alert channel of the server
+     * Needs admin:settings. Absent fields stay.
+     */
+    updateServerChannel(id: string, body: t.AlertChannelFields): Promise<t.AlertChannelView> {
+        return this.#http.json("PATCH", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}`, { body });
     }
 
     /**
@@ -4731,6 +4858,22 @@ export interface ListSecurityScansQuery {
     limit?: number;
 }
 
+/** What listServerChannelDeliveries can be asked for. */
+export interface ListServerChannelDeliveriesQuery {
+    /** page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
+}
+
+/** What listServerChannels can be asked for. */
+export interface ListServerChannelsQuery {
+    /** page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
+}
+
 /** What listSessions can be asked for. */
 export interface ListSessionsQuery {
     /** Only open (true) or closed (false) ones */
@@ -4827,6 +4970,8 @@ export interface LookOnTerminalQuery {
 export interface OpenDesktopQuery {
     /** What the user was told about the recording: another value than it is ends the desktop */
     recorded?: boolean;
+    /** With true, a text message {type: alive} comes every 5 seconds as long as the agent answers; those of the desktop are binary */
+    alive?: boolean;
     /** Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal */
     tell_id?: boolean;
     /** For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256> */

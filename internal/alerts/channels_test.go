@@ -294,7 +294,7 @@ func TestChannelLateMessages(t *testing.T) {
 		}
 	}
 	late := storage.NoticedAlert{Event: storage.AlertEventOpened, Alert: &storage.Alert{State: storage.AlertResolved, FinishedAt: r.now.UnixMilli()}}
-	if line := (message{}).alertLine(late, false); !strings.Contains(line, "It is over since 20") {
+	if line := (message{clock: message{}.newClock()}).alertLine(late, false); !strings.Contains(line, "It is over since ") {
 		t.Errorf("line %q", line)
 	}
 }

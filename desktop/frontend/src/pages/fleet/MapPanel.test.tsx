@@ -27,17 +27,19 @@ const place = (over: Partial<HostPlace>): HostPlace => ({
     lon: 0,
     hosts: 1,
     online: 1,
+    alerts: 0,
     ...over,
 });
-const SUZHOU = place({ country: "中国", country_code: "CN", province: "江苏省", city: "苏州市", lat: 31, lon: 120, hosts: 3, online: 2 });
+const SUZHOU = place({ country: "中国", country_code: "CN", province: "江苏省", city: "苏州市", lat: 31, lon: 120, hosts: 3, online: 2, alerts: 2, worst_alert: "high" });
 const NEW_YORK = place({ country: "United States", country_code: "US", province: "New York", precision: "province", lat: 42, lon: -74, online: 0 });
-const NONE = { hosts: 0, online: 0 };
+const NONE = { hosts: 0, online: 0, alerts: 0 };
 
 async function show(over: Partial<HostPlaces> = {}) {
     vi.mocked(listHostPlaces).mockResolvedValue({
         places: [SUZHOU, NEW_YORK],
-        no_address: { hosts: 5, online: 3 },
+        no_address: { hosts: 5, online: 3, alerts: 0 },
         unknown: NONE,
+        through_others: 0,
         database: true,
         ...over,
     });
@@ -70,9 +72,9 @@ beforeEach(() => {
 describe("MapPanel", () => {
     it("names every place on the map and in the list, and counts the hosts at none", async () => {
         await show();
-        expect(map().getByRole("button", { name: "苏州市, 3 hosts, 2 online" })).toBeVisible();
+        expect(map().getByRole("button", { name: "苏州市, 3 hosts, 2 online, 2 open alerts, the worst high" })).toBeVisible();
         expect(map().getByRole("button", { name: "New York, city not known, 1 host, 0 online" })).toBeVisible();
-        expect(list().getByRole("button", { name: "苏州市, 江苏省 · 中国, 3 hosts, 2 online" })).toBeVisible();
+        expect(list().getByRole("button", { name: "苏州市, 江苏省 · 中国, 3 hosts, 2 online, 2 open alerts, the worst high" })).toBeVisible();
         expect(list().getByRole("button", { name: "No public address, 5 hosts, 3 online" })).toBeVisible();
         expect(list().queryByText("Unknown place")).not.toBeInTheDocument();
     });
@@ -116,7 +118,7 @@ describe("MapPanel", () => {
     });
 
     it("says that no place is known, with the hosts still counted", async () => {
-        await show({ places: [], unknown: { hosts: 2, online: 0 } });
+        await show({ places: [], unknown: { hosts: 2, online: 0, alerts: 0 } });
         expect(screen.getByText("No host has an address with a known place.")).toBeVisible();
         expect(list().getByRole("button", { name: "Unknown place, 2 hosts, 0 online" })).toBeVisible();
     });

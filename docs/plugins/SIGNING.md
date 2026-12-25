@@ -50,9 +50,11 @@ leaves out when the first host connects.
 
 ## What gets signed
 
-Every plugin is built and signed again, so files of unchanged ones differ too.
-Hosts keep those they have, as the version is the same.
+Every plugin is built and signed again. The same compiler makes the same bytes,
+so the diff shows only the plugins that changed. The wasm in the server was made
+with `rustc 1.93.0-nightly (53732d5e0 2025-11-20)`; if you sign with another one, write it here.
+Files of unchanged plugins then differ too, and hosts keep those they have, as the version is the same.
 
-`plugins:changes` compares sources, not the wasm in the server, which comes
+`plugins:changes` compares sources, not the wasm in the server, which may come
 from another compiler. Where a source differs under the same version it builds
 both, without line numbers: a comment or a test is no change.

@@ -71,6 +71,7 @@
 | `platypus_last_backup_timestamp_seconds` | | 上次[备份](backup.md)服务端的时间。第一次备份之前没有这个指标。 |
 | `platypus_db_file_size_bytes` | `file` = `db`、`wal` | SQLite 文件的大小。 |
 | `platypus_db_query_duration_seconds` | `query` | 服务端自己的小查询用了多久，可以大致看出数据库有多快。 |
+| `platypus_activity_lost_total` | `reason` = `queue_full`、`refused`、`server_ended` | 未能写入活动日志的记录数。每一条都在服务端日志中注明：`activity.lost`。 |
 | `platypus_log_ingest_lines_total` | `level`、`source` = `agent`、`plugin` | 从 agent 收到的[日志行数](#agent-日志转发)。 |
 | `platypus_log_ingest_bytes_total` | | 它们的大小。 |
 | `platypus_log_ingest_dropped_total` | `reason` = `rate_limited`、`below_level`、`batch_too_large` | 服务端丢弃的行数。 |

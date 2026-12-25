@@ -155,6 +155,16 @@ func bothExamples(t *testing.T) []oneMessage {
 	add("many hosts, back by now", message{hosts: hosts, hostsAll: storage.HostCounts{Offline: 12}})
 	add("more than were read", message{hosts: hosts, hostsAll: storage.HostCounts{Offline: 6000}})
 
+	add("of two projects", message{
+		projects: map[string]*storage.Project{"p": {Name: "Shop"}, "q": {Name: "Lab"}}, total: map[string]int{storage.AlertEventOpened: 1},
+		listed: []storage.NoticedAlert{func() storage.NoticedAlert {
+			a := alert(storage.AlertUsageHigh, storage.AlertEventOpened, "web-01")
+			a.ProjectID = "p"
+			return a
+		}()},
+		hosts: []storage.NoticedHost{{ID: "1", ProjectID: "p", Name: "web-02", At: ms}, {ID: "2", ProjectID: "q", Name: "ci-01", Online: true, At: ms}}, hostsAll: storage.HostCounts{Online: 1, Offline: 1},
+	})
+
 	web, alice := &storage.EventHost{ID: "h", Name: "web-01"}, storage.EventActor{Type: "user", Name: "alice"}
 	events := map[string][]storage.EventData{
 		storage.EventHostPending:  {{Host: web}, {Host: web, Conflict: true}},

@@ -115,6 +115,8 @@ type Deps struct {
 	// SetupLimiter limits refused attempts to set the server up, by address.
 	// Nil disables it.
 	SetupLimiter Limiter
+	// DisplayLimiter limits the requests of each link of a display. Nil disables it.
+	DisplayLimiter Limiter
 	// FirstRefusal says whether an address was not refused in this way for a
 	// while. Only then a refusal that anybody can cause gets an activity row.
 	// Nil records all.
@@ -188,6 +190,7 @@ type Service struct {
 	// logReads says which reads of a container's log have an activity row.
 	logReads    partReads
 	logSearches logSearches
+	displays    displayCache
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
@@ -223,6 +226,7 @@ type Service struct {
 	codes            authn.Codes
 	passwordThrottle LoginThrottle
 	setupLimiter     Limiter
+	displayLimiter   Limiter
 	firstRefusal     func(kind, ip string) bool
 	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
 	keepSignedIn     func(context.Context, *authz.Principal) error
@@ -243,16 +247,22 @@ type Service struct {
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 
-	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
-	ListHosts     *Op[ListHostsRequest, ListHostsResult]
-	HostFilters   *Op[ProjectRequest, storage.HostFacets]
-	HostPlaces    *Op[ProjectRequest, HostPlacesResult]
-	HostsRevision *Op[HostsRevisionRequest, HostsRevisionResult]
-	GetHost       *Op[GetHostRequest, HostView]
-	ListProcesses *Op[ListProcessesRequest, ListProcessesResult]
-	FsList        *Op[FsListRequest, FsListResult]
-	FsRead        *Op[FsReadRequest, FsReadResult]
-	Exec          *Op[ExecRequest, ExecResult]
+	ListProjects *Op[ListProjectsRequest, ListProjectsResult]
+	ListHosts    *Op[ListHostsRequest, ListHostsResult]
+	HostFilters  *Op[ProjectRequest, storage.HostFacets]
+	HostPlaces   *Op[ProjectRequest, HostPlacesResult]
+	// ProjectDisplay is a project on a big screen.
+	ProjectDisplay *Op[ProjectRequest, Display]
+	ListDisplays   *Op[ProjectRequest, DisplayLinks]
+	CreateDisplay  *Op[CreateDisplayRequest, NewDisplay]
+	DeleteDisplay  *Op[DisplayLinkRequest, Done]
+	ReadDisplay    *Op[ReadDisplayRequest, Display]
+	HostsRevision  *Op[HostsRevisionRequest, HostsRevisionResult]
+	GetHost        *Op[GetHostRequest, HostView]
+	ListProcesses  *Op[ListProcessesRequest, ListProcessesResult]
+	FsList         *Op[FsListRequest, FsListResult]
+	FsRead         *Op[FsReadRequest, FsReadResult]
+	Exec           *Op[ExecRequest, ExecResult]
 
 	FsStat   *Op[FsStatRequest, FsStatResult]
 	FsRemove *Op[FsRemoveRequest, Done]
@@ -641,6 +651,16 @@ type Service struct {
 	TestAlertChannel           *Op[AlertChannelRequest, AlertChannelTest]
 	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
 
+	ListServerChannels          *Op[ServerWide[ListAlertChannelsRequest], AlertChannelsPage]
+	CreateServerChannel         *Op[ServerWide[CreateAlertChannelRequest], AlertChannelView]
+	ListServerChannelDeliveries *Op[ServerWide[ListAlertChannelDeliveriesRequest], AlertChannelDeliveriesPage]
+	UpdateServerChannel         *Op[ServerWide[UpdateAlertChannelRequest], AlertChannelView]
+	DeleteServerChannel         *Op[ServerWide[AlertChannelRequest], DeletedAlertChannel]
+	TestServerChannel           *Op[ServerWide[AlertChannelRequest], AlertChannelTest]
+	PreviewHostMessage          *Op[PreviewHostMessageRequest, alerts.HostPreview]
+	PreviewServerHostMessage    *Op[ServerWide[PreviewHostMessageRequest], alerts.HostPreview]
+	RetryServerDelivery         *Op[ServerWide[RetryAlertDeliveryRequest], RetriedAlertDelivery]
+
 	ListScripts  *Op[ListScriptsRequest, ScriptsPage]
 	ReadyScripts *Op[ReadyScriptsRequest, ReadyScripts]
 	NewHostRuns  *Op[NewHostRunsRequest, NewHostRuns]
@@ -708,7 +728,7 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
@@ -741,6 +761,8 @@ func New(d Deps) *Service {
 	s.registerControlProof()
 	s.registerTopology()
 	s.registerHostMetrics()
+	s.registerDisplay()
+	s.registerDisplays()
 	s.registerUpgrades()
 
 	s.registerHostAnnotations()
@@ -757,6 +779,7 @@ func New(d Deps) *Service {
 	s.registerAlertMutes()
 	s.registerAlertPeople()
 	s.registerAlertChannels()
+	s.registerServerChannels()
 	s.registerInspections()
 	s.registerScripts()
 	s.registerNewHostRuns()

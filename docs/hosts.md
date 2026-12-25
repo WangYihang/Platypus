@@ -192,8 +192,9 @@ In the API: `POST /api/v1/projects/{pid}/logs/search`.
 ## The host map
 
 *Hosts → Map* shows where the hosts are, on a flat map or a **globe**. Each marker has
-the number of hosts at that place; the green part of its ring is the share that is online. Click it to
-open these hosts.
+the number of hosts at that place; the grey part of its ring is the share that is offline. With
+open [alerts](alerts.md) it has their number too, and is amber or red if one is medium or higher. Click it to
+open these hosts. Close up, the flat map has the names of large cities, to show where one is.
 
 ![The hosts on a map, with the number of hosts at each place, and the list of the places beside it](screenshots/hosts-map.webp)
 
@@ -220,8 +221,19 @@ problem, and what to do about it:
 
 After 7 days a host is no longer in the *Offline* row. Archive a host that is gone for good, or [remove](agent-link.md#stopping-an-agent-or-removing-a-host) it with its agent. Archived hosts are never counted.
 
-Below it, **Hosts** shows the [map](#the-host-map) or the **topology**: a card for each host
-with a line to the server.
+Below it, **Hosts** shows the [map](#the-host-map) or the **topology**. It is the flat map of the area where
+the hosts are, or the topology if they are all in one place, or if more than half of them are connected
+[through other hosts](hosts-behind-hosts.md). Another view that you choose stays, in this browser; choosing
+the first one again leaves it to the hosts again.
+
+Beside the map is each place with its number of hosts, how many are offline, and the open alerts, those
+with a problem first. Click a place to move the map there and list its hosts. **Unknown location** has the hosts
+without a known place. The alerts are the open ones that you may read, as on the *Alerts* page:
+muted ones count, acknowledged ones do not.
+
+**Big screen** shows the project in large numbers, also [on a wall without a sign-in](big-screen.md).
+
+The topology has a card for each host with a line to the server.
 
 | Line | Meaning |
 |---|---|
@@ -364,7 +376,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 |---|---|
 | `queued`, `running` | Not started yet; started |
 | `succeeded` | The command ended with 0; the connection works; the agent has the new version and restarts; the plugin is installed |
-| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates) a task for [SSH keys](inventory/access.md#adding-and-removing-keys) or [a file](transfers.md#one-file-to-many-hosts) |
+| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates), a task for [SSH keys](inventory/access.md#adding-and-removing-keys) or [a file](transfers.md#one-file-to-many-hosts) |
 | `offline` | The agent was not connected. Nothing was sent |
 | `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`) |
 | `unknown` | The server stopped (`server_stopped`), or no answer came (`no_reply`). **The command may have run**, and an upgrade or installation may still finish. Look at the host first |

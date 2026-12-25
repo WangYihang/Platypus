@@ -52,6 +52,10 @@ var refusalRateConfig = rpcRateConfig{burst: 1, rate: 10 * time.Minute, maxKey: 
 // more than a person mistypes, then one in 10 seconds.
 var setupRateConfig = rpcRateConfig{burst: 60, rate: 10 * time.Second, maxKey: 4096}
 
+// displayRateConfig gives the link of a display 30 requests a minute, seven
+// times what one display needs.
+var displayRateConfig = rpcRateConfig{burst: 30, rate: 2 * time.Second, maxKey: 4096}
+
 // addressThrottle is a throttle by address (addressBlock).
 type addressThrottle struct{ t *rpcThrottle }
 

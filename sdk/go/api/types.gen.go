@@ -269,29 +269,47 @@ type AlertChannelCreateRequest struct {
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
 	Events []string `json:"events,omitzero"`
-	// HostEvents has the channel told of hosts that go online or offline.
+	// HostEvents has the channel told of hosts that go online or offline, with
+	// what is known of them. To turn it on also needs hosts:read and
+	// inventory:read.
 	HostEvents *bool `json:"host_events,omitzero"`
+	// HostTemplate has the words of messages about one or two hosts that went
+	// online or offline, in place of the built-in ones; {} for those. Title and
+	// text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+	// preview has the fields. json has none.
+	HostTemplate *HostTemplate `json:"host_template,omitzero"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
 	Kind string `json:"kind"`
 	// Language is that of the messages, en-US for a new channel that names
 	// none. json has no other: it is for programs.
 	// One of: en-US, zh-CN
 	Language *string `json:"language,omitzero"`
-	Name     *string `json:"name,omitzero"`
+	// LeastSeverity is only for channels of the server, which no rule names:
+	// they get all alerts from this severity on, "" for none.
+	// One of: critical, high, medium, low, info
+	LeastSeverity *string `json:"least_severity,omitzero"`
+	Name          *string `json:"name,omitzero"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. telegram has bot_token, chat_id and
+	// needs hosts:read. All may have people and note, and all but json addresses:
+	// "true" for messages about a host with the names of the people who worked
+	// on it, its note and its IP addresses; people needs activity:read, the
+	// others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. email may
 	// have weekly_report, "true" for a weekly summary with a PDF that names
 	// all hosts concerned; it needs what weekly_summary needs. In a change ""
 	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// TimeZone is that of the times in the messages and of the weekly summary,
+	// a name of the IANA database such as Europe/Berlin. A new channel that
+	// names none has that of the server.
+	TimeZone *string `json:"time_zone,omitzero"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
-	// week, {} for never. To turn it on also needs hosts:read and
+	// week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
 	// inventory:read.
 	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
@@ -332,27 +350,45 @@ type AlertChannelFields struct {
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
 	Events []string `json:"events,omitzero"`
-	// HostEvents has the channel told of hosts that go online or offline.
+	// HostEvents has the channel told of hosts that go online or offline, with
+	// what is known of them. To turn it on also needs hosts:read and
+	// inventory:read.
 	HostEvents *bool `json:"host_events,omitzero"`
+	// HostTemplate has the words of messages about one or two hosts that went
+	// online or offline, in place of the built-in ones; {} for those. Title and
+	// text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+	// preview has the fields. json has none.
+	HostTemplate *HostTemplate `json:"host_template,omitzero"`
 	// Language is that of the messages, en-US for a new channel that names
 	// none. json has no other: it is for programs.
 	// One of: en-US, zh-CN
 	Language *string `json:"language,omitzero"`
-	Name     *string `json:"name,omitzero"`
+	// LeastSeverity is only for channels of the server, which no rule names:
+	// they get all alerts from this severity on, "" for none.
+	// One of: critical, high, medium, low, info
+	LeastSeverity *string `json:"least_severity,omitzero"`
+	Name          *string `json:"name,omitzero"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. telegram has bot_token, chat_id and
+	// needs hosts:read. All may have people and note, and all but json addresses:
+	// "true" for messages about a host with the names of the people who worked
+	// on it, its note and its IP addresses; people needs activity:read, the
+	// others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. email may
 	// have weekly_report, "true" for a weekly summary with a PDF that names
 	// all hosts concerned; it needs what weekly_summary needs. In a change ""
 	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// TimeZone is that of the times in the messages and of the weekly summary,
+	// a name of the IANA database such as Europe/Berlin. A new channel that
+	// names none has that of the server.
+	TimeZone *string `json:"time_zone,omitzero"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
-	// week, {} for never. To turn it on also needs hosts:read and
+	// week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
 	// inventory:read.
 	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
@@ -369,8 +405,11 @@ type AlertChannelView struct {
 	// Events are the other events it is told of.
 	Events []string `json:"events"`
 	// HostEvents: it is told of hosts that go online or offline.
-	HostEvents bool   `json:"host_events"`
-	ID         string `json:"id"`
+	HostEvents bool `json:"host_events"`
+	// HostTemplate has its words for the message about one host, absent for the
+	// built-in ones.
+	HostTemplate *HostTemplate `json:"host_template,omitzero"`
+	ID           string        `json:"id"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
 	Kind string `json:"kind"`
 	// Language is that of its messages. Those of json are always in English.
@@ -381,28 +420,45 @@ type AlertChannelView struct {
 	LastError     string `json:"last_error,omitzero"`
 	LastErrorAtMs int64  `json:"last_error_at_ms,omitzero"`
 	LastOkAtMs    int64  `json:"last_ok_at_ms,omitzero"`
+	// LeastSeverity is from which severity on a channel of the server gets
+	// alerts, absent for none.
+	// One of: critical, high, medium, low, info
+	LeastSeverity string `json:"least_severity,omitzero"`
 	Name          string `json:"name"`
-	ProjectID     string `json:"project_id"`
+	// ProjectID is absent for a channel of the server.
+	ProjectID string `json:"project_id,omitzero"`
+	// SameAddress are channels that send to the same address, in the answer to
+	// a change only: of the server for one of a project, else all others.
+	SameAddress []SameAddress `json:"same_address,omitzero"`
 	// Settings are the names of the settings that are stored. Their values
 	// are never returned.
 	Settings []string `json:"settings"`
 	// Target says where it sends to: the host of a URL, a chat id,
 	// or the recipients of mails.
-	Target        string `json:"target"`
+	Target string `json:"target"`
+	// TimeZone is that of the times in its messages and of its weekly
+	// summary, a name of the IANA database.
+	TimeZone      string `json:"time_zone"`
 	UpdatedAtMs   int64  `json:"updated_at_ms"`
 	UpdatedBy     string `json:"updated_by,omitzero"`
 	UpdatedByName string `json:"updated_by_name,omitzero"`
-	// WeeklySummary is when it is told what the project needs, absent for
-	// never.
+	// WeeklySummary is when it is told what the project needs, in the time zone of
+	// the channel; absent for never.
 	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelsPage struct {
 	Channels   []AlertChannelView `json:"channels"`
 	NextCursor string             `json:"next_cursor,omitzero"`
-	// ServerBot: the server has a bot of its own that is told of the hosts
-	// of all projects.
-	ServerBot bool `json:"server_bot"`
+	// OldBotSettings, in the list of the server's: these settings of the Feishu
+	// bot that v2.3.0 removed are still there. They do nothing.
+	OldBotSettings []string `json:"old_bot_settings,omitzero"`
+	// ServerChannels are those of the server that also tell of the project;
+	// absent in the list of the server's.
+	ServerChannels []ServerChannelView `json:"server_channels,omitzero"`
+	// TimeZone is that of a new channel that names none, absent when nobody
+	// chose one for the server; then it is UTC.
+	TimeZone string `json:"time_zone,omitzero"`
 	// Unavailable are the kinds this server cannot send to, with the reason.
 	Unavailable map[string]string `json:"unavailable"`
 }
@@ -436,6 +492,9 @@ type AlertDeliveryView struct {
 	ID string `json:"id,omitzero"`
 	// NextAttemptAtMs is when a pending one is sent, at the earliest.
 	NextAttemptAtMs int64 `json:"next_attempt_at_ms,omitzero"`
+	// OfServer is whether the channel is one of the server. Its error is left
+	// out, as it may say where it sends to.
+	OfServer bool `json:"of_server,omitzero"`
 	// One of: pending, sent, failed
 	State string `json:"state"`
 }
@@ -1930,6 +1989,7 @@ const (
 	CodeHostUserUnavailable       Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired      Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetupRequired Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
+	CodeDisplayEnded              Code = "display_ended"                // The link of this display does not work, or not any more.
 )
 
 type CommandHistoryResult struct {
@@ -2209,6 +2269,15 @@ type CreateAlertMuteRequest struct {
 	// StartsAtMs is now when absent, and at most 30 days ahead.
 	StartsAtMs *int64  `json:"starts_at_ms,omitzero"`
 	Tag        *string `json:"tag,omitzero"`
+}
+
+type CreateDisplayRequest struct {
+	// Addresses is where it may be used from; absent for anywhere.
+	Addresses []string `json:"addresses,omitzero"`
+	// Name says where the display is. Only the list and the activity show it.
+	Name string `json:"name"`
+	// Names: the display names the hosts.
+	Names bool `json:"names"`
 }
 
 type CreateHostReportRequest struct {
@@ -2505,6 +2574,90 @@ type DispatchV2Request struct {
 	Command string `json:"command"`
 	// seconds; defaults to 3
 	Timeout *int64 `json:"timeout,omitzero"`
+}
+
+type Display struct {
+	Alerts DisplayAlerts `json:"alerts"`
+	// AtMs is the time of the server, in Unix milliseconds.
+	AtMs      int64     `json:"at_ms"`
+	Elsewhere HostCount `json:"elsewhere"`
+	Hosts     int64     `json:"hosts"`
+	// Names says that the hosts are named.
+	Names  bool  `json:"names"`
+	Online int64 `json:"online"`
+	// Places have the most hosts first; Elsewhere counts the hosts without a
+	// known place.
+	Places  []HostPlace  `json:"places"`
+	Project string       `json:"project"`
+	Usage   DisplayUsage `json:"usage"`
+	Version string       `json:"version"`
+}
+
+type DisplayAlert struct {
+	Host       string `json:"host,omitzero"`
+	Kind       string `json:"kind"`
+	OpenedAtMs int64  `json:"opened_at_ms"`
+	Percent    int64  `json:"percent,omitzero"`
+	// Place is the id of the place of its host, if that is known.
+	Place string `json:"place,omitzero"`
+	// One of: critical, high, medium, low, info
+	Severity string `json:"severity"`
+	// What is cpu, memory or disk and Percent how much of it was used, of an
+	// alert about that.
+	// One of: cpu, memory, disk
+	What string `json:"what,omitzero"`
+}
+
+type DisplayAlerts struct {
+	BySeverity map[string]int64 `json:"by_severity"`
+	Open       int64            `json:"open"`
+	Worst      []DisplayAlert   `json:"worst"`
+}
+
+type DisplayAverage struct {
+	AtMs   int64   `json:"at_ms"`
+	CPU    float64 `json:"cpu,omitzero"`
+	Memory float64 `json:"memory,omitzero"`
+}
+
+type DisplayHostUse struct {
+	Host    string  `json:"host"`
+	Percent float64 `json:"percent"`
+}
+
+type DisplayLinkJSON struct {
+	Addresses []string `json:"addresses"`
+	CreatedAt string   `json:"created_at"`
+	// EndsAt is when the link ends if nobody uses it.
+	EndsAt string `json:"ends_at"`
+	ID     string `json:"id"`
+	// LastUsedAt can be an hour old; absent before the first use.
+	LastUsedAt   string `json:"last_used_at,omitzero"`
+	LastUsedFrom string `json:"last_used_from,omitzero"`
+	MadeBy       string `json:"made_by"`
+	MadeByID     string `json:"made_by_id"`
+	Name         string `json:"name"`
+	Names        bool   `json:"names"`
+	// Refused: who made it may not have it any more, so it does not work.
+	Refused bool `json:"refused,omitzero"`
+}
+
+type DisplayUsage struct {
+	CPU DisplayUse `json:"cpu"`
+	// Disk is of the fullest file system of each host.
+	Disk DisplayUse `json:"disk"`
+	// Hour are the averages of the last hour, the oldest first.
+	Hour   []DisplayAverage `json:"hour"`
+	Memory DisplayUse       `json:"memory"`
+}
+
+type DisplayUse struct {
+	Average float64 `json:"average"`
+	Hosts   int64   `json:"hosts"`
+	Over80  int64   `json:"over_80"`
+	Over90  int64   `json:"over_90"`
+	// Top are the hosts that use the most; empty without names.
+	Top []DisplayHostUse `json:"top"`
 }
 
 type DocProblem struct {
@@ -3273,8 +3426,15 @@ type HostControlProofResponse struct {
 }
 
 type HostCount struct {
+	// Alerts counts the open alerts of these hosts, of the kinds that the
+	// caller may read. As in alerts_summary, a muted alert is open and an
+	// acknowledged one is not.
+	Alerts int64 `json:"alerts"`
 	Hosts  int64 `json:"hosts"`
 	Online int64 `json:"online"`
+	// WorstAlert is the highest severity among them; absent without any.
+	// One of: critical, high, medium, low, info
+	WorstAlert string `json:"worst_alert,omitzero"`
 }
 
 type HostDiskSpace struct {
@@ -3503,6 +3663,10 @@ type HostNoteView struct {
 }
 
 type HostPlace struct {
+	// Alerts counts the open alerts of these hosts, of the kinds that the
+	// caller may read. As in alerts_summary, a muted alert is open and an
+	// acknowledged one is not.
+	Alerts      int64  `json:"alerts"`
 	City        string `json:"city,omitzero"`
 	Country     string `json:"country"`
 	CountryCode string `json:"country_code"`
@@ -3515,6 +3679,9 @@ type HostPlace struct {
 	// What is known of the place; its coordinates are of that.
 	Precision Precision `json:"precision"`
 	Province  string    `json:"province,omitzero"`
+	// WorstAlert is the highest severity among them; absent without any.
+	// One of: critical, high, medium, low, info
+	WorstAlert string `json:"worst_alert,omitzero"`
 }
 
 type HostPlacesResult struct {
@@ -3525,8 +3692,11 @@ type HostPlacesResult struct {
 	// whose address the database does not place.
 	NoAddress HostCount `json:"no_address"`
 	// Places have the most hosts first.
-	Places  []HostPlace `json:"places"`
-	Unknown HostCount   `json:"unknown"`
+	Places []HostPlace `json:"places"`
+	// ThroughOthers counts the hosts of all of these that are connected through
+	// another host, or were when they were last online.
+	ThroughOthers int64     `json:"through_others"`
+	Unknown       HostCount `json:"unknown"`
 }
 
 type HostPreparationView struct {
@@ -3561,6 +3731,26 @@ type HostPreparing struct {
 	// One of: running, failed
 	State string `json:"state"`
 	Total int64  `json:"total"`
+}
+
+type HostPreview struct {
+	Bad []string `json:"bad,omitzero"`
+	// Buttons are the words of the links below, the first one to the host.
+	Buttons []string `json:"buttons,omitzero"`
+	// Default is the built-in template in the language of the channel.
+	Default HostTemplate `json:"default"`
+	// Fields are those that a template may have with these settings.
+	Fields []string       `json:"fields"`
+	Groups []PreviewGroup `json:"groups,omitzero"`
+	// Lead is that the host restarted.
+	Lead string `json:"lead,omitzero"`
+	// Problem is why the template cannot be used; then there is no text.
+	Problem *TemplateProblem `json:"problem,omitzero"`
+	// Text is that of the channel's own template, in place of what stands from Lead to Groups.
+	Text  string `json:"text,omitzero"`
+	Title string `json:"title"`
+	// Top is the line below the title, with the project.
+	Top string `json:"top"`
 }
 
 type HostRelayRequest struct {
@@ -3827,6 +4017,11 @@ type HostTagView struct {
 	CreatedBy     string `json:"created_by,omitzero"`
 	Key           string `json:"key"`
 	Value         string `json:"value,omitzero"`
+}
+
+type HostTemplate struct {
+	Text  string `json:"text"`
+	Title string `json:"title"`
 }
 
 type HostTimeline struct {
@@ -5102,6 +5297,13 @@ type NetworksecuritySetting struct {
 	Value string `json:"value"`
 }
 
+type NewDisplayJSON struct {
+	ID string `json:"id"`
+	// Secret is shown only here. The link is the address of the server with
+	// /display# and the secret.
+	Secret string `json:"secret"`
+}
+
 type NewHostRunView struct {
 	Code         string `json:"code,omitzero"`
 	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
@@ -5759,6 +5961,35 @@ type PreviewExample struct {
 	// Texts are title and detail by code, for the web UI.
 	Texts AlertTexts `json:"texts"`
 	Title string     `json:"title"`
+}
+
+type PreviewGroup struct {
+	Rows  []PreviewRow `json:"rows"`
+	Title string       `json:"title"`
+}
+
+type PreviewHostMessageFields struct {
+	Addresses *bool `json:"addresses,omitzero"`
+	// HostID is absent for an example.
+	HostID *string `json:"host_id,omitzero"`
+	// HostTemplate is absent for the built-in message.
+	HostTemplate *HostTemplate `json:"host_template,omitzero"`
+	// One of: en-US, zh-CN
+	Language string `json:"language"`
+	Note     *bool  `json:"note,omitzero"`
+	// Online is whether the host goes online or offline in the message.
+	Online   bool   `json:"online"`
+	People   *bool  `json:"people,omitzero"`
+	TimeZone string `json:"time_zone"`
+}
+
+type PreviewRow struct {
+	// High is whether the bar is red.
+	High  bool   `json:"high,omitzero"`
+	Label string `json:"label"`
+	// Percent is absent for a fact without a bar.
+	Percent int64  `json:"percent,omitzero"`
+	Text    string `json:"text,omitzero"`
 }
 
 type PreviewTokenRequestBody struct {
@@ -6512,8 +6743,10 @@ type RoleChoice struct {
 	// Assignable says whether the caller may give the role.
 	Assignable  bool   `json:"assignable"`
 	Description string `json:"description"`
-	Name        string `json:"name"`
-	Slug        string `json:"slug"`
+	// Displays says whether a member with the role may have links for displays.
+	Displays bool   `json:"displays"`
+	Name     string `json:"name"`
+	Slug     string `json:"slug"`
 }
 
 type RoleDTO struct {
@@ -6681,6 +6914,12 @@ type SSHKeysRemove struct {
 	// needs_approval.
 	LastWayIn *bool   `json:"last_way_in,omitzero"`
 	Selector  *string `json:"selector,omitzero"`
+}
+
+type SameAddress struct {
+	Name string `json:"name"`
+	// Project is the name of its project, absent for one of the server.
+	Project string `json:"project,omitzero"`
 }
 
 type SaveBackupCheckRequest struct {
@@ -6932,6 +7171,16 @@ type ServerBackupJSON struct {
 	LastAt   *string `json:"last_at"`
 	Overdue  bool    `json:"overdue"`
 	WarnDays int64   `json:"warn_days"`
+}
+
+type ServerChannelView struct {
+	Events     []string `json:"events"`
+	HostEvents bool     `json:"host_events"`
+	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
+	Kind string `json:"kind"`
+	// One of: critical, high, medium, low, info
+	LeastSeverity string `json:"least_severity,omitzero"`
+	Name          string `json:"name"`
 }
 
 type ServerInfoResponse struct {
@@ -7390,6 +7639,20 @@ type TargetExistsJSON struct {
 	// Error says what went wrong, for people. It may change.
 	Error  string       `json:"error"`
 	Target UploadTarget `json:"target"`
+}
+
+type TemplateProblem struct {
+	Line int64 `json:"line"`
+	// One of: title, text
+	Part string `json:"part"`
+	// One of: syntax, not_allowed, unknown_field, field_off, too_long
+	Reason string `json:"reason"`
+	// Setting is the one that field_off needs.
+	// One of: addresses, people, note
+	Setting string `json:"setting,omitzero"`
+	// What is the field, what is not allowed, the most characters, or for syntax
+	// what the parser says, in English.
+	What string `json:"what"`
 }
 
 type TimelineConnection struct {

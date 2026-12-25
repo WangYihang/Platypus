@@ -48,6 +48,7 @@
         "dataCollection": "Data collection",
         "portForwarding": "Port forwarding",
         "remoteDesktop": "Remote desktop",
+        "displays": "Displays",
         "projects": "Projects",
         "servers": "Servers",
         "marketplace": "Marketplace",
@@ -55,6 +56,7 @@
         "users": "Users",
         "accessControl": "Access control",
         "serverSettings": "Server settings",
+        "serverChannels": "Server channels",
         "pluginPublishers": "Plugin publishers",
         "serverStatus": "Server status",
         "scripts": "Scripts"
@@ -106,7 +108,6 @@
         "none": "No server",
         "manageAll": "Manage all…",
         "drag": "Drag to reorder",
-        "unread": "{{n}} unread",
         "signOut": "Sign out",
         "rename": {
             "title": "Rename server",

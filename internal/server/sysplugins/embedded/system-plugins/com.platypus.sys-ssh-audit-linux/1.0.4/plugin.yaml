@@ -1,0 +1,77 @@
+api_version: 1
+id: com.platypus.sys-ssh-audit-linux
+name: SSH audit (linux)
+version: 1.0.4
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux SSH audit collector. Two read-only RPCs:
+    - collect_ssh_config: the sshd version, the sshd_config files read
+      (Include and Match followed), each explicit setting with its file
+      and line, the effective settings from `sshd -T`, and the host keys
+      in /etc/ssh.
+    - collect_ssh_keys: per user, the authorized keys (options, type,
+      bits, SHA256 fingerprint, comment), the modes and owners of the
+      home, ~/.ssh and private keys, known_hosts counts, and the host
+      entries of ~/.ssh/config. Paged by cursor.
+
+  Private keys are never returned: a private host key is only stat'ed,
+  and of a user's key file at most the first 512 bytes are read, to say
+  whether it is encrypted. The values of ProxyCommand, LocalCommand,
+  RemoteCommand, SetEnv and SendEnv in ~/.ssh/config, and of environment
+  variables in sshd_config SetEnv and authorized_keys options, are
+  dropped. No key-fetching command (AuthorizedKeysCommand) is run.
+
+  Read scope: /etc/passwd, /etc/ssh, the crypto-policy file that Red Hat
+  systems include from sshd_config, and .ssh directories. /hom?, /home/*
+  and /roo? stand for the directories /home, /home/<user> and /root
+  themselves, without what is below them. The only command run is
+  /usr/sbin/sshd, with -V or -T, which print and exit.
+
+runtime:
+  type: wasm
+  entry: sys_ssh_audit_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_ssh_config
+  - name: collect_ssh_keys
+
+capabilities:
+  fs.read:
+    paths:
+      # Accounts and their homes.
+      - /etc/passwd
+      # sshd_config and its includes, public host keys, the modes of the
+      # private ones, and AuthorizedKeysFile /etc/ssh/authorized_keys/%u.
+      - /etc/ssh
+      # /etc/ssh/sshd_config.d has a link to it on Arch Linux; it sets
+      # AuthorizedKeysCommand.
+      - /usr/lib/systemd/sshd_config.d/20-systemd-userdb.conf
+      # Included by /etc/ssh/sshd_config.d/50-redhat.conf; a literal
+      # entry also covers the file this symlink points to.
+      - /etc/crypto-policies/back-ends/opensshserver.config
+      # The mode and owner of home directories, and the names in /home
+      # for accounts that are not in /etc/passwd. A plain /home or /root
+      # would open every file below; these globs match one path
+      # component, so ~/.bashrc and the like stay out of reach.
+      - /hom?
+      - /home/*
+      - /roo?
+      # The .ssh directory of any home, wherever it is.
+      - /**/.ssh/**
+  exec:
+    commands: [/usr/sbin/sshd]
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: FB20EE67361CC4F6
+  sig_file: sys_ssh_audit_linux.wasm.minisig

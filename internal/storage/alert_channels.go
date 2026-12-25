@@ -59,7 +59,9 @@ var (
 // AlertChannel is a row of alert_channels. Times are Unix milliseconds,
 // 0 when unset.
 type AlertChannel struct {
-	ID        string
+	ID string
+	// ProjectID is "" for a channel of the server, which is told of all
+	// projects.
 	ProjectID string
 	Name      string
 	// Kind is one of the alerts package's channel kinds.
@@ -69,10 +71,19 @@ type AlertChannel struct {
 	Enabled bool
 	// Language is that of its messages.
 	Language translate.Language
+	// TimeZone is that of the times in its messages and of Summary, a name of
+	// the IANA database.
+	TimeZone string
+	// LeastSeverity is from which severity on a channel of the server gets
+	// alerts, "" for none. The others get those of their rules.
+	LeastSeverity string
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool
 	// Events are those of ChannelEvents it is told of.
 	Events []string
+	// HostTemplate has the words of its messages about one host, empty for the
+	// built-in ones.
+	HostTemplate HostTemplate
 	// Summary is when it is told what the project needs, empty for never.
 	Summary Schedule
 	// SummaryNextAt is 0 without one, and while the channel is off.
@@ -86,6 +97,20 @@ type AlertChannel struct {
 	CreatedAt   int64
 	UpdatedBy   string
 	UpdatedAt   int64
+}
+
+// HostTemplate is what a channel says of a host that went online or offline.
+type HostTemplate struct {
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+func (t HostTemplate) column() (string, error) {
+	if t == (HostTemplate{}) {
+		return "", nil
+	}
+	raw, err := json.Marshal(t)
+	return string(raw), err
 }
 
 // ChannelSettings are what a kind of channel needs to send, by name, such
@@ -139,9 +164,11 @@ type AlertDelivery struct {
 	ID          string
 	ChannelID   string
 	ChannelName string
-	Event       string
-	State       string
-	Attempts    int
+	// OfServer is whether the channel is one of the server.
+	OfServer bool
+	Event    string
+	State    string
+	Attempts int
 	// NextAttemptAt is when it is sent, at the earliest, while it is
 	// pending.
 	NextAttemptAt int64
@@ -149,17 +176,20 @@ type AlertDelivery struct {
 	FinishedAt    int64
 }
 
-const alertChannelCols = `id, project_id, name, kind, target, enabled, language, host_events, events, summary, summary_next_at, setting_names, last_ok_at, last_error, last_error_at,
+const alertChannelCols = `id, COALESCE(project_id, ''), name, kind, target, enabled, language, time_zone, least_severity, host_events, events, host_template, summary, summary_next_at, setting_names, last_ok_at, last_error, last_error_at,
 	created_by, created_at, updated_by, updated_at`
 
 func scanAlertChannel(s rowScanner) (*AlertChannel, error) {
 	w := &AlertChannel{}
-	var names, events, summary string
-	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.Language, &w.HostEvents, &events, &summary, &w.SummaryNextAt, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
+	var names, events, template, summary string
+	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.Language, &w.TimeZone, &w.LeastSeverity, &w.HostEvents, &events, &template, &summary, &w.SummaryNextAt, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
 		&w.CreatedBy, &w.CreatedAt, &w.UpdatedBy, &w.UpdatedAt)
 	w.Settings, w.Events = splitNames(names), splitNames(events)
 	if summary != "" {
 		err = errors.Join(err, json.Unmarshal([]byte(summary), &w.Summary))
+	}
+	if template != "" {
+		err = errors.Join(err, json.Unmarshal([]byte(template), &w.HostTemplate))
 	}
 	return w, err
 }
@@ -169,11 +199,15 @@ func splitNames(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' })
 }
 
+// ofProject is the condition that a channel is of a project, or for "" of the
+// server.
+const ofProject = `COALESCE(project_id, '') = ?`
+
 // ChannelsPage returns one page of the project's channels, the oldest
-// first.
+// first, for "" those of the server.
 func (r *AlertsRepo) ChannelsPage(ctx context.Context, projectID string, page PageOpts) ([]*AlertChannel, string, error) {
 	by := listOrder{name: "created", expr: "created_at", parse: anyKey(keyInt)}
-	q, args := `SELECT `+alertChannelCols+` FROM alert_channels WHERE project_id = ?`, []any{projectID}
+	q, args := `SELECT `+alertChannelCols+` FROM alert_channels WHERE `+ofProject, []any{projectID}
 	after, afterArgs, err := by.after(page.Cursor)
 	if err != nil {
 		return nil, "", err
@@ -188,6 +222,20 @@ func (r *AlertsRepo) ChannelsPage(ctx context.Context, projectID string, page Pa
 		return nil, "", fmt.Errorf("alert_channels: list: %w", err)
 	}
 	return channels, next, nil
+}
+
+// ChannelsLike returns the other channels of w's kind that may send to where w
+// does: for one of a project those of the server, for one of the server all.
+func (r *AlertsRepo) ChannelsLike(ctx context.Context, w *AlertChannel) ([]*AlertChannel, error) {
+	q := `SELECT ` + alertChannelCols + ` FROM alert_channels WHERE kind = ? AND id <> ?`
+	if w.ProjectID != "" {
+		q += ` AND project_id IS NULL`
+	}
+	out, err := queryRows(ctx, r.db, q+` ORDER BY created_at, id`, []any{w.Kind, w.ID}, 0, scanAlertChannel)
+	if err != nil {
+		return nil, fmt.Errorf("alert_channels: like: %w", err)
+	}
+	return out, nil
 }
 
 // Channel returns a channel, or ErrNotFound.
@@ -216,8 +264,8 @@ func (r *AlertsRepo) ChannelSettings(ctx context.Context, id string) (ChannelSet
 	return openSettings(sealed)
 }
 
-// CreateChannel stores a new channel and sets its id. The project may
-// have most in all.
+// CreateChannel stores a new channel and sets its id. The project, or the
+// server, may have most in all.
 func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, settings ChannelSettings, most int, by string, now time.Time) error {
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -231,12 +279,16 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	if err != nil {
 		return err
 	}
+	template, err := w.HostTemplate.column()
+	if err != nil {
+		return err
+	}
 	ms := now.UnixMilli()
 	res, err := checkedExec(ctx, r.db, `INSERT INTO alert_channels
-		(id, project_id, name, kind, target, setting_names, settings, enabled, language, host_events, events, summary, summary_next_at, created_by, created_at, updated_by, updated_at)
-		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS BIGINT), ?, ?, ?, ? FROM projects
-		 WHERE id = ? AND (SELECT COUNT(*) FROM alert_channels WHERE project_id = ?) < ?`,
-		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), string(w.Language), boolInt(w.HostEvents), strings.Join(w.Events, ","), summary, w.SummaryNextAt, by, ms, by, ms, w.ProjectID, w.ProjectID, most)
+		(id, project_id, name, kind, target, setting_names, settings, enabled, language, time_zone, least_severity, host_events, events, host_template, summary, summary_next_at, created_by, created_at, updated_by, updated_at)
+		SELECT ?, p.id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS BIGINT), ?, ?, ?, ? FROM (SELECT 1 AS n) one LEFT JOIN projects p ON p.id = ?
+		 WHERE COALESCE(p.id, '') = ? AND (SELECT COUNT(*) FROM alert_channels WHERE `+ofProject+`) < ?`,
+		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), string(w.Language), w.TimeZone, w.LeastSeverity, boolInt(w.HostEvents), strings.Join(w.Events, ","), template, summary, w.SummaryNextAt, by, ms, by, ms, w.ProjectID, w.ProjectID, w.ProjectID, most)
 	if err != nil {
 		return fmt.Errorf("alert_channels: create: %w", err)
 	}
@@ -247,13 +299,17 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	return nil
 }
 
-// UpdateChannel stores the name, target, Enabled, Language, HostEvents,
-// Events and Summary of w, and changes the settings that change has: "" removes one. Turning it,
+// UpdateChannel stores the name, target, Enabled, Language, TimeZone,
+// LeastSeverity, HostEvents, Events, HostTemplate and Summary of w, and changes the settings that change has: "" removes one. Turning it,
 // HostEvents or an event off gives up what was not sent yet. The time of the
 // next summary stays unless Summary or Enabled changes: the leader may have
 // moved it since w was read.
 func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change ChannelSettings, by string, now time.Time) error {
 	summary, err := w.Summary.column()
+	if err != nil {
+		return err
+	}
+	template, err := w.HostTemplate.column()
 	if err != nil {
 		return err
 	}
@@ -265,8 +321,8 @@ func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change 
 		// First, so its row lock makes two changes take turns.
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?,
 			summary_next_at = CASE WHEN summary = ? AND enabled = ? THEN summary_next_at ELSE CAST(? AS BIGINT) END, summary = ?,
-			enabled = ?, language = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-			w.Name, w.Target, summary, boolInt(w.Enabled), w.SummaryNextAt, summary, boolInt(w.Enabled), string(w.Language), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, w.ID); err != nil {
+			enabled = ?, language = ?, time_zone = ?, least_severity = ?, host_events = ?, events = ?, host_template = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+			w.Name, w.Target, summary, boolInt(w.Enabled), w.SummaryNextAt, summary, boolInt(w.Enabled), string(w.Language), w.TimeZone, w.LeastSeverity, boolInt(w.HostEvents), strings.Join(w.Events, ","), template, by, ms, w.ID); err != nil {
 			return err
 		}
 		if err := changeSettings(ctx, tx, w.ID, change); err != nil {
@@ -280,6 +336,11 @@ func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change 
 func dropUnwanted(ctx context.Context, tx *sql.Tx, w *AlertChannel, ms int64) error {
 	if !w.Enabled || !w.HostEvents {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM host_notices WHERE channel_id = ? AND delivery_id IS NULL`, w.ID); err != nil {
+			return err
+		}
+	}
+	if w.Enabled && w.ProjectID == "" && w.LeastSeverity == "" {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM alert_notices WHERE channel_id = ? AND delivery_id IS NULL`, w.ID); err != nil {
 			return err
 		}
 	}
@@ -332,11 +393,11 @@ func (r *AlertsRepo) DeleteChannel(ctx context.Context, id string) error {
 	return nil
 }
 
-// FailingChannels counts the project's channels that are on and whose
-// last message did not arrive.
+// FailingChannels counts the project's channels, for "" those of the server,
+// that are on and whose last message did not arrive.
 func (r *AlertsRepo) FailingChannels(ctx context.Context, projectID string) (int, error) {
 	var n int
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alert_channels WHERE project_id = ? AND enabled = 1 AND last_error <> ''`,
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alert_channels WHERE `+ofProject+` AND enabled = 1 AND last_error <> ''`,
 		projectID).Scan(&n); err != nil {
 		return 0, fmt.Errorf("alert_channels: failing: %w", err)
 	}
@@ -390,14 +451,22 @@ func setRuleChannels(ctx context.Context, tx *sql.Tx, rule *AlertRule, ids []str
 // and, once the alert has stayed resolved, one "resolved". What noteHolder tells
 // has rounds of its own.
 
-// noteOpened tells the channels of its rule about each new alert.
+// channelsOfAlerts joins the channels c that are told of alert a: those of its
+// rule, and those of the server that want its severity.
+const channelsOfAlerts = ` JOIN alert_channels c ON c.enabled = 1 AND (
+	c.id IN (SELECT r.channel_id FROM alert_rule_channels r WHERE r.rule_id = a.rule_id)
+	OR (c.project_id IS NULL AND c.least_severity <> '' AND CASE a.severity` + severityOrder + ` <= CASE c.least_severity` + severityOrder + `))`
+
+// severityOrder ends a CASE of a severity: 0 for the worst.
+const severityOrder = ` WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
+
+// noteOpened tells its channels about each new alert.
 func noteOpened(ctx context.Context, tx *sql.Tx, alertIDs []string, ms int64) error {
 	in, args := inList(alertIDs)
 	//nolint:gosec // G202: placeholders only
 	_, err := tx.ExecContext(ctx, `INSERT INTO alert_notices (alert_id, event, channel_id, round, due_at)
-		SELECT a.id, '`+AlertEventOpened+`', c.id, 1, ? FROM alerts a
-		  JOIN alert_rule_channels r ON r.rule_id = a.rule_id JOIN alert_channels c ON c.id = r.channel_id
-		 WHERE c.enabled = 1 AND a.id IN (`+in+`)`, append([]any{ms}, args...)...)
+		SELECT a.id, '`+AlertEventOpened+`', c.id, 1, CAST(? AS BIGINT) FROM alerts a`+channelsOfAlerts+`
+		 WHERE a.id IN (`+in+`)`, append([]any{ms}, args...)...)
 	return err
 }
 
@@ -426,8 +495,8 @@ func noteReopened(ctx context.Context, tx *sql.Tx, alertID string, ms int64) err
 	// alert is over.
 	if _, err := tx.ExecContext(ctx, `INSERT INTO alert_notices (alert_id, event, channel_id, round, due_at)
 		SELECT a.id, '`+AlertEventOpened+`', c.id, 1 + COALESCE((SELECT MAX(n.round) FROM alert_notices n WHERE n.alert_id = a.id AND n.channel_id = c.id), 0), CAST(? AS BIGINT)
-		  FROM alerts a JOIN alert_rule_channels r ON r.rule_id = a.rule_id JOIN alert_channels c ON c.id = r.channel_id
-		 WHERE a.id = ? AND c.enabled = 1 AND NOT EXISTS (
+		  FROM alerts a`+channelsOfAlerts+`
+		 WHERE a.id = ? AND NOT EXISTS (
 		       SELECT 1 FROM alert_notices o WHERE o.alert_id = a.id AND o.channel_id = c.id AND o.event = '`+AlertEventOpened+`' AND NOT EXISTS (
 		              SELECT 1 FROM alert_notices x WHERE x.alert_id = a.id AND x.channel_id = c.id AND x.event = '`+AlertEventResolved+`' AND x.round >= o.round))`,
 		ms, alertID); err != nil {
@@ -576,7 +645,7 @@ type NoticedAlert struct {
 
 const (
 	takenByName = `COALESCE((SELECT u.username FROM users u WHERE u.id = alerts.taken_by AND u.username NOT LIKE '%@%'), '')`
-	worstFirst  = `CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
+	worstFirst  = `CASE severity` + severityOrder
 )
 
 // DeliveryAlerts returns up to limit alerts of a message, what opened
@@ -685,11 +754,11 @@ func noteChannelResult(ctx context.Context, tx *sql.Tx, id, reason string, ms in
 	return err
 }
 
-// Delivery returns the project and the channel of a delivery and its
+// Delivery returns the project, "" for the server, and the channel of a delivery and its
 // state, or ErrNotFound.
 func (r *AlertsRepo) Delivery(ctx context.Context, id string) (projectID string, d *AlertDelivery, err error) {
 	d = &AlertDelivery{ID: id}
-	err = r.db.QueryRowContext(ctx, `SELECT w.project_id, w.id, w.name, d.state FROM alert_deliveries d JOIN alert_channels w ON w.id = d.channel_id
+	err = r.db.QueryRowContext(ctx, `SELECT COALESCE(w.project_id, ''), w.id, w.name, d.state FROM alert_deliveries d JOIN alert_channels w ON w.id = d.channel_id
 		WHERE d.id = ?`, id).Scan(&projectID, &d.ChannelID, &d.ChannelName, &d.State)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, ErrNotFound
@@ -717,7 +786,7 @@ func (r *AlertsRepo) RetryDelivery(ctx context.Context, id string, now time.Time
 // AlertDeliveries returns the last limit things the channels were told, or
 // will be, about an alert, the latest first, and counts all of them.
 func (r *AlertsRepo) AlertDeliveries(ctx context.Context, alertID string, limit int) (out []AlertDelivery, total int, err error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT COALESCE(d.id, ''), w.id, w.name, n.event, COALESCE(d.state, '`+DeliveryPending+`'),
+	rows, err := r.db.QueryContext(ctx, `SELECT COALESCE(d.id, ''), w.id, w.name, w.project_id IS NULL, n.event, COALESCE(d.state, '`+DeliveryPending+`'),
 			COALESCE(d.attempts, 0), COALESCE(d.next_attempt_at, n.due_at), COALESCE(d.error, ''), COALESCE(d.finished_at, 0), COUNT(*) OVER ()
 		FROM alert_notices n JOIN alert_channels w ON w.id = n.channel_id LEFT JOIN alert_deliveries d ON d.id = n.delivery_id
 		WHERE n.alert_id = ? ORDER BY n.due_at DESC, n.round DESC, n.event DESC, w.created_at, w.id LIMIT ?`, alertID, limit)
@@ -727,7 +796,7 @@ func (r *AlertsRepo) AlertDeliveries(ctx context.Context, alertID string, limit 
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var d AlertDelivery
-		if err := rows.Scan(&d.ID, &d.ChannelID, &d.ChannelName, &d.Event, &d.State, &d.Attempts, &d.NextAttemptAt, &d.Error, &d.FinishedAt, &total); err != nil {
+		if err := rows.Scan(&d.ID, &d.ChannelID, &d.ChannelName, &d.OfServer, &d.Event, &d.State, &d.Attempts, &d.NextAttemptAt, &d.Error, &d.FinishedAt, &total); err != nil {
 			return nil, 0, err
 		}
 		out = append(out, d)

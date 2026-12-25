@@ -4,8 +4,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useCurrentProject } from "@/layout/ProjectShell";
-import { type AlertDelivery, retryAlertDelivery } from "@/lib/api";
+import { ALL_PROJECTS, type AlertDelivery, retryAlertDelivery } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { clockTime } from "@/lib/time";
@@ -24,17 +23,18 @@ function when(d: Delivery) {
 }
 
 // DeliveryRow is a list item: what a channel was told, whether it arrived
-// and, for a message that failed, a button to send it again.
-export default function DeliveryRow({ delivery: d, children }: { delivery: Delivery; children: ReactNode }) {
+// and, for a message that failed, a button to send it again. projectID is that
+// of the channel, ALL_PROJECTS for one of the server.
+export default function DeliveryRow({ projectID, delivery: d, children }: { projectID: string; delivery: Delivery; children: ReactNode }) {
     const t = useT();
-    const project = useCurrentProject();
-    const mayManage = useAccess(project.id).can("alerts:manage");
+    const ofServer = projectID === ALL_PROJECTS;
+    const mayManage = useAccess(projectID || undefined).can(ofServer ? "admin:settings" : "alerts:manage");
     const client = useQueryClient();
     const retry = useMutation({
-        mutationFn: (id: string) => retryAlertDelivery(project.id, id),
+        mutationFn: (id: string) => retryAlertDelivery(projectID, id),
         onSuccess: () => toast.success(t("alerts:delivery.sentAgain")),
         onError: (e) => toast.error(t("alerts:delivery.againFailed", { error: humanizeError(e) })),
-        onSettled: () => client.invalidateQueries({ queryKey: qk.alerts(project.id) }),
+        onSettled: () => client.invalidateQueries({ queryKey: ofServer ? ["alerts"] : qk.alerts(projectID) }),
     });
     return (
         <li className="flex flex-wrap items-center gap-x-2 gap-y-1">

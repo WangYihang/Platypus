@@ -24,6 +24,85 @@ definitions:
     - message
     - path
     type: object
+  github_com_WangYihang_Platypus_internal_alerts.HostPreview:
+    properties:
+      bad:
+        items:
+          type: string
+        type: array
+      buttons:
+        description: Buttons are the words of the links below, the first one to the
+          host.
+        items:
+          type: string
+        type: array
+      default:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: Default is the built-in template in the language of the channel.
+      fields:
+        description: Fields are those that a template may have with these settings.
+        items:
+          enum:
+          - AgentText
+          - ArchText
+          - AtText
+          - Bad
+          - Before
+          - CPUSummary
+          - CPUText
+          - Changes
+          - DiskSummary
+          - Host
+          - Hostname
+          - ISP
+          - KernelVersion
+          - LastSeenText
+          - Location
+          - MemorySummary
+          - MemoryText
+          - MetricsTimeText
+          - Note
+          - OSText
+          - OfflineFor
+          - Online
+          - PrimaryIP
+          - PrimaryIPText
+          - Project
+          - PublicAddress
+          - PublicAddressText
+          - SystemText
+          - URL
+          - UptimeText
+          type: string
+        type: array
+      groups:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewGroup'
+        type: array
+      lead:
+        description: Lead is that the host restarted.
+        type: string
+      problem:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.TemplateProblem'
+        description: Problem is why the template cannot be used; then there is no
+          text.
+      text:
+        description: Text is that of the channel's own template, in place of what
+          stands from Lead to Groups.
+        type: string
+      title:
+        type: string
+      top:
+        description: Top is the line below the title, with the project.
+        type: string
+    required:
+    - default
+    - fields
+    - title
+    - top
+    type: object
   github_com_WangYihang_Platypus_internal_alerts.Params:
     properties:
       failures:
@@ -125,6 +204,68 @@ definitions:
     - texts
     - title
     type: object
+  github_com_WangYihang_Platypus_internal_alerts.PreviewGroup:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewRow'
+        type: array
+      title:
+        type: string
+    required:
+    - rows
+    - title
+    type: object
+  github_com_WangYihang_Platypus_internal_alerts.PreviewRow:
+    properties:
+      high:
+        description: High is whether the bar is red.
+        type: boolean
+      label:
+        type: string
+      percent:
+        description: Percent is absent for a fact without a bar.
+        type: integer
+      text:
+        type: string
+    required:
+    - label
+    type: object
+  github_com_WangYihang_Platypus_internal_alerts.TemplateProblem:
+    properties:
+      line:
+        type: integer
+      part:
+        enum:
+        - title
+        - text
+        type: string
+      reason:
+        enum:
+        - syntax
+        - not_allowed
+        - unknown_field
+        - field_off
+        - too_long
+        type: string
+      setting:
+        description: Setting is the one that field_off needs.
+        enum:
+        - addresses
+        - people
+        - note
+        type: string
+      what:
+        description: |-
+          What is the field, what is not allowed, the most characters, or for syntax
+          what the parser says, in English.
+        type: string
+    required:
+    - line
+    - part
+    - reason
+    - what
+    type: object
   github_com_WangYihang_Platypus_internal_apierror.Body:
     properties:
       code:
@@ -179,6 +320,7 @@ definitions:
     - host_user_unavailable
     - second_factor_required
     - second_factor_setup_required
+    - display_ended
     type: string
     x-enum-comments:
       CodeAlreadyExists: The name is taken.
@@ -190,6 +332,7 @@ definitions:
       CodeConfirmationRequired: The password of the account, or a code of its second
         factor, is missing or wrong (reason).
       CodeConflict: The current state does not allow this.
+      CodeDisplayEnded: The link of this display does not work, or not any more.
       CodeForbidden: The role or the token does not allow this.
       CodeGone: It existed and was removed for good.
       CodeHostPreparing: The host has just connected and its plugins are still being
@@ -269,6 +412,7 @@ definitions:
     - The host cannot run it as the user that the role names. It did not run.
     - The password is right; a code of the second factor is needed too (methods, reason).
     - The user must set up a second factor before anything else.
+    - The link of this display does not work, or not any more.
     x-enum-varnames:
     - CodeInternal
     - CodeInvalidArgument
@@ -309,6 +453,7 @@ definitions:
     - CodeHostUser
     - CodeSecondFactorRequired
     - CodeSecondFactorSetup
+    - CodeDisplayEnded
   github_com_WangYihang_Platypus_internal_core_plugin.PluginRow:
     properties:
       author:
@@ -2560,8 +2705,19 @@ definitions:
           type: string
         type: array
       host_events:
-        description: HostEvents has the channel told of hosts that go online or offline.
+        description: |-
+          HostEvents has the channel told of hosts that go online or offline, with
+          what is known of them. To turn it on also needs hosts:read and
+          inventory:read.
         type: boolean
+      host_template:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: |-
+          HostTemplate has the words of messages about one or two hosts that went
+          online or offline, in place of the built-in ones; {} for those. Title and
+          text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+          preview has the fields. json has none.
       language:
         description: |-
           Language is that of the messages, en-US for a new channel that names
@@ -2569,6 +2725,17 @@ definitions:
         enum:
         - en-US
         - zh-CN
+        type: string
+      least_severity:
+        description: |-
+          LeastSeverity is only for channels of the server, which no rule names:
+          they get all alerts from this severity on, "" for none.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
         type: string
       name:
         type: string
@@ -2580,20 +2747,29 @@ definitions:
           json, feishu and dingtalk may have signing_key: the key of the HMAC,
           and the bot's signing secret. json may have host_details, "true" for
           messages with the addresses, tags and system of their hosts, which also
-          needs hosts:read. telegram has bot_token, chat_id and
+          needs hosts:read. All may have people and note, and all but json addresses:
+          "true" for messages about a host with the names of the people who worked
+          on it, its note and its IP addresses; people needs activity:read, the
+          others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
           optionally topic_id, ntfy topic and optionally token, gotify token,
           bark device_key, and email recipients, separated by commas. email may
           have weekly_report, "true" for a weekly summary with a PDF that names
           all hosts concerned; it needs what weekly_summary needs. In a change ""
           removes one, and those that are absent stay.
         type: object
+      time_zone:
+        description: |-
+          TimeZone is that of the times in the messages and of the weekly summary,
+          a name of the IANA database such as Europe/Berlin. A new channel that
+          names none has that of the server.
+        type: string
       weekly_summary:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: |-
           WeeklySummary has the channel told once a week of disks that are
           nearly full, security updates, alerts and hosts that are gone; every is
-          week, {} for never. To turn it on also needs hosts:read and
+          week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
           inventory:read.
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelTest:
@@ -2629,6 +2805,12 @@ definitions:
       host_events:
         description: 'HostEvents: it is told of hosts that go online or offline.'
         type: boolean
+      host_template:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: |-
+          HostTemplate has its words for the message about one host, absent for the
+          built-in ones.
       id:
         type: string
       kind:
@@ -2661,10 +2843,29 @@ definitions:
         type: integer
       last_ok_at_ms:
         type: integer
+      least_severity:
+        description: |-
+          LeastSeverity is from which severity on a channel of the server gets
+          alerts, absent for none.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
       name:
         type: string
       project_id:
+        description: ProjectID is absent for a channel of the server.
         type: string
+      same_address:
+        description: |-
+          SameAddress are channels that send to the same address, in the answer to
+          a change only: of the server for one of a project, else all others.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SameAddress'
+        type: array
       settings:
         description: |-
           Settings are the names of the settings that are stored. Their values
@@ -2677,6 +2878,11 @@ definitions:
           Target says where it sends to: the host of a URL, a chat id,
           or the recipients of mails.
         type: string
+      time_zone:
+        description: |-
+          TimeZone is that of the times in its messages and of its weekly
+          summary, a name of the IANA database.
+        type: string
       updated_at_ms:
         type: integer
       updated_by:
@@ -2687,8 +2893,8 @@ definitions:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: |-
-          WeeklySummary is when it is told what the project needs, absent for
-          never.
+          WeeklySummary is when it is told what the project needs, in the time zone of
+          the channel; absent for never.
     required:
     - created_at_ms
     - enabled
@@ -2698,9 +2904,9 @@ definitions:
     - kind
     - language
     - name
-    - project_id
     - settings
     - target
+    - time_zone
     - updated_at_ms
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage:
@@ -2711,11 +2917,25 @@ definitions:
         type: array
       next_cursor:
         type: string
-      server_bot:
+      old_bot_settings:
         description: |-
-          ServerBot: the server has a bot of its own that is told of the hosts
-          of all projects.
-        type: boolean
+          OldBotSettings, in the list of the server's: these settings of the Feishu
+          bot that v2.3.0 removed are still there. They do nothing.
+        items:
+          type: string
+        type: array
+      server_channels:
+        description: |-
+          ServerChannels are those of the server that also tell of the project;
+          absent in the list of the server's.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerChannelView'
+        type: array
+      time_zone:
+        description: |-
+          TimeZone is that of a new channel that names none, absent when nobody
+          chose one for the server; then it is UTC.
+        type: string
       unavailable:
         additionalProperties:
           type: string
@@ -2724,7 +2944,6 @@ definitions:
         type: object
     required:
     - channels
-    - server_bot
     - unavailable
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertCollecting:
@@ -2802,6 +3021,11 @@ definitions:
       next_attempt_at_ms:
         description: NextAttemptAtMs is when a pending one is sent, at the earliest.
         type: integer
+      of_server:
+        description: |-
+          OfServer is whether the channel is one of the server. Its error is left
+          out, as it may say where it sends to.
+        type: boolean
       state:
         enum:
         - pending
@@ -5115,6 +5339,163 @@ definitions:
     - output
     - session_hash
     type: object
+  github_com_WangYihang_Platypus_internal_operations.Display:
+    properties:
+      alerts:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAlerts'
+      at_ms:
+        description: AtMs is the time of the server, in Unix milliseconds.
+        type: integer
+      elsewhere:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
+      hosts:
+        type: integer
+      names:
+        description: Names says that the hosts are named.
+        type: boolean
+      online:
+        type: integer
+      places:
+        description: |-
+          Places have the most hosts first; Elsewhere counts the hosts without a
+          known place.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace'
+        type: array
+      project:
+        type: string
+      usage:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUsage'
+      version:
+        type: string
+    required:
+    - alerts
+    - at_ms
+    - elsewhere
+    - hosts
+    - names
+    - online
+    - places
+    - project
+    - usage
+    - version
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayAlert:
+    properties:
+      host:
+        type: string
+      kind:
+        type: string
+      opened_at_ms:
+        type: integer
+      percent:
+        type: integer
+      place:
+        description: Place is the id of the place of its host, if that is known.
+        type: string
+      severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+      what:
+        description: |-
+          What is cpu, memory or disk and Percent how much of it was used, of an
+          alert about that.
+        enum:
+        - cpu
+        - memory
+        - disk
+        type: string
+    required:
+    - kind
+    - opened_at_ms
+    - severity
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayAlerts:
+    properties:
+      by_severity:
+        additionalProperties:
+          type: integer
+        type: object
+      open:
+        type: integer
+      worst:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAlert'
+        type: array
+    required:
+    - by_severity
+    - open
+    - worst
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayAverage:
+    properties:
+      at_ms:
+        type: integer
+      cpu:
+        type: number
+      memory:
+        type: number
+    required:
+    - at_ms
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayHostUse:
+    properties:
+      host:
+        type: string
+      percent:
+        type: number
+    required:
+    - host
+    - percent
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayUsage:
+    properties:
+      cpu:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse'
+      disk:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse'
+        description: Disk is of the fullest file system of each host.
+      hour:
+        description: Hour are the averages of the last hour, the oldest first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAverage'
+        type: array
+      memory:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse'
+    required:
+    - cpu
+    - disk
+    - hour
+    - memory
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DisplayUse:
+    properties:
+      average:
+        type: number
+      hosts:
+        type: integer
+      over_80:
+        type: integer
+      over_90:
+        type: integer
+      top:
+        description: Top are the hosts that use the most; empty without names.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayHostUse'
+        type: array
+    required:
+    - average
+    - hosts
+    - over_80
+    - over_90
+    - top
+    type: object
   github_com_WangYihang_Platypus_internal_operations.EnvFileSummary:
     properties:
       kind:
@@ -6128,11 +6509,28 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostCount:
     properties:
+      alerts:
+        description: |-
+          Alerts counts the open alerts of these hosts, of the kinds that the
+          caller may read. As in alerts_summary, a muted alert is open and an
+          acknowledged one is not.
+        type: integer
       hosts:
         type: integer
       online:
         type: integer
+      worst_alert:
+        description: WorstAlert is the highest severity among them; absent without
+          any.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
     required:
+    - alerts
     - hosts
     - online
     type: object
@@ -6526,6 +6924,12 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostPlace:
     properties:
+      alerts:
+        description: |-
+          Alerts counts the open alerts of these hosts, of the kinds that the
+          caller may read. As in alerts_summary, a muted alert is open and an
+          acknowledged one is not.
+        type: integer
       city:
         type: string
       country:
@@ -6549,7 +6953,18 @@ definitions:
         description: What is known of the place; its coordinates are of that.
       province:
         type: string
+      worst_alert:
+        description: WorstAlert is the highest severity among them; absent without
+          any.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
     required:
+    - alerts
     - country
     - country_code
     - hosts
@@ -6577,12 +6992,18 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace'
         type: array
+      through_others:
+        description: |-
+          ThroughOthers counts the hosts of all of these that are connected through
+          another host, or were when they were last online.
+        type: integer
       unknown:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
     required:
     - database
     - no_address
     - places
+    - through_others
     - unknown
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostPreparationView:
@@ -8788,6 +9209,36 @@ definitions:
     - state
     - version
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields:
+    properties:
+      addresses:
+        type: boolean
+      host_id:
+        description: HostID is absent for an example.
+        type: string
+      host_template:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: HostTemplate is absent for the built-in message.
+      language:
+        enum:
+        - en-US
+        - zh-CN
+        type: string
+      note:
+        type: boolean
+      online:
+        description: Online is whether the host goes online or offline in the message.
+        type: boolean
+      people:
+        type: boolean
+      time_zone:
+        type: string
+    required:
+    - language
+    - online
+    - time_zone
+    type: object
   github_com_WangYihang_Platypus_internal_operations.Problem:
     properties:
       checked_at_unix:
@@ -10009,6 +10460,16 @@ definitions:
     - kind
     - path
     type: object
+  github_com_WangYihang_Platypus_internal_operations.SameAddress:
+    properties:
+      name:
+        type: string
+      project:
+        description: Project is the name of its project, absent for one of the server.
+        type: string
+    required:
+    - name
+    type: object
   github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest:
     properties:
       age_only:
@@ -10302,6 +10763,53 @@ definitions:
     - enabled
     - recovery_codes_left
     - required
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ServerChannelView:
+    properties:
+      events:
+        items:
+          enum:
+          - host.pending
+          - host.approved
+          - bulk_task.ended
+          - terminal.opened
+          - plugin.installed
+          - plugin.upgraded
+          - enrollment_token.created
+          - inspection.ended
+          type: string
+        type: array
+      host_events:
+        type: boolean
+      kind:
+        enum:
+        - json
+        - slack
+        - feishu
+        - telegram
+        - wecom
+        - dingtalk
+        - email
+        - ntfy
+        - gotify
+        - bark
+        - discord
+        type: string
+      least_severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+      name:
+        type: string
+    required:
+    - events
+    - host_events
+    - kind
+    - name
     type: object
   github_com_WangYihang_Platypus_internal_operations.ServiceUsage:
     properties:
@@ -11812,6 +12320,16 @@ definitions:
     - id
     - last_seen_at
     type: object
+  github_com_WangYihang_Platypus_internal_storage.HostTemplate:
+    properties:
+      text:
+        type: string
+      title:
+        type: string
+    required:
+    - text
+    - title
+    type: object
   github_com_WangYihang_Platypus_internal_storage.InspectionCheck:
     properties:
       check:
@@ -12080,8 +12598,19 @@ definitions:
           type: string
         type: array
       host_events:
-        description: HostEvents has the channel told of hosts that go online or offline.
+        description: |-
+          HostEvents has the channel told of hosts that go online or offline, with
+          what is known of them. To turn it on also needs hosts:read and
+          inventory:read.
         type: boolean
+      host_template:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
+        description: |-
+          HostTemplate has the words of messages about one or two hosts that went
+          online or offline, in place of the built-in ones; {} for those. Title and
+          text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+          preview has the fields. json has none.
       kind:
         enum:
         - json
@@ -12104,6 +12633,17 @@ definitions:
         - en-US
         - zh-CN
         type: string
+      least_severity:
+        description: |-
+          LeastSeverity is only for channels of the server, which no rule names:
+          they get all alerts from this severity on, "" for none.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
       name:
         type: string
       settings:
@@ -12114,20 +12654,29 @@ definitions:
           json, feishu and dingtalk may have signing_key: the key of the HMAC,
           and the bot's signing secret. json may have host_details, "true" for
           messages with the addresses, tags and system of their hosts, which also
-          needs hosts:read. telegram has bot_token, chat_id and
+          needs hosts:read. All may have people and note, and all but json addresses:
+          "true" for messages about a host with the names of the people who worked
+          on it, its note and its IP addresses; people needs activity:read, the
+          others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
           optionally topic_id, ntfy topic and optionally token, gotify token,
           bark device_key, and email recipients, separated by commas. email may
           have weekly_report, "true" for a weekly summary with a PDF that names
           all hosts concerned; it needs what weekly_summary needs. In a change ""
           removes one, and those that are absent stay.
         type: object
+      time_zone:
+        description: |-
+          TimeZone is that of the times in the messages and of the weekly summary,
+          a name of the IANA database such as Europe/Berlin. A new channel that
+          names none has that of the server.
+        type: string
       weekly_summary:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: |-
           WeeklySummary has the channel told once a week of disks that are
           nearly full, security updates, alerts and hosts that are gone; every is
-          week, {} for never. To turn it on also needs hosts:read and
+          week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
           inventory:read.
     required:
     - kind
@@ -13703,6 +14252,27 @@ definitions:
     - new_password
     - old_password
     type: object
+  internal_api.createDisplayRequest:
+    properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        example:
+        - 203.0.113.0/24
+        items:
+          type: string
+        type: array
+      name:
+        description: Name says where the display is. Only the list and the activity
+          show it.
+        example: Hall, ground floor
+        type: string
+      names:
+        description: 'Names: the display names the hosts.'
+        type: boolean
+    required:
+    - name
+    - names
+    type: object
   internal_api.createInvitationRequest:
     properties:
       projects:
@@ -13906,6 +14476,46 @@ definitions:
         type: integer
     required:
     - command
+    type: object
+  internal_api.displayLinkJSON:
+    properties:
+      addresses:
+        items:
+          type: string
+        type: array
+      created_at:
+        type: string
+      ends_at:
+        description: EndsAt is when the link ends if nobody uses it.
+        type: string
+      id:
+        type: string
+      last_used_at:
+        description: LastUsedAt can be an hour old; absent before the first use.
+        type: string
+      last_used_from:
+        type: string
+      made_by:
+        type: string
+      made_by_id:
+        type: string
+      name:
+        type: string
+      names:
+        type: boolean
+      refused:
+        description: 'Refused: who made it may not have it any more, so it does not
+          work.'
+        type: boolean
+    required:
+    - addresses
+    - created_at
+    - ends_at
+    - id
+    - made_by
+    - made_by_id
+    - name
+    - names
     type: object
   internal_api.enableRequest:
     properties:
@@ -15607,6 +16217,19 @@ definitions:
     - user_id
     - username
     type: object
+  internal_api.newDisplayJSON:
+    properties:
+      id:
+        type: string
+      secret:
+        description: |-
+          Secret is shown only here. The link is the address of the server with
+          /display# and the secret.
+        type: string
+    required:
+    - id
+    - secret
+    type: object
   internal_api.newLinkJSON:
     properties:
       expires_at:
@@ -16218,6 +16841,10 @@ definitions:
         type: boolean
       description:
         type: string
+      displays:
+        description: Displays says whether a member with the role may have links for
+          displays.
+        type: boolean
       name:
         type: string
       slug:
@@ -16225,6 +16852,7 @@ definitions:
     required:
     - assignable
     - description
+    - displays
     - name
     - slug
     type: object
@@ -18733,6 +19361,344 @@ paths:
       x-administrator: true
       x-permissions:
       - activity:export
+  /api/v1/admin/alert_channels:
+    get:
+      description: |-
+        Needs admin:settings. These channels are told of all projects. The oldest first, without the values
+        of the settings.
+      operationId: list_server_channels
+      parameters:
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: List the alert channels of the server
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
+        rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
+        What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+      operationId: create_server_channel
+      parameters:
+      - description: The channel
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.AlertChannelCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: there are as many channels as there may be
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: no key to encrypt with
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Create an alert channel of the server
+      tags:
+      - alerts
+      x-example:
+        host_events: true
+        kind: json
+        least_severity: high
+        name: On call
+        settings:
+          url: https://hooks.example.com/platypus
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_channels/{id}:
+    delete:
+      description: Needs admin:settings. Its messages are deleted too, also those
+        not sent yet.
+      operationId: delete_server_channel
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete an alert channel of the server
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
+    patch:
+      consumes:
+      - application/json
+      description: Needs admin:settings. Absent fields stay.
+      operationId: update_server_channel
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: What to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: 'the stored settings cannot be read: send all of them'
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: no key to encrypt with
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change an alert channel of the server
+      tags:
+      - alerts
+      x-example:
+        least_severity: critical
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_channels/{id}/deliveries:
+    get:
+      description: Needs admin:settings. The latest first.
+      operationId: list_server_channel_deliveries
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the messages to an alert channel of the server
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_channels/{id}/test:
+    post:
+      description: Needs admin:settings. It waits for the answer of the receiver.
+      operationId: test_server_channel
+      parameters:
+      - description: Channel ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such channel
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Send a test message to an alert channel of the server
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_channels/preview:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs admin:settings, and with host_id the permissions of the preview of a project's
+        channel in all projects.
+      operationId: preview_server_host_message
+      parameters:
+      - description: The channel as it is edited
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.HostPreview'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Preview a message about a host for a channel of the server
+      tags:
+      - alerts
+      x-example:
+        language: zh-CN
+        online: true
+        time_zone: Asia/Shanghai
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_deliveries/{id}/retry:
+    post:
+      description: Needs admin:settings. The message goes out within seconds, with
+        all its attempts.
+      operationId: retry_server_delivery
+      parameters:
+      - description: Delivery ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such delivery
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: it has not failed, or its channel is off
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Send a failed message of the server again
+      tags:
+      - alerts
+      x-permissions:
+      - admin:settings
   /api/v1/admin/backup:
     get:
       description: |-
@@ -19889,6 +20855,31 @@ paths:
       - auth
       x-example:
         secret: the-secret-from-the-data-directory
+  /api/v1/display:
+    get:
+      description: |-
+        The bearer token is the secret of a link for a display (create_display). The hosts
+        are named only if the link says so. The code display_ended says that the link does
+        not work, or not any more; every other error may pass. A link may ask 30 times a minute.
+      operationId: read_display
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Display'
+        "403":
+          description: display_ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Read what a display on a wall shows
+      tags:
+      - projects
   /api/v1/info:
     get:
       description: Returns the server's build version/commit/date, process start time,
@@ -20886,6 +21877,11 @@ paths:
           it is ends the desktop'
         in: query
         name: recorded
+        type: boolean
+      - description: 'With true, a text message {type: alive} comes every 5 seconds
+          as long as the agent answers; those of the desktop are binary'
+        in: query
+        name: alive
         type: boolean
       - description: 'Also send one text message, {id}, with the ID by which the desktop
           can be shared: see share_terminal'
@@ -23882,6 +24878,62 @@ paths:
       - alerts
       x-permissions:
       - alerts:manage
+  /api/v1/projects/{pid}/alert_channels/preview:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,
+        activity:read. Sends and stores nothing. A template that cannot be used is no error of
+        the request: the answer has the problem with its line. fields are those that a template
+        may have with these settings.
+      operationId: preview_host_message
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: The channel as it is edited
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.HostPreview'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host in the project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Preview a message about a host
+      tags:
+      - alerts
+      x-example:
+        host_template:
+          text: 'Last seen: {{.LastSeenText}}'
+          title: '{{.Host}} is gone'
+        language: en-US
+        online: false
+        time_zone: UTC
+      x-permissions:
+      - alerts:manage
   /api/v1/projects/{pid}/alert_deliveries/{id}/retry:
     post:
       description: |-
@@ -25674,6 +26726,174 @@ paths:
         command: uptime
       x-permissions:
       - hosts:exec
+  /api/v1/projects/{pid}/display:
+    get:
+      description: |-
+        Its hosts by place, the open alerts and what the hosts use, in one small answer:
+        no addresses, no titles of alerts and no people. It counts the hosts and alerts
+        that the caller may see, and is up to 10 seconds old. Needs hosts:read.
+      operationId: project_display
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Display'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read what a big screen shows of a project
+      tags:
+      - projects
+      x-permissions:
+      - hosts:read
+  /api/v1/projects/{pid}/displays:
+    get:
+      description: Needs projects:settings.
+      operationId: list_displays
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              displays:
+                items:
+                  $ref: '#/definitions/internal_api.displayLinkJSON'
+                type: array
+            type: object
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the links for displays of a project
+      tags:
+      - projects
+      x-permissions:
+      - projects:settings
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Whoever has the link sees the big screen of the project, and nothing else. It works
+        while the caller may change the project, and ends for good after that or after
+        90 days without use. A project can have 20.
+        Needs projects:settings, hosts:read and a signed-in session.
+      operationId: create_display
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Where it is, and what it shows
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.createDisplayRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.newDisplayJSON'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: session_required, or missing projects:settings or hosts:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the project has 20
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Make a link for a display on a wall
+      tags:
+      - projects
+      x-example:
+        addresses:
+        - 203.0.113.0/24
+        name: Hall, ground floor
+        names: true
+      x-permissions:
+      - projects:settings
+      x-session-only: true
+  /api/v1/projects/{pid}/displays/{id}:
+    delete:
+      description: Its link stops working, and its screen is empty within 15 seconds.
+        Needs projects:settings.
+      operationId: delete_display
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Display ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove a display
+      tags:
+      - projects
+      x-permissions:
+      - projects:settings
   /api/v1/projects/{pid}/enrollment-presets:
     get:
       description: Needs hosts:enroll.
@@ -32195,7 +33415,10 @@ paths:
         out. A place comes from the ip2region database and is approximate:
         precision says whether its city, province or only country is known, and
         a host behind a proxy or VPN is at its exit. The hosts of a place are
-        listed by hosts?place=<id>. no_address counts the hosts without a
+        listed by hosts?place=<id>. alerts counts the open alerts of the hosts of a
+        place, of the kinds that the caller may read, and worst_alert is their highest
+        severity; a muted alert is open, an acknowledged one is not. through_others counts
+        the hosts that are connected through another one. no_address counts the hosts without a
         public address, unknown those with one the database does not place;
         database is false when the server has no location database. Answers
         304 when If-None-Match names the current ETag. Needs hosts:read.
@@ -37145,7 +38368,8 @@ paths:
         Of a desktop, a binary message is one update of the picture: messages of RFB,
         each after its length in 32 bits (little-endian), as one frame of zstd. What the
         guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
-        {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+        {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+        {"type": "alive"} comes every 5 seconds as long as the agent answers.
         Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
         To type needs hosts:exec too, and at a desktop desktops:open instead.
       operationId: look_on_terminal

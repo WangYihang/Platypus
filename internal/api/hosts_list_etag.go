@@ -86,7 +86,12 @@ func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done b
 	now := time.Now()
 	tick := strconv.FormatInt(hostLatencyTick(rev.Seen, now), 10)
 	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, now) + "|" + tick + "|" + rev.Reach + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
-	etag := `"hl-` + hex.EncodeToString(sum[:12]) + `"`
+	return notModified(c, `"hl-`+hex.EncodeToString(sum[:12])+`"`)
+}
+
+// notModified sends the ETag of an answer, and reports whether the client has
+// it already; it has then answered 304.
+func notModified(c *gin.Context, etag string) bool {
 	c.Header("ETag", etag)
 	c.Header("Cache-Control", "private, no-cache")
 	if etagMatches(c.GetHeader("If-None-Match"), etag) {

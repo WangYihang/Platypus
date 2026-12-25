@@ -78,7 +78,14 @@ func (r *ProjectRepo) keepAdmin(ctx context.Context, projectID, userID, adminPer
 			return ErrLastProjectAdmin
 		}
 	}
+	// Before it too: a membership that has ended may get a later end.
+	if err := endDisplays(ctx, tx); err != nil {
+		return err
+	}
 	if err := write(tx); err != nil {
+		return err
+	}
+	if err := endDisplays(ctx, tx); err != nil {
 		return err
 	}
 	return tx.Commit()

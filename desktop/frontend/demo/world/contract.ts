@@ -109,6 +109,8 @@ export interface ProjectData {
     busyRule: { name: string; tag: string };
     channel: string;
     inspection: string;
+    /** Its displays on walls, whether they name the hosts, and where they are. */
+    displays: { name: string; names: boolean; from: string }[];
     /** Machines in its networks without an agent. */
     machines: Machine[];
     /** Commands that ran on many hosts, the oldest first. */

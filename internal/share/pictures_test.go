@@ -1,6 +1,7 @@
 package share
 
 import (
+	"bytes"
 	"slices"
 	"strings"
 	"sync"
@@ -118,4 +119,29 @@ func TestTurnsAreInOrder(t *testing.T) {
 		s.Close()
 		time.Sleep(time.Hour) // nothing goes on
 	})
+}
+
+// A guest who types as soon as they are told that they may loses nothing.
+func TestTheFirstKeysArrive(t *testing.T) {
+	for range 300 {
+		s, d, o := openDesktop()
+		g, err := s.Join(&person{name: "bo"}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.Ask()
+		go o.Allow(g.id)
+		for told := false; !told; {
+			m, _, ok := g.Next(t.Context())
+			if !ok {
+				t.Fatal("the page ended")
+			}
+			told = bytes.Contains(m.Data, []byte(`"you":"types"`))
+		}
+		_ = g.Input([]byte("x"))
+		if got := d.typed.String(); got != "bo:x " {
+			t.Fatalf("%q arrived", got)
+		}
+		s.Close()
+	}
 }

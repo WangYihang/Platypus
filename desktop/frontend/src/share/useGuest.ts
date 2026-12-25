@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { watchSilence } from "@/desktop/silence";
+
 import type { Pointer } from "./owner";
 import { type Ended, stayConnected } from "./socket";
 
@@ -47,7 +49,7 @@ export interface Size {
     rows: number;
 }
 
-type FromServer = ({ type: "about" } & About) | ({ type: "size" } & Size) | ({ type: "pointer" } & Pointer) | ({ type: "state" } & GuestState);
+type FromServer = ({ type: "about" } & About) | ({ type: "size" } & Size) | ({ type: "pointer" } & Pointer) | ({ type: "state" } & GuestState) | { type: "alive" };
 
 /** What draws the terminal or desktop, in the order in which it comes. */
 export interface Screen {
@@ -68,6 +70,7 @@ export function useGuest(projectID: string, id: string, uninvited: boolean) {
     const [state, setState] = useState<GuestState>();
     const [ended, setEnded] = useState<Ended>();
     const [pointer, setPointer] = useState<Pointer>();
+    const [silent, setSilent] = useState(false);
     /** Came before there was something to draw on. */
     const early = useRef<((on: Screen) => void)[]>([]);
     const setScreen = useCallback((on: Screen | null) => {
@@ -80,18 +83,22 @@ export function useGuest(projectID: string, id: string, uninvited: boolean) {
             if (screen.current) what(screen.current);
             else early.current.push(what);
         };
+        let silence: ReturnType<typeof watchSilence> | undefined;
         const path = `/api/v1/projects/${encodeURIComponent(projectID)}/shared/${encodeURIComponent(id)}/ws`;
-        return stayConnected(uninvited ? `${path}?uninvited=true` : path, {
+        const leave = stayConnected(uninvited ? `${path}?uninvited=true` : path, {
             onOpen: (to) => {
                 send.current = to;
+                silence = watchSilence(setSilent);
                 early.current = [];
                 screen.current?.clear();
             },
             onMessage: (data) => {
+                silence?.heard();
                 if (typeof data !== "string") return draw((on) => on.output(data));
                 const message = JSON.parse(data) as FromServer;
                 if (message.type === "about") setAbout(message);
                 else if (message.type === "pointer") setPointer(message);
+                else if (message.type === "alive") silence?.alive();
                 else if (message.type === "state") {
                     setState(message);
                     setPointer((p) => (p?.name && p.name !== message.typing ? undefined : p));
@@ -101,12 +108,19 @@ export function useGuest(projectID: string, id: string, uninvited: boolean) {
                     draw((on) => on.size(message));
                 }
             },
-            onAway: () => setState(undefined),
+            onAway: () => {
+                silence?.stop();
+                setState(undefined);
+            },
             onEnd: (why) => {
                 setState(undefined);
                 setEnded(why);
             },
         });
+        return () => {
+            leave();
+            silence?.stop();
+        };
     }, [projectID, id, uninvited]);
 
     return {
@@ -118,6 +132,8 @@ export function useGuest(projectID: string, id: string, uninvited: boolean) {
         /** Of the owner, or of another guest with this name. */
         pointer,
         ended,
+        /** Nothing arrives any more: only of a desktop. */
+        silent,
         ask: () => send.current(JSON.stringify({ type: "ask" })),
         /** For the whole screen again. */
         redraw: () => send.current(JSON.stringify({ type: "redraw" })),

@@ -80,7 +80,7 @@ func TestHostPlaces(t *testing.T) {
 	if fmt.Sprint(got) != fmt.Sprint(want) || res.Places[0].ID != suzhou {
 		t.Errorf("places = %v, want %v with Suzhou first", got, want)
 	}
-	if res.NoAddress != (HostCount{2, 1}) || res.Unknown != (HostCount{1, 1}) || !res.Database {
+	if res.NoAddress != (HostCount{Hosts: 2, Online: 1}) || res.Unknown != (HostCount{Hosts: 1, Online: 1}) || !res.Database {
 		t.Errorf("rest = %+v %+v %v", res.NoAddress, res.Unknown, res.Database)
 	}
 
@@ -120,6 +120,86 @@ func TestHostPlaces(t *testing.T) {
 	if _, err := f.svc.HostPlaces.Do(ctx, f.callers["non-member"], &ProjectRequest{Project: "A"}); err == nil {
 		t.Error("an outsider was answered")
 	}
+}
+
+// The places count the open alerts of their hosts that the caller may read, and
+// how many hosts are connected through others: only of the hosts that count.
+func TestHostPlacesAlertsAndWays(t *testing.T) {
+	ipinfotest.Install(t, map[string]string{"1.1.1.0/24": "中国|江苏省|苏州市|电信|CN", "9.9.9.0/24": "Japan|0|0|0|JP"})
+	f, ids := alertFixture(t)
+	ctx, now := context.Background(), time.Now().UTC()
+	rules := map[string]*storage.AlertRule{}
+	enabled, err := f.db.Alerts().EnabledRules(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range enabled {
+		if r.ProjectID == "A" {
+			rules[r.Kind] = r
+		}
+	}
+	host := func(name, addr string, approval storage.HostApprovalStatus, next string) string {
+		t.Helper()
+		h := addHost(t, f.db, "A", name, addr, approval, now)
+		if _, err := f.db.ExecContext(ctx, `UPDATE hosts SET agent_id = ? WHERE id = ?`, "agent-"+name, h.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.db.Relay().SetReported(ctx, "agent-"+name, storage.RelayReport{Next: next}, now); err != nil {
+			t.Fatal(err)
+		}
+		return h.ID
+	}
+	approved := storage.HostApprovalApproved
+	raise := func(host, kind, severity string) storage.AlertRaise {
+		return storage.AlertRaise{Rule: rules[kind], HostID: host, Subject: host, Severity: severity, Title: kind}
+	}
+	sz1, sz2 := host("sz-1", "1.1.1.1", approved, ""), host("sz-2", "1.1.1.2", approved, "agent-sz-1")
+	jp := host("jp", "9.9.9.9", approved, "agent-sz-1")
+	waits := host("waits", "1.1.1.3", storage.HostApprovalPending, "agent-sz-1")
+	if err := f.db.Alerts().Apply(ctx, storage.AlertChanges{Raise: []storage.AlertRaise{
+		raise(sz1, storage.AlertUsageHigh, "medium"), raise(sz2, storage.AlertUsageHigh, "high"), raise(sz2, storage.AlertOomKill, "low"),
+		raise(jp, storage.AlertLoginFailures, "critical"), raise(waits, storage.AlertUsageHigh, "critical"),
+	}}, now); err != nil {
+		t.Fatal(err)
+	}
+	// Host web has an alert of every kind, and no address. One is acknowledged,
+	// the others are muted, which leaves them open.
+	if _, err := f.svc.AcknowledgeAlerts.Do(ctx, f.callers["operator"], &AcknowledgeAlertsRequest{Project: "A", IDs: []string{ids[storage.AlertUsageHigh]}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.CreateAlertMute.Do(ctx, f.callers["operator"], &CreateAlertMuteRequest{Project: "A", HostID: f.hostA.ID, EndsAtMs: now.Add(time.Hour).UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	places := func(caller, want string) {
+		t.Helper()
+		res, err := f.svc.HostPlaces.Do(ctx, f.callers[caller], &ProjectRequest{Project: "A"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, p := range res.Places {
+			got += fmt.Sprintf("%s %d %s, ", p.ID, p.Alerts, p.WorstAlert)
+		}
+		got += fmt.Sprintf("no address %d, through %d", res.NoAddress.Alerts, res.ThroughOthers)
+		if got != want {
+			t.Errorf("%s:\n got %s\nwant %s", caller, got, want)
+		}
+	}
+	// The viewer reads no logins, and nobody has a script's alert at a host.
+	places("viewer", "CN|江苏省|苏州市 3 high, JP|| 0 , no address 12, through 2")
+	places("operator", "CN|江苏省|苏州市 3 high, JP|| 1 critical, no address 14, through 2")
+
+	// Whoever sees only some of the hosts gets nothing of the others: neither
+	// their alerts nor that one of them is connected through a visible host.
+	for _, id := range []string{sz1, jp} {
+		if _, err := f.db.ExecContext(ctx, `INSERT INTO host_tags (host_id, project_id, key, value) VALUES (?, 'A', 'role', 'web')`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.db.ExecContext(ctx, `UPDATE project_members SET host_tags = '["role=web"]' WHERE user_id = ?`, f.callers["operator"].UserID); err != nil {
+		t.Fatal(err)
+	}
+	places("operator", "CN|江苏省|苏州市 1 medium, JP|| 1 critical, no address 0, through 1")
 }
 
 func TestHostPlacesWithoutDatabase(t *testing.T) {

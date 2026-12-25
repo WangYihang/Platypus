@@ -145,7 +145,8 @@
         "variable_other": "变量",
         "version_other": "版本",
         "script_other": "脚本",
-        "vulnerability_other": "漏洞"
+        "vulnerability_other": "漏洞",
+        "display_other": "大屏"
     },
     "count": {
         "AI agent_other": "{{n}} 个 AI 客户端",
@@ -216,7 +217,8 @@
         "variable_other": "{{n}} 个变量",
         "version_other": "{{n}} 个版本",
         "script_other": "{{n}} 个脚本",
-        "vulnerability_other": "{{n}} 个漏洞"
+        "vulnerability_other": "{{n}} 个漏洞",
+        "display_other": "{{n}} 块大屏"
     },
     "state": {
         "loading": "正在加载{{what}}…",
@@ -509,7 +511,6 @@
     },
     "deletedUser": "已删除的用户",
     "listComma": "、",
-    "comma": "，",
     "fullStop": "。",
     "approval": {
         "approved": "已批准",
@@ -560,7 +561,9 @@
         "scheduleLost": "原来的日期和时间不会保留，以后要定时运行需要重新设置。",
         "on": "星期",
         "at": "时间",
-        "zone": "时区"
+        "zone": "时区",
+        "findZone": "查找时区",
+        "ownZone": "浏览器的时区"
     },
     "secondFactor": {
         "name": "第二步验证",
@@ -602,6 +605,11 @@
         "saved": "已保存 {{user}} 的结束时间",
         "role": "{{project}}：{{role}}",
         "roleUntil": "{{project}}：{{role}}，到 {{time}}"
+    },
+    "displaysEnd": {
+        "title_other": "{{count}} 块大屏将停止显示",
+        "which_other": "以下大屏将停止显示：{{names}}。它们的链接由 {{user}} 创建，更改后立即失效，且不会恢复，需要重新创建。",
+        "changeRole": "修改角色"
     },
     "hostLimit": {
         "label": "可以访问的主机",
