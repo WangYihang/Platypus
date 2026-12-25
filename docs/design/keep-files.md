@@ -1,6 +1,6 @@
 # Keep a file or an SSH key the same on a group of hosts (#668)
 
-**Status: proposed, for v2.4.0. Nothing is built.** It builds on [files and keys on many hosts](many-hosts.md).
+**Status: accepted, for v2.4.0, not built.** It builds on [files and keys on many hosts](many-hosts.md). The decisions are at the end.
 
 **In one sentence: "all hosts with `role=web` have this `nginx.conf`" is saved once; Platypus looks every hour, shows which host differs and
 how, and changes nothing until somebody says so.**
@@ -63,7 +63,8 @@ in `.platypus`, *Restore*, activity log. *Restore* also
 forgets that the host had the present version, so it is not put back automatically.
 
 **A wrong version.** Copying a broken `nginx.conf` succeeds, so stopping after a failure does not help here. A new version therefore goes to
-**one host first**, and to the others when somebody presses *Send to the other 9* (question 1). Automatic writing never spreads a new version.
+**one host first**, and to the others when somebody presses *Send to the other 9*. The person chooses that host; one that is online
+and had the present version is preselected. Automatic writing never spreads a new version.
 
 **A change by hand at the same moment.** A write names the checksum that the check, or the person, saw. If the file is another one by then,
 nothing is written and the next check shows it. The last moment before the rename is covered by the upload, as today (`target_changed`).
@@ -89,7 +90,7 @@ and each look is in the activity log. If the host is offline, the page only says
 shown, as with watched files. The stored hashes are keyed, so nobody can guess a short password from the database. Alerts and the log name the path, never the content.
 
 **Writing runs with the right of whoever saved it last**, asked again before each write, as schedules do. When that person has left or lost the
-right, **writing stops and checking goes on**; one alert says it. Somebody with the right presses *Take over* (question 2). Checking needs nobody's
+right, **writing stops and checking goes on**; one alert says it. Somebody with the right presses *Take over*. Checking needs nobody's
 right: it is a collection of the server and stores no content.
 
 **Access by tag (#612).** Somebody with a limit sees kept files with their visible hosts only, with counts to match, and can put them back there. Saving
@@ -107,7 +108,7 @@ differs. *Older version* and *not checked* do not alert; an offline host has an 
 ## 6. Not in the first version
 
 Windows and macOS; files over 16 MiB; folders; templates and values for each host; a command after the file; several versions to go back to; keys that
-must **not** be there (question 4); checking more often than the hourly collection; MCP.
+must **not** be there; checking more often than the hourly collection; MCP.
 
 ## Drawings
 
@@ -119,14 +120,16 @@ Made with the real components and sample data.
 | What is kept, with its state | ![](keep-files/2-list-1440.webp) | |
 | One file: the difference and the three choices | ![](keep-files/3-file-1440.webp) | ![](keep-files/3-file-390.webp) |
 
-## Questions for the owner
+## Decisions
 
-1. **Should a new version go to one host first and wait?** Recommended: yes. Example: an `nginx.conf` with a missing `;` lands on web-01, nginx refuses it
-   there, and the other 9 hosts still have the old one. Cost: one more click for each new version.
-2. **When the person who saved a kept file leaves, should checking go on?** Recommended: yes, only writing stops. Example: Li leaves; next week web-03
-   is edited and the alert still comes, but nothing is put back until Chen takes over. Cost: a rule can stay without an owner until somebody looks.
-3. **Should the kept versions be in the backup of the server?** Recommended: yes, encrypted as they are stored. Example: after a restore, web-03 can be put back at once.
-   Without it, somebody has to send the file again first. Cost: a backup grows by at most 1 GiB for each project. Files sent once stay out, as today.
-   With S3 the backup never has the bucket, so there it needs versions or a copy of its own.
-4. **Should "this key must not be there" come too?** Recommended: later. Example: Alice left and an old Ansible run brings her key back. The alert *New SSH key*
-   reports that today, and *Remove* takes it away. Cost of yes: a second meaning for every state and button, and the question of the last way in for automatic removal.
+All as recommended: 1 by the owner, who also accepted the whole as drawn; the others by the lead.
+
+1. **A new version goes to one host first and waits.** Example: an `nginx.conf` with a missing `;` lands on web-01, nginx refuses it there, and the
+   other 9 hosts still have the old one. Cost: one more click for each new version.
+2. **When the person who saved a kept file leaves, checking goes on and only writing stops.** Example: Li leaves; next week web-03 is edited and the
+   alert still comes, but nothing is put back until Chen takes over. Cost: a rule can stay without an owner until somebody looks.
+3. **The kept versions are in the backup of the server**, encrypted as they are stored. Example: after a restore, web-03 can be put back at once. Cost: a
+   backup grows by at most 1 GiB for each project. Files sent once stay out, as today. With S3 the backup never has the bucket, so there it needs
+   versions or a copy of its own.
+4. **"This key must not be there" comes later.** Example: Alice left and an old Ansible run brings her key back. The alert *New SSH key* reports that
+   today, and *Remove* takes it away. It would be a second meaning for every state and button, and raise the question of the last way in for automatic removal.
