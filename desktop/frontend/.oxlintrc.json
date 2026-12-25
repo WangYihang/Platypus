@@ -119,5 +119,5 @@
     }
   ],
 
-  "ignorePatterns": ["dist/**", "dist-web/**", "wailsjs/**", "node_modules/**"]
+  "ignorePatterns": ["dist/**", "dist-web/**", "wailsjs/**", "node_modules/**", "src/desktop/rdp/**"]
 }

@@ -3,12 +3,14 @@ import type { Page } from "@playwright/test";
 import { loginAsAdmin } from "../fixtures/auth";
 import { BASELINE_HOST_ID, backendURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
+import { LockedWindows } from "../fixtures/rdp";
 import { FakeVNC } from "../fixtures/vnc";
 
 // Remote desktop (#645), from the switches to a picture and keys, with a VNC
 // server on the machine of the agent.
 
 const vnc = new FakeVNC();
+const windows = new LockedWindows();
 let port: number;
 
 async function serverSwitch(value: boolean, setting = "desktops.enabled") {
@@ -27,6 +29,7 @@ test.afterAll(async () => {
     await serverSwitch(false);
     await serverSwitch(true, "recordings.enabled");
     vnc.close();
+    windows.close();
 });
 
 async function turnOn(page: Page) {
@@ -111,4 +114,33 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await serverSwitch(false);
     await expect(page.getByText("The desktop ended: remote desktop was turned off")).toBeVisible();
     await expect(desktop).toBeHidden();
+});
+
+test("a Windows desktop shows its certificate first, and says why it lets nobody in", async ({ page }) => {
+    const desktop = `rdp:${await windows.listen()}`;
+    await serverSwitch(true);
+    await loginAsAdmin(page);
+    await page.goto("/projects/default/settings/remote-desktop");
+    await page.getByRole("textbox", { name: "Protocol and port" }).fill(desktop);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("list", { name: "Desktops of the hosts" })).toContainText(desktop);
+
+    await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/desktop`);
+    const signIn = async () => {
+        await page.getByRole("combobox", { name: "Desktop" }).click();
+        await page.getByRole("option", { name: /^RDP/ }).click();
+        await page.getByRole("button", { name: "Connect", exact: true }).click();
+        await page.getByLabel("User name").fill("CORP\\ann");
+        await page.getByLabel("Password").fill("anything");
+        await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    };
+    const locked = page.getByText("This account is locked after too many wrong passwords");
+    await signIn();
+    await expect(page.getByText("Platypus does not know its certificate")).toBeVisible();
+    await page.getByRole("button", { name: "It is the same, go on" }).click();
+    await expect(locked).toBeVisible();
+    // The certificate is known now.
+    await signIn();
+    await expect(locked).toBeVisible();
+    await serverSwitch(false);
 });

@@ -1,7 +1,8 @@
 # Remote desktop in the browser (#645)
 
-**Status:** VNC is built for v2.2.0, recorded with all input, and with a player:
-see [remote desktop](../remote-desktop.md). RDP comes later. The trial asked: can the desktop that a host already has
+**Status:** VNC and RDP are built, recorded with all input, and with a player:
+see [remote desktop](../remote-desktop.md), and for RDP [what was built](#rdp-as-it-was-built).
+What follows is the trial. It asked: can the desktop that a host already has
 (RDP on Windows, VNC on Linux and macOS) be opened in the web UI, with open
 source clients and through the agent's connection? Its prototype is in the
 history of the branch `claude/645-remote-desktop` and was not merged.
@@ -343,6 +344,40 @@ What (a) is worth: the recording of input leaves this password out in every case
 (a) it is also in no memory, dump or trace of the server.
 It does not protect from who has taken over the server: they have the page that
 asks for the password, and they see the screen, as any server that can record.
+
+## RDP as it was built
+
+**Checked with Windows Server 2022**: it signs in without the password in Client Info, so (a)
+holds. It needs no patch: the browser's client clears the password as soon as NLA is
+done, before it writes Client Info. The server refuses a Client Info that has one.
+
+- **The client** is `desktop/rdp-client`: 600 lines of Rust around the published crates of
+  IronRDP. It reads and writes bytes; the page draws, and sends the input. 1.0 MB gzip,
+  loaded only for RDP. `task gen -- rdp` builds it into `desktop/frontend/src/desktop/rdp`,
+  which is checked in as the system plugins are.
+- **Plain bitmaps** of 16 bits, packed with MPPC (64 K), and nothing else: no EGFX, no codecs,
+  no channels. So the server can read all that is drawn with a small decoder of its own in Go
+  (`internal/rdp`), instead of a second WebAssembly in the server. MPPC takes 0.14 bytes a
+  pixel where it was measured, 0.63 without.
+- **The recording** is that of VNC: the decoder writes what it reads as messages of RFB, and
+  the player knows no difference. The shape of the pointer is not recorded. The server
+  holds one picture of each desktop, so a screen larger than 4K is refused.
+- **Work** is limited too, as 21 bytes can fill 65,536 pixels: a desktop may draw 200 million
+  pixels a second (1920 x 1080 at 77 pictures), then it is read slower, and not ended. Windows
+  leaves no pictures out then, so the picture lags. Desktops made to cost the most took up to
+  0.8 of a processor, with the recording.
+- **Pictures as new as the input** (VNC too), also with a changed browser: with VNC every request
+  is for the whole screen, and the server asks itself when input had no picture for 5
+  seconds. When the browser has taken nothing for 5 seconds, input waits; after 5 minutes more the desktop ends.
+- **What the server does not understand ends the desktop**: input of an unknown kind, a
+  message in parts, a channel, a program to start. Otherwise it would be missing in the
+  recording.
+- **The certificate** is kept by host and port (`desktop_certificates`) once a user has
+  accepted it, before the password is sent. Anyone with `desktops:open` may accept one;
+  the activity log has it, with the one that it replaced.
+
+Left out: the clipboard (a channel that the server would have to read as well), a new size
+while it is open, sound.
 
 ## Ending at once
 

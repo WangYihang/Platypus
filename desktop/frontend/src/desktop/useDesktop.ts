@@ -4,7 +4,7 @@ import { writeText } from "@/lib/clipboard";
 import { humanizeError } from "@/lib/humanizeError";
 
 import { endText } from "./end";
-import { type Desktop, type Events, type Quality, type Viewer, openVNC } from "./vnc";
+import type { Certificate, Desktop, Events, Quality, Viewer } from "./viewer";
 
 type Answer = Parameters<Events["onSignIn"]>[1];
 
@@ -12,7 +12,13 @@ export type State =
     | { at: "idle"; message?: string }
     | { at: "connecting" }
     | { at: "signIn"; needs: string[]; answer: Answer }
+    | { at: "certificate"; certificate: Certificate; accept: () => void }
     | { at: "open" };
+
+async function open(at: HTMLElement, desktop: Desktop, quality: Quality, on: Events): Promise<Viewer> {
+    if (desktop.protocol === "rdp") return (await import("./rdp")).openRDP(at, desktop, on);
+    return (await import("./vnc")).openVNC(at, desktop, quality, on);
+}
 
 /** useDesktop shows one desktop at a time in the element of screen. */
 export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quality) {
@@ -48,9 +54,16 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
             stop();
             setState({ at: "idle", message });
         };
+        const connecting =
+            <T extends unknown[]>(next: (...args: T) => void) =>
+            (...args: T) => {
+                setState({ at: "connecting" });
+                next(...args);
+            };
         try {
-            const opened = await openVNC(screen.current, desktop, quality, {
-                onSignIn: (needs, answer) => setState({ at: "signIn", needs, answer }),
+            const opened = await open(screen.current, desktop, quality, {
+                onSignIn: (needs, answer) => setState({ at: "signIn", needs, answer: connecting(answer) }),
+                onCertificate: (certificate, accept) => setState({ at: "certificate", certificate, accept: connecting(accept) }),
                 onOpen: () => setState({ at: "open" }),
                 onCopied: (text) => void writeText(text),
                 onEnd: (reason) => ended(endText(reason)),

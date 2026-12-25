@@ -116,10 +116,17 @@
         ["last refreshed %s", "上次刷新于 %s"]
     ],
     "refusals": [
-        ["a desktop is named like vnc:5900, not %s", "桌面的写法是 vnc:5900 这样的形式，不能是 %s"],
+        ["a desktop is named like vnc:5900 or rdp:3389, not %s", "桌面的写法是 vnc:5900 或 rdp:3389 这样的形式，不能是 %s"],
         ["a project may list %d desktops", "一个项目最多可以列出 %s 个桌面"],
         ["Authentication failure", "身份验证失败"],
         ["Authentication failed", "身份验证失败"],
+        ["the desktop does not use Network Level Authentication, without which this server could read the password", "这个桌面没有使用网络级别身份验证，因此服务端能读到密码，所以没有连接"],
+        ["the desktop does not speak TLS 1.2: %s", "这个桌面不支持 TLS 1.2：%s"],
+        ["the desktop does not speak RDP", "这个桌面不支持 RDP"],
+        ["the desktop is larger than 4K: %d x %d", "桌面大于 4K：%s x %s"],
+        ["the desktop wants to send you to another host, which is not supported", "这个桌面要把你转到另一台主机，目前不支持"],
+        ["the sign-in took longer than %s", "登录用时超过了 %s"],
+        ["the certificate that was accepted cannot be read", "无法读取之前接受的证书"],
         ["this is not a VNC server", "这不是 VNC 服务"],
         ["the target refused the connection", "目标拒绝了连接"],
         ["the target did not answer in time", "目标没有及时响应"],

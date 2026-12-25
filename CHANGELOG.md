@@ -36,6 +36,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   permission `desktops:open` belongs to administrators only. The clipboard has a
   switch of its own, off. The activity log has who opened which desktop and for how
   long. See [remote desktop](docs/remote-desktop.md). Migration 000129.
+- (server, ui) **Windows desktops over RDP** (#645): list `rdp:3389` in the project to open
+  them. The password goes to Windows encrypted, so the server cannot read it, and a desktop
+  without Network Level Authentication is refused for that reason. The certificate of the
+  desktop is shown the first time and remembered for the host. No clipboard and no sound
+  yet. Migration 000131.
 - (server, ui) **Every desktop is recorded** (#645), with all keys, clicks and pasted
   texts, and the page says so before it opens. *Activity → Recordings* plays it, with the
   pointer, a ring at each click and the keys at the lower edge. What was typed takes

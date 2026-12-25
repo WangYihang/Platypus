@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 
-import { QUALITIES, type Quality } from "./vnc";
+import { QUALITIES, type Quality } from "./viewer";
 
 interface Props {
     recorded: boolean;
     quality: Quality;
-    onQuality: (quality: Quality) => void;
+    // Left out if the protocol has one quality.
+    onQuality?: (quality: Quality) => void;
     onType: (text: string) => void;
     onCtrlAltDel: () => void;
     // Left out if the project does not carry the clipboard.
@@ -49,15 +50,17 @@ export default function DesktopBar({ recorded, quality, onQuality, onType, onCtr
                     <ClipboardPaste /> {t("desktop:bar.paste")}
                 </Button>
             )}
-            <OptionSelect
-                size="sm"
-                // Its list would be behind a full screen.
-                className="w-auto in-[:fullscreen]:hidden"
-                aria-label={t("desktop:bar.quality")}
-                value={quality}
-                onChange={(value) => onQuality(value as Quality)}
-                options={(Object.keys(QUALITIES) as Quality[]).map((value) => ({ value, label: t(`desktop:bar.${value}`) }))}
-            />
+            {onQuality && (
+                <OptionSelect
+                    size="sm"
+                    // Its list would be behind a full screen.
+                    className="w-auto in-[:fullscreen]:hidden"
+                    aria-label={t("desktop:bar.quality")}
+                    value={quality}
+                    onChange={(value) => onQuality(value as Quality)}
+                    options={(Object.keys(QUALITIES) as Quality[]).map((value) => ({ value, label: t(`desktop:bar.${value}`) }))}
+                />
+            )}
             <Input
                 className="h-8 min-w-60 flex-1 text-xs"
                 aria-label={t("desktop:bar.type")}

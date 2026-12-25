@@ -4697,7 +4697,7 @@
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/desktop/ws": {
             "get": {
-                "description": "A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of\nthe host itself. A program sends its token in the Authorization header; a browser\ncannot, and sends it as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"desktop\".\nBoth switches must be on, and the project must list the port. Whoever opens it\nsigns in at the desktop as with any VNC viewer; the server never learns the password.\nClose codes: 1012 the server restarts, 4001 the desktop ended or did not answer,\n4002 the agent connected again, 4003 the connection to the host was lost, 4004\nthe access ended. The reason says more.\nDesktops are in the activity log. Needs desktops:open.",
+                "description": "A WebSocket that speaks RFB, the protocol of VNC, or RDP beginning with\nRDCleanPath, with a desktop on a port of the host itself. A program sends its token in the Authorization header; a browser\ncannot, and sends it as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"desktop\".\nBoth switches must be on, and the project must list the port. Whoever opens it\nsigns in at the desktop as with any VNC viewer; the server never learns the password.\nClose codes: 1012 the server restarts, 4001 the desktop ended or did not answer,\n4002 the agent connected again, 4003 the connection to the host was lost, 4004\nthe access ended. The reason says more.\nDesktops are in the activity log. Needs desktops:open.",
                 "tags": [
                     "desktops"
                 ],
@@ -4722,7 +4722,8 @@
                     },
                     {
                         "enum": [
-                            "vnc"
+                            "vnc",
+                            "rdp"
                         ],
                         "type": "string",
                         "x-example": "vnc",
@@ -4743,6 +4744,12 @@
                         "type": "boolean",
                         "description": "What the user was told about the recording: another value than it is ends the desktop",
                         "name": "recorded",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:\u003cSHA-256\u003e, or changed:\u003cSHA-256\u003e",
+                        "name": "certificate",
                         "in": "query"
                     }
                 ],
@@ -10377,7 +10384,7 @@
                 ]
             },
             "put": {
-                "description": "Replaces all of them, also for open desktops: one that is not allowed any more\nends. A desktop is named by protocol and port, such as vnc:5900. Needs\nprojects:settings.",
+                "description": "Replaces all of them, also for open desktops: one that is not allowed any more\nends. A desktop is named by protocol and port, such as vnc:5900 or rdp:3389. Needs\nprojects:settings.",
                 "consumes": [
                     "application/json"
                 ],
