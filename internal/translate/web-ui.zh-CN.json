@@ -129,6 +129,8 @@
    "agent_upgrade": "agent 升级",
    "connect_check": "连通性检查",
    "exec": "命令",
+   "file_restore": "恢复文件",
+   "file_send": "发送文件",
    "package_check": "检查更新",
    "package_install": "安装更新",
    "plugin_install": "插件安装",

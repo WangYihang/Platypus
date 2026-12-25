@@ -40,6 +40,9 @@ var partRoutes = map[string]bool{
 	"PUT /api/v1/setup/restore/part":                            true,
 }
 
+// heldFile takes a file for many hosts.
+const heldFile = "POST /api/v1/projects/:pid/files/held"
+
 var anyRouteParam = regexp.MustCompile(`[:*][^/]+`)
 
 // routeServer is the server's engine on an empty database, with its
@@ -96,6 +99,12 @@ func TestEveryRouteLimitsItsBody(t *testing.T) {
 				t.Errorf("%s refuses a whole part", route)
 			}
 			size = 8<<20 + 1
+		}
+		if route == heldFile {
+			if refused(route, 64<<20) {
+				t.Errorf("%s refuses a file of 64 MiB", route)
+			}
+			size = 64<<20 + 1
 		}
 		if !refused(route, size) {
 			t.Errorf("%s takes a body of %d bytes; limit it, or name it in bodyRules (internal/api) and here", route, size)

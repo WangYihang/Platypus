@@ -133,7 +133,7 @@ func TestRemoveSSHKeysAndRestore(t *testing.T) {
 	// Only the file that was replaced goes back, also on a host that failed.
 	delete(f.asked, b)
 	f.says[a] = "failed\tchanged_since\tada\t/home/ada/.ssh/authorized_keys\n"
-	v, err = f.svc.RestoreSSHKeys.Do(ctx, as, &RestoreSSHKeysRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}})
+	v, err = f.svc.RestoreBulkTask.Do(ctx, as, &RestoreBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}})
 	back, hosts := f.done(t, v, err)
 	want := []string{"restore", "ada", "/home/ada/.ssh/authorized_keys", "/home/ada/.ssh/.copy~", "abc"}
 	if len(hosts) != 1 || hosts[0].Code != "changed_since" || !slices.Equal(f.asked[a], want) || f.asked[b] != nil {
@@ -193,7 +193,7 @@ func TestAddSSHKeys(t *testing.T) {
 			t.Errorf("%s: %v, want %s", name, err, c.want)
 		}
 	}
-	if _, err := f.svc.RestoreSSHKeys.Do(ctx, as, &RestoreSSHKeysRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}}); KindOf(err) != apierror.CodeConflict {
+	if _, err := f.svc.RestoreBulkTask.Do(ctx, as, &RestoreBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}}); KindOf(err) != apierror.CodeConflict {
 		t.Errorf("restore without a copy: %v", err)
 	}
 	if _, err := f.svc.RemoveSSHKeys.Do(ctx, as, &RemoveSSHKeysRequest{BulkRequest: f.all(), Fingerprints: []string{"SHA256:$(id)"}}); KindOf(err) != apierror.CodeInvalidArgument {

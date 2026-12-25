@@ -24,7 +24,7 @@ const (
 )
 
 // ObjectPrefixes is everything objects migrate copies.
-var ObjectPrefixes = []string{recordingsPrefix, releasesPrefix, releaseCachePrefix, pluginsPrefix, operations.BuildsPrefix}
+var ObjectPrefixes = []string{recordingsPrefix, releasesPrefix, releaseCachePrefix, pluginsPrefix, operations.BuildsPrefix, operations.HeldFilesPrefix}
 
 // objectsProbeTTL caches the /readyz object-store check.
 const objectsProbeTTL = 10 * time.Second

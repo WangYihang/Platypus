@@ -118,8 +118,8 @@ type BulkTasks struct {
 	// Notify tells listeners that a task changed, at most once per
 	// bulkNotifyEvery and task. Nil tells nobody.
 	Notify func(projectID, taskID, kind string)
-	// Builds keeps the plugin builds of tasks. Nil keeps none: a task
-	// runs in the process that accepted it only.
+	// Builds keeps the plugin builds of tasks, and the files to send. Nil
+	// keeps none: a plugin task runs in the process that accepted it only.
 	Builds objstore.Store
 	// ListedKey is the publisher key the marketplace index lists for a
 	// plugin version now, nil when it lists none. Without it the key
@@ -190,6 +190,8 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		bulkKindSSHKeyAdd:      b.sshKeyKind(),
 		bulkKindSSHKeyRemove:   b.sshKeyKind(),
 		bulkKindSSHKeyRestore:  b.sshKeyKind(),
+		bulkKindFileSend:       b.fileKind(),
+		bulkKindFileRestore:    b.fileKind(),
 	}
 	return b
 }
