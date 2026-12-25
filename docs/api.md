@@ -48,9 +48,8 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 A server with its own certificate authority also needs `--cacert`. Do not use
 `curl -k`: whoever is in between can then read the token.
 
-A command that exits with an error is still a 200: look at `exit_code`, and at
-`error` for one that could not be started (its `exit_code` is 0). Here the output
-is text; in the results of bulk commands it is base64.
+A command that exits with an error is still a 200: look at `exit_code`. One that
+the host could not run is the error `not_run`. Here the output is text; in the results of bulk commands it is base64.
 
 ## Tokens
 
@@ -214,6 +213,7 @@ Every error is JSON with two fields that are always there:
 | `already_running` | 409 | Such a job is running already: `active_job_id`. | once that job has ended |
 | `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. Or it is too old to run something as the user in your role. | after upgrading the agent |
 | `host_user_unavailable` | 409 | The host cannot run it as the user that your role names, such as when it has no such user. It did not run. | after changing the host or the role |
+| `not_run` | 409 | The host could not run the command, such as when there is no such program. | after changing the command |
 | `unsupported_plugin` | 409 | No agent can run this plugin: `missing`. | no |
 | `publisher_not_trusted` | 409 | The server does not trust the plugin's publisher: `key_id`. | after trusting the key |
 | `publisher_key_conflict` | 409 | The server knows this key id with another key: `key_id`. | no |
@@ -230,6 +230,7 @@ Every error is JSON with two fields that are always there:
 | `upstream` | 502 | The agent or another service failed or reported an error. | reads only: a change may have happened |
 | `plugin_not_installed` | 502 | The host lacks the plugin that does this: `plugin_id`. | after installing the plugin |
 | `unavailable` | 503 | The server is too busy or is stopping. | yes, after a pause |
+| `host_preparing` | 503 | The host has just connected and its plugins are still being installed. Nothing was done. The server waits up to 8 seconds for them before it says so. | yes, after a few seconds |
 | `not_configured` | 503 | The server is not set up for this. | no: ask whoever runs the server |
 | `timeout` | 504 | No answer in time. | reads only: a change may have happened |
 | `no_space` | 507 | The host's disk has no room for it. | after making room |

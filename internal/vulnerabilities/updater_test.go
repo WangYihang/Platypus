@@ -85,7 +85,7 @@ func TestUpdater(t *testing.T) {
 	sweep := func() { t.Helper(); must(u.Sweep(ctx)) }
 	found := func() string {
 		t.Helper()
-		list, _, err := repo.List(ctx, storage.VulnerabilityFilter{ProjectID: project}, false, storage.PageOpts{})
+		list, _, err := repo.List(ctx, storage.AllHosts(), storage.VulnerabilityFilter{ProjectID: project}, false, storage.PageOpts{})
 		must(err)
 		var out []string
 		for _, v := range list {
@@ -113,7 +113,7 @@ func TestUpdater(t *testing.T) {
 	set.on = true
 	sweep()
 	check("first", found(), "CVE-1 3.0.2-1 2 since 0")
-	states, err := repo.States(ctx, project)
+	states, err := repo.States(ctx, storage.AllHosts(), project)
 	must(err)
 	check("states", fmt.Sprint(states), "map[compared:2 never:1 no_data:1 old_plugin:1]")
 	sweep()

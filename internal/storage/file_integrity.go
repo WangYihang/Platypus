@@ -561,8 +561,9 @@ const openInProject = ` FROM host_file_versions v JOIN hosts h ON h.id = v.host_
 
 // Groups returns the project's open changes, on the most hosts first, at most
 // limit, and how many there are in all.
-func (r *FileIntegrityRepo) Groups(ctx context.Context, projectID, query string, limit int) (groups []*FileChangeGroup, total int, err error) {
-	where, args := anyLike(openInProject, []any{projectID}, query, []string{"v.path"})
+func (r *FileIntegrityRepo) Groups(ctx context.Context, reach HostReach, projectID, query string, limit int) (groups []*FileChangeGroup, total int, err error) {
+	reached, reachArgs := reach.ofRows("v")
+	where, args := anyLike(openInProject+reached, append([]any{projectID}, reachArgs...), query, []string{"v.path"})
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 1`+where+` GROUP BY v.path, v.state_hash) g`, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("host_file_versions: count groups: %w", err)
 	}
@@ -591,7 +592,7 @@ type HostFileVersion struct {
 }
 
 // InGroup returns the open versions of a group, at most limit.
-func (r *FileIntegrityRepo) InGroup(ctx context.Context, projectID, path, stateHash string, limit int) ([]*HostFileVersion, error) {
+func (r *FileIntegrityRepo) InGroup(ctx context.Context, reach HostReach, projectID, path, stateHash string, limit int) ([]*HostFileVersion, error) {
 	scan := func(s rowScanner) (*HostFileVersion, error) {
 		var name string
 		v, err := scanFileVersionWith(s, &name)
@@ -600,9 +601,10 @@ func (r *FileIntegrityRepo) InGroup(ctx context.Context, projectID, path, stateH
 		}
 		return &HostFileVersion{*v, name}, nil
 	}
+	reached, reachArgs := reach.ofRows("v")
 	//nolint:gosec // G202: constant fragments, values bound
 	list, err := selectAll(ctx, r.db, scan, `SELECT `+prefixed("v.", fileVersionCols)+`, `+hostNameExpr+openInProject+`
-		AND v.path = ? AND v.state_hash = ? ORDER BY v.id LIMIT ?`, projectID, path, stateHash, limit)
+		AND v.path = ? AND v.state_hash = ?`+reached+` ORDER BY v.id LIMIT ?`, append(append([]any{projectID, path, stateHash}, reachArgs...), limit)...)
 	if err != nil {
 		return nil, fmt.Errorf("host_file_versions: group: %w", err)
 	}

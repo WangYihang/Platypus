@@ -149,6 +149,8 @@ holds them is disabled when it fires.
 
 ## Config audit
 
+The audit leaves out, without a note, files that a [rule about owners](SECURITY.md) keeps from it.
+
 The pair `com.platypus.sys-config-audit` / `config_audit` goes through
 the typed `ConfigAudit` RPC. The stored request is the protojson form
 of `ConfigAuditRequest`, for example `{"auditor_ids": ["webapp.config"]}`.

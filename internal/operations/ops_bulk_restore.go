@@ -20,7 +20,7 @@ type RestoreBulkTaskRequest struct {
 func (s *Service) registerBulkRestore() {
 	// The interceptor asks for the permission of the task's kind.
 	s.RestoreBulkTask = define(s, Spec{
-		Name: "bulk_task_restore", Action: authz.HostsRead, SideEffect: Destructive, RateLimited: true,
+		Name: "bulk_task_restore", Action: authz.HostsRead, Reach: ReachFiltered, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "bulk_task.restore", Target: TargetProject},
 	}, s.restoreBulkTask)
 }
@@ -43,8 +43,8 @@ func (s *Service) restoreBulkTask(ctx context.Context, c *Call, req *RestoreBulk
 }
 
 // hostsToRestore are the hosts of a task that have a copy to go back to.
-func (s *Service) hostsToRestore(ctx context.Context, of *storage.BulkTask, agents []string, has func(*storage.BulkTaskHost) bool) ([]*storage.BulkTaskHost, error) {
-	rows, err := s.db.BulkTasks().Hosts(ctx, of.ID, storage.BulkHostFilter{})
+func (s *Service) hostsToRestore(ctx context.Context, reach storage.HostReach, of *storage.BulkTask, agents []string, has func(*storage.BulkTaskHost) bool) ([]*storage.BulkTaskHost, error) {
+	rows, err := s.db.BulkTasks().Hosts(ctx, reach, of.ID, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}

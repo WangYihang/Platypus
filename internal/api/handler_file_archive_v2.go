@@ -629,8 +629,8 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 		ev.FinishedAt = ft.FinishedAt.Format(time.RFC3339Nano)
 	}
 	// Same audience as GET /projects/:pid/transfers: the project's
-	// readers (viewer and up) and global admins.
-	deps.Broadcaster.Publish(ProjectScope(ft.ProjectID), EventTypeFileTransferUpdated, ev)
+	// readers (viewer and up) who may see the host, and global admins.
+	deps.Broadcaster.Publish(HostScope(ft.ProjectID, ft.HostID), EventTypeFileTransferUpdated, ev)
 }
 
 // resolveArchiveFormat parses the JSON-supplied format string into

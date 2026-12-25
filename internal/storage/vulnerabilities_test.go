@@ -56,7 +56,7 @@ func TestVulnerabilities(t *testing.T) {
 		t.Helper()
 		var out []string
 		for cursor := ""; ; {
-			page, next, err := repo.List(ctx, f, expected, storage.PageOpts{Limit: 1, Cursor: cursor})
+			page, next, err := repo.List(ctx, storage.AllHosts(), f, expected, storage.PageOpts{Limit: 1, Cursor: cursor})
 			must(err)
 			for _, v := range page {
 				out = append(out, fmt.Sprintf("%s/%s:%d", v.ID, v.Package, v.Hosts))
@@ -65,7 +65,7 @@ func TestVulnerabilities(t *testing.T) {
 				break
 			}
 		}
-		counts, err := repo.Count(ctx, f)
+		counts, err := repo.Count(ctx, storage.AllHosts(), f)
 		must(err)
 		if n := len(out); !expected && n != counts.Total {
 			t.Errorf("%d in the list, %d counted", n, counts.Total)
@@ -89,7 +89,7 @@ func TestVulnerabilities(t *testing.T) {
 		f.ProjectID = project
 		check(fmt.Sprintf("%+v", f), list(f, false), want)
 	}
-	page, _, err := repo.List(ctx, all, false, storage.PageOpts{Limit: 1})
+	page, _, err := repo.List(ctx, storage.AllHosts(), all, false, storage.PageOpts{Limit: 1})
 	must(err)
 	if v := page[0]; v.Versions != 2 || v.Fixes != 1 || v.Fixed != "3.0.2" || v.Unfixed != 1 || v.Severity != "critical" {
 		t.Errorf("versions = %+v", v)
@@ -102,7 +102,7 @@ func TestVulnerabilities(t *testing.T) {
 	on.HostID = hosts[0].ID
 	must(problems.Expect(ctx, on, "test host", "ann", time.Unix(5, 0)))
 	marks := func() (out []string) {
-		found, _, err := repo.Hosts(ctx, storage.VulnerabilityFilter{ProjectID: project, Package: "openssl", Vulnerability: "CVE-2"}, storage.PageOpts{})
+		found, _, err := repo.Hosts(ctx, storage.AllHosts(), storage.VulnerabilityFilter{ProjectID: project, Package: "openssl", Vulnerability: "CVE-2"}, storage.PageOpts{})
 		must(err)
 		for _, h := range found {
 			out = append(out, h.Hostname+":"+cmp.Or(h.Expected, &storage.ExpectedProblem{}).Note)
@@ -116,7 +116,7 @@ func TestVulnerabilities(t *testing.T) {
 	check("of that host", list(storage.VulnerabilityFilter{ProjectID: project, HostID: hosts[0].ID}, false), "CVE-1/openssl:1 CVE-3/linux:1")
 	must(problems.Expect(ctx, ref, "not used", "ann", time.Unix(6, 0)))
 	check("marked on all", list(all, false), "CVE-1/openssl:3 CVE-1/curl:1 CVE-3/linux:1")
-	page, _, err = repo.List(ctx, all, true, storage.PageOpts{})
+	page, _, err = repo.List(ctx, storage.AllHosts(), all, true, storage.PageOpts{})
 	must(err)
 	if v := page[3]; v.Expected != 2 || v.Mark == nil || v.Mark.Note != "not used" {
 		t.Errorf("mark = %+v", v)
@@ -127,7 +127,7 @@ func TestVulnerabilities(t *testing.T) {
 	if err := problems.Expect(ctx, storage.ProblemRef{ProjectID: project, Kind: ref.Kind, Item: "openssl", Problem: "CVE-9"}, "", "ann", time.Now()); !errors.Is(err, storage.ErrNotFound) {
 		t.Errorf("one that is not there: %v", err)
 	}
-	examples, total, on2, err := repo.OnHosts(ctx, storage.VulnerabilityFilter{ProjectID: project, Repaired: true, Severities: []string{"critical", "high"}}, 1)
+	examples, total, on2, err := repo.OnHosts(ctx, storage.AllHosts(), storage.VulnerabilityFilter{ProjectID: project, Repaired: true, Severities: []string{"critical", "high"}}, 1)
 	must(err)
 	if len(examples) != 1 || examples[0].Package != "openssl" || examples[0].HostID != hosts[0].ID || total != 4 || on2 != 3 {
 		t.Errorf("on hosts = %+v, %d on %d", examples, total, on2)
@@ -136,7 +136,7 @@ func TestVulnerabilities(t *testing.T) {
 	// Where the policy turns it off, nothing is said.
 	must(db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: project, HostID: hosts[2].ID, Mode: storage.InventoryModeFull, Skip: map[string]bool{storage.InventoryKindVulnerabilities: true}}))
 	check("without a host", list(all, false), "CVE-1/openssl:2 CVE-3/linux:1")
-	states, err := repo.States(ctx, project)
+	states, err := repo.States(ctx, storage.AllHosts(), project)
 	must(err)
 	check("states", fmt.Sprint(states), "map[compared:2 never:1]")
 	compared, err := repo.ComparedHosts(ctx)

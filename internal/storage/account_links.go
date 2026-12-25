@@ -42,6 +42,8 @@ type LinkProject struct {
 	Role      string `json:"role"`
 	// EndsAt is when the membership will end, not the link; zero for never.
 	EndsAt time.Time `json:"ends_at,omitzero"`
+	// Hosts are the tags of the hosts that the member will see, none for all.
+	Hosts HostLimit `json:"host_tags,omitempty"`
 }
 
 // AccountLinkRepo stores links. Only the one who has the secret can use them.

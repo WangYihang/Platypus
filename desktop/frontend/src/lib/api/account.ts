@@ -1,5 +1,4 @@
 import { authFetch, authJSON } from "../auth";
-import type { PermissionAccess } from "../permissions";
 import type * as api from "./schema.gen";
 
 // User-issued, long-lived API tokens for the /account page Tokens tab.
@@ -75,7 +74,7 @@ export async function listMyPermissions(): Promise<string[]> {
 
 // Every permission, and whether the caller may use it: on the server, and
 // in the project when one is given.
-export async function getAccess(projectID?: string): Promise<PermissionAccess[]> {
+export async function getAccess(projectID?: string): Promise<api.AccessResponse> {
     const query = projectID ? `?project=${encodeURIComponent(projectID)}` : "";
-    return (await authJSON<{ permissions: PermissionAccess[] }>(`/api/v1/account/access${query}`)).permissions;
+    return authJSON(`/api/v1/account/access${query}`);
 }

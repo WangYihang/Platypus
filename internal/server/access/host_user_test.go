@@ -82,13 +82,10 @@ var openWithHostUser = lines(`
 	GET /api/v1/projects/:pid/scripts/:id
 	GET /api/v1/projects/:pid/transfers
 	POST /api/v1/projects/:pid/agents/bulk/connect
-	POST /api/v1/projects/:pid/agents/bulk/plugin_call
 	POST /api/v1/projects/:pid/agents/bulk/sys_info
 	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel
 	POST /api/v1/projects/:pid/inventory/compare/read
-	POST /api/v1/projects/:pid/resumable-job-schedules
 	DELETE /api/v1/projects/:pid/resumable-job-schedules/:sid
-	POST /api/v1/projects/:pid/resumable-jobs
 	POST /api/v1/projects/:pid/resumable-jobs/:jid/cancel
 	POST /api/v1/projects/:pid/transfers/:id/cancel
 	list_host_listeners
@@ -249,7 +246,7 @@ func (s *agentServer) everyCall(t *testing.T, a *arrivals, token string) map[str
 		})
 		out[name] = result{answer: answer, arrived: a.take()}
 	}
-	docs, rules := documentedRoutes(t), parseRules(t, routeRules)
+	docs, rules, open := documentedRoutes(t), parseRules(t, routeRules), s.openTasks(t)
 	for _, name := range routeOrder(rules) {
 		if skipped(name, rules[name]) {
 			continue
@@ -265,7 +262,7 @@ func (s *agentServer) everyCall(t *testing.T, a *arrivals, token string) map[str
 			return answer
 		})}
 		if !strings.HasPrefix(name, "GET ") {
-			time.Sleep(20 * time.Millisecond) // what it starts, such as a bulk task, goes on after the answer
+			s.tasksEnd(t, name, open)
 		}
 		if want := mustReach[name]; want != "" && !r.refused() {
 			a.wait(want)
@@ -274,6 +271,25 @@ func (s *agentServer) everyCall(t *testing.T, a *arrivals, token string) map[str
 		out[name] = r
 	}
 	return out
+}
+
+// openTasks counts the bulk tasks that have not ended.
+func (s *accessServer) openTasks(t *testing.T) (n int) {
+	t.Helper()
+	must(t, s.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM bulk_tasks WHERE finished_at IS NULL`).Scan(&n))
+	return n
+}
+
+// tasksEnd waits for the task that a call started, which goes on after the
+// answer: else nothing has arrived only because nothing has begun. open are
+// those of the fixture, which nobody runs.
+func (s *accessServer) tasksEnd(t *testing.T, name string, open int) {
+	t.Helper()
+	for end := time.Now().Add(30 * time.Second); s.openTasks(t) > open; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("%s: its task does not end", name)
+		}
+	}
 }
 
 // patiently calls again while the server says that there were too many calls:

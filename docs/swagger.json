@@ -333,15 +333,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "type": "object",
-                            "properties": {
-                                "permissions": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/definitions/internal_api.permissionAccess"
-                                    }
-                                }
-                            }
+                            "$ref": "#/definitions/internal_api.accessResponse"
                         }
                     }
                 },
@@ -3116,7 +3108,7 @@
         },
         "/api/v1/info": {
             "get": {
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -5140,7 +5132,7 @@
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/exec": {
             "post": {
-                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text: a byte that is none is lost, unless raw asks for\nall of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;\nmore is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is\n30000 by default and at most 300000. Needs hosts:exec.",
+                "description": "Runs one command and waits for it. Answers 200 when it ran, with its\nexit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for\nall of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;\nmore is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is\n30000 by default and at most 300000. Needs hosts:exec.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5204,6 +5196,12 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "409": {
+                        "description": "the host could not run the command",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "429": {
                         "description": "rate limited",
                         "schema": {
@@ -5218,6 +5216,12 @@
                     },
                     "502": {
                         "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the host has just connected and its plugins are still being installed",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -23736,7 +23740,7 @@
                 ]
             },
             "post": {
-                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has; one whose own access ends gives and changes nothing\nthat lasts longer. With ends_at the access ends by itself. Needs projects:settings.",
+                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has; one whose own access ends gives and changes nothing\nthat lasts longer. With ends_at the access ends by itself. With host_tags the member\nsees only the hosts with all of these tags, and what is about the whole project is\nrefused. Needs projects:settings.",
                 "consumes": [
                     "application/json"
                 ],
@@ -23746,7 +23750,7 @@
                 "tags": [
                     "projects"
                 ],
-                "summary": "Add a member, or change their role or the end of their access",
+                "summary": "Add a member, or change their role, the end of their access or their hosts",
                 "operationId": "add_project_member",
                 "parameters": [
                     {
@@ -23790,7 +23794,7 @@
                         }
                     },
                     "409": {
-                        "description": "a member already, or the last admin whose access has no end",
+                        "description": "a member already, or the last admin whose access has no end and no limit",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -23808,6 +23812,9 @@
                     }
                 ],
                 "x-example": {
+                    "host_tags": [
+                        "role=web"
+                    ],
                     "role": "operator",
                     "username": "alice"
                 },
@@ -29745,6 +29752,8 @@
                 "build_changed",
                 "manifest_not_signed",
                 "plugin_not_installed",
+                "host_preparing",
+                "not_run",
                 "would_delete",
                 "upload_position",
                 "no_space",
@@ -29762,6 +29771,7 @@
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
+                "CodeHostPreparing": "The host has just connected and its plugins are still being installed. Nothing was done.",
                 "CodeHostUser": "The host cannot run it as the user that the role names. It did not run.",
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
@@ -29770,6 +29780,7 @@
                 "CodeNoSpace": "The host's disk has no room for it.",
                 "CodeNotConfigured": "The server is not set up for this.",
                 "CodeNotFound": "It does not exist, or the caller may not know that it does.",
+                "CodeNotRun": "The host could not run the command, such as when there is no such program.",
                 "CodeOffline": "The host's agent is not connected.",
                 "CodePluginNotInstalled": "The host lacks the plugin that does this (plugin_id).",
                 "CodePublisherKeyConflict": "The server knows this key id with another key (key_id).",
@@ -29823,6 +29834,8 @@
                 "The marketplace now gives other files than those approved (build_sha256).",
                 "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
+                "The host has just connected and its plugins are still being installed. Nothing was done.",
+                "The host could not run the command, such as when there is no such program.",
                 "A stop would delete this container. Send it again with delete.",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it.",
@@ -29862,6 +29875,8 @@
                 "CodeBuildChanged",
                 "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
+                "CodeHostPreparing",
+                "CodeNotRun",
                 "CodeWouldDelete",
                 "CodeUploadPosition",
                 "CodeNoSpace",
@@ -46496,6 +46511,27 @@
                 }
             }
         },
+        "internal_api.accessResponse": {
+            "type": "object",
+            "required": [
+                "permissions"
+            ],
+            "properties": {
+                "host_tags": {
+                    "description": "HostTags: the caller sees only the hosts of the project with all of these\ntags. Left out for every host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.permissionAccess"
+                    }
+                }
+            }
+        },
         "internal_api.accountPATDetail": {
             "type": "object",
             "required": [
@@ -46700,9 +46736,23 @@
                 "role"
             ],
             "properties": {
+                "all_hosts": {
+                    "description": "AllHosts takes the limit to chosen hosts away.",
+                    "type": "boolean"
+                },
                 "ends_at": {
                     "description": "EndsAt is when the access ends by itself. Without it, a member keeps the\nend they have, and a new one has none.",
                     "type": "string"
+                },
+                "host_tags": {
+                    "description": "HostTags let the member see only hosts that have all of these tags, each\n\"key\" or \"key=value\". Without them, a member keeps the ones they have, and a\nnew one sees every host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "role=web"
+                    ]
                 },
                 "no_end": {
                     "description": "NoEnd takes the end away.",
@@ -47823,16 +47873,11 @@
         "internal_api.execResponse": {
             "type": "object",
             "required": [
-                "error",
                 "exit_code",
                 "stderr",
                 "stdout"
             ],
             "properties": {
-                "error": {
-                    "description": "Error says why the command could not be started, else \"\".",
-                    "type": "string"
-                },
                 "exit_code": {
                     "type": "integer"
                 },
@@ -49762,6 +49807,17 @@
                     "description": "EndsAt is when the access ends by itself, if it does.",
                     "type": "string"
                 },
+                "host_tags": {
+                    "description": "HostTags are the tags that a host must all have for the member to see it.\nLeft out for somebody who sees only some hosts themselves.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "limited": {
+                    "description": "Limited: only some of the project's hosts.",
+                    "type": "boolean"
+                },
                 "role": {
                     "type": "string"
                 },
@@ -50963,7 +51019,7 @@
                     "type": "string"
                 },
                 "session_count": {
-                    "description": "Counts over all projects, absent for a token for chosen projects.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
+                    "description": "Counts over all projects, absent for a token for chosen projects and\nfor who sees only some hosts of one.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
                     "type": "integer"
                 },
                 "started_at": {
@@ -51251,6 +51307,10 @@
                 "rtt_ns": {
                     "description": "RTTNs is from B to the server and back, also if A is a host between.",
                     "type": "integer"
+                },
+                "through_another": {
+                    "description": "ThroughAnother: B is connected through a host that you do not see, and A is\nthe server.",
+                    "type": "boolean"
                 },
                 "up": {
                     "type": "boolean"
@@ -52074,8 +52134,19 @@
                     "description": "EndsAt is when the access ends by itself, if it does.",
                     "type": "string"
                 },
+                "host_tags": {
+                    "description": "HostTags are the tags that a host must all have for the member to see it.\nLeft out for somebody who sees only some hosts themselves.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "id": {
                     "type": "string"
+                },
+                "limited": {
+                    "description": "Limited: only some of the project's hosts.",
+                    "type": "boolean"
                 },
                 "name": {
                     "type": "string"
@@ -52095,6 +52166,16 @@
                 "ends_at": {
                     "description": "EndsAt is when the access ends by itself. Without it, it has no end.",
                     "type": "string"
+                },
+                "host_tags": {
+                    "description": "HostTags let the user see only hosts that have all of these tags, each\n\"key\" or \"key=value\". Without them, every host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "role=web"
+                    ]
                 },
                 "project_id": {
                     "type": "string"

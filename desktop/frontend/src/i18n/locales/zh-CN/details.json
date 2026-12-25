@@ -103,6 +103,7 @@
         ["no such file", "没有这个文件"],
         ["no sshd_config on this host", "这台主机上没有 sshd_config"],
         ["the journal is empty or cannot be read by the agent", "日志为空，或者 agent 无法读取日志"],
+        ["not read: belongs to another user", "没有读取：属于其他用户"],
         ["links to %s, outside the plugin's read scope, not read", "链接到 %s，超出了插件的读取范围，没有读取"],
         ["outside the plugin's read scope, not read", "超出了插件的读取范围，没有读取"],
         ["outside the plugin's read scope (a symlink out of it?), not read", "超出了插件的读取范围（可能是指向范围外的符号链接），没有读取"],

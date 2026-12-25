@@ -131,7 +131,7 @@ func TestDiskSpace(t *testing.T) {
 		}
 	}
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"disk_space.search"}})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"disk_space.search"}})
 	if err != nil || !slices.ContainsFunc(rows, func(a *storage.Activity) bool {
 		return a.Outcome == "success" && strings.Contains(a.Meta, `"mountpoint":"/"`)
 	}) {

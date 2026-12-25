@@ -58,6 +58,9 @@ type ProjectRole struct {
 	Role    string `json:"role"`
 	// EndsAt is when it ends by itself; zero for never.
 	EndsAt time.Time `json:"ends_at,omitzero"`
+	// HostTags are the tags that a host must all have for them to see it; none
+	// for every host.
+	HostTags []string `json:"host_tags,omitempty"`
 }
 
 // UserRow is one user account.
@@ -125,20 +128,20 @@ func userAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerUsers() {
-	s.ListUsers = define(s, Spec{Name: "list_users", Action: authz.AdminUsers}, s.listUsers)
-	s.ListGlobalRoles = define(s, Spec{Name: "list_global_roles", Action: authz.AdminUsers}, s.listGlobalRoles)
-	s.GetUser = define(s, Spec{Name: "get_user", Action: authz.AdminUsers}, s.getUser)
+	s.ListUsers = define(s, Spec{Name: "list_users", Action: authz.AdminUsers, Reach: ReachNoHosts}, s.listUsers)
+	s.ListGlobalRoles = define(s, Spec{Name: "list_global_roles", Action: authz.AdminUsers, Reach: ReachNoHosts}, s.listGlobalRoles)
+	s.GetUser = define(s, Spec{Name: "get_user", Action: authz.AdminUsers, Reach: ReachNoHosts}, s.getUser)
 	s.CreateUser = define(s, Spec{
-		Name: "create_user", Action: authz.AdminUsers, SideEffect: Additive, Audit: userAudit("user.create"),
+		Name: "create_user", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Additive, Audit: userAudit("user.create"),
 	}, s.createUser)
 	s.UpdateUser = define(s, Spec{
-		Name: "update_user", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.update"),
+		Name: "update_user", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.update"),
 	}, s.updateUser)
 	s.DeleteUser = define(s, Spec{
-		Name: "delete_user", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.delete"),
+		Name: "delete_user", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.delete"),
 	}, s.deleteUser)
 	s.RemoveSecondFactor = define(s, Spec{
-		Name: "remove_second_factor", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.second_factor_remove"),
+		Name: "remove_second_factor", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.second_factor_remove"),
 	}, s.removeSecondFactor)
 }
 
@@ -154,6 +157,10 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list users", Err: err}
 	}
 	visible, err := s.authz.VisibleProjects(ctx, &c.Caller.Principal, authz.ProjectsRead)
+	if err != nil {
+		return nil, fromAuthz(err)
+	}
+	reach, err := s.authz.Reach(ctx, &c.Caller.Principal)
 	if err != nil {
 		return nil, fromAuthz(err)
 	}
@@ -179,6 +186,9 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 		switch {
 		case l == nil:
 		case slices.Contains(visible, m.ProjectID):
+			if len(m.Hosts) > 0 && reach.LimitIn(m.ProjectID) != nil && m.UserID != c.Caller.UserID {
+				m.Hosts = storage.HiddenLimit()
+			}
 			l.Projects = append(l.Projects, m)
 		default:
 			l.OtherProjects++
@@ -321,8 +331,12 @@ func (s *Service) newMemberships(ctx context.Context, c *Call, roles []ProjectRo
 		if err != nil {
 			return nil, err
 		}
-		m := storage.Membership{ProjectID: pr.Project, Role: role, EndsAt: pr.EndsAt}
-		if err := s.checkEnd(ctx, m); err != nil {
+		hosts, err := parseHostLimit(pr.HostTags)
+		if err != nil {
+			return nil, err
+		}
+		m := storage.Membership{ProjectID: pr.Project, Role: role, EndsAt: pr.EndsAt, Hosts: hosts}
+		if err := s.checkMembership(ctx, m); err != nil {
 			return nil, err
 		}
 		given, err := s.givenByRoles(ctx, string(role))

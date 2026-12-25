@@ -76,7 +76,7 @@ func TestRecordingsListOrders(t *testing.T) {
 		t.Helper()
 		f.ProjectID, f.Limit = p.ID, 2
 		for {
-			rows, next, err := repo.List(ctx, f)
+			rows, next, err := repo.List(ctx, storage.AllHosts(), f)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -118,13 +118,13 @@ func TestRecordingsListOrders(t *testing.T) {
 			t.Errorf("q=%q: %v", q, got)
 		}
 	}
-	_, _, err := repo.List(ctx, storage.RecordingFilter{
+	_, _, err := repo.List(ctx, storage.AllHosts(), storage.RecordingFilter{
 		Sort: "size", Cursor: cursor,
 	})
 	if !errors.Is(err, storage.ErrInvalidCursor) {
 		t.Errorf("another order's cursor: %v", err)
 	}
-	if _, _, err = repo.List(ctx, storage.RecordingFilter{Sort: "x"}); !errors.Is(err, storage.ErrInvalidSort) {
+	if _, _, err = repo.List(ctx, storage.AllHosts(), storage.RecordingFilter{Sort: "x"}); !errors.Is(err, storage.ErrInvalidSort) {
 		t.Errorf("unknown sort: %v", err)
 	}
 }

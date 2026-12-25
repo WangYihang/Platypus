@@ -37,17 +37,18 @@ func hostOnlineSQL(table string) string {
 // ProjectHosts are a project's approved hosts, and those of them online.
 type ProjectHosts struct{ Hosts, Online int }
 
-// CountByProject counts the hosts of each of these projects, archived ones
+// CountByProject counts the hosts in reach of each of these projects, archived ones
 // left out. A project without hosts is there with zeros.
-func (r *HostRepo) CountByProject(ctx context.Context, projectIDs []string, onlineAfter time.Time) (map[string]ProjectHosts, error) {
+func (r *HostRepo) CountByProject(ctx context.Context, reach HostReach, projectIDs []string, onlineAfter time.Time) (map[string]ProjectHosts, error) {
 	if len(projectIDs) == 0 {
 		return nil, nil
 	}
 	in, ids := inList(projectIDs)
+	reached, reachArgs := reach.where("h.project_id", "h.id")
 	//nolint:gosec // G202: placeholders only
 	rows, err := r.db.QueryContext(ctx, `SELECT p.id, COUNT(h.id), COALESCE(SUM(CASE WHEN `+hostOnlineSQL("h")+` THEN 1 ELSE 0 END), 0)
-		FROM projects p LEFT JOIN hosts h ON h.project_id = p.id AND h.archived_at IS NULL AND h.approval_status = 'approved'
-		WHERE p.id IN (`+in+`) GROUP BY p.id`, append([]any{onlineAfter.UTC()}, ids...)...)
+		FROM projects p LEFT JOIN hosts h ON h.project_id = p.id AND h.archived_at IS NULL AND h.approval_status = 'approved'`+reached+`
+		WHERE p.id IN (`+in+`) GROUP BY p.id`, append(append([]any{onlineAfter.UTC()}, reachArgs...), ids...)...)
 	if err != nil {
 		return nil, fmt.Errorf("hosts: count by project: %w", err)
 	}

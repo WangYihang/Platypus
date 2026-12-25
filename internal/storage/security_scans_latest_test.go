@@ -121,7 +121,7 @@ func pagedListFindings(t *testing.T, r *SecurityScansRepo, projectID string, fil
 	filter.Limit = 7
 	var ids []string
 	for page := 0; ; page++ {
-		got, next, err := r.ListFindings(context.Background(), projectID, filter)
+		got, next, err := r.ListFindings(context.Background(), AllHosts(), projectID, filter)
 		if err != nil {
 			t.Fatalf("ListFindings: %v", err)
 		}
@@ -251,7 +251,7 @@ func assertMatchesLegacy(t *testing.T, db *DB, fx securityFixture, snap legacySn
 		if !reflect.DeepEqual(got, snap.ids[i]) {
 			t.Fatalf("filter %+v: rows differ\n got  %v\n want %v", f, got, snap.ids[i])
 		}
-		n, capped, err := repo.CountFindings(context.Background(), fx.project, f)
+		n, capped, err := repo.CountFindings(context.Background(), AllHosts(), fx.project, f)
 		if err != nil || capped || n != snap.totals[i] {
 			t.Fatalf("filter %+v: count = %d capped=%v err=%v; want %d", f, n, capped, err, snap.totals[i])
 		}
@@ -376,18 +376,18 @@ func TestSecurityLatest_QueryPlansUseIndexes(t *testing.T) {
 		"filtered": {Severity: []string{SeverityHigh}, Category: []string{"ssh"}, Q: "root"},
 		"cursor":   {Cursor: cursor},
 	} {
-		q, args, err := listFindingsQuery("p", filter)
+		q, args, err := listFindingsQuery(AllHosts(), "p", filter)
 		if err != nil {
 			t.Fatal(err)
 		}
 		assertPlan(t, "list/"+name, explainPlan(t, db.DB, q, args...),
 			"idx_security_latest_project", "idx_security_findings_scan_rank")
 	}
-	q, args, _ := listFindingsQuery("p", ListFindingsFilter{HostID: "h"})
+	q, args, _ := listFindingsQuery(AllHosts(), "p", ListFindingsFilter{HostID: "h"})
 	assertPlan(t, "list/host", explainPlan(t, db.DB, q, args...),
 		"sqlite_autoindex_host_security_latest_scans_1", "idx_security_findings_scan_rank")
 
-	where, wargs := findingsWhere("p", ListFindingsFilter{})
+	where, wargs := findingsWhere(AllHosts(), "p", ListFindingsFilter{})
 	wargs = append(slices.Repeat(wargs, currentFindingsArgs), 10001)
 	assertPlan(t, "count", explainPlan(t, db.DB,
 		countFindingsQuery(where), wargs...),

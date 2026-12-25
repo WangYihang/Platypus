@@ -174,7 +174,7 @@ func enrollAudit(action string) *AuditSpec {
 
 func (s *Service) registerEnrollment() {
 	enroll := func(name string, se SideEffect, audit string) Spec {
-		sp := Spec{Name: name, Action: authz.HostsEnroll, SideEffect: se}
+		sp := Spec{Name: name, Action: authz.HostsEnroll, Reach: ReachRefused, SideEffect: se}
 		if audit != "" {
 			sp.Audit = enrollAudit(audit)
 		}
@@ -255,7 +255,7 @@ func (s *Service) listEnrollmentTokens(ctx context.Context, _ *Call, req *ListIs
 // which the activity log keeps under the historical "pat.*" names.
 func (s *Service) getEnrollmentToken(ctx context.Context, c *Call, req *EnrollmentTokenRequest) (*EnrollmentTokenDetail, error) {
 	tok, _ := c.Object.(*storage.EnrollmentToken)
-	events, _, err := s.db.Activities().List(ctx, storage.ActivityFilter{
+	events, _, err := s.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{
 		Actions:    []string{"pat.redeem", "pat.redeem_failed"},
 		TargetType: "pat_token",
 		TargetID:   req.TokenID,

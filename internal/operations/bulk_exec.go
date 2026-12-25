@@ -180,6 +180,9 @@ func callFailed(agentID string, err error) bulkOutcome {
 	if refused, ok := errors.AsType[*core.HostUserError](err); ok {
 		return bulkOutcome{state: storage.BulkFailed, code: hostUserCode(refused), err: err.Error()}
 	}
+	if _, missing := errors.AsType[*core.PluginMissingError](err); missing {
+		return notSent(err.Error())
+	}
 	switch {
 	case errors.As(err, &offline):
 		return bulkOutcome{state: storage.BulkOffline, err: offlineReplyPrefix + agentID}
@@ -239,7 +242,7 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	if gone != nil {
 		// The caller left: hosts not started yet are cancelled, running
 		// ones finish and keep their result in the task.
-		_, _ = s.bulk.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeDisconnected, gone.Error(), "")
+		_, _ = s.bulk.closeQueued(ctx, storage.AllHosts(), t, storage.BulkCancelled, bulkCodeDisconnected, gone.Error(), "")
 	}
 	res, err := s.bulkExecReplies(context.WithoutCancel(ctx), t.ID, req.Agents, gone)
 	if err != nil {
@@ -328,7 +331,7 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 // one per requested agent, repeats included. gone, when set, is why the
 // call stopped waiting for hosts without an outcome.
 func (s *Service) bulkExecReplies(ctx context.Context, id string, agents []string, gone error) (*BulkResult, error) {
-	hosts, err := s.db.BulkTasks().Hosts(ctx, id, storage.BulkHostFilter{})
+	hosts, err := s.db.BulkTasks().Hosts(ctx, storage.AllHosts(), id, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}

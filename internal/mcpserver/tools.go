@@ -477,9 +477,6 @@ func execSummary(q *operations.ExecRequest, r *operations.ExecResult) string {
 	if r.StdoutTruncated || r.StderrTruncated {
 		s += ", output truncated"
 	}
-	if r.Error != "" {
-		s += ": " + r.Error
-	}
 	return s
 }
 

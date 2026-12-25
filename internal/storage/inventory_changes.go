@@ -146,8 +146,10 @@ func (db *DB) InventoryChanges() *InventoryChangesRepo { return &InventoryChange
 
 // List returns one page of changes, the last seen first. The changes of
 // archived hosts are left out unless HostID names one.
-func (r *InventoryChangesRepo) List(ctx context.Context, f InventoryChangeFilter) ([]*InventoryChange, string, error) {
+func (r *InventoryChangesRepo) List(ctx context.Context, reach HostReach, f InventoryChangeFilter) ([]*InventoryChange, string, error) {
 	where, args := f.where()
+	reached, reachArgs := reach.ofRows("c")
+	where, args = where+reached, append(args, reachArgs...)
 	after, afterArgs, err := afterKeyID(f.Cursor, "c.seen_at_unix", "c.id", keyInt)
 	if err != nil {
 		return nil, "", err

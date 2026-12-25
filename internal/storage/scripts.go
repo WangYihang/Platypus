@@ -261,13 +261,14 @@ type ScriptHost struct {
 	ID, AgentID, Name, OS string
 }
 
-// Hosts are the project's approved hosts in scope by name, or with agents
-// those of them that are in the project, whatever the scope.
-func (r *ScriptsRepo) Hosts(ctx context.Context, projectID string, scope AlertScope, agents []string) ([]ScriptHost, error) {
-	q, args := scope.sql()
+// Hosts are the project's approved hosts in reach and in scope by name, or with
+// agents those of them that are in the project, whatever the scope.
+func (r *ScriptsRepo) Hosts(ctx context.Context, reach HostReach, projectID string, scope AlertScope, agents []string) ([]ScriptHost, error) {
+	q, args := scope.within(reach)
 	if agents != nil {
-		q, args = inList(agents)
-		q = ` AND agent_id IN (` + q + `)`
+		in, ids := inList(agents)
+		reached, reachArgs := reach.ofHosts()
+		q, args = ` AND agent_id IN (`+in+`)`+reached, append(ids, reachArgs...)
 	}
 	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `SELECT id, agent_id, `+hostNameExpr+` AS name, os`+inAlertScope+q+` ORDER BY name, id`, append([]any{projectID}, args...)...)

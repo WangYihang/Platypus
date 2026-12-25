@@ -131,7 +131,7 @@ func TestRunner_ScheduleSkipsArchivedHosts(t *testing.T) {
 	}
 
 	f.step()
-	jobs, err := f.db.ResumableJobs().List(ctx, storage.ResumableJobFilter{ProjectID: f.project})
+	jobs, err := f.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{ProjectID: f.project})
 	if err != nil {
 		t.Fatal(err)
 	}

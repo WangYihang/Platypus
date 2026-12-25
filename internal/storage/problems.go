@@ -151,7 +151,7 @@ var problemsFrom = ` FROM (SELECT l.* FROM host_problems l` + policyJoin + `
 	   AND CASE l.kind ` + kindCollected(true) + ` ELSE 0 END = 1) p` + expectedJoin + `
 	JOIN hosts ON hosts.id = p.host_id AND hosts.archived_at IS NULL AND hosts.approval_status = 'approved'`
 
-func (f ProblemFilter) from() (string, []any) {
+func (f ProblemFilter) from(reach HostReach) (string, []any) {
 	where, args := equal("", []any{f.ProjectID}, "p.host_id", f.HostID)
 	for _, in := range [...]struct {
 		col  string
@@ -171,19 +171,20 @@ func (f ProblemFilter) from() (string, []any) {
 		like = strings.TrimSuffix(like, ")") + ` OR p.kind || '.' || p.problem IN (` + list + `))`
 		args = append(args, vals...)
 	}
-	return problemsFrom + ` WHERE 1 = 1` + where + like, args
+	reached, reachArgs := reach.ofRows("p")
+	return problemsFrom + ` WHERE 1 = 1` + where + like + reached, append(args, reachArgs...)
 }
 
 // List returns one page of a project's problems, the worst first and of those
 // the newest. expected is for those that are marked, else they are left out.
-func (r *ProblemsRepo) List(ctx context.Context, f ProblemFilter, expected bool, page PageOpts) ([]*Problem, string, error) {
+func (r *ProblemsRepo) List(ctx context.Context, reach HostReach, f ProblemFilter, expected bool, page PageOpts) ([]*Problem, string, error) {
 	by, err := pickOrder(f.SortOpts,
 		listOrder{name: "severity", expr: "worst", parse: anyKey(keyInt)},
 		listOrder{name: "since", expr: "first_seen_unix", parse: anyKey(keyInt)})
 	if err != nil {
 		return nil, "", err
 	}
-	from, args := f.from()
+	from, args := f.from(reach)
 	if !expected {
 		from += ` AND e.host_id IS NULL`
 	}
@@ -237,8 +238,8 @@ type ProblemCounts struct {
 }
 
 // Count counts the problems that match f.
-func (r *ProblemsRepo) Count(ctx context.Context, f ProblemFilter) (*ProblemCounts, error) {
-	from, args := f.from()
+func (r *ProblemsRepo) Count(ctx context.Context, reach HostReach, f ProblemFilter) (*ProblemCounts, error) {
+	from, args := f.from(reach)
 	out := &ProblemCounts{Kinds: map[string]int{}}
 	bySeverity := map[string]int{}
 	//nolint:gosec // G202: constant fragments, values bound
@@ -350,7 +351,9 @@ type ProblemCoverage struct {
 // Coverage counts the hosts of a project by how the last collection of each
 // health kind went. Where the policy switches a kind off a host does not count, nor
 // one without a check for backups.
-func (r *ProblemsRepo) Coverage(ctx context.Context, projectID string) ([]ProblemCoverage, error) {
+func (r *ProblemsRepo) Coverage(ctx context.Context, reach HostReach, projectID string) ([]ProblemCoverage, error) {
+	reached, reachArgs := reach.ofHosts()
+	args := append([]any{projectID}, reachArgs...)
 	var out []ProblemCoverage
 	for _, c := range inventoryPolicyColumns {
 		if !IsHealthKind(c.kind) {
@@ -366,9 +369,9 @@ func (r *ProblemsRepo) Coverage(ctx context.Context, projectID string) ([]Proble
 				COALESCE(SUM(CASE WHEN s.last_success_unix > 0 AND s.last_error = '' THEN 1 ELSE 0 END), 0),
 				COALESCE(SUM(CASE WHEN s.last_success_unix > 0 AND s.last_error <> '' THEN 1 ELSE 0 END), 0),
 				COALESCE(SUM(CASE WHEN COALESCE(s.last_success_unix, 0) = 0 THEN 1 ELSE 0 END), 0)
-			  FROM (SELECT id AS host_id, project_id FROM hosts WHERE project_id = ? AND archived_at IS NULL AND approval_status = 'approved') l`+policyJoin+`
+			  FROM (SELECT id AS host_id, project_id FROM hosts WHERE project_id = ? AND archived_at IS NULL AND approval_status = 'approved'`+reached+`) l`+policyJoin+`
 			  LEFT JOIN host_inventory_status s ON s.host_id = l.host_id AND s.kind = ?
-			 WHERE COALESCE(hp.mode, pp.mode, '') <> '`+InventoryModeDisabled+`' AND `+on, projectID, c.kind).
+			 WHERE COALESCE(hp.mode, pp.mode, '') <> '`+InventoryModeDisabled+`' AND `+on, slices.Concat(args, []any{c.kind})...).
 			Scan(&n.Checked, &n.Failed, &n.Never); err != nil {
 			return nil, fmt.Errorf("host_problems: coverage: %w", err)
 		}

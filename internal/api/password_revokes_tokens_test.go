@@ -48,7 +48,7 @@ func recordAudit(t *testing.T, db *storage.DB) func() {
 // auditMeta returns the meta of the newest audit row with the action.
 func auditMeta(t *testing.T, db *storage.DB, action string) map[string]any {
 	t.Helper()
-	rows, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{})
+	rows, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestChangePassword_RevokeTokens(t *testing.T) {
 // in the operation catalogue.
 func actionOf(t *testing.T, db *storage.DB) string {
 	t.Helper()
-	rows, _, _ := db.Activities().List(context.Background(), storage.ActivityFilter{})
+	rows, _, _ := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{})
 	for _, r := range rows {
 		if strings.Contains(r.Action, "password") {
 			return r.Action

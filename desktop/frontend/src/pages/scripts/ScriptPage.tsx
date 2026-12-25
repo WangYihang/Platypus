@@ -19,6 +19,7 @@ import { type Script, deleteScript } from "@/lib/api";
 import { statusOf } from "@/lib/apiError";
 import { useScript } from "@/lib/queries/scripts";
 import { qk } from "@/lib/queryKeys";
+import { useAccess } from "@/lib/useAccess";
 
 import RunScriptDialog from "./RunScriptDialog";
 import ScriptRuns from "./ScriptRuns";
@@ -120,24 +121,29 @@ function Actions({ script }: { script: Script }) {
     const client = useQueryClient();
     const navigate = useNavigate();
     const [open, setOpen] = useState<"run" | "delete" | null>(null);
+    const maySave = useAccess(project.id).hostTags.length === 0;
     return (
         <>
-            <Button size="sm" variant="outline" onClick={() => setOpen("delete")}>
-                <Trash2 />
-                {t("common:actions.delete")}
-            </Button>
-            <Button asChild size="sm" variant="outline">
-                <Link to={newScriptHref(project.slug, script.id)}>
-                    <Copy />
-                    {t("common:actions.copy")}
-                </Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-                <Link to={scriptHref(project.slug, script.id, "edit")}>
-                    <Pencil />
-                    {t("common:actions.edit")}
-                </Link>
-            </Button>
+            {maySave && (
+                <>
+                    <Button size="sm" variant="outline" onClick={() => setOpen("delete")}>
+                        <Trash2 />
+                        {t("common:actions.delete")}
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                        <Link to={newScriptHref(project.slug, script.id)}>
+                            <Copy />
+                            {t("common:actions.copy")}
+                        </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                        <Link to={scriptHref(project.slug, script.id, "edit")}>
+                            <Pencil />
+                            {t("common:actions.edit")}
+                        </Link>
+                    </Button>
+                </>
+            )}
             <Button size="sm" disabled={script.unreadable} onClick={() => setOpen("run")}>
                 <Play />
                 {t("scripts:run.open")}

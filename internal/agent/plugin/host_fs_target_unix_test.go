@@ -17,14 +17,14 @@ const (
 	ben  = 4202
 )
 
-// home is a directory of anna, in one that the agent's user has.
-type home struct {
+// testHome is a directory of anna, in one that the agent's user has.
+type testHome struct {
 	t         *testing.T
 	top, anna string
 	pctx      *pluginCtx
 }
 
-func newHome(t *testing.T) *home {
+func newHome(t *testing.T) *testHome {
 	t.Helper()
 	if os.Geteuid() != 0 {
 		t.Skip("needs root, to make files of others")
@@ -36,20 +36,20 @@ func newHome(t *testing.T) *home {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(top) })
 	top = mustEval(t, top)
-	h := &home{t: t, top: top, anna: filepath.Join(top, "anna"), pctx: rwCtx(top)}
+	h := &testHome{t: t, top: top, anna: filepath.Join(top, "anna"), pctx: rwCtx(top)}
 	h.must(os.Chmod(top, 0o755))
 	h.dir("anna", anna, 0o755)
 	return h
 }
 
-func (h *home) must(err error) {
+func (h *testHome) must(err error) {
 	h.t.Helper()
 	if err != nil {
 		h.t.Fatal(err)
 	}
 }
 
-func (h *home) dir(name string, uid int, mode os.FileMode) string {
+func (h *testHome) dir(name string, uid int, mode os.FileMode) string {
 	h.t.Helper()
 	p := filepath.Join(h.top, name)
 	h.must(os.Mkdir(p, 0o700))
@@ -58,7 +58,7 @@ func (h *home) dir(name string, uid int, mode os.FileMode) string {
 	return p
 }
 
-func (h *home) file(name string, uid int, mode os.FileMode) string {
+func (h *testHome) file(name string, uid int, mode os.FileMode) string {
 	h.t.Helper()
 	p := seed(h.t, filepath.Join(h.top, name), "text")
 	h.must(os.Chown(p, uid, uid))
@@ -66,20 +66,20 @@ func (h *home) file(name string, uid int, mode os.FileMode) string {
 	return p
 }
 
-func (h *home) link(target, name string, uid int) string {
+func (h *testHome) link(target, name string, uid int) string {
 	h.t.Helper()
 	p := symlink(h.t, target, filepath.Join(h.top, name))
 	h.must(os.Lchown(p, uid, uid))
 	return p
 }
 
-func (h *home) reads(path string, want bool) {
+func (h *testHome) reads(path string, want bool) {
 	h.t.Helper()
 	f, err := h.pctx.openFSRead(path)
 	if err == nil {
 		_ = f.Close()
 	}
-	if (err == nil) != want || err != nil && !errors.Is(err, errOthersFile) {
+	if (err == nil) != want || err != nil && !errors.Is(err, errOthersFile) && !errors.Is(err, errNotTheirFile) {
 		h.t.Errorf("read %s: %v, want it read %v", path, err, want)
 	}
 	if err != nil && strings.Contains(err.Error(), h.top) {
@@ -107,10 +107,8 @@ func TestLinksOfUsers(t *testing.T) {
 	h.reads(filepath.Join(conf, "again"), false)
 	h.link(own, "bens-link", ben)
 	h.reads(h.link("../bens-link", "anna/both", anna), false)
-	// Links of root, as /home may be one, and files of root without a link.
-	h.reads(h.link(private, "anna/roots-link", 0), true)
+	// A link of root, as /home may be one.
 	h.reads(filepath.Join(h.link("anna", "house", 0), "own"), true)
-	h.reads(h.file("anna/roots-file", 0, 0o600), true)
 
 	if _, err := h.pctx.statFS(filepath.Join(h.anna, "private")); err != nil {
 		t.Errorf("everybody may stat it: %v", err)
@@ -129,6 +127,48 @@ func TestLinksOfUsers(t *testing.T) {
 	// The file manager may read everything anyway.
 	h.pctx = rwCtx("/")
 	h.reads(filepath.Join(h.anna, "private"), true)
+}
+
+// A user can give any name to what is in their directory, also to what root made.
+func TestFilesOfOthersInAHome(t *testing.T) {
+	h := newHome(t)
+	h.must(os.Chmod(h.anna, 0o700))
+	h.file("private", 0, 0o600)
+	moved := filepath.Join(h.anna, ".bash_history")
+	h.must(os.Rename(h.file("anna/roots", 0, 0o600), moved))
+	h.reads(moved, false)
+	h.reads(h.file("anna/bens", ben, 0o600), false)
+	h.reads(h.file("anna/by-group", 0, 0o640), false)
+	h.reads(h.file("anna/for-all", 0, 0o644), true)
+	h.reads(h.file("anna/own", anna, 0o600), true)
+	h.reads(h.link("../private", "anna/roots-link", 0), false)
+
+	h.dir("anna/sub", anna, 0o700)
+	h.reads(h.file("anna/sub/for-all", 0, 0o644), true)
+	h.dir("anna/closed", 0, 0o700)
+	h.dir("anna/open", 0, 0o755)
+	for _, dir := range []string{"anna/closed/", "anna/open/"} {
+		h.reads(h.file(dir+"private", 0, 0o600), false)
+		h.reads(h.file(dir+"own", anna, 0o600), true)
+		h.reads(h.file(dir+"for-all", 0, 0o644), dir == "anna/open/")
+	}
+	// What the file is stays known.
+	if i, err := h.pctx.statFS(moved); err != nil || i.Size() != 4 {
+		t.Errorf("stat: %v", err)
+	}
+	if d, _, err := h.pctx.openFSDir(filepath.Join(h.anna, "closed")); err != nil {
+		t.Errorf("list: %v", err)
+	} else {
+		_ = d.Close()
+	}
+	_, err := h.pctx.openFSRead(moved)
+	if err == nil || err.Error() != "not read: belongs to another user" {
+		t.Errorf("the text: %v", err)
+	}
+	// Outside of homes nothing changes, nor for what the file manager opens.
+	h.reads(filepath.Join(h.top, "private"), true)
+	h.pctx = rwCtx("/")
+	h.reads(moved, true)
 }
 
 func TestSecondNamesOfFiles(t *testing.T) {
@@ -205,4 +245,41 @@ func TestPathWalk_Loop(t *testing.T) {
 	if _, err := f.pctx.openFSRead(filepath.Join(f.allowed, "a")); !errors.Is(err, unix.ELOOP) {
 		t.Errorf("got %v", err)
 	}
+}
+
+// Where several users put files, a name says nothing about who gave it.
+func TestFilesInSharedDirectories(t *testing.T) {
+	h := newHome(t)
+	const dev = anna
+	for _, c := range []struct {
+		name     string
+		uid, gid int
+		mode     os.FileMode
+		private  bool // a private file of root in it is read
+		below    bool // and one in a directory of root below
+	}{
+		{"group", 0, dev, 0o775 | os.ModeSetgid, false, false},
+		{"group-only", 0, dev, 0o770, false, false},
+		{"all", 0, 0, 0o777, false, false},
+		{"tmp", 0, 0, 0o777 | os.ModeSticky, false, true},
+		{"crontabs", 0, dev, 0o730 | os.ModeSticky, true, true},
+		{"group-of-root", 0, 0, 0o775, true, true},
+		{"group-reads", 0, dev, 0o755 | os.ModeSetgid, true, true},
+		{"annas-tmp", anna, anna, 0o777 | os.ModeSticky, false, false},
+	} {
+		dir := h.dir(c.name, 0, 0o700)
+		h.must(os.Mkdir(filepath.Join(dir, "sub"), 0o700))
+		in := func(name string, uid int, mode os.FileMode) string { return h.file(c.name+"/"+name, uid, mode) }
+		private, forAll, below := in("private", 0, 0o600), in("for-all", 0, 0o644), in("sub/private", 0, 0o600)
+		h.must(os.Chown(dir, c.uid, c.gid))
+		h.must(os.Chmod(dir, c.mode))
+		t.Log(c.name)
+		h.reads(private, c.private)
+		h.reads(forAll, true)
+		h.reads(below, c.below)
+	}
+	// A link of root may have been moved there too.
+	h.file("tmp/sub/other", 0, 0o600)
+	h.reads(h.link("sub/other", "tmp/link", 0), false)
+	h.reads(h.link(filepath.Join(h.top, "tmp/sub/other"), "tmp/link2", 0), false)
 }

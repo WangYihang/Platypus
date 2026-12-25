@@ -233,19 +233,9 @@ func (r *InspectionsRepo) AddHosts(ctx context.Context, runID string, hosts []In
 // ends it, and tells the channels. problem says why it was given up, "" when
 // it was not. A run that is finished stays as it is.
 func (r *InspectionsRepo) FinishRun(ctx context.Context, run *InspectionRun, problem string, now time.Time) error {
-	q, args, err := r.compare(ctx, run, nil)
+	counts, err := r.count(ctx, AllHosts(), run)
 	if err != nil {
 		return err
-	}
-	//nolint:gosec // G202: constant fragments, values bound
-	rows, err := r.db.QueryContext(ctx, `SELECT check_id, result, change, COUNT(*) FROM (`+q+`) x WHERE result <> 'passed' OR change <> ''
-		GROUP BY check_id, result, change`, args...)
-	if err != nil {
-		return fmt.Errorf("inspection_results: count: %w", err)
-	}
-	counts, err := scanInspectionCounts(rows)
-	if err != nil {
-		return fmt.Errorf("inspection_results: count: %w", err)
 	}
 	raw, err := json.Marshal(counts)
 	if err != nil {
@@ -263,6 +253,56 @@ func (r *InspectionsRepo) FinishRun(ctx context.Context, run *InspectionRun, pro
 		}
 		return noteInspection(ctx, tx, run.ID, now)
 	})
+}
+
+// count counts the results of the run on hosts in reach by check.
+func (r *InspectionsRepo) count(ctx context.Context, reach HostReach, run *InspectionRun) (map[string]InspectionCounts, error) {
+	q, args, err := r.compare(ctx, reach, run, nil)
+	if err != nil {
+		return nil, err
+	}
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := r.db.QueryContext(ctx, `SELECT check_id, result, change, COUNT(*) FROM (`+q+`) x WHERE result <> 'passed' OR change <> ''
+		GROUP BY check_id, result, change`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("inspection_results: count: %w", err)
+	}
+	counts, err := scanInspectionCounts(rows)
+	if err != nil {
+		return nil, fmt.Errorf("inspection_results: count: %w", err)
+	}
+	return counts, nil
+}
+
+// inspectedIn is the condition that keeps the rows of table, inspection_hosts or
+// inspection_results, about a host in reach.
+func inspectedIn(reach HostReach, table string) (string, []any) {
+	return reach.where("(SELECT i.project_id FROM inspection_runs i WHERE i.id = "+table+".run_id)", table+".host_id")
+}
+
+// CountIn sets the numbers of the runs to those of the hosts in reach.
+func (r *InspectionsRepo) CountIn(ctx context.Context, reach HostReach, runs ...*InspectionRun) error {
+	if !reach.Limited() {
+		return nil
+	}
+	hosts, hostArgs := inspectedIn(reach, "h")
+	failed, failedArgs := inspectedIn(reach, "f")
+	for _, run := range runs {
+		//nolint:gosec // G202: constant fragments, values bound
+		if err := r.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM inspection_hosts h WHERE h.run_id = ?`+hosts+`),
+			(SELECT COUNT(DISTINCT f.host_id) FROM inspection_results f WHERE f.run_id = ? AND f.result = '`+InspectionFailed+`'`+failed+`)`,
+			slices.Concat([]any{run.ID}, hostArgs, []any{run.ID}, failedArgs)...).Scan(&run.Hosts, &run.HostsFailed); err != nil {
+			return fmt.Errorf("inspection_hosts: count: %w", err)
+		}
+		if run.FinishedAt == 0 {
+			continue
+		}
+		var err error
+		if run.Counts, err = r.count(ctx, reach, run); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func scanInspectionCounts(rows *sql.Rows) (map[string]InspectionCounts, error) {
@@ -313,10 +353,10 @@ type InspectionFilter struct {
 	PageOpts
 }
 
-// compare selects a row for each host and check of the run, also for those
+// compare selects a row for each host in reach and check of the run, also for those
 // that passed: which checks it had is in its definition. The columns are
 // those of scanInspectionResult. checks, unless nil, are the ones to select.
-func (r *InspectionsRepo) compare(ctx context.Context, run *InspectionRun, checks []string) (string, []any, error) {
+func (r *InspectionsRepo) compare(ctx context.Context, reach HostReach, run *InspectionRun, checks []string) (string, []any, error) {
 	prev, err := r.PreviousRun(ctx, run)
 	if err != nil {
 		return "", nil, err
@@ -339,6 +379,8 @@ func (r *InspectionsRepo) compare(ctx context.Context, run *InspectionRun, check
 	if len(list) == 0 {
 		list = []string{`SELECT '' AS check_id, 0 AS pos, 0 AS was_there WHERE 1 = 0`}
 	}
+	reached, reachArgs := inspectedIn(reach, "h")
+	args = append(append(args, run.PreviousID, run.ID), reachArgs...)
 	//nolint:gosec // G202: constant fragments, values bound
 	return `SELECT y.*, CASE
 			WHEN previous = '' THEN '` + first + `'
@@ -354,7 +396,7 @@ func (r *InspectionsRepo) compare(ctx context.Context, run *InspectionRun, check
 		LEFT JOIN inspection_results r ON r.run_id = h.run_id AND r.host_id = h.host_id AND r.check_id = c.check_id
 		LEFT JOIN inspection_hosts ph ON ph.run_id = ? AND ph.host_id = h.host_id
 		LEFT JOIN inspection_results p ON p.run_id = ph.run_id AND p.host_id = h.host_id AND p.check_id = c.check_id
-		WHERE h.run_id = ?) y`, append(args, run.PreviousID, run.ID), nil
+		WHERE h.run_id = ?` + reached + `) y`, args, nil
 }
 
 func scanInspectionResult(s rowScanner) (*InspectionResultRow, error) {
@@ -370,13 +412,13 @@ func scanInspectionResult(s rowScanner) (*InspectionResultRow, error) {
 	return r, err
 }
 
-// Results returns one page of the run's results matching f, by the name of
+// Results returns one page of the run's results on hosts in reach matching f, by the name of
 // the host and in the order of the checks.
-func (r *InspectionsRepo) Results(ctx context.Context, run *InspectionRun, f InspectionFilter) ([]*InspectionResultRow, string, error) {
+func (r *InspectionsRepo) Results(ctx context.Context, reach HostReach, run *InspectionRun, f InspectionFilter) ([]*InspectionResultRow, string, error) {
 	if len(f.Checks) == 0 {
 		return []*InspectionResultRow{}, "", nil
 	}
-	q, args, err := r.compare(ctx, run, f.Checks)
+	q, args, err := r.compare(ctx, reach, run, f.Checks)
 	if err != nil {
 		return nil, "", err
 	}
@@ -413,15 +455,18 @@ func (r *InspectionsRepo) Results(ctx context.Context, run *InspectionRun, f Ins
 	return rows, next, nil
 }
 
-// GoneHosts returns up to limit names of the hosts that the run before had
+// GoneHosts returns up to limit names of the hosts in reach that the run before had
 // and this one has not, and counts them.
-func (r *InspectionsRepo) GoneHosts(ctx context.Context, run *InspectionRun, limit int) ([]string, int, error) {
-	from := ` FROM inspection_hosts p WHERE p.run_id = ? AND NOT EXISTS (SELECT 1 FROM inspection_hosts h WHERE h.run_id = ? AND h.host_id = p.host_id)`
+func (r *InspectionsRepo) GoneHosts(ctx context.Context, reach HostReach, run *InspectionRun, limit int) ([]string, int, error) {
+	reached, args := inspectedIn(reach, "p")
+	from := ` FROM inspection_hosts p WHERE p.run_id = ? AND NOT EXISTS (SELECT 1 FROM inspection_hosts h WHERE h.run_id = ? AND h.host_id = p.host_id)` + reached
+	args = append([]any{run.PreviousID, run.ID}, args...)
 	var n int
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+from, run.PreviousID, run.ID).Scan(&n); err != nil || n == 0 {
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+from, args...).Scan(&n); err != nil || n == 0 {
 		return nil, 0, err
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT p.hostname`+from+` ORDER BY p.hostname, p.host_id LIMIT ?`, run.PreviousID, run.ID, limit)
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := r.db.QueryContext(ctx, `SELECT p.hostname`+from+` ORDER BY p.hostname, p.host_id LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -66,11 +66,11 @@ func TestFileIntegrity(t *testing.T) {
 
 	// The state on all hosts is one group with the worst severity; _ is no
 	// wildcard.
-	groups, total, err := repo.Groups(ctx, h.ProjectID, "A_B", 10)
+	groups, total, err := repo.Groups(ctx, storage.AllHosts(), h.ProjectID, "A_B", 10)
 	if err != nil || total != 1 || len(groups) != 1 || groups[0].Hosts != 3 || groups[0].Severity != "high" || groups[0].First != 10 || groups[0].Last != 12 {
 		t.Fatalf("groups = %+v, %d, %v", groups, total, err)
 	}
-	in, err := repo.InGroup(ctx, h.ProjectID, "/etc/a_b", "a2", 2)
+	in, err := repo.InGroup(ctx, storage.AllHosts(), h.ProjectID, "/etc/a_b", "a2", 2)
 	if err != nil || len(in) != 2 || in[0].Hostname == "" {
 		t.Errorf("in the group: %+v, %v", in, err)
 	}

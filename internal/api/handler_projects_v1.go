@@ -70,6 +70,26 @@ type addMemberRequest struct {
 	EndsAt *time.Time `json:"ends_at,omitempty"`
 	// NoEnd takes the end away.
 	NoEnd bool `json:"no_end,omitempty"`
+	// HostTags let the member see only hosts that have all of these tags, each
+	// "key" or "key=value". Without them, a member keeps the ones they have, and a
+	// new one sees every host.
+	HostTags []string `json:"host_tags,omitempty" example:"role=web"`
+	// AllHosts takes the limit to chosen hosts away.
+	AllHosts bool `json:"all_hosts,omitempty"`
+}
+
+// memberHosts are the hosts that a member sees, in an answer.
+type memberHosts struct {
+	// Limited: only some of the project's hosts.
+	Limited bool `json:"limited,omitempty"`
+	// HostTags are the tags that a host must all have for the member to see it.
+	// Left out for somebody who sees only some hosts themselves.
+	HostTags []string `json:"host_tags,omitempty"`
+}
+
+func hostsOfMember(l storage.HostLimit) memberHosts {
+	tags, _ := l.Tags()
+	return memberHosts{Limited: len(l) > 0, HostTags: tags}
 }
 
 // memberEnd is the end in a request; the zero time for none.
@@ -123,6 +143,7 @@ type memberResponse struct {
 	Role     user.Role `json:"role" swaggertype:"string"`
 	// EndsAt is when the access ends by itself, if it does.
 	EndsAt *time.Time `json:"ends_at,omitempty"`
+	memberHosts
 }
 
 func (h *ProjectsHandler) toProjectResponse(p *storage.Project) projectResponse {
@@ -321,11 +342,13 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 // and every permission of the role given. The body names the user by
 // user_id, or by username, which only adds someone who is no member yet.
 //
-// @Summary     Add a member, or change their role or the end of their access
+// @Summary     Add a member, or change their role, the end of their access or their hosts
 // @Description Name the user by user_id or by username; by username only somebody who is
 // @Description not a member yet. The caller must hold every permission of the role, and
 // @Description of the role the member has; one whose own access ends gives and changes nothing
-// @Description that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
+// @Description that lasts longer. With ends_at the access ends by itself. With host_tags the member
+// @Description sees only the hosts with all of these tags, and what is about the whole project is
+// @Description refused. Needs projects:settings.
 // @ID          add_project_member
 // @Tags        projects
 // @Accept      json
@@ -336,7 +359,7 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid body or role, an end that has passed, or no user has the username"
 // @Failure     403 {object} deniedJSON "missing projects:settings"
 // @Failure     404 {object} errorJSON "no such project or user"
-// @Failure     409 {object} errorJSON "a member already, or the last admin whose access has no end"
+// @Failure     409 {object} errorJSON "a member already, or the last admin whose access has no end and no limit"
 // @Failure     429 {object} errorJSON "too many added by username; Retry-After says how long to wait"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/members [post]
@@ -351,8 +374,20 @@ func (h *ProjectsHandler) AddMember(c *gin.Context) {
 		end := memberEnd(req.EndsAt)
 		op.EndsAt = &end
 	}
-	if req.EndsAt != nil && req.NoEnd {
-		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), op), "give either ends_at or no_end")
+	if len(req.HostTags) > 0 || req.AllHosts {
+		op.HostTags = &req.HostTags
+	}
+	var wrong string
+	switch {
+	case req.EndsAt != nil && req.NoEnd:
+		wrong = "give either ends_at or no_end"
+	case len(req.HostTags) > 0 && req.AllHosts:
+		wrong = "give either host_tags or all_hosts"
+	case req.HostTags != nil && len(req.HostTags) == 0 && !req.AllHosts:
+		wrong = "host_tags is empty: all_hosts gives every host"
+	}
+	if wrong != "" {
+		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), op), "%s", wrong)
 		return
 	}
 	_, err := h.ops.AddMember.Do(c.Request.Context(), restCaller(c), op)
@@ -408,7 +443,7 @@ func (h *ProjectsHandler) ListMembers(c *gin.Context) {
 	}
 	out := make([]memberResponse, 0, len(res.Members))
 	for _, m := range res.Members {
-		out = append(out, memberResponse{UserID: m.UserID, Username: m.Username, Role: m.Role, EndsAt: endsAt(m.EndsAt)})
+		out = append(out, memberResponse{UserID: m.UserID, Username: m.Username, Role: m.Role, EndsAt: endsAt(m.EndsAt), memberHosts: hostsOfMember(m.Hosts)})
 	}
 	c.JSON(http.StatusOK, gin.H{"members": out})
 }

@@ -69,8 +69,6 @@ class Host:
             self._client.project_id, self.agent_id,
             models.V2RPCExecBody(command=command, args=list(args), timeout_ms=EXEC_TIMEOUT_MS),
         )
-        if r.error:
-            raise errors.NotRun(f"{self.name}: the command did not run: {r.error}")
         return Result(
             host=self.name, host_id=self.id, state="failed" if r.exit_code else "succeeded",
             exit_code=r.exit_code or 0, stdout=r.stdout or "", stderr=r.stderr or "",

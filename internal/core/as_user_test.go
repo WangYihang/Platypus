@@ -16,15 +16,15 @@ import (
 )
 
 // answered is a stream of a user of the host on which the agent sent frames.
-func answered(t *testing.T, raw []byte) *userStream {
+func answered(t *testing.T, raw []byte) *answerStream {
 	t.Helper()
 	server, agent := net.Pipe()
 	t.Cleanup(func() { _ = server.Close(); _ = agent.Close() })
 	go func() { _, _ = agent.Write(raw) }()
-	return &userStream{ReadWriteCloser: server}
+	return &answerStream{ReadWriteCloser: server}
 }
 
-func TestUserStream_ARefusalIsAnError(t *testing.T) {
+func TestAnswerStream_ARefusalIsAnError(t *testing.T) {
 	var b bytes.Buffer
 	if err := link.WriteFrame(&b, &v2pb.StreamReject{Code: hostuser.CodeNoSuchUser, Message: "no such user: deploy"}); err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestUserStream_ARefusalIsAnError(t *testing.T) {
 }
 
 // What is no refusal arrives as it was sent, however it is read.
-func TestUserStream_PassesAllElseOn(t *testing.T) {
+func TestAnswerStream_PassesAllElseOn(t *testing.T) {
 	for name, data := range map[string][]byte{"small": []byte("abc"), "big": bytes.Repeat([]byte("x"), 2*maxReject)} {
 		var b bytes.Buffer
 		for range 2 {
@@ -59,10 +59,10 @@ func TestUserStream_PassesAllElseOn(t *testing.T) {
 }
 
 // A deadline ends a first read, and what came before it is not lost.
-func TestUserStream_Deadline(t *testing.T) {
+func TestAnswerStream_Deadline(t *testing.T) {
 	server, agent := net.Pipe()
 	defer func() { _ = server.Close(); _ = agent.Close() }()
-	s := &userStream{ReadWriteCloser: server}
+	s := &answerStream{ReadWriteCloser: server}
 	if err := s.SetReadDeadline(time.Now().Add(50 * time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}

@@ -247,8 +247,9 @@ func sharedChunk(
 // Findings returns the host's findings, most severe first, and whether
 // the host has an SSH audit at all. What the Security results show of
 // them is SecurityScansRepo.InventoryForHost.
-func (r *SSHAuditRepo) Findings(ctx context.Context, hostID string) ([]*AuditFinding, bool, error) {
+func (r *SSHAuditRepo) Findings(ctx context.Context, reach HostReach, hostID string) ([]*AuditFinding, bool, error) {
 	out, err := queryAuditFindings(ctx, r.db, "FROM host_ssh_findings f WHERE f.host_id = ?", hostID)
+	hideOtherHosts(reach, out)
 	if err != nil || len(out) > 0 {
 		return out, len(out) > 0, err
 	}
@@ -296,11 +297,13 @@ func (f SSHKeyFilter) where() (string, []any) {
 // Keys returns one page of the keys matching f. One host's keys come as
 // collected; a project's by fingerprint, so the places a key is in are
 // next to each other.
-func (r *SSHAuditRepo) Keys(ctx context.Context, f SSHKeyFilter, page PageOpts) ([]*SSHKey, string, error) {
+func (r *SSHAuditRepo) Keys(ctx context.Context, reach HostReach, f SSHKeyFilter, page PageOpts) ([]*SSHKey, string, error) {
 	if f.ProjectID == "" {
 		return nil, "", errors.New("host_ssh_keys: a project is required")
 	}
 	where, args := f.where()
+	reached, reachArgs := reach.ofRows("k")
+	where, args = where+reached, append(args, reachArgs...)
 	order := "k.fingerprint, k.host_id, k.seq"
 	if f.HostID != "" {
 		order = "k.seq"

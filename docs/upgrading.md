@@ -202,9 +202,11 @@ server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` mak
 
 **With several replicas**, set no [end of access](permissions.md#access-that-ends) and send no
 [link to join](permissions.md#links-to-join-and-for-a-new-password) until all of them are upgraded: an older one ignores the
-end without saying so, and does not know the link.
+end without saying so, and does not know the link. Nor does it know the limit to
+[some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. The same holds after
+going back to an older release, so remove those members before.
 
-**The database**: migrations 000127 to 000138 add columns, tables and indexes, and the permission
+**The database**: migrations 000127 to 000140 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel
 and scripts for new hosts, and turn on remote desktop, only when all of them are upgraded.
 

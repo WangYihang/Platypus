@@ -88,7 +88,7 @@ func (u usageReader) newest(ctx context.Context, hostIDs []string) (map[string]s
 // later. known, when not nil, are the subjects to leave out.
 func (u usageReader) found(ctx context.Context, r rule, from time.Time, known map[string]bool, each func([]storage.AlertRaise) error) error {
 	for after := ""; ; {
-		hosts, err := u.db.Alerts().ScopeHosts(ctx, r.ProjectID, r.Scope, after, batch)
+		hosts, err := u.db.Alerts().ScopeHosts(ctx, storage.AllHosts(), r.ProjectID, r.Scope, after, batch)
 		if err != nil || len(hosts) == 0 {
 			return err
 		}

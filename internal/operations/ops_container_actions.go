@@ -45,6 +45,7 @@ func (s *Service) registerContainerActions() {
 	s.ContainerLogs = define(s, Spec{
 		Name:        "container_logs",
 		Action:      authz.FilesRead,
+		Reach:       ReachHost,
 		HostUser:    HostUserRuns,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryFile, Action: "container.logs", Target: TargetHost},
@@ -55,6 +56,7 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 	return define(s, Spec{
 		Name:        verb + "_container",
 		Action:      authz.HostsExec,
+		Reach:       ReachHost,
 		HostUser:    HostUserRuns,
 		SideEffect:  Destructive,
 		RateLimited: true,
@@ -105,9 +107,9 @@ func (s *Service) runContainer(ctx context.Context, c *Call, ct *storage.Contain
 		}
 		return "", err
 	}
-	e := resp.GetExec()
-	if e.GetError() != "" {
-		return "", AgentError(e.GetError())
+	e, err := execAnswerOf(resp)
+	if err != nil {
+		return "", err
 	}
 	if what[0] != "inspect" { // The row is about the action.
 		c.setMeta("exit_code", e.GetExitCode())

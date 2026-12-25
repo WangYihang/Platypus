@@ -7,6 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.2.0)
 
+- (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some
+  tags, in *New user*, in an invitation, in *Add member* and with *Change hosts*. The other hosts do not exist for them, in no list, number, alert or
+  tool, and the permissions about the whole project do not count. Setting a tag that such a limit uses needs `projects:settings`, and the page says before
+  who gets or loses the host. API: `host_tags` and `all_hosts` of a member; `GET /account/access` tells the caller their own. Set no limit until all
+  servers are upgraded. See [the guide](docs/permissions.md#only-some-hosts-of-a-project). Migration 000139.
 - (terminal) **Share a running terminal** (#619): *Share* in the bar of the terminals makes a
   link. Who signs in and has `hosts:read` and `recordings:read` looks on, up to 10 people. They
   type only after the owner allows it, one at a time, with `hosts:exec` of their own; the owner
@@ -29,7 +34,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions, package updates and files of
   its people then work as that user, or not at all: a host without the user, or with an
   older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files on macOS and BSD, starting and stopping services, disk space, SSH keys and files to many
-  hosts, the search in logs and generic calls of plugins that do such things are refused with such a role, and *manage plugins* does not count. Port
+  hosts, the search in logs and generic calls of plugins that do such things, or are no system plugins, are refused with such a role, and *manage plugins* does not count. Port
   forwarding, desktops and reports work as before. Nothing changes for roles without a user, and global admins are not affected.
   Upgrade all servers before a role names a user. For Linux; macOS and BSD are built, not tried; Windows refuses. Migration 000137.
 - (users) **Invite somebody with a link** (#657): *New user* makes a link, and
@@ -65,8 +70,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [the guide](docs/hosts.md#search-logs).
 - (inventory) **Secrets in JSON and private keys over several lines are masked** in logs too, and a pattern
   of the policy without `_` also matches names with `_` or `-`.
-- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
-  and staged.
+- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
   tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
   a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
@@ -95,9 +99,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
   containers takes them in turn, and names each one that the time did not reach.
   A runtime that takes too long is named, and what it had said before is kept. Needs
-  `sys-containers-linux` 1.0.2, which still has to be signed and staged.
+  `sys-containers-linux` 1.0.2.
 - (inventory) **Check files has 4 minutes** instead of 80 seconds, which a desktop with many packages needs, and goes on
-  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1, which still has to be signed and staged.
+  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -175,6 +179,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.2.0)
 
+- (api, cli, sdk, mcp) A command that the host could not run is an error in every case, never a result with
+  `exit_code` 0: `POST …/exec` answers `not_run` (409), or `plugin_not_installed`, in place of a 200 with
+  `error`, and that field is gone. The SDKs still have `NotRun`, now with the code and the status. A session
+  dispatch says it too, where it gave an empty output.
+- (agent, plugins) What collectors read on their own in a user's directory is a file of that user, or one that everybody
+  may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
+  *not read: belongs to another user*, and the collection goes on. Files that you open
+  in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
 - (ui) The plugins that come with the server have short names, in English and in Chinese.
   In Chinese, a host report also says why a collection is incomplete in Chinese, for the
   reasons that the server and its plugins write themselves. AlmaLinux, CentOS, openSUSE and
@@ -193,6 +205,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.2.0)
 
+- (terminal, api, scripts) In the first seconds of a new host, while its plugins are being installed, a terminal said that
+  the agent is too old. The server now installs the plugins for terminals, commands and files first, and these wait up to
+  8 seconds for them, also in bulk tasks and scheduled scripts. If they are not there by then, the error is
+  `host_preparing` (503) and nothing was done; a bulk task has `not_sent`. Without the plugin on another host a terminal
+  says `plugin_not_installed`.
 - (ui) `Ctrl+K` finds hosts outside of a project too, a host keeps the desktop that was chosen, and *Containers* no
   longer says that all could be read when Docker refused the agent.
 - (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of

@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -52,6 +53,17 @@ func (s *Service) stillAllowed(ctx context.Context, w *storage.WriteReader, c *C
 	if c.As.Decided() && as != c.As {
 		return &refusedWrite{Errorf(apierror.CodeForbidden, "your role now works on hosts as another user: do this again")}
 	}
+	if c.tagKey != "" {
+		keys, err := w.ProtectedTagKeys(ctx, c.Resource.ProjectID)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(keys, c.tagKey) {
+			if _, err := s.stillMay(ctx, w, p, need{authz.ProjectsSettings, authz.Resource{ProjectID: c.Resource.ProjectID}}); err != nil {
+				return err
+			}
+		}
+	}
 	for _, n := range c.alsoNeeds {
 		if _, err := s.stillMay(ctx, w, p, n); err != nil {
 			return err
@@ -62,7 +74,8 @@ func (s *Service) stillAllowed(ctx context.Context, w *storage.WriteReader, c *C
 
 // stillMay is authz.StillMay with a refusal as a refusedWrite.
 func (s *Service) stillMay(ctx context.Context, w *storage.WriteReader, p authz.Principal, n need) (authz.HostUser, error) {
-	as, err := s.authz.StillMay(ctx, w, p, n.action, n.res)
+	may, err := s.authz.StillMay(ctx, w, p, n.action, n.res)
+	as := may.As
 	if _, denied := errors.AsType[*authz.Denied](err); denied {
 		var e *Error
 		errors.As(fromAuthz(err), &e)

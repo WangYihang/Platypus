@@ -103,7 +103,7 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
 
 function givesText(t: T, roles: readonly RoleChoice[] | undefined, l: OpenLink): string {
     if (l.kind === "password") return t("admin:links.givesPassword");
-    const parts = l.projects.map((p) => roleUntil({ project: p.name, role: roleName(roles, p.role), endsAt: p.ends_at }));
+    const parts = l.projects.map((p) => roleUntil({ project: p.name, role: roleName(roles, p.role), endsAt: p.ends_at, hosts: p }));
     if (l.other_projects > 0) parts.push(t("admin:users.projects.notSeen", { n: l.other_projects }));
     return parts.join(t("common:comma")) || t("admin:links.noProject");
 }

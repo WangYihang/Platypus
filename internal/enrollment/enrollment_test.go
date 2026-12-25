@@ -148,7 +148,7 @@ func TestRedeemPAT_HappyPath(t *testing.T) {
 		Limit:      10,
 	}, 2)
 
-	evts, _, err := svc.DB().Activities().List(ctx, storage.ActivityFilter{
+	evts, _, err := svc.DB().Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{
 		TargetType: "pat_token",
 		TargetID:   issue.TokenID,
 		Limit:      10,
@@ -243,7 +243,7 @@ func waitForActivities(t *testing.T, db *storage.DB, f storage.ActivityFilter, w
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		got, _, err := db.Activities().List(context.Background(), f)
+		got, _, err := db.Activities().List(context.Background(), storage.AllHosts(), f)
 		if err != nil {
 			t.Fatalf("Activities().List: %v", err)
 		}

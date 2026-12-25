@@ -80,7 +80,7 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 	}
 	r := rule{&stored, params}
 	out := &Preview{Examples: []PreviewExample{}}
-	if out.HostsInScope, err = db.Alerts().CountScope(ctx, r.ProjectID, r.Scope); err != nil {
+	if out.HostsInScope, err = db.Alerts().CountScope(ctx, storage.AllHosts(), r.ProjectID, r.Scope); err != nil {
 		return nil, err
 	}
 	out.HostsChecked = out.HostsInScope
@@ -199,7 +199,7 @@ func previewLogins(ctx context.Context, db *storage.DB, r rule, now time.Time, o
 	out.FromMs, out.HostsChecked = from.UnixMilli(), 0
 	left := previewEvents
 	for after := ""; ; {
-		hosts, err := db.Alerts().ScopeHosts(ctx, r.ProjectID, r.Scope, after, batch)
+		hosts, err := db.Alerts().ScopeHosts(ctx, storage.AllHosts(), r.ProjectID, r.Scope, after, batch)
 		if err != nil || len(hosts) == 0 {
 			return err
 		}
