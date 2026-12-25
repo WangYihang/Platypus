@@ -102,7 +102,7 @@ function pauseBefore(attempt: number, method: string, error: unknown): number | 
 
 function mayRepeat(method: string, { code, status }: ApiError): boolean {
     if (code === undefined) return method === "GET" && [408, 429, 502, 503, 504].includes(status); // a proxy, while the server restarts
-    return ["rate_limited", "unavailable", "request_timeout"].includes(code); // the server did nothing
+    return ["rate_limited", "unavailable", "host_preparing", "request_timeout"].includes(code); // the server did nothing
 }
 
 /**

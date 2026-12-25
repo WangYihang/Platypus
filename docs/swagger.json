@@ -5126,7 +5126,7 @@
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/exec": {
             "post": {
-                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text: a byte that is none is lost, unless raw asks for\nall of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;\nmore is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is\n30000 by default and at most 300000. Needs hosts:exec.",
+                "description": "Runs one command and waits for it. Answers 200 when it ran, with its\nexit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for\nall of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;\nmore is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is\n30000 by default and at most 300000. Needs hosts:exec.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5190,6 +5190,12 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "409": {
+                        "description": "the host could not run the command",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "429": {
                         "description": "rate limited",
                         "schema": {
@@ -5204,6 +5210,12 @@
                     },
                     "502": {
                         "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the host has just connected and its plugins are still being installed",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -29734,6 +29746,8 @@
                 "build_changed",
                 "manifest_not_signed",
                 "plugin_not_installed",
+                "host_preparing",
+                "not_run",
                 "would_delete",
                 "upload_position",
                 "no_space",
@@ -29751,6 +29765,7 @@
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
+                "CodeHostPreparing": "The host has just connected and its plugins are still being installed. Nothing was done.",
                 "CodeHostUser": "The host cannot run it as the user that the role names. It did not run.",
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
@@ -29759,6 +29774,7 @@
                 "CodeNoSpace": "The host's disk has no room for it.",
                 "CodeNotConfigured": "The server is not set up for this.",
                 "CodeNotFound": "It does not exist, or the caller may not know that it does.",
+                "CodeNotRun": "The host could not run the command, such as when there is no such program.",
                 "CodeOffline": "The host's agent is not connected.",
                 "CodePluginNotInstalled": "The host lacks the plugin that does this (plugin_id).",
                 "CodePublisherKeyConflict": "The server knows this key id with another key (key_id).",
@@ -29812,6 +29828,8 @@
                 "The marketplace now gives other files than those approved (build_sha256).",
                 "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
+                "The host has just connected and its plugins are still being installed. Nothing was done.",
+                "The host could not run the command, such as when there is no such program.",
                 "A stop would delete this container. Send it again with delete.",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it.",
@@ -29851,6 +29869,8 @@
                 "CodeBuildChanged",
                 "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
+                "CodeHostPreparing",
+                "CodeNotRun",
                 "CodeWouldDelete",
                 "CodeUploadPosition",
                 "CodeNoSpace",
@@ -47847,16 +47867,11 @@
         "internal_api.execResponse": {
             "type": "object",
             "required": [
-                "error",
                 "exit_code",
                 "stderr",
                 "stdout"
             ],
             "properties": {
-                "error": {
-                    "description": "Error says why the command could not be started, else \"\".",
-                    "type": "string"
-                },
                 "exit_code": {
                     "type": "integer"
                 },

@@ -88,10 +88,11 @@ func CallAgentRPC(ctx context.Context, svc *AgentLinkService, as authz.HostUser,
 // rpcResult classifies an RPC outcome for metrics. A plugin call
 // whose plugin reported an error is an app_error too.
 func rpcResult(resp *v2pb.RpcResponse, err error) string {
-	if _, refused := errors.AsType[*HostUserError](err); refused {
-		return metrics.RPCAppError
-	}
+	_, noUser := errors.AsType[*HostUserError](err)
+	_, missing := errors.AsType[*PluginMissingError](err)
 	switch {
+	case noUser, missing:
+		return metrics.RPCAppError
 	case err != nil:
 		return metrics.RPCTransportError
 	case resp.GetError() != "", resp.GetPluginCall().GetError() != "":

@@ -20,12 +20,12 @@ var (
 	ErrOffline = api.ErrOffline
 	// ErrForbidden: the role or the token does not allow it. Error has the Permission.
 	ErrForbidden = api.ErrForbidden
+	// ErrNotRun: the host could not run the command.
+	ErrNotRun = api.ErrNotRun
 	// ErrAmbiguous: several have the name, or there are several projects and
 	// none was named. The error has their IDs.
 	ErrAmbiguous = errors.New("ambiguous")
 	// ErrFilter: a filter that says nothing, where that could reach more
 	// hosts than meant.
 	ErrFilter = errors.New("filter")
-	// ErrNotRun: the host could not run the command.
-	ErrNotRun = errors.New("the command did not run")
 )

@@ -96,7 +96,7 @@ func TestForwardedAgentStream(t *testing.T) {
 	db := openDB(t)
 	a := startReplica(t, db, "a", nil)
 	b := startReplica(t, db, "b", nil)
-	fakeAgent(t, a.links, "agent-1")
+	fakeAgent(t, a.links, "agent-1").SetPreparing(true)
 
 	sess, lsid, ok := b.links.GetWithSessionID("agent-1")
 	if !ok || !sess.Remote() || lsid == "" {
@@ -108,6 +108,9 @@ func TestForwardedAgentStream(t *testing.T) {
 	st, err := sess.OpenContext(context.Background(), v2pb.StreamType_STREAM_TYPE_RPC, nil, "corr")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !sess.Preparing() {
+		t.Error("b does not know that the plugins of the agent are still being installed")
 	}
 	if _, err := st.Write([]byte("hello")); err != nil {
 		t.Fatal(err)

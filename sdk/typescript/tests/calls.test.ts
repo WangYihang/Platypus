@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { inspect } from "node:util";
 
-import { Ambiguous, ApiError, Client, FilterError, NotRun } from "../src/index.ts";
+import { Ambiguous, ApiError, Client, FilterError } from "../src/index.ts";
 import { Host } from "../src/hosts.ts";
 import { Task } from "../src/tasks.ts";
 import { type Asked, Fake, inOrder, readCases, type Said } from "./fake.ts";
@@ -53,7 +53,7 @@ const calls: Record<string, (c: Client, a: Args, local: string) => unknown> = {
 
 function kindOf(e: unknown): string {
     if (e instanceof ApiError) return e.code ?? "";
-    for (const [kind, type] of [["ambiguous", Ambiguous], ["filter", FilterError], ["not_run", NotRun]] as const) if (e instanceof type) return kind;
+    for (const [kind, type] of [["ambiguous", Ambiguous], ["filter", FilterError]] as const) if (e instanceof type) return kind;
     return (e as NodeJS.ErrnoException).code === "EEXIST" ? "exists" : "other";
 }
 

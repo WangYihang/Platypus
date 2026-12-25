@@ -374,8 +374,11 @@ func dispatchReply(t dispatchTarget, fr core.FanOutResult) (DispatchReply, bool)
 		r.Error = fr.Resp.Error
 		return r, true
 	}
-	if e := fr.Resp.GetExec(); e != nil {
-		r.Output = string(e.Stdout)
+	e, err := execAnswerOf(fr.Resp)
+	if err != nil {
+		r.Error = err.Error()
+		return r, true
 	}
+	r.Output = string(e.Stdout)
 	return r, false
 }
