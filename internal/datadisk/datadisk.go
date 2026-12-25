@@ -146,14 +146,18 @@ func (d *Disks) Parts() []Part {
 }
 
 func (d *Disks) sizeParts() []Part {
-	sizes := map[string]int64{}
+	sizes, root := map[string]int64{}, d.dataDir
+	// WalkDir does not follow a link, not even at its start.
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real
+	}
 	// What cannot be read, or is deleted meanwhile, does not count.
-	_ = filepath.WalkDir(d.dataDir, func(path string, e fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
 		if err != nil || !e.Type().IsRegular() {
 			return nil
 		}
 		if info, err := e.Info(); err == nil {
-			rel, _ := filepath.Rel(d.dataDir, path)
+			rel, _ := filepath.Rel(root, path)
 			sizes[d.partOf(filepath.ToSlash(rel))] += info.Size()
 		}
 		return nil

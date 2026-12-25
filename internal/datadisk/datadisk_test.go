@@ -45,6 +45,10 @@ func TestDisks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The data directory may be a link to another disk; Windows may forbid links.
+	if link := filepath.Join(t.TempDir(), "data"); os.Symlink(dir, link) == nil {
+		dir = link
+	}
 	d := New([]Place{{"data", dir}, {"recordings", filepath.Join(dir, "recordings")}, {"recordings", filepath.Join(dir, "not-yet", "there")}}, dir,
 		map[string]string{"platypus.db": "database", "recordings/": "recordings", "spool/": "recordings", ".backup-": "backups"})
 	if got := d.Now(); len(got) != 1 || got[0].Path != dir || !slices.Equal(got[0].Holds, []string{"data", "recordings"}) || got[0].Total == 0 {

@@ -33,6 +33,8 @@ No setting of a project has another default, so projects that you have and new o
   Platypus before. IP addresses, names of people and notes are left out until you switch them on in the channel.
 - **The project overview starts with a flat map** of the area where the hosts are, or with the topology if they are all in one place.
 - **The log of a host is in the panel at the bottom** of its page, no longer on the page *Logs*.
+- **`/readyz` stays `200` when the disk of the server is full**, with the status `degraded`. If you watch it,
+  [watch the status too](observability.md#health-checks).
 
 ## What is new since v2.2.0
 
@@ -64,6 +66,8 @@ No setting of a project has another default, so projects that you have and new o
 
 ### Running the server
 
+- [The server warns before its own disk is full](database.md#when-the-disk-of-the-server-is-full), and shows what takes the space.
+  When it is full, hosts stay online and every page says what to do.
 - A server with hundreds of hosts [stops within its grace period](upgrading.md#what-the-server-does-on-sigterm).
 - Rows of the activity log are written later if the database is busy, and
   [a metric](observability.md) counts any that are lost.
