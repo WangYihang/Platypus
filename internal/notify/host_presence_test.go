@@ -111,7 +111,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 		t.Fatalf("online transition = %+v", got)
 	}
 	for _, want := range []string{
-		"**主机**: web-01", "**项目**: Default", "**系统**: 🐧 ubuntu 24.04 · x86_64",
+		"**主机**: web-01", "**项目**: Default", "**系统**: 🐧 Ubuntu 24.04 · x86_64",
 		"**CPU**: 4 vCPU · <font color='green'>█</font><font color='grey'>░░░░░░░░░</font> <font color='green'>12.5%</font>",
 		"**内存**: <font color='green'>█████</font><font color='grey'>░░░░░</font> <font color='green'>50.0%</font> (4.0 GiB / 8.0 GiB)",
 		"**磁盘**: <font color='green'>█████</font><font color='grey'>░░░░░</font> <font color='green'>50.0%</font> (100.0 GiB / 200.0 GiB)",

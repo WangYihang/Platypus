@@ -864,6 +864,29 @@ func TestBulkExecNeedsKey(t *testing.T) {
 	}
 }
 
+// A task outlives the sign-in of the call that started it: what may still run
+// is asked for each host (admit), not of the call.
+func TestBulkTaskHasNoCheckOfItsCall(t *testing.T) {
+	f := newFixture(t)
+	s := newBulkServer(f.db, core.NewAgentLinkService(), "r1", "")
+	kind, asked := s.svc.bulk.kinds[bulkKindExec], make(chan error, 1)
+	kind.prepare = func(ctx context.Context, _ *storage.BulkTask, _ string) (*bulkWork, error) {
+		asked <- storage.AskWriteCheck(ctx, f.db)
+		return nil, errNotNow
+	}
+	s.svc.bulk.kinds[bulkKindExec] = kind
+	over := func(context.Context, *storage.WriteReader) error { return storage.ErrSignedOut }
+	task := s.submit(t, f.callers["admin"], 1, nil, f.hostA)
+	<-asked // the start of submit
+	for s.svc.bulk.runsHere(task.ID) {
+		runtime.Gosched()
+	}
+	<-s.svc.bulk.start(storage.WithWriteCheck(t.Context(), over), task.ID, nil)
+	if err := <-asked; err != nil {
+		t.Errorf("the task has the check of the call: %v", err)
+	}
+}
+
 // A panic in one host's work ends that host only; whether the agent
 // acted is not known.
 func TestBulkHostPanic(t *testing.T) {

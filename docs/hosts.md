@@ -117,6 +117,22 @@ open, directories that grow by themselves (logs, caches, containers, kernels), a
   mount, snapshots, data of the file system. An agent without root finds less.
 - On Btrfs the sizes can add up to more than is used, because snapshots share space.
 
+### Who works on a host
+
+The page of a host shows at the top who works on it now: open terminals, remote desktops and
+tunnels, running file transfers and tasks, and commands that take more than 2 seconds. Nothing is
+there when nobody does, and one line when it is only you. The list is renewed every 15 seconds.
+
+The question before something that can disturb them names the others too: stop or restart of a service or container,
+installing updates, upgrading or stopping the agent, archiving or removing a host. It only
+informs you. You can still go on.
+
+- It needs `activity:read`. Nobody sees which command, file or port it is.
+- A task that a schedule or a new host began is an *automatic task*, not a person.
+- An upload in parts counts for 2 minutes after its last part.
+- Work without Platypus is not in it, such as an SSH login. Those are under *Logins*.
+- API: `GET /api/v1/projects/{pid}/host_work`. For AI clients: [`list_host_work`](mcp.md#tools).
+
 ## The host map
 
 *Hosts → Map* shows where the hosts are, on a flat map or a **globe**. Each marker has

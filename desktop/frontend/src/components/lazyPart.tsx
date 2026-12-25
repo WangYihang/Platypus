@@ -3,6 +3,7 @@ import {
     type ComponentType,
     type LazyExoticComponent,
     type ReactNode,
+    Suspense,
     lazy,
     useEffect,
     useState,
@@ -52,6 +53,20 @@ export function lazyPart<P extends object>(
         );
     };
 }
+
+/** A lazy part that has nothing in its place while its code loads. */
+export const withoutSpinner = <P extends object>(Part: (props: P) => ReactNode) =>
+    function Quiet(props: P) {
+        return (
+            <Suspense fallback={null}>
+                <Part {...props} />
+            </Suspense>
+        );
+    };
+
+/** A dialog that is there only while it is open. */
+export const lazyDialog = <P extends { onClose: () => void }>(load: () => Promise<{ default: ComponentType<P> }>) =>
+    withoutSpinner(lazyPart(load, ({ onClose }) => ({ open: true, onOpenChange: (open) => !open && onClose() })));
 
 const keys = new WeakMap<object, number>();
 let nextKey = 0;

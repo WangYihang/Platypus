@@ -8,6 +8,8 @@ import { type BulkTask, installPackageUpdates, listAllBulkTaskHosts } from "@/li
 import { qk } from "@/lib/queryKeys";
 import TypedCount, { countTyped } from "@/pages/fleet/bulk/TypedCount";
 
+import { OthersAtWork } from "@/pages/host/work/later";
+
 import { hasUpdates } from "./packageUpdates";
 import { useT } from "@/i18n";
 
@@ -52,6 +54,7 @@ export default function InstallUpdatesDialog({
             ) : (
                 <>
                     <p className="max-h-32 overflow-auto text-sm break-words">{hosts.map((h) => h.hostname || h.agent_id).join(", ")}</p>
+                    <OthersAtWork projectID={projectID} hostIDs={hosts.map((h) => h.host_id)} />
                     <div>
                         <CheckboxLabel checked={restart} onChange={setRestart}>
                             <span className="text-text-primary">{t("tasks:updates.install.restart")}</span>

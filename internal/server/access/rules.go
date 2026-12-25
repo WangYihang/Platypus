@@ -32,6 +32,9 @@ nothing
 	POST /api/v1/auth/bootstrap
 	GET /api/v1/auth/info
 	POST /api/v1/auth/cli-codes/exchange
+	POST /api/v1/auth/link
+	POST /api/v1/auth/link/account
+	POST /api/v1/auth/link/password
 	POST /api/v1/auth/login
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
@@ -116,6 +119,7 @@ activity:export
 	GET /api/v1/projects/:pid/activities/export
 activity:read
 	GET /api/v1/projects/:pid/activities
+	GET /api/v1/projects/:pid/host_work
 admin:roles
 	GET /api/v1/admin/permissions
 	GET /api/v1/admin/roles
@@ -136,12 +140,16 @@ admin:settings
 	DELETE /api/v1/plugins/publishers/:key_id
 	PUT /api/v1/plugins/publishers/:key_id
 admin:users
+	GET /api/v1/account-links
+	POST /api/v1/account-links
+	DELETE /api/v1/account-links/:id
 	GET /api/v1/users
 	POST /api/v1/users
 	DELETE /api/v1/users/:id
 	GET /api/v1/users/:id
 	PATCH /api/v1/users/:id
 	GET /api/v1/users/roles
+	POST /api/v1/users/:id/password-link
 alerts:ack
 	POST /api/v1/projects/:pid/alert_mutes
 	DELETE /api/v1/projects/:pid/alert_mutes/:id
@@ -459,6 +467,7 @@ recordings:read recordings:read-input
 	GET /api/v1/projects/:pid/recordings/:id/desktop_input
 	GET /api/v1/projects/:pid/recordings/:id/download_url
 rpc:invoke
+	GET /api/v1/projects/:pid/agents/:agent_id/plugin_reports
 	GET /api/v1/projects/:pid/hosts/:hid/listeners
 	POST /api/v1/projects/:pid/agents/bulk/plugin_call
 	POST /api/v1/projects/:pid/agents/bulk/sys_info

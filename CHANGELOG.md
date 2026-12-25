@@ -7,6 +7,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.3.0)
 
+- (users) **Invite somebody with a link** (#657): *New user* makes a link, and
+  whoever opens it chooses their user name and password. *Reset password* makes one
+  for a forgotten password. A link works once, for 7 days or 24 hours, and gives only
+  what its maker may still give when it is used. *Admin → Users* lists the open ones.
+  Routes `/api/v1/account-links`, `/api/v1/users/{id}/password-link` and
+  `/api/v1/auth/link`. Migrations 000132 and 000134.
+- (users) A new user name cannot have characters that nobody sees, such as a
+  zero-width space, or differ from another one only in upper and lower case: it
+  would look like the name of somebody else. Names that exist stay as they are.
+- (projects) **Access that ends by itself** (#653): a member of a project can have an
+  end, set in *New user*, in an invitation, in *Add member* and with *Change end*. From
+  then on they and their tokens are refused in this project, and what they have
+  open there closes. Whoever has an end gives nobody more time than that, and a
+  project keeps an admin without one. In the API `ends_at` and `no_end`. During a
+  rolling update no end can be set until every server is upgraded. Migration 000133.
 - (inventory, hosts) **SSH keys on many hosts** (#650): *Inventory → SSH keys → Remove keys…* removes
   keys from every account of every host, *Hosts → Add SSH keys…* adds them for one user. A host
   where nobody who can become root could sign in by SSH afterwards waits for an approval. The old files stay on the
@@ -21,6 +36,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [the guide](docs/transfers.md#one-file-to-many-hosts).
 - (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
   and staged.
+- (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
+  tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
+  a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
+  `GET /api/v1/projects/{pid}/host_work`; MCP: `list_host_work`. See
+  [the guide](docs/hosts.md#who-works-on-a-host). Migration 000135.
 
 ### Added (v2.2.0)
 
@@ -94,6 +114,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.2.0)
 
+- (ui) The plugins that come with the server have short names, in English and in Chinese.
+  In Chinese, a host report also says why a collection is incomplete in Chinese, for the
+  reasons that the server and its plugins write themselves. AlmaLinux, CentOS, openSUSE and
+  others are written as their makers do, in notifications too. A change of a plugin's
+  permissions says that they are saved.
 - (server) What a call does on an agent, and the approval, rejection, archiving, restoring and
   replacement of a host, ask for the sign-in and the right again right before they happen, as
   writes to the database do since v2.1.0. A stopping server waits up to 2 seconds for the work
@@ -287,8 +312,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   plugin cannot change, each shown before it is installed, instead of a program with any
   arguments. For Linux hosts, and agents of this release.
 - (plugins) A plugin that has a method `report` can show what it
-  found: *Plugins*, **Show report**. `GET …/agents/{id}/plugins` has `methods`. Agents have
-  to be upgraded.
+  found: *Plugins*, **Show report**, and an entry in the side list of the host for everybody
+  with `rpc:invoke`. `GET …/agents/{id}/plugins` has `methods`, and `GET …/plugin_reports`
+  lists the plugins with a report. Agents have to be upgraded.
 - (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), a new plugin: sites and
   addresses of Nginx and Caddy, whether the configuration is valid, when certificates end,
   and the share of 5xx answers of the last day. It changes nothing on the host.
@@ -297,7 +323,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   It stores no password and changes nothing.
 - (plugins) **These two come with the server, and you choose the hosts**: *Plugins*,
   **Install**, or the marketplace page, also without a marketplace. The commands are shown
-  first. A new server brings new versions; one that asks for more waits for an approval.
+  first, and what may be unticked; *Permissions…* changes it later. A new server brings new versions; one that asks for more waits for an approval.
   `GET /system-plugins` has `optional` and `scopes`. An uninstalled plugin that was chosen
   at the enrolment no longer comes back.
 - (reports) **A host report is a PDF** (#641): *Download PDF* is the first
@@ -400,6 +426,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (enrollment) The step *Plugins* offers two choices that are true, the required plugins
+  only or all, instead of six sets that every host got anyway. It fits on a phone.
 - (access) **What gives access or goes on after a request** asks again, with the write
   itself, whether the session or token still works: access tokens, users, roles, members,
   second factors, passwords, projects, secrets, enrollment, settings, alert channels and
@@ -422,6 +450,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   transfers.
 - (plugins, agents) `host_net_accept` waits 10 seconds for a connection, or `timeout_ms`,
   and then returns `accept_timeout`. It waited without end. No built-in plugin uses it.
+- (api) The limit of 10 requests a second (30 at once) for each user or token now also counts
+  refreshes, exports and reports of a host and runs of inspections, as the API's description
+  says.
 - (agents, api) **A command with much output** no longer ends in an error of the
   plugin. The host sends the first 900 KiB of the output and 100 KiB of the
   errors, and `stdout_truncated` or `stderr_truncated` says that there was more

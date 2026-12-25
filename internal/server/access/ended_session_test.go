@@ -20,6 +20,8 @@ var lastingWrites = [][2]string{
 	{"POST /api/v1/users", `{"username":"by-NEW","password":"long enough","role":"viewer"}`},
 	{"PATCH /api/v1/users/u-NEW-member", `{"password":"long enough"}`},
 	{"PATCH /api/v1/users/u-NEW-member", `{"role":"operator"}`},
+	{"POST /api/v1/account-links", `{"recipient":"NEW","role":"viewer"}`},
+	{"POST /api/v1/users/u-NEW-member/password-link", ""},
 	{"POST /api/v1/admin/roles", `{"slug":"NEW","name":"NEW","is_project":true,"permissions":["hosts:read"]}`},
 	{"PATCH /api/v1/admin/roles/spare", `{"permissions":["hosts:read"]}`},
 	{"PUT /api/v1/admin/settings/tunnels.enabled", `{"value":true}`},

@@ -36,7 +36,7 @@ import { systemOf } from "@/lib/hostSystem";
 import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
-const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport"));
+const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport", "plugins"));
 const DesktopTab = lazyPart(withTexts(() => import("../DesktopTab"), "desktop"));
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));

@@ -126,6 +126,21 @@ type PluginCompat struct {
 	Blocks  []storage.PluginInstallBlock
 }
 
+// reportMethod is what a plugin answers with a report on its host
+// (docs/design/optional-plugin-pages.md).
+const reportMethod = "report"
+
+// PluginReports are the enabled plugins of a host that have a report.
+type PluginReports struct {
+	Plugins []ReportingPlugin `json:"plugins"`
+}
+
+// ReportingPlugin is all that who may ask for a report needs to know of the plugin.
+type ReportingPlugin struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 func pluginAudit(action string) *AuditSpec {
 	return &AuditSpec{Category: storage.CategoryAgent, Action: action}
 }
@@ -137,6 +152,7 @@ func (s *Service) registerPlugins() {
 	}, s.listPlugins)
 	s.PluginLogs = define(s, Spec{Name: "plugin_logs", Action: authz.PluginsRead}, s.pluginLogs)
 	s.PluginCompat = define(s, Spec{Name: "plugin_compat", Action: authz.PluginsRead}, s.pluginCompat)
+	s.PluginReports = define(s, Spec{Name: "plugin_reports", Action: authz.RPCInvoke}, s.pluginReports)
 	s.UninstallPlugin = define(s, Spec{
 		Name: "uninstall_plugin", Action: authz.PluginsManage, SideEffect: Destructive,
 		Audit: pluginAudit("plugin.uninstall"),
@@ -245,6 +261,24 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, req *PluginsRequest)
 		v.PublisherStatus = keys.status(v.PublisherKeyID, len(s.listedVersions(ctx, v.ID, v.PublisherKeyID)) > 0)
 		v.WithdrawnReason = s.WithdrawnVersions(ctx, v.ID)[v.Version]
 		out.Plugins = append(out.Plugins, v)
+	}
+	return out, nil
+}
+
+// pluginReports is for who may call plugins, but not see all of them.
+func (s *Service) pluginReports(ctx context.Context, c *Call, _ *PluginsRequest) (*PluginReports, error) {
+	if _, err := needAgent(c); err != nil {
+		return nil, err
+	}
+	plugins, err := s.livePlugins(ctx, c.Host)
+	if err != nil {
+		return nil, err
+	}
+	out := &PluginReports{Plugins: []ReportingPlugin{}}
+	for _, p := range plugins {
+		if p.GetEnabled() && slices.Contains(p.GetMethods(), reportMethod) {
+			out.Plugins = append(out.Plugins, ReportingPlugin{ID: p.GetId(), Name: p.GetName()})
+		}
 	}
 	return out, nil
 }

@@ -20,6 +20,7 @@ import PluginItem from "./PluginItem";
 import { type HostView, guidesInstall, missingPlugins, readLive, viewLimits } from "./views";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
+import { pluginName } from "@/lib/pluginName";
 
 interface Props {
     projectID: string;
@@ -109,7 +110,7 @@ export function InstallGuide({
             });
         },
         onSuccess: (_res, entry) => {
-            toast.success(t("host:plugins.installed", { plugin: entry.name }));
+            toast.success(t("host:plugins.installed", { plugin: pluginName(entry) }));
             void queryClient.invalidateQueries({
                 queryKey: ["agent-plugins", projectID, agentID],
             });
@@ -176,7 +177,7 @@ export function InstallGuide({
                     <PluginItem
                         key={id}
                         id={id}
-                        name={entry?.name ?? id}
+                        name={entry ? pluginName(entry) : id}
                         version={entry?.version}
                         description={entry?.description}
                         capabilities={entry?.capabilities}

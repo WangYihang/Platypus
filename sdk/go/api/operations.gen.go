@@ -35,10 +35,11 @@ func (c *Client) AcknowledgeAlerts(ctx context.Context, pid string, body *AlertA
 	return call[AcknowledgedAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/acknowledge", body: body})
 }
 
-// AddProjectMember: Add a member, or change their role
+// AddProjectMember: Add a member, or change their role or the end of their access
 // Name the user by user_id or by username; by username only somebody who is
 // not a member yet. The caller must hold every permission of the role, and
-// of the role the member has. Needs projects:settings.
+// of the role the member has; one whose own access ends gives and changes nothing
+// that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
 func (c *Client) AddProjectMember(ctx context.Context, pid string, body *AddMemberRequest) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/members", body: body})
 }
@@ -515,6 +516,23 @@ func (c *Client) CreateInspection(ctx context.Context, pid string, body *Inspect
 	return call[InspectionView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inspections", body: body})
 }
 
+// CreateInvitation: Invite somebody with a link
+// Whoever opens the link chooses a user name and a password. It works once, for
+// seven days, and only while the caller may still give what is in it. The rights
+// needed are those of create_user. It cannot make an administrator.
+func (c *Client) CreateInvitation(ctx context.Context, body *CreateInvitationRequest) (*NewLinkJSON, error) {
+	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/account-links", body: body})
+}
+
+// CreatePasswordLink: Let a user set a new password with a link
+// It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
+// is used; then the user is signed out everywhere and their tokens are revoked. A
+// second factor stays. The rights needed are those of a new password by update_user;
+// for an administrator it takes a signed-in session, with account_password (and code).
+func (c *Client) CreatePasswordLink(ctx context.Context, id string, body *ProofBody) (*NewLinkJSON, error) {
+	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/password-link", body: body})
+}
+
 // CreateProject: Create a project
 // The caller becomes its admin. Needs projects:create on the server.
 func (c *Client) CreateProject(ctx context.Context, body *CreateProjectRequest) (*ProjectResponse, error) {
@@ -552,6 +570,12 @@ func (c *Client) CreateRole(ctx context.Context, body *CreateRoleRequest) (*Role
 // account_password (and code). Needs admin:users.
 func (c *Client) CreateUser(ctx context.Context, body *CreateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/users", body: body})
+}
+
+// DeleteAccountLink: Take back a link
+// Needs admin:users.
+func (c *Client) DeleteAccountLink(ctx context.Context, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/account-links/" + url.PathEscape(id)})
 }
 
 // DeleteAlertChannel: Delete an alert channel
@@ -1775,6 +1799,17 @@ func (c *Client) IssuePAT(ctx context.Context, body *IssueAccountPATRequest) (*I
 	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat", body: body})
 }
 
+// ListAccountLinksAnswer is the answer of ListAccountLinks.
+type ListAccountLinksAnswer struct {
+	Links []OpenLinkJSON `json:"links,omitzero"`
+}
+
+// ListAccountLinks: List the open links for new users and new passwords
+// Who used a link, and when, is in the activity log. Needs admin:users.
+func (c *Client) ListAccountLinks(ctx context.Context) (*ListAccountLinksAnswer, error) {
+	return call[ListAccountLinksAnswer](ctx, c, request{method: "GET", path: "/api/v1/account-links"})
+}
+
 // ListActivitiesQuery is what ListActivities can be asked for.
 type ListActivitiesQuery struct {
 	// RFC3339 lower bound (inclusive)
@@ -2634,6 +2669,20 @@ func (c *Client) ListHostTransfers(ctx context.Context, pid string, hid string, 
 	return call[TransferListResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/transfers", query: query(q)})
 }
 
+// ListHostWorkQuery is what ListHostWork can be asked for.
+type ListHostWorkQuery struct {
+	// Only on this host
+	HostID string `url:"host_id"`
+}
+
+// ListHostWork: Who works on the hosts now
+// Open terminals, desktops and tunnels, running transfers and tasks, and commands
+// that run for more than 2 seconds, the longest first, at most 500. Look before you
+// restart something. It never says which command, file or port. Needs activity:read.
+func (c *Client) ListHostWork(ctx context.Context, pid string, q *ListHostWorkQuery) (*HostWorkList, error) {
+	return call[HostWorkList](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/host_work", query: query(q)})
+}
+
 // ListHostsQuery is what ListHosts can be asked for.
 type ListHostsQuery struct {
 	// Tag filter, key or key=value (repeatable; all must match)
@@ -3375,6 +3424,12 @@ func (c *Client) Logout(ctx context.Context) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/auth/logout"})
 }
 
+// LookAtAccountLink: See what a link is for
+// That does not use it up. The secret is the credential.
+func (c *Client) LookAtAccountLink(ctx context.Context, body *LinkRequest) (*LinkPurpose, error) {
+	return call[LinkPurpose](ctx, c, request{method: "POST", path: "/api/v1/auth/link", body: body})
+}
+
 // MarkNetworkMachine: Say that a machine is expected
 // Marks a machine as expected, with a note of what it is, or takes the mark away. A
 // marked machine is not deleted by the retention. Needs hosts:annotate.
@@ -3535,6 +3590,13 @@ type PluginLogsAnswer struct {
 // What the agent keeps in memory, oldest first. Needs plugins:read.
 func (c *Client) PluginLogs(ctx context.Context, pid string, agentID string, pluginID string, q *PluginLogsQuery) (*PluginLogsAnswer, error) {
 	return call[PluginLogsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/logs", query: query(q)})
+}
+
+// PluginReports: List the plugins of an agent that have a report
+// The enabled plugins with a method "report". It needs the permission to call
+// plugins, as the report itself does, and not the one to see all plugins.
+func (c *Client) PluginReports(ctx context.Context, pid string, agentID string) (*PluginReports, error) {
+	return call[PluginReports](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugin_reports"})
 }
 
 // PluginUpdatesQuery is what PluginUpdates can be asked for.
@@ -4445,4 +4507,17 @@ func (c *Client) UpgradeAgent(ctx context.Context, pid string, agentID string, b
 // the system publisher's builds need no approval.
 func (c *Client) UpgradePlugin(ctx context.Context, pid string, agentID string, pluginID string, body *PluginUpgradeRequest) (*PluginUpgradeResponse, error) {
 	return call[PluginUpgradeResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade", body: body})
+}
+
+// UseInvitation: Create your account with an invitation
+// Uses the link up, and gives no session: sign in afterwards.
+func (c *Client) UseInvitation(ctx context.Context, body *LinkAccountRequest) (*UserBody, error) {
+	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/auth/link/account", body: body})
+}
+
+// UsePasswordLink: Set your new password with a link
+// Uses the link up, signs you out everywhere and revokes your tokens. It gives no
+// session: sign in afterwards, with the code if you have a second factor.
+func (c *Client) UsePasswordLink(ctx context.Context, body *LinkPasswordRequest) (*UserBody, error) {
+	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/auth/link/password", body: body})
 }

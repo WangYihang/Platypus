@@ -25,7 +25,7 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 `link_history`), the usage of a host over time (`host_metrics`), what uses its disk space
 (`get_host_disk_space`, `search_host_disk_space`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
-plugins (`list_plugins`, `plugin_logs`, `plugin_compat`,
+plugins (`list_plugins`, `plugin_logs`, `plugin_compat`, `plugin_reports`,
 `install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
 marketplace (`search_marketplace`, `marketplace_versions`,
 `marketplace_status`, `refresh_marketplace`), security scans
@@ -49,7 +49,10 @@ docs/host-inventory.md), containers (`container_logs`, `start_container`,
 `add_project_member`, `remove_project_member`), project secrets
 (`list_project_secrets`, `create_project_secret`,
 `revoke_project_secret`), users (`list_users`, `get_user`,
-`create_user`, `update_user`, `delete_user`) and roles
+`create_user`, `update_user`, `delete_user`), links for new users and new
+passwords (`list_account_links`, `create_invitation`, `create_password_link`,
+`delete_account_link`, `look_at_account_link`, `use_invitation`,
+`use_password_link`) and roles
 (`list_permissions`, `list_roles`, `get_role`, `create_role`,
 `update_role`, `delete_role`), agent sessions (`list_sessions`,
 `list_host_sessions`, `dispatch`), the interactive terminal

@@ -81,6 +81,10 @@ func (l Language) valueWord(name, value string) string {
 	case "detail":
 		text, _ := l.Detail(value)
 		return text
+	case "reason", "error":
+		// Often text of a program, which must stay whole.
+		text, _ := chineseDetail(value)
+		return text
 	case "names", "hosts":
 		return strings.ReplaceAll(value, ", ", "、")
 	case "addresses":

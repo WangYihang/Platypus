@@ -99,10 +99,9 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 	if h.systemBundle != nil {
 		h.tasks.SystemKey, _ = fs.ReadFile(h.systemBundle, "publisher.pub")
 	}
-	h.ops = operations.New(operations.Deps{
-		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), Marketplace: marketplaceCache(rbac.storage), BulkTasks: h.tasks,
-		Included: includedVersion(h.systemBundle),
-	})
+	deps := rbac.deps(h.svc)
+	deps.BulkTasks = h.tasks
+	h.ops = operations.New(deps)
 	admin := engine.Group("/api/v1/projects/:pid/agents")
 	admin.Use(rbac.RequireAuth())
 	{
@@ -116,6 +115,7 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade_preview", h.UpgradePreview)
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade", h.Upgrade)
 		admin.GET("/:agent_id/plugin_compat", h.Compat)
+		admin.GET("/:agent_id/plugin_reports", h.Reports)
 		// One build on many agents; beside the other
 		// /agents/bulk routes, but it needs this handler's sources.
 		admin.POST("/bulk/install_plugin", h.BulkInstall)

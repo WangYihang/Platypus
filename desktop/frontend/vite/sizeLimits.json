@@ -7,6 +7,7 @@
         "src/pages/fleet/TopologyPanel.tsx": 117,
         "src/pages/host/DesktopTab.tsx": 165,
         "src/pages/host/FilesTab.tsx": 217,
+        "src/pages/host/PluginReport.tsx": 168,
         "src/pages/host/PluginsTab.tsx": 194,
         "src/pages/host/PortForwardingTab.tsx": 172,
         "src/pages/host/ReachabilityView.tsx": 174,

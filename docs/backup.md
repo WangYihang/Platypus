@@ -202,8 +202,10 @@ What happened after the backup is gone:
   since signs in without one until they set it up again, and recovery codes that were used
   since work again.
 
-Everybody has to sign in again, as `restore` ends all sessions. Access tokens go on working. With
-PostgreSQL the sessions of the dump stay.
+Everybody has to sign in again, as `restore` ends all sessions. It also ends the open
+[links to join or for a new password](permissions.md#links-to-join-and-for-a-new-password): make new ones.
+Access tokens go on working. With PostgreSQL the sessions and links of the dump stay, also links that
+were used since: take them back under *Admin → Users*.
 
 So the newer the backup, the better.
 

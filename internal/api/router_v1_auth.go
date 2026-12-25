@@ -5,14 +5,17 @@ import (
 )
 
 // RegisterV1AuthRoutes mounts sign-in and the management of users. info,
-// bootstrap, login and the exchange of a code are public; refresh answers 410 for old clients; the
-// rest needs RequireAuth.
+// bootstrap, login, the exchange of a code and the links are public; refresh answers 410
+// for old clients; the rest needs RequireAuth.
 func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHandler, rbac *RBAC) {
 	pub := engine.Group("/api/v1/auth")
 	pub.GET("/info", auth.PublicInfo)
 	pub.POST("/bootstrap", auth.Bootstrap)
 	pub.POST("/login", auth.Login)
 	pub.POST("/cli-codes/exchange", auth.ExchangeCLICode)
+	pub.POST("/link", auth.LookAtLink)
+	pub.POST("/link/account", auth.UseInvitation)
+	pub.POST("/link/password", auth.UsePasswordLink)
 	pub.POST("/refresh", auth.Refresh) // 410 Gone — kept so old clients learn the deprecation
 
 	authed := engine.Group("/api/v1/auth")

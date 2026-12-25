@@ -6,7 +6,7 @@ import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 vi.mock("@/lib/api/agents/plugins", async (original) => ({
     ...(await original<object>()),
-    listPlugins: vi.fn().mockResolvedValue([{ id: "io.github.ann.disk", name: "Disk" }]),
+    listPluginReports: vi.fn().mockResolvedValue([{ id: "io.github.ann.disk", name: "Disk" }]),
     getPluginReport: vi.fn(),
 }));
 

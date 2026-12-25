@@ -159,6 +159,157 @@
                 ]
             }
         },
+        "/api/v1/account-links": {
+            "get": {
+                "description": "Who used a link, and when, is in the activity log. Needs admin:users.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "List the open links for new users and new passwords",
+                "operationId": "list_account_links",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "links": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.openLinkJSON"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:users"
+                ]
+            },
+            "post": {
+                "description": "Whoever opens the link chooses a user name and a password. It works once, for\nseven days, and only while the caller may still give what is in it. The rights\nneeded are those of create_user. It cannot make an administrator.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Invite somebody with a link",
+                "operationId": "create_invitation",
+                "parameters": [
+                    {
+                        "description": "Whom it is for, and what they get",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createInvitationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newLinkJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or role, or the role of an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "too many open links",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "recipient": "Alice",
+                    "role": "operator"
+                },
+                "x-permissions": [
+                    "admin:users"
+                ]
+            }
+        },
+        "/api/v1/account-links/{id}": {
+            "delete": {
+                "description": "Needs admin:users.",
+                "tags": [
+                    "users"
+                ],
+                "summary": "Take back a link",
+                "operationId": "delete_account_link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Link ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no open link has this ID",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:users"
+                ]
+            }
+        },
         "/api/v1/account/access": {
             "get": {
                 "description": "Every permission, and whether the caller holds it on the server or in the\nproject. A project the caller is not in answers like one that does not\nexist: nothing in it is held.",
@@ -2505,6 +2656,183 @@
                     }
                 },
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/auth/link": {
+            "post": {
+                "description": "That does not use it up. The secret is the credential.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "See what a link is for",
+                "operationId": "look_at_account_link",
+                "parameters": [
+                    {
+                        "description": "The secret of the link",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkPurpose"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work: wrong, used, taken back, too old or refused",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-example": {
+                    "secret": "the-part-of-the-link-after-the-hash"
+                }
+            }
+        },
+        "/api/v1/auth/link/account": {
+            "post": {
+                "description": "Uses the link up, and gives no session: sign in afterwards.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Create your account with an invitation",
+                "operationId": "use_invitation",
+                "parameters": [
+                    {
+                        "description": "The secret of the link, and the name and password you choose",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, name or password; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the user name is taken; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links or taken names; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-example": {
+                    "password": "correct-horse-battery-staple",
+                    "secret": "the-part-of-the-link-after-the-hash",
+                    "username": "alice"
+                }
+            }
+        },
+        "/api/v1/auth/link/password": {
+            "post": {
+                "description": "Uses the link up, signs you out everywhere and revokes your tokens. It gives no\nsession: sign in afterwards, with the code if you have a second factor.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Set your new password with a link",
+                "operationId": "use_password_link",
+                "parameters": [
+                    {
+                        "description": "The secret of the link and the new password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkPasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or password; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-example": {
+                    "password": "correct-horse-battery-staple",
+                    "secret": "the-part-of-the-link-after-the-hash"
+                }
             }
         },
         "/api/v1/auth/login": {
@@ -6749,6 +7077,77 @@
                 ],
                 "x-permissions": [
                     "plugins:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugin_reports": {
+            "get": {
+                "description": "The enabled plugins with a method \"report\". It needs the permission to call\nplugins, as the report itself does, and not the one to see all plugins.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "List the plugins of an agent that have a report",
+                "operationId": "plugin_reports",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginReports"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "rpc:invoke"
                 ]
             }
         },
@@ -11100,6 +11499,63 @@
                 },
                 "x-permissions": [
                     "files:write"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/host_work": {
+            "get": {
+                "description": "Open terminals, desktops and tunnels, running transfers and tasks, and commands\nthat run for more than 2 seconds, the longest first, at most 500. Look before you\nrestart something. It never says which command, file or port. Needs activity:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Who works on the hosts now",
+                "operationId": "list_host_work",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only on this host",
+                        "name": "host_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkList"
+                        }
+                    },
+                    "403": {
+                        "description": "missing activity:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "activity:read"
                 ]
             }
         },
@@ -22855,7 +23311,7 @@
                 ]
             },
             "post": {
-                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has. Needs projects:settings.",
+                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has; one whose own access ends gives and changes nothing\nthat lasts longer. With ends_at the access ends by itself. Needs projects:settings.",
                 "consumes": [
                     "application/json"
                 ],
@@ -22865,7 +23321,7 @@
                 "tags": [
                     "projects"
                 ],
-                "summary": "Add a member, or change their role",
+                "summary": "Add a member, or change their role or the end of their access",
                 "operationId": "add_project_member",
                 "parameters": [
                     {
@@ -22891,7 +23347,7 @@
                         "description": "No Content"
                     },
                     "400": {
-                        "description": "invalid body or role, or no user has the username",
+                        "description": "invalid body or role, an end that has passed, or no user has the username",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -22909,7 +23365,7 @@
                         }
                     },
                     "409": {
-                        "description": "a member already, or the last admin of the project",
+                        "description": "a member already, or the last admin whose access has no end",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -28284,6 +28740,74 @@
                 "x-example": {
                     "role": "operator"
                 },
+                "x-permissions": [
+                    "admin:users"
+                ]
+            }
+        },
+        "/api/v1/users/{id}/password-link": {
+            "post": {
+                "description": "It works once, for 24 hours, and replaces an earlier one. Nothing changes until it\nis used; then the user is signed out everywhere and their tokens are revoked. A\nsecond factor stays. The rights needed are those of a new password by update_user;\nfor an administrator it takes a signed-in session, with account_password (and code).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Let a user set a new password with a link",
+                "operationId": "create_password_link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "For an administrator",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newLinkJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, session_required, or missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the caller, or too many open links",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "x-permissions": [
                     "admin:users"
                 ]
@@ -37623,6 +38147,96 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostWorkItem": {
+            "type": "object",
+            "required": [
+                "automatic",
+                "host_id",
+                "id",
+                "kind",
+                "mine",
+                "started_at_ms",
+                "user_id",
+                "username"
+            ],
+            "properties": {
+                "automatic": {
+                    "description": "Automatic: a schedule or a new host began the task, not a person. The user\nis then the one who set it up.",
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID tells the entries apart.",
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "desktop",
+                        "download",
+                        "upload",
+                        "command",
+                        "tunnel",
+                        "task"
+                    ]
+                },
+                "mine": {
+                    "type": "boolean"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "task_id": {
+                    "description": "TaskID is there only for who may open the task.",
+                    "type": "string"
+                },
+                "task_kind": {
+                    "description": "TaskKind is what a task does.",
+                    "type": "string",
+                    "enum": [
+                        "exec",
+                        "connect_check",
+                        "agent_upgrade",
+                        "plugin_install",
+                        "plugin_upgrade",
+                        "package_check",
+                        "package_install",
+                        "ssh_key_add",
+                        "ssh_key_remove",
+                        "ssh_key_restore"
+                    ]
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is empty for a user that was deleted.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostWorkList": {
+            "type": "object",
+            "required": [
+                "truncated",
+                "work"
+            ],
+            "properties": {
+                "truncated": {
+                    "description": "Truncated: there is more than the list has.",
+                    "type": "boolean"
+                },
+                "work": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkItem"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostsByTagResult": {
             "type": "object",
             "required": [
@@ -39241,6 +39855,20 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PluginReports": {
+            "type": "object",
+            "required": [
+                "plugins"
+            ],
+            "properties": {
+                "plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportingPlugin"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.PluginUpdate": {
             "type": "object",
             "required": [
@@ -40723,6 +41351,21 @@
                 "ReportLeftOut",
                 "ReportFailed"
             ]
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportingPlugin": {
+            "type": "object",
+            "required": [
+                "id",
+                "name"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
         },
         "github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery": {
             "type": "object",
@@ -45099,6 +45742,14 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself. Without it, a member keeps the\nend they have, and a new one has none.",
+                    "type": "string"
+                },
+                "no_end": {
+                    "description": "NoEnd takes the end away.",
+                    "type": "boolean"
+                },
                 "role": {
                     "type": "string",
                     "example": "operator"
@@ -45689,6 +46340,30 @@
                 "revoke_tokens": {
                     "description": "RevokeTokens also revokes the caller's personal access tokens.",
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.createInvitationRequest": {
+            "type": "object",
+            "required": [
+                "recipient",
+                "role"
+            ],
+            "properties": {
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProjectRole"
+                    }
+                },
+                "recipient": {
+                    "description": "Recipient says whom it is for. Only the list and the activity log show it.",
+                    "type": "string",
+                    "example": "Alice"
+                },
+                "role": {
+                    "type": "string",
+                    "example": "operator"
                 }
             }
         },
@@ -47548,6 +48223,18 @@
                 }
             }
         },
+        "internal_api.joinedByLink": {
+            "type": "object",
+            "required": [
+                "made_by"
+            ],
+            "properties": {
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.leakResponse": {
             "type": "object",
             "required": [
@@ -47619,6 +48306,29 @@
                 }
             }
         },
+        "internal_api.linkAccountRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "secret",
+                "username"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "example": "correct-horse-battery-staple"
+                },
+                "secret": {
+                    "type": "string",
+                    "example": "the-part-of-the-link-after-the-hash"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "alice"
+                }
+            }
+        },
         "internal_api.linkBackupRequest": {
             "type": "object",
             "properties": {
@@ -47629,6 +48339,74 @@
                 "code": {
                     "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.linkPasswordRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "secret"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "example": "correct-horse-battery-staple"
+                },
+                "secret": {
+                    "type": "string",
+                    "example": "the-part-of-the-link-after-the-hash"
+                }
+            }
+        },
+        "internal_api.linkPurpose": {
+            "type": "object",
+            "required": [
+                "expires_at",
+                "kind",
+                "made_by",
+                "projects"
+            ],
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "invitation",
+                        "password"
+                    ]
+                },
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProject"
+                    }
+                },
+                "role": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is the user who gets a new password.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.linkRequest": {
+            "type": "object",
+            "required": [
+                "secret"
+            ],
+            "properties": {
+                "secret": {
+                    "type": "string",
+                    "example": "the-part-of-the-link-after-the-hash"
                 }
             }
         },
@@ -47945,6 +48723,10 @@
                 "username"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself, if it does.",
+                    "type": "string"
+                },
                 "role": {
                     "type": "string"
                 },
@@ -47952,6 +48734,26 @@
                     "type": "string"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.newLinkJSON": {
+            "type": "object",
+            "required": [
+                "expires_at",
+                "id",
+                "secret"
+            ],
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "Secret is shown only here. The link is the address of the server with\n/link# and the secret.",
                     "type": "string"
                 }
             }
@@ -47998,6 +48800,68 @@
                 },
                 "until": {
                     "description": "it works until then",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.openLinkJSON": {
+            "type": "object",
+            "required": [
+                "created_at",
+                "expires_at",
+                "id",
+                "kind",
+                "made_by",
+                "other_projects",
+                "projects"
+            ],
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "invitation",
+                        "password"
+                    ]
+                },
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                },
+                "other_projects": {
+                    "description": "that the caller cannot see",
+                    "type": "integer"
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProject"
+                    }
+                },
+                "recipient": {
+                    "type": "string"
+                },
+                "refused": {
+                    "description": "Refused says why the link would not work now: maker, who made it may not\ngive this any more; changed, a role, project or user in it is not what it was.",
+                    "type": "string",
+                    "enum": [
+                        "maker",
+                        "changed"
+                    ]
+                },
+                "role": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is the user who gets a new password.",
                     "type": "string"
                 }
             }
@@ -50124,6 +50988,14 @@
                 "id": {
                     "type": "string"
                 },
+                "joined_by_link": {
+                    "description": "JoinedByLink is there for a user who joined with an invitation link.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.joinedByLink"
+                        }
+                    ]
+                },
                 "other_projects": {
                     "description": "OtherProjects counts the user's projects the caller cannot see.",
                     "type": "integer"
@@ -50155,6 +51027,10 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself, if it does.",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -50173,6 +51049,10 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself. Without it, it has no end.",
+                    "type": "string"
+                },
                 "project_id": {
                     "type": "string"
                 },

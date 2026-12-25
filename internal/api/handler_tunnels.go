@@ -290,10 +290,9 @@ func tunnelCloseCode(reason string) websocket.StatusCode {
 // RegisterV1TunnelRoutes mounts port forwarding. Every open tunnel of this
 // server is in ts.
 func RegisterV1TunnelRoutes(engine *gin.Engine, rbac *RBAC, ts *operations.Tunnels) {
-	h := &tunnelsHandler{connects: newThrottle(tunnelConnectRateConfig), ops: operations.New(operations.Deps{
-		DB: rbac.storage, Limiter: rbac.RPCThrottle(), Tunnels: ts,
-		Refresh: refreshPrincipal(rbac.verifier), AccessRecheck: rbac.accessRecheck,
-	})}
+	deps := rbac.deps(nil)
+	deps.Tunnels = ts
+	h := &tunnelsHandler{connects: newThrottle(tunnelConnectRateConfig), ops: operations.New(deps)}
 	grp := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	grp.POST("/tunnels", h.open)
 	grp.GET("/tunnels", h.list)

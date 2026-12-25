@@ -44,10 +44,11 @@ export class Operations {
     }
 
     /**
-     * Add a member, or change their role
+     * Add a member, or change their role or the end of their access
      * Name the user by user_id or by username; by username only somebody who is
      * not a member yet. The caller must hold every permission of the role, and
-     * of the role the member has. Needs projects:settings.
+     * of the role the member has; one whose own access ends gives and changes nothing
+     * that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
      */
     addProjectMember(pid: string, body: t.AddMemberRequest): Promise<void> {
         return this.#http.none("POST", `/api/v1/projects/${encodeURIComponent(pid)}/members`, { body });
@@ -451,6 +452,27 @@ export class Operations {
     }
 
     /**
+     * Invite somebody with a link
+     * Whoever opens the link chooses a user name and a password. It works once, for
+     * seven days, and only while the caller may still give what is in it. The rights
+     * needed are those of create_user. It cannot make an administrator.
+     */
+    createInvitation(body: t.CreateInvitationRequest): Promise<t.NewLinkJSON> {
+        return this.#http.json("POST", `/api/v1/account-links`, { body });
+    }
+
+    /**
+     * Let a user set a new password with a link
+     * It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
+     * is used; then the user is signed out everywhere and their tokens are revoked. A
+     * second factor stays. The rights needed are those of a new password by update_user;
+     * for an administrator it takes a signed-in session, with account_password (and code).
+     */
+    createPasswordLink(id: string, body?: t.ProofBody): Promise<t.NewLinkJSON> {
+        return this.#http.json("POST", `/api/v1/users/${encodeURIComponent(id)}/password-link`, { body });
+    }
+
+    /**
      * Create a project
      * The caller becomes its admin. Needs projects:create on the server.
      */
@@ -497,6 +519,14 @@ export class Operations {
      */
     createUser(body: t.CreateUserRequest): Promise<t.UserBody> {
         return this.#http.json("POST", `/api/v1/users`, { body });
+    }
+
+    /**
+     * Take back a link
+     * Needs admin:users.
+     */
+    deleteAccountLink(id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/account-links/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -1545,6 +1575,14 @@ export class Operations {
     }
 
     /**
+     * List the open links for new users and new passwords
+     * Who used a link, and when, is in the activity log. Needs admin:users.
+     */
+    listAccountLinks(): Promise<{ links?: t.OpenLinkJSON[] }> {
+        return this.#http.json("GET", `/api/v1/account-links`);
+    }
+
+    /**
      * List a project's activity
      * Newest first. Repeated reads may be coalesced into one row with
      * count, first_at and last_at. A long command is shortened in meta;
@@ -1919,6 +1957,16 @@ export class Operations {
     }
 
     /**
+     * Who works on the hosts now
+     * Open terminals, desktops and tunnels, running transfers and tasks, and commands
+     * that run for more than 2 seconds, the longest first, at most 500. Look before you
+     * restart something. It never says which command, file or port. Needs activity:read.
+     */
+    listHostWork(pid: string, query?: ListHostWorkQuery): Promise<t.HostWorkList> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/host_work`, { query });
+    }
+
+    /**
      * List a project's hosts
      * One page of the project's live (unarchived) hosts, with their tags
      * and latest security-scan summary, in hostname order unless sort says
@@ -2278,6 +2326,14 @@ export class Operations {
     }
 
     /**
+     * See what a link is for
+     * That does not use it up. The secret is the credential.
+     */
+    lookAtAccountLink(body: t.LinkRequest): Promise<t.LinkPurpose> {
+        return this.#http.json("POST", `/api/v1/auth/link`, { body });
+    }
+
+    /**
      * Say that a machine is expected
      * Marks a machine as expected, with a note of what it is, or takes the mark away. A
      * marked machine is not deleted by the retention. Needs hosts:annotate.
@@ -2449,6 +2505,15 @@ export class Operations {
      */
     pluginLogs(pid: string, agentId: string, pluginId: string, query?: PluginLogsQuery): Promise<{ entries?: t.PluginLogEntryJSON[] }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/logs`, { query });
+    }
+
+    /**
+     * List the plugins of an agent that have a report
+     * The enabled plugins with a method "report". It needs the permission to call
+     * plugins, as the report itself does, and not the one to see all plugins.
+     */
+    pluginReports(pid: string, agentId: string): Promise<t.PluginReports> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugin_reports`);
     }
 
     /**
@@ -3333,6 +3398,23 @@ export class Operations {
      */
     upgradePlugin(pid: string, agentId: string, pluginId: string, body: t.PluginUpgradeRequest): Promise<t.PluginUpgradeResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/upgrade`, { body });
+    }
+
+    /**
+     * Create your account with an invitation
+     * Uses the link up, and gives no session: sign in afterwards.
+     */
+    useInvitation(body: t.LinkAccountRequest): Promise<t.UserBody> {
+        return this.#http.json("POST", `/api/v1/auth/link/account`, { body });
+    }
+
+    /**
+     * Set your new password with a link
+     * Uses the link up, signs you out everywhere and revokes your tokens. It gives no
+     * session: sign in afterwards, with the code if you have a second factor.
+     */
+    usePasswordLink(body: t.LinkPasswordRequest): Promise<t.UserBody> {
+        return this.#http.json("POST", `/api/v1/auth/link/password`, { body });
     }
 }
 
@@ -4244,6 +4326,12 @@ export interface ListHostTransfersQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What listHostWork can be asked for. */
+export interface ListHostWorkQuery {
+    /** Only on this host */
+    host_id?: string;
 }
 
 /** What listHosts can be asked for. */

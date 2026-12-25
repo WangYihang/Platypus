@@ -136,10 +136,16 @@ func signInTypes(d *wire, version int) ([]byte, error) {
 	return known, d.err
 }
 
+// Names of ways to sign in that are not offered, for whoever sets up the desktop.
+var typeNames = map[byte]string{19: " (VeNCrypt)"}
+
+// listed names each type once.
 func listed(types []byte) string {
-	out := make([]string, len(types))
-	for i, t := range types {
-		out[i] = fmt.Sprint(t)
+	var out []string
+	for _, t := range types {
+		if name := fmt.Sprint(t) + typeNames[t]; !slices.Contains(out, name) {
+			out = append(out, name)
+		}
 	}
 	return strings.Join(out, ", ")
 }

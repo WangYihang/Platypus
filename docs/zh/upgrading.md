@@ -299,7 +299,7 @@ docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22
     sh -c 'umask 077 && tar czf /backup/platypus-key.tar.gz -C /key . && tar tzf /backup/platypus-key.tar.gz | grep ca.kek'
   ```
 
-* **[完整的配置](deploy-compose.md)**把它放在 `secrets/ca.kek`，复制这个文件即可。
+* **[完整的配置](deploy-compose.md)**：密钥在 `secrets/ca.kek`，复制这个文件即可。
 
 然后升级，或者用 `docker compose up -d --wait` 重新启动服务端。
 
@@ -428,7 +428,11 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 更新全部完成后，数据库里就有了新格式的记录，这时要退回旧版本只能恢复备份。
 到目前为止，以这种方式切换过的格式有：压缩的环境快照（见[主机资产](host-inventory.md#存储和清理)），
 以及[第二步验证](hardening.md#第二步验证)：只要还有不支持它的旧版本副本在运行，就不能设置。退回这样的旧版本后，
-只用密码就能登录，已经设置了第二步验证的用户也一样。
+只用密码就能登录，已经设置了第二步验证的用户也一样。[会自动结束的访问](permissions.md#会自动结束的访问)也是如此：
+有这样的旧副本在运行时不能设置结束时间，旧版本也不理会已经设置的结束时间。退回之前，先移除访问应当结束的成员。
+
+**把多个副本逐个更新到 v2.3.0 时**，等所有副本都更新完再重置密码。旧副本不会让该用户创建的[链接](permissions.md#邀请链接和设置新密码的链接)失效，
+也不会让给他设置新密码的链接失效，所以重置之后这些链接还能用。
 
 ## 新旧版本同时运行
 

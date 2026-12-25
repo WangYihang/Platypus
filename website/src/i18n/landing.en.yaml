@@ -7,7 +7,7 @@ h1: Platypus
 sub: Open-source host management
 lead: Platypus is a server and an agent for each host. Once they are installed, you can open terminals, transfer files, look up host information and receive alerts in the browser.
 start: Quick start
-look: Just have a look
+look: Try the demo
 version: "Current version: {version}"
 test: "Current version: {version}, a test version"
 # Beside the commands of the quick start and of the download page.

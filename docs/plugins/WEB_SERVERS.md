@@ -12,8 +12,8 @@ It changes nothing and stores nothing. It looks when you ask.
 ## Install and use
 
 The plugin comes with the server, but no host gets it by itself. Press **Install** beside it under **Plugins** on
-the host, or start in the **Marketplace** under *Included with the server*, and grant `commands` and `fs.read`
-([more](USERS.md#included-with-the-server)). Then press **Show report**. Installing needs `plugins:manage`, the
+the host, or start in the **Marketplace** under *Included with the server*. What it asks for is ticked
+([more](USERS.md#included-with-the-server)). Its report is then in the side list of the host. Installing needs `plugins:manage`, the
 report `rpc:invoke`, and both an agent of v2.1.0 or later.
 
 The agent has to run as root to read most logs and to test Nginx.

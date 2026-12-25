@@ -52,7 +52,7 @@ func mountServer(t *testing.T) *gin.Engine {
 	RegisterWebSocketRoutes(r, NewAuth(), NewNotifyHub(nil, nil))
 	RegisterV2AgentEnrollRoute(r, &EnrollV2Handler{})
 	RegisterV2AgentLinkRoute(r, &AgentLinkHandler{})
-	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, nil, nil, mcpserver.Options{})
+	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, mcpserver.Options{})
 	core.RegisterDistributorRoutes(r, core.DistributorArgs{})
 	webui.RegisterRoutes(r)
 	return r

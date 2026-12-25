@@ -2,7 +2,7 @@ import { type Access, type Permission, type PermissionAccess, toAccess } from "@
 
 // The permissions of the builtin project roles, as the migrations seed
 // them, that the UI asks for; an admin here is also a global one.
-const VIEWER: Permission[] = ["inventory:read"];
+const VIEWER: Permission[] = ["activity:read", "inventory:read"];
 const OPERATOR: Permission[] = [
     ...VIEWER,
     "alerts:ack",

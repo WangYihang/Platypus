@@ -76,6 +76,8 @@ For a whole day of work a VNC program of your own is better: open a tunnel with
 - **The clipboard is a way out for data.** With the switch on, text that is copied on the
   host comes to the computer of the viewer. The server enforces the switch. A screen can
   always be photographed.
+- **What the clipboard carries depends on the VNC server.** TigerVNC and wayvnc share it both
+  ways, also Chinese text. x11vnc only takes plain Latin text and sends nothing back.
 - **A VNC password is weak.** It has at most 8 characters. The password itself is not sent, but
   who reads the traffic on the host, or has taken over the server, can find it from
   the sign-in.
@@ -122,7 +124,8 @@ It does not end by time: it may be open for hours, also in a tab in the backgrou
 it ends with your sign-in to Platypus. That lasts as long as you use the web UI or have a
 desktop or a terminal open, and 30 days at the most.
 
-A user can have 10 desktops open at the same time.
+A user can have 10 desktops open at the same time, on each server process: with several
+replicas, 10 on each of them.
 
 ## If it does not open
 

@@ -61,20 +61,23 @@ type hostAccess struct {
 	now <-chan struct{}
 	// used, if set, is told of each yes while the handle is in use.
 	used func(context.Context)
+	// work, if set, lists the handle as work on the host until its context ends.
+	work func(context.Context)
 }
 
-// newHostAccess is the access call c was just granted on its host.
-func (s *Service) newHostAccess(c *Call) *hostAccess {
+// newHostAccess is the access call c was just granted on its host, for work of
+// this kind (storage.Work…), or "" for what nobody needs to see.
+func (s *Service) newHostAccess(c *Call, work string) *hostAccess {
 	caller, action, host := *c.Caller, c.Spec.Action, *c.Host
-	return &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
+	return &hostAccess{every: s.recheckEvery(), work: func(ctx context.Context) { s.noteWork(ctx, c, work) }, check: func(ctx context.Context) error {
 		return s.mayStillUse(ctx, &caller, action, &host)
 	}}
 }
 
 // newUsedAccess is one that counts as a use of the caller's sign-in while it is
 // watched: that of a terminal or a desktop, where somebody works.
-func (s *Service) newUsedAccess(c *Call) *hostAccess {
-	a, p := s.newHostAccess(c), c.Caller.Principal
+func (s *Service) newUsedAccess(c *Call, work string) *hostAccess {
+	a, p := s.newHostAccess(c, work), c.Caller.Principal
 	if s.keepSignedIn != nil && c.Caller.Grant == nil {
 		a.used = func(ctx context.Context) {
 			ctx, cancel := context.WithTimeout(ctx, accessRecheckTimeout)
@@ -141,6 +144,9 @@ func (a *hostAccess) WatchAccess(parent context.Context) (ctx context.Context, s
 	// Only a yes sets it again. So the access also ends if the check
 	// never returns.
 	expiry := time.AfterFunc(unknownFor, func() { cancel(ErrAccessEnded) })
+	if a.work != nil {
+		a.work(ctx)
+	}
 	go func() {
 		defer expiry.Stop()
 		t := time.NewTicker(a.every)

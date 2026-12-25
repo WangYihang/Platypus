@@ -111,6 +111,7 @@
         "listener_other": "监听端口",
         "login event_other": "登录记录",
         "machine_other": "机器",
+        "link_other": "链接",
         "member_other": "成员",
         "module_other": "模块",
         "mount_other": "挂载点",
@@ -181,6 +182,7 @@
         "listener_other": "{{n}} 个监听端口",
         "login event_other": "{{n}} 条登录记录",
         "machine_other": "{{n}} 台机器",
+        "link_other": "{{n}} 个链接",
         "member_other": "{{n}} 个成员",
         "module_other": "{{n}} 个模块",
         "mount_other": "{{n}} 个挂载点",
@@ -403,6 +405,7 @@
         "conflictWith": "冲突：{{why}}。",
         "conflict": "冲突：别人已经改过它，刷新后再试。",
         "tooMany": "请求太频繁，稍后再试。",
+        "tooManyWait": "请求太频繁，请在 {{wait}}后再试。",
         "server": "服务端出错（{{status}}），稍后再试。",
         "request": "请求失败（{{status}}），请重试。",
         "forbiddenFor": "你的角色没有 {{permission}} 权限，可以找管理员开通。",
@@ -579,5 +582,21 @@
         }
     },
     "removeNamed": "移除 {{name}}",
-    "serverSettings": "服务端设置"
+    "serverSettings": "服务端设置",
+    "end": {
+        "label": "什么时候结束",
+        "column": "访问到",
+        "never": "不结束",
+        "days_other": "{{count}} 天后",
+        "choose": "选择时间",
+        "at": "结束时间",
+        "until": "到 {{time}}",
+        "change": "修改结束时间",
+        "title": "{{user}} 在 {{project}} 的访问什么时候结束",
+        "what": "到时间后，{{user}} 在这个项目里打开的终端、远程桌面、传输和端口转发会关闭，令牌和定时任务不能再使用这个项目。账号保留。",
+        "lastAdmin": "项目至少要有一个不会结束的管理员。",
+        "saved": "已保存 {{user}} 的结束时间",
+        "role": "{{project}}：{{role}}",
+        "roleUntil": "{{project}}：{{role}}，到 {{time}}"
+    }
 }

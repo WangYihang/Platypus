@@ -7,6 +7,7 @@
 import { ApiError } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import type { BulkInstallRow, InstallResult, ScopeChange } from "@/lib/api/agents/plugins";
+import { pluginCommand } from "@/lib/pluginCommand";
 import { t, word } from "@/i18n";
 
 /** The explanation of an agent error code, or null when there is none. */
@@ -68,7 +69,7 @@ export function explainScopeChange(ch?: ScopeChange): string {
     if (ch.publisher_changed) parts.push(t("plugins:over.publisher", { from: ch.from_key_id ?? "", to: ch.to_key_id }));
     if (ch.added_families?.length) parts.push(t("plugins:over.added", { families: ch.added_families.join(", ") }));
     for (const [family, entries] of Object.entries(ch.widened ?? {})) {
-        parts.push(t("plugins:over.wider", { family, entries: entries.join(", ") }));
+        parts.push(t("plugins:over.wider", { family, entries: entries.map(pluginCommand).join(", ") }));
     }
     const what = parts.join(t("plugins:over.separator")) || t("plugins:over.widerScope");
     return ch.from_version

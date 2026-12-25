@@ -3,7 +3,7 @@
 
 use crate::logs::{Format, Log, COMBINED};
 use crate::nginx_conf::{absolute, all, Directive, Reader};
-use crate::summary::{words, Found, Server, Site};
+use crate::summary::{when_running, words, Found, Server, Site};
 use collector::host::{ExecOutput, Host, HostError};
 use collector::sockets;
 use collector::text::clean;
@@ -15,7 +15,8 @@ const MAX_LOGS: usize = 50;
 pub fn find(host: &dyn Host, commands: &dyn FixedCommands) -> Option<Found> {
     let mut found = Found::default();
     found.server.server = "nginx";
-    found.server.running = processes(host).contains("nginx");
+    let processes = processes(host);
+    found.server.running = processes.runs(&["nginx"]);
     let about = match commands.command("nginx-version") {
         Err(HostError::NotFound) => return None,
         // Without it nobody knows where the configuration is.
@@ -55,17 +56,14 @@ pub fn find(host: &dyn Host, commands: &dyn FixedCommands) -> Option<Found> {
 
     found.server.version = version(&about);
     let obstacle = match found.server.running {
-        true => not_of_root(host, &files).or_else(|| would_change(host, &all(&tree), &built)),
-        false => Some(note("nginx -t", "test_needs_nginx_running")),
+        Some(true) => not_of_root(host, &files).or_else(|| would_change(host, &all(&tree), &built)),
+        Some(false) => Some(note("nginx -t", "test_needs_nginx_running")),
+        None => processes.hidden.map(|why| note("nginx", why)),
     };
     match obstacle {
         Some(why) => {
             found.server.configuration = "not_tested";
-            found.server.level = if found.server.running {
-                "ok"
-            } else {
-                "warning"
-            };
+            found.server.level = when_running(found.server.running);
             found.notes.push(why);
         }
         None => match commands.command("nginx-test") {

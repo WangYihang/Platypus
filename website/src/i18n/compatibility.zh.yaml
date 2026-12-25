@@ -1,21 +1,21 @@
 # /zh/platforms/（兼容性）的中文文字，键与 compatibility.en.yaml 相同。英文改了
 # 以后，先改这里，再运行 "pnpm zh:done"。功能名称的中文在 directory.zh.yaml。
 title: 兼容性，Platypus
-description: Platypus 能在哪些系统和处理器上运行，哪些版本可以一起使用，各项功能在 Linux、macOS 和 Windows 上的支持情况。
+description: Platypus 支持的系统和处理器、服务端与 agent 的版本兼容性，以及各项功能在 Linux、macOS 和 Windows 上的支持情况。
 crumb: 兼容性
 h1: 兼容性
-lead: Platypus 为哪些系统和处理器提供程序，哪些版本可以一起使用，各项功能在各个系统上的支持情况。
-hint: 把鼠标移到标记上或点一下标记，可以看到详细说明。用键盘时，按 Tab 移到标记，再用方向键移到其他标记。
+lead: Platypus 支持的系统和处理器、服务端与 agent 的版本兼容性，以及各项功能在各系统上的支持情况。
+hint: 将鼠标移到标记上或点击标记，可查看详细说明。使用键盘时，按 Tab 移到标记，再用方向键切换。
 gap: ""
 comma: 、
 none: –
 marks:
-  tested: { word: 已测试, legend: "在这个系统上运行过测试，所有检查都通过。" }
-  emulated: { word: 模拟器测试, legend: "通过了同样的测试，但用的是模拟器，不是真机。" }
-  limited: { word: 有限制, legend: "在这个系统上运行过测试，有一部分不能用。" }
-  fails: { word: 不可用, legend: "在这个系统上运行过测试，不能使用。" }
-  expected: { word: 未测试, legend: "提供对应的程序，还没有测试记录。" }
-  none: { word: 无, legend: "没有对应的程序。" }
+  tested: { word: 已测试, legend: "已在该系统上测试，所有检查均通过。" }
+  emulated: { word: 模拟器测试, legend: "已通过同样的测试，但使用的是模拟器，而非真机。" }
+  limited: { word: 有限制, legend: "已在该系统上测试，部分功能不可用。" }
+  fails: { word: 不可用, legend: "已在该系统上测试，无法使用。" }
+  expected: { word: 未测试, legend: "提供相应的程序，尚无测试记录。" }
+  none: { word: 无, legend: "没有相应的程序。" }
 names: { linux: Linux, darwin: macOS, windows: Windows, freebsd: FreeBSD, openbsd: OpenBSD, netbsd: NetBSD, android: Android }
 processors:
   amd64: Intel 和 AMD，64 位
@@ -29,20 +29,20 @@ processors:
 systems:
   h2: 系统和处理器
   agent: Agent
-  agentP: 每台要管理的主机上都要运行 agent。各个 Linux 发行版的区别见下面的功能表。
-  rest: 其他处理器没有对应的程序
+  agentP: 每台受管主机都需要运行 agent。各 Linux 发行版的区别见下面的功能表。
+  rest: 其他处理器没有相应的程序
   others: 服务端、命令行工具和桌面应用
-  othersP: 服务端和 agent 可以运行在不同的系统上，它们之间只通过网络通信。
+  othersP: 服务端和 agent 可运行在不同的系统上，两者仅通过网络通信。
   program: 程序
   system: 系统
 programs: { server: 服务端, cli: 命令行工具, desktop: 桌面应用 }
 versions:
   h2: 版本
-  p: 请先升级服务端，再升级 agent。第 1 版不能和第 2 版一起使用。
+  p: 请先升级服务端，再升级 agent。1.x 版本与 2.x 版本不兼容。
   agent: Agent {v}
   server: 服务端 {v}
   next: 下一版本
-  nextP: “下一版本”指测试时 main 分支上的那个提交。
+  nextP: “下一版本”指测试所用的 main 分支提交。
 lines:
   means: 含义
   test: 最近测试
@@ -55,22 +55,22 @@ lines:
   file: 下载
   processor: 处理器
 says:
-  tested: "{what}在这里运行过，所有检查都通过。"
-  emulated: "{what}在 QEMU 里运行过，QEMU 用软件模拟这种处理器。这样能发现程序里的错误，但真机上仍可能有差别。"
-  machine: "{what}在没有硬件加速的虚拟机里运行过，速度较慢。这样能发现程序里的错误，但真机上仍可能有差别。"
-  limited: "{what}在这里运行过，有一部分不能用。"
-  expected: 为它提供了{what}，但还没有测试记录。
+  tested: "{what}已在此环境中测试，所有检查均通过。"
+  emulated: "{what}已在 QEMU 中测试，QEMU 用软件模拟这种处理器。此方式可发现程序中的错误，但真机上仍可能存在差异。"
+  machine: "{what}已在没有硬件加速的虚拟机中测试，速度较慢。此方式可发现程序中的错误，但真机上仍可能存在差异。"
+  limited: "{what}已在此环境中测试，部分功能不可用。"
+  expected: 已提供{what}，但尚无测试记录。
   none: 没有适用于这个系统和处理器的{what}。
-  fails: "{what}在这里运行过，不能使用。"
+  fails: "{what}已在此环境中测试，无法使用。"
   pairs:
-    tested: 用这个 agent 连接过这个服务端，所有检查都通过。
-    limited: 用这个 agent 连接过这个服务端，有一部分不能用。
-    fails: 用这个 agent 连接过这个服务端，但它们不能一起使用。
-  pairNone: 没有这两个版本一起使用的测试记录。
+    tested: 已测试此 agent 与此服务端的连接，所有检查均通过。
+    limited: 已测试此 agent 与此服务端的连接，部分功能不可用。
+    fails: 已测试此 agent 与此服务端的连接，两者不兼容。
+  pairNone: 没有这两个版本配合使用的测试记录。
   on: "{date}，{release}，{environment}，提交 {commit}"
   answered: 调用了 {all} 个，{n} 个正常返回
   cost: 每个插件调用一次共约 {seconds} 秒，内存最多 {mb} MB
-  costEmulated: 每个插件调用一次共约 {seconds} 秒，内存最多 {mb} MB，都包含模拟器的开销，真机上会更少
+  costEmulated: 每个插件调用一次共约 {seconds} 秒，内存最多 {mb} MB，均包含模拟器的开销，真机上更低
   file: "{tag} 中的 {file}"
   noFile: "{tag} 中没有，需要从源代码构建"
 whats: { agent: agent, server: 服务端, cli: 命令行工具, desktop: 桌面应用 }
@@ -89,43 +89,43 @@ checks:
   plugins: 插件
   verify: 核对插件签名
 limits:
-  freebsd: &bsd 主机重启后 agent 不会自动启动，需要把它设为系统服务。这里没有进程、服务、软件包等由 Linux 插件读取的数据。
+  freebsd: &bsd 主机重启后 agent 不会自动启动，需要将其设为系统服务。不提供进程、服务、软件包等由 Linux 插件读取的数据。
   openbsd: *bsd
   netbsd: *bsd
-  main/v2.0.0-rc.1: 服务端无法在这个 agent 上安装插件，没有插件就没有终端、文件和命令功能。请先升级服务端。
+  main/v2.0.0-rc.1: 服务端无法在此 agent 上安装插件；没有插件，终端、文件和命令功能均不可用。请先升级服务端。
 features:
   h2: 功能
-  p: “已测试”表示在那个系统上运行过测试并且通过，有记录可查。展开一行，可以看到这项功能读取什么、需要什么、缺少什么。
-  hint: 点开标记可以看到这项功能从哪个版本开始有，以及最近一次测试的结果。这里的版本只表示功能从那时就有，不表示当时测试过。
+  p: “已测试”表示已在该系统上通过测试，并有记录可查。展开一行，可查看该功能读取的内容、所需条件和限制。
+  hint: 点击标记可查看该功能的起始版本和最近一次测试的结果。起始版本仅表示该版本已包含此功能，不表示当时已经测试。
   feature: 功能
   how: 方式
   testedOn: 测试系统
   plugin: 插件
   guide: 文档
   soon: 即将提供
-  soonP: 已经写好，但还没有签名，所以服务端里仍是上一个版本。
+  soonP: 已完成开发但尚未签名，因此服务端中仍为上一个版本。
   needs: 需要{needs}。
 cells:
   why: 原因
   since: 起始版本
   saw: 测试结果
   version: "{tag}，{date}"
-  next: 下一版本，还没有发布
+  next: 下一版本，尚未发布
   test: "{date}，{release}，{environment}，{arch}"
   record: "{what}。"
-  planted: 其中有测试事先放在主机上的内容。
-  expected: 返回了预期的结果，没有记录更多内容。
+  planted: 其中包含测试预先放在主机上的内容。
+  expected: 返回了预期的结果，未记录更多内容。
   none: 没有适用于 {name} 的实现。
   needs: 需要{needs}，而 {name} 没有。
   skipped: 未测试：{why}。
   failed: "{date} 的测试失败：{why}。"
-  untested: 已经实现，但没有在 {name} 上的测试记录。
-  optional: 默认不安装，可以在主机的“插件”页面添加。
-  unsigned: 已经写好，但还没有签名，所以服务端里没有这个插件。
+  untested: 已实现，但没有 {name} 上的测试记录。
+  optional: 默认不安装，可在主机的“插件”页面添加。
+  unsigned: 已完成开发但尚未签名，因此服务端中没有此插件。
 groups: { Core: 基本功能, Look at a host: 查看主机, Manage a host: 管理主机, Audit a host: 检查主机, Housekeeping: 其他, Other plugins: 其他插件 }
 tests:
   h2: 测试方法
-  p: 测试脚本启动一个真实的服务端，在每个发行版的容器里连接一个真实的 agent，由服务端安装已签名的插件，然后逐个调用。调用之前，脚本会先在主机上放一些已知的内容，例如一个 cron 任务或一个 SSH 密钥，再检查返回结果里有没有它。容器功能用 Podman 测试，没有用 Docker 或 containerd 测试。容器里没有 systemd，也不会重启，并且和所在的机器共用内核，所以服务、系统日志和重启没有在容器里测试。
+  p: 测试脚本启动一个真实的服务端，在每个发行版的容器里连接一个真实的 agent，由服务端安装已签名的插件，然后逐个调用。调用前，脚本先在主机上放置已知内容，例如一个 cron 任务或 SSH 密钥，再检查返回结果是否包含该内容。容器功能使用 Podman 测试，未使用 Docker 或 containerd 测试。容器中没有 systemd，也不会重启，并且与所在机器共用内核，因此未在容器中测试服务、系统日志和重启。
   label: 测试记录
   head: [系统, 处理器, 环境, 通过, Agent, 日期]
   of: "{n} / {all}"

@@ -1,17 +1,17 @@
 import type { Host } from "./api";
 import { t } from "@/i18n";
+import osNames from "./osNames.json";
 
 /** What an agent reports about its operating system. */
 export type HostOs = Pick<Host, "os" | "platform" | "platform_version">;
 
-// Names that are not the reported one with a capital first letter.
-const OS_NAMES: Record<string, string> = {
-    darwin: "macOS",
-    openeuler: "openEuler",
-    anolis: "Anolis OS", // i18n-ignore: a name
-    opencloudos: "OpenCloudOS",
-    openkylin: "openKylin",
-};
+// Names that are not the reported one with a capital first letter. The
+// server has a copy for its notifications.
+const OS_NAMES: Record<string, string> = osNames;
+
+/** Whether a plugin for these systems runs on os. A host that has not said
+ *  what it runs may be any, and no systems are all of them. */
+export const runsOn = (targets: readonly string[] | undefined, os: string) => !os || !targets?.length || targets.includes(os);
 
 // osName is "Ubuntu 24.04", or as much of it as the agent reported. A Mac
 // calls its platform "darwin" too, with the version of macOS, not that of

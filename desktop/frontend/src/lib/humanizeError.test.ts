@@ -74,6 +74,7 @@ describe("humanizeError — offline host", () => {
     it("says the host is offline, not that it no longer exists", () => {
         expect(humanizeError(new ApiError(404, '{"error":"agent a1 not connected","code":"offline"}'))).toMatch(/offline/);
         expect(humanizeError(new ApiError(404, '{"error":"host not found"}'))).toMatch(/no longer exists/);
+        expect(humanizeError(new ApiError(429, '{"error":"rpc rate limit exceeded","code":"rate_limited"}', 3))).toBe("Too many requests. Try again in 3s.");
     });
 });
 

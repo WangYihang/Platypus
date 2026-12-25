@@ -195,6 +195,11 @@ type ActivityView struct {
 }
 
 type AddMemberRequest struct {
+	// EndsAt is when the access ends by itself. Without it, a member keeps the
+	// end they have, and a new one has none.
+	EndsAt *string `json:"ends_at,omitzero"`
+	// NoEnd takes the end away.
+	NoEnd    *bool   `json:"no_end,omitzero"`
 	Role     string  `json:"role"`
 	UserID   *string `json:"user_id,omitzero"`
 	Username *string `json:"username,omitzero"`
@@ -2131,6 +2136,13 @@ type CreateHostReportRequest struct {
 	Values *bool `json:"values,omitzero"`
 }
 
+type CreateInvitationRequest struct {
+	Projects []UserProjectRole `json:"projects,omitzero"`
+	// Recipient says whom it is for. Only the list and the activity log show it.
+	Recipient string `json:"recipient"`
+	Role      string `json:"role"`
+}
+
 type CreateProjectRequest struct {
 	Name string `json:"name"`
 	Slug string `json:"slug"`
@@ -3726,6 +3738,33 @@ type HostVulnerabilityCheck struct {
 	Unknown int64  `json:"unknown"`
 }
 
+type HostWorkItem struct {
+	// Automatic: a schedule or a new host began the task, not a person. The user
+	// is then the one who set it up.
+	Automatic bool   `json:"automatic"`
+	HostID    string `json:"host_id"`
+	// ID tells the entries apart.
+	ID string `json:"id"`
+	// One of: terminal, desktop, download, upload, command, tunnel, task
+	Kind        string `json:"kind"`
+	Mine        bool   `json:"mine"`
+	StartedAtMs int64  `json:"started_at_ms"`
+	// TaskID is there only for who may open the task.
+	TaskID string `json:"task_id,omitzero"`
+	// TaskKind is what a task does.
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
+	TaskKind string `json:"task_kind,omitzero"`
+	UserID   string `json:"user_id"`
+	// Username is empty for a user that was deleted.
+	Username string `json:"username"`
+}
+
+type HostWorkList struct {
+	// Truncated: there is more than the list has.
+	Truncated bool           `json:"truncated"`
+	Work      []HostWorkItem `json:"work"`
+}
+
 type HostauditWarning struct {
 	Code    string `json:"code"`
 	Line    int64  `json:"line,omitzero"`
@@ -4458,6 +4497,11 @@ type IssuedCertItem struct {
 	Serial        int64  `json:"serial"`
 }
 
+type JoinedByLink struct {
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
+}
+
 type Key struct {
 	AllRepositories bool  `json:"all_repositories"`
 	CreatedUnix     int64 `json:"created_unix,omitzero"`
@@ -4518,11 +4562,38 @@ type Line struct {
 	Text string `json:"text"`
 }
 
+type LinkAccountRequest struct {
+	Password string `json:"password"`
+	Secret   string `json:"secret"`
+	Username string `json:"username"`
+}
+
 type LinkBackupRequest struct {
 	// AccountPassword is that of the caller.
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
+}
+
+type LinkPasswordRequest struct {
+	Password string `json:"password"`
+	Secret   string `json:"secret"`
+}
+
+type LinkPurpose struct {
+	ExpiresAt string `json:"expires_at"`
+	// One of: invitation, password
+	Kind string `json:"kind"`
+	// MadeBy is empty when that user was deleted.
+	MadeBy   string        `json:"made_by"`
+	Projects []UserProject `json:"projects"`
+	Role     string        `json:"role,omitzero"`
+	// Username is the user who gets a new password.
+	Username string `json:"username,omitzero"`
+}
+
+type LinkRequest struct {
+	Secret string `json:"secret"`
 }
 
 type ListActivitiesResponse struct {
@@ -4678,6 +4749,8 @@ type McpSettings struct {
 }
 
 type MemberResponse struct {
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt   string `json:"ends_at,omitzero"`
 	Role     string `json:"role"`
 	UserID   string `json:"user_id"`
 	Username string `json:"username"`
@@ -4845,6 +4918,14 @@ type NewHostRuns struct {
 	Runs []NewHostRunView `json:"runs"`
 }
 
+type NewLinkJSON struct {
+	ExpiresAt string `json:"expires_at"`
+	ID        string `json:"id"`
+	// Secret is shown only here. The link is the address of the server with
+	// /link# and the secret.
+	Secret string `json:"secret"`
+}
+
 type NewSecondFactor struct {
 	Secret string `json:"secret"`
 	// URI is what the QR code holds.
@@ -4896,6 +4977,27 @@ type OomKill struct {
 	Service     string `json:"service,omitzero"`
 	// ServiceLimit: the service reached its own limit.
 	ServiceLimit bool `json:"service_limit,omitzero"`
+}
+
+type OpenLinkJSON struct {
+	CreatedAt string `json:"created_at"`
+	ExpiresAt string `json:"expires_at"`
+	ID        string `json:"id"`
+	// One of: invitation, password
+	Kind string `json:"kind"`
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
+	// that the caller cannot see
+	OtherProjects int64         `json:"other_projects"`
+	Projects      []UserProject `json:"projects"`
+	Recipient     string        `json:"recipient,omitzero"`
+	// Refused says why the link would not work now: maker, who made it may not
+	// give this any more; changed, a role, project or user in it is not what it was.
+	// One of: maker, changed
+	Refused string `json:"refused,omitzero"`
+	Role    string `json:"role,omitzero"`
+	// Username is the user who gets a new password.
+	Username string `json:"username,omitzero"`
 }
 
 type OpenTunnelRequest struct {
@@ -5217,6 +5319,10 @@ type PluginPublishersJSON struct {
 }
 
 func (p *PluginPublishersJSON) nextCursor() string { return p.NextCursor }
+
+type PluginReports struct {
+	Plugins []ReportingPlugin `json:"plugins"`
+}
 
 type PluginRow struct {
 	Author         string         `json:"author"`
@@ -5984,6 +6090,11 @@ const (
 	ReportStateLeftOut      ReportState = "left_out"
 	ReportStateFailed       ReportState = "failed"
 )
+
+type ReportingPlugin struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
 type RescanRequest struct {
 	Categories        []string `json:"categories,omitzero"`
@@ -7480,6 +7591,8 @@ type UserBody struct {
 
 type UserListing struct {
 	ID string `json:"id"`
+	// JoinedByLink is there for a user who joined with an invitation link.
+	JoinedByLink *JoinedByLink `json:"joined_by_link,omitzero"`
 	// OtherProjects counts the user's projects the caller cannot see.
 	OtherProjects int64 `json:"other_projects"`
 	// Those the caller can see.
@@ -7491,14 +7604,18 @@ type UserListing struct {
 }
 
 type UserProject struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt string `json:"ends_at,omitzero"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
 }
 
 type UserProjectRole struct {
-	ProjectID string `json:"project_id"`
-	Role      string `json:"role"`
+	// EndsAt is when the access ends by itself. Without it, it has no end.
+	EndsAt    *string `json:"ends_at,omitzero"`
+	ProjectID string  `json:"project_id"`
+	Role      string  `json:"role"`
 }
 
 type UserSession struct {

@@ -70,7 +70,7 @@ describe("<ProjectMembers>", () => {
         await user.click(screen.getByRole("option", { name: "On call" }));
         expect(screen.getByText("About On call.")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Add another" }));
-        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "u2" }, "ops"));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "u2" }, "ops", undefined));
         expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
@@ -84,7 +84,7 @@ describe("<ProjectMembers>", () => {
         expect(await screen.findByText(/No user was added/)).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Add" }));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        expect(api.addProjectMember).toHaveBeenLastCalledWith("p1", { username: "bob" }, "viewer");
+        expect(api.addProjectMember).toHaveBeenLastCalledWith("p1", { username: "bob" }, "viewer", undefined);
         expect(api.listUsers).not.toHaveBeenCalled();
     });
 
@@ -93,6 +93,30 @@ describe("<ProjectMembers>", () => {
         expect(await screen.findByRole("combobox", { name: "Role of ada" })).toHaveTextContent("On call");
         await waitFor(() => expect(screen.getByRole("combobox", { name: "Role of ada" })).toBeEnabled());
         expect(screen.getByRole("combobox", { name: "Role of eve" })).toBeDisabled();
+    });
+
+    it("moves the end of a member, and takes it away", async () => {
+        const ends = new Date(Date.now() + 2 * 86_400_000).toISOString();
+        api.listProjectMembers.mockResolvedValue([{ user_id: "u1", username: "ada", role: "ops", ends_at: ends }]);
+        const user = open();
+        expect(await screen.findByText("in 2 days")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Change end" }));
+        await user.click(screen.getByRole("combobox", { name: "Access ends" }));
+        await user.click(await screen.findByRole("option", { name: "No end" }));
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "u1" }, "ops", null));
+    });
+
+    it("offers somebody whose own access ends no later end", async () => {
+        as.role = PROJECT_ADMIN;
+        const own = new Date(Date.now() + 8 * 86_400_000).toISOString();
+        api.listProjectMembers.mockResolvedValue([{ user_id: "u-me", username: "me", role: "boss", ends_at: own }]);
+        const user = open();
+        await user.click(await screen.findByRole("button", { name: /add member/i }));
+        await user.click(screen.getByRole("combobox", { name: "Access ends" }));
+        await screen.findByRole("option", { name: "In 7 days" });
+        expect(screen.queryByRole("option", { name: "No end" })).toBeNull();
+        expect(screen.queryByRole("option", { name: "In 30 days" })).toBeNull();
     });
 
     it("offers others nothing to change", async () => {

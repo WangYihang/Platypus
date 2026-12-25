@@ -132,7 +132,7 @@ func Run(cfg *config.Options) {
 		log.L.Info("historical_session_audit_close", "rows", n,
 			"hint", "previous instance exited without graceful shutdown — audit-tail disconnected_at stamps are best-effort approximations of crash time")
 	}
-	cl.forgetTunnels(ctx, db)
+	cl.forgetHeld(ctx, db)
 
 	// The server's agent-link static key: generated on first start,
 	// sealed at rest with the KEK, pinned by agents at install.

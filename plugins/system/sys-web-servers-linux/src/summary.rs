@@ -17,7 +17,8 @@ pub struct Server {
     pub level: &'static str,
     pub server: &'static str,
     pub version: String,
-    pub running: bool,
+    /// None: not all processes could be looked at.
+    pub running: Option<bool>,
     /// valid, syntax_ok, invalid or not_tested.
     pub configuration: &'static str,
     pub problem: String,
@@ -71,7 +72,7 @@ pub fn summary(host: &dyn Host, commands: &dyn FixedCommands) -> Summary {
     {
         let server = found.server.server;
         // One that did not start and does not run may not be there at all.
-        if found.server.running || !found.server.version.is_empty() {
+        if found.server.running == Some(true) || !found.server.version.is_empty() {
             out.servers.push(found.server);
         }
         out.sites.extend(found.sites);
@@ -106,6 +107,15 @@ pub fn summary(host: &dyn Host, commands: &dyn FixedCommands) -> Summary {
     out
 }
 
+/// when_running is the level of a server that nothing else is known about.
+pub fn when_running(running: Option<bool>) -> &'static str {
+    match running {
+        Some(true) => "ok",
+        Some(false) => "warning",
+        None => "unknown",
+    }
+}
+
 /// words cleans names from a configuration, each once.
 pub fn words<'a>(from: impl Iterator<Item = &'a str>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -128,6 +138,37 @@ mod tests {
     impl FixedCommands for Refused {
         fn command(&self, _: &str) -> Result<ExecOutput, HostError> {
             Err(HostError::classify(self.0))
+        }
+    }
+
+    struct Installed;
+
+    impl FixedCommands for Installed {
+        fn command(&self, name: &str) -> Result<ExecOutput, HostError> {
+            match name {
+                "nginx-version" => Ok(ExecOutput {
+                    stderr: "nginx version: nginx/1.22.1\n".into(),
+                    ..Default::default()
+                }),
+                "caddy-version" => Ok(ExecOutput {
+                    stdout: "v2.10.2 h1:x=\n".into(),
+                    ..Default::default()
+                }),
+                _ => Ok(ExecOutput {
+                    stdout: "{}".into(),
+                    ..Default::default()
+                }),
+            }
+        }
+    }
+
+    #[test]
+    fn does_not_say_stopped_where_it_may_not_look() {
+        let out = summary(&FakeHost::new(|_| false), &Installed);
+        let servers: Vec<_> = out.servers.iter().map(|s| (s.running, s.level)).collect();
+        assert_eq!(servers, [(None, "unknown"), (None, "unknown")]);
+        for server in ["nginx", "caddy"] {
+            assert!(out.notes.contains(&note(server, "processes_not_granted")));
         }
     }
 

@@ -1,7 +1,7 @@
 import { findingTexts, translated, word } from "@/i18n";
 
 import type { Sentence } from "./api/schema.gen";
-import { detailText } from "./detailText";
+import { detailText, reasonText } from "./detailText";
 import { findingText } from "./findingText";
 import { severityLabel } from "./severity";
 
@@ -15,6 +15,8 @@ const WORDS: Record<string, (id: string) => string> = {
     kind: (id) => word("inventory:kind", id),
     finding: (id) => findingText<{ title?: string }>(id, {}).title ?? id,
     detail: detailText,
+    reason: reasonText,
+    error: reasonText,
     names: list,
     hosts: list,
     // i18n-ignore: how often, after an address

@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { InstalledPlugin } from "../../../lib/api/agents/plugins";
 import HostLogsView, { HOST_LOGS_REFRESH_MS } from "../logs/HostLogsView";
+import { pluginName } from "@/lib/pluginName";
 
 interface Props {
     projectID: string;
@@ -38,7 +39,7 @@ export default function PluginLogsDrawer({ projectID, hostID, plugin, onClose }:
         >
             <SheetContent side="right" className="w-[640px] sm:max-w-none">
                 <SheetHeader>
-                    <SheetTitle>{plugin?.name ?? t("logs:view.title")}</SheetTitle>
+                    <SheetTitle>{plugin ? pluginName(plugin) : t("logs:view.title")}</SheetTitle>
                     <SheetDescription>
                         {t("logs:view.pluginDescription", {
                             seconds: HOST_LOGS_REFRESH_MS / 1000,

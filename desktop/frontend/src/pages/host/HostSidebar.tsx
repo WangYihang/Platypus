@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import CountBadge from "@/components/CountBadge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useOnValueChange } from "@/lib/useOnValueChange";
 
 import { type HostView, VIEW_GROUPS, hostViews, missingPlugins } from "./views";
 import { useT } from "@/i18n";
+import { pluginName } from "@/lib/pluginName";
 
 interface Props {
     os: string;
@@ -19,19 +20,28 @@ interface Props {
     active?: HostView;
     href: (key: string) => string;
     installed: ReadonlySet<string> | null;
+    // The plugins that have a report on this host.
+    reports: readonly { id: string; name: string }[];
     liveSessions: number;
     findings?: SeverityCounts | null;
     // Nothing but Info works before the host is approved.
     pending: boolean;
 }
 
-// HostSidebar lists the views of one host in groups that fold.
-export default function HostSidebar({ os, access, active, ...item }: Props) {
+const LOOK = "flex h-8 items-center justify-between gap-2 rounded-md px-2 whitespace-nowrap";
+const LINK =
+    "min-w-0 flex-1 text-text-secondary hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-text-primary";
+
+// HostSidebar lists the views of one host in groups that fold, and the reports of its
+// plugins: who may ask for one may not see the plugins themselves.
+export default function HostSidebar({ os, access, active, reports, ...item }: Props) {
     const t = useT();
     const [folded, setFolded] = useState<readonly string[]>([]);
     // A view reached some other way (a link, the palette) shows where it is.
     useOnValueChange(active?.key, () => setFolded((f) => f.filter((g) => g !== active?.group)));
     const views = hostViews(os, access);
+    const report = useSearchParams()[0].get("report");
+    const shown = active?.key === "plugins" ? reports.find((r) => r.id === report) : undefined;
     return (
         <nav aria-label={t("host:sidebar.label")} className="flex flex-col gap-4">
             {VIEW_GROUPS.map((group) => {
@@ -55,7 +65,20 @@ export default function HostSidebar({ os, access, active, ...item }: Props) {
                                 .filter((v) => v.group === group)
                                 .map((v) => (
                                     <li key={v.key}>
-                                        <Entry view={v} current={v === active} os={os} {...item} />
+                                        <Entry view={v} current={v === active && !shown} os={os} {...item} />
+                                    </li>
+                                ))}
+                            {group === "system" &&
+                                reports.map((r) => (
+                                    <li key={r.id}>
+                                        <Link
+                                            to={`${item.href("plugins")}?report=${encodeURIComponent(r.id)}`}
+                                            title={pluginName(r)}
+                                            aria-current={r === shown ? "page" : undefined}
+                                            className={cn(LOOK, LINK)}
+                                        >
+                                            <span className="truncate">{pluginName(r)}</span>
+                                        </Link>
                                     </li>
                                 ))}
                         </ul>
@@ -74,12 +97,11 @@ function Entry({
     pending,
     liveSessions,
     ...marks
-}: Omit<Props, "access" | "active"> & { view: HostView; current: boolean }) {
+}: Omit<Props, "access" | "active" | "reports"> & { view: HostView; current: boolean }) {
     const t = useT();
-    const look = "flex h-8 items-center justify-between gap-2 rounded-md px-2 whitespace-nowrap";
     if (pending && view.key !== "info") {
         return (
-            <span aria-disabled className={cn(look, "text-text-muted")} title={t("host:sidebar.approveFirst")}>
+            <span aria-disabled className={cn(LOOK, "text-text-muted")} title={t("host:sidebar.approveFirst")}>
                 {view.title}
             </span>
         );
@@ -89,10 +111,7 @@ function Entry({
             to={href(view.key)}
             aria-current={current ? "page" : undefined}
             data-testid={`host-view-${view.key}`}
-            className={cn(
-                look,
-                "min-w-0 flex-1 text-text-secondary hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
-            )}
+            className={cn(LOOK, LINK)}
         >
             {view.title}
             {!pending && <Mark view={view} os={os} {...marks} />}

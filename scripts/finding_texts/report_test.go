@@ -11,25 +11,26 @@ import (
 // reports and alert messages: Go cannot embed files of another module.
 const webUICopy = "internal/translate/web-ui.zh-CN.json"
 
-// detailForms are the forms of the details of problems, in the web UI and for
-// the server.
-const (
-	detailForms     = "desktop/frontend/src/i18n/locales/zh-CN/details.json"
-	detailFormsCopy = "internal/translate/details.zh-CN.json"
-)
+// copies are files of the web UI that the server needs as they are.
+var copies = map[string]string{
+	"desktop/frontend/src/i18n/locales/zh-CN/details.json": "internal/translate/details.zh-CN.json",
+	"desktop/frontend/src/lib/osNames.json":                "internal/notify/os_names.json",
+}
 
-func TestServerHasTheDetailsOfTheWebUI(t *testing.T) {
-	want, err := os.ReadFile(root + detailForms)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if *update {
-		if err := os.WriteFile(root+detailFormsCopy, want, 0o600); err != nil {
+func TestServerHasTheFilesOfTheWebUI(t *testing.T) {
+	for from, to := range copies {
+		want, err := os.ReadFile(root + from)
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	if got, err := os.ReadFile(root + detailFormsCopy); err != nil || !bytes.Equal(got, want) {
-		t.Errorf("%s is not up to date (%v); run: go test ./scripts/finding_texts -update", detailFormsCopy, err)
+		if *update {
+			if err := os.WriteFile(root+to, want, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, err := os.ReadFile(root + to); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("%s is not up to date (%v); run: go test ./scripts/finding_texts -update", to, err)
+		}
 	}
 }
 

@@ -199,10 +199,9 @@ func (h *desktopsHandler) setPolicy(c *gin.Context) {
 // RegisterV1DesktopRoutes mounts remote desktops. Every open desktop of this
 // server is in ds.
 func RegisterV1DesktopRoutes(engine *gin.Engine, rbac *RBAC, ds *operations.Desktops) {
-	h := &desktopsHandler{ops: operations.New(operations.Deps{
-		DB: rbac.storage, Limiter: rbac.RPCThrottle(), Desktops: ds,
-		Refresh: refreshPrincipal(rbac.verifier), KeepSignedIn: keepSignedIn(rbac.verifier), AccessRecheck: rbac.accessRecheck,
-	})}
+	deps := rbac.deps(nil)
+	deps.Desktops = ds
+	h := &desktopsHandler{ops: operations.New(deps)}
 	grp := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	grp.GET("/desktop_policy", h.policy)
 	grp.PUT("/desktop_policy", h.setPolicy)

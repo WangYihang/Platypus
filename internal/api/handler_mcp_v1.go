@@ -1,7 +1,6 @@
 package api
 
 import (
-	"io/fs"
 	"net/http"
 	"slices"
 
@@ -10,7 +9,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/mcpserver"
 	"github.com/WangYihang/Platypus/internal/operations"
-	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -19,9 +17,8 @@ const MCPPath = "/api/v1/mcp"
 
 // RegisterMCPRoutes mounts the MCP server at /api/v1/mcp. The route only
 // authenticates, with the same tokens as the API; the operations do the rest.
-func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, reg *settings.Registry, systemBundle fs.FS, opts mcpserver.Options) {
-	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Settings: reg, Marketplace: marketplaceCache(rbac.storage), Included: includedVersion(systemBundle)})
-	h := mcpserver.NewHandler(ops, opts)
+func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, opts mcpserver.Options) {
+	h := mcpserver.NewHandler(operations.New(rbac.deps(links)), opts)
 	serve := func(c *gin.Context) {
 		caller := restCaller(c)
 		if caller == nil {

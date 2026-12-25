@@ -79,8 +79,10 @@ the next scheduled run without failures.
 **Also run it once on each new host** runs the script on each host that is approved from then on and
 matches its tag, for example to install the usual tools. Such a script can have a schedule as well, or none.
 
-- It starts within seconds when the host is approved, online and can run commands. If the
-  host goes offline before anything was sent to it, the script runs when it is back.
+- It starts within seconds when the host is approved, online and can run commands. A
+  host that reports no machine id waits 2 minutes first, as it may be an old host that was
+  installed again. If the host goes offline before anything was sent to it, the script runs
+  when it is back.
 - **Once** means that it is sent once. If the host drops out while it runs, or the server stops,
   nobody knows how it ended, and it does not run again by itself: look at the host, then use *Retry*
   on the page of the run.

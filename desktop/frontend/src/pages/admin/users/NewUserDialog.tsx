@@ -6,24 +6,39 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "@/lib/zod";
 
+import Choices from "@/components/Choices";
 import FormDialog from "@/components/FormDialog";
 import InlineError from "@/components/InlineError";
 import RoleSelect from "@/components/RoleSelect";
 import { Button } from "@/components/ui/button";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { type RoleChoice, createUser, listProjects } from "@/lib/api";
+import { type RoleChoice, createUser, inviteUser, listProjects } from "@/lib/api";
 import { NAME_MAX } from "@/lib/names";
 import { qk } from "@/lib/queryKeys";
 
+import type { MadeLink } from "./LinkDialog";
 import ProjectRow, { NEW_ROW, type ProjectRole } from "./ProjectRow";
 import { t, useT } from "@/i18n";
 
-const schema = z.object({
-    username: z.string().min(1, { error: () => t("admin:users.new.usernameRequired") }),
-    password: z.string().min(8, { error: () => t("common:password.min") }),
-    role: z.string().min(1, { error: () => t("admin:users.new.roleRequired") }),
-});
+const role = z.string().min(1, { error: () => t("admin:users.new.roleRequired") });
+// The fields that the way in does not need are not looked at.
+const schemas = {
+    link: z.object({
+        recipient: z.string().trim().min(1, { error: () => t("admin:links.recipientRequired") }),
+        username: z.string(),
+        password: z.string(),
+        role,
+    }),
+    password: z.object({
+        recipient: z.string(),
+        username: z.string().min(1, { error: () => t("admin:users.new.usernameRequired") }),
+        password: z.string().min(8, { error: () => t("common:password.min") }),
+        role,
+    }),
+};
+type Values = z.infer<typeof schemas.link>;
+type How = keyof typeof schemas;
 
 // What a global role gives. Operator and viewer give nothing by
 // themselves; a custom role says what it adds.
@@ -35,27 +50,48 @@ function globalRoleNote(role: string, roles: readonly RoleChoice[] | undefined):
     return description ? `${description} ${only}` : only;
 }
 
-// NewUserDialog creates a user together with their projects. Mount it to
-// open it.
-export default function NewUserDialog({ roles, onClose }: { roles: readonly RoleChoice[] | undefined; onClose: () => void }) {
+interface Props {
+    roles: readonly RoleChoice[] | undefined;
+    onClose: () => void;
+    onLink: (link: MadeLink) => void;
+}
+
+// NewUserDialog invites somebody with a link, or creates a user, together with
+// their projects. Mount it to open it.
+export default function NewUserDialog({ roles, onClose, onLink }: Props) {
     const t = useT();
     const queryClient = useQueryClient();
+    const [how, setHow] = useState<How>("link");
     const [projects, setProjects] = useState<ProjectRole[]>([]);
-    const form = useForm<z.infer<typeof schema>>({
-        resolver: zodResolver(schema),
-        defaultValues: { username: "", password: "", role: "viewer" },
+    const form = useForm<Values>({
+        resolver: zodResolver(schemas[how]),
+        defaultValues: { recipient: "", username: "", password: "", role: "viewer" },
     });
     const role = useWatch({ control: form.control, name: "role" });
+    const byLink = how === "link";
     const everywhere = role === "admin";
 
-    async function create(v: z.infer<typeof schema>) {
+    function change(next: How) {
+        setHow(next);
+        form.clearErrors();
+        // An invitation makes no administrator.
+        if (next === "link" && everywhere) form.setValue("role", "viewer");
+    }
+
+    async function create({ recipient, username, password, role }: Values) {
         if (!everywhere && projects.some((p) => !p.project_id)) {
             throw new Error(t("admin:users.new.emptyRow"));
         }
-        await createUser({ ...v, projects: everywhere ? [] : projects });
-        toast.success(t("admin:users.new.created", { user: v.username }));
-        void queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
-        void queryClient.invalidateQueries({ queryKey: ["members"] });
+        if (byLink) {
+            const link = await inviteUser({ recipient, role, projects });
+            void queryClient.invalidateQueries({ queryKey: qk.accountLinks() });
+            onLink({ ...link, kind: "invitation", recipient });
+        } else {
+            await createUser({ username, password, role, projects: everywhere ? [] : projects });
+            toast.success(t("admin:users.new.created", { user: username }));
+            void queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
+            void queryClient.invalidateQueries({ queryKey: ["members"] });
+        }
         onClose();
     }
 
@@ -65,23 +101,45 @@ export default function NewUserDialog({ roles, onClose }: { roles: readonly Role
                 open
                 onOpenChange={onClose}
                 title={t("admin:users.new.title")}
-                description={t("admin:users.new.description")}
-                submitLabel={t("common:actions.create")}
+                description={t(byLink ? "admin:links.description" : "admin:users.new.description")}
+                submitLabel={t(byLink ? "admin:links.create" : "common:actions.create")}
                 onSubmit={form.handleSubmit(create)}
             >
-                <FormRow control={form.control} name="username" label={t("common:labels.username")}>
-                    {(field) => <Input autoFocus maxLength={NAME_MAX} {...field} />}
-                </FormRow>
-                <FormRow control={form.control} name="password" label={t("admin:users.new.password")} description={t("common:password.hint")}>
-                    {(field) => <Input type="password" {...field} />}
-                </FormRow>
+                <Choices
+                    label={t("admin:links.how")}
+                    value={how}
+                    onChange={change}
+                    options={[
+                        { value: "link", label: t("admin:links.invite") },
+                        { value: "password", label: t("admin:links.typePassword") },
+                    ]}
+                />
+                {byLink ? (
+                    <FormRow control={form.control} name="recipient" label={t("admin:links.recipient")} description={t("admin:links.recipientHint")}>
+                        {(field) => <Input autoFocus maxLength={NAME_MAX} {...field} />}
+                    </FormRow>
+                ) : (
+                    <>
+                        <FormRow control={form.control} name="username" label={t("common:labels.username")}>
+                            {(field) => <Input autoFocus maxLength={NAME_MAX} {...field} />}
+                        </FormRow>
+                        <FormRow control={form.control} name="password" label={t("admin:users.new.password")} description={t("common:password.hint")}>
+                            {(field) => <Input type="password" {...field} />}
+                        </FormRow>
+                    </>
+                )}
                 <FormRow
                     control={form.control}
                     name="role"
                     label={t("admin:users.globalRole")}
-                    description={globalRoleNote(role, roles)}
+                    description={
+                        <>
+                            {globalRoleNote(role, roles)}
+                            {byLink && <span className="block">{t("admin:links.noAdministrator")}</span>}
+                        </>
+                    }
                 >
-                    {(field) => <RoleSelect roles={roles} {...field} />}
+                    {(field) => <RoleSelect roles={byLink ? roles?.filter((r) => r.slug !== "admin") : roles} {...field} />}
                 </FormRow>
                 {!everywhere && <Projects value={projects} onChange={setProjects} />}
             </FormDialog>
