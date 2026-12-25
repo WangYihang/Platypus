@@ -81,6 +81,7 @@
         "desktop_unreachable": "主机的这个端口上没有桌面响应：{{text}}",
         "desktop_failed": "无法显示这个桌面：{{text}}",
         "desktop_refused": "桌面拒绝了登录：{{text}}",
+        "lost": "与服务端的连接断开了。主机上打开的内容还在，请重新连接。",
         "cut": "与服务端的连接断开了，或者服务端没有打开桌面。每个用户最多同时打开 10 个桌面。",
         "desktop_unrecorded": "无法录像，所以没有打开这个桌面：{{text}}",
         "recording_changed": "服务端的录像刚刚被开启或关闭。请重新看一下提示，再连接。"

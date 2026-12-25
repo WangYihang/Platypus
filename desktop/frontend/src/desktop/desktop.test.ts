@@ -11,7 +11,10 @@ it.each([
     // The browser says nothing when a connection breaks.
     ["", "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open."],
     ["constructor", "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open."],
-])("says why a desktop ended: %s", (reason, text) => expect(endText(reason)).toBe(text));
+])("says why a desktop ended: %s", (reason, text) => expect(endText(reason, false)).toBe(text));
+
+it("says that an open desktop can be opened again", () =>
+    expect(endText("", true)).toBe("The connection to the server was lost. What was open on the host is still there: connect again."));
 
 it("types letters, others and new lines", () => {
     const keys: number[] = [];

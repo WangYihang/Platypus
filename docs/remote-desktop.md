@@ -66,7 +66,10 @@ Platypus does not store it.
   and press Enter. TigerVNC takes every character; other servers may take only those of
   their keyboard layout, and QEMU drops the rest without a word. Pasting
   takes every character with TigerVNC, but not with x11vnc.
-- **Quality**: choose *For slow networks* if the picture lags.
+- **Quality**: choose *For slow networks* if the picture lags. If your connection suddenly gets
+  very slow, keys may wait up to a minute behind the pictures that are on their way.
+- **If the connection is lost**, for example as the computer slept for more than 5 minutes,
+  choose **Connect** and sign in again. What was open on the host is still there.
 - **The size** of the desktop follows the page if the VNC server can do that. Otherwise
   the picture is made smaller.
 - **Paste** with the button or with Ctrl+V (Cmd+V), if the project sends the clipboard.
