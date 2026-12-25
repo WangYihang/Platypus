@@ -55,6 +55,11 @@ func (r *SessionRepo) Begin(ctx context.Context, s *Session, way SessionWay) err
 		way.Why, way.Through, s.ProjectID, way.Through, s.ID); err != nil {
 		return err
 	}
+	// So that open pages read the topology again: a host that only takes another
+	// way is never offline.
+	if _, err := tx.ExecContext(ctx, `UPDATE host_list_revs SET rev = rev + 1 WHERE project_id = ?`, s.ProjectID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

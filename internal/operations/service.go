@@ -302,9 +302,11 @@ type Service struct {
 	GetControlProof    *Op[GetHostRequest, ControlProofResult]
 	RotateControlProof *Op[GetHostRequest, ControlProofResult]
 
-	Topology    *Op[ProjectRequest, TopologyResult]
-	LinkTraffic *Op[ProjectRequest, LinkTrafficResult]
-	HostMetrics *Op[HostMetricsRequest, HostMetrics]
+	Topology *Op[ProjectRequest, TopologyResult]
+	// TopologyHistory is in ops_topology_history.go.
+	TopologyHistory *Op[TopologyHistoryRequest, TopologyHistoryResult]
+	LinkTraffic     *Op[ProjectRequest, LinkTrafficResult]
+	HostMetrics     *Op[HostMetricsRequest, HostMetrics]
 
 	UpgradeAgent      *Op[UpgradeAgentRequest, UpgradeOutcome]
 	UpgradeSummary    *Op[ProjectRequest, UpgradeSummary]

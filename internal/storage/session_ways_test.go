@@ -55,8 +55,19 @@ func TestSessions_Begin(t *testing.T) {
 	}
 	begin("after", 300, storage.SessionWay{Quiet: 10 * time.Second})
 	check("unknown", 290, storage.EndedByServer, "ag-nobody")
+	rev := func() int64 {
+		revs, _, err := db.Hosts().AllHostListRevisions(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return revs[proj.ID]
+	}
+	before := rev()
 	begin("last", 400, storage.SessionWay{})
 	check("after", 400, storage.EndedByAgent, "")
+	if rev() == before {
+		t.Error("open pages do not hear of another way")
+	}
 }
 
 func seedAgentHost(t *testing.T, db *storage.DB, projectID, name string) (id string) {

@@ -5373,6 +5373,29 @@ type Partition struct {
 	SizeBytes int64  `json:"size_bytes,omitzero"`
 }
 
+type PastLink struct {
+	End string `json:"end,omitzero"`
+	// EndedBy says how End is known: peer, the connection was closed; agent, it
+	// said so later; notice, the server noticed a silence, up to a minute late;
+	// server, the server stopped.
+	// One of: peer, agent, notice, server
+	EndedBy string `json:"ended_by,omitzero"`
+	HostID  string `json:"host_id"`
+	// RTTMS is a round trip in milliseconds, at the end or soon after the start.
+	RttMs int64  `json:"rtt_ms,omitzero"`
+	Start string `json:"start"`
+	Via   string `json:"via,omitzero"`
+	// Way is how the host reached the server: directly, through the host via,
+	// through another one that you do not see or that is gone, or unknown, for
+	// links from before v2.4.0.
+	// One of: direct, host, another, unknown
+	Way string `json:"way"`
+	// Why the agent made this link: it had started, the old link had ended or was
+	// silent, or the new way was better. Absent if it did not say.
+	// One of: started, ended, silent, faster, slow, shorter, lighter, follow, direct
+	Why string `json:"why,omitzero"`
+}
+
 type Patch struct {
 	Name     string `json:"name"`
 	Severity string `json:"severity,omitzero"`
@@ -7364,6 +7387,19 @@ type Tool struct {
 	User           string `json:"user"`
 	// Version is empty when no file says it.
 	Version string `json:"version"`
+}
+
+type TopologyHistory struct {
+	// Counts is set if more than 5000 links began: how many in each of 300 equal
+	// parts of the time. Links has only those from before then; ask for less time.
+	Counts []int64 `json:"counts,omitzero"`
+	From   string  `json:"from"`
+	// Links are the last one that each host had begun before from, and those that
+	// began until to, by host and then by time.
+	Links []PastLink `json:"links"`
+	// Networks are those of the hosts now, by host id, as far as known.
+	Networks map[string]string `json:"networks"`
+	To       string            `json:"to"`
 }
 
 type TopologyLink struct {

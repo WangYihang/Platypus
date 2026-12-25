@@ -5668,6 +5668,32 @@ export interface Partition {
     size_bytes?: number;
 }
 
+export interface PastLink {
+    end?: string;
+    /**
+     * EndedBy says how End is known: peer, the connection was closed; agent, it
+     * said so later; notice, the server noticed a silence, up to a minute late;
+     * server, the server stopped.
+     */
+    ended_by?: "peer" | "agent" | "notice" | "server";
+    host_id: string;
+    /** RTTMS is a round trip in milliseconds, at the end or soon after the start. */
+    rtt_ms?: number;
+    start: string;
+    via?: string;
+    /**
+     * Way is how the host reached the server: directly, through the host via,
+     * through another one that you do not see or that is gone, or unknown, for
+     * links from before v2.4.0.
+     */
+    way: "direct" | "host" | "another" | "unknown";
+    /**
+     * Why the agent made this link: it had started, the old link had ended or was
+     * silent, or the new way was better. Absent if it did not say.
+     */
+    why?: "started" | "ended" | "silent" | "faster" | "slow" | "shorter" | "lighter" | "follow" | "direct";
+}
+
 export interface Patch {
     name: string;
     severity?: string;
@@ -7776,6 +7802,23 @@ export interface Tool {
     user: string;
     /** Version is empty when no file says it. */
     version: string;
+}
+
+export interface TopologyHistory {
+    /**
+     * Counts is set if more than 5000 links began: how many in each of 300 equal
+     * parts of the time. Links has only those from before then; ask for less time.
+     */
+    counts?: number[];
+    from: string;
+    /**
+     * Links are the last one that each host had begun before from, and those that
+     * began until to, by host and then by time.
+     */
+    links: PastLink[];
+    /** Networks are those of the hosts now, by host id, as far as known. */
+    networks: Record<string, string>;
+    to: string;
 }
 
 export interface TopologyLink {

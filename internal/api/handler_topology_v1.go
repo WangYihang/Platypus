@@ -327,5 +327,6 @@ func RegisterV1TopologyRoutes(engine *gin.Engine, h *TopologyHandler, rbac *RBAC
 	{
 		grp.GET("", h.Get)
 		grp.GET("/traffic", h.GetTraffic)
+		grp.GET("/history", h.GetHistory)
 	}
 }

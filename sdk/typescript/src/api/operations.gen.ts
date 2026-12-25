@@ -3339,6 +3339,15 @@ export class Operations {
     }
 
     /**
+     * Get how a project's hosts were connected
+     * The links of the hosts in a time, with the way that each took. Needs
+     * hosts:read.
+     */
+    topologyHistory(pid: string, query?: TopologyHistoryQuery): Promise<t.TopologyHistory> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/topology/history`, { query });
+    }
+
+    /**
      * Trust a plugin publisher key
      * Plugins signed by a trusted key install even when unknown publishers
      * are not allowed (setting plugins.allow_unknown_publishers). pubkey must
@@ -4946,6 +4955,14 @@ export interface SearchSshKeysQuery {
 export interface StopContainerQuery {
     /** Stop it even if that deletes it */
     delete?: boolean;
+}
+
+/** What topologyHistory can be asked for. */
+export interface TopologyHistoryQuery {
+    /** RFC3339; default: a day before to */
+    from?: string;
+    /** RFC3339; default: now */
+    to?: string;
 }
 
 /** What unexpectProblem can be asked for. */

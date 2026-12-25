@@ -27725,6 +27725,75 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/topology/history": {
+            "get": {
+                "description": "The links of the hosts in a time, with the way that each took. Needs\nhosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "topology"
+                ],
+                "summary": "Get how a project's hosts were connected",
+                "operationId": "topology_history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339; default: a day before to",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339; default: now",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.topologyHistory"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/topology/traffic": {
             "get": {
                 "description": "How much goes over the connections of the hosts with the server just\nnow, over the last seconds. Ask every few seconds: the first answer\nonly begins to count. Needs hosts:read.",
@@ -49991,6 +50060,67 @@
                 }
             }
         },
+        "internal_api.pastLink": {
+            "type": "object",
+            "required": [
+                "host_id",
+                "start",
+                "way"
+            ],
+            "properties": {
+                "end": {
+                    "type": "string"
+                },
+                "ended_by": {
+                    "description": "EndedBy says how End is known: peer, the connection was closed; agent, it\nsaid so later; notice, the server noticed a silence, up to a minute late;\nserver, the server stopped.",
+                    "type": "string",
+                    "enum": [
+                        "peer",
+                        "agent",
+                        "notice",
+                        "server"
+                    ]
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "rtt_ms": {
+                    "description": "RTTMS is a round trip in milliseconds, at the end or soon after the start.",
+                    "type": "integer"
+                },
+                "start": {
+                    "type": "string"
+                },
+                "via": {
+                    "type": "string"
+                },
+                "way": {
+                    "description": "Way is how the host reached the server: directly, through the host via,\nthrough another one that you do not see or that is gone, or unknown, for\nlinks from before v2.4.0.",
+                    "type": "string",
+                    "enum": [
+                        "direct",
+                        "host",
+                        "another",
+                        "unknown"
+                    ]
+                },
+                "why": {
+                    "description": "Why the agent made this link: it had started, the old link had ended or was\nsilent, or the new way was better. Absent if it did not say.",
+                    "type": "string",
+                    "enum": [
+                        "started",
+                        "ended",
+                        "silent",
+                        "faster",
+                        "slow",
+                        "shorter",
+                        "lighter",
+                        "follow",
+                        "direct"
+                    ]
+                }
+            }
+        },
         "internal_api.permissionAccess": {
             "type": "object",
             "required": [
@@ -51280,6 +51410,44 @@
             ],
             "properties": {
                 "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.topologyHistory": {
+            "type": "object",
+            "required": [
+                "from",
+                "links",
+                "networks",
+                "to"
+            ],
+            "properties": {
+                "counts": {
+                    "description": "Counts is set if more than 5000 links began: how many in each of 300 equal\nparts of the time. Links has only those from before then; ask for less time.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "from": {
+                    "type": "string"
+                },
+                "links": {
+                    "description": "Links are the last one that each host had begun before from, and those that\nbegan until to, by host and then by time.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.pastLink"
+                    }
+                },
+                "networks": {
+                    "description": "Networks are those of the hosts now, by host id, as far as known.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "to": {
                     "type": "string"
                 }
             }

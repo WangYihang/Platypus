@@ -15492,6 +15492,62 @@ definitions:
     - expires_at
     - id
     type: object
+  internal_api.pastLink:
+    properties:
+      end:
+        type: string
+      ended_by:
+        description: |-
+          EndedBy says how End is known: peer, the connection was closed; agent, it
+          said so later; notice, the server noticed a silence, up to a minute late;
+          server, the server stopped.
+        enum:
+        - peer
+        - agent
+        - notice
+        - server
+        type: string
+      host_id:
+        type: string
+      rtt_ms:
+        description: RTTMS is a round trip in milliseconds, at the end or soon after
+          the start.
+        type: integer
+      start:
+        type: string
+      via:
+        type: string
+      way:
+        description: |-
+          Way is how the host reached the server: directly, through the host via,
+          through another one that you do not see or that is gone, or unknown, for
+          links from before v2.4.0.
+        enum:
+        - direct
+        - host
+        - another
+        - unknown
+        type: string
+      why:
+        description: |-
+          Why the agent made this link: it had started, the old link had ended or was
+          silent, or the new way was better. Absent if it did not say.
+        enum:
+        - started
+        - ended
+        - silent
+        - faster
+        - slow
+        - shorter
+        - lighter
+        - follow
+        - direct
+        type: string
+    required:
+    - host_id
+    - start
+    - way
+    type: object
   internal_api.permissionAccess:
     properties:
       description:
@@ -16458,6 +16514,37 @@ definitions:
         type: string
     required:
     - token
+    type: object
+  internal_api.topologyHistory:
+    properties:
+      counts:
+        description: |-
+          Counts is set if more than 5000 links began: how many in each of 300 equal
+          parts of the time. Links has only those from before then; ask for less time.
+        items:
+          type: integer
+        type: array
+      from:
+        type: string
+      links:
+        description: |-
+          Links are the last one that each host had begun before from, and those that
+          began until to, by host and then by time.
+        items:
+          $ref: '#/definitions/internal_api.pastLink'
+        type: array
+      networks:
+        additionalProperties:
+          type: string
+        description: Networks are those of the hosts now, by host id, as far as known.
+        type: object
+      to:
+        type: string
+    required:
+    - from
+    - links
+    - networks
+    - to
     type: object
   internal_api.topologyLink:
     properties:
@@ -36976,6 +37063,53 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a project's topology
+      tags:
+      - topology
+      x-permissions:
+      - hosts:read
+  /api/v1/projects/{pid}/topology/history:
+    get:
+      description: |-
+        The links of the hosts in a time, with the way that each took. Needs
+        hosts:read.
+      operationId: topology_history
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: 'RFC3339; default: a day before to'
+        in: query
+        name: from
+        type: string
+      - description: 'RFC3339; default: now'
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.topologyHistory'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get how a project's hosts were connected
       tags:
       - topology
       x-permissions:

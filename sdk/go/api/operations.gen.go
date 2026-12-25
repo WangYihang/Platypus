@@ -4447,6 +4447,21 @@ func (c *Client) Topology(ctx context.Context, pid string) (*TopologySnapshot, e
 	return call[TopologySnapshot](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/topology"})
 }
 
+// TopologyHistoryQuery is what TopologyHistory can be asked for.
+type TopologyHistoryQuery struct {
+	// RFC3339; default: a day before to
+	From string `url:"from"`
+	// RFC3339; default: now
+	To string `url:"to"`
+}
+
+// TopologyHistory: Get how a project's hosts were connected
+// The links of the hosts in a time, with the way that each took. Needs
+// hosts:read.
+func (c *Client) TopologyHistory(ctx context.Context, pid string, q *TopologyHistoryQuery) (*TopologyHistory, error) {
+	return call[TopologyHistory](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/topology/history", query: query(q)})
+}
+
 // TrustPluginPublisher: Trust a plugin publisher key
 // Plugins signed by a trusted key install even when unknown publishers
 // are not allowed (setting plugins.allow_unknown_publishers). pubkey must

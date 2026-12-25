@@ -161,6 +161,21 @@ func (r *RelayRepo) SetReported(ctx context.Context, agentID string, said RelayR
 	return err
 }
 
+// Addresses returns where the hosts of a project carry others, or would, each a
+// JSON array, by host id.
+func (r *RelayRepo) Addresses(ctx context.Context, projectID string) (map[string]string, error) {
+	type row struct{ host, addrs string }
+	rows, err := relayRows(ctx, r.db, func(rows *sql.Rows) (w row, err error) {
+		err = rows.Scan(&w.host, &w.addrs)
+		return w, err
+	}, `SELECT r.host_id, r.addrs FROM host_relay r JOIN hosts h ON h.id = r.host_id WHERE h.project_id = ?`, projectID)
+	out := make(map[string]string, len(rows))
+	for _, w := range rows {
+		out[w.host] = w.addrs
+	}
+	return out, err
+}
+
 // RelayWay is how a host that is not archived reached the server last.
 type RelayWay struct {
 	HostID, Hostname, AgentID string
