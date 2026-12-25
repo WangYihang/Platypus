@@ -88,6 +88,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-credential-files-linux": "c426b4f8b2e17a89",
   "website/src/i18n/directory.zh.yaml#plugins/sys-cron-linux": "9d56dd8a082bfa4d",
   "website/src/i18n/directory.zh.yaml#plugins/sys-tasks-windows": "c26d05681f5378de",
+  "website/src/i18n/directory.zh.yaml#plugins/sys-databases-linux": "8ec7a11ea8cf6a67",
   "website/src/i18n/directory.zh.yaml#plugins/sys-devtools-linux": "7a0180c742752141",
   "website/src/i18n/directory.zh.yaml#plugins/sys-disk-linux": "847187b83c602ab4",
   "website/src/i18n/directory.zh.yaml#plugins/sys-disk-darwin": "847187b83c602ab4",
@@ -133,11 +134,10 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-linux": "660ed2d6764a0c8c",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
-  "website/src/i18n/directory.zh.yaml#plugins/sys-databases-linux": "8ec7a11ea8cf6a67",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "ad198a3f5098af8b",
-    "date": "2026-12-24"
+    "hash": "aff1278cd1d24277",
+    "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
     "hash": "4d4e90221da3b709",
@@ -160,8 +160,8 @@
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
-    "hash": "fd8f36c3c32f1700",
-    "date": "2026-12-24"
+    "hash": "0dd85a9844641704",
+    "date": "2026-12-25"
   },
   "docs/zh/database.md": {
     "hash": "9fbe41fc4659c03a",

@@ -1,9 +1,12 @@
 package api
 
 import (
+	"os"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // Every downloader, for a script and a bundle: only the insecure one has the
@@ -221,17 +224,25 @@ func mapKeys(m map[string]string) []string {
 
 // Bundle commands pin the server key from the copied command itself:
 // --server-key beats the key inside the (possibly unverified) bundle
-// download.
+// download. The agent must read it also when it starts with "-", as one key
+// in 64 does.
 func TestRenderBundleCommandsFor_PinServerKey(t *testing.T) {
 	const url = "https://example.test/api/v1/install/dl_abc.def?format=bundle"
-	const key = "AbCd-_0123456789abcdefghijklmnopqrstuvwxyzAB"
+	const key = "-Y0r_-0123456789abcdefghijklmnopqrstuvwxyzAB"
+	flags := agentFlags(renderOpts{serverKey: key})
+	args := os.Args
+	t.Cleanup(func() { os.Args = args })
+	os.Args = strings.Fields("platypus-agent " + flags + "pinst_x")
+	if opts, err := options.InitOptions(); err != nil || opts.ServerKey != key || opts.Token != "pinst_x" {
+		t.Fatalf("the agent reads %+v, %v from %q", opts, err, os.Args)
+	}
 	for _, target := range []string{"linux", "windows"} {
 		insecure, strict, _, _ := renderBundleCommandsFor(url, target, key)
 		for name, cmd := range insecure {
-			assertContains(t, target+"/"+name+"/insecure", cmd, "--server-key "+key+" ")
+			assertContains(t, target+"/"+name+"/insecure", cmd, flags)
 		}
 		for name, cmd := range strict {
-			assertContains(t, target+"/"+name+"/strict", cmd, "--server-key "+key+" ")
+			assertContains(t, target+"/"+name+"/strict", cmd, flags)
 		}
 	}
 	scriptInsecure, _, _, _ := renderInstallCommandsFor(url, "linux")

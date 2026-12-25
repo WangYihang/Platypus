@@ -39,12 +39,12 @@ type renderOpts struct {
 }
 
 // agentFlags renders the extra platypus-agent flags for a bundle
-// command (with a trailing space), or "".
+// command (with a trailing space), or "". With "=", as a key may start with "-".
 func agentFlags(opts renderOpts) string {
 	if opts.serverKey == "" {
 		return ""
 	}
-	return "--server-key " + opts.serverKey + " "
+	return "--server-key=" + opts.serverKey + " "
 }
 
 const (

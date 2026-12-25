@@ -158,7 +158,7 @@ Go 自己的 GOGC 变量对 agent 也有效。没有设置时，agent 用的是 
 | `<token>`（位置参数） |  |  | **机密信息** --install-token 的旧写法，已弃用；请用 --install-token 或 PLATYPUS_INSTALL_TOKEN。 |
 | `--install-token-file` | `PLATYPUS_INSTALL_TOKEN_FILE` |  | 从这个文件读取安装令牌（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和位置参数或 PLATYPUS_INSTALL_TOKEN 同时使用。 |
 | `--server` | `PLATYPUS_SERVER` |  | 服务端的地址。没有设置时，使用 --install-token 里带的地址（如果有），或者以前保存的地址。 |
-| `--server-key` | `PLATYPUS_SERVER_KEY` |  | 服务端的连接公钥（base64url），安装命令里会给出。第一次注册时固定下来：不管中间有什么 TLS 代理，agent 只向持有这个密钥的服务端注册，也只和它连接。注册以后不再需要。 |
+| `--server-key` | `PLATYPUS_SERVER_KEY` |  | 服务端的连接公钥（base64url），安装命令里会给出。密钥可能以连字符开头，请写作 `--server-key=KEY`。第一次注册时固定下来：不管中间有什么 TLS 代理，agent 只向持有这个密钥的服务端注册，也只和它连接。注册以后不再需要。 |
 | `--tls-ca` | `PLATYPUS_TLS_CA` |  | 到服务端的 HTTPS 连接额外信任的 CA 证书，可以有多个，格式是 base64 编码的 PEM；系统自带的根证书仍然信任。只有服务端（或它前面的代理）使用私有 CA 时才需要。注册时会保存下来。 |
 | `--tls-ca-file` | `PLATYPUS_TLS_CA_FILE` |  | 与 --tls-ca 相同，但从这个文件读取 PEM。 |
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | 保存数据的根目录。默认是 ~/.platypus/agent（以 root 运行时是 /var/lib/platypus）。 |

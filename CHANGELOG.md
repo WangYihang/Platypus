@@ -294,6 +294,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (install, agents) **The install command works with every server key.** The key of about
+  one server in 64 starts with `-`. There the agent stopped with `expected string value`:
+  on Windows, and with a command that runs an installed `platypus-agent`. The key stays
+  as it is. With v2.0.0, write `--server-key=` with an equals sign in place of the blank;
+  the Windows script has it in the line that starts with `& $Bin`.
 - (enrollment) The step *Plugins* offers two choices that are true, the required plugins
   only or all, instead of six sets that every host got anyway. It fits on a phone.
 - (access) **What gives access or goes on after a request** asks again, with the write
