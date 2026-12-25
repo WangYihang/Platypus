@@ -183,6 +183,12 @@ const (
 	// root. An older agent answers StreamReject with "unsupported_type". Agents
 	// that have it advertise the "run_as_user" feature.
 	StreamType_STREAM_TYPE_AS_USER StreamType = 21
+	// server->agent. Let the computer of a user connect to the agent without the
+	// server between them, for the bytes of one file (#646, direct.proto);
+	// metadata: DirectRequest. The agent allows it for as long as this stream is
+	// open. Agents that have it advertise the "direct" feature; an older one
+	// answers StreamReject, which decodes as a DirectReport with an error.
+	StreamType_STREAM_TYPE_DIRECT StreamType = 22
 )
 
 // Enum value maps for StreamType.
@@ -210,6 +216,7 @@ var (
 		19: "STREAM_TYPE_RELAY_HOSTS",
 		20: "STREAM_TYPE_AGENT_END",
 		21: "STREAM_TYPE_AS_USER",
+		22: "STREAM_TYPE_DIRECT",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -234,6 +241,7 @@ var (
 		"STREAM_TYPE_RELAY_HOSTS":   19,
 		"STREAM_TYPE_AGENT_END":     20,
 		"STREAM_TYPE_AS_USER":       21,
+		"STREAM_TYPE_DIRECT":        22,
 	}
 )
 
@@ -818,7 +826,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\xf7\x04\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\x8f\x05\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -843,7 +851,8 @@ const file_common_proto_rawDesc = "" +
 	"\x16STREAM_TYPE_DISK_SPACE\x10\x12\x12\x1b\n" +
 	"\x17STREAM_TYPE_RELAY_HOSTS\x10\x13\x12\x19\n" +
 	"\x15STREAM_TYPE_AGENT_END\x10\x14\x12\x17\n" +
-	"\x13STREAM_TYPE_AS_USER\x10\x15B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x13STREAM_TYPE_AS_USER\x10\x15\x12\x16\n" +
+	"\x12STREAM_TYPE_DIRECT\x10\x16B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

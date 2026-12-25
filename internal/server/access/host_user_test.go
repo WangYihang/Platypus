@@ -17,6 +17,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -102,6 +103,8 @@ var testedElsewhere = lines(`
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/preview-token
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/direct
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/read/direct
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
 `)
 
@@ -175,6 +178,11 @@ func (a *arrivals) answer(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
 		var req v2pb.PluginMgmtRequest
 		_ = proto.Unmarshal(metadata, &req)
 		name += " " + oneofName(&req, "op")
+	case v2pb.StreamType_STREAM_TYPE_DIRECT:
+		var req v2pb.DirectRequest
+		_ = proto.Unmarshal(metadata, &req)
+		prefix = "as " + req.GetUser() + ": "
+		name += " " + oneofName(&req, "allowed")
 	}
 	a.add(prefix + name)
 	_ = link.WriteFrame(stream, &v2pb.StreamReject{Code: "unsupported_type", Message: "only written down"})
@@ -424,7 +432,7 @@ func TestFilesInStepsAsTheHostUser(t *testing.T) {
 	li := s.hostUserSession(t)
 	a := &arrivals{seen: map[string]bool{}}
 	sess := s.connect(t, s.here)
-	must(t, s.db.Hosts().SetAgentSupport(t.Context(), s.here.host.AgentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeatureRunAsUser, "file_upload_parts"}}))
+	must(t, s.db.Hosts().SetAgentSupport(t.Context(), s.here.host.AgentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeatureRunAsUser, "file_upload_parts", plugincompat.FeatureDirect}}))
 	go serve(sess, a.receive)
 	a.quiet(t)
 	files := "/api/v1/projects/" + s.here.id + "/agents/" + s.here.host.AgentID + "/fs/"
@@ -456,6 +464,12 @@ func TestFilesInStepsAsTheHostUser(t *testing.T) {
 			t.Errorf("status: %q arrived", what)
 		}
 	}
+	must(t, s.db.AdminSettings().Upsert(t.Context(), settings.KeyDirectEnabled, "true", s.root.ID, time.Now()))
+	must(t, s.db.Projects().SetDirectEnabled(t.Context(), s.here.id, true))
+	if code, up = call(http.MethodPost, files+"uploads/"+id+"/direct", li, "{}"); code != http.StatusBadGateway {
+		t.Errorf("direct: %d %v", code, up)
+	}
+	only("direct", "as deploy: DIRECT upload_id")
 	code, up = call(http.MethodPut, files+"uploads/"+id+"?offset=0&chain="+strings.Repeat("00", 32), li, "abc")
 	if code != http.StatusOK {
 		t.Errorf("part: %d %v", code, up)

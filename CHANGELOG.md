@@ -15,6 +15,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Helm chart. Without it hosts keep working as before. `--stun-listen` (`PLATYPUS_STUN_LISTEN`) chooses another
   address or `off`. API: `public_addresses` of a host. See [the guide](docs/hosts.md#the-public-address). Migration 000153.
 
+- (files) **Copy large files directly between your computer and a host** (#646): `platypus-cli cp` of a single file, both
+  ways, connects the two without the server between if that is at least a quarter faster, and goes back to the server when it
+  breaks or gets slow. Off by default: turn it on under *Admin → Server settings → Direct copies* and in the settings of the
+  project. The server still checks rights and logs each copy. It needs the server's UDP port, or STUN servers in the settings. `cp --no-direct`, and
+  `--no-direct` (`PLATYPUS_AGENT_NO_DIRECT`) of an agent, refuse it. See [the guide](docs/command-line.md#large-files-directly).
+  API: `GET`/`PUT .../projects/{pid}/direct_policy`, `POST .../fs/read/direct`, `POST .../fs/uploads/{id}/direct`. Migration 000156.
+
 ### Changed (v2.5.0)
 
 - (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).

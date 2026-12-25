@@ -56,6 +56,7 @@ export * from "./listeners";
 export * from "./desktops";
 export * from "./tunnels";
 export * from "./relay";
+export * from "./direct";
 export * from "./alerts";
 export * from "./inspections";
 export * from "./schedule";

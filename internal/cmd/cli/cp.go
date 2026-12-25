@@ -18,6 +18,7 @@ import (
 type cpCmd struct {
 	Recursive bool     `short:"r" help:"Copy directories, with all that is in them."`
 	Force     bool     `short:"f" help:"Replace files that are there already."`
+	NoDirect  bool     `help:"Copy through the server only. Without this, a large file goes directly between this computer and the host if the server allows it and it is faster."`
 	Paths     []string `arg:"" name:"path" help:"What to copy, one or more, and at the end where to. HOST:/path is on a host, everything else on this computer."`
 	connection
 }
@@ -91,11 +92,18 @@ func (c *cpCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	client, project, err := c.inProject(rc)
+	way := &directWay{} // of nothing, with --no-direct
+	client, project, err := c.inProject(rc, func(a *account) api.Option {
+		if c.NoDirect {
+			return api.WithTransport(a.transport)
+		}
+		way = newDirectWay(a.transport)
+		return way.option()
+	})
 	if err != nil {
 		return err
 	}
-	cp := &copying{runContext: rc, client: client, project: project, recursive: c.Recursive, force: c.Force}
+	cp := &copying{runContext: rc, way: way, client: client, project: project, recursive: c.Recursive, force: c.Force}
 	if target.host != "" {
 		err = cp.upload(sources, target)
 	} else {
@@ -111,6 +119,7 @@ func (c *cpCmd) Run(rc *runContext) error {
 type copying struct {
 	*runContext
 	client           *platypus.Client
+	way              *directWay
 	project          string
 	recursive, force bool
 	left             int // files that were left out; each was said
@@ -145,7 +154,18 @@ func (cp *copying) options(name string) (opts []platypus.CopyOption, done func()
 		return opts, func() {}
 	}
 	p := &progress{out: cp.errOut, name: name}
-	return append(opts, platypus.OnProgress(p.show)), p.end
+	var size int64
+	before := cp.way.bytes.Load()
+	show := func(done, total int64) {
+		size = total
+		p.show(done, total)
+	}
+	return append(opts, platypus.OnProgress(show)), func() {
+		p.end()
+		if n := cp.way.bytes.Load() - before; n > 0 && size > 0 {
+			cp.say("%s: %d%% went directly between this computer and the host", name, min(n*100/size, 100))
+		}
+	}
 }
 
 // fileError is err for a file that could not be copied. left: it is there

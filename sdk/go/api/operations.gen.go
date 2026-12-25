@@ -1048,6 +1048,26 @@ func (c *Client) FSChmod(ctx context.Context, pid string, agentID string, path s
 	return c.none(ctx, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/mode", query: query(nil, "path", path, "mode", mode)})
 }
 
+// FSDirectDownload: Connect to the host directly for a download
+// For a download that runs. fs_download offers it, to a
+// request with the header X-Direct: 1, in the header X-Direct of its answer, which
+// has the STUN servers to ask; one without a host is this server. The answer here
+// is lines of JSON, the first with what is needed to connect. The connection lasts
+// as long as the request. platypus-cli does all this. Needs files:read.
+// path: Absolute path on the host
+// transfer: The download, from the header X-Transfer-Id of its answer
+func (c *Client) FSDirectDownload(ctx context.Context, pid string, agentID string, path string, transfer string, body *DirectRequestJSON) (*DirectAnswerJSON, error) {
+	return call[DirectAnswerJSON](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/read/direct", query: query(nil, "path", path, "transfer", transfer), body: body})
+}
+
+// FSDirectUpload: Connect to the host directly for an upload in parts
+// As fs_direct_download; fs_upload_start offers it. A part that the host got
+// directly is then reported with fs_upload_part, the header X-Direct-Part: 1, its
+// Content-Digest and no body. Needs files:write.
+func (c *Client) FSDirectUpload(ctx context.Context, pid string, agentID string, id string, body *DirectRequestJSON) (*DirectAnswerJSON, error) {
+	return call[DirectAnswerJSON](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/uploads/" + url.PathEscape(id) + "/direct", body: body})
+}
+
 // FSDownloadQuery is what FSDownload can be asked for.
 type FSDownloadQuery struct {
 	// Start at this byte
@@ -1342,6 +1362,12 @@ func (c *Client) GetControlProof(ctx context.Context, pid string, hid string) (*
 // may be opened, as protocol and port.
 func (c *Client) GetDesktopPolicy(ctx context.Context, pid string) (*DesktopPolicyResponse, error) {
 	return call[DesktopPolicyResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/desktop_policy"})
+}
+
+// GetDirectPolicy: Whether files of a project go directly between hosts and computers
+// Needs projects:read. It works only while the server's switch is on too.
+func (c *Client) GetDirectPolicy(ctx context.Context, pid string) (*DirectPolicy, error) {
+	return call[DirectPolicy](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/direct_policy"})
 }
 
 // GetEnrollmentTokenAnswer is the answer of GetEnrollmentToken.
@@ -4417,6 +4443,12 @@ func (c *Client) SecurityScan(ctx context.Context, pid string, hid string, body 
 // projects:settings.
 func (c *Client) SetDesktopPolicy(ctx context.Context, pid string, body *DesktopPolicyRequest) (*DesktopPolicyResponse, error) {
 	return call[DesktopPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/desktop_policy", body: body})
+}
+
+// SetDirectPolicy: Let files of a project go directly between hosts and computers
+// Switched off, copies go on through the server. Needs projects:settings.
+func (c *Client) SetDirectPolicy(ctx context.Context, pid string, body *DirectPolicyRequest) (*DirectPolicy, error) {
+	return call[DirectPolicy](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/direct_policy", body: body})
 }
 
 // SetHostInventoryPolicy: Set the inventory policy of a host

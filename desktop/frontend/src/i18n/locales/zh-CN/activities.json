@@ -110,6 +110,7 @@
         "disk_space.search": "查找大文件",
         "download.archive": "下载文件夹",
         "download.file": "下载文件",
+        "file.direct": "与电脑直连复制文件",
         "upload.file": "上传文件",
         "transfer.cancel": "取消传输",
         "file.chmod": "修改文件权限",

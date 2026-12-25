@@ -896,6 +896,30 @@ export class Operations {
     }
 
     /**
+     * Connect to the host directly for a download
+     * For a download that runs. fs_download offers it, to a
+     * request with the header X-Direct: 1, in the header X-Direct of its answer, which
+     * has the STUN servers to ask; one without a host is this server. The answer here
+     * is lines of JSON, the first with what is needed to connect. The connection lasts
+     * as long as the request. platypus-cli does all this. Needs files:read.
+     * @param path Absolute path on the host
+     * @param transfer The download, from the header X-Transfer-Id of its answer
+     */
+    fsDirectDownload(pid: string, agentId: string, path: string, transfer: string, body: t.DirectRequestJSON): Promise<t.DirectAnswerJSON> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/fs/read/direct`, { body, query: { path: path, transfer: transfer } });
+    }
+
+    /**
+     * Connect to the host directly for an upload in parts
+     * As fs_direct_download; fs_upload_start offers it. A part that the host got
+     * directly is then reported with fs_upload_part, the header X-Direct-Part: 1, its
+     * Content-Digest and no body. Needs files:write.
+     */
+    fsDirectUpload(pid: string, agentId: string, id: string, body: t.DirectRequestJSON): Promise<t.DirectAnswerJSON> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/fs/uploads/${encodeURIComponent(id)}/direct`, { body });
+    }
+
+    /**
      * Download a file
      * Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken
      * connection, a request with that ID in the header X-Transfer-Id and Range:
@@ -1100,6 +1124,14 @@ export class Operations {
      */
     getDesktopPolicy(pid: string): Promise<t.DesktopPolicyResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/desktop_policy`);
+    }
+
+    /**
+     * Whether files of a project go directly between hosts and computers
+     * Needs projects:read. It works only while the server's switch is on too.
+     */
+    getDirectPolicy(pid: string): Promise<t.DirectPolicy> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/direct_policy`);
     }
 
     /**
@@ -3274,6 +3306,14 @@ export class Operations {
      */
     setDesktopPolicy(pid: string, body: t.DesktopPolicyRequest): Promise<t.DesktopPolicyResponse> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/desktop_policy`, { body });
+    }
+
+    /**
+     * Let files of a project go directly between hosts and computers
+     * Switched off, copies go on through the server. Needs projects:settings.
+     */
+    setDirectPolicy(pid: string, body: t.DirectPolicyRequest): Promise<t.DirectPolicy> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/direct_policy`, { body });
     }
 
     /**

@@ -46,6 +46,7 @@ func TestRefusalsStay(t *testing.T) {
 		{name: "asked for", had: plain, want: with(forwarding, relay), opts: options.Options{NoForwarding: true, NoRelay: true}},
 		{name: "asked for again", had: with(relay), want: with(relay), opts: options.Options{NoRelay: true}},
 		{name: "installed again without it", had: with(forwarding, relay), want: with(forwarding, relay), kept: []string{forwarding, relay}},
+		{name: "no direct connections", had: plain, want: with("--no-direct"), opts: options.Options{NoDirect: true}},
 		{name: "one more", had: with(forwarding), want: with(forwarding, relay), kept: []string{forwarding}, opts: options.Options{NoRelay: true}},
 	} {
 		if got, kept := keepRefusals(tc.had, refusals(&tc.opts)); !slices.Equal(got, tc.want) || !slices.Equal(kept, tc.kept) {

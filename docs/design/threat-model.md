@@ -173,6 +173,20 @@ Newer than the commit above, so without line numbers. The model in detail:
 | FWD-6 | One user cannot use up what a host or the server can carry, and neither a client nor an agent can make the server store or read more than a little. | Limits of tunnels, connections and of what one tunnel keeps in memory (96 MiB), a short header, and a short refusal with a known code, `operations/tunnels.go`, `forward/open.go` |
 | FWD-7 | The CLI sends its token or code only encrypted, or within its own machine. | `internal/cmd/cli/plugin_install_client.go` |
 
+### Direct connections (A1, A2, A4)
+
+Newer than the commit above, so without line numbers. The model in detail:
+[direct connections](direct-connection.md).
+
+| Id | What must hold | Protected by |
+|---|---|---|
+| DIR-1 | It is off until a server admin and an admin of the project turn it on. It gives no right: only a download or an upload that the server already allowed can ask for it. | `operations/ops_direct.go`; `api/handler_file_direct.go` |
+| DIR-2 | The host does only what the server ordered, for one file and as the same user of the host. The computer says only from which byte. | `agent/direct.go`; `proto/v2/direct.proto` |
+| DIR-3 | Each side talks to the other alone, and nobody on the way reads or changes a byte. | TLS 1.3 with a key that each side made for this copy and the server passed on, `direct/quic.go` |
+| DIR-4 | It ends with the access, the switches or the link to the server. | The host ends it with the stream of the order; the server ends that, `api/handler_file_direct.go` |
+| DIR-5 | A user cannot make a host send much to an address that they name. | Small signed packets for a few seconds, to at most 16 addresses, none of them loopback or with a port below 1024, `direct/addresses.go`, `direct/punch.go` |
+| DIR-6 | The server has the entry of the transfer before the first byte. The activity log says when a computer connected, and from which address. | `api/handler_file_direct.go` |
+
 ### Plugins (A4, A5)
 
 The model in detail: [plugin security](../plugins/SECURITY.md).
@@ -245,6 +259,7 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 | R-21 | A false sign-in page can ask for password and code and use both at once. Where a second factor is required, whoever has the password of a user who has not set one up yet can do so first. An access token works without a code. | Require it early; *Admin → Users* shows who has none. Revoke tokens that are not needed. |
 | R-22 | A right password without the code of the second factor leaves no row in the activity log. Accepted: the page always asks in two steps, so every sign-in would leave such a row and hide the ones that matter. | Look at failed sign-ins with a wrong code: whoever made them had the password. Change it. |
 | R-23 | Whoever has the password of a user can keep the codes of that user's app locked with wrong ones, for up to 24 hours at a time. Accepted: a limit that they could not reach would not stop guessing. | Sign in with a recovery code, which works all the same, and change the password. Or an administrator removes the second factor. |
+| R-24 | With direct connections on, whoever may copy a file learns the addresses of its host, and the host theirs. The private ones too, if both name the same public one, which a computer can claim falsely. | Leave the switch off for a project whose hosts' addresses are to stay hidden, or start the agent with `--no-direct`. |
 
 ## What the review tested
 
@@ -259,6 +274,7 @@ other tests or were only read. No outside party took part.
 | Secrets stay out of answers, logs, traces and plain columns of the database (SRV-9, DATA-1) | `internal/server/access/secrets_test.go` |
 | Live events need a ticket; a terminal ends with the access (WEB-2, WEB-4) | `internal/server/access/open_test.go`, `terminal_test.go` |
 | A tunnel ends with the access, on one server and on several replicas; a name that changes its address; the limits (FWD-1 to FWD-6) | `internal/server/access/tunnel_test.go`, `internal/operations/tunnels_test.go`, `internal/forward/address_test.go`, `forward_test.go` |
+| A file goes directly only with both switches and a right to it; the key of another is refused; it ends with the access (DIR-1 to DIR-4) | `internal/operations/ops_direct_test.go`, `internal/api/handler_file_direct_test.go`, `internal/agent/direct_test.go`, `internal/direct/direct_test.go` |
 | Parallel guesses of a password (SRV-6) | `internal/server/access/open_test.go` |
 | Codes used twice or guessed at the same moment, the lock, a lost key; every route with a session that must set up a second factor first (SRV-11) | `internal/server/access/second_factor_test.go` |
 | Frames and handshakes of the link and of enrollment (LINK-1, LINK-3, AGT-2) | `internal/link/fuzz_test.go` |

@@ -36,6 +36,13 @@ var noForwarding atomic.Bool
 // before the agent connects.
 func SetForwarding(on bool) { noForwarding.Store(!on) }
 
+// noDirect: the agent runs with --no-direct.
+var noDirect atomic.Bool
+
+// SetDirect says whether FeatureDirect is announced. Call it before the agent
+// connects.
+func SetDirect(on bool) { noDirect.Store(!on) }
+
 // SupportedFeatures returns the protocol feature flags this agent
 // build implements (see plugincompat.Feature*). Add a flag here when a
 // change that is not a host function needs the server to know which
@@ -94,6 +101,10 @@ func SupportedFeatures() []string {
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)
+	}
+	if !noDirect.Load() {
+		// STREAM_TYPE_DIRECT (internal/agent/direct.go).
+		features = append(features, plugincompat.FeatureDirect)
 	}
 	if runas.Supported {
 		// STREAM_TYPE_AS_USER (internal/agent/runas).

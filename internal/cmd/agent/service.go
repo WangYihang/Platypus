@@ -25,6 +25,9 @@ func refusals(opts *options.Options) (flags []string) {
 	if opts.NoRelay {
 		flags = append(flags, "--no-relay")
 	}
+	if opts.NoDirect {
+		flags = append(flags, "--no-direct")
+	}
 	return flags
 }
 
@@ -33,7 +36,7 @@ func refusals(opts *options.Options) (flags []string) {
 // not lift them.
 func keepRefusals(had, now []string) (args, kept []string) {
 	args = slices.Clone(had)
-	for _, flag := range refusals(&options.Options{NoForwarding: true, NoRelay: true}) {
+	for _, flag := range refusals(&options.Options{NoForwarding: true, NoRelay: true, NoDirect: true}) {
 		switch has, asked := slices.Contains(had, flag), slices.Contains(now, flag); {
 		case has && !asked:
 			kept = append(kept, flag)

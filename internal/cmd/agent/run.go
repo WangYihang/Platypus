@@ -102,6 +102,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	)
 
 	pluginrt.SetForwarding(!opts.NoForwarding)
+	pluginrt.SetDirect(!opts.NoDirect)
 
 	// The plugin runtime is now load-bearing: every RPC handler and
 	// every stream type the agent serves dispatches through a system
@@ -231,6 +232,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
 			TCPConnect:   forwarding(opts),
+			Direct:       directServer(opts, endpoint),
 			DiskSpace:    disks.Handle,
 			End:          end.Handle,
 			OnRelayHosts: reach.Take,
@@ -317,4 +319,13 @@ func forwarding(opts *options.Options) func(context.Context, io.ReadWriteCloser,
 		return nil
 	}
 	return forward.NewConnector().Serve
+}
+
+// directServer is the server, for connections that do not go through it, or
+// empty with --no-direct.
+func directServer(opts *options.Options, endpoint string) string {
+	if opts.NoDirect {
+		return ""
+	}
+	return endpoint
 }

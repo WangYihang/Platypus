@@ -157,6 +157,30 @@ platypus-cli cp web-1:/var/log/syslog web-2:/var/log/dmesg ./logs
 
 A file name with a colon needs a slash in front, such as `./a:b`.
 
+### Large files, directly
+
+A large file can go directly between your computer and the host, so the line of the
+server does not slow it down. This is off until an admin turns it on in two places:
+*Admin → Server settings → Direct copies*, and *Settings → Direct copies* of the project.
+Then `cp` does it by itself:
+
+- The copy begins through the server. If the rest would still take 15 seconds or more,
+  `cp` looks for a direct way meanwhile, and uses it only if it is at least a quarter
+  faster. If it breaks or gets slow, the copy goes on through the server.
+- In a terminal `cp` says at the end how much went directly.
+- It works through most home routers, and with a cloud host. It does not where UDP is
+  blocked, as in many offices, and seldom between a phone's hotspot and a host behind a router.
+- The two find each other with the help of the server's UDP port
+  ([STUN](configuration.md)), so open 9443 for UDP too, or name other
+  STUN servers in the server settings.
+- The server still decides who may copy what, and writes it in the activity log, with the
+  address that the computer connected from. The bytes are encrypted from end to end.
+  Your computer and the host learn each other's IP addresses.
+- Directories from a host (`cp -r host:…`) go through the server.
+
+`cp --no-direct` uses the server only. An agent started with `--no-direct`
+(`PLATYPUS_AGENT_NO_DIRECT`) never connects directly.
+
 ## Open a terminal
 
 `platypus-cli terminal web-1` opens the usual shell of the host;

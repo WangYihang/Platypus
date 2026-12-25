@@ -47,6 +47,7 @@ func TestActivitiesOfAHostHaveWords(t *testing.T) {
 	for _, action := range recordedDirectly(t) {
 		need[action] = true
 	}
+	need["file.direct"] = true // internal/api writes it
 	delete(need, "")
 	for action := range need {
 		if kind, _, _ := strings.Cut(action, "."); kind == "shell" {

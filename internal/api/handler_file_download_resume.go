@@ -45,7 +45,7 @@ func (d *fileDownload) goOn(id string, spec byteRangeSpec, ranged bool) {
 	}
 	// Registered first: somebody who cancels now stops either Resume or this.
 	d.deps.Cancels.Register(id, cancel)
-	defer d.deps.Cancels.Unregister(id)
+	defer d.unregister()
 	if err := d.deps.Recorder.Resume(ctx, id, spec.start); err != nil {
 		writeCutError(c, resumeError(err))
 		return
@@ -54,6 +54,7 @@ func (d *fileDownload) goOn(id string, spec byteRangeSpec, ranged bool) {
 	d.ft.BytesTransferred, d.ft.WireBytes = spec.start, spec.start
 	broadcastTransfer(d.deps, d.ft, []string{d.path})
 
+	offerDirect(c, d.deps, d.files.Host)
 	c.Header("Content-Range", fmt.Sprintf("bytes %d-%d/%d", spec.start, file.size-1, file.size))
 	c.Header("Content-Length", fmt.Sprintf("%d", file.size-spec.start))
 	c.Status(http.StatusPartialContent)
@@ -63,20 +64,10 @@ func (d *fileDownload) goOn(id string, spec byteRangeSpec, ranged bool) {
 // reopen opens the file of the caller's download id at offset, if it is still
 // the same file.
 func (d *fileDownload) reopen(ctx context.Context, id string, offset int64) (*fileRead, error) {
-	if d.deps.Recorder == nil {
-		return nil, operations.Errorf(apierror.CodeNotConfigured, "transfers are not recorded")
+	if err := d.find(ctx, id); err != nil {
+		return nil, err
 	}
-	ft, err := d.deps.Recorder.Get(ctx, id)
-	if err != nil && !errors.Is(err, storage.ErrNotFound) {
-		return nil, &operations.Error{Kind: apierror.CodeInternal, Msg: "transfer lookup", Err: err}
-	}
-	if err != nil || !d.owns(ft) {
-		return nil, operations.Errorf(apierror.CodeNotFound, "you have no such download of this file")
-	}
-	d.ft = ft
-	if ft.SourceMtimeNS == 0 {
-		return nil, resumeError(storage.ErrNotFound)
-	}
+	ft := d.ft
 	mtime, err := d.files.ModTime(ctx, d.path)
 	if err != nil {
 		return nil, err
@@ -87,9 +78,31 @@ func (d *fileDownload) reopen(ctx context.Context, id string, offset int64) (*fi
 	}
 	if mtime != ft.SourceMtimeNS || file.size != ft.TotalBytes {
 		file.close()
-		return nil, operations.Errorf(apierror.CodeConflict, "the file changed since the download began; start again")
+		return nil, errFileChanged()
 	}
 	return file, nil
+}
+
+func errFileChanged() error {
+	return operations.Errorf(apierror.CodeConflict, "the file changed since the download began; start again")
+}
+
+// find sets d.ft to the caller's download id, if it can go on at all.
+func (d *fileDownload) find(ctx context.Context, id string) error {
+	if d.deps.Recorder == nil {
+		return operations.Errorf(apierror.CodeNotConfigured, "transfers are not recorded")
+	}
+	ft, err := d.deps.Recorder.Get(ctx, id)
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return &operations.Error{Kind: apierror.CodeInternal, Msg: "transfer lookup", Err: err}
+	}
+	if err != nil || !d.owns(ft) {
+		return operations.Errorf(apierror.CodeNotFound, "you have no such download of this file")
+	}
+	if d.ft = ft; ft.SourceMtimeNS == 0 {
+		return resumeError(storage.ErrNotFound)
+	}
+	return nil
 }
 
 func (d *fileDownload) owns(ft *storage.FileTransfer) bool {

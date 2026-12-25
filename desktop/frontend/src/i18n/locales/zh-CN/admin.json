@@ -272,6 +272,7 @@
             "vulnerabilities": "已知漏洞",
             "desktops": "远程桌面",
             "relay": "经由其他主机连接",
+            "direct": "直连复制",
             "public_address": "主机的公网地址",
             "backup": "备份",
             "updates": "新版本"
@@ -327,6 +328,7 @@
             "metrics.hours_retention_days": "每小时用量保留时间（天）",
             "desktops.enabled": "远程桌面",
             "relay.enabled": "通过其他主机连接主机",
+            "direct.enabled": "直接复制大文件",
             "public_address.websites": "向网站查询",
             "public_address.stun_servers": "其他 STUN 服务器",
             "tunnels.enabled": "端口转发",
@@ -380,6 +382,7 @@
             "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。",
             "desktops.enabled": "允许已开启此功能的项目在浏览器中显示主机的桌面。关闭后，所有打开的桌面都会结束。",
             "relay.enabled": "允许已开启此功能的项目中的主机，为无法连接服务端的主机转接。关闭后，这些主机会离线。",
+            "direct.enabled": "在开启此功能的项目中，用 platypus-cli cp 复制大文件时，如果用户电脑与主机直连更快，就不经过服务端。权限仍由服务端检查，操作仍有记录。双方会知道对方的 IP 地址。",
             "public_address.websites": "无法从 agent 的连接或通过 STUN 得到主机的公网地址时，agent 会向 api.ipify.org 查询，失败后再向 ident.me 查询。关闭后，部分主机可能没有公网地址。",
             "public_address.stun_servers": "agent 还会通过 UDP 向这些服务器查询公网地址，例如 stun.example.com:3478。每行一个，最多 5 个。这些服务器会看到主机的地址。",
             "tunnels.enabled": "开启了端口转发的项目，可以通过自己的主机转发到项目允许的目标。关闭后，所有打开的隧道都会结束。",

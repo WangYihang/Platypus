@@ -2438,6 +2438,36 @@ type DirState struct {
 	UID    int64  `json:"uid,omitzero"`
 }
 
+type DirectAnswerJSON struct {
+	// Ended is why the connection is over; the last line.
+	Ended string `json:"ended,omitzero"`
+	// Key of the agent.
+	Key []byte   `json:"key,omitzero"`
+	Own []string `json:"own,omitzero"`
+	// Secret signs the packets that look for a way.
+	Secret []byte   `json:"secret,omitzero"`
+	Seen   []string `json:"seen,omitzero"`
+}
+
+type DirectPolicy struct {
+	Enabled bool `json:"enabled"`
+	// ServerEnabled is the switch of the server.
+	ServerEnabled bool `json:"server_enabled"`
+}
+
+type DirectPolicyRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+type DirectRequestJSON struct {
+	// Key is its Ed25519 public key for this connection.
+	Key []byte `json:"key"`
+	// Own are the addresses of the computer itself.
+	Own []string `json:"own"`
+	// Seen are its addresses (ip:port) as STUN servers see them.
+	Seen []string `json:"seen"`
+}
+
 type Disk struct {
 	Health      *Health     `json:"health,omitzero"`
 	Kind        string      `json:"kind"`

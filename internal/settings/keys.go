@@ -99,6 +99,8 @@ const (
 
 	KeyRelayEnabled = "relay.enabled"
 
+	KeyDirectEnabled = "direct.enabled"
+
 	// How agents find the public address of their host.
 	KeyPublicAddressWebsites    = "public_address.websites"
 	KeyPublicAddressSTUNServers = "public_address.stun_servers"
@@ -167,6 +169,7 @@ const (
 	DefaultTunnelsEnabled               = false
 	DefaultDesktopsEnabled              = false
 	DefaultRelayEnabled                 = false
+	DefaultDirectEnabled                = false
 	DefaultPublicAddressWebsites        = true
 	DefaultTunnelsMaxPerUser            = 5
 	DefaultTunnelsMaxPerHost            = 10

@@ -592,7 +592,7 @@ func (s *accessServer) rowsOf(t *testing.T, p *accessProject) map[string]string 
 // comparisons, which TestAHiddenHostInAQueryOrABody asks for, the export of what
 // a search shows, and those that need a connected agent or a newer release.
 var sameWithAnotherHost = strings.Fields(`
-	desktop_policy displays members tunnel_policy roles ready_scripts inventory/file-watch inventory/policy
+	desktop_policy direct_policy displays members tunnel_policy roles ready_scripts inventory/file-watch inventory/policy
 	inventory/compare inventory/compare/export
 	inventory/env/export
 	agent_upgrades/summary topology/traffic

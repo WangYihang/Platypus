@@ -125,6 +125,10 @@ const (
 	// commands, and on Linux for files (docs/design/run-as-user.md). Not on Windows. That it can
 	// become a user, it says only when asked: it has to run as root.
 	FeatureRunAsUser = "run_as_user"
+	// FeatureDirect: the agent serves STREAM_TYPE_DIRECT, files that go
+	// directly between it and the computer of a user (#646). One started with
+	// --no-direct rejects the stream type.
+	FeatureDirect = "direct"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

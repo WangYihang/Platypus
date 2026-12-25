@@ -101,6 +101,13 @@
         "refuses": "Its agent refuses, as it was started with --no-relay",
         "allowNamed": "Allow {{host}} to connect others"
     },
+    "direct": {
+        "title": "Direct copies",
+        "switch": "Copy large files directly",
+        "what": "platypus-cli cp copies a large file directly between the user's computer and the host when that is faster, and through the server otherwise. The server still decides who may, and logs it. The user's computer and the host learn each other's IP addresses.",
+        "on": "Large files can be copied directly now",
+        "off": "Files are copied only through the server now"
+    },
     "displays": {
         "title": "the displays",
         "what": "A display on a wall shows this project with a link of its own. Nobody is signed in there.",

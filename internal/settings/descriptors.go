@@ -320,6 +320,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
 	},
 	{
+		Key:         KeyDirectEnabled,
+		Type:        typeBool,
+		Section:     "direct",
+		Label:       "Direct connections",
+		Description: "In projects that turn it on, platypus-cli cp copies large files directly between the user's computer and the host when that is faster. The server still decides who may, and logs it. The two learn each other's IP addresses.",
+	},
+	{
 		Key:         KeyPublicAddressWebsites,
 		Type:        typeBool,
 		Section:     "public_address",
@@ -505,6 +512,7 @@ var boolDefaults = map[string]bool{
 	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
 	KeyDesktopsEnabled:               DefaultDesktopsEnabled,
 	KeyRelayEnabled:                  DefaultRelayEnabled,
+	KeyDirectEnabled:                 DefaultDirectEnabled,
 	KeyPublicAddressWebsites:         DefaultPublicAddressWebsites,
 	KeyVulnerabilitiesEnabled:        DefaultVulnerabilitiesEnabled,
 	KeyVulnerabilitiesDownload:       DefaultVulnerabilitiesDownload,

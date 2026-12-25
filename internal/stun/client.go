@@ -21,9 +21,7 @@ func Ask(ctx context.Context, network, server string) (netip.AddrPort, error) {
 	defer func() { _ = conn.Close() }()
 	defer context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })()
 
-	var id ID
-	_, _ = rand.Read(id[:]) // it never fails
-	q := request(id)
+	id, q := Question()
 	if _, err := conn.Write(q); err != nil {
 		return netip.AddrPort{}, err
 	}
@@ -39,3 +37,12 @@ func Ask(ctx context.Context, network, server string) (netip.AddrPort, error) {
 		}
 	}
 }
+
+// Question is a question to send from a socket that has other uses too.
+func Question() (id ID, packet []byte) {
+	_, _ = rand.Read(id[:]) // it never fails
+	return id, request(id)
+}
+
+// Answer reads the address out of the answer to the question id.
+func Answer(packet []byte, id ID) (netip.AddrPort, error) { return parseAnswer(packet, id) }

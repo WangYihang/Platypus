@@ -157,6 +157,10 @@ network you trust.
 - [Hosts behind other hosts](hosts-behind-hosts.md) is off. Once it is on for the
   server and a project, every host of the project listens on port 7420: open it
   between the hosts only. An agent started with `--no-relay` never connects others.
+- [Direct copies](command-line.md#large-files-directly) are off. Once they are on for the server
+  and a project, a user who may copy a file learns the IP addresses of the host, and
+  the host sends a few small UDP packets to the addresses that the user's computer names. Nobody else can
+  connect: the keys are for one copy. An agent started with `--no-direct` never does it.
 - *Admin → Settings → Recordings* sets whether terminals and
   [desktops](remote-desktop.md#the-recording) are recorded. Changes are in the activity log; it can be downloaded.
 

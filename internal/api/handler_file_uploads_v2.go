@@ -121,6 +121,7 @@ func startFileUpload(deps FileArchiveDeps) gin.HandlerFunc {
 			writeCutError(c, err)
 			return
 		}
+		offerDirect(c, deps, files.Host)
 		c.JSON(http.StatusCreated, st)
 	}
 }
@@ -206,6 +207,7 @@ func fileUploadPart(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		st, err := deps.Uploads.Part(c.Request.Context(), files, userID, operations.UploadPart{
 			ID: c.Param("id"), Offset: offset, Chain: c.Query("chain"), Length: c.Request.ContentLength, Digest: digest,
+			Arrived: c.GetHeader(directPartHeader) != "",
 		}, newUploadBody(c))
 		if err != nil {
 			writeCutError(c, err)

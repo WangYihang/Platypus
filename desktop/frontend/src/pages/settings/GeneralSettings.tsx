@@ -15,6 +15,7 @@ import { useAccess } from "@/lib/useAccess";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
+import DirectCard from "./DirectCard";
 import RelayCard from "./RelayCard";
 
 // GeneralSettings is the project's identity, how its hosts connect and, for who may delete it, its
@@ -46,6 +47,7 @@ export default function GeneralSettings() {
                 />
             </Card>
             <RelayCard project={project} />
+            <DirectCard project={project} />
             {can("projects:delete") && (
                 <Card header={<span className="text-danger">{t("settings:general.danger")}</span>}>
                     <SettingRow

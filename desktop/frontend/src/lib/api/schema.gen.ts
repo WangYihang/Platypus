@@ -2612,6 +2612,36 @@ export interface DirState {
     uid?: number;
 }
 
+export interface DirectAnswerJSON {
+    /** Ended is why the connection is over; the last line. */
+    ended?: string;
+    /** Key of the agent. */
+    key?: string;
+    own?: string[];
+    /** Secret signs the packets that look for a way. */
+    secret?: string;
+    seen?: string[];
+}
+
+export interface DirectPolicy {
+    enabled: boolean;
+    /** ServerEnabled is the switch of the server. */
+    server_enabled: boolean;
+}
+
+export interface DirectPolicyRequest {
+    enabled: boolean;
+}
+
+export interface DirectRequestJSON {
+    /** Key is its Ed25519 public key for this connection. */
+    key: string;
+    /** Own are the addresses of the computer itself. */
+    own: string[];
+    /** Seen are its addresses (ip:port) as STUN servers see them. */
+    seen: string[];
+}
+
 export interface Disk {
     health?: Health;
     kind: string;

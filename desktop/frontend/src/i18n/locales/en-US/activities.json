@@ -110,6 +110,7 @@
         "disk_space.search": "Search for large files",
         "download.archive": "Download folder",
         "download.file": "Download file",
+        "file.direct": "Copy directly from or to a computer",
         "upload.file": "Upload file",
         "transfer.cancel": "Cancel transfer",
         "file.chmod": "Change file permissions",
