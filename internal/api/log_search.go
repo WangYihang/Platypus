@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -82,6 +83,10 @@ func (h *HostsHandler) SearchLogs(c *gin.Context) {
 	}
 }
 
+// ndjsonPatience is how long a client may take for a line. The computer may be
+// asleep, and a search holds a place that others wait for.
+var ndjsonPatience = 30 * time.Second
+
 // ndjson answers with a line of JSON at a time.
 type ndjson struct {
 	c       *gin.Context
@@ -95,6 +100,9 @@ func (n *ndjson) send(v any) {
 		n.c.Header("Cache-Control", "no-store")
 		n.c.Header("X-Accel-Buffering", "no") // nginx would keep the lines back
 	}
+	out := http.NewResponseController(n.c.Writer)
+	_ = out.SetWriteDeadline(time.Now().Add(ndjsonPatience))
+	defer func() { _ = out.SetWriteDeadline(time.Time{}) }() // the connection may be used again
 	_ = json.NewEncoder(n.c.Writer).Encode(v)
 	n.c.Writer.Flush()
 }
