@@ -171,8 +171,9 @@ In the API: `POST /api/v1/projects/{pid}/logs/search`.
 ## The host map
 
 *Hosts → Map* shows where the hosts are, on a flat map or a **globe**. Each marker has
-the number of hosts at that place; the green part of its ring is the share that is online. Click it to
-open these hosts.
+the number of hosts at that place; the grey part of its ring is the share that is offline. With
+open [alerts](alerts.md) it has their number too, and is amber or red if one is medium or higher. Click it to
+open these hosts. Close up, the flat map has the names of large cities, to show where one is.
 
 ![The hosts on a map, with the number of hosts at each place, and the list of the places beside it](screenshots/hosts-map.webp)
 
@@ -199,8 +200,17 @@ problem, and what to do about it:
 
 After 7 days a host is no longer in the *Offline* row. Archive a host that is gone for good, or [remove](agent-link.md#stopping-an-agent-or-removing-a-host) it with its agent. Archived hosts are never counted.
 
-Below it, **Hosts** shows the [map](#the-host-map) or the **topology**: a card for each host
-with a line to the server.
+Below it, **Hosts** shows the [map](#the-host-map) or the **topology**. It is the flat map of the area where
+the hosts are, or the topology if they are all in one place, or if more than half of them are connected
+[through other hosts](hosts-behind-hosts.md). Another view that you choose stays, in this browser; choosing
+the first one again leaves it to the hosts again.
+
+Beside the map is each place with its number of hosts, how many are offline, and the open alerts, those
+with a problem first. Click a place to move the map there and list its hosts. **Unknown location** has the hosts
+without a known place. The alerts are the open ones that you may read, as on the *Alerts* page:
+muted ones count, acknowledged ones do not.
+
+The topology has a card for each host with a line to the server.
 
 | Line | Meaning |
 |---|---|

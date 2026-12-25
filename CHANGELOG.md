@@ -5,6 +5,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.3.0)
+
+- (ui) **The hosts on the project overview** (#675): the map is of the area where the hosts are, and beside it is each place with its hosts,
+  how many are offline and their open alerts, those with a problem first. A click on a place moves the map there and lists its hosts. The first view is
+  the flat map, or the topology if all hosts are in one place or more than half of them are connected through others; what is chosen instead stays. With up to
+  6 hosts the card is lower. The markers show open alerts and near places apart, and the flat map has names of large cities, on *Hosts → Map* too. API:
+  `hosts/places` has `alerts` and `worst_alert` of each place, of the alerts the caller may read, and `through_others`. See
+  [the guide](docs/hosts.md#the-project-overview).
+
 ### Added (v2.2.0)
 
 - (roles) **Run as a chosen user of the host** (#618): a role for projects can name a user of the
