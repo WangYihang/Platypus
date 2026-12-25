@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 )
 
 // connections are few, as each of them is told to refuse writes, and enough
@@ -17,7 +16,7 @@ const connections = 8
 func BlockWrites(tb testing.TB, db *storage.DB) (allow func()) {
 	tb.Helper()
 	block, free := `PRAGMA query_only = ON`, `PRAGMA query_only = OFF`
-	if pgtest.Enabled() {
+	if db.Dialect.Name() == "postgres" {
 		block, free = `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`, `SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE`
 	}
 	db.LimitConnections(connections)

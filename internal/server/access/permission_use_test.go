@@ -62,9 +62,10 @@ func TestWhatIsNotUsedIsNotNeeded(t *testing.T) {
 			t.Errorf("%s: only %v noted, but with these: %s", name, used, few)
 		}
 		// can_edit and its like only tell a page what to offer. These two are about the
-		// token itself, the activities soon have these calls too, and some answers
+		// token itself, the activities soon have these calls too, the disk of the server
+		// has another free space each time, and some answers
 		// differ each time. The second may change between two calls, too.
-		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || strings.Contains(name, "/activities") {
+		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || name == "GET /api/v1/admin/storage" || strings.Contains(name, "/activities") {
 			continue
 		}
 		body, again, few = canFlag.ReplaceAllString(body, ""), canFlag.ReplaceAllString(again, ""), canFlag.ReplaceAllString(few, "")
