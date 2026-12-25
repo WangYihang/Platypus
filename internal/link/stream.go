@@ -3,6 +3,7 @@ package link
 import (
 	"errors"
 	"io"
+	"net"
 	"sync"
 	"time"
 
@@ -15,6 +16,47 @@ import (
 type stream struct {
 	*yamux.Stream
 	calls *calls
+}
+
+// Mux is a yamux session with streams of that kind.
+type Mux struct {
+	*yamux.Session
+	calls calls
+}
+
+// NewMux begins a session on conn: role is yamux.Client or yamux.Server.
+func NewMux(conn net.Conn, cfg *yamux.Config, role func(io.ReadWriteCloser, *yamux.Config) (*yamux.Session, error)) (*Mux, error) {
+	m := &Mux{}
+	sess, err := role(&muxConn{Conn: conn, calls: &m.calls}, cfg)
+	if err != nil {
+		return nil, err
+	}
+	m.Session = sess
+	return m, nil
+}
+
+// OpenStream opens a stream.
+func (m *Mux) OpenStream() (net.Conn, error) { return m.stream(m.Session.OpenStream()) }
+
+// AcceptStream waits for a stream of the peer.
+func (m *Mux) AcceptStream() (net.Conn, error) { return m.stream(m.Session.AcceptStream()) }
+
+func (m *Mux) stream(st *yamux.Stream, err error) (net.Conn, error) {
+	if err != nil {
+		return nil, err
+	}
+	return &stream{Stream: st, calls: &m.calls}, nil
+}
+
+// muxConn ends the calls when yamux closes it, which it does first of all.
+type muxConn struct {
+	net.Conn
+	calls *calls
+}
+
+func (c *muxConn) Close() error {
+	c.calls.end()
+	return c.Conn.Close()
 }
 
 // calls are the streams of a session with a Read or Write under way.

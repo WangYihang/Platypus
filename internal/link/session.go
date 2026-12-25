@@ -21,7 +21,7 @@ import (
 // linkSessionID is only for logs: the server sets it after Register and every
 // StreamHeader carries it. It stays empty on the agent.
 type Session struct {
-	sess *yamux.Session
+	sess *Mux
 	// client marks a Session made by Dial: closing it reports
 	// StateDisconnected to the client observer.
 	client bool
@@ -50,9 +50,6 @@ type Session struct {
 
 	// counted counts the bytes of a local session, see Traffic.
 	counted *countedConn
-
-	// calls end with the session, see stream.
-	calls calls
 }
 
 // ErrLinkMoving is returned when opening a stream on a link the server
@@ -97,7 +94,7 @@ func (s *Session) openTracked() (net.Conn, error) {
 		s.active.Add(-1)
 		return nil, err
 	}
-	return s.budgeted(&trackedStream{stream: s.stream(st), s: s}), nil
+	return s.budgeted(&trackedStream{Conn: st, s: s}), nil
 }
 
 // budgeted makes the writes of a stream keep to the budget, if there is one.
@@ -111,17 +108,15 @@ func (s *Session) budgeted(st net.Conn) net.Conn {
 // trackedStream is a yamux stream (deadlines included) whose Close
 // leaves the session's active count once.
 type trackedStream struct {
-	*stream
+	net.Conn
 	s    *Session
 	once sync.Once
 }
 
 func (t *trackedStream) Close() error {
 	t.once.Do(func() { t.s.active.Add(-1) })
-	return t.Stream.Close()
+	return t.Conn.Close()
 }
-
-func (s *Session) stream(st *yamux.Stream) *stream { return &stream{Stream: st, calls: &s.calls} }
 
 // StreamOpener opens a raw stream to an agent whose link lives
 // elsewhere: the bytes written go to the agent as if written on a
@@ -202,13 +197,12 @@ func NewLimitedServerSession(conn net.Conn, waiting int, closing time.Duration) 
 func newSession(conn net.Conn, mux func(io.ReadWriteCloser, *yamux.Config) (*yamux.Session, error)) (*Session, error) {
 	cfg := yamux.DefaultConfig()
 	cfg.LogOutput = io.Discard // silence yamux's periodic info logs
-	s := &Session{}
-	s.counted = &countedConn{Conn: conn, onClose: s.calls.end}
+	s := &Session{counted: &countedConn{Conn: conn}}
 	if c, ok := conn.(*secureConn); ok && c.budget {
 		cfg.MaxStreamWindowSize = sharedWindow
 		s.arrivals = &arrivals{budget: newBudget(), open: s.openArrivals}
 	}
-	sess, err := mux(s.counted, cfg)
+	sess, err := NewMux(s.counted, cfg, mux)
 	if err != nil {
 		return nil, fmt.Errorf("link: yamux: %w", err)
 	}
@@ -398,7 +392,7 @@ func (s *Session) AcceptRaw() (net.Conn, error) {
 		}
 		return nil, fmt.Errorf("link: accept stream: %w", err)
 	}
-	return s.stream(st), nil
+	return st, nil
 }
 
 // Begin reads the StreamHeader of a stream from AcceptRaw, and returns the
@@ -449,11 +443,10 @@ func (s *Session) SendDrain(reconnectWithin time.Duration, reason string, wait t
 	if s.opener != nil {
 		return errors.New("link: SendDrain on a remote session")
 	}
-	opened, err := s.sess.OpenStream()
+	st, err := s.sess.OpenStream()
 	if err != nil {
 		return fmt.Errorf("link: open drain stream: %w", err)
 	}
-	st := s.stream(opened)
 	defer func() { _ = st.Close() }()
 	meta, err := proto.Marshal(&v2pb.LinkDrain{
 		ReconnectWithinMs: uint32(reconnectWithin.Milliseconds()), //nolint:gosec // G115: a few seconds
