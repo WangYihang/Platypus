@@ -11,8 +11,13 @@ import (
 // MandatorySystemPlugins is what every host gets, whatever was chosen for it:
 // the plugins behind the pages of a host. The manifest's os_targets decide
 // which of them fit a system. One that is missing from the bundle is skipped,
-// and the collection status says so.
+// and the collection status says so. They are installed in this order.
 var MandatorySystemPlugins = []string{
+	// Terminals, commands and files: people wait for these on a new host.
+	"com.platypus.sys-process",
+	"com.platypus.sys-files-read",
+	"com.platypus.sys-files-write",
+
 	// Core host info, inventory and bootstrap persistence.
 	"com.platypus.sys-info",
 	inventory.EnvPluginID,
@@ -31,10 +36,7 @@ var MandatorySystemPlugins = []string{
 	SysHomeProofPluginID,
 	SysCronRebootPluginID,
 
-	// File browsing/management, shell sessions, and process list.
-	"com.platypus.sys-files-read",
-	"com.platypus.sys-files-write",
-	"com.platypus.sys-process",
+	// Process list.
 	"com.platypus.sys-procs-linux",
 	"com.platypus.sys-procs-darwin",
 	"com.platypus.sys-procs-windows",

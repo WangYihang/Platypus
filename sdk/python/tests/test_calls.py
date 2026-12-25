@@ -67,7 +67,7 @@ CALLS: dict[str, Callable[[Client, dict[str, Any], Path], Any]] = {
     "host.upload": upload,
     "host.download": download,
 }
-KINDS = {errors.Ambiguous: "ambiguous", errors.FilterError: "filter", errors.NotRun: "not_run", FileExistsError: "exists"}
+KINDS = {errors.Ambiguous: "ambiguous", errors.FilterError: "filter", FileExistsError: "exists"}
 
 
 def kind(error: Exception) -> str:

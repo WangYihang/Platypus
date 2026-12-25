@@ -246,7 +246,7 @@ func TestServerExec(t *testing.T) {
 		"one host":          {[]string{name, "--", "sh", "-c", "echo out; echo err >&2; exit 7"}, 7, "out\n", "err\n"},
 		"a shell":           {[]string{name, "--shell", "--", "echo a | tr a b"}, 0, "b\n", ""},
 		"flags of its own":  {[]string{name, "--", "echo", "--json", "--"}, 0, "--json --\n", ""},
-		"no such program":   {[]string{name, "--", "/no/such"}, exitNotRun, "", "did not run"},
+		"no such program":   {[]string{name, "--", "/no/such"}, exitNotRun, "", "could not run"},
 		"no such host":      {[]string{"nobody", "--", "true"}, exitNotRun, "", "not found"},
 		"every host":        {[]string{"--all", "--yes", "--", "echo", "hi"}, 0, name + " | hi\n", "1 succeeded."},
 		"it fails on some":  {[]string{"--all", "--yes", "--shell", "--", "echo x; exit 3"}, exitNotAll, name + " | x\n", "exit code 3"},

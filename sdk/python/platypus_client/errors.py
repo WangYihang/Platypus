@@ -22,10 +22,6 @@ class FilterError(PlatypusError, ValueError):
     """A filter that says nothing, where that could reach more hosts than meant."""
 
 
-class NotRun(PlatypusError):
-    """The host could not run the command."""
-
-
 class TerminalError(PlatypusError):
     """A terminal ended, and not because its shell did. code and reason are those
     of the WebSocket: open_terminal in the API lists them."""
@@ -72,6 +68,9 @@ class PublisherKeyConflict(ApiError): code = "publisher_key_conflict"
 class ScopeChangeNeedsApproval(ApiError): code = "scope_change_needs_approval"
 class ManifestNotSigned(ApiError): code = "manifest_not_signed"
 class BuildChanged(ApiError): code = "build_changed"
+class HostUserUnavailable(ApiError): code = "host_user_unavailable"
+class HostPreparing(ApiError): code = "host_preparing"
+class NotRun(ApiError): code = "not_run"
 class WouldDelete(ApiError): code = "would_delete"
 class UploadPosition(ApiError): code = "upload_position"
 class Gone(ApiError): code = "gone"

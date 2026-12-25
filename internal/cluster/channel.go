@@ -74,6 +74,8 @@ type response struct {
 	Code          string `json:"code,omitempty"`
 	Error         string `json:"error,omitempty"`
 	LinkSessionID string `json:"link_session_id,omitempty"`
+	// Preparing is link.Session.Preparing of the agent.
+	Preparing bool `json:"preparing,omitempty"`
 }
 
 func writeFrame(w io.Writer, v any) error {
@@ -212,7 +214,7 @@ func (n *Node) serveAgentStream(st *yamux.Stream, req request) {
 		_ = st.Close()
 		return
 	}
-	if err := writeFrame(st, response{OK: true, LinkSessionID: lsid}); err != nil {
+	if err := writeFrame(st, response{OK: true, LinkSessionID: lsid, Preparing: sess.Preparing()}); err != nil {
 		_ = agent.Close()
 		_ = st.Close()
 		return

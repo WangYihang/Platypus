@@ -31,22 +31,56 @@ type AgentStreams struct {
 func Streams(sess *link.Session, as authz.HostUser) *AgentStreams { return &AgentStreams{sess, as} }
 
 // OpenContext is link.Session.OpenContext. As a user of the host it opens only
-// what the agent does as one, and the first read may give a *HostUserError.
+// what the agent does as one. The first read may give a *HostUserError or a
+// *PluginMissingError; for a plugin that is being installed it waits a little.
 func (a *AgentStreams) OpenContext(ctx context.Context, typ v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error) {
+	ofPlugin := slices.Contains(streamsOfPlugins, typ)
 	typ, metadata, err := asUser(a.as, typ, metadata)
 	if err != nil {
 		return nil, &link.NotSentError{Err: err}
 	}
-	stream, err := a.sess.OpenContext(ctx, typ, metadata, correlationID)
-	if err != nil || a.as.Name() == "" {
-		return stream, err
+	for until := time.Now().Add(pluginWait); ; {
+		coming := a.sess.Preparing()
+		stream, err := a.sess.OpenContext(ctx, typ, metadata, correlationID)
+		if err != nil || a.as.Name() == "" && !ofPlugin {
+			return stream, err
+		}
+		s := &answerStream{ReadWriteCloser: stream}
+		// Asked twice: it may end meanwhile, and another replica's is known now.
+		if !ofPlugin || !coming && !a.sess.Preparing() {
+			return s, nil
+		}
+		s.begin()
+		missing, ok := errors.AsType[*PluginMissingError](s.err)
+		if !ok {
+			return s, nil
+		}
+		_ = stream.Close()
+		if !pluginPause(ctx, until) {
+			missing.Coming = true
+			return s, nil
+		}
 	}
-	return &userStream{ReadWriteCloser: stream}, nil
 }
 
 // CallRPC is link.CallRPC. An agent that cannot do it as the user of the host
-// did not do it at all, and the error is a *HostUserError.
+// did not do it at all, and the error is a *HostUserError. For a plugin that is
+// being installed it waits a little; if that was not enough, the error is a
+// *PluginMissingError.
 func (a *AgentStreams) CallRPC(ctx context.Context, req *v2pb.RpcRequest, correlationID string) (*v2pb.RpcResponse, error) {
+	for until := time.Now().Add(pluginWait); ; {
+		coming := a.sess.Preparing()
+		resp, err := a.callOnce(ctx, req, correlationID)
+		if err != nil || !rpcAsUser(req) || !lacksPlugin(resp) || !coming && !a.sess.Preparing() {
+			return resp, err
+		}
+		if !pluginPause(ctx, until) {
+			return nil, &PluginMissingError{Coming: true}
+		}
+	}
+}
+
+func (a *AgentStreams) callOnce(ctx context.Context, req *v2pb.RpcRequest, correlationID string) (*v2pb.RpcResponse, error) {
 	if a.as.Name() != "" && !rpcAsUser(req) {
 		return nil, &link.NotSentError{Err: fmt.Errorf("core: %T is not done as a user of the host", req.GetPayload())}
 	}
@@ -61,7 +95,7 @@ func (a *AgentStreams) CallRPC(ctx context.Context, req *v2pb.RpcRequest, correl
 	if err != nil {
 		return nil, err
 	}
-	if refused := hostUserError(resp); refused != nil {
+	if refused := refusalAsAnswer(resp); refused != nil {
 		return nil, refused
 	}
 	return resp, nil
@@ -117,27 +151,33 @@ func (e *HostUserError) Error() string {
 // maxReject is more than a StreamReject has.
 const maxReject = 64 << 10
 
-// userStream is a stream of a user of the host. Its first read fails with a
-// *HostUserError if the agent refused to work as that user.
-type userStream struct {
+// answerStream is a stream that begins with an answer. Its first read fails with
+// a *HostUserError or a *PluginMissingError if the agent refused.
+type answerStream struct {
 	io.ReadWriteCloser
 	begun bool
 	ahead []byte // read but not given to the caller yet
 	err   error  // what comes after ahead, once
+	// refused: err is the answer, and stays.
+	refused bool
 }
 
-func (s *userStream) Read(p []byte) (int, error) {
+func (s *answerStream) begin() {
 	if !s.begun {
 		s.begun = true
 		s.readFirst()
 	}
+}
+
+func (s *answerStream) Read(p []byte) (int, error) {
+	s.begin()
 	if len(s.ahead) > 0 {
 		n := copy(p, s.ahead)
 		s.ahead = s.ahead[n:]
 		return n, nil
 	}
 	if err := s.err; err != nil {
-		if _, refused := errors.AsType[*HostUserError](err); !refused {
+		if !s.refused {
 			s.err = nil // such as a deadline, which may move
 		}
 		return 0, err
@@ -146,7 +186,7 @@ func (s *userStream) Read(p []byte) (int, error) {
 }
 
 // readFirst looks at the first frame, unless it is too big for a refusal.
-func (s *userStream) readFirst() {
+func (s *answerStream) readFirst() {
 	var size [4]byte
 	n, err := io.ReadFull(s.ReadWriteCloser, size[:])
 	s.ahead, s.err = size[:n], err
@@ -157,7 +197,7 @@ func (s *userStream) readFirst() {
 	frame := make([]byte, length)
 	n, err = io.ReadFull(s.ReadWriteCloser, frame)
 	if refused := refusalIn(frame[:n]); err == nil && refused != nil {
-		s.ahead, s.err = nil, refused
+		s.ahead, s.err, s.refused = nil, refused, true
 		return
 	}
 	s.ahead, s.err = append(s.ahead, frame[:n]...), err
@@ -166,7 +206,7 @@ func (s *userStream) readFirst() {
 // The deadlines are for link.EndStream and for whoever ends a read or a write.
 
 // SetDeadline passes the deadline on.
-func (s *userStream) SetDeadline(t time.Time) error {
+func (s *answerStream) SetDeadline(t time.Time) error {
 	if d, ok := s.ReadWriteCloser.(interface{ SetDeadline(time.Time) error }); ok {
 		return d.SetDeadline(t)
 	}
@@ -174,7 +214,7 @@ func (s *userStream) SetDeadline(t time.Time) error {
 }
 
 // SetReadDeadline passes the deadline on.
-func (s *userStream) SetReadDeadline(t time.Time) error {
+func (s *answerStream) SetReadDeadline(t time.Time) error {
 	if d, ok := s.ReadWriteCloser.(interface{ SetReadDeadline(time.Time) error }); ok {
 		return d.SetReadDeadline(t)
 	}
@@ -182,16 +222,16 @@ func (s *userStream) SetReadDeadline(t time.Time) error {
 }
 
 // SetWriteDeadline passes the deadline on.
-func (s *userStream) SetWriteDeadline(t time.Time) error {
+func (s *answerStream) SetWriteDeadline(t time.Time) error {
 	if d, ok := s.ReadWriteCloser.(interface{ SetWriteDeadline(time.Time) error }); ok {
 		return d.SetWriteDeadline(t)
 	}
 	return errors.ErrUnsupported
 }
 
-// hostUserError finds a StreamReject that was read as answer. The fields that
+// refusalAsAnswer finds a StreamReject that was read as answer. The fields that
 // answer does not have are still in it.
-func hostUserError(answer proto.Message) *HostUserError {
+func refusalAsAnswer(answer proto.Message) error {
 	raw, err := proto.Marshal(answer)
 	if err != nil {
 		return nil
@@ -200,9 +240,15 @@ func hostUserError(answer proto.Message) *HostUserError {
 }
 
 // refusalIn is the refusal in a frame, or nil.
-func refusalIn(frame []byte) *HostUserError {
+func refusalIn(frame []byte) error {
 	var rej v2pb.StreamReject
-	if proto.Unmarshal(frame, &rej) != nil || !hostuser.IsCode(rej.GetCode()) {
+	if proto.Unmarshal(frame, &rej) != nil {
+		return nil
+	}
+	if rej.GetCode() == noPlugin {
+		return &PluginMissingError{Message: rej.GetMessage()}
+	}
+	if !hostuser.IsCode(rej.GetCode()) {
 		return nil
 	}
 	return &HostUserError{Code: rej.GetCode(), Message: rej.GetMessage()}

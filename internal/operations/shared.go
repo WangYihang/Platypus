@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -68,6 +69,9 @@ func (s *Service) sharedTerminal(ctx context.Context, c *Call, req *SharedReques
 	host, err := s.db.Hosts().GetByID(ctx, w.HostID)
 	if err != nil {
 		return nil, nil, lookupError(err, PersonalTerminal, "get host")
+	}
+	if seen, err := s.db.Hosts().Reached(ctx, c.visible(), host.ID); err != nil || !seen[host.ID] {
+		return nil, nil, lookupError(cmp.Or(err, storage.ErrNotFound), PersonalTerminal, "get host")
 	}
 	c.setTarget("agent", host.AgentID, "")
 	c.setMeta(w.Kind, w.ID)

@@ -41,6 +41,9 @@ type Session struct {
 	active atomic.Int64
 	moving atomic.Bool
 
+	// preparing, see SetPreparing.
+	preparing atomic.Bool
+
 	// arrivals, unless nil, keeps the budget of what the streams may send at
 	// once. Both sides have one or neither: see Hello.Budget.
 	arrivals *arrivals
@@ -127,6 +130,14 @@ type StreamOpener func(ctx context.Context) (io.ReadWriteCloser, error)
 func NewRemoteSession(opener StreamOpener, linkSessionID string) *Session {
 	return &Session{opener: opener, linkSessionID: linkSessionID}
 }
+
+// SetPreparing notes whether the server still installs the first plugins of
+// the agent.
+func (s *Session) SetPreparing(on bool) { s.preparing.Store(on) }
+
+// Preparing is what SetPreparing noted. A remote session knows it as of its
+// last stream.
+func (s *Session) Preparing() bool { return s.preparing.Load() }
 
 // Remote reports whether the session is held by another replica.
 func (s *Session) Remote() bool { return s.opener != nil }
@@ -254,6 +265,9 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 	)
 	if s.opener != nil {
 		stream, err = s.opener(ctx)
+		if p, ok := stream.(interface{ Preparing() bool }); ok {
+			s.SetPreparing(p.Preparing())
+		}
 	} else {
 		stream, err = s.openTracked()
 	}

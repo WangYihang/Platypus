@@ -178,3 +178,21 @@ func TestServeLink_RejectsUnknownStreamType(t *testing.T) {
 		t.Fatal("expected non-empty reject code for unknown stream type")
 	}
 }
+
+// The server waits for a plugin that is on its way, and must not take this agent
+// for one that is too old.
+func TestServeLink_AStreamWithoutItsPlugin(t *testing.T) {
+	for typ, plugin := range map[v2pb.StreamType]string{
+		v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN: "com.platypus.sys-process",
+		v2pb.StreamType_STREAM_TYPE_FILE_READ:    "com.platypus.sys-files-read",
+		v2pb.StreamType_STREAM_TYPE_FILE_WRITE:   "com.platypus.sys-files-write",
+	} {
+		server, agent := net.Pipe()
+		go dispatchAgentStream(t.Context(), &v2pb.StreamHeader{Type: typ}, agent, AgentHandlerDeps{})
+		var got v2pb.StreamReject
+		if err := link.ReadFrame(server, &got); err != nil || got.GetCode() != "plugin_not_installed" || got.GetMessage() != "plugin_not_installed: "+plugin {
+			t.Errorf("%s: %v, %v", typ, &got, err)
+		}
+		_ = server.Close()
+	}
+}
