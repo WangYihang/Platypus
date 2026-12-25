@@ -74,7 +74,7 @@ own, set with the [API](api.md)
   `NAME=value`, `--flag=value` and `--flag value` are masked by the same
   rules, in logs also `"name": "value"` of JSON.
   A pattern without `_` also matches names with `_` or `-`: `*APIKEY*` finds `api_key` and `apiKey`.
-  The built-in list leaves out `author`, `authority`, and counts such as `max_tokens` with a number.
+  The built-in list leaves out `author`, `authority`, counts such as `max_tokens` with a number, and `pass` with a number of up to 4 digits.
 - **`disabled`**: do not collect, also not with *Collect now*, and do not
   record [usage](hosts.md#usage). What is stored stays readable.
 

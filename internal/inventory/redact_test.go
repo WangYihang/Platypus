@@ -194,7 +194,7 @@ func TestRedactor_Names(t *testing.T) {
 		`"accessKey":"x"`, `"access_key_id":"x"`, `"secretKey":"x"`, `"apiKey":"x"`, `"x-api-key":"x"`, `"privateKey":"x"`,
 		`"clientSecret":"x"`, `"authToken":"x"`, `"refreshToken":"x"`, `"encryptionKey":"x"`, `"databaseUrl":"x"`, `"dbPass":"x"`,
 		`"authorization":"x"`, `"Authorisation":"x"`, `"proxyAuthorization":"x"`, `"authorAuth":"x"`, `"auth":1`, `"password":1`,
-		`"pass":"x"`, `"pass":"1234"`, `"token":"x"`, `"token":1`, `"tokens":"x"`, `"tokens":12345678901`, `accessKey=x`, `pass=x`,
+		`"pass":"x"`, `"pass":"1234"`, `"token":"x"`, `"token":1`, `"tokens":"x"`, `"tokens":12345678901`, `"reset_tokens":123456`, `"resetTokens":123456`, `reset_tokens=5`, `"pass":123456`, `pass=12345`, `accessKey=x`, `pass=x`,
 	} {
 		n := strings.IndexAny(line, ":=") + 1
 		if got := r.Command("{" + line + "}"); got != "{"+line[:n]+Mask+"}" && got != "{"+line[:n]+Mask {
@@ -203,7 +203,8 @@ func TestRedactor_Names(t *testing.T) {
 	}
 	for _, line := range []string{
 		`"author":"x"`, `"authors":["x"]`, `"authority":"x"`, `"author_name":"x"`, `"GIT_AUTHOR_EMAIL":"x"`, `author=x`,
-		`"total_tokens":5`, `"max_tokens": 4096`, `"maxTokens":4096`, `"tokens":1.5`, `"token_count":7`, `total_tokens=5, n=1`, `--max-tokens 5`,
+		`"total_tokens":5`, `"max_tokens": 4096`, `"maxTokens":4096`, `"tokens":1.5`, `"token_count":7`, `"prompt_token_count":7`, `"input_tokens":7`,
+		`"cachedTokens":7`, `"max_output_tokens":7`, `"usage.completion_tokens":7`, `"pass":1234`, `total_tokens=5, n=1`, `--max-tokens 5`,
 		`"pass":12`, `"pass":true`, `pass=3`, `"passed":"x"`, `"bypass":"x"`, `"key":"x"`, `"keyboard":"x"`, `"monkey":"x"`,
 	} {
 		if got := r.Command("{" + line + "}"); got != "{"+line+"}" {

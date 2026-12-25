@@ -59,7 +59,7 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
   私钥，AWS、GitHub、GitLab、Slack 和 Platypus 的令牌，JWT，URL 里的密码。
   命令里的 `NAME=value`、`--flag=value` 和 `--flag value` 按同样的规则脱敏，日志里 JSON 形式的 `"name": "value"` 也一样。
   不含 `_` 的模式也匹配带有 `_` 或 `-` 的名称：`*APIKEY*` 可以匹配 `api_key` 和 `apiKey`。
-  内置列表不包括 `author`、`authority`，也不包括值为数字的计数，比如 `max_tokens`。
+  内置列表不包括 `author`、`authority`，也不包括值为数字的计数（比如 `max_tokens`），以及值不超过 4 位数字的 `pass`。
 - **`disabled`**：不采集，*立即采集* 也不行，也不记录[用量](hosts.md#用量)。已经保存的数据仍然可以查看。
 
 读取时才脱敏，所以修改策略对已经保存的数据也有效。

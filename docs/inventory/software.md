@@ -116,7 +116,7 @@ many programs use for everything.
 [policy](../host-inventory.md#policy) that masks values, what looks like a secret in a line
 is masked, such as `password=…`, and a private key in all its lines. Others stay: a secret without
 a name before it, another one over several lines, the rest of a private key whose first line is not
-among the lines read, or one the policy does not know. Masking is no reason to log secrets.
+among the lines read or that has a forged last line within it, or one the policy does not know. Masking is no reason to log secrets.
 
 A line is cut at 8 KiB, and all together have 2 MiB at most; older ones are then left
 out, and the page says so. It says so too when a busy container writes over 1000 lines

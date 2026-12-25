@@ -299,8 +299,9 @@ func (r *Redactor) Masked() int { return r.masked }
 type hiding int
 
 const (
-	hideNone hiding = iota
-	hideText        // not numbers, true and false
+	hideNone  hiding = iota
+	hidePass         // not short numbers, true and false
+	hideCount        // not numbers
 	hideAll
 )
 
@@ -316,11 +317,16 @@ func (r *Redactor) hides(name, value string) bool {
 			r.names[name] = how
 		}
 	}
-	return how == hideAll || how == hideText && !plainValue.MatchString(value)
+	return how == hideAll || how == hidePass && !passed.MatchString(value) || how == hideCount && !count.MatchString(value)
 }
 
-// plainValue is a count or an answer. More digits may be a secret.
-var plainValue = regexp.MustCompile(`^(?i:-?[0-9]{1,10}(?:\.[0-9]+)?|true|false|null|none|nil)?[,;)\]}"']*$`)
+var (
+	// countName is a name of tokens that are counted. reset_tokens may be codes.
+	countName = regexp.MustCompile(`^(?:.*\.)?(?:TOTAL|MAX|MIN|INPUT|OUTPUT|PROMPT|COMPLETION|CACHED)*TOKENS$|TOKENCOUNT$`)
+	// More digits may be a secret.
+	count  = regexp.MustCompile(`^(?i:-?[0-9]{1,10}(?:\.[0-9]+)?|true|false|null|none|nil)?[,;)\]}"']*$`)
+	passed = regexp.MustCompile(`^(?i:[0-9]{1,4}|true|false|null|none|nil)?[,;)\]}"']*$`)
+)
 
 var separators = strings.NewReplacer("_", "", "-", "")
 
@@ -341,12 +347,14 @@ func (r *Redactor) hiding(name string) hiding {
 		}) {
 			continue
 		}
-		joined := separators.Replace(up)
-		count := p == "*TOKEN*" && (strings.Contains(joined, "TOKENS") || strings.Contains(joined, "TOKENCOUNT"))
-		if !builtin || p != "PASS" && !count {
+		switch {
+		case builtin && p == "PASS":
+			how = hidePass
+		case builtin && p == "*TOKEN*" && countName.MatchString(separators.Replace(up)):
+			how = hideCount
+		default:
 			return hideAll
 		}
-		how = hideText
 	}
 	return how
 }
