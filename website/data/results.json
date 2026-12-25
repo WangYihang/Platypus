@@ -1167,7 +1167,7 @@
       "results": {
         "core.link": {
           "result": "pass",
-          "detail": "linked, 19 plugins installed"
+          "detail": "linked, 17 plugins installed"
         },
         "core.exec": {
           "result": "pass"
@@ -1177,14 +1177,15 @@
         },
         "core.terminal": {
           "result": "pass",
-          "detail": "started powershell.exe and cmd.exe"
+          "detail": "started powershell.exe"
         },
         "core.usage": {
-          "result": "pass"
+          "result": "pass",
+          "detail": "13 % memory"
         },
         "com.platypus.sys-command-history-windows": {
           "result": "pass",
-          "detail": "3 commands",
+          "detail": "1 command, with ten times the time limit, as the emulated CPU is slow",
           "version": "1.1.0"
         },
         "com.platypus.sys-disk-windows": {
@@ -1199,12 +1200,12 @@
         },
         "com.platypus.sys-files-read": {
           "result": "pass",
-          "detail": "listed and read",
-          "version": "1.2.0"
+          "detail": "0 B to 40 MiB read with the same checksum, a range, stat",
+          "version": "1.3.0"
         },
         "com.platypus.sys-files-write": {
           "result": "pass",
-          "detail": "written, renamed and deleted",
+          "detail": "20 MiB uploaded, same checksum, deleted",
           "version": "1.0.2"
         },
         "com.platypus.sys-firewall-windows": {
@@ -1214,12 +1215,12 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "detail": "windows, amd64",
+          "detail": "windows, amd64, with ten times the time limit, as the emulated CPU is slow",
           "version": "2.0.5"
         },
         "com.platypus.sys-log-windows": {
           "result": "pass",
-          "detail": "20 entries, with ten times the time limit, as the emulated CPU is slow",
+          "detail": "200 entries, with ten times the time limit, as the emulated CPU is slow",
           "version": "1.1.1"
         },
         "com.platypus.sys-mounts-windows": {
@@ -1239,27 +1240,27 @@
         },
         "com.platypus.sys-pkg-windows": {
           "result": "pass",
-          "detail": "1 package, with ten times the time limit, as the emulated CPU is slow",
+          "detail": "1 package, registered for the test, with ten times the time limit, as the emulated CPU is slow",
           "version": "1.0.2"
         },
         "com.platypus.sys-procs-windows": {
           "result": "pass",
-          "detail": "68 processes, with ten times the time limit, as the emulated CPU is slow",
+          "detail": "56 processes, with ten times the time limit, as the emulated CPU is slow",
           "version": "1.0.2"
         },
         "com.platypus.sys-security-windows": {
           "result": "pass",
-          "detail": "1 finding, 8 of 9 checks answered, with ten times the time limit, as the emulated CPU is slow",
+          "detail": "1 finding, with ten times the time limit, as the emulated CPU is slow",
           "version": "1.0.0"
         },
         "com.platypus.sys-services-windows": {
           "result": "pass",
-          "detail": "122 services, with ten times the time limit, as the emulated CPU is slow",
+          "detail": "115 services, with ten times the time limit, as the emulated CPU is slow",
           "version": "1.0.2"
         },
         "com.platypus.sys-tasks-windows": {
           "result": "pass",
-          "detail": "62 tasks, with ten times the time limit, as the emulated CPU is slow",
+          "detail": "60 tasks, with ten times the time limit, as the emulated CPU is slow",
           "version": "1.0.4"
         },
         "com.platypus.sys-users-windows": {
@@ -1271,8 +1272,8 @@
       "environment": "vm",
       "emulated": true,
       "arch": "amd64",
-      "date": "2026-12-24",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "60a4f5eb1965",
       "by": "by hand, with scripts/windows-vm.sh"
     }
   },
@@ -1321,9 +1322,9 @@
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": false,
       "collection": {
-        "seconds": 12.6,
-        "peak_mb": 172,
-        "held_mb": 115
+        "seconds": 11.8,
+        "peak_mb": 174,
+        "held_mb": 113
       },
       "results": {
         "core.link": {
@@ -1416,12 +1417,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1430,7 +1431,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "4 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -1479,7 +1480,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "6 % memory"
+          "detail": "7 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1495,8 +1496,8 @@
       },
       "environment": "container",
       "arch": "386",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "145d25ff6cc2",
       "by": "website/scripts/test-platforms.ts"
     },
     "linux/amd64": {
@@ -1504,9 +1505,9 @@
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": false,
       "collection": {
-        "seconds": 6.2,
-        "peak_mb": 121,
-        "held_mb": 62
+        "seconds": 6.1,
+        "peak_mb": 115,
+        "held_mb": 59
       },
       "results": {
         "core.link": {
@@ -1599,12 +1600,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1613,7 +1614,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "4 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -1662,7 +1663,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "6 % memory"
+          "detail": "7 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1678,8 +1679,8 @@
       },
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "145d25ff6cc2",
       "by": "website/scripts/test-platforms.ts"
     },
     "linux/arm": {
@@ -1687,9 +1688,9 @@
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 76.2,
-        "peak_mb": 212,
-        "held_mb": 147
+        "seconds": 78.4,
+        "peak_mb": 251,
+        "held_mb": 165
       },
       "results": {
         "core.link": {
@@ -1782,12 +1783,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1861,8 +1862,8 @@
       },
       "environment": "container",
       "arch": "arm",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "145d25ff6cc2",
       "by": "website/scripts/test-platforms.ts"
     },
     "linux/arm64": {
@@ -1870,9 +1871,9 @@
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 73.4,
-        "peak_mb": 267,
-        "held_mb": 204
+        "seconds": 57,
+        "peak_mb": 262,
+        "held_mb": 194
       },
       "results": {
         "core.link": {
@@ -1965,12 +1966,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1979,7 +1980,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "3 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -2044,8 +2045,8 @@
       },
       "environment": "container",
       "arch": "arm64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "145d25ff6cc2",
       "by": "website/scripts/test-platforms.ts"
     },
     "linux/loong64": {
@@ -2053,9 +2054,9 @@
       "image": "ghcr.io/loong64/debian@sha256:fc17ec4d333b90a55ee1ce453fedbbb0b7c026be600b610efa18201005b1a5cc",
       "emulated": true,
       "collection": {
-        "seconds": 83.4,
-        "peak_mb": 242,
-        "held_mb": 165
+        "seconds": 66.9,
+        "peak_mb": 307,
+        "held_mb": 173
       },
       "results": {
         "core.link": {
@@ -2114,7 +2115,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "2 processes",
+          "detail": "3 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -2148,12 +2149,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -2211,7 +2212,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "14 % memory"
+          "detail": "7 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -2227,8 +2228,8 @@
       },
       "environment": "container",
       "arch": "loong64",
-      "date": "2026-12-24",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "145d25ff6cc2",
       "by": "website/scripts/test-platforms.ts"
     },
     "linux/ppc64le": {
@@ -2236,9 +2237,9 @@
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 53.6,
-        "peak_mb": 254,
-        "held_mb": 182
+        "seconds": 60.7,
+        "peak_mb": 257,
+        "held_mb": 183
       },
       "results": {
         "core.link": {
@@ -2331,12 +2332,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -2345,7 +2346,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "3 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -2410,8 +2411,8 @@
       },
       "environment": "container",
       "arch": "ppc64le",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "145d25ff6cc2",
       "by": "website/scripts/test-platforms.ts"
     },
     "linux/riscv64": {
@@ -2419,9 +2420,9 @@
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 59.2,
-        "peak_mb": 285,
-        "held_mb": 215
+        "seconds": 65.1,
+        "peak_mb": 372,
+        "held_mb": 186
       },
       "results": {
         "core.link": {
@@ -2480,7 +2481,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "1 processes",
+          "detail": "2 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -2514,12 +2515,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -2528,7 +2529,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "3 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -2577,7 +2578,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "7 % memory"
+          "detail": "8 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -2593,8 +2594,8 @@
       },
       "environment": "container",
       "arch": "riscv64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "ff00f8181dee",
       "by": "website/scripts/test-platforms.ts"
     },
     "linux/s390x": {
@@ -2602,9 +2603,9 @@
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 60.2,
-        "peak_mb": 251,
-        "held_mb": 179
+        "seconds": 61.7,
+        "peak_mb": 255,
+        "held_mb": 181
       },
       "results": {
         "core.link": {
@@ -2697,12 +2698,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -2711,7 +2712,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "4 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -2776,8 +2777,8 @@
       },
       "environment": "container",
       "arch": "s390x",
-      "date": "2026-12-24",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "145d25ff6cc2",
       "by": "website/scripts/test-platforms.ts"
     },
     "netbsd/amd64": {
