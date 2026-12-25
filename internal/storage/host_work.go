@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"time"
 )
@@ -11,12 +12,16 @@ import (
 // Kinds of work on a host.
 const (
 	WorkTerminal = "terminal"
-	WorkDesktop  = "desktop"
-	WorkDownload = "download"
-	WorkUpload   = "upload"
-	WorkCommand  = "command"
-	WorkTunnel   = "tunnel"
-	WorkTask     = "task"
+	// WorkSharedTerminal: a guest may type in the terminal of somebody else.
+	WorkSharedTerminal = "shared_terminal"
+	WorkDesktop        = "desktop"
+	// WorkSharedDesktop is the same at a desktop.
+	WorkSharedDesktop = "shared_desktop"
+	WorkDownload      = "download"
+	WorkUpload        = "upload"
+	WorkCommand       = "command"
+	WorkTunnel        = "tunnel"
+	WorkTask          = "task"
 )
 
 // HostWork is something a user does on a host now.
@@ -30,6 +35,8 @@ type HostWork struct {
 	HostUser    string
 	StartedAtMs int64
 
+	// ReplicaID is the replica that holds it. Of Get only.
+	ReplicaID string
 	// Of List only.
 	Username string
 	// TaskID and TaskKind are those of a bulk task. Automatic: a schedule
@@ -53,6 +60,39 @@ func (r *HostWorkRepo) Begin(ctx context.Context, w *HostWork) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		w.ID, w.ProjectID, w.HostID, w.UserID, w.Kind, w.HostUser, r.replicaID, w.StartedAtMs)
 	return err
+}
+
+// Get returns the work of this ID on a host in reach, or ErrNotFound.
+func (r *HostWorkRepo) Get(ctx context.Context, reach HostReach, id string) (*HostWork, error) {
+	w := &HostWork{ID: id}
+	in, args := reach.ofRows("host_work")
+	err := r.db.QueryRowContext(ctx, `SELECT project_id, host_id, user_id, kind, host_user, started_at, replica_id FROM host_work WHERE id = ?`+in, append([]any{id}, args...)...).
+		Scan(&w.ProjectID, &w.HostID, &w.UserID, &w.Kind, &w.HostUser, &w.StartedAtMs, &w.ReplicaID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return w, err
+}
+
+// OthersInSessions returns the hosts of a project where somebody else than the
+// user has a terminal or a desktop open.
+func (r *HostWorkRepo) OthersInSessions(ctx context.Context, projectID, userID string) (map[string]bool, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DISTINCT host_id FROM host_work
+		 WHERE project_id = ? AND user_id <> ? AND kind IN ('`+WorkTerminal+`', '`+WorkDesktop+`')`, projectID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	hosts := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		hosts[id] = true
+	}
+	return hosts, rows.Err()
 }
 
 // End forgets the work; it need not be there.

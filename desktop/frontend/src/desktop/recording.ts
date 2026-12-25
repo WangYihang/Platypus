@@ -128,17 +128,23 @@ export interface PointerEvent {
     buttons: number;
 }
 
+/** What one person did: who opened the desktop, or a guest from when until when. */
 export interface Input {
+    name?: string;
+    from: number;
+    until: number;
     pointer: PointerEvent[];
     keys: KeyEvent[];
 }
 
 type Line = [ms: number, who: number, kind: string, ...rest: unknown[]];
 
-/** Reads the lines of internal/desktoprec/input.go. One that a crash cut off is left out. */
-export function inputOf(text: string): Input {
-    const input: Input = { pointer: [], keys: [] };
-    let buttons = 0;
+const person = (from: number, name?: string): Input => ({ name, from, until: Infinity, pointer: [], keys: [] });
+
+/** Reads the lines of internal/desktoprec/input.go, the owner first. One that a crash cut off is left out. */
+export function inputOf(text: string): [Input, ...Input[]] {
+    const people: [Input, ...Input[]] = [person(0)];
+    const buttons = [0, 0];
     for (const line of text.split("\n")) {
         let event: Line;
         try {
@@ -146,14 +152,22 @@ export function inputOf(text: string): Input {
         } catch {
             continue;
         }
-        const [ms, , kind, a, b, c] = event;
+        const [ms, who, kind, a, b, c] = event;
+        if (kind === "begin") {
+            people.push(person(ms, a as string));
+            buttons[1] = 0;
+        }
+        const input = who ? people.at(-1)! : people[0];
         switch (kind) {
+            case "end":
+                input.until = ms;
+                break;
             case "buttons":
-                buttons = c as number;
-                input.pointer.push({ ms, x: a as number, y: b as number, buttons });
+                buttons[who] = c as number;
+                input.pointer.push({ ms, x: a as number, y: b as number, buttons: buttons[who]! });
                 break;
             case "move":
-                input.pointer.push({ ms, x: a as number, y: b as number, buttons });
+                input.pointer.push({ ms, x: a as number, y: b as number, buttons: buttons[who]! });
                 break;
             case "down":
                 input.keys.push({ ms, kind, keysym: a as number, text: b as string | undefined });
@@ -165,5 +179,5 @@ export function inputOf(text: string): Input {
                 input.keys.push({ ms, kind, text: typeof a === "string" ? a : t("recordings:playback.longPaste", { count: (a as { bytes: number }).bytes }) });
         }
     }
-    return input;
+    return people;
 }

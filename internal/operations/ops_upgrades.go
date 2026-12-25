@@ -226,6 +226,7 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
+	s.tellWorkers(ctx, c, ActUpgradeAgent, "")
 	// Detached from the request: the upgrade must not abort because the
 	// caller went away.
 	out, err := s.upg.run(context.WithoutCancel(ctx), c.Resource.ProjectID, agentID, req.UpgradeTarget, c.Caller, s.upg.recorder(c.Caller, nil), nil)
@@ -251,14 +252,9 @@ func (s *Service) getUpgradeBatch(ctx context.Context, c *Call, req *GetUpgradeB
 	reach := c.visible()
 	t, err := s.db.BulkTasks().Get(ctx, reach, req.BatchID)
 	switch {
-	case t == nil && !errors.Is(err, storage.ErrNotFound):
+	case err != nil && !errors.Is(err, storage.ErrNotFound):
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
-	case t == nil:
-		if reach.Limited() {
-			return nil, Errorf(apierror.CodeNotFound, "batch not found")
-		}
-		return s.bulk.oldUpgradeBatch(ctx, req.Project, req.BatchID)
-	case t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
+	case t == nil || t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
 		return nil, Errorf(apierror.CodeNotFound, "batch not found")
 	}
 	return s.upgradeBatch(ctx, reach, t)
@@ -270,17 +266,10 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	if err != nil {
 		return nil, err
 	}
-	busy, err := s.bulk.oldUpgradesRunning(ctx)
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batches", Err: err}
-	}
 	const busyWhy = "already being upgraded by batch"
 	for _, h := range hosts {
-		switch old := busy[h.AgentID]; {
-		case !s.upg.online(h.AgentID):
+		if !s.upg.online(h.AgentID) {
 			h.State, h.Error = storage.BulkOffline, "agent not connected"
-		case old != "":
-			h.State, h.Code, h.Error = storage.BulkFailed, storage.BulkCodeBusy, busyWhy+" "+old
 		}
 	}
 	target := UpgradeTarget{TargetVersion: req.TargetVersion, Channel: req.Channel}
@@ -535,7 +524,7 @@ func (u *AgentUpgrades) recorder(caller *Caller, extra map[string]string) func(a
 // bulkKind is agent upgrades as bulk tasks.
 func (u *AgentUpgrades) bulkKind() bulkKind {
 	return bulkKind{
-		action: authz.HostsUpgrade, category: storage.CategoryAdmin,
+		action: authz.HostsUpgrade, category: storage.CategoryAdmin, act: ActUpgradeAgent,
 		prepare: func(_ context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
 			var target UpgradeTarget
 			if err := json.Unmarshal([]byte(t.Request), &target); err != nil {

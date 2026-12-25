@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"io"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/rfb"
@@ -31,14 +32,16 @@ type Session struct {
 	size     rfb.Screen
 	recorder rfb.Recorder // may be nil
 	updates  updates
-	keys     keyboard
-	mouse    mouse
+
+	sending      sync.Mutex // of a message to the desktop
+	turns        rfb.Turns
+	owner, guest hands // under the lock of turns
 }
 
 // NewSession is a session with a desktop whose certificate check accepts. Its
 // error ends the session as it is.
 func NewSession(browser io.ReadWriter, desktop io.ReadWriteCloser, check func(context.Context, *x509.Certificate) error) *Session {
-	return &Session{browser: rfb.NewViewer(browser), fromB: bufio.NewReader(browser), desktop: desktop, checkCert: check, keys: keyboard{numLock: true}}
+	return &Session{browser: rfb.NewViewer(browser), fromB: bufio.NewReader(browser), desktop: desktop, checkCert: check, owner: hands{keys: keyboard{numLock: true}}}
 }
 
 // streamConn is a stream for package tls, which asks for no more than this if it
@@ -54,9 +57,12 @@ func (streamConn) SetWriteDeadline(time.Time) error { return nil }
 // StopClipboard does nothing: this desktop has no clipboard.
 func (s *Session) StopClipboard() {}
 
+// Unicode is false, as there is no clipboard.
+func (s *Session) Unicode() bool { return false }
+
 // Record keeps the session with r. Call it before Run.
 func (s *Session) Record(r rfb.Recorder) {
-	s.recorder = r
+	s.recorder, s.owner.r = r, r
 	s.updates.screen = &screen{to: r}
 }
 

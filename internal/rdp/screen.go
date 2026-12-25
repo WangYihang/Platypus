@@ -51,6 +51,13 @@ func (s *screen) resize(size rfb.Screen) error {
 	return nil
 }
 
+// ask has the next record give a full picture.
+func (s *screen) ask() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.wantFull = true
+}
+
 // blank is n zeros, in p if it is large enough.
 func blank[T any](p []T, n int) []T {
 	if cap(p) < n {

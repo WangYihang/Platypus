@@ -101,8 +101,11 @@ func (r *Relay) waitFor(ctx context.Context, addr string) bool {
 // late is when a round trip that was promised to take rtt is a lie.
 func late(rtt time.Duration) time.Duration { return 3*rtt + 200*time.Millisecond }
 
-func (o offer) cost() time.Duration {
-	return o.RTT + o.took/3 + time.Duration(len(o.Path))*hopCost
+func (o offer) cost() time.Duration { return cost(o.RTT+o.took/3, o.Path) }
+
+// cost is what ways are compared by, also the present one.
+func cost(rtt time.Duration, path []string) time.Duration {
+	return rtt + time.Duration(len(path))*hopCost
 }
 
 func (r *Relay) usable(o offer) bool {
@@ -110,8 +113,8 @@ func (r *Relay) usable(o offer) bool {
 }
 
 // offers asks all neighbours at once and returns their ways, best first and
-// those with a strike last. It waits until enough have answered.
-func (r *Relay) offers(ctx context.Context) []offer {
+// those with a strike last. It waits for more after the first one.
+func (r *Relay) offers(ctx context.Context, more time.Duration) []offer {
 	if !r.mayAsk() {
 		return nil
 	}
@@ -134,7 +137,7 @@ func (r *Relay) offers(ctx context.Context) []offer {
 				list = append(list, o)
 			}
 			if len(list) == 1 && enough == nil {
-				enough = time.After(moreOffers)
+				enough = time.After(more)
 			}
 			continue
 		case <-enough:
@@ -198,7 +201,7 @@ func (r *Relay) choose(ctx context.Context, not func(next string) bool) (Way, er
 	} else {
 		go func() { direct <- r.proveDirect(ctx) }()
 	}
-	list := r.offers(ctx)
+	list := r.offers(ctx, moreOffers)
 	list = slices.DeleteFunc(list, func(o offer) bool { return not(o.next()) })
 
 	head := time.After(r.directHead())

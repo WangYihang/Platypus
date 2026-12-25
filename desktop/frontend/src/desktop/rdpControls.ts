@@ -1,6 +1,14 @@
-import { button, key, locks, messages, move, wheel } from "./rdpInput";
+import { button, key, locks, messages, move, typed, wheel } from "./rdpInput";
+import type { Keys } from "./viewer";
 
 const WHEEL_STEP = 50; // pixels, as noVNC has it
+
+/** What a browser cannot type into the canvas by itself. */
+export const rdpKeys = (controls: Controls): Keys => ({
+    // i18n-ignore: codes of a KeyboardEvent
+    ctrlAltDel: () => controls.press("ControlLeft", "AltLeft", "Delete"),
+    type: (text) => controls.send(typed(text)),
+});
 
 /** Sends what is typed and clicked in the canvas. */
 export class Controls {

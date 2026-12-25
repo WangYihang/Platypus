@@ -26,6 +26,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/metrics"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -224,7 +225,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 		hooks.WriteControlProof(agentID, projectID)
 		hooks.InstallCronReboot(agentID, projectID)
 	}) {
-		inventory.CollectOnConnect(l.s.db, l.s.links, agentID, projectID, collect)
+		inventory.CollectOnConnect(l.s.db, l.s.links, settings.New(l.s.db, nil), agentID, projectID, collect)
 	}
 }
 

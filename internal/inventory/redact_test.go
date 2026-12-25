@@ -377,7 +377,7 @@ func TestCollectOnConnect_ReadsThePolicyAtEachTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	turns := 0
-	CollectOnConnect(db, nil, "agent-wait", host.ProjectID, func(do func()) bool {
+	CollectOnConnect(db, nil, twoIntervals{}, "agent-wait", host.ProjectID, func(do func()) bool {
 		if turns++; turns == 1 { // turned off while the host waits; collecting would panic on the nil service
 			if err := db.InventoryPolicies().Put(t.Context(), &storage.InventoryPolicy{ProjectID: host.ProjectID, Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 1}); err != nil {
 				t.Fatal(err)

@@ -3,6 +3,8 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { writeText } from "@/lib/clipboard";
 import { humanizeError } from "@/lib/humanizeError";
 
+import { type OwnShare, followGuests } from "@/share/owner";
+
 import { endText } from "./end";
 import type { Certificate, Desktop, Events, Quality, Viewer } from "./viewer";
 
@@ -20,15 +22,20 @@ async function open(at: HTMLElement, desktop: Desktop, quality: Quality, on: Eve
     return (await import("./vnc")).openVNC(at, desktop, quality, on);
 }
 
-/** useDesktop shows one desktop at a time in the element of screen. */
+/** useDesktop shows one desktop at a time in the element of screen. share is there while it can be shared. */
 export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quality) {
     const viewer = useRef<Viewer | null>(null);
     const [state, setState] = useState<State>({ at: "idle" });
+    const [shareID, setShareID] = useState<string>();
+    const [share, setShare] = useState<OwnShare>();
+    useEffect(() => (shareID ? followGuests(shareID, setShare) : undefined), [shareID]);
 
     const stop = useCallback(() => {
         viewer.current?.close();
         viewer.current = null;
         screen.current?.replaceChildren();
+        setShareID(undefined);
+        setShare(undefined);
         setState({ at: "idle" });
     }, [screen]);
     // Leaving the page ends the desktop.
@@ -69,6 +76,7 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
                     wasOpen = true;
                     setState({ at: "open" });
                 },
+                onShare: setShareID,
                 onCopied: (text) => void writeText(text),
                 onEnd: (reason) => ended(endText(reason, wasOpen)),
             });
@@ -78,5 +86,5 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
             ended(humanizeError(e));
         }
     }
-    return { state, viewer, start, stop };
+    return { state, viewer, start, stop, share };
 }

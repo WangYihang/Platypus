@@ -85,6 +85,7 @@ func (s *Service) stopAgent(ctx context.Context, c *Call, req *HostDecisionReque
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
+	s.tellWorkers(ctx, c, ActStopAgent, "")
 	reply, done, err := s.endAgent(ctx, c.Host, v2pb.AgentEndRequest_ACTION_STOP)
 	defer done()
 	if err != nil {
@@ -106,6 +107,7 @@ func (s *Service) removeHost(ctx context.Context, c *Call, req *HostDecisionRequ
 	}
 	// Not to be left halfway by somebody who closes the page.
 	ctx = context.WithoutCancel(ctx)
+	s.tellWorkers(ctx, c, ActRemoveHost, "")
 	reply, done, err := s.endAgent(ctx, c.Host, v2pb.AgentEndRequest_ACTION_REMOVE)
 	// After the revocation: then the agent ends.
 	defer done()

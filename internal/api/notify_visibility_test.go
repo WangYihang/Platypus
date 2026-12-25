@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -110,5 +111,18 @@ func TestNotifyVisibilityByHost(t *testing.T) {
 		if !visible(ctx, &Principal{UserID: admin.ID, Role: user.RoleAdmin}, tc.scope, authz.HostsRead) {
 			t.Errorf("%s: not for the admin", name)
 		}
+	}
+}
+
+type scopesOf []NotifyScope
+
+func (s *scopesOf) Publish(scope NotifyScope, _ string, _ any) { *s = append(*s, scope) }
+
+// What somebody does to a host is told to those who may see it.
+func TestHostActNotifier_IsAboutItsHost(t *testing.T) {
+	var got scopesOf
+	HostActNotifier(&got)(operations.HostAct{ProjectID: "p", HostID: "h"})
+	if len(got) != 1 || got[0] != HostScope("p", "h") {
+		t.Fatalf("%+v", got)
 	}
 }

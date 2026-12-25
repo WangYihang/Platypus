@@ -171,6 +171,11 @@ export function hostHref(slug: string, hostID: string, view: string = DEFAULT_HO
     return projectHref(slug, `hosts/${hostID}/${view}`);
 }
 
+/** The page of a guest in the terminal of somebody else. uninvited is for one that is not shared. */
+export function sharedHref(slug: string, id: string, uninvited = false): string {
+    return `/projects/${slug}/shared/${id}${uninvited ? "?uninvited=true" : ""}`;
+}
+
 // alertsHref is the open alerts, which is where the page opens, or those
 // of a kind of rule in any state.
 export function alertsHref(slug: string, kind?: string): string {

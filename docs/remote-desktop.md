@@ -74,8 +74,9 @@ Platypus does not store it.
   choose **Connect** and sign in again. What was open on the host is still there.
 - **The size** of the desktop follows the page if the VNC server can do that. Otherwise
   the picture is made smaller.
-- **Paste** with the button or with Ctrl+V (Cmd+V), if the project sends the clipboard.
-  QEMU shares its clipboard only if it runs with `qemu-vdagent` and the guest with `spice-vdagent`.
+- **Paste** with the button or with Ctrl+V (Cmd+V), if the project sends the clipboard, up to
+  1 MiB at once. QEMU shares its clipboard only if it runs with `qemu-vdagent` and the guest
+  with `spice-vdagent`.
 
 For a whole day of work a VNC program of your own is better: open a tunnel with
 [port forwarding](port-forwarding.md).
@@ -99,6 +100,32 @@ again when it changes. The activity log has who accepted one, and which one it r
   keeps the size that it had when it was opened.
 - **The picture can lag by some seconds** when very much moves, such as a film on a large screen.
 
+## Sharing a desktop
+
+A colleague can look on at your open desktop, and use its keyboard and mouse if you allow it.
+It works as [sharing a terminal](terminal.md#sharing-a-terminal): **Share** above the desktop, **Start
+sharing**, and send the link. What is different:
+
+- **Who opens the link sees the whole screen**: every window, notification and program that
+  appears while you share.
+- **To act they need `desktops:open`** themselves, which only Admin has at first, and a role without a
+  [user of the hosts](permissions.md#a-user-of-the-hosts-for-a-role). They act as the account that you
+  signed in with; they do not see its password.
+- **You come first.** A key or click of yours takes over at once. The other person goes on when you
+  have done nothing for 2 seconds. Moving the mouse alone does not take over.
+- Each of you sees the pointer of the other, with the name.
+- **The clipboard**: who may act can paste text, with VNC and if the project sends the clipboard. What
+  is copied on the host goes only to you. But they can paste on the host itself and read it there.
+- In [the recording](#the-recording), the pointer and the keys of the other person have their name.
+- With a slow connection, the other person skips pictures and goes on with the newest. Yours is not
+  held up.
+
+An administrator (`projects:settings`) can look on at a desktop that is not shared, and end it, under
+[*Working on this host now*](hosts.md#who-works-on-a-host). You see the name. The activity log has
+`desktop.share`, `desktop.unshare`, `desktop.join`, `desktop.leave`, `desktop.typing_begin`,
+`desktop.typing_end` and `desktop.end_by_other`. A line above the desktop says
+[when somebody restarts what you work on](terminal.md#when-somebody-restarts-what-you-work-on).
+
 ## What to know before
 
 - **A desktop may be somebody else's open session.** With x11vnc and macOS you see what
@@ -110,6 +137,7 @@ again when it changes. The activity log has who accepted one, and which one it r
   always be photographed.
 - **What the clipboard carries depends on the VNC server.** TigerVNC and wayvnc share it both
   ways, also Chinese text. x11vnc only takes plain Latin text and sends nothing back.
+  TigerVNC ignores a pasted text of more than 256 KiB, unless its option `MaxCutText` is raised.
 - **A VNC password is weak.** It has at most 8 characters. The password itself is not sent, but
   who reads the traffic on the host, or has taken over the server, can find it from
   the sign-in.
