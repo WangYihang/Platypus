@@ -34,6 +34,8 @@ test.beforeEach(async ({ page }) => {
     await page.getByLabel("Go to path").fill(remote);
     await page.getByLabel("Go to path").press("Enter");
     await expect(page.getByTestId("files-breadcrumb-row")).toContainText(path.basename(remote));
+    // Only an empty folder has this button: a file that a test adds must come after the list.
+    await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeVisible();
 });
 
 test.afterEach(() => {
