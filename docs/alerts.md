@@ -98,7 +98,7 @@ on findings do not end by themselves**: acknowledge them.
 ### How soon
 
 An alert opens within about 10 seconds of the data reaching the server; for offline hosts and usage it is a
-minute, for memory up to two. How old the data is depends on how often it is
+minute, for memory up to two, for hosts that go offline together up to three. How old the data is depends on how often it is
 [collected](host-inventory.md#scheduled-collection):
 
 | Data | Collected |
@@ -233,6 +233,8 @@ approved hosts of the project.
 
 - Offline is told after a minute, online within seconds. If a rule for offline hosts sends to the same
   channel, you are told twice.
+- Hosts that go offline together, such as those of one site, are one message: while more hosts are silent, it waits, for up to 90
+  seconds. A host that goes alone is told at once.
 - When a host comes and goes, you get two messages, and then at most one every 10 minutes.
 - To switch it on you also need `hosts:read` and `inventory:read`.
 - [Channels for all projects](#for-all-projects) tell of the hosts of all projects. They take the place of the [Feishu bot](notifications.md) of earlier versions.
