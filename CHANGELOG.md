@@ -18,6 +18,10 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   could do all that their owner can, and one without permissions could do so everywhere. Now a token can do what it says, on every
   surface, and one without permissions can do nothing. **If you still use such a token, add the permissions it needs under *Account → Tokens*.** Up to v2.3.0
   that page calls it an older token. In the API the field `scopes_enforced` of a token and the warning `scopes_bind` are gone.
+- (plugins) **Plugins whose signature does not cover `plugin.yaml`** do not run any more on an agent of v2.4.0. They could not be installed since
+  v2.0.0; only what an agent of v2.0.0-rc.1 had installed went on running. The server sends the plugins that belong to it again by itself, within the
+  first minutes after the upgrade of the agent. A plugin of somebody else has to be signed again by its author, and installed again;
+  the log of the agent names it.
 - (docs) **The guides for v2.0.0 and its release candidates**: the ways from them, backing up v2.0.0 by hand, and agents of v2.0.0-rc.1, with
   the note about these in the upgrade dialogs. From such a version, upgrade to v2.2.0 first, with
   [the guide of that version](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/upgrading.md).
