@@ -29,9 +29,14 @@ type Options struct {
 	// JoinKeyFile where to read one when it is needed.
 	JoinKey     string
 	JoinKeyFile string
+	// Join is the command "join", which is not an ordinary start.
+	Join bool
 
 	RemoteHost string
 	RemotePort int
+	// LastServer is an address, HOST:PORT, to try after all others. Not an
+	// option: the agent takes it from the key in a file.
+	LastServer string
 	DataDir    string
 
 	// WithoutEffect are the options given that do nothing any more, as
@@ -213,6 +218,7 @@ func parseArgs(argv []string) (*Options, error) {
 		return nil, err
 	}
 
+	join := c.LegacyToken == "join"
 	if err := c.takeJoinKey(); err != nil {
 		return nil, err
 	}
@@ -239,6 +245,7 @@ func parseArgs(argv []string) (*Options, error) {
 		Token:         token,
 		JoinKey:       strings.TrimSpace(c.JoinKey),
 		JoinKeyFile:   c.JoinKeyFile,
+		Join:          join,
 		WithoutEffect: withoutEffect(given),
 		ServerKey:     strings.TrimSpace(c.ServerKey),
 		TLSCAPEM:      tlsCA,

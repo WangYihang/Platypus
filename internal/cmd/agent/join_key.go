@@ -22,12 +22,15 @@ import (
 // was installed with one. The agent deletes it when it has joined.
 const joinKeyFile = "join-key"
 
-// readJoinKey returns the join key of opts, or of an install before; nil if
-// there is none.
+// readJoinKey returns the join key that an install or a command left for the
+// agent, else that of opts; nil if there is none.
 func readJoinKey(opts *options.Options, identityDir string) (*joinkey.Key, error) {
 	text, from := opts.JoinKey, ""
+	path := opts.JoinKeyFile
+	if left := filepath.Join(identityDir, joinKeyFile); opts.Token == "" && !byHand(opts) && fileExists(left) {
+		text, path = "", left // newer than what starts the agent
+	}
 	if text == "" {
-		path := opts.JoinKeyFile
 		if path == "" && opts.Token == "" {
 			path = filepath.Join(identityDir, joinKeyFile)
 		}
@@ -50,13 +53,17 @@ func readJoinKey(opts *options.Options, identityDir string) (*joinkey.Key, error
 	return key, nil
 }
 
+// byHand reports whether opts is what somebody asks for now, not an ordinary start.
+func byHand(opts *options.Options) bool { return opts.Join || opts.Service == "install" }
+
 func givesJoinKey(opts *options.Options) bool { return opts.JoinKey != "" || opts.JoinKeyFile != "" }
 
 // useServerOf sets the server of opts to that in key, if opts names none and
-// key has one. A key in a file is read at every start and may be older than
-// what this host was told since: its address counts only while none is known.
+// key has one. At an ordinary start a key in a file may be older than what this
+// host was told since: its address is then tried after all that are known.
 func useServerOf(opts *options.Options, key *joinkey.Key, identityDir string) {
-	if opts.JoinKey == "" && len(readServers(identityDir)) > 0 {
+	if opts.JoinKey == "" && !byHand(opts) && len(readServers(identityDir)) > 0 {
+		opts.LastServer = key.Server
 		return
 	}
 	if host, port, err := splitBundleHostPort(key.Server); serverOf(opts) == "" && err == nil {
@@ -78,6 +85,10 @@ func joinFirst(ctx context.Context, logger *slog.Logger, opts *options.Options, 
 			joinedBefore(logger, opts, identityDir, key)
 		}
 		return forgetJoinKey(identityDir)
+	}
+	if has && errors.Is(err, fs.ErrNotExist) {
+		logger.Warn("the certificate of this host has expired and its join key is gone; run platypus-agent join with a new key", slog.String("error", err.Error()))
+		return nil // and stay, so that the command finds it
 	}
 	if err != nil || key == nil {
 		return err
@@ -137,14 +148,21 @@ func leaveJoinKey(opts *options.Options, identityDir string) (bool, error) {
 	if _, expired := agent.IdentityExpired(identityDir, time.Now()); agent.HasPersistedIdentity(identityDir) && !expired {
 		return false, nil
 	}
-	key, err := readJoinKey(opts, identityDir)
+	key, err := joinKeyWithServer(opts, identityDir)
 	if err != nil {
 		return false, err
 	}
-	if server := serverOf(opts); server != "" { // given here, and the service has no such option
-		key.Server = server
-	}
 	return true, writeFileAtomic0600(filepath.Join(identityDir, joinKeyFile), []byte(key.Text()))
+}
+
+// joinKeyWithServer is the join key of opts with the address given beside it,
+// for an agent that has no such option.
+func joinKeyWithServer(opts *options.Options, identityDir string) (*joinkey.Key, error) {
+	key, err := readJoinKey(opts, identityDir)
+	if err == nil && serverOf(opts) != "" {
+		key.Server = serverOf(opts)
+	}
+	return key, err
 }
 
 func forgetJoinKey(identityDir string) error {
@@ -161,7 +179,11 @@ func readyIdentity(ctx context.Context, logger *slog.Logger, opts *options.Optio
 	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
 		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
 	}
+	joining, joined := context.WithCancel(ctx)
+	go watchNewServer(joining, logger, opts, &serverAddrs{dir: identityDir, logger: logger, list: readServers(identityDir)},
+		func() (func(), bool) { return func() {}, true }, restartSelf(opts, ""))
 	err := joinFirst(ctx, logger, opts, identityDir)
+	joined()
 	if err != nil && ctx.Err() == nil {
 		printUsage(err)
 		os.Exit(1)

@@ -133,8 +133,13 @@ The new host asks its own network segment with a multicast packet, `239.255.74.2
 - **Keys belong to the project, not to the person who made them.** They stay valid when that person leaves the project, loses `hosts:enroll` or is
   deleted, as images depend on them. The dialogs that remove a member, change their role or limit their hosts name the keys, if you have `hosts:enroll`
   yourself. Revoke those that the person may have kept.
-- If the certificate of a host has expired because it was off for long, it joins again at its next start if its key is still good.
-- On a host that already has an agent of this server, `platypus-agent join` does not add the host again. The agent only takes the address in the key.
+- **If the certificate of a host has expired** because it was off for long, it joins again at its next start, as a new host in the list, but only if it still
+  has the key and the key is good. The Windows service has deleted its copy, and elsewhere you may have deleted the file. Then run `platypus-agent join` with a good key there, as
+  root or administrator: the agent of the host takes the key and joins with it.
+- On a host that already has an agent of this server, `platypus-agent join` does not add the host again, also as root or administrator. The agent only takes the
+  address in the key. If the agent is of another server, the command is refused. For a second agent on purpose, set `PLATYPUS_DATA_DIR` to a directory of its own.
+- The address of a key in a file that is read at every start is tried last, when no address answers that the host knows.
+- macOS has not been tried on a real machine yet.
 - **When the server gets a [new address](agent-link.md#the-server-gets-a-new-address)**, hosts that have joined are told. An image whose key has only the old
   address still works where a host of the project answers in the network. Elsewhere make a new key and replace it in the image.
 - With a [new server key](agent-link.md#rotating-the-server-key), make new join keys.

@@ -331,14 +331,25 @@ def address(p):
     has = lambda: docker("exec", "pjoin-moved", "cat", "/agent/servers", check=False).split()
     wait("the address now", lambda: "server:9443" in has())
     say(f"  it knows {has()}")
-    r = subprocess.run(["docker", "exec", "pjoin-moved", "/usr/local/bin/platypus-agent", "join", p.key()[0], "--data-dir", "/agent"], capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0 and "Nothing was changed" in r.stderr, r
+    r = subprocess.run(["docker", "exec", "pjoin-moved", "/usr/local/bin/platypus-agent", "join", p.key()[0]], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "Nothing was changed" in r.stderr, r  # its data is not in root's default directory
     r = subprocess.run(["docker", "exec", "-u", "1000", "-e", "HOME=/tmp", "pjoin-moved", "/usr/local/bin/platypus-agent", "join", text], capture_output=True, text=True, timeout=60)
     assert r.returncode == 1 and "already has an agent, of root" in r.stderr, r
     p.joined("moved")
     assert p.uses(key) == 1, p.uses(key)
     say("  'join' again there, as root and as an ordinary user: not enrolled again, in words")
     drop("moved")
+
+    text, key = p.key()
+    p.call("DELETE", f"{p.project}/join-keys/{key}")
+    image(text)
+    new("late")
+    says("late", "has not joined yet")
+    r = subprocess.run(["docker", "exec", "pjoin-late", "/usr/local/bin/platypus-agent", "join", p.key()[0]], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "it has joined" in r.stderr, r
+    p.joined("late")
+    say("  'join' with a good key beside an agent that tries with a revoked one: that one takes it and joins")
+    drop("late")
 
 
 def moving(p):

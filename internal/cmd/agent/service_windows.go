@@ -52,6 +52,12 @@ func servicePaths() (program, data string, err error) {
 	return filepath.Join(programs, "Platypus"), filepath.Join(shared, "Platypus", "agent"), nil
 }
 
+// installAgain installs the service with its data as they are.
+func installAgain(opts *options.Options) error {
+	opts.Service = "install"
+	return manageService(opts)
+}
+
 // manageService does --service.
 func manageService(opts *options.Options) error {
 	if !windows.GetCurrentProcessToken().IsElevated() {
@@ -233,13 +239,6 @@ func startService(s *mgr.Service) error {
 		return err
 	}
 	return s.Start()
-}
-
-// sameDir reports whether a and b are one existing file or directory.
-func sameDir(a, b string) bool {
-	x, errA := os.Stat(a)
-	y, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(x, y)
 }
 
 // enrollForService links once with the identity in data, enrolling first

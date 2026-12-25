@@ -7,22 +7,35 @@ import (
 	"strings"
 )
 
-// agentOfSystem says which agent of root runs here and what to do, "" if none
-// does or this process is root's.
-func agentOfSystem() (who, how string) {
+// agentsOfSystem are the agents of root that run here.
+func agentsOfSystem() []systemAgent {
+	pids := rootAgentPIDs("/proc")
 	if os.Geteuid() == 0 {
-		return "", ""
+		return agentsOfRoot(pids, func(pid int) string { return runningDataDir("/proc", pid) })
 	}
-	pid := rootAgentPID("/proc")
-	if pid == 0 {
-		return "", ""
+	if len(pids) == 0 {
+		return nil
 	}
-	return agentOfRoot(pid)
+	return []systemAgent{agentOfRoot(pids[0])}
 }
 
-// rootAgentPID finds an agent of root in procDir, 0 if there is none or if the
-// system hides the processes of others. One in a container is another host.
-func rootAgentPID(procDir string) int {
+// runningDataDir is the data directory of the agent pid, "" if it is not known.
+func runningDataDir(procDir string, pid int) string {
+	proc := filepath.Join(procDir, strconv.Itoa(pid))
+	dir, ok := procDataDir(proc)
+	if !ok || dir == "" || filepath.IsAbs(dir) {
+		return dir
+	}
+	cwd, err := os.Readlink(filepath.Join(proc, "cwd"))
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(cwd, dir)
+}
+
+// rootAgentPIDs finds the agents of root in procDir, none if the system hides
+// the processes of others. One in a container is another host.
+func rootAgentPIDs(procDir string) (pids []int) {
 	procs, _ := os.ReadDir(procDir)
 	for _, p := range procs {
 		pid, err := strconv.Atoi(p.Name())
@@ -36,10 +49,10 @@ func rootAgentPID(procDir string) int {
 			continue
 		}
 		if uid, ok := procUID(proc); ok && uid == "0" && !inContainer(proc) {
-			return pid
+			pids = append(pids, pid)
 		}
 	}
-	return 0
+	return pids
 }
 
 // inContainer reports whether the process at proc has a pid of its own in a

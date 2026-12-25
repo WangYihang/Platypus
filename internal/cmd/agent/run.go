@@ -156,7 +156,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	end.HoldUpgrades, end.DropUploads = upgrades.Hold, pluginRegistry.DropUploads
 	end.FreezePlugins = pluginRegistry.Freeze
 	end.Lock = lock.info()
-	go watchNewServer(ctx, logger, servers, upgrades.Hold, restartSelf(opts, installedBin))
+	go watchNewServer(ctx, logger, opts, servers, upgrades.Hold, restartSelf(opts, installedBin))
 	end.CloseFiles = func() { lock.close(); closeLogs(logTo) }
 
 	var connectAttempt int

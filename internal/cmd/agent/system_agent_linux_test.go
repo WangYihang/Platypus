@@ -3,6 +3,7 @@ package agent
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -30,8 +31,12 @@ func TestRootAgentPID(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got := rootAgentPID(dir); got != c.want {
-				t.Errorf("pid = %d, want %d", got, c.want)
+			want := []int(nil)
+			if c.want != 0 {
+				want = []int{c.want}
+			}
+			if got := rootAgentPIDs(dir); !slices.Equal(got, want) {
+				t.Errorf("pids = %d, want %d", got, want)
 			}
 		})
 	}

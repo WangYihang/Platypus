@@ -189,9 +189,12 @@ func readPID(f io.ReaderAt) int {
 // it, before it used its install token or changed anything but its own
 // temporary binary.
 func lockInstance(logger *slog.Logger, opts *options.Options) *instanceLock {
+	handedOver, err := goToAgentOfSystem(opts)
 	l := newInstanceLock(logger, agent.ResolveIdentityDir(opts.DataDir))
-	handedOver, err := false, besideAgentOfSystem(opts)
-	if err == nil {
+	if err == nil && !handedOver {
+		handedOver = handKey(opts, l.dir)
+	}
+	if err == nil && !handedOver {
 		handedOver, err = l.acquireOrHandOver(opts)
 	}
 	if err != nil {
@@ -227,7 +230,7 @@ func (l *instanceLock) acquireOrHandOver(opts *options.Options) (handedOver bool
 		fmt.Fprintf(os.Stderr, "platypus-agent: this host already has an agent of this server (pid %d). Nothing was changed.\n", dup.pid)
 		return true, nil
 	}
-	taken, err := handOver(&o, l.dir)
+	taken, err := handOver(newServer{Address: serverOf(&o), TLSCAPEM: o.TLSCAPEM}, l.dir)
 	if err != nil {
 		return false, fmt.Errorf("give the running agent the new address: %w", err)
 	}

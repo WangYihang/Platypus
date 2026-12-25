@@ -107,7 +107,7 @@ func TestTakeNewServer(t *testing.T) {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if got := takeNewServer(quietLogger(), dir); got != want {
+		if got := takeNewServer(quietLogger(), dir, true).Address; got != want {
 			t.Errorf("%s: %q", content, got)
 		}
 		if _, err := os.Stat(path); err == nil {

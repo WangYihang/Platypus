@@ -379,8 +379,8 @@ func TestParseArgs_JoinKey(t *testing.T) {
 			if (err != nil) != c.fails {
 				t.Fatalf("error = %v", err)
 			}
-			if err == nil && (opts.JoinKey != c.key || opts.JoinKeyFile != c.file || opts.Token != "") {
-				t.Errorf("key %q, file %q, token %q", opts.JoinKey, opts.JoinKeyFile, opts.Token)
+			if err == nil && (opts.JoinKey != c.key || opts.JoinKeyFile != c.file || opts.Token != "" || opts.Join != slices.Contains(c.args, "join")) {
+				t.Errorf("key %q, file %q, token %q, join %v", opts.JoinKey, opts.JoinKeyFile, opts.Token, opts.Join)
 			}
 		})
 	}

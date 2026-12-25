@@ -1,6 +1,6 @@
 # New hosts join by themselves, with a join key (#680)
 
-**Status: built, off by default. A security review by somebody else is still to come.** It rests on
+**Status: built, off by default. Reviewed twice by somebody else on 2026-12-25** (at c8b903b9 and 38602da4; the repairs were looked at in 3d1acf36). It rests on
 [hosts that find their own way](mesh.md) and what is said there about
 [a host in between](mesh-security.md).
 
@@ -135,12 +135,16 @@ The same rules as for the [install command](server-addresses.md):
 - A key for an address that the server does not know adds it to the server's list. This needs `admin:settings`; others are told who can do it.
 - The sealed answer has the address of the key, or the current one if the server gave the old one up. So **a key with an old
   address still works where a host of the project answers**. Where only the address leads to the server, the image needs a new key.
-- After that the host is told all addresses, as every host. The address of a key in a file is not used any more then, as the file is
-  read at every start and may be older. Only `join <key>` gives a host that has joined another address.
+- After that the host is told all addresses, as every host. The address of a key in a file is then tried after all others, as the file is
+  read at every start and may be older. `join`, `--join-key` and the installation of the Windows service put it first.
 - Another port is another address: for the server's list, and for what a new host is told. The names of `--agent-hostname` and
   loopback always mean this server, with any port, as a proxy in front of it may have its own.
 - On a host whose agent belongs to the server of the key, `join` enrolls nothing. The agent gets the address in the key; without one nothing
-  is changed. An ordinary user beside an agent of root (Linux, macOS) or the Windows service is refused, as they would enroll the host a second time.
+  is changed. For root and administrators this also holds if that agent, of root or the Windows service, has another data directory than their own default: it
+  is looked for, and the command goes on there. The same is so for an install command. If the service is stopped, it is installed again as it is. An agent of another server is refused.
+- If the agent there has no good identity, as its certificate has expired or its own key has ended, it is given the key, starts again and joins. An
+  expired agent looks only once an hour by itself, and an agent whose key file is gone stays for this. `PLATYPUS_DATA_DIR` or `--data-dir` is the way to a second agent.
+- An ordinary user beside an agent of root (Linux, macOS) or the Windows service is refused, as they would enroll the host a second time.
 
 ## Limits, honestly
 
@@ -153,7 +157,7 @@ The same rules as for the [install command](server-addresses.md):
   quarter of a shorter time) and from 90 % of the hosts on. It sends no message.
 - If *Hosts behind hosts* is switched off later, keys without the server's address find nobody until it is on again. The project's
   switch names these keys before it is switched off, and the server's switch says it in general.
-- **An expired certificate** is renewed with the key only when the agent starts the next time.
+- **An expired certificate** is replaced with the key only when the agent starts the next time, and only while the host still has the key. Else `join` with a good key is needed.
 - **Whoever has the key can add machines of their own** until it ends: such a host has a certificate, is told the addresses of up to 256 hosts,
   and can offer to carry others. It cannot read their connections. Keep a key like a password.
 - On the command line the key can be seen by other users of the host. Use the file.
@@ -186,11 +190,17 @@ The same rules as for the [install command](server-addresses.md):
 | Revoked, expired, switched off, used up, wrong network | Not joined. The first three get no answer, as in an empty network; the others are told why |
 | Killed three times while joining, 12 hosts | All online after the last start |
 | The server gave up the address in the image | Joined through a host, and knows the current address |
-| `join` on a host with an agent, as root and as an ordinary user | Not enrolled again; it says so |
+| `join` on a host with an agent in another data directory, as root and as an ordinary user | Not enrolled again; it says so |
+| `join` with a good key beside an agent that tries with a revoked one | That agent takes the key and joins |
+| `join` beside a service whose certificate had expired (45 s for the trial) and whose key file was deleted | The service takes the key and is online within seconds |
 | The server moves while the answering host runs | That host goes on to pass new hosts on, to the new address |
 | No multicast | It says what to check. With the address of a host in the key it joins |
 
-Not tried: real Windows and macOS machines (compiled and vetted only), real clouds, IPv6 only.
+On a real Windows machine: the service installed with a key; the service given a new address by `--service install`; `join` by an ordinary user beside
+it, which is refused; `join` as administrator, which added the host a second time at 3d1acf36. The repair of that is compiled and vetted for Windows, and
+tried on Linux only.
+
+Not tried yet: macOS, real clouds, IPv6 only.
 
 ## Decisions
 

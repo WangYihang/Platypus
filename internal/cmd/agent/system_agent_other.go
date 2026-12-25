@@ -2,5 +2,5 @@
 
 package agent
 
-// agentOfSystem is not known here.
-func agentOfSystem() (who, how string) { return "", "" }
+// agentsOfSystem are not known here.
+func agentsOfSystem() []systemAgent { return nil }
