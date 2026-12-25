@@ -53,6 +53,7 @@ const betweenSQL = `
 // steps parts of the time.
 func (r *SessionRepo) CountWays(ctx context.Context, reach HostReach, projectID string, from, to time.Time, steps int) ([]int, error) {
 	reached, args := reach.ofRows("s")
+	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `SELECT s.connected_at`+betweenSQL+reached, append([]any{projectID, from.UTC(), to.UTC()}, args...)...)
 	if err != nil {
 		return nil, err
