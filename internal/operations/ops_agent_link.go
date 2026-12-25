@@ -63,6 +63,8 @@ type AgentLink struct {
 	// cert is the DER certificate the link was let in with.
 	cert  []byte
 	relay *link.HelloRelay
+	// seen is AgentLinkPeer.Seen.
+	seen string
 }
 
 // AgentLinkPeer is the connection an agent link arrived on.
@@ -70,6 +72,8 @@ type AgentLinkPeer struct {
 	RemoteAddr string
 	ClientIP   string
 	UserAgent  string
+	// Seen is the public address of the host itself, "" if a proxy is between.
+	Seen string
 	// IngressAddr is the address agents dial, recorded on the session.
 	IngressAddr string
 	// Start is when the link request arrived.
@@ -86,6 +90,7 @@ const hostHeartbeatInterval = 20 * time.Second
 // streams the agent opens. ctx ends with the request.
 func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer) {
 	defer drain.FromContext(ctx).TrackLink()()
+	l.seen = peer.Seen
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	sess, err := link.NewServerSession(conn)
 	if err != nil {
@@ -496,9 +501,7 @@ func (l *AgentLink) refreshHost(ctx context.Context) *storage.Host {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
-	resp, err := core.CallAgentRPC(ctx, l.s.links, authz.AsAgent(), agentID, &v2pb.RpcRequest{
-		Payload: &v2pb.RpcRequest_SysInfo{SysInfo: &v2pb.SysInfoRequest{}},
-	})
+	resp, err := core.CallAgentRPC(ctx, l.s.links, authz.AsAgent(), agentID, l.s.sysInfoRequest(ctx, &l.seen))
 	if err != nil {
 		log.Debug("agent link: sys info refresh failed for %s: %v", agentID, err)
 		return nil
@@ -594,7 +597,8 @@ func sysInfoIdentity(agentID, projectID string, s *v2pb.SysInfoResponse) *storag
 		KernelVersion: s.KernelVersion, CPUModel: s.CpuModel, NumCPU: int(s.NumCpu), MemTotalBytes: int64(s.MemTotal),
 		CurrentUser: s.CurrentUser, Timezone: s.Timezone, PrimaryIP: s.PrimaryIp, PrimaryMAC: s.PrimaryMac, Addresses: neighbours.OwnAddresses(s.Interfaces),
 		BootTimeUnix: int64(s.BootTimeUnix), PublicIP: s.PublicIp, PublicIPv4: s.PublicIpv4, PublicIPv6: s.PublicIpv6,
-		BuildVersion: s.BuildVersion, BuildCommit: s.BuildCommit, BuildDate: s.BuildDate,
+		PublicAddresses: reportedAddresses(s.GetPublicAddresses()),
+		BuildVersion:    s.BuildVersion, BuildCommit: s.BuildCommit, BuildDate: s.BuildDate,
 		ProtocolVersion: s.ProtocolVersion, MachineType: s.MachineType, ChassisType: s.ChassisType,
 		ProductVendor: s.ProductVendor, ProductName: s.ProductName, BIOSVendor: s.BiosVendor, BIOSVersion: s.BiosVersion,
 		GPUSummary: summarizeGPUs(s.Gpus),

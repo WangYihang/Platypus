@@ -23,6 +23,8 @@ services:
     stop_grace_period: 40s
     ports:
       - "9443:9443"
+      # Tells agents their public address.
+      - "9443:9443/udp"
     volumes:
       - platypus_data:/app/data
       # A folder that belongs to the server's user in the image, so that the

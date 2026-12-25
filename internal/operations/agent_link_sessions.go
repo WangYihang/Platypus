@@ -91,7 +91,7 @@ func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer)
 		return ""
 	}
 	l.s.sessions.begin(sess.ID)
-	if egress := stripRemotePort(peer.RemoteAddr); egress != "" {
+	if egress := cmp.Or(peer.ClientIP, stripRemotePort(peer.RemoteAddr)); egress != "" {
 		if err := l.s.db.Hosts().SetEgressIP(ctx, host.ID, egress); err != nil && !errors.Is(err, storage.ErrNotFound) {
 			log.Debug("agent link: set egress ip (host=%s): %v", host.ID, err)
 		}

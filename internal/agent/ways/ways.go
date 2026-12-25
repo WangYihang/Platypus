@@ -121,6 +121,13 @@ func (w *Ways) proxied() bool {
 	return err != nil || p != nil
 }
 
+// Direct tells whether the link goes from this host to the server by itself.
+func (w *Ways) Direct() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.way.Path) == 0 && !w.proxied()
+}
+
 // Transport implements agent.Reach. Without a link it is for enrolling.
 func (w *Ways) Transport(cfg *tls.Config) *http.Transport {
 	w.mu.Lock()

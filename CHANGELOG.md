@@ -5,6 +5,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.5.0)
+
+- (hosts) **The public address of a host without asking websites first** (#679): it is the address that the agent
+  connects from if nothing is between, else what the server tells the agent over STUN, else what `api.ipify.org` or `ident.me`
+  say, for IPv4 and IPv6 separately. *Info* shows how each address was found, and all of them when they differ.
+  An admin can turn the websites off and add STUN servers (*Admin → Server settings → Public address of hosts*). Open the port
+  of the server, 9443, **for UDP too**: add `"9443:9443/udp"` to `ports` of your Compose file, or set `service.stun` in the
+  Helm chart. Without it hosts keep working as before. `--stun-listen` (`PLATYPUS_STUN_LISTEN`) chooses another
+  address or `off`. API: `public_addresses` of a host. See [the guide](docs/hosts.md#the-public-address). Migration 000148.
+
+### Changed (v2.5.0)
+
+- (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
+- (agent) An agent looks for its public address once it is connected, no longer while it enrolls (#679).
+
 ### Upgrading (v2.3.0)
 
 - **Not a rolling upgrade**: migrations 000142 and 000144 are contract migrations. With several replicas, stop those of v2.2.0 first. To go back, restore the

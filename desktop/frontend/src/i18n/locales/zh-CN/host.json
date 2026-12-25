@@ -266,6 +266,12 @@
         "fullest": "使用率最高的是 <mount/>",
         "uptime": "运行时间",
         "booted": "{{day}}启动",
+        "foundBy": {
+            "link": "服务端看到的地址",
+            "server": "STUN（本服务端）",
+            "stun": "STUN {{by}}",
+            "website": "网站 {{by}}"
+        },
         "label": {
             "platform": "平台",
             "architecture": "架构",

@@ -320,6 +320,20 @@ var allDescriptors = []descriptorMeta{
 		Description: "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
 	},
 	{
+		Key:         KeyPublicAddressWebsites,
+		Type:        typeBool,
+		Section:     "public_address",
+		Label:       "Ask websites",
+		Description: "Agents ask api.ipify.org, else ident.me, for the public address of their host if neither the connection to the server nor STUN tells it. Turning it off can leave hosts without a public address.",
+	},
+	{
+		Key:         KeyPublicAddressSTUNServers,
+		Type:        typeStringList,
+		Section:     "public_address",
+		Label:       "Other STUN servers",
+		Description: "Agents also ask these for their public address over UDP, for example stun.example.com:3478. At most 5, one per line. They see the addresses of the hosts.",
+	},
+	{
 		Key:         KeyTunnelsEnabled,
 		Type:        typeBool,
 		Section:     "tunnels",
@@ -491,6 +505,7 @@ var boolDefaults = map[string]bool{
 	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
 	KeyDesktopsEnabled:               DefaultDesktopsEnabled,
 	KeyRelayEnabled:                  DefaultRelayEnabled,
+	KeyPublicAddressWebsites:         DefaultPublicAddressWebsites,
 	KeyVulnerabilitiesEnabled:        DefaultVulnerabilitiesEnabled,
 	KeyVulnerabilitiesDownload:       DefaultVulnerabilitiesDownload,
 }
@@ -509,6 +524,8 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return b
 	}
 	switch m.Key {
+	case KeyPublicAddressSTUNServers:
+		return []string{}
 	case KeyAuthAccessTokenTTL:
 		return int64(DefaultAccessTokenTTL.Seconds())
 	case KeyAuthRefreshTokenTTL:
@@ -583,6 +600,11 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return r.getBool(m.Key, func() bool { return b })
 	}
 	switch m.Key {
+	case KeyPublicAddressSTUNServers:
+		if p, err := r.PublicAddress(context.Background()); err == nil && p.STUNServers != nil {
+			return p.STUNServers
+		}
+		return []string{}
 	case KeyAuthAccessTokenTTL:
 		return int64(r.AccessTokenTTL().Seconds())
 	case KeyAuthRefreshTokenTTL:

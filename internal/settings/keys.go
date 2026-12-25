@@ -99,6 +99,10 @@ const (
 
 	KeyRelayEnabled = "relay.enabled"
 
+	// How agents find the public address of their host.
+	KeyPublicAddressWebsites    = "public_address.websites"
+	KeyPublicAddressSTUNServers = "public_address.stun_servers"
+
 	// Known vulnerabilities of installed packages.
 	KeyVulnerabilitiesEnabled  = "vulnerabilities.enabled"
 	KeyVulnerabilitiesDownload = "vulnerabilities.download"
@@ -163,6 +167,7 @@ const (
 	DefaultTunnelsEnabled               = false
 	DefaultDesktopsEnabled              = false
 	DefaultRelayEnabled                 = false
+	DefaultPublicAddressWebsites        = true
 	DefaultTunnelsMaxPerUser            = 5
 	DefaultTunnelsMaxPerHost            = 10
 	DefaultTunnelsMaxPerServer          = 100

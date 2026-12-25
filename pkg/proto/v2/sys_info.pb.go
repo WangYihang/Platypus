@@ -22,7 +22,9 @@ const (
 )
 
 type SysInfoRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset by a server from before v2.3: the agent then asks the websites.
+	PublicAddress *PublicAddressSources `protobuf:"bytes,1,opt,name=public_address,json=publicAddress,proto3" json:"public_address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -57,6 +59,159 @@ func (*SysInfoRequest) Descriptor() ([]byte, []int) {
 	return file_sys_info_proto_rawDescGZIP(), []int{0}
 }
 
+func (x *SysInfoRequest) GetPublicAddress() *PublicAddressSources {
+	if x != nil {
+		return x.PublicAddress
+	}
+	return nil
+}
+
+// PublicAddressSources is what the server says about finding the public
+// address of the host (#679).
+type PublicAddressSources struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The address the link comes from, "" if it is not the host's own. Set only
+	// once for a link, by the server that holds it.
+	Seen *string `protobuf:"bytes,1,opt,name=seen,proto3,oneof" json:"seen,omitempty"`
+	// The server answers STUN, over UDP at the host that the agent dials.
+	Stun bool `protobuf:"varint,2,opt,name=stun,proto3" json:"stun,omitempty"`
+	// Its port; 0: the one that the agent dials.
+	StunPort uint32 `protobuf:"varint,3,opt,name=stun_port,json=stunPort,proto3" json:"stun_port,omitempty"`
+	// Other STUN servers, host:port.
+	StunServers   []string `protobuf:"bytes,4,rep,name=stun_servers,json=stunServers,proto3" json:"stun_servers,omitempty"`
+	NoWebsites    bool     `protobuf:"varint,5,opt,name=no_websites,json=noWebsites,proto3" json:"no_websites,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicAddressSources) Reset() {
+	*x = PublicAddressSources{}
+	mi := &file_sys_info_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicAddressSources) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicAddressSources) ProtoMessage() {}
+
+func (x *PublicAddressSources) ProtoReflect() protoreflect.Message {
+	mi := &file_sys_info_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicAddressSources.ProtoReflect.Descriptor instead.
+func (*PublicAddressSources) Descriptor() ([]byte, []int) {
+	return file_sys_info_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PublicAddressSources) GetSeen() string {
+	if x != nil && x.Seen != nil {
+		return *x.Seen
+	}
+	return ""
+}
+
+func (x *PublicAddressSources) GetStun() bool {
+	if x != nil {
+		return x.Stun
+	}
+	return false
+}
+
+func (x *PublicAddressSources) GetStunPort() uint32 {
+	if x != nil {
+		return x.StunPort
+	}
+	return 0
+}
+
+func (x *PublicAddressSources) GetStunServers() []string {
+	if x != nil {
+		return x.StunServers
+	}
+	return nil
+}
+
+func (x *PublicAddressSources) GetNoWebsites() bool {
+	if x != nil {
+		return x.NoWebsites
+	}
+	return false
+}
+
+// PublicAddress is an address of the host on the internet.
+type PublicAddress struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Ip    string                 `protobuf:"bytes,1,opt,name=ip,proto3" json:"ip,omitempty"`
+	// "link", "stun" or "website".
+	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// The STUN server or website that said so; "" for the Platypus server.
+	By            string `protobuf:"bytes,3,opt,name=by,proto3" json:"by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicAddress) Reset() {
+	*x = PublicAddress{}
+	mi := &file_sys_info_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicAddress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicAddress) ProtoMessage() {}
+
+func (x *PublicAddress) ProtoReflect() protoreflect.Message {
+	mi := &file_sys_info_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicAddress.ProtoReflect.Descriptor instead.
+func (*PublicAddress) Descriptor() ([]byte, []int) {
+	return file_sys_info_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PublicAddress) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *PublicAddress) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *PublicAddress) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
 // NetworkInterface describes a single NIC as seen by the agent.
 // Addresses are in CIDR form (e.g. "192.168.1.10/24"); Mac is the
 // hardware address (empty on loopback / virtual); Flags mirror the
@@ -80,7 +235,7 @@ type NetworkInterface struct {
 
 func (x *NetworkInterface) Reset() {
 	*x = NetworkInterface{}
-	mi := &file_sys_info_proto_msgTypes[1]
+	mi := &file_sys_info_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -92,7 +247,7 @@ func (x *NetworkInterface) String() string {
 func (*NetworkInterface) ProtoMessage() {}
 
 func (x *NetworkInterface) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_info_proto_msgTypes[1]
+	mi := &file_sys_info_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -105,7 +260,7 @@ func (x *NetworkInterface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkInterface.ProtoReflect.Descriptor instead.
 func (*NetworkInterface) Descriptor() ([]byte, []int) {
-	return file_sys_info_proto_rawDescGZIP(), []int{1}
+	return file_sys_info_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *NetworkInterface) GetName() string {
@@ -182,7 +337,7 @@ type DiskPartition struct {
 
 func (x *DiskPartition) Reset() {
 	*x = DiskPartition{}
-	mi := &file_sys_info_proto_msgTypes[2]
+	mi := &file_sys_info_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -194,7 +349,7 @@ func (x *DiskPartition) String() string {
 func (*DiskPartition) ProtoMessage() {}
 
 func (x *DiskPartition) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_info_proto_msgTypes[2]
+	mi := &file_sys_info_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -207,7 +362,7 @@ func (x *DiskPartition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskPartition.ProtoReflect.Descriptor instead.
 func (*DiskPartition) Descriptor() ([]byte, []int) {
-	return file_sys_info_proto_rawDescGZIP(), []int{2}
+	return file_sys_info_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *DiskPartition) GetDevice() string {
@@ -267,7 +422,7 @@ type UserSession struct {
 
 func (x *UserSession) Reset() {
 	*x = UserSession{}
-	mi := &file_sys_info_proto_msgTypes[3]
+	mi := &file_sys_info_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -279,7 +434,7 @@ func (x *UserSession) String() string {
 func (*UserSession) ProtoMessage() {}
 
 func (x *UserSession) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_info_proto_msgTypes[3]
+	mi := &file_sys_info_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -292,7 +447,7 @@ func (x *UserSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserSession.ProtoReflect.Descriptor instead.
 func (*UserSession) Descriptor() ([]byte, []int) {
-	return file_sys_info_proto_rawDescGZIP(), []int{3}
+	return file_sys_info_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *UserSession) GetUser() string {
@@ -347,7 +502,7 @@ type GPUInfo struct {
 
 func (x *GPUInfo) Reset() {
 	*x = GPUInfo{}
-	mi := &file_sys_info_proto_msgTypes[4]
+	mi := &file_sys_info_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -359,7 +514,7 @@ func (x *GPUInfo) String() string {
 func (*GPUInfo) ProtoMessage() {}
 
 func (x *GPUInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_info_proto_msgTypes[4]
+	mi := &file_sys_info_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -372,7 +527,7 @@ func (x *GPUInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPUInfo.ProtoReflect.Descriptor instead.
 func (*GPUInfo) Descriptor() ([]byte, []int) {
-	return file_sys_info_proto_rawDescGZIP(), []int{4}
+	return file_sys_info_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GPUInfo) GetVendor() string {
@@ -501,16 +656,12 @@ type SysInfoResponse struct {
 	PrimaryMac     string              `protobuf:"bytes,92,opt,name=primary_mac,json=primaryMac,proto3" json:"primary_mac,omitempty"`
 	PublicIp       string              `protobuf:"bytes,93,opt,name=public_ip,json=publicIp,proto3" json:"public_ip,omitempty"` // legacy single-family probe; kept for older agents
 	Interfaces     []*NetworkInterface `protobuf:"bytes,94,rep,name=interfaces,proto3" json:"interfaces,omitempty"`
-	// Dual-stack public-IP probes. Each is the agent's apparent address
-	// as observed by an external resolver over the corresponding
-	// transport, so both can be populated when the host has working v4
-	// and v6 egress (different addresses, different geo). Empty when the
-	// family has no usable egress or the probe failed within the tight
-	// timeout. New agents fill these instead of public_ip; the server
-	// backfills public_ip as a copy of whichever is set so older clients
-	// still get something.
+	// The public address of each family, "" if none was found. A new agent
+	// fills these; the server copies one of them to public_ip.
 	PublicIpv4 string `protobuf:"bytes,95,opt,name=public_ipv4,json=publicIpv4,proto3" json:"public_ipv4,omitempty"`
 	PublicIpv6 string `protobuf:"bytes,96,opt,name=public_ipv6,json=publicIpv6,proto3" json:"public_ipv6,omitempty"`
+	// All public addresses found, the two above first of their family.
+	PublicAddresses []*PublicAddress `protobuf:"bytes,97,rep,name=public_addresses,json=publicAddresses,proto3" json:"public_addresses,omitempty"`
 	// Disks (rich).
 	Disks []*DiskPartition `protobuf:"bytes,100,rep,name=disks,proto3" json:"disks,omitempty"`
 	// Logged-in users.
@@ -551,7 +702,7 @@ type SysInfoResponse struct {
 
 func (x *SysInfoResponse) Reset() {
 	*x = SysInfoResponse{}
-	mi := &file_sys_info_proto_msgTypes[5]
+	mi := &file_sys_info_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -563,7 +714,7 @@ func (x *SysInfoResponse) String() string {
 func (*SysInfoResponse) ProtoMessage() {}
 
 func (x *SysInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_info_proto_msgTypes[5]
+	mi := &file_sys_info_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -576,7 +727,7 @@ func (x *SysInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SysInfoResponse.ProtoReflect.Descriptor instead.
 func (*SysInfoResponse) Descriptor() ([]byte, []int) {
-	return file_sys_info_proto_rawDescGZIP(), []int{5}
+	return file_sys_info_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SysInfoResponse) GetOs() string {
@@ -880,6 +1031,13 @@ func (x *SysInfoResponse) GetPublicIpv6() string {
 	return ""
 }
 
+func (x *SysInfoResponse) GetPublicAddresses() []*PublicAddress {
+	if x != nil {
+		return x.PublicAddresses
+	}
+	return nil
+}
+
 func (x *SysInfoResponse) GetDisks() []*DiskPartition {
 	if x != nil {
 		return x.Disks
@@ -992,7 +1150,7 @@ type MachineHardware struct {
 
 func (x *MachineHardware) Reset() {
 	*x = MachineHardware{}
-	mi := &file_sys_info_proto_msgTypes[6]
+	mi := &file_sys_info_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1004,7 +1162,7 @@ func (x *MachineHardware) String() string {
 func (*MachineHardware) ProtoMessage() {}
 
 func (x *MachineHardware) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_info_proto_msgTypes[6]
+	mi := &file_sys_info_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1017,7 +1175,7 @@ func (x *MachineHardware) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachineHardware.ProtoReflect.Descriptor instead.
 func (*MachineHardware) Descriptor() ([]byte, []int) {
-	return file_sys_info_proto_rawDescGZIP(), []int{6}
+	return file_sys_info_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *MachineHardware) GetUuid() string {
@@ -1080,7 +1238,7 @@ type AgentSupport struct {
 
 func (x *AgentSupport) Reset() {
 	*x = AgentSupport{}
-	mi := &file_sys_info_proto_msgTypes[7]
+	mi := &file_sys_info_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1250,7 @@ func (x *AgentSupport) String() string {
 func (*AgentSupport) ProtoMessage() {}
 
 func (x *AgentSupport) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_info_proto_msgTypes[7]
+	mi := &file_sys_info_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1263,7 @@ func (x *AgentSupport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSupport.ProtoReflect.Descriptor instead.
 func (*AgentSupport) Descriptor() ([]byte, []int) {
-	return file_sys_info_proto_rawDescGZIP(), []int{7}
+	return file_sys_info_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AgentSupport) GetHostFunctions() []string {
@@ -1126,8 +1284,21 @@ var File_sys_info_proto protoreflect.FileDescriptor
 
 const file_sys_info_proto_rawDesc = "" +
 	"\n" +
-	"\x0esys_info.proto\x12\vplatypus.v2\"\x10\n" +
-	"\x0eSysInfoRequest\"\xc6\x01\n" +
+	"\x0esys_info.proto\x12\vplatypus.v2\"Z\n" +
+	"\x0eSysInfoRequest\x12H\n" +
+	"\x0epublic_address\x18\x01 \x01(\v2!.platypus.v2.PublicAddressSourcesR\rpublicAddress\"\xad\x01\n" +
+	"\x14PublicAddressSources\x12\x17\n" +
+	"\x04seen\x18\x01 \x01(\tH\x00R\x04seen\x88\x01\x01\x12\x12\n" +
+	"\x04stun\x18\x02 \x01(\bR\x04stun\x12\x1b\n" +
+	"\tstun_port\x18\x03 \x01(\rR\bstunPort\x12!\n" +
+	"\fstun_servers\x18\x04 \x03(\tR\vstunServers\x12\x1f\n" +
+	"\vno_websites\x18\x05 \x01(\bR\n" +
+	"noWebsitesB\a\n" +
+	"\x05_seen\"G\n" +
+	"\rPublicAddress\x12\x0e\n" +
+	"\x02ip\x18\x01 \x01(\tR\x02ip\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x0e\n" +
+	"\x02by\x18\x03 \x01(\tR\x02by\"\xc6\x01\n" +
 	"\x10NetworkInterface\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03mac\x18\x02 \x01(\tR\x03mac\x12\x14\n" +
@@ -1166,7 +1337,7 @@ const file_sys_info_proto_rawDesc = "" +
 	"\x06bus_id\x18\b \x01(\tR\x05busId\x12\x12\n" +
 	"\x04uuid\x18\t \x01(\tR\x04uuid\x12\x14\n" +
 	"\x05index\x18\n" +
-	" \x01(\rR\x05index\"\xc0\x10\n" +
+	" \x01(\rR\x05index\"\x87\x11\n" +
 	"\x0fSysInfoResponse\x12\x0e\n" +
 	"\x02os\x18\x01 \x01(\tR\x02os\x12\x12\n" +
 	"\x04arch\x18\x02 \x01(\tR\x04arch\x12\x1a\n" +
@@ -1222,7 +1393,8 @@ const file_sys_info_proto_rawDesc = "" +
 	"\vpublic_ipv4\x18_ \x01(\tR\n" +
 	"publicIpv4\x12\x1f\n" +
 	"\vpublic_ipv6\x18` \x01(\tR\n" +
-	"publicIpv6\x120\n" +
+	"publicIpv6\x12E\n" +
+	"\x10public_addresses\x18a \x03(\v2\x1a.platypus.v2.PublicAddressR\x0fpublicAddresses\x120\n" +
 	"\x05disks\x18d \x03(\v2\x1a.platypus.v2.DiskPartitionR\x05disks\x12.\n" +
 	"\x05users\x18n \x03(\v2\x18.platypus.v2.UserSessionR\x05users\x12&\n" +
 	"\x0fsampled_at_unix\x18x \x01(\x03R\rsampledAtUnix\x12\"\n" +
@@ -1263,31 +1435,35 @@ func file_sys_info_proto_rawDescGZIP() []byte {
 	return file_sys_info_proto_rawDescData
 }
 
-var file_sys_info_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_sys_info_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_sys_info_proto_goTypes = []any{
-	(*SysInfoRequest)(nil),   // 0: platypus.v2.SysInfoRequest
-	(*NetworkInterface)(nil), // 1: platypus.v2.NetworkInterface
-	(*DiskPartition)(nil),    // 2: platypus.v2.DiskPartition
-	(*UserSession)(nil),      // 3: platypus.v2.UserSession
-	(*GPUInfo)(nil),          // 4: platypus.v2.GPUInfo
-	(*SysInfoResponse)(nil),  // 5: platypus.v2.SysInfoResponse
-	(*MachineHardware)(nil),  // 6: platypus.v2.MachineHardware
-	(*AgentSupport)(nil),     // 7: platypus.v2.AgentSupport
-	nil,                      // 8: platypus.v2.SysInfoResponse.NetworkInterfacesEntry
+	(*SysInfoRequest)(nil),       // 0: platypus.v2.SysInfoRequest
+	(*PublicAddressSources)(nil), // 1: platypus.v2.PublicAddressSources
+	(*PublicAddress)(nil),        // 2: platypus.v2.PublicAddress
+	(*NetworkInterface)(nil),     // 3: platypus.v2.NetworkInterface
+	(*DiskPartition)(nil),        // 4: platypus.v2.DiskPartition
+	(*UserSession)(nil),          // 5: platypus.v2.UserSession
+	(*GPUInfo)(nil),              // 6: platypus.v2.GPUInfo
+	(*SysInfoResponse)(nil),      // 7: platypus.v2.SysInfoResponse
+	(*MachineHardware)(nil),      // 8: platypus.v2.MachineHardware
+	(*AgentSupport)(nil),         // 9: platypus.v2.AgentSupport
+	nil,                          // 10: platypus.v2.SysInfoResponse.NetworkInterfacesEntry
 }
 var file_sys_info_proto_depIdxs = []int32{
-	8, // 0: platypus.v2.SysInfoResponse.network_interfaces:type_name -> platypus.v2.SysInfoResponse.NetworkInterfacesEntry
-	1, // 1: platypus.v2.SysInfoResponse.interfaces:type_name -> platypus.v2.NetworkInterface
-	2, // 2: platypus.v2.SysInfoResponse.disks:type_name -> platypus.v2.DiskPartition
-	3, // 3: platypus.v2.SysInfoResponse.users:type_name -> platypus.v2.UserSession
-	4, // 4: platypus.v2.SysInfoResponse.gpus:type_name -> platypus.v2.GPUInfo
-	7, // 5: platypus.v2.SysInfoResponse.agent_support:type_name -> platypus.v2.AgentSupport
-	6, // 6: platypus.v2.SysInfoResponse.hardware:type_name -> platypus.v2.MachineHardware
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1,  // 0: platypus.v2.SysInfoRequest.public_address:type_name -> platypus.v2.PublicAddressSources
+	10, // 1: platypus.v2.SysInfoResponse.network_interfaces:type_name -> platypus.v2.SysInfoResponse.NetworkInterfacesEntry
+	3,  // 2: platypus.v2.SysInfoResponse.interfaces:type_name -> platypus.v2.NetworkInterface
+	2,  // 3: platypus.v2.SysInfoResponse.public_addresses:type_name -> platypus.v2.PublicAddress
+	4,  // 4: platypus.v2.SysInfoResponse.disks:type_name -> platypus.v2.DiskPartition
+	5,  // 5: platypus.v2.SysInfoResponse.users:type_name -> platypus.v2.UserSession
+	6,  // 6: platypus.v2.SysInfoResponse.gpus:type_name -> platypus.v2.GPUInfo
+	9,  // 7: platypus.v2.SysInfoResponse.agent_support:type_name -> platypus.v2.AgentSupport
+	8,  // 8: platypus.v2.SysInfoResponse.hardware:type_name -> platypus.v2.MachineHardware
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_sys_info_proto_init() }
@@ -1295,13 +1471,14 @@ func file_sys_info_proto_init() {
 	if File_sys_info_proto != nil {
 		return
 	}
+	file_sys_info_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sys_info_proto_rawDesc), len(file_sys_info_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

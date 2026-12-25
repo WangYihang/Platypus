@@ -53,13 +53,16 @@ type Host struct {
 	BootTimeUnix    int64
 
 	// EgressIP is the address that the server saw the link come from.
-	// PublicIPv4 and PublicIPv6 are what the agent found out about itself, one
-	// per family; PublicIP is one of the two, for older readers. They can
-	// differ from EgressIP behind a relay. All are optional.
+	// PublicIPv4 and PublicIPv6 are the host's own, one per family; PublicIP is
+	// one of the two, for older readers. They can differ from EgressIP, as
+	// behind a relay. All are optional.
 	EgressIP   string
 	PublicIP   string
 	PublicIPv4 string
 	PublicIPv6 string
+	// PublicAddresses are all that the agent found, with how; the two above
+	// are the first of their family. Empty with an agent from before v2.3.
+	PublicAddresses []PublicAddress
 
 	// The build of the agent, from the enrollment and each SysInfo. It is only
 	// information: nothing about security may depend on it. ProtocolVersion is
@@ -188,6 +191,8 @@ type HostIdentity struct {
 	PublicIP   string
 	PublicIPv4 string
 	PublicIPv6 string
+	// PublicAddresses replace the stored ones if one of the two is set.
+	PublicAddresses []PublicAddress
 
 	BuildVersion    string
 	BuildCommit     string
@@ -227,7 +232,7 @@ var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback
        kernel_version, cpu_model, num_cpu, mem_total_bytes,
        "current_user", timezone, primary_ip, primary_mac,
        boot_time_unix,
-       egress_ip, public_ip, public_ipv4, public_ipv6,
+       egress_ip, public_ip, public_ipv4, public_ipv6, public_addresses,
        build_version, build_commit, build_date, protocol_version,
        machine_type, chassis_type, product_vendor, product_name,
        bios_vendor, bios_version, gpu_summary,
@@ -411,7 +416,7 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		       num_cpu = ?, mem_total_bytes = ?, "current_user" = ?,
 		       timezone = ?, primary_ip = ?, primary_mac = ?,
 		       boot_time_unix = ?,
-		       egress_ip = ?, public_ip = ?, public_ipv4 = ?, public_ipv6 = ?,
+		       egress_ip = ?, public_ip = ?, public_ipv4 = ?, public_ipv6 = ?, public_addresses = ?,
 		       build_version = ?, build_commit = ?, build_date = ?,
 		       protocol_version = ?,
 		       machine_type = ?, chassis_type = ?, product_vendor = ?,
@@ -443,7 +448,7 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		nullIfEmpty(merged.PrimaryIP), nullIfEmpty(merged.PrimaryMAC),
 		nullIfInt64(merged.BootTimeUnix),
 		nullIfEmpty(merged.EgressIP), nullIfEmpty(merged.PublicIP),
-		nullIfEmpty(merged.PublicIPv4), nullIfEmpty(merged.PublicIPv6),
+		nullIfEmpty(merged.PublicIPv4), nullIfEmpty(merged.PublicIPv6), publicAddressesJSON(merged.PublicAddresses),
 		nullIfEmpty(merged.BuildVersion), nullIfEmpty(merged.BuildCommit),
 		nullIfEmpty(merged.BuildDate), nullIfUint32(merged.ProtocolVersion),
 		nullIfEmpty(merged.MachineType), nullIfEmpty(merged.ChassisType),
@@ -517,6 +522,7 @@ func newHostFromIdentity(ident *HostIdentity) *Host {
 		PublicIP:            ident.PublicIP,
 		PublicIPv4:          ident.PublicIPv4,
 		PublicIPv6:          ident.PublicIPv6,
+		PublicAddresses:     ident.PublicAddresses,
 		BuildVersion:        ident.BuildVersion,
 		BuildCommit:         ident.BuildCommit,
 		BuildDate:           ident.BuildDate,
@@ -556,7 +562,7 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		   kernel_version, cpu_model, num_cpu, mem_total_bytes,
 		   "current_user", timezone, primary_ip, primary_mac,
 		   boot_time_unix,
-		   egress_ip, public_ip, public_ipv4, public_ipv6,
+		   egress_ip, public_ip, public_ipv4, public_ipv6, public_addresses,
 		   build_version, build_commit, build_date, protocol_version,
 		   machine_type, chassis_type, product_vendor, product_name,
 		   bios_vendor, bios_version, gpu_summary,
@@ -566,7 +572,7 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		        ?,
-		        ?, ?, ?, ?,
+		        ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?,
 		        ?, ?, ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?,
@@ -583,7 +589,7 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		nullIfEmpty(h.PrimaryIP), nullIfEmpty(h.PrimaryMAC),
 		nullIfInt64(h.BootTimeUnix),
 		nullIfEmpty(h.EgressIP), nullIfEmpty(h.PublicIP),
-		nullIfEmpty(h.PublicIPv4), nullIfEmpty(h.PublicIPv6),
+		nullIfEmpty(h.PublicIPv4), nullIfEmpty(h.PublicIPv6), publicAddressesJSON(h.PublicAddresses),
 		nullIfEmpty(h.BuildVersion), nullIfEmpty(h.BuildCommit),
 		nullIfEmpty(h.BuildDate), nullIfUint32(h.ProtocolVersion),
 		nullIfEmpty(h.MachineType), nullIfEmpty(h.ChassisType),
@@ -653,6 +659,9 @@ func mergeHost(existing *Host, ident *HostIdentity) *Host {
 	}
 	if ident.PublicIP != "" {
 		h.PublicIP = ident.PublicIP
+	}
+	if ident.PublicIPv4 != "" || ident.PublicIPv6 != "" {
+		h.PublicAddresses = ident.PublicAddresses
 	}
 	if ident.PublicIPv4 != "" {
 		h.PublicIPv4 = ident.PublicIPv4
@@ -847,6 +856,7 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		publicIP        sql.NullString
 		publicIPv4      sql.NullString
 		publicIPv6      sql.NullString
+		publicAddresses sql.NullString
 		buildVersion    sql.NullString
 		buildCommit     sql.NullString
 		buildDate       sql.NullString
@@ -883,7 +893,7 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&kernelVersion, &cpuModel, &numCPU, &memTotalBytes,
 		&currentUser, &timezone, &primaryIP, &primaryMAC,
 		&bootTimeUnix,
-		&egressIP, &publicIP, &publicIPv4, &publicIPv6,
+		&egressIP, &publicIP, &publicIPv4, &publicIPv6, &publicAddresses,
 		&buildVersion, &buildCommit, &buildDate, &protocolVersion,
 		&machineType, &chassisType, &productVendor, &productName,
 		&biosVendor, &biosVersion, &gpuSummary,
@@ -900,6 +910,9 @@ func scanHostRow(s rowScanner) (*Host, error) {
 	}
 	h.ConflictHostID, h.ConflictField, h.ConflictKeptHostID = conflictHostID.String, conflictField.String, conflictKept.String
 	h.ConflictKeptField, h.HardwareMissing = keptField.String, hwMissing.String
+	if h.PublicAddresses, err = parsePublicAddresses(publicAddresses.String); err != nil {
+		return nil, err
+	}
 	h.Hardware = hardwareid.Values{UUID: hwUUID.String, Serial: hwSerial.String, Model: hwModel.String}
 	if agentSupport.Valid && agentSupport.String != "" {
 		var adv plugincompat.Advertisement

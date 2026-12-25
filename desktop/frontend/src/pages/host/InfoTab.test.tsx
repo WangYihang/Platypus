@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 
 import type { Host, HostSysInfo } from "@/lib/api";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { accessAs } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -23,6 +24,7 @@ const host = { id: "h1", project_id: "p1", agent_id: "a1", os: "linux", arch: "a
 
 const page = (changed: Partial<Host>, sysInfo: Partial<HostSysInfo> | null) => (
     <MemoryRouter>
+        <TooltipProvider>
         <HostContextProvider
             value={{
                 host: { ...host, ...changed },
@@ -38,6 +40,7 @@ const page = (changed: Partial<Host>, sysInfo: Partial<HostSysInfo> | null) => (
         >
             <InfoTab />
         </HostContextProvider>
+        </TooltipProvider>
     </MemoryRouter>
 );
 
@@ -74,4 +77,14 @@ it.each<[string, Partial<Host>, string[]]>([
 ])("says what tells the machine: %s", (_, changed, texts) => {
     show(changed);
     for (const text of texts) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+});
+
+it("says how each public address was found, as the agent says now", async () => {
+    const info = { ip: "198.51.100.7", version: 4 };
+    show(
+        { public_ipv4: "198.51.100.7", public_addresses: [{ ip: "198.51.100.7", source: "link", info }] },
+        { public_addresses: [{ ip: "198.51.100.7", source: "link" }, { ip: "2001:db8::7", source: "website", by: "api6.ipify.org" }] },
+    );
+    expect(await screen.findByText("Seen by the server")).toBeInTheDocument();
+    expect(screen.getByText("Website api6.ipify.org")).toBeInTheDocument();
 });

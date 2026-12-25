@@ -84,6 +84,8 @@ type AgentLinkHandler struct {
 	draining func() bool
 
 	// ops is built on the first link, after the With* wiring.
+	plain bool // --listen-plain
+
 	opsOnce sync.Once
 	ops     *operations.Service
 }
@@ -147,6 +149,13 @@ func (h *AgentLinkHandler) WithLogHub(hub *logingest.Hub) *AgentLinkHandler {
 // into hub.
 func (h *AgentLinkHandler) WithMetricsHub(hub *hostmetrics.Hub) *AgentLinkHandler {
 	h.metrics = hub
+	return h
+}
+
+// WithPlain says that the listener is plain HTTP (--listen-plain), so whoever
+// connects is a proxy.
+func (h *AgentLinkHandler) WithPlain(plain bool) *AgentLinkHandler {
+	h.plain = plain
 	return h
 }
 
@@ -236,6 +245,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		RemoteAddr:  c.Request.RemoteAddr,
 		ClientIP:    c.ClientIP(),
 		UserAgent:   c.Request.UserAgent(),
+		Seen:        hostAddress(c.Request, c.ClientIP(), h.plain),
 		IngressAddr: PublicAddr,
 		Start:       linkStart,
 	})

@@ -14875,6 +14875,27 @@ definitions:
     - forwarding
     - since
     type: object
+  internal_api.hostPublicAddress:
+    properties:
+      by:
+        description: The STUN server or website; absent for the Platypus server.
+        type: string
+      info:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info'
+      ip:
+        type: string
+      source:
+        description: The server saw it, a STUN server or a website said it.
+        enum:
+        - link
+        - stun
+        - website
+        type: string
+    required:
+    - info
+    - ip
+    - source
+    type: object
   internal_api.hostRelayRequest:
     properties:
       never:
@@ -14955,8 +14976,8 @@ definitions:
         type: boolean
       egress_ip:
         description: |-
-          What the server saw as the peer of the agent's connection. public_ipv4
-          and public_ipv6 are what the agent found out by itself.
+          The address that the link of the agent comes from, which can be that of
+          another host or a proxy. public_ipv4 and public_ipv6 are the host's own.
         type: string
       egress_ip_info:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info'
@@ -15046,6 +15067,13 @@ definitions:
         type: string
       protocol_version:
         type: integer
+      public_addresses:
+        description: |-
+          All public addresses with how they were found; the first of a family is
+          the one above. Absent for agents from before v2.3.
+        items:
+          $ref: '#/definitions/internal_api.hostPublicAddress'
+        type: array
       public_ip:
         description: legacy single-family field
         type: string
@@ -18165,6 +18193,18 @@ definitions:
           show "30 of 412 processes".
         type: integer
     type: object
+  v2pb.PublicAddress:
+    properties:
+      by:
+        description: The STUN server or website that said so; "" for the Platypus
+          server.
+        type: string
+      ip:
+        type: string
+      source:
+        description: '"link", "stun" or "website".'
+        type: string
+    type: object
   v2pb.SysInfoResponse:
     properties:
       agent_support:
@@ -18318,19 +18358,18 @@ definitions:
       protocol_version:
         description: mirrors EnrollRequest.protocol_version
         type: integer
+      public_addresses:
+        description: All public addresses found, the two above first of their family.
+        items:
+          $ref: '#/definitions/v2pb.PublicAddress'
+        type: array
       public_ip:
         description: legacy single-family probe; kept for older agents
         type: string
       public_ipv4:
         description: |-
-          Dual-stack public-IP probes. Each is the agent's apparent address
-          as observed by an external resolver over the corresponding
-          transport, so both can be populated when the host has working v4
-          and v6 egress (different addresses, different geo). Empty when the
-          family has no usable egress or the probe failed within the tight
-          timeout. New agents fill these instead of public_ip; the server
-          backfills public_ip as a copy of whichever is set so older clients
-          still get something.
+          The public address of each family, "" if none was found. A new agent
+          fills these; the server copies one of them to public_ip.
         type: string
       public_ipv6:
         type: string

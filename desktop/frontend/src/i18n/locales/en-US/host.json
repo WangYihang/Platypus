@@ -272,6 +272,12 @@
         "fullest": "<mount/> is the fullest mount",
         "uptime": "Uptime",
         "booted": "Booted {{day}}",
+        "foundBy": {
+            "link": "Seen by the server",
+            "server": "STUN (this server)",
+            "stun": "STUN {{by}}",
+            "website": "Website {{by}}"
+        },
         "label": {
             "platform": "Platform",
             "architecture": "Architecture",

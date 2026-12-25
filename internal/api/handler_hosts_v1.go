@@ -176,8 +176,8 @@ type hostResponse struct {
 	PrimaryMAC      string       `json:"primary_mac,omitempty"`
 	BootTimeUnix    int64        `json:"boot_time_unix,omitempty"`
 
-	// What the server saw as the peer of the agent's connection. public_ipv4
-	// and public_ipv6 are what the agent found out by itself.
+	// The address that the link of the agent comes from, which can be that of
+	// another host or a proxy. public_ipv4 and public_ipv6 are the host's own.
 	EgressIP       string       `json:"egress_ip,omitempty"`
 	EgressIPInfo   *ipinfo.Info `json:"egress_ip_info,omitempty"`
 	PublicIP       string       `json:"public_ip,omitempty"` // legacy single-family field
@@ -186,6 +186,9 @@ type hostResponse struct {
 	PublicIPv4Info *ipinfo.Info `json:"public_ipv4_info,omitempty"`
 	PublicIPv6     string       `json:"public_ipv6,omitempty"`
 	PublicIPv6Info *ipinfo.Info `json:"public_ipv6_info,omitempty"`
+	// All public addresses with how they were found; the first of a family is
+	// the one above. Absent for agents from before v2.3.
+	PublicAddresses []hostPublicAddress `json:"public_addresses,omitempty"`
 
 	BuildVersion    string `json:"build_version,omitempty"`
 	BuildCommit     string `json:"build_commit,omitempty"`
@@ -209,6 +212,23 @@ type hostResponse struct {
 	SecurityScannedAtUnix  int64                   `json:"security_scanned_at_unix,omitempty"`
 	// Tags are the host's tags, ordered by key (list only).
 	Tags []operations.HostTagView `json:"tags,omitempty"`
+}
+
+type hostPublicAddress struct {
+	IP string `json:"ip"`
+	// The server saw it, a STUN server or a website said it.
+	Source string `json:"source" enums:"link,stun,website"`
+	// The STUN server or website; absent for the Platypus server.
+	By   string      `json:"by,omitempty"`
+	Info ipinfo.Info `json:"info"`
+}
+
+func publicAddresses(h *storage.Host) []hostPublicAddress {
+	out := make([]hostPublicAddress, 0, len(h.PublicAddresses))
+	for _, a := range h.PublicAddresses {
+		out = append(out, hostPublicAddress{IP: a.IP, Source: a.Source, By: a.By, Info: ipinfo.Lookup(a.IP)})
+	}
+	return out
 }
 
 func toHostResponse(h *storage.Host) hostResponse {
@@ -275,6 +295,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 		PublicIPv4Info:      publicV4Info,
 		PublicIPv6:          h.PublicIPv6,
 		PublicIPv6Info:      publicV6Info,
+		PublicAddresses:     publicAddresses(h),
 		BuildVersion:        h.BuildVersion,
 		BuildCommit:         h.BuildCommit,
 		BuildDate:           h.BuildDate,

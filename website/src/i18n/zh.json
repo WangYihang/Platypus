@@ -8,7 +8,7 @@
   "website/src/i18n/plugins.zh.yaml": "39931f6cc0002178",
   "website/src/i18n/pages.zh.yaml": "23ed40fda5a466cc",
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
-  "docs/zh/install.md": "559ceb964d5a7f0b",
+  "docs/zh/install.md": "6bd4a44f54d8f41b",
   "docs/zh/quickstart.md": "c5bb659d7924b59c",
   "website/data/changelog.yaml#zh": "e3c3af3833dab8dc",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
@@ -140,7 +140,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "cfaaa2b0e0998ce4",
+    "hash": "e61456cdf4dd4561",
     "date": "2026-12-25"
   },
   "docs/zh/alerts.md": {
@@ -164,7 +164,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/configuration.md": {
-    "hash": "754300b1c995abff",
+    "hash": "edf4b7dd11c9eeba",
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
@@ -172,15 +172,15 @@
     "date": "2026-12-24"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "384e5c55e4fa69e4",
+    "hash": "65ca9aa63baa03cb",
     "date": "2026-12-25"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "990f029d82115552",
+    "hash": "0983fc4bc9faa435",
     "date": "2026-12-25"
   },
   "docs/zh/hardening.md": {
-    "hash": "b64b59f7ec0b335e",
+    "hash": "454a6e9dfb706b9f",
     "date": "2026-12-25"
   },
   "docs/zh/host-inventory.md": {
@@ -200,7 +200,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/hosts.md": {
-    "hash": "3556a42e58bc90d3",
+    "hash": "c0816a4fc23941da",
     "date": "2026-12-25"
   },
   "docs/zh/inspections.md": {

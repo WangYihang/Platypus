@@ -304,6 +304,9 @@
             "null"
           ]
         },
+        "stun": {
+          "type": "boolean"
+        },
         "annotations": {
           "type": "object",
           "additionalProperties": {

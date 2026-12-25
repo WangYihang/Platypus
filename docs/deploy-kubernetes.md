@@ -119,6 +119,7 @@ unknown keys and wrong types. The main values:
 | `objectStorage.backend`, `objectStorage.s3.*`, `objectStorage.presignTTL` | `local` | Keep recordings, agent binaries and plugin artefacts in an S3-compatible bucket; credentials from `objectStorage.s3.existingSecret` or the pod's AWS role. See [object storage](object-storage.md). |
 | `persistence.size`, `.storageClass`, `.existingClaim` | `10Gi` | The data volume. Its claim is kept when the StatefulSet is deleted (`persistence.retentionPolicy`). |
 | `service.type` | `ClusterIP` | `LoadBalancer` exposes the server directly. |
+| `service.stun` | `false` | Open the port for UDP too, where agents learn their [public address](hosts.md#the-public-address). For `NodePort`, and for `LoadBalancer` if yours takes TCP and UDP in one Service; set `service.externalTrafficPolicy: Local` with it, or the server may see a node instead of the host. An Ingress carries no UDP. |
 | `ingress.*`, `httpRoute.*` | off | See [Exposing the server](#exposing-the-server). |
 | `resources` | 100m CPU and 256Mi requested, 2Gi memory limit | |
 | `networkPolicy.enabled` | `true` | The main port is open to anyone, or to `networkPolicy.ingressFrom`. The ops port is open to this namespace and to `networkPolicy.metricsFrom`. Egress is open unless `networkPolicy.egress` is set. |

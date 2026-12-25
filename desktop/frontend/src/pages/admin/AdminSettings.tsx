@@ -278,7 +278,7 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled, last }: AdminS
                 <>
                     {translated("admin:settings.description", d.key, d.description)}
                     <span className="mt-1 block font-mono wrap-anywhere">
-                        {t("admin:settings.keyAndDefault", { key: d.key, value: String(d.default) })}
+                        {t("admin:settings.keyAndDefault", { key: d.key, value: String(d.default) || "—" })}
                     </span>
                     {d.key === SECOND_FACTOR && value !== formValueFor(d) && <WhoIsWithout chosen={value} />}
                 </>

@@ -76,6 +76,10 @@ spec:
           env:
             - name: PLATYPUS_LISTEN
               value: "0.0.0.0:{{ .Values.server.port }}"
+            {{- if not .Values.service.stun }}
+            - name: PLATYPUS_STUN_LISTEN
+              value: "off"
+            {{- end }}
             {{- if $plain }}
             - name: PLATYPUS_LISTEN_PLAIN
               value: "1"
@@ -179,6 +183,11 @@ spec:
             - name: {{ ternary "http" "https" $plain }}
               containerPort: {{ .Values.server.port }}
               protocol: TCP
+            {{- if .Values.service.stun }}
+            - name: stun
+              containerPort: {{ .Values.server.port }}
+              protocol: UDP
+            {{- end }}
             - name: ops
               containerPort: {{ .Values.server.opsPort }}
               protocol: TCP

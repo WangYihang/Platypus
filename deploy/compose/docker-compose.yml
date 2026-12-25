@@ -40,6 +40,8 @@ services:
     ports:
       # Web UI, API, agent links and install scripts (TLS).
       - "${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}:9443"
+      # Tells agents their public address (STUN, docs/hosts.md).
+      - "${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}:9443/udp"
     # The ops listener (9464: /metrics, /debug/pprof/, probes) is reachable
     # on the compose network only, for Prometheus. It is never published.
     expose:

@@ -2,6 +2,7 @@
 # only part of the observability stack.
 externalAddr: 203.0.113.10:9443
 service:
+  stun: true
   type: LoadBalancer
   loadBalancerSourceRanges: [0.0.0.0/0]
 persistence:

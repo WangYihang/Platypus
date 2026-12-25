@@ -389,7 +389,7 @@ webhook 用 `POST` 发送每条消息：
 | `os`、`platform`、`platform_version`、`arch`、`kernel_version` | 系统 |
 | `cpu_model`、`num_cpu`、`mem_total_bytes` | 处理器和内存 |
 | `primary_ip`、`primary_mac` | 主机在自己网络里的地址 |
-| `public_ip`、`public_ipv4`、`public_ipv6` | 公网地址，由 agent 自己查到 |
+| `public_ip`、`public_ipv4`、`public_ipv6` | [公网地址](hosts.md#公网地址) |
 | `tags` | 标签列表，每个有 `key` 和 `value`；没有值的标签没有 `value` |
 | `build_version` | agent 的版本 |
 | `first_seen_at`、`last_seen_at` | 第一次和最近一次联系服务端的时间 |

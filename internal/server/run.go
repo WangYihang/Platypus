@@ -166,6 +166,8 @@ func Run(cfg *config.Options) {
 		TLSCAPEM: ingressLn.installTLSCA,
 	})
 
+	core.SetSTUN(startSTUN(ctx, cfg))
+
 	objects := openObjects(ctx, cfg)
 	restores := backup.NewIncoming(cfg)
 	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl, restores)
