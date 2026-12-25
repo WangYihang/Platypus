@@ -278,9 +278,9 @@ test.describe("roles", () => {
         await page.goto("/projects/default/hosts?tag=env%3Dprod");
         await expect(page.getByTestId("hosts-table").getByRole("link").first()).toBeVisible();
         await expect(page.getByTestId("bulk-actions")).toHaveCount(0);
-        // Comparing hosts only reads.
+        // Opening and comparing hosts only reads.
         await page.getByRole("checkbox", { name: "Select web-fra-01" }).click();
-        await expect(page.getByTestId("selection-bar").getByRole("button")).toHaveText(["Compare", "Clear"]);
+        await expect(page.getByTestId("selection-bar").getByRole("button")).toHaveText(["Open", "Compare", "Clear"]);
         await page.goto("/projects/default/activity/events");
         await expect(page.getByRole("link", { name: "Events", exact: true })).toBeVisible();
         await expect(page.getByRole("link", { name: "Tasks", exact: true })).toHaveCount(0);
