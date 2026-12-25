@@ -309,7 +309,7 @@ func TestDesktopWithoutRecording(t *testing.T) {
 // wait would write into the log of the next.
 func (s *desktopScene) logged(t *testing.T) string {
 	t.Helper()
-	for range 100 {
+	for end := time.Now().Add(patience); time.Now().Before(end); {
 		rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"desktop.open", "desktop.close"}, Limit: 50})
 		must(t, err)
 		if len(rows) > 0 && rows[0].Action == "desktop.close" {

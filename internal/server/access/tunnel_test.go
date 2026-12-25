@@ -193,12 +193,15 @@ func TestTunnelStaysOpen(t *testing.T) {
 	})
 }
 
+// patience is for a busy machine: whoever waits goes on as soon as it is there.
+const patience = 40 * time.Second
+
 func within[T any](t *testing.T, what string, ch <-chan T) T {
 	t.Helper()
 	select {
 	case v := <-ch:
 		return v
-	case <-time.After(40 * time.Second):
+	case <-time.After(patience):
 		t.Fatalf("%s is still open", what)
 		panic("unreachable")
 	}

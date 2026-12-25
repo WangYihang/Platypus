@@ -3,7 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -157,7 +157,7 @@ func inTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
 // fields.
 func normalizeActivity(e *Activity) error {
 	if e == nil {
-		return errors.New("activities: nil event")
+		return fmt.Errorf("%w: activities: nil event", ErrRefused)
 	}
 	if e.At.IsZero() {
 		e.At = time.Now().UTC()
@@ -169,10 +169,10 @@ func normalizeActivity(e *Activity) error {
 		e.Outcome = OutcomeSuccess
 	}
 	if e.Category == "" {
-		return errors.New("activities: category required")
+		return fmt.Errorf("%w: activities: category required", ErrRefused)
 	}
 	if e.Action == "" {
-		return errors.New("activities: action required")
+		return fmt.Errorf("%w: activities: action required", ErrRefused)
 	}
 	if e.ProjectID != nil {
 		id := storableText(*e.ProjectID)
