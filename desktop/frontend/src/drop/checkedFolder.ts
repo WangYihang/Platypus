@@ -28,12 +28,12 @@ export function useCheckedFolder(projectId: string, agentId: string, start: stri
         folder,
         doubt,
         checking,
-        type(text: string) {
+        type: (text: string) => {
             setFolder(text);
             setDoubt(undefined);
         },
         /** Calls go at once if the folder exists or its doubt was shown, else shows the doubt. */
-        async check(go: (folder: string) => void) {
+        check: async (go: (folder: string) => void) => {
             const path = folder.trim();
             if (doubt) return go(path);
             const { signal } = (asked.current = new AbortController());
