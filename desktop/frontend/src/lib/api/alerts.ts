@@ -4,6 +4,7 @@ import { type Page, fetchRest, MAX_PAGE_LIMIT, pagePath } from "./paging";
 import type { Severity } from "./hosts";
 import type * as api from "./schema.gen";
 import type { Refine } from "./refine";
+import type { Schedule } from "./schedule";
 
 // Alerts and alert rules (#467), the wire shapes of
 // internal/operations/ops_alerts.go. Times are Unix milliseconds.
@@ -38,7 +39,7 @@ export type ChannelKind = api.AlertChannelView["kind"];
 /** Events beyond alerts and hosts going online or offline. */
 export type ChannelEvent = api.AlertChannelView["events"][number];
 
-export type AlertChannel = api.AlertChannelView;
+export type AlertChannel = Refine<api.AlertChannelView, { weekly_summary?: Schedule }>;
 
 export type AlertsSummary = Refine<api.AlertsSummary, { by_severity: Partial<Record<Severity, number>> }>;
 
@@ -152,7 +153,7 @@ export function getAlert(pid: string, id: string): Promise<Alert> {
     return authJSON(`${base(pid)}/alerts/${encodeURIComponent(id)}`);
 }
 
-export type AlertChannels = Refine<api.AlertChannelsPage, { unavailable: Partial<Record<ChannelKind, string>> }>;
+export type AlertChannels = Refine<api.AlertChannelsPage, { channels: AlertChannel[]; unavailable: Partial<Record<ChannelKind, string>> }>;
 
 /** All channels: a project has at most 20. */
 export function listAlertChannels(pid: string): Promise<AlertChannels> {

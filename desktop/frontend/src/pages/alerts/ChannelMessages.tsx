@@ -8,6 +8,7 @@ import DeliveryRow from "./DeliveryRow";
 import { t, useT } from "@/i18n";
 
 function contents(d: ChannelDelivery): string {
+    if (d.weekly_summary) return t("alerts:message.weeklySummary");
     const parts = [
         d.opened > 0 && t("alerts:message.opened", { count: d.opened }),
         d.resolved > 0 && t("alerts:message.resolved", { count: d.resolved }),

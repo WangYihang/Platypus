@@ -13,7 +13,7 @@ const everyOptions = (t: T) => [
     { value: "week", label: t("common:schedule.everyWeek") },
 ];
 
-const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+export const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 /** ScheduleFields choose when something runs by itself, or that it does not. */
 export default function ScheduleFields({
@@ -27,7 +27,6 @@ export default function ScheduleFields({
     onChange: (s?: Schedule) => void;
 }) {
     const t = useT();
-    const zones = useId();
     const choose = (every: string) => {
         if (every !== "day" && every !== "week") return onChange(undefined);
         const { at = "03:00", time_zone = ownZone(), weekday = "monday" } = schedule ?? {};
@@ -38,7 +37,18 @@ export default function ScheduleFields({
             <Field label={t("common:schedule.runIt")} hint={had && !schedule ? t("common:schedule.scheduleLost") : undefined}>
                 <OptionSelect aria-label={t("common:schedule.runIt")} value={schedule?.every ?? ""} onChange={choose} options={everyOptions(t)} />
             </Field>
-            {schedule?.every === "week" && (
+            {schedule && <ScheduleTime schedule={schedule} onChange={onChange} />}
+        </div>
+    );
+}
+
+/** ScheduleTime has the weekday, the time and the time zone of a schedule. */
+export function ScheduleTime({ schedule, onChange }: { schedule: Schedule; onChange: (s: Schedule) => void }) {
+    const t = useT();
+    const zones = useId();
+    return (
+        <>
+            {schedule.every === "week" && (
                 <Field label={t("common:schedule.on")}>
                     <OptionSelect
                         aria-label={t("common:schedule.on")}
@@ -48,17 +58,13 @@ export default function ScheduleFields({
                     />
                 </Field>
             )}
-            {schedule && (
-                <>
-                    <Field label={t("common:schedule.at")} required>
-                        <Input type="time" required value={schedule.at} onChange={(e) => onChange({ ...schedule, at: e.target.value })} />
-                    </Field>
-                    <Field label={t("common:schedule.zone")} required>
-                        <Input list={zones} required value={schedule.time_zone} onChange={(e) => onChange({ ...schedule, time_zone: e.target.value })} />
-                    </Field>
-                    <datalist id={zones}>{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist>
-                </>
-            )}
-        </div>
+            <Field label={t("common:schedule.at")} required>
+                <Input type="time" required value={schedule.at} onChange={(e) => onChange({ ...schedule, at: e.target.value })} />
+            </Field>
+            <Field label={t("common:schedule.zone")} required>
+                <Input list={zones} required value={schedule.time_zone} onChange={(e) => onChange({ ...schedule, time_zone: e.target.value })} />
+            </Field>
+            <datalist id={zones}>{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist>
+        </>
     );
 }
