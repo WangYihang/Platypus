@@ -79,6 +79,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   each link closed its own session. Now a server that stops leaves this work to the next one, and closes all
   sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
   [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
+- (hosts) The dialog of *Upgrade* on the page of a host stays open when the answer of the agent arrives. It closed by itself.
 
 ## v2.2.0 (2026-12-25)
 
