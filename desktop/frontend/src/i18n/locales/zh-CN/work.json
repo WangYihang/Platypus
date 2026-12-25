@@ -5,6 +5,7 @@
     "automatic": "自动任务",
     "kind": {
         "terminal": "终端",
+        "shared_terminal": "在共享终端中输入",
         "desktop": "远程桌面",
         "download": "下载",
         "upload": "上传",
@@ -24,5 +25,13 @@
         "automaticOnHosts_other": "其中 {{count}} 台主机上正在运行自动任务",
         "more_other": "以及另外 {{count}} 项",
         "unknown": "无法确认是否有其他人正在操作。"
+    },
+    "lookOn": "查看",
+    "looksOnHint": "查看未共享的终端时，终端中会显示你的用户名。",
+    "end": {
+        "button": "结束",
+        "title": "结束 {{name}} 的终端？",
+        "description": "终端中运行的程序会一起结束。{{name}} 会看到是你结束的。",
+        "confirm": "结束终端"
     }
 }

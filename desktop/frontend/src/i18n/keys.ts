@@ -35,6 +35,7 @@ interface Texts {
     security: typeof import("./locales/en-US/security.json");
     services: typeof import("./locales/en-US/services.json");
     settings: typeof import("./locales/en-US/settings.json");
+    share: typeof import("./locales/en-US/share.json");
     shortcuts: typeof import("./locales/en-US/shortcuts.json");
     system: typeof import("./locales/en-US/system.json");
     tasks: typeof import("./locales/en-US/tasks.json");

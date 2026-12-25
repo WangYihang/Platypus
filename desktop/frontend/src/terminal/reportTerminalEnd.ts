@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
 import { hostName } from "@/lib/hostName";
-import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, projectDeleted, shellFailure } from "@/lib/terminalClose";
+import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, endedBy, projectDeleted, shellFailure } from "@/lib/terminalClose";
 import { DEFAULT_SHELL, rememberShell, rememberedShell, shellName } from "@/lib/terminalShells";
 import { t } from "@/i18n";
 
@@ -14,6 +14,11 @@ type Ended = { host: { id: string } & Parameters<typeof hostName>[0]; shell: str
 // tab, and with it the terminal's last line, is gone. Toasts about one
 // host's link replace each other, as one break ends all its terminals.
 export function reportTerminalEnd(reason: string | undefined, entry: Ended): void {
+    const name = endedBy(reason);
+    if (name !== undefined) {
+        toast.error(t("terminal:ended.byOther", { name, host: hostName(entry.host) }), { duration: READ_MS });
+        return;
+    }
     reportShellFailure(reason, entry);
     const options = { id: `terminal-link:${entry.host.id}`, duration: READ_MS };
     const host = hostName(entry.host);

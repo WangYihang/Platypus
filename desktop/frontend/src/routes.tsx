@@ -64,6 +64,7 @@ const EnrollmentPage = page(() => import("./pages/enrollment/EnrollmentPage"));
 const ApprovalsPage = page(() => import("./pages/ApprovalsPage"), "enrollment", "hosts");
 const InstallPanel = page(() => import("./pages/enrollment/install/InstallPanel"), "enrollment");
 const PATPanel = page(() => import("./pages/enrollment/tokens/PATPanel"), "enrollment");
+const Shared = page(() => import("./pages/Shared"), "share");
 const SettingsShell = page(() => import("./pages/settings/SettingsShell"));
 const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "settings", "host");
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
@@ -194,6 +195,7 @@ export const routeTree: RouteObject[] = [
                         children: [
                             { index: true, element: <Redirect to={`${PROJECT}/overview`} /> },
                             { path: "overview", ...ProjectOverviewRoute },
+                            { path: "shared/:id", ...Shared },
                             {
                                 path: "hosts",
                                 ...HostsShell,

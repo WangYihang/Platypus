@@ -1,8 +1,9 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { type Host, type HostWorkItem, listHostWork } from "@/lib/api";
+import { type Host, type HostWorkItem, endTerminal, listHostWork } from "@/lib/api";
 import type { Access } from "@/lib/permissions";
 import { accessAs } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
@@ -10,7 +11,7 @@ import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 let access: Access;
 vi.mock("@/lib/useAccess", () => ({ useAccess: () => access }));
 vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", slug: "prod", name: "Prod" }) }));
-vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), listHostWork: vi.fn() }));
+vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), listHostWork: vi.fn(), endTerminal: vi.fn(() => Promise.resolve()) }));
 
 import { loadTexts } from "@/i18n";
 import HostWork from "./HostWork";
@@ -51,6 +52,25 @@ it("is one line when only the caller works there", async () => {
     section();
     expect(await screen.findByTestId("host-work")).toHaveTextContent("Only you are working on this host: terminal, 42m; tunnel, 2m");
     expect(screen.queryByRole("list")).toBeNull();
+});
+
+it("lets an administrator look on at a terminal of somebody else, and end it", async () => {
+    answer(at("lina", "terminal", 42), at("bo", "shared_terminal", 2), at("me", "terminal", 1));
+    const { unmount } = section();
+    await screen.findAllByRole("listitem");
+    expect(screen.queryByRole("button")).toBeNull();
+    unmount();
+
+    access = accessAs("admin");
+    section();
+    const [lina, bo, me] = await screen.findAllByRole("listitem");
+    expect(within(lina!).getByRole("link", { name: "Look on" })).toHaveAttribute("href", "/projects/prod/shared/lina-terminal-42?uninvited=true");
+    expect(within(bo!).queryByRole("button")).toBeNull();
+    expect(within(me!).queryByRole("button")).toBeNull();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(within(lina!).getByRole("button", { name: "End" }));
+    await user.click(await screen.findByRole("button", { name: "End terminal" }));
+    expect(endTerminal).toHaveBeenCalledExactlyOnceWith("p1", "lina-terminal-42");
 });
 
 it("a question names the others, each once, and not the caller", async () => {

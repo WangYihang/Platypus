@@ -586,6 +586,7 @@
         "noAnswer": "The container did not start a shell within 30 seconds."
     },
     "terminalClosed": {
+        "endedBy": "{{name}} ended this terminal",
         "moved": "connection moved: the server is restarting for an upgrade. Reopen the terminal to continue.",
         "shellFailed": "the shell could not start: {{error}}",
         "reconnected": "the host's agent connected again, which ended this terminal",

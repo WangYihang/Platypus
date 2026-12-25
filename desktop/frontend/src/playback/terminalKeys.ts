@@ -28,9 +28,25 @@ function modifiers(parameter = "1"): string[] {
     return [bits & 4 && "Ctrl", bits & 2 && "Alt", bits & 1 && "Shift"].filter((name) => typeof name === "string");
 }
 
-/** Seconds where something is missing in a cast: the server puts a mark there. */
-export function terminalGaps(cast: string): number[] {
-    return Array.from(cast.matchAll(/^\[([\d.]+),\s*"m"/gm), ([, seconds]) => Number(seconds));
+export interface Typist {
+    seconds: number;
+    name: string;
+}
+
+const TYPING = "typing: ";
+
+/** The marks that the server puts in a cast (internal/recording/cast.go): the seconds
+ *  where something is missing, and who types from when on. Before the first typist it is
+ *  who opened the terminal. */
+export function terminalMarks(cast: string): { gaps: number[]; typists: Typist[] } {
+    const gaps: number[] = [];
+    const typists: Typist[] = [];
+    for (const [line] of cast.matchAll(/^\[[\d.e+-]+,\s*"m".*$/gm)) {
+        const [seconds, , what] = JSON.parse(line) as [number, string, string];
+        if (what.startsWith(TYPING)) typists.push({ seconds, name: what.slice(TYPING.length) });
+        else gaps.push(seconds);
+    }
+    return { gaps, typists };
 }
 
 /** The keys of the input events of an asciicast, version 2. */

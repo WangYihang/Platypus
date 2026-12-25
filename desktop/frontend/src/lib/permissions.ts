@@ -32,6 +32,7 @@ export type Permission =
     | "projects:create"
     | "projects:delete"
     | "projects:settings"
+    | "recordings:read"
     | "recordings:read-input"
     | "rpc:invoke"
     | "tunnels:open";

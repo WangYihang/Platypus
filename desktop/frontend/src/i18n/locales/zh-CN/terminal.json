@@ -74,7 +74,8 @@
         "accessWhy": "你已退出登录，或不再有权打开这台主机的终端。重新登录，或找项目管理员。",
         "defaultShell": "默认 shell",
         "shellForgotten": "{{error}} · 下次会使用主机的默认 shell",
-        "shell": "{{shell}} 无法在这台主机上启动"
+        "shell": "{{shell}} 无法在这台主机上启动",
+        "byOther": "终端已关闭：{{name}} 结束了你在 {{host}} 上的终端"
     },
     "notTyped": "终端打开在默认的文件夹里：这个文件夹的名称含有无法输入到 {{shell}} 的字符。"
 }

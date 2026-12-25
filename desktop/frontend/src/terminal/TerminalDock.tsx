@@ -24,7 +24,7 @@ import { useT, withTexts } from "@/i18n";
 import { useTerminals, whyNoTerminal } from "./terminals";
 
 // Most visits open no terminal, and see only the bar.
-const DockTabs = lazyPart(withTexts(() => import("./DockTabs"), "terminal"));
+const DockTabs = lazyPart(withTexts(() => import("./DockTabs"), "share", "terminal"));
 const DockOffer = lazyPart(withTexts(() => import("./DockOffer"), "terminal"));
 
 // Below this an open terminal has fewer rows than the shell is told (see

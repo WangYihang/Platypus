@@ -136,6 +136,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload, on
                 <div
                     style={{
                         display: "flex",
+                        flexWrap: "wrap",
                         justifyContent: "flex-end",
                         gap: space[2],
                         padding: `${space[3]} ${space[5]}`,
