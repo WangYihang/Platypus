@@ -237,7 +237,9 @@ describe("<TerminalDock>", () => {
         await started("t1", "/bin/bash");
         state.role = "viewer";
         act(() => events.get("terminal:closed:t1")?.("connection_moved"));
-        expect(within(screen.getByRole("status")).getByRole("button", { name: "Open a new terminal" })).toBeDisabled();
+        const strip = screen.getByRole("status");
+        expect(strip).toHaveTextContent(/ended this terminal\. You cannot open a new one\. You need .*permission/);
+        expect(within(strip).queryByRole("button")).toBeNull();
         expect(OpenTerminal).toHaveBeenCalledOnce();
     });
 

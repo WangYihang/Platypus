@@ -5,6 +5,7 @@ import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useActiveServerId, useConnectionState } from "@/layout/server-switcher/hooks";
 import { useHost } from "@/lib/queries/hosts";
+import { whyNot } from "@/lib/permissions";
 import { useAccess } from "@/lib/useAccess";
 import { Strip } from "@/share/ShareBar";
 import { type TextKey, useT } from "@/i18n";
@@ -30,18 +31,24 @@ export default function OverStrip({ shell, over }: { shell: ShellEntry; over: Ov
     useEffect(() => {
         if (!away) void client.invalidateQueries({ queryKey: ["access"] });
     }, [away, client]);
+    // Waiting is of no use then.
+    const refused = away ? "" : whyNot(access, "hosts:exec");
     const why = away ? t("terminal:over.serverAway") : whyNoTerminal(host, access);
     return (
         <Strip
             className="bg-warning-soft"
             icon={<TriangleAlert className="text-warning" />}
-            buttons={() => (
-                <Button size="sm" variant="outline" disabled={!!why} title={why} onClick={() => startAgain(shell.id)}>
-                    {t("terminal:over.again")}
-                </Button>
-            )}
+            buttons={
+                refused
+                    ? undefined
+                    : () => (
+                          <Button size="sm" variant="outline" disabled={!!why} title={why} onClick={() => startAgain(shell.id)}>
+                              {t("terminal:over.again")}
+                          </Button>
+                      )
+            }
         >
-            {why ? t("terminal:over.wait", { what: t(WHY[over]) }) : t(WHY[over])}
+            {refused ? t("terminal:over.refused", { what: t(WHY[over]), why: refused }) : why ? t("terminal:over.wait", { what: t(WHY[over]) }) : t(WHY[over])}
         </Strip>
     );
 }
