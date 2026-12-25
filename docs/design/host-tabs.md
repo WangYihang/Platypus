@@ -1,6 +1,6 @@
 # Several hosts at once (#681)
 
-**Status: built, for a version after v2.6.0. The owner has not decided yet; the questions are at the end.**
+**Status: accepted for v2.7.0; the owner may still ask for changes to the look.** The decisions are at the end.
 A tab for each host, and two hosts side by side. Who works on one host at a time sees no difference.
 
 | Picture | 1440 | 1920 | 390 |
@@ -117,8 +117,8 @@ and closes, reopens and pairs them.
 - Three or more hosts side by side, or different pages on the two sides.
 - Tabs on more than one device.
 
-## Questions for the owner
+## Decisions
 
-1. **Should tabs begin by themselves with the second host?** Recommended: no. The issue asks that who uses one host at a time sees no change.
-2. **Should a closed window bring its tabs back?** Recommended: no. Two windows would share them and change each other's.
-3. **Is 10 loaded pages right?** Fewer saves memory with charts; more keeps the scroll position of more tabs.
+1. **Tabs do not begin by themselves** with the second host: who uses one host at a time sees no change, as the issue asks.
+2. **A closed window does not bring its tabs back.** Two windows would share them and change each other's.
+3. **Ten pages stay loaded.** Fewer would save memory with charts; more would keep the scroll position of more tabs.
