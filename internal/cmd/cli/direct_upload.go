@@ -38,8 +38,9 @@ type directUpload struct {
 	stop   context.CancelFunc
 	seeker sync.WaitGroup
 
-	sent atomic.Int64 // by the server's way
-	at   atomic.Int64 // where the part that goes now begins
+	sent  atomic.Int64 // by the server's way
+	clock direct.Clock // stands still while that waits for the file
+	at    atomic.Int64 // where the part that goes now begins
 
 	mu     sync.Mutex
 	rate   float64 // of the server's way, bytes a second
@@ -137,17 +138,21 @@ func (u *directUpload) seek() {
 }
 
 // worth waits until the rest takes long by the server's way, and returns the
-// speed of that.
+// speed of that. A slow source is not the server's fault, and no other way would
+// be faster then.
 func (u *directUpload) worth() (rate float64, ok bool) {
 	for {
-		began, before := time.Now(), u.sent.Load()
+		began, before := u.clock.Now(), u.sent.Load()
 		select {
 		case <-time.After(direct.Enough):
 		case <-u.ctx.Done():
 			return 0, false
 		}
-		sent := u.sent.Load()
-		rate := float64(sent-before) / time.Since(began).Seconds()
+		sent, took := u.sent.Load(), u.clock.Now().Sub(began)
+		if took < direct.Enough/4 {
+			continue
+		}
+		rate := float64(sent-before) / took.Seconds()
 		rest := u.size - max(u.at.Load(), sent)
 		if rate > 0 && float64(rest)/rate >= u.way.worth.Seconds() {
 			return rate, true
@@ -172,7 +177,7 @@ func (u *directUpload) probe(l *directLink, rate float64) bool {
 			return false
 		}
 		n, age := sent.Load(), time.Since(began)
-		m.add(n)
+		m.add(time.Now(), n)
 		if n >= probeBytes {
 			return float64(n)/age.Seconds() >= direct.Faster*rate
 		}
@@ -227,18 +232,21 @@ func (u *directUpload) part(req *http.Request) (*http.Response, error) {
 		}
 	}
 	counted := req.Clone(req.Context())
-	counted.Body = &countedBody{req.Body, &u.sent}
+	counted.Body = &countedBody{req.Body, &u.sent, &u.clock}
 	return u.way.next.RoundTrip(counted)
 }
 
-// countedBody counts what is read of it.
+// countedBody counts what is read of it. The clock does not count the reading.
 type countedBody struct {
 	io.ReadCloser
-	n *atomic.Int64
+	n     *atomic.Int64
+	clock *direct.Clock
 }
 
 func (c *countedBody) Read(p []byte) (int, error) {
+	c.clock.Stop()
 	n, err := c.ReadCloser.Read(p)
+	c.clock.Go()
 	c.n.Add(int64(n))
 	return n, err
 }
@@ -260,22 +268,23 @@ func (u *directUpload) direct(req *http.Request, l *directLink, at int64, rate f
 		return err
 	}
 	defer func() { _ = s.Close() }()
-	var sent atomic.Int64
-	all := make(chan struct{})
-	go watch(ctx, cancel, &sent, all, rate)
+	w := &watch{rate: rate, all: make(chan struct{}), healthy: func() bool { return healthy(ctx, l, rate) }}
+	go w.run(ctx, cancel)
 
 	b := make([]byte, directChunk)
 	for done := false; !done; {
+		w.clock.Stop()
 		n, err := io.ReadFull(body, b)
+		w.clock.Go()
 		if done = err != nil; done && err != io.EOF && !errors.Is(err, io.ErrUnexpectedEOF) {
 			return err
 		}
 		if err := link.WriteFrame(s, &v2pb.FileChunk{Data: b[:n], Eof: done}); err != nil {
 			return err
 		}
-		sent.Add(int64(n))
+		w.sent.Add(int64(n))
 	}
-	close(all)
+	close(w.all)
 	_ = s.SetReadDeadline(time.Now().Add(directSync))
 	var reply v2pb.FileUploadReply
 	if err := link.ReadFrame(s, &reply); err != nil {
@@ -287,28 +296,71 @@ func (u *directUpload) direct(req *http.Request, l *directLink, at int64, rate f
 	return nil
 }
 
-// watch cancels when sent stands still or is slower than rate, until all is
-// closed.
-func watch(ctx context.Context, cancel context.CancelCauseFunc, sent *atomic.Int64, all chan struct{}, rate float64) {
+// healthy sends zeros beside a part that stands still, which the host throws
+// away at once and then says so. If they arrive about as fast as by the server's
+// way, it is the disk of the host that is slow, and that is slow for both ways.
+func healthy(ctx context.Context, l *directLink, rate float64) bool {
+	ctx, cancel := context.WithTimeout(ctx, direct.Quiet)
+	defer cancel()
+	s, err := l.open(ctx, &v2pb.DirectOpen{Probe: true})
+	if err != nil {
+		return false
+	}
+	defer func() { _ = s.Close() }()
+	zeros := make([]byte, directChunk)
+	for rest := min(int64(rate*direct.Quiet.Seconds()*3/4), probeBytes); rest > 0; rest -= directChunk {
+		if _, err := s.Write(zeros[:min(rest, directChunk)]); err != nil {
+			return false
+		}
+	}
+	if s.Stream.Close() != nil {
+		return false
+	}
+	_, err = s.Read(zeros)
+	return err == io.EOF
+}
+
+// watch looks after a part that goes directly.
+type watch struct {
+	rate    float64       // of the server's way
+	healthy func() bool   // whether the way itself is as fast as that
+	all     chan struct{} // closed when all is sent
+	sent    atomic.Int64
+	clock   direct.Clock // stands still while the part waits for the file
+}
+
+// run cancels when the way stands still or is slower than the server's, until
+// all is sent.
+func (w *watch) run(ctx context.Context, cancel context.CancelCauseFunc) {
 	t := time.NewTicker(directLook)
 	defer t.Stop()
-	m, last, moved := meter{}, int64(0), time.Now()
+	m, last, moved := meter{}, int64(0), w.clock.Now()
 	for {
 		select {
-		case <-all:
+		case <-w.all:
 			return
 		case <-ctx.Done():
 			return
-		case now := <-t.C:
-			n := sent.Load()
-			if m.add(n); n != last {
-				last, moved = n, now
-			}
-			if s := m.speed(direct.Window); now.Sub(moved) > direct.Quiet || s > 0 && s < rate {
-				cancel(errSlow)
-				return
-			}
+		case <-t.C:
 		}
+		now, n := w.clock.Now(), w.sent.Load()
+		if m.add(now, n); n != last {
+			last, moved = n, now
+		}
+		if s := m.speed(direct.Window); now.Sub(moved) <= direct.Quiet && (s == 0 || s >= w.rate) {
+			continue
+		}
+		ok := w.healthy()
+		select {
+		case <-w.all:
+			return
+		default:
+		}
+		if !ok {
+			cancel(errSlow)
+			return
+		}
+		m, moved = meter{}, w.clock.Now()
 	}
 }
 
@@ -318,7 +370,7 @@ type meter struct {
 	n  []int64
 }
 
-func (m *meter) add(n int64) { m.at, m.n = append(m.at, time.Now()), append(m.n, n) }
+func (m *meter) add(now time.Time, n int64) { m.at, m.n = append(m.at, now), append(m.n, n) }
 
 // speed over the last d in bytes a second, 0 if it does not know yet.
 func (m *meter) speed(d time.Duration) float64 {

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/quic-go/quic-go"
@@ -35,6 +36,8 @@ type slowServer struct {
 	content []byte
 	reading atomic.Bool  // the host sends content, and gets nothing
 	breaks  atomic.Int32 // so many direct parts break in the middle
+	stalls  atomic.Int32 // for so many, the disk of the host stands still for 3 s
+	met     atomic.Int32 // so many times the two connected
 
 	mu     sync.Mutex
 	got    []byte
@@ -133,6 +136,7 @@ func (s *slowServer) introduce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close(false)
+	s.met.Add(1)
 	for {
 		st, err := conn.AcceptStream(r.Context())
 		if err != nil {
@@ -172,6 +176,10 @@ func (s *slowServer) host(conn *direct.Conn, st *quic.Stream) {
 			s.breaks.Add(-1)
 			conn.Close(false)
 			return
+		}
+		if s.stalls.Load() > 0 {
+			s.stalls.Add(-1)
+			time.Sleep(3 * time.Second)
 		}
 		s.mu.Lock()
 		at += int64(copy(s.got[at:], c.GetData()))
@@ -255,5 +263,57 @@ func TestDirectUploadBreaks(t *testing.T) {
 	s.breaks.Store(1)
 	if s.upload(); s.direct != 0 {
 		t.Errorf("%d parts went directly", s.direct)
+	}
+}
+
+// The disk of the host stands still, not the way: a part waits for it.
+func TestDirectUploadHostStalls(t *testing.T) {
+	t.Parallel()
+	s := newSlowServer(t, 12<<20)
+	s.stalls.Store(1)
+	if s.upload(); s.direct < 5 || s.met.Load() != 1 {
+		t.Errorf("%d parts went directly, over %d connections", s.direct, s.met.Load())
+	}
+}
+
+func TestWatch(t *testing.T) {
+	const rate = 1 << 20
+	for _, c := range []struct {
+		name    string
+		healthy bool
+		source  time.Duration // the file stands still for so long, and then nothing is sent any more
+		pace    int64         // sent in 100 ms before
+		least   time.Duration // until it cancels; 0: it does not
+		most    time.Duration
+	}{
+		{name: "fast", pace: rate / 5},
+		{name: "slow", pace: rate / 20, least: 2 * time.Second, most: 2200 * time.Millisecond},
+		{name: "slow, and the disk of the host is it", pace: rate / 20, healthy: true},
+		{name: "a slow file, then the way is dead", source: 20 * time.Second, least: 21 * time.Second, most: 22 * time.Second},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancelCause(t.Context())
+				w := &watch{rate: rate, all: make(chan struct{}), healthy: func() bool { return c.healthy }}
+				began := time.Now()
+				if c.source > 0 {
+					w.clock.Stop()
+					time.AfterFunc(c.source, func() { w.clock.Go() })
+				}
+				go w.run(ctx, cancel)
+				for ctx.Err() == nil && time.Since(began) < 30*time.Second {
+					w.sent.Add(c.pace)
+					select {
+					case <-ctx.Done():
+					case <-time.After(100 * time.Millisecond):
+					}
+				}
+				took := time.Since(began)
+				if canceled := ctx.Err() != nil; canceled != (c.least > 0) || canceled && (took < c.least || took > c.most) {
+					t.Errorf("canceled: %v, after %s", canceled, took)
+				}
+				cancel(nil)
+			})
+		})
 	}
 }
