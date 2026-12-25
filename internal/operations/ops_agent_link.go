@@ -141,7 +141,7 @@ const turnMost = 5 * time.Second
 type turns chan struct{}
 
 // take waits for a turn and runs do. It returns false, without running it,
-// when ctx ends first.
+// when ctx ends or the server stops first.
 func (t turns) take(ctx context.Context, do func()) bool {
 	select {
 	case t <- struct{}{}:
@@ -150,7 +150,9 @@ func (t turns) take(ctx context.Context, do func()) bool {
 	}
 	giveBack := sync.OnceFunc(func() { <-t })
 	defer giveBack()
-	if ctx.Err() != nil {
+	// When the server stops, the contexts of the links end one after another:
+	// each that ends gives its turn to a link whose own has not ended yet.
+	if ctx.Err() != nil || drain.FromContext(ctx).Draining() {
 		return false
 	}
 	defer time.AfterFunc(turnMost, giveBack).Stop()
