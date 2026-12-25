@@ -177,6 +177,7 @@ definitions:
     - host_user_unavailable
     - second_factor_required
     - second_factor_setup_required
+    - display_ended
     type: string
     x-enum-comments:
       CodeAlreadyExists: The name is taken.
@@ -188,6 +189,7 @@ definitions:
       CodeConfirmationRequired: The password of the account, or a code of its second
         factor, is missing or wrong (reason).
       CodeConflict: The current state does not allow this.
+      CodeDisplayEnded: The link of this display does not work, or not any more.
       CodeForbidden: The role or the token does not allow this.
       CodeGone: It existed and was removed for good.
       CodeHostUser: The host cannot run it as the user that the role names. It did
@@ -260,6 +262,7 @@ definitions:
     - The host cannot run it as the user that the role names. It did not run.
     - The password is right; a code of the second factor is needed too (methods, reason).
     - The user must set up a second factor before anything else.
+    - The link of this display does not work, or not any more.
     x-enum-varnames:
     - CodeInternal
     - CodeInvalidArgument
@@ -298,6 +301,7 @@ definitions:
     - CodeHostUser
     - CodeSecondFactorRequired
     - CodeSecondFactorSetup
+    - CodeDisplayEnded
   github_com_WangYihang_Platypus_internal_core_plugin.PluginRow:
     properties:
       author:
@@ -13663,6 +13667,27 @@ definitions:
     - new_password
     - old_password
     type: object
+  internal_api.createDisplayRequest:
+    properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        example:
+        - 203.0.113.0/24
+        items:
+          type: string
+        type: array
+      name:
+        description: Name says where the display is. Only the list and the activity
+          show it.
+        example: Hall, ground floor
+        type: string
+      names:
+        description: 'Names: the display names the hosts.'
+        type: boolean
+    required:
+    - name
+    - names
+    type: object
   internal_api.createInvitationRequest:
     properties:
       projects:
@@ -13866,6 +13891,46 @@ definitions:
         type: integer
     required:
     - command
+    type: object
+  internal_api.displayLinkJSON:
+    properties:
+      addresses:
+        items:
+          type: string
+        type: array
+      created_at:
+        type: string
+      ends_at:
+        description: EndsAt is when the link ends if nobody uses it.
+        type: string
+      id:
+        type: string
+      last_used_at:
+        description: LastUsedAt can be an hour old; absent before the first use.
+        type: string
+      last_used_from:
+        type: string
+      made_by:
+        type: string
+      made_by_id:
+        type: string
+      name:
+        type: string
+      names:
+        type: boolean
+      refused:
+        description: 'Refused: who made it may not change the project any more, so
+          it does not work.'
+        type: boolean
+    required:
+    - addresses
+    - created_at
+    - ends_at
+    - id
+    - made_by
+    - made_by_id
+    - name
+    - names
     type: object
   internal_api.enableRequest:
     properties:
@@ -15552,6 +15617,19 @@ definitions:
     - role
     - user_id
     - username
+    type: object
+  internal_api.newDisplayJSON:
+    properties:
+      id:
+        type: string
+      secret:
+        description: |-
+          Secret is shown only here. The link is the address of the server with
+          /display# and the secret.
+        type: string
+    required:
+    - id
+    - secret
     type: object
   internal_api.newLinkJSON:
     properties:
@@ -19835,6 +19913,31 @@ paths:
       - auth
       x-example:
         secret: the-secret-from-the-data-directory
+  /api/v1/display:
+    get:
+      description: |-
+        The bearer token is the secret of a link for a display (create_display). The hosts
+        are named only if the link says so. The code display_ended says that the link does
+        not work, or not any more; every other error may pass. A link may ask 30 times a minute.
+      operationId: read_display
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Display'
+        "403":
+          description: display_ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Read what a display on a wall shows
+      tags:
+      - projects
   /api/v1/info:
     get:
       description: Returns the server's build version/commit/date, process start time,
@@ -25642,6 +25745,137 @@ paths:
       - projects
       x-permissions:
       - hosts:read
+  /api/v1/projects/{pid}/displays:
+    get:
+      description: Needs projects:settings.
+      operationId: list_displays
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              displays:
+                items:
+                  $ref: '#/definitions/internal_api.displayLinkJSON'
+                type: array
+            type: object
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the links for displays of a project
+      tags:
+      - projects
+      x-permissions:
+      - projects:settings
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Whoever has the link sees the big screen of the project, and nothing else. It works
+        while the caller may change the project, and ends after 90 days without use. A
+        project can have 20. Needs projects:settings and a signed-in session.
+      operationId: create_display
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Where it is, and what it shows
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.createDisplayRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.newDisplayJSON'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: session_required, or missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the project has 20
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Make a link for a display on a wall
+      tags:
+      - projects
+      x-example:
+        addresses:
+        - 203.0.113.0/24
+        name: Hall, ground floor
+        names: true
+      x-permissions:
+      - projects:settings
+      x-session-only: true
+  /api/v1/projects/{pid}/displays/{id}:
+    delete:
+      description: Its link stops working, and its screen is empty within 15 seconds.
+        Needs projects:settings.
+      operationId: delete_display
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Display ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove a display
+      tags:
+      - projects
+      x-permissions:
+      - projects:settings
   /api/v1/projects/{pid}/enrollment-presets:
     get:
       description: Needs hosts:enroll.

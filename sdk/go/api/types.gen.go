@@ -1928,6 +1928,7 @@ const (
 	CodeHostUserUnavailable       Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired      Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetupRequired Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
+	CodeDisplayEnded              Code = "display_ended"                // The link of this display does not work, or not any more.
 )
 
 type CommandHistoryResult struct {
@@ -2207,6 +2208,15 @@ type CreateAlertMuteRequest struct {
 	// StartsAtMs is now when absent, and at most 30 days ahead.
 	StartsAtMs *int64  `json:"starts_at_ms,omitzero"`
 	Tag        *string `json:"tag,omitzero"`
+}
+
+type CreateDisplayRequest struct {
+	// Addresses is where it may be used from; absent for anywhere.
+	Addresses []string `json:"addresses,omitzero"`
+	// Name says where the display is. Only the list and the activity show it.
+	Name string `json:"name"`
+	// Names: the display names the hosts.
+	Names bool `json:"names"`
 }
 
 type CreateHostReportRequest struct {
@@ -2552,6 +2562,23 @@ type DisplayAverage struct {
 type DisplayHostUse struct {
 	Host    string  `json:"host"`
 	Percent float64 `json:"percent"`
+}
+
+type DisplayLinkJSON struct {
+	Addresses []string `json:"addresses"`
+	CreatedAt string   `json:"created_at"`
+	// EndsAt is when the link ends if nobody uses it.
+	EndsAt string `json:"ends_at"`
+	ID     string `json:"id"`
+	// LastUsedAt can be an hour old; absent before the first use.
+	LastUsedAt   string `json:"last_used_at,omitzero"`
+	LastUsedFrom string `json:"last_used_from,omitzero"`
+	MadeBy       string `json:"made_by"`
+	MadeByID     string `json:"made_by_id"`
+	Name         string `json:"name"`
+	Names        bool   `json:"names"`
+	// Refused: who made it may not change the project any more, so it does not work.
+	Refused bool `json:"refused,omitzero"`
 }
 
 type DisplayUsage struct {
@@ -5142,6 +5169,13 @@ type NetworksecuritySetting struct {
 	Name  string `json:"name"`
 	Path  string `json:"path"`
 	Value string `json:"value"`
+}
+
+type NewDisplayJSON struct {
+	ID string `json:"id"`
+	// Secret is shown only here. The link is the address of the server with
+	// /display# and the secret.
+	Secret string `json:"secret"`
 }
 
 type NewHostRunView struct {

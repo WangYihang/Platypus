@@ -503,6 +503,14 @@ func (c *Client) CreateBackupCheck(ctx context.Context, pid string, body *SaveBa
 	return call[BackupCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/backup-checks", body: body})
 }
 
+// CreateDisplay: Make a link for a display on a wall
+// Whoever has the link sees the big screen of the project, and nothing else. It works
+// while the caller may change the project, and ends after 90 days without use. A
+// project can have 20. Needs projects:settings and a signed-in session.
+func (c *Client) CreateDisplay(ctx context.Context, pid string, body *CreateDisplayRequest) (*NewDisplayJSON, error) {
+	return call[NewDisplayJSON](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/displays", body: body})
+}
+
 // CreateHostReport: Make a report on a host
 // Stores one document with what the server has stored about the host, and answers
 // with its entry in the list. Nothing is read from the agent, so it works for an
@@ -611,6 +619,12 @@ func (c *Client) DeleteAlertRule(ctx context.Context, pid string, id string) (*D
 // inventory:policy.
 func (c *Client) DeleteBackupCheck(ctx context.Context, pid string, cid string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/backup-checks/" + url.PathEscape(cid)})
+}
+
+// DeleteDisplay: Remove a display
+// Its link stops working, and its screen is empty within 15 seconds. Needs projects:settings.
+func (c *Client) DeleteDisplay(ctx context.Context, pid string, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/displays/" + url.PathEscape(id)})
 }
 
 // DeleteHostReport: Delete a report on a host
@@ -2160,6 +2174,17 @@ func (c *Client) ListConfigAudits(ctx context.Context, pid string, hid string, q
 	return call[ListConfigAuditsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/config-audits", query: query(q)})
 }
 
+// ListDisplaysAnswer is the answer of ListDisplays.
+type ListDisplaysAnswer struct {
+	Displays []DisplayLinkJSON `json:"displays,omitzero"`
+}
+
+// ListDisplays: List the links for displays of a project
+// Needs projects:settings.
+func (c *Client) ListDisplays(ctx context.Context, pid string) (*ListDisplaysAnswer, error) {
+	return call[ListDisplaysAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/displays"})
+}
+
 // ListEnrollmentTokensQuery is what ListEnrollmentTokens can be asked for.
 type ListEnrollmentTokensQuery struct {
 	// Also revoked, used up and expired ones
@@ -3655,6 +3680,14 @@ func (c *Client) ProjectDisplay(ctx context.Context, pid string) (*Display, erro
 // next scan of each host uses it. Needs inventory:policy.
 func (c *Client) PutFileWatch(ctx context.Context, pid string, body *PutFileWatchRequest) (*FileWatchView, error) {
 	return call[FileWatchView](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/file-watch", body: body})
+}
+
+// ReadDisplay: Read what a display on a wall shows
+// The bearer token is the secret of a link for a display (create_display). The hosts
+// are named only if the link says so. The code display_ended says that the link does
+// not work, or not any more; every other error may pass. A link may ask 30 times a minute.
+func (c *Client) ReadDisplay(ctx context.Context) (*Display, error) {
+	return call[Display](ctx, c, request{method: "GET", path: "/api/v1/display"})
 }
 
 // ReadHostLists: Read packages, services or listening ports for a comparison

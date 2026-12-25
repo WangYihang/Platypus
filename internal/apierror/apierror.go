@@ -56,6 +56,7 @@ const (
 	CodeHostUser                 Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired     Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetup        Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
+	CodeDisplayEnded             Code = "display_ended"                // The link of this display does not work, or not any more.
 )
 
 // Info is what a code means to a client.
@@ -76,6 +77,7 @@ var Codes = []Info{
 	{CodeSessionRequired, http.StatusForbidden, "after signing in"},
 	{CodeConfirmationRequired, http.StatusForbidden, "with account_password, and code if the answer has a reason"},
 	{CodeSecondFactorSetup, http.StatusForbidden, "after setting one up on the account page"},
+	{CodeDisplayEnded, http.StatusForbidden, "with a new link"},
 	{CodeNotFound, http.StatusNotFound, "no"},
 	{CodeOffline, http.StatusNotFound, "once the host is back"},
 	{CodeCanceled, http.StatusRequestTimeout, "no"},

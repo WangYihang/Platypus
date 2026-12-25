@@ -437,6 +437,16 @@ export class Operations {
     }
 
     /**
+     * Make a link for a display on a wall
+     * Whoever has the link sees the big screen of the project, and nothing else. It works
+     * while the caller may change the project, and ends after 90 days without use. A
+     * project can have 20. Needs projects:settings and a signed-in session.
+     */
+    createDisplay(pid: string, body: t.CreateDisplayRequest): Promise<t.NewDisplayJSON> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/displays`, { body });
+    }
+
+    /**
      * Make a report on a host
      * Stores one document with what the server has stored about the host, and answers
      * with its entry in the list. Nothing is read from the agent, so it works for an
@@ -572,6 +582,14 @@ export class Operations {
      */
     deleteBackupCheck(pid: string, cid: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/backup-checks/${encodeURIComponent(cid)}`);
+    }
+
+    /**
+     * Remove a display
+     * Its link stops working, and its screen is empty within 15 seconds. Needs projects:settings.
+     */
+    deleteDisplay(pid: string, id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/displays/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -1741,6 +1759,14 @@ export class Operations {
     }
 
     /**
+     * List the links for displays of a project
+     * Needs projects:settings.
+     */
+    listDisplays(pid: string): Promise<{ displays?: t.DisplayLinkJSON[] }> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/displays`);
+    }
+
+    /**
      * List enrollment tokens
      * Newest first, without the tokens themselves. Needs hosts:enroll.
      */
@@ -2579,6 +2605,16 @@ export class Operations {
      */
     putFileWatch(pid: string, body: t.PutFileWatchRequest): Promise<t.FileWatchView> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/file-watch`, { body });
+    }
+
+    /**
+     * Read what a display on a wall shows
+     * The bearer token is the secret of a link for a display (create_display). The hosts
+     * are named only if the link says so. The code display_ended says that the link does
+     * not work, or not any more; every other error may pass. A link may ask 30 times a minute.
+     */
+    readDisplay(): Promise<t.Display> {
+        return this.#http.json("GET", `/api/v1/display`);
     }
 
     /**

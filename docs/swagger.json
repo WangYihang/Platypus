@@ -3106,6 +3106,39 @@
                 }
             }
         },
+        "/api/v1/display": {
+            "get": {
+                "description": "The bearer token is the secret of a link for a display (create_display). The hosts\nare named only if the link says so. The code display_ended says that the link does\nnot work, or not any more; every other error may pass. A link may ask 30 times a minute.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Read what a display on a wall shows",
+                "operationId": "read_display",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Display"
+                        }
+                    },
+                    "403": {
+                        "description": "display_ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/info": {
             "get": {
                 "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.",
@@ -11293,6 +11326,199 @@
                 ],
                 "x-permissions": [
                     "hosts:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/displays": {
+            "get": {
+                "description": "Needs projects:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "List the links for displays of a project",
+                "operationId": "list_displays",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "displays": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.displayLinkJSON"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "projects:settings"
+                ]
+            },
+            "post": {
+                "description": "Whoever has the link sees the big screen of the project, and nothing else. It works\nwhile the caller may change the project, and ends after 90 days without use. A\nproject can have 20. Needs projects:settings and a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Make a link for a display on a wall",
+                "operationId": "create_display",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Where it is, and what it shows",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createDisplayRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newDisplayJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "session_required, or missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the project has 20",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "addresses": [
+                        "203.0.113.0/24"
+                    ],
+                    "name": "Hall, ground floor",
+                    "names": true
+                },
+                "x-permissions": [
+                    "projects:settings"
+                ],
+                "x-session-only": true
+            }
+        },
+        "/api/v1/projects/{pid}/displays/{id}": {
+            "delete": {
+                "description": "Its link stops working, and its screen is empty within 15 seconds. Needs projects:settings.",
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Remove a display",
+                "operationId": "delete_display",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Display ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "projects:settings"
                 ]
             }
         },
@@ -29617,7 +29843,8 @@
                 "no_space",
                 "host_user_unavailable",
                 "second_factor_required",
-                "second_factor_setup_required"
+                "second_factor_setup_required",
+                "display_ended"
             ],
             "x-enum-comments": {
                 "CodeAlreadyExists": "The name is taken.",
@@ -29627,6 +29854,7 @@
                 "CodeChangedMeanwhile": "Somebody saved it after it was read (If-Match).",
                 "CodeConfirmationRequired": "The password of the account, or a code of its second factor, is missing or wrong (reason).",
                 "CodeConflict": "The current state does not allow this.",
+                "CodeDisplayEnded": "The link of this display does not work, or not any more.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
                 "CodeHostUser": "The host cannot run it as the user that the role names. It did not run.",
@@ -29695,7 +29923,8 @@
                 "The host's disk has no room for it.",
                 "The host cannot run it as the user that the role names. It did not run.",
                 "The password is right; a code of the second factor is needed too (methods, reason).",
-                "The user must set up a second factor before anything else."
+                "The user must set up a second factor before anything else.",
+                "The link of this display does not work, or not any more."
             ],
             "x-enum-varnames": [
                 "CodeInternal",
@@ -29734,7 +29963,8 @@
                 "CodeNoSpace",
                 "CodeHostUser",
                 "CodeSecondFactorRequired",
-                "CodeSecondFactorSetup"
+                "CodeSecondFactorSetup",
+                "CodeDisplayEnded"
             ]
         },
         "github_com_WangYihang_Platypus_internal_core_plugin.PluginRow": {
@@ -47456,6 +47686,34 @@
                 }
             }
         },
+        "internal_api.createDisplayRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "names"
+            ],
+            "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "203.0.113.0/24"
+                    ]
+                },
+                "name": {
+                    "description": "Name says where the display is. Only the list and the activity show it.",
+                    "type": "string",
+                    "example": "Hall, ground floor"
+                },
+                "names": {
+                    "description": "Names: the display names the hosts.",
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.createInvitationRequest": {
             "type": "object",
             "required": [
@@ -47727,6 +47985,60 @@
                 "timeout": {
                     "description": "seconds; defaults to 3",
                     "type": "integer"
+                }
+            }
+        },
+        "internal_api.displayLinkJSON": {
+            "type": "object",
+            "required": [
+                "addresses",
+                "created_at",
+                "ends_at",
+                "id",
+                "made_by",
+                "made_by_id",
+                "name",
+                "names"
+            ],
+            "properties": {
+                "addresses": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "ends_at": {
+                    "description": "EndsAt is when the link ends if nobody uses it.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "description": "LastUsedAt can be an hour old; absent before the first use.",
+                    "type": "string"
+                },
+                "last_used_from": {
+                    "type": "string"
+                },
+                "made_by": {
+                    "type": "string"
+                },
+                "made_by_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "names": {
+                    "type": "boolean"
+                },
+                "refused": {
+                    "description": "Refused: who made it may not change the project any more, so it does not work.",
+                    "type": "boolean"
                 }
             }
         },
@@ -49935,6 +50247,22 @@
                     "type": "string"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.newDisplayJSON": {
+            "type": "object",
+            "required": [
+                "id",
+                "secret"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "Secret is shown only here. The link is the address of the server with\n/display# and the secret.",
                     "type": "string"
                 }
             }

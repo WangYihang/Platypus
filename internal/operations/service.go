@@ -111,6 +111,9 @@ type Deps struct {
 	// SetupLimiter limits refused attempts to set the server up, by address.
 	// Nil disables it.
 	SetupLimiter Limiter
+	// DisplayLimiter limits the requests of each link of a display, and
+	// WrongDisplayLimiter wrong links, by address. Nil disables them.
+	DisplayLimiter, WrongDisplayLimiter Limiter
 	// FirstRefusal says whether an address was not refused in this way for a
 	// while. Only then a refusal that anybody can cause gets an activity row.
 	// Nil records all.
@@ -211,14 +214,15 @@ type Service struct {
 	certProject string
 	presignTTL  time.Duration
 	// The rest of Deps (batch 5b).
-	bootstrapSecret  string
-	loginThrottle    LoginThrottle
-	codes            authn.Codes
-	passwordThrottle LoginThrottle
-	setupLimiter     Limiter
-	firstRefusal     func(kind, ip string) bool
-	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
-	keepSignedIn     func(context.Context, *authz.Principal) error
+	bootstrapSecret                     string
+	loginThrottle                       LoginThrottle
+	codes                               authn.Codes
+	passwordThrottle                    LoginThrottle
+	setupLimiter                        Limiter
+	displayLimiter, wrongDisplayLimiter Limiter
+	firstRefusal                        func(kind, ip string) bool
+	refresh                             func(context.Context, *authz.Principal, string) (*authz.Principal, error)
+	keepSignedIn                        func(context.Context, *authz.Principal) error
 
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
 	accessRecheck        time.Duration
@@ -242,6 +246,10 @@ type Service struct {
 	HostPlaces   *Op[ProjectRequest, HostPlacesResult]
 	// ProjectDisplay is a project on a big screen.
 	ProjectDisplay *Op[ProjectRequest, Display]
+	ListDisplays   *Op[ProjectRequest, DisplayLinks]
+	CreateDisplay  *Op[CreateDisplayRequest, NewDisplay]
+	DeleteDisplay  *Op[DisplayLinkRequest, Done]
+	ReadDisplay    *Op[ReadDisplayRequest, Display]
 	HostsRevision  *Op[HostsRevisionRequest, HostsRevisionResult]
 	GetHost        *Op[GetHostRequest, HostView]
 	ListProcesses  *Op[ListProcessesRequest, ListProcessesResult]
@@ -695,7 +703,7 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, wrongDisplayLimiter: d.WrongDisplayLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
@@ -729,6 +737,7 @@ func New(d Deps) *Service {
 	s.registerTopology()
 	s.registerHostMetrics()
 	s.registerDisplay()
+	s.registerDisplays()
 	s.registerUpgrades()
 
 	s.registerHostAnnotations()

@@ -2058,7 +2058,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | (string & {});
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | "display_ended" | (string & {});
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2346,6 +2346,15 @@ export interface CreateAlertMuteRequest {
     /** StartsAtMs is now when absent, and at most 30 days ahead. */
     starts_at_ms?: number;
     tag?: string;
+}
+
+export interface CreateDisplayRequest {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /** Name says where the display is. Only the list and the activity show it. */
+    name: string;
+    /** Names: the display names the hosts. */
+    names: boolean;
 }
 
 export interface CreateHostReportRequest {
@@ -2701,6 +2710,23 @@ export interface DisplayAverage {
 export interface DisplayHostUse {
     host: string;
     percent: number;
+}
+
+export interface DisplayLinkJSON {
+    addresses: string[];
+    created_at: string;
+    /** EndsAt is when the link ends if nobody uses it. */
+    ends_at: string;
+    id: string;
+    /** LastUsedAt can be an hour old; absent before the first use. */
+    last_used_at?: string;
+    last_used_from?: string;
+    made_by: string;
+    made_by_id: string;
+    name: string;
+    names: boolean;
+    /** Refused: who made it may not change the project any more, so it does not work. */
+    refused?: boolean;
 }
 
 export interface DisplayUsage {
@@ -5442,6 +5468,15 @@ export interface NetworksecuritySetting {
     name: string;
     path: string;
     value: string;
+}
+
+export interface NewDisplayJSON {
+    id: string;
+    /**
+     * Secret is shown only here. The link is the address of the server with
+     * /display# and the secret.
+     */
+    secret: string;
 }
 
 export interface NewHostRunView {

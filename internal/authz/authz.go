@@ -392,8 +392,8 @@ type Resource struct {
 	// Account is the user whose account a Server action changes. A token
 	// may not change its owner's this way either (ChangeAccount).
 	Account string
-	// Session marks a Server action that a token may not do, whatever its
-	// scopes: whoever finds one could else take away second factors.
+	// Session marks what a token may not do, whatever its scopes: whoever finds
+	// one could else take away second factors, or make a link that outlives it.
 	Session bool
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
@@ -600,6 +600,9 @@ func (a *Authorizer) decide(ctx context.Context, p *Principal, action Action, re
 	}
 	if ownAction(action) {
 		return a.own(ctx, p)
+	}
+	if p.Token && res.Session && !res.Server {
+		return Access{}, deny(ErrSessionRequired, "an access token cannot make a link that works without it: sign in to do this")
 	}
 	return a.userAllows(ctx, p, action, res)
 }

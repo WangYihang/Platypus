@@ -109,7 +109,7 @@ func (s *accessServer) builtinCallers(t *testing.T) []caller {
 	var out []caller
 	for role, held := range documentedRoles(t) {
 		out = append(out, caller{name: role, token: s.session(t, "is-"+role, "viewer", s.here.id, role), may: func(need string) bool {
-			return !slices.ContainsFunc(strings.Fields(need), func(p string) bool {
+			return !slices.ContainsFunc(strings.Fields(strings.TrimPrefix(need, needPerson+" ")), func(p string) bool {
 				return p == "everywhere" || serverPermissions[p] || !slices.Contains(held, p)
 			})
 		}})
@@ -177,7 +177,8 @@ func (s *accessServer) callers(t *testing.T) func(need string) []caller {
 	limited := []caller{
 		{"token for another project", only(s.there), never},
 		{"token for this project", only(s.here), func(need string) bool {
-			return !slices.ContainsFunc(strings.Fields(need), func(p string) bool { return p == "everywhere" || serverPermissions[p] })
+			return !strings.HasPrefix(need, needPerson) &&
+				!slices.ContainsFunc(strings.Fields(need), func(p string) bool { return p == "everywhere" || serverPermissions[p] })
 		}},
 	}
 	exact := map[string][]caller{}

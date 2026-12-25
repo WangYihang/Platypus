@@ -284,7 +284,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 }
 
 // projectObjects are those of a project that are about no host.
-var projectObjects = []string{"inspections/:id", "inspection_runs/:id", "scripts/:id", "backups/:cid", "backup-checks/:cid"}
+var projectObjects = []string{"inspections/:id", "inspection_runs/:id", "scripts/:id", "backups/:cid", "backup-checks/:cid", "displays/:id"}
 
 func (s *accessServer) addProjectObjects(t *testing.T, p *accessProject, now time.Time) {
 	t.Helper()
@@ -298,6 +298,9 @@ func (s *accessServer) addProjectObjects(t *testing.T, p *accessProject, now tim
 	check := &storage.BackupCheck{ProjectID: p.id, Name: "own check", Path: "/backup/*", MaxAgeSec: 3600}
 	must(t, s.db.Backups().Save(ctx, check))
 	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID
+	display := &storage.DisplayLink{ID: "display-" + p.mark, ProjectID: p.id, Name: "own display", MadeBy: s.root.ID, CreatedAt: now}
+	must(t, s.db.Displays().Create(ctx, display))
+	o["displays/:id"] = display.ID
 	run, err := s.db.Inspections().StartRun(ctx, inspection, s.root.ID, now)
 	must(t, err)
 	must(t, s.db.Inspections().FinishRun(ctx, run, "", now))

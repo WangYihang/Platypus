@@ -84,6 +84,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1AuthRoutes(r, NewAuthHandler(db, rbac.verifier, "boot"), NewUsersHandler(db), rbac)
 	RegisterV1ProjectsRoutes(r, NewProjectsHandler(db), rbac)
 	RegisterV1HostsRoutes(r, hosts, rbac)
+	RegisterV1DisplayRoutes(r, NewDisplayHandler(rbac), rbac)
 	RegisterV1HostLogsRoutes(r, NewHostLogsHandler(db, logingest.New(logingest.Options{}, nil)), rbac)
 	RegisterV1ConfigAuditRoutes(r, hosts, rbac)
 	RegisterV1ResumableJobRoutes(r, NewResumableJobsHandler(db, runner), rbac)

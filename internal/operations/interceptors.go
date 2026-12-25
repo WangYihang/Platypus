@@ -213,7 +213,7 @@ func (s *Service) resolveScope(ctx context.Context, c *Call, sc Scope) error {
 	case sc.Server:
 		c.Resource = authz.Resource{Server: true, ProjectID: sc.Project, Session: sc.Session}
 	case sc.Project != "":
-		c.Resource = authz.Resource{ProjectID: sc.Project}
+		c.Resource = authz.Resource{ProjectID: sc.Project, Session: sc.Session}
 	case sc.Global:
 		c.Resource = authz.Resource{Global: true}
 	}
