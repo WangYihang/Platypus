@@ -241,18 +241,18 @@ func (g *history) fleetWide(ctx context.Context, from, to time.Time) error {
 // acknowledge leaves the newest alerts open.
 func (g *history) acknowledge(ctx context.Context, project string, kinds []string) error {
 	f := storage.AlertFilter{ProjectID: project, Kinds: kinds, States: []string{storage.AlertOpen}, Limit: 20}
-	_, after, err := g.db.Alerts().List(ctx, f)
+	_, after, err := g.db.Alerts().List(ctx, storage.AllHosts(), f)
 	for err == nil && after != "" {
 		var page []*storage.Alert
 		f.Cursor, f.Limit = after, 200
-		if page, _, err = g.db.Alerts().List(ctx, f); err != nil || len(page) == 0 {
+		if page, _, err = g.db.Alerts().List(ctx, storage.AllHosts(), f); err != nil || len(page) == 0 {
 			return err
 		}
 		ids := make([]string, len(page))
 		for i, a := range page {
 			ids[i] = a.ID
 		}
-		_, err = g.db.Alerts().Acknowledge(ctx, project, kinds, ids, g.users[0], g.now)
+		_, err = g.db.Alerts().Acknowledge(ctx, storage.AllHosts(), project, kinds, ids, g.users[0], g.now)
 	}
 	return err
 }

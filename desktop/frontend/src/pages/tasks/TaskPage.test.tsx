@@ -124,6 +124,14 @@ describe("a finished command", () => {
         expect(screen.queryByRole("button", { name: "Cancel task…" })).toBeNull();
     });
 
+    it("says as which user of the hosts it ran, and why one refused", async () => {
+        vi.mocked(getBulkTask).mockResolvedValue({ ...exec, host_user: "deploy" });
+        vi.mocked(listBulkTaskHosts).mockResolvedValue({ items: [row(0, "alpha", { state: "failed", code: "no_such_user", error: "english" })] });
+        show();
+        expect((await screen.findByText("deploy")).parentElement).toHaveTextContent("as deploy");
+        expect(await screen.findByText(/the user of the role was not found on this host/)).toBeInTheDocument();
+    });
+
     it("loads the whole output of a host when it is opened", async () => {
         vi.mocked(getBulkTaskHost).mockResolvedValue({
             ...rows[1]!,
@@ -256,13 +264,13 @@ describe("the list and the status bar", () => {
         expect(screen.getByRole("button", { name: /Kind/ })).toBeInTheDocument();
     });
 
-    it("offers an operator the kinds that need the right to run commands", async () => {
+    it("offers an operator the kinds that it may start", async () => {
         role.value = "operator";
         vi.mocked(listBulkTasks).mockResolvedValue({ items: [exec] });
         show("/projects/shop/activity/tasks?state=running");
         await screen.findByRole("link", { name: "uptime" });
         await userEvent.click(screen.getByRole("button", { name: /Kind/ }));
-        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates"]);
+        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates", "Add SSH keys", "Remove SSH keys", "Restore SSH keys", "Send file", "Restore file"]);
         expect(listBulkTasks).toHaveBeenCalledWith("p1", { kinds: [], active: true }, undefined);
     });
 

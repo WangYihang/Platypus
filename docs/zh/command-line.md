@@ -63,7 +63,7 @@ Secret Service（GNOME Keyring、KWallet）。如果没有密钥库，例如没�
 | `cp` | [复制文件](#复制文件) |
 | `terminal HOST` | [打开终端](#打开终端) |
 | `task list`、`show`、`follow`、`cancel`、`retry` | 在多台主机上运行的任务 |
-| `alert list`、`show`、`ack` | [告警](alerts.md) |
+| `alert list`、`show`、`ack`、`take` | [告警](alerts.md) |
 | `problem list` | 主机上现在有哪些问题 |
 | `forward` | [端口转发](port-forwarding.md) |
 | `plugin` | [开发自己的插件](../plugins/AUTHORS.md)（英文） |
@@ -142,6 +142,8 @@ platypus-cli cp web-1:/var/log/syslog web-2:/var/log/dmesg ./logs
 `platypus-cli terminal web-1` 打开主机常用的 shell；`--shell /usr/bin/fish` 可以换成别的。
 shell 退出时它也结束，退出码相同。如果开启了录制，服务端会像录制
 [Web 界面里的终端](terminal.md)一样录制它。
+
+`--container shop-web` 会在主机的[容器里](inventory/software.md#container-terminal)打开 shell，可以写容器名称或完整 ID：先尝试 `bash`，没有就用 `sh`。
 
 这里不能使用 `sz` 和 `rz`：请用 `cp`。
 

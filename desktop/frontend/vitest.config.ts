@@ -2,13 +2,15 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
+import { guides } from "./vite/guides/index.ts";
+
 // Node keeps the compiled code of jsdom and the like, which every test file
 // loads anew.
 process.env.NODE_COMPILE_CACHE ??= path.resolve(import.meta.dirname, "node_modules/.cache/node");
 
 // Apart from vite.config.ts, which is about the build.
 export default defineConfig({
-    plugins: [react()],
+    plugins: [react(), guides()],
     resolve: {
         alias: [
             // pdfWorkerSrc.ts uses a Vite-only `?url` import that
@@ -59,7 +61,7 @@ export default defineConfig({
     // they touch StatusBar (or any component that reads them).
     // Lives at the top level — `test.define` is silently ignored.
     define: {
-        __APP_VERSION__: JSON.stringify("test"),
+        __APP_VERSION__: JSON.stringify("v9.9.9"),
         __APP_COMMIT__: JSON.stringify("test"),
     },
 });

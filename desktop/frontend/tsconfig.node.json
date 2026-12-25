@@ -11,6 +11,7 @@
   "include": [
     "vite.config.ts",
     "vite.demo.config.ts",
-    "vite"
+    "vite",
+    "src/lib/guideText.ts"
   ]
 }

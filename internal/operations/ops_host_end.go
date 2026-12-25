@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -69,10 +70,10 @@ func (e *AgentSupervised) Error() string {
 
 func (s *Service) registerHostEnd() {
 	s.StopAgent = define(s, Spec{
-		Name: "stop_agent", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.stop"),
+		Name: "stop_agent", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.stop"),
 	}, s.stopAgent)
 	s.RemoveHost = define(s, Spec{
-		Name: "remove_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.remove"),
+		Name: "remove_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.remove"),
 	}, s.removeHost)
 }
 
@@ -81,6 +82,10 @@ func (s *Service) stopAgent(ctx context.Context, c *Call, req *HostDecisionReque
 	if _, err := needAgent(c); err != nil {
 		return nil, err
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
+	s.tellWorkers(ctx, c, ActStopAgent, "")
 	reply, done, err := s.endAgent(ctx, c.Host, v2pb.AgentEndRequest_ACTION_STOP)
 	defer done()
 	if err != nil {
@@ -96,8 +101,13 @@ func (s *Service) stopAgent(ctx context.Context, c *Call, req *HostDecisionReque
 // removeHost revokes the certificates of the host's agent and archives the
 // host, whether the agent could clean up or not.
 func (s *Service) removeHost(ctx context.Context, c *Call, req *HostDecisionRequest) (*RemovedHost, error) {
+	// Here only, not again with the write: that would leave it halfway.
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	// Not to be left halfway by somebody who closes the page.
 	ctx = context.WithoutCancel(ctx)
+	s.tellWorkers(ctx, c, ActRemoveHost, "")
 	reply, done, err := s.endAgent(ctx, c.Host, v2pb.AgentEndRequest_ACTION_REMOVE)
 	// After the revocation: then the agent ends.
 	defer done()
@@ -162,7 +172,7 @@ func (s *Service) endAgent(ctx context.Context, h *storage.Host, action v2pb.Age
 		return nil, done, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, agentEndTimeout)
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_END, meta, "agent-end")
+	stream, err := core.Streams(sess, authz.AsAgent()).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_END, meta, "agent-end")
 	if err != nil {
 		cancel()
 		return nil, done, &Error{Kind: apierror.CodeUpstream, Msg: "the agent did not take the request", Err: err}

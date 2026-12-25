@@ -42,10 +42,17 @@ func TestChannelEventsNeedTheirSource(t *testing.T) {
 	}
 }
 
-func TestHostDetailsNeedHostsRead(t *testing.T) {
+// What tells more of the hosts needs the right to read them, once.
+func TestSettingsThatTellOfHosts(t *testing.T) {
+	for kind, name := range map[string]string{"json": alerts.SettingHostDetails, "email": alerts.SettingWeeklyReport} {
+		t.Run(name, func(t *testing.T) { testTelling(t, kind, name) })
+	}
+}
+
+func testTelling(t *testing.T, kind, name string) {
 	f, _ := alertFixture(t)
 	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
-	ch := &storage.AlertChannel{ProjectID: "A", Name: "x", Kind: "json", Enabled: true}
+	ch := &storage.AlertChannel{ProjectID: "A", Name: "x", Kind: kind, Enabled: true}
 	if err := f.db.Alerts().CreateChannel(t.Context(), ch, storage.ChannelSettings{"url": "https://x.example"}, 20, "", f.svc.now()); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +69,7 @@ func TestHostDetailsNeedHostsRead(t *testing.T) {
 		{only, "true", apierror.CodeForbidden},
 	} {
 		_, err := f.svc.UpdateAlertChannel.Do(t.Context(), c.who, &UpdateAlertChannelRequest{
-			Project: "A", ID: ch.ID, Settings: map[string]string{alerts.SettingHostDetails: c.value},
+			Project: "A", ID: ch.ID, Settings: map[string]string{name: c.value},
 		})
 		if (err == nil) != (c.want == "") || err != nil && KindOf(err) != c.want {
 			t.Errorf("%s sets %q: %v, want %q", c.who.Username, c.value, err, c.want)

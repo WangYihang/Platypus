@@ -17,7 +17,7 @@ const BulkTaskNotifyEvent = "bulk_task_updated"
 // (operations.BulkTasks.Notify).
 func BulkTaskNotifier(hub NotifyPublisher) func(projectID, taskID, kind string) {
 	return func(projectID, taskID, kind string) {
-		hub.Publish(ProjectScope(projectID), BulkTaskNotifyEvent, map[string]string{
+		hub.Publish(BulkTaskScope(projectID, taskID), BulkTaskNotifyEvent, map[string]string{
 			"project_id": projectID, "task_id": taskID, "kind": kind,
 		})
 	}
@@ -69,6 +69,7 @@ func registerV1BulkTaskRoutes(engine *gin.Engine, ops *operations.Service, rbac 
 	g.GET("/:id/hosts/:seq", getBulkTaskHost(ops))
 	g.POST("/:id/cancel", cancelBulkTask(ops))
 	g.POST("/:id/retry", retryBulkTask(ops))
+	g.POST("/:id/restore", restoreBulkTask(ops))
 
 	updates := engine.Group("/api/v1/projects/:pid/package_updates", rbac.RequireAuth())
 	updates.POST("/check", checkPackageUpdates(ops))
@@ -92,13 +93,13 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 //
 // @Summary     List bulk tasks
 // @Description Newest first. Lists only the kinds of task the caller may run
-// @Description (exec, package_check and package_install need hosts:exec, agent_upgrade
+// @Description (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
 // @Description hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
 // @ID          bulk_task_list
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install"
+// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       script_id query string false "only the runs of this script"
 // @Param       limit  query int    false "page size (default 50, max 200)"
@@ -129,6 +130,7 @@ func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 // @Description command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
 // @Description environment variables (never their values); for an agent upgrade, the
 // @Description target; for a plugin, its version, digest, grant and approval.
+// @Description Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 // @ID          bulk_task_get
 // @Tags        bulk-tasks
 // @Produce     json
@@ -156,6 +158,7 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Description Host states: queued, running, succeeded, failed, offline (nothing was
 // @Description sent), cancelled (nothing was sent), unknown (the server stopped or lost
 // @Description the agent after it may have sent the request, which may have taken effect).
+// @Description Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 // @ID          bulk_task_hosts
 // @Tags        bulk-tasks
 // @Produce     json
@@ -191,12 +194,13 @@ func listBulkTaskHosts(ops *operations.Service) gin.HandlerFunc {
 // @Description for the host: exit_code,
 // @Description and stdout and stderr (base64, each cut to 16 KiB), as the host sent
 // @Description them, unmasked.
+// @Description Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 // @ID          bulk_task_host
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Bulk task ID"
-// @Param       seq path int    true "The host's seq in the task"
+// @Param       seq path int    true "The host's seq in the task" example(0)
 // @Success     200 {object} BulkTaskHostResponse
 // @Failure     400 {object} errorJSON "bad seq"
 // @Failure     403 {object} deniedJSON
@@ -227,6 +231,7 @@ func getBulkTaskHost(ops *operations.Service) gin.HandlerFunc {
 // @Description Hosts not started yet are cancelled. Running hosts finish: what was
 // @Description already sent to an agent cannot be stopped. Cancelling a finished
 // @Description task changes nothing.
+// @Description Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 // @ID          bulk_task_cancel
 // @Tags        bulk-tasks
 // @Produce     json
@@ -255,6 +260,7 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Description scope_digest approves that change and repeats only the hosts waiting for
 // @Description it; without them the approval of the first task still counts. The same
 // @Description plugin build is sent again.
+// @Description Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 // @ID          bulk_task_retry
 // @Tags        bulk-tasks
 // @Accept      json
@@ -283,6 +289,34 @@ func retryBulkTask(ops *operations.Service) gin.HandlerFunc {
 			req.States, req.Codes, req.ScopeApproval = body.States, body.Codes, body.approval()
 		}
 		res, err := ops.RetryBulkTask.Do(c.Request.Context(), restCaller(c), &req)
+		writeOpResult(c, http.StatusAccepted, res, err)
+	}
+}
+
+// restoreBulkTask puts back what a bulk task replaced.
+//
+// @Summary     Restore the files a bulk task replaced
+// @Description Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on
+// @Description the hosts that kept a copy. A file that was changed since stays as it is, with the code
+// @Description changed_since or target_changed. The answer is a bulk task of kind ssh_key_restore or
+// @Description file_restore. Needs the permission for the kind of the task: hosts:exec for keys,
+// @Description files:write for a file.
+// @ID          bulk_task_restore
+// @Tags        bulk-tasks
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id  path string true "ID of the bulk task to undo"
+// @Success     202 {object} operations.BulkTaskView
+// @Failure     400 {object} errorJSON "a task of this kind keeps no old files"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such task"
+// @Failure     409 {object} errorJSON "the task still runs, or replaced no file"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/restore [post]
+func restoreBulkTask(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.RestoreBulkTask.Do(c.Request.Context(), restCaller(c), &operations.RestoreBulkTaskRequest{BulkTaskRequest: bulkTaskTarget(c)})
 		writeOpResult(c, http.StatusAccepted, res, err)
 	}
 }

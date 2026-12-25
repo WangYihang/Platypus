@@ -1,0 +1,47 @@
+{
+    "title": "正在操作此主机",
+    "onlyYou": "只有你正在操作此主机：{{work}}",
+    "you": "你",
+    "automatic": "自动任务",
+    "kind": {
+        "terminal": "终端",
+        "shared_terminal": "在共享终端中输入",
+        "desktop": "远程桌面",
+        "shared_desktop": "在共享桌面中操作",
+        "download": "下载",
+        "upload": "上传",
+        "command": "命令",
+        "tunnel": "隧道",
+        "task": "任务"
+    },
+    "started": "<time/>开始",
+    "since": "{{what}}，{{time}}",
+    "semicolon": "；",
+    "person": "{{who}}（{{work}}）",
+    "others": {
+        "people_other": "另有 {{count}} 人正在操作此主机",
+        "peopleOnOne_other": "另有 {{count}} 人正在操作其中 1 台主机",
+        "peopleOnHosts_other": "另有 {{count}} 人正在操作其中 {{hosts}} 台主机",
+        "automatic": "此主机上正在运行自动任务",
+        "automaticOnHosts_other": "其中 {{count}} 台主机上正在运行自动任务",
+        "more_other": "以及另外 {{count}} 项",
+        "unknown": "无法确认是否有其他人正在操作。"
+    },
+    "lookOn": "查看",
+    "looksOnHint": "查看未共享的终端或桌面时，对方会看到你的用户名。",
+    "end": {
+        "button": "结束",
+        "title": {
+            "terminal": "结束 {{name}} 的终端？",
+            "desktop": "结束 {{name}} 的远程桌面？"
+        },
+        "description": {
+            "terminal": "终端中运行的程序会一起结束。{{name}} 会看到是你结束的。",
+            "desktop": "连接会断开，主机上打开的程序继续运行。{{name}} 会看到是你结束的。"
+        },
+        "confirm": {
+            "terminal": "结束终端",
+            "desktop": "结束桌面"
+        }
+    }
+}

@@ -93,6 +93,12 @@ test("stops a container, whose log says so, and the terminal agrees", async ({ p
     await expect(page.locator(".xterm-rows")).toContainText("Exited (0) a few seconds ago");
 });
 
+test("says that a terminal in a container is not part of it", async ({ page, demo }) => {
+    await demo.open("hosts/host-web-02/containers");
+    await page.getByRole("button", { name: "Terminal in shop", exact: true }).click();
+    await expect(page.getByText("This is not part of the demo.")).toBeVisible();
+});
+
 test("runs a script, which shows that web-02 is behind", async ({ page, demo }) => {
     await demo.open("activity/scripts/script-2");
     await page.getByRole("button", { name: "Run now" }).click();
@@ -147,7 +153,7 @@ for (const [lang, at, name] of [["en", "hosts/host-files-01", "Download PDF"], [
 
 test("offers the plugins that come with the server", async ({ page, demo }) => {
     await demo.open("/marketplace");
-    await expect(page.getByText("Web servers (Nginx, Caddy)")).toBeVisible();
+    await expect(page.getByText("Web servers", { exact: true })).toBeVisible();
 });
 
 test("a rule that is off closes its alerts", async ({ page, demo }) => {
@@ -182,10 +188,10 @@ test("runs in a frame without storage", async ({ page, demo: _ }) => {
 const PAGES = [
     "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "alerts/rules", "alerts/channels", "alerts/mutes", "vulnerabilities", "inventory/vulnerabilities", "hosts/host-ci-01/info", "hosts/host-db-02/hardware",
     ...["", "/problems", "/backups", "/compare?host=host-web-01&host=host-web-02", "/file-changes", "/machines"].map((v) => `inventory${v}`),
-    ...["sessions", "events", "recordings", "tasks", "scripts", "scripts/new", "scripts/script-1", "scripts/script-2/edit", "transfers"].map((v) => `activity/${v}`), "security", "security/inspections", "hosts/archived",
-    ...["approvals", "install", "tokens"].map((v) => `hosts/enrollment/${v}`), ...["general", "members", "collection", "port-forwarding"].map((v) => `settings/${v}`),
-    ...["account/tokens", "account/tokens/new", "account/ai-agents", "account/ai-agents/connect", "marketplace", ...["users", "access-control", "access-control/new-role", "access-control/roles/operator", "settings", "plugin-publishers", "server"].map((v) => `admin/${v}`)].map((v) => `/${v}`),
-    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "vulnerabilities", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours", "reports", "port-forwarding"].map((v) => `hosts/host-web-01/${v}`),
+    ...["sessions", "events", "logs", "recordings", "tasks", "scripts", "scripts/new", "scripts/ready", "scripts/script-1", "scripts/script-2/edit", "transfers"].map((v) => `activity/${v}`), "security", "security/inspections", "hosts/archived",
+    ...["approvals", "install", "tokens"].map((v) => `hosts/enrollment/${v}`), ...["general", "members", "collection", "port-forwarding", "remote-desktop"].map((v) => `settings/${v}`),
+    ...["account/tokens", "account/tokens/new", "account/ai-agents", "account/ai-agents/connect", "marketplace", "help", "help/terminal", "help/api", ...["users", "access-control", "access-control/new-role", "access-control/roles/operator", "settings", "plugin-publishers", "server"].map((v) => `admin/${v}`)].map((v) => `/${v}`),
+    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "vulnerabilities", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours", "reports", "port-forwarding", "desktop"].map((v) => `hosts/host-web-01/${v}`),
     ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "package-audit", "tasks", "users", "disks", "environment", "security", "network", "port-forwarding", "firewall", "logs", "history", "plugins"].map((v) => `hosts/host-win-office/${v}`),
     ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "users", "disks", "mounts", "environment", "security", "network", "port-forwarding", "firewall", "config", "logs", "history", "plugins"].map((v) => `hosts/host-mac-design/${v}`),
 ];

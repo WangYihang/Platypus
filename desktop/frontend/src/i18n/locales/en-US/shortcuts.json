@@ -1,0 +1,46 @@
+{
+    "title": "Keyboard shortcuts",
+    "description": "What works on this page, and everywhere. Single keys do nothing while you type, or in a terminal, an editor or a dialog.",
+    "groups": {
+        "list": "Lists",
+        "files": "Files",
+        "map": "Map",
+        "general": "Everywhere"
+    },
+    "names": {
+        "list": {
+            "move": "Previous or next row",
+            "ends": "First or last row",
+            "open": "Open the row",
+            "select": "Select the row"
+        },
+        "files": {
+            "up": "Go to the parent folder",
+            "back": "Back",
+            "forward": "Forward",
+            "path": "Type a path",
+            "search": "Search the folder",
+            "newFolder": "New folder",
+            "rename": "Rename the selected file",
+            "delete": "Delete the selected files",
+            "preview": "Show or hide the preview",
+            "closePreview": "Close the preview",
+            "reload": "Read the folder again",
+            "save": "Save the open file"
+        },
+        "map": {
+            "move": "Move the map",
+            "zoomIn": "Zoom in",
+            "zoomOut": "Zoom out",
+            "whole": "Show all hosts"
+        },
+        "general": {
+            "overview": "Keyboard shortcuts",
+            "palette": "Search pages, hosts and guides, or run an action",
+            "search": "Go to the search field of the page",
+            "terminal": "Open or close the terminal",
+            "closeTransfers": "Close the list of transfers",
+            "server": "Switch to the server with this number (desktop app)"
+        }
+    }
+}

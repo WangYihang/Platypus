@@ -26,7 +26,7 @@ const recordings: Recording[] = [];
 
 function begin(id: string, host: Host, who: Person, at: number, cols: number, rows: number): Recording {
     const view: api.RecordingView = {
-        id, project_id: host.project.id, host_id: host.id, host_hostname: host.facts.name, agent_id: host.agentID, user_id: who.id, username: who.name, cols, rows, shell: host.kind.shell,
+        id, kind: "terminal", project_id: host.project.id, host_id: host.id, host_hostname: host.facts.name, agent_id: host.agentID, user_id: who.id, username: who.name, cols, rows, shell: host.kind.shell,
         started_at: iso(at), status: "recording", duration_ms: 0, frame_count: 0, size_bytes: 0,
     };
     const recording = { view, frames: [] };
@@ -88,11 +88,14 @@ function recordingOf(id = ""): Recording {
 }
 
 const ONE = `${P}/recordings/:recording`;
+const castOf = ({ at }: Call) => new Response(cast(recordingOf(at.recording)), { headers: { "Content-Type": "application/x-asciicast" } });
 
 export const recordingRoutes: Routes = {
     [`GET ${P}/recordings`]: list,
     [`GET ${ONE}`]: ({ at }) => recordingOf(at.recording).view,
-    [`GET ${ONE}/cast`]: ({ at }) => new Response(cast(recordingOf(at.recording)), { headers: { "Content-Type": "application/x-asciicast" } }),
+    [`GET ${ONE}/cast`]: castOf,
+    // Only the screen was kept, so there are no keys to show.
+    [`GET ${ONE}/cast_with_input`]: castOf,
     // The server would have no address of a bucket either: the page takes the cast.
     [`GET ${ONE}/download_url`]: () => {
         throw notFound("download url");

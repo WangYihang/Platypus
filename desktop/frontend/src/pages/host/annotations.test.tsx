@@ -12,12 +12,20 @@ vi.mock("@/lib/api", () => ({
     setHostNote: vi.fn(),
     setHostTag: vi.fn(),
     deleteHostTag: vi.fn(),
+    listProjectMembers: vi.fn(),
+    listProjectRoles: () => Promise.resolve([{ slug: "operator", name: "Operator" }, { slug: "viewer", name: "Viewer" }]),
 }));
+const as = vi.hoisted(() => ({ role: "operator" }));
+vi.mock("@/lib/useAccess", async () => {
+    const { accessAs } = await import("@/testing/access");
+    return { useAccess: () => accessAs(as.role) };
+});
 
 import {
     HostAnnotations,
     deleteHostTag,
     getHostAnnotations,
+    listProjectMembers,
     setHostNote,
     setHostTag,
 } from "@/lib/api";
@@ -55,6 +63,7 @@ function renderCard() {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    as.role = "operator";
 });
 
 describe("host note and tags", () => {
@@ -161,5 +170,44 @@ describe("host note and tags", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "You need the hosts:annotate permission",
         );
+    });
+});
+
+describe("a tag that gives access", () => {
+    beforeEach(() => {
+        as.role = "admin";
+        mockedGet.mockResolvedValue(annotations());
+        vi.mocked(listProjectMembers).mockResolvedValue([
+            { user_id: "u1", username: "li", role: "operator", limited: true, host_tags: ["env=prod"] },
+            { user_id: "u2", username: "sun", role: "viewer", limited: true, host_tags: ["env=test"] },
+            { user_id: "u3", username: "wang", role: "admin" },
+        ]);
+        mockedTag.mockResolvedValue({ key: "env", value: "test" });
+    });
+
+    it("says who gets and who loses the host before it changes", async () => {
+        renderCard();
+        fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
+        fireEvent.change(await screen.findByLabelText("Tag key"), { target: { value: "env" } });
+        fireEvent.change(screen.getByLabelText("Tag value"), { target: { value: "test" } });
+        fireEvent.click(screen.getByRole("button", { name: "Add" }));
+        expect(await screen.findByText(/^li \(Operator\) no longer sees this host/)).toBeInTheDocument();
+        expect(screen.getByText("sun (Viewer) gets access to this host.")).toBeInTheDocument();
+        expect(screen.queryByText(/wang/)).toBeNull();
+        expect(mockedTag).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Change tag" }));
+        await waitFor(() => expect(mockedTag).toHaveBeenCalledWith("p1", "h1", "env", "test"));
+    });
+
+    it("changes other tags without a question, and none if it cannot tell", async () => {
+        renderCard();
+        fireEvent.click(await screen.findByRole("button", { name: "Remove tag pinned" }));
+        await waitFor(() => expect(mockedDelete).toHaveBeenCalledWith("p1", "h1", "pinned"));
+        mockedDelete.mockClear();
+        vi.mocked(listProjectMembers).mockRejectedValue(new ApiError(500, '{"error":"no list"}'));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Remove tag env=prod" })).toBeEnabled());
+        fireEvent.click(screen.getByRole("button", { name: "Remove tag env=prod" }));
+        expect(await screen.findByRole("alert")).toBeInTheDocument();
+        expect(mockedDelete).not.toHaveBeenCalled();
     });
 });

@@ -63,7 +63,7 @@ function show({ active = true, holds, ...extra }: Extra & { active?: boolean; ho
     const access = holds && accessAs(holds);
     return render(
         <MemoryRouter>
-            <HostContextProvider value={access ? ({ access } as HostContextValue) : null}>
+            <HostContextProvider value={access ? ({ access, host: { id: "h1", project_id: "p1" } } as HostContextValue) : null}>
             <QueryClientProvider client={new QueryClient()}>
                 <PluginTable<Answer, Unit>
                     plugin={{ projectID: "p1", agentID: "a1", pluginID: "plug", active }}
@@ -203,7 +203,7 @@ describe("<PluginTable> actions", () => {
     });
 
     it("asks before one that needs it", async () => {
-        show({ actions: ACTIONS });
+        show({ actions: ACTIONS, holds: ["rpc:invoke", "hosts:exec"] });
         await userEvent.click(nth(await menu("nginx"), 1));
         const dialog = await screen.findByRole("alertdialog");
         expect(dialog).toHaveTextContent("Stop nginx?");
@@ -247,6 +247,8 @@ describe("<PluginTable> of a long list", () => {
             return { units, totalCount: all.length, hasMore: offset + units.length < all.length };
         });
 
+    // names() reads each cell by its role, too slow to ask again and again while
+    // a hundred rows are there.
     it("reads every page, so the browser has every row", async () => {
         host(1500);
         show({ paged: true });
@@ -257,7 +259,8 @@ describe("<PluginTable> of a long list", () => {
         ]);
         expect(screen.queryByRole("status")).toBeNull();
         await userEvent.type(screen.getByRole("searchbox"), "1499");
-        await waitFor(() => expect(names()).toEqual(["unit1499"]), { timeout: 4000 });
+        await screen.findByText("unit1499", undefined, { timeout: 4000 });
+        expect(names()).toEqual(["unit1499"]);
     });
 
     it("stops at a limit, says so, and leaves the search to the host", async () => {
@@ -270,7 +273,8 @@ describe("<PluginTable> of a long list", () => {
         expect(screen.queryByRole("button", { name: "PID" })).toBeNull();
         expect(screen.queryByRole("button", { name: "State" })).toBeNull();
         await userEvent.type(screen.getByRole("searchbox"), "5009");
-        await waitFor(() => expect(names()).toEqual(["unit5009"]), { timeout: 4000 });
+        await screen.findByText("unit5009", undefined, { timeout: 4000 });
+        expect(names()).toEqual(["unit5009"]);
         expect(requests()).toContainEqual({ filter: "5009", offset: 0, limit: 1000 });
         expect(screen.getByRole("status")).toHaveTextContent("The host found 1");
     });

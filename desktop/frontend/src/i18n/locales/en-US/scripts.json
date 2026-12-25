@@ -1,9 +1,19 @@
 {
-    "subtitle": "Written once and run again, by hand or on a schedule",
+    "subtitle": "Written once and run again, by hand or by itself",
+    "limited": "You see only some hosts of this project. You can run these scripts on them, but save, change and delete none.",
     "add": "New script",
     "theScript": "the script",
     "none": "No scripts yet",
-    "noneWhy": "Save a script to run it again on the same hosts, by hand or at a time you choose.",
+    "noneWhy": "Take a ready-made one, or write your own. It runs by hand, at a time you choose, or on each new host.",
+    "ready": {
+        "title": "Ready-made scripts",
+        "subtitle": "They come with the server. Add one to this project, then change it, choose its hosts and run it.",
+        "add": "Add",
+        "addNamed": "Add “{{name}}”",
+        "added": "Added to this project. Nothing has run yet.",
+        "settings": "Fill in its first lines before you run it.",
+        "tried": "Tried in containers of {{systems}}."
+    },
     "gone": {
         "title": "No such script",
         "why": "It may have been deleted. Its runs are still among the tasks."
@@ -20,9 +30,9 @@
     },
     "never": "Never",
     "changedBy": "{{who}}, <time/>",
-    "stopped": "The schedule has stopped",
+    "stopped": "It no longer runs by itself",
     "stoppedWhy": "{{who}} may no longer run commands",
-    "stoppedLong": "{{who}} saved the script last and may no longer run commands on this project. Whoever saves it again starts the schedule with their own right.",
+    "stoppedLong": "{{who}} saved the script last and may no longer run commands on this project. Whoever saves it again starts it with their own right.",
     "skipped": {
         "title": "The run due {{time}} was left out",
         "overlap": "The run before it had not ended.",
@@ -36,7 +46,9 @@
         "none": "It has not run yet",
         "due": "The first run is due {{time}}.",
         "byHand": "It runs only when someone starts it.",
-        "scheduled": "Its schedule"
+        "scheduled": "Its schedule",
+        "newHosts": "New hosts",
+        "nextHost": "It runs on the next new host."
     },
     "text": {
         "title": "Text",
@@ -45,7 +57,14 @@
     },
     "schedule": {
         "next": "Next run: {{time}}",
-        "right": "It runs with the right of {{who}}, who saved the script last. When {{who}} loses that right, the schedule stops."
+        "right": "It runs with the right of {{who}}, who saved the script last. When {{who}} loses that right, it no longer runs by itself."
+    },
+    "newHosts": {
+        "title": "Scripts for new hosts",
+        "only": "Once on each new host",
+        "also": "{{schedule}}, and once on each new host",
+        "waiting": "Nothing was sent to the host. It is tried again.",
+        "succeededLater": "A later run succeeded."
     },
     "changed": {
         "title": "Last changed",
@@ -69,7 +88,10 @@
         "limit": "Time limit in minutes",
         "limitHint": "For each host, 60 at most",
         "except": "For hosts it must not run on",
-        "schedule": "It runs with your right. A host that is offline then is left out and does not run it later.",
+        "newHosts": "Also run it once on each new host",
+        "newHostsHint": "It runs once the host is approved. Hosts that are here when you turn this on are not new, nor is one that was confirmed as reinstalled.",
+        "offline": "A host that is offline at that time is left out and does not run it later.",
+        "right": "It runs with your right.",
         "yours": "Once you save it, you answer for its text, hosts and time.",
         "saved": "Script saved",
         "outdated": "Someone else saved this script meanwhile. Open it again to see their change; copy yours first."

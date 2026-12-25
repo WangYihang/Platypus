@@ -134,14 +134,14 @@ func TestHostRepo_ListByProject(t *testing.T) {
 		Hostname: "gamma", OS: "linux", SeenAt: now,
 	})
 
-	prodHosts, err := db.Hosts().ListByProject(ctx, prod.ID)
+	prodHosts, err := db.Hosts().ListByProject(ctx, storage.AllHosts(), prod.ID)
 	if err != nil {
 		t.Fatalf("ListByProject(prod): %v", err)
 	}
 	if len(prodHosts) != 2 {
 		t.Fatalf("prodHosts len=%d; want 2", len(prodHosts))
 	}
-	stagHosts, _ := db.Hosts().ListByProject(ctx, stag.ID)
+	stagHosts, _ := db.Hosts().ListByProject(ctx, storage.AllHosts(), stag.ID)
 	if len(stagHosts) != 1 || stagHosts[0].Hostname != "gamma" {
 		t.Fatalf("stagHosts: %+v", stagHosts)
 	}

@@ -134,10 +134,11 @@ class Terminal:
         self.close()
 
 
-def open_terminal(api: Api, project: str, agent: str, columns: int, rows: int, shell: str) -> Terminal:
+def open_terminal(api: Api, project: str, agent: str, columns: int, rows: int, shell: str, container: str) -> Terminal:
     transport, configuration = api.api_client, api.api_client.configuration
     path = f"/api/v1/projects/{quote(project, safe='')}/agents/{quote(agent, safe='')}/terminal/ws"
-    address = configuration.host + path + (f"?{urlencode({'shell': shell})}" if shell else "")
+    query = urlencode({name: value for name, value in (("container", container), ("shell", shell)) if value})
+    address = configuration.host + path + (f"?{query}" if query else "")
     try:
         ws = connect(
             "ws" + address.removeprefix("http"),

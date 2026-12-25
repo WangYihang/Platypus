@@ -82,18 +82,18 @@ func (s *Service) registerServerBackups() {
 	audit := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryAdmin, Action: action}
 	}
-	s.GetBackupJob = define(s, Spec{Name: "get_backup_job", Action: authz.BackUpServer}, s.getBackupJob)
+	s.GetBackupJob = define(s, Spec{Name: "get_backup_job", Action: authz.BackUpServer, Reach: ReachRefused}, s.getBackupJob)
 	s.StartBackup = define(s, Spec{
-		Name: "start_backup", Action: authz.BackUpServer, SideEffect: Destructive, Audit: audit("backup.start"),
+		Name: "start_backup", Action: authz.BackUpServer, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("backup.start"),
 	}, s.startBackup)
 	s.DeleteBackup = define(s, Spec{
-		Name: "delete_backup", Action: authz.BackUpServer, SideEffect: Destructive, Audit: audit("backup.delete"),
+		Name: "delete_backup", Action: authz.BackUpServer, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("backup.delete"),
 	}, s.deleteBackup)
 	s.LinkBackup = define(s, Spec{
-		Name: "link_backup", Action: authz.BackUpServer, SideEffect: Additive, Audit: audit("backup.link"),
+		Name: "link_backup", Action: authz.BackUpServer, Reach: ReachRefused, SideEffect: Additive, Audit: audit("backup.link"),
 	}, s.linkBackup)
 	s.OpenBackupDownload = define(s, Spec{
-		Name: "open_backup_download", Action: authz.BackUpServer, Audit: audit("backup.download"),
+		Name: "open_backup_download", Action: authz.BackUpServer, Reach: ReachRefused, Audit: audit("backup.download"),
 	}, s.openBackupDownload)
 }
 
@@ -202,7 +202,8 @@ func (s *Service) openBackupDownload(_ context.Context, c *Call, req *BackupDown
 		if err != nil {
 			return err
 		}
-		return s.authz.Authorize(ctx, p, action, res)
+		_, err = s.authz.Authorize(ctx, p, action, res)
+		return err
 	}}
 	return &BackupDownload{File: f, Job: job, hostAccess: access, db: s.db, done: done}, nil
 }

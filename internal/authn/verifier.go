@@ -339,6 +339,16 @@ func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, 
 	return &cur, nil
 }
 
+// KeepSignedIn has an open terminal or desktop count as a use of the session p
+// came with. The hard end of the session stays.
+func (v *TokenVerifier) KeepSignedIn(ctx context.Context, p *Principal) error {
+	if p.Kind != PrincipalUser {
+		return nil // only a session has an idle end
+	}
+	now := v.clock()
+	return v.db.AuthTokens().KeepSignedIn(ctx, p.TokenID, now.Add(SessionIdleWindow), now)
+}
+
 // signedOut is err, or ErrSignedOut when it says that a row is gone.
 func signedOut(err error) error {
 	if errors.Is(err, storage.ErrNotFound) {

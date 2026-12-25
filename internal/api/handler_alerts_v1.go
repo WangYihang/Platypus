@@ -68,6 +68,7 @@ func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectI
 	g.POST("/alert_channels/:id/test", testAlertChannel(ops))
 	g.POST("/alert_deliveries/:id/retry", retryAlertDelivery(ops))
 	registerAlertMuteRoutes(g, ops)
+	registerAlertPeopleRoutes(g, ops)
 }
 
 // queryMs reads an optional time in Unix milliseconds.
@@ -248,6 +249,7 @@ func listAlertRules(ops *operations.Service) gin.HandlerFunc {
 // @Failure     403 {object} deniedJSON
 // @Failure     404 {object} errorJSON "no such rule"
 // @Security    BearerAuth
+// @x-example   {"severity": "high", "params": {"offline_min": 30}}
 // @Router      /api/v1/projects/{pid}/alert_rules/{id} [patch]
 func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -281,6 +283,7 @@ func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} errorJSON "the project has as many rules as it may have"
 // @Security    BearerAuth
+// @x-example   {"kind": "host_offline", "name": "Host offline", "severity": "high", "params": {"offline_min": 10}, "scope": {"tag": "env=prod"}}
 // @Router      /api/v1/projects/{pid}/alert_rules [post]
 func createAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {

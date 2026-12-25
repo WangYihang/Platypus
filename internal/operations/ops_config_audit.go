@@ -59,11 +59,11 @@ type ConfigAuditors struct {
 
 func (s *Service) registerConfigAudit() {
 	s.ConfigAudit = define(s, Spec{
-		Name: "config_audit", Action: authz.HostsScan, SideEffect: Additive, Audit: scanAudit("config.audit"),
+		Name: "config_audit", Action: authz.HostsScan, Reach: ReachHost, SideEffect: Additive, Audit: scanAudit("config.audit"),
 	}, s.configAudit)
-	s.GetConfigAudit = define(s, Spec{Name: "get_config_audit", Action: authz.HostsRead}, s.getConfigAudit)
-	s.ListConfigAudits = define(s, Spec{Name: "list_config_audits", Action: authz.HostsRead}, s.listConfigAudits)
-	s.ListConfigAuditors = define(s, Spec{Name: "list_config_auditors", Action: authz.HostsRead}, s.listConfigAuditors)
+	s.GetConfigAudit = define(s, Spec{Name: "get_config_audit", Action: authz.HostsRead, Reach: ReachHost}, s.getConfigAudit)
+	s.ListConfigAudits = define(s, Spec{Name: "list_config_audits", Action: authz.HostsRead, Reach: ReachHost}, s.listConfigAudits)
+	s.ListConfigAuditors = define(s, Spec{Name: "list_config_auditors", Action: authz.HostsRead, Reach: ReachHost}, s.listConfigAuditors)
 }
 
 func (s *Service) configAudit(ctx context.Context, c *Call, req *ConfigAuditRequest) (*ConfigAuditResult, error) {
@@ -71,7 +71,7 @@ func (s *Service) configAudit(ctx context.Context, c *Call, req *ConfigAuditRequ
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
+	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_ConfigAudit{ConfigAudit: &v2pb.ConfigAuditRequest{
 			AuditorIds: req.AuditorIDs, Categories: req.Categories, PerAuditorTimeoutMs: req.PerAuditorTimeoutMs,
 		}},
@@ -160,7 +160,7 @@ func (s *Service) listConfigAuditors(ctx context.Context, c *Call, _ *GetHostReq
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
+	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_ListConfigAuditors{ListConfigAuditors: &v2pb.ListConfigAuditorsRequest{}},
 	}, false)
 	if err != nil {

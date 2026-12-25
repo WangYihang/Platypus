@@ -50,6 +50,8 @@ func (s *Service) registerListeners() {
 	s.ListHostListeners = define(s, Spec{
 		Name:        "list_host_listeners",
 		Action:      authz.RPCInvoke,
+		Reach:       ReachHost,
+		HostUser:    HostUserReport,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "network.listeners", Target: TargetHost, Reads: true},
 	}, s.listHostListeners)

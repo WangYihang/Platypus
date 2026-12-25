@@ -26,7 +26,7 @@ func RoleDocument(r *storage.Role) accessdoc.Document {
 	slices.Sort(perms)
 	return accessdoc.Document{
 		Kind: accessdoc.KindRole, Slug: r.Slug, Name: r.Name, Description: r.Description,
-		IsGlobal: r.IsGlobal, IsProject: r.IsProject, Permissions: perms,
+		IsGlobal: r.IsGlobal, IsProject: r.IsProject, HostUser: r.HostUser, Permissions: perms,
 	}
 }
 
@@ -39,7 +39,7 @@ func NewRoleFromDocument(doc *accessdoc.Parsed) *CreateRoleRequest {
 	}
 	return &CreateRoleRequest{
 		Slug: d.Slug, Name: d.Name, Description: d.Description,
-		IsGlobal: d.IsGlobal, IsProject: d.IsProject, Permissions: d.Permissions,
+		IsGlobal: d.IsGlobal, IsProject: d.IsProject, HostUser: d.HostUser, Permissions: d.Permissions,
 	}
 }
 
@@ -52,7 +52,7 @@ func EditRoleFromDocument(slug string, doc *accessdoc.Parsed) *UpdateRoleRequest
 	}
 	return &UpdateRoleRequest{
 		Slug: slug, Name: &d.Name, Description: &d.Description,
-		IsGlobal: &d.IsGlobal, IsProject: &d.IsProject, Permissions: &d.Permissions,
+		IsGlobal: &d.IsGlobal, IsProject: &d.IsProject, HostUser: &d.HostUser, Permissions: &d.Permissions,
 	}
 }
 
@@ -88,7 +88,7 @@ type AccessCheck struct {
 }
 
 func (s *Service) registerAccessDocuments() {
-	s.CheckAccess = define(s, Spec{Name: "check_access_document", Action: authz.Authenticated}, s.checkAccess)
+	s.CheckAccess = define(s, Spec{Name: "check_access_document", Action: authz.Authenticated, Reach: ReachNoHosts}, s.checkAccess)
 }
 
 func (s *Service) checkAccess(ctx context.Context, c *Call, req *CheckAccessRequest) (*AccessCheck, error) {
@@ -245,6 +245,10 @@ func (s *Service) checkGrants(doc *accessdoc.Parsed, check func(perms []string) 
 	for {
 		err := check(perms)
 		if err == nil {
+			return nil
+		}
+		if authz.IsHostUser(err) {
+			doc.Add("/host_user", accessdoc.CodeRefused, err.Error())
 			return nil
 		}
 		perm := string(authz.PermissionOf(err))

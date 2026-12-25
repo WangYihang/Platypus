@@ -170,7 +170,7 @@ func (pctx *pluginCtx) buildHostFunctions() []extism.HostFunction {
 type hostMethod func(*pluginCtx, context.Context, *extism.CurrentPlugin, []uint64)
 
 func (pctx *pluginCtx) newHostFunc(name string, params, returns []api.ValueType, m hostMethod) extism.HostFunction {
-	hf := extism.NewHostFunctionWithStack(name, pctx.route(m, params, returns), params, returns)
+	hf := extism.NewHostFunctionWithStack(name, pctx.route(asUser(name, m), params, returns), params, returns)
 	hf.SetNamespace(hostNamespace)
 	return hf
 }

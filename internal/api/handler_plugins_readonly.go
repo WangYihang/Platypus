@@ -83,7 +83,7 @@ type pluginLogEntryJSON struct {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       plugin_id path string true "Plugin ID"
+// @Param       plugin_id path string true "Plugin ID" example(com.example.disk-monitor)
 // @Param       tail query int false "Only this many of the newest entries; 0 for all"
 // @Success     200 {object} object{entries=[]pluginLogEntryJSON}
 // @Failure     400 {object} errorJSON "the agent has no such plugin"

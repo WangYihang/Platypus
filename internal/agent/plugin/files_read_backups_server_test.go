@@ -57,7 +57,7 @@ func TestBackups_CollectedByServer(t *testing.T) {
 		t.Fatalf("%d results, %v", len(found), err)
 	}
 	problems := map[string]string{}
-	list, _, err := db.Problems().List(t.Context(), storage.ProblemFilter{ProjectID: "p1"}, false, storage.PageOpts{})
+	list, _, err := db.Problems().List(t.Context(), storage.AllHosts(), storage.ProblemFilter{ProjectID: "p1"}, false, storage.PageOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}

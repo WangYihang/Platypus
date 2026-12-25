@@ -67,7 +67,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 			"recordings:read", "recordings:read-input", "recordings:manage",
 			"hosts:enroll", "projects:pki",
 			"hosts:annotate",
-			"alerts:ack", "alerts:manage", "tunnels:open",
+			"alerts:ack", "alerts:manage", "tunnels:open", "desktops:open",
 		},
 	}
 

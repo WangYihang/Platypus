@@ -1,0 +1,52 @@
+{
+    "title": "Working on this host now",
+    "onlyYou": "Only you are working on this host: {{work}}",
+    "you": "you",
+    "automatic": "Automatic task",
+    "kind": {
+        "terminal": "terminal",
+        "shared_terminal": "typing in a shared terminal",
+        "desktop": "remote desktop",
+        "shared_desktop": "controlling a shared desktop",
+        "download": "download",
+        "upload": "upload",
+        "command": "command",
+        "tunnel": "tunnel",
+        "task": "task"
+    },
+    "started": "started <time/>",
+    "since": "{{what}}, {{time}}",
+    "semicolon": "; ",
+    "person": "{{who}} ({{work}})",
+    "others": {
+        "people_one": "{{count}} other person is working on this host",
+        "people_other": "{{count}} other people are working on this host",
+        "peopleOnOne_one": "{{count}} other person is working on one of these hosts",
+        "peopleOnOne_other": "{{count}} other people are working on one of these hosts",
+        "peopleOnHosts_one": "{{count}} other person is working on {{hosts}} of these hosts",
+        "peopleOnHosts_other": "{{count}} other people are working on {{hosts}} of these hosts",
+        "automatic": "An automatic task is running on this host",
+        "automaticOnHosts_one": "Automatic tasks are running on {{count}} of these hosts",
+        "automaticOnHosts_other": "Automatic tasks are running on {{count}} of these hosts",
+        "more_one": "and {{count}} more",
+        "more_other": "and {{count}} more",
+        "unknown": "Could not check whether others are working there."
+    },
+    "lookOn": "Look on",
+    "looksOnHint": "When you look on at what is not shared, your user name is shown there.",
+    "end": {
+        "button": "End",
+        "title": {
+            "terminal": "End {{name}}'s terminal?",
+            "desktop": "End {{name}}'s remote desktop?"
+        },
+        "description": {
+            "terminal": "What runs in it ends too. {{name}} is told that you ended it.",
+            "desktop": "The connection is cut. What is open on the host keeps running. {{name}} is told that you ended it."
+        },
+        "confirm": {
+            "terminal": "End terminal",
+            "desktop": "End desktop"
+        }
+    }
+}

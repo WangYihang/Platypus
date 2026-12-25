@@ -248,7 +248,7 @@ func TestReplaceHost(t *testing.T) {
 	}
 
 	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"host.replace"}})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"host.replace"}})
 	if err != nil {
 		t.Fatal(err)
 	}

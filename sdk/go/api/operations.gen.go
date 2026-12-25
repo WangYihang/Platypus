@@ -35,10 +35,13 @@ func (c *Client) AcknowledgeAlerts(ctx context.Context, pid string, body *AlertA
 	return call[AcknowledgedAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/acknowledge", body: body})
 }
 
-// AddProjectMember: Add a member, or change their role
+// AddProjectMember: Add a member, or change their role, the end of their access or their hosts
 // Name the user by user_id or by username; by username only somebody who is
 // not a member yet. The caller must hold every permission of the role, and
-// of the role the member has. Needs projects:settings.
+// of the role the member has; one whose own access ends gives and changes nothing
+// that lasts longer. With ends_at the access ends by itself. With host_tags the member
+// sees only the hosts with all of these tags, and what is about the whole project is
+// refused. Needs projects:settings.
 func (c *Client) AddProjectMember(ctx context.Context, pid string, body *AddMemberRequest) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/members", body: body})
 }
@@ -226,6 +229,7 @@ func (c *Client) BulkTagHosts(ctx context.Context, pid string, body *BulkTagHost
 // Hosts not started yet are cancelled. Running hosts finish: what was
 // already sent to an agent cannot be stopped. Cancelling a finished
 // task changes nothing.
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskCancel(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
 	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/cancel"})
 }
@@ -235,6 +239,7 @@ func (c *Client) BulkTaskCancel(ctx context.Context, pid string, id string) (*Bu
 // command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
 // environment variables (never their values); for an agent upgrade, the
 // target; for a plugin, its version, digest, grant and approval.
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskGet(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
 	return call[BulkTaskView](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id)})
 }
@@ -244,6 +249,7 @@ func (c *Client) BulkTaskGet(ctx context.Context, pid string, id string) (*BulkT
 // for the host: exit_code,
 // and stdout and stderr (base64, each cut to 16 KiB), as the host sent
 // them, unmasked.
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskHost(ctx context.Context, pid string, id string, seq int64) (*BulkTaskHostResponse, error) {
 	return call[BulkTaskHostResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/hosts/" + strconv.FormatInt(seq, 10)})
 }
@@ -267,13 +273,14 @@ type BulkTaskHostsQuery struct {
 // Host states: queued, running, succeeded, failed, offline (nothing was
 // sent), cancelled (nothing was sent), unknown (the server stopped or lost
 // the agent after it may have sent the request, which may have taken effect).
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *BulkTaskHostsQuery) (*BulkTaskHostsResponse, error) {
 	return call[BulkTaskHostsResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/hosts", query: query(q)})
 }
 
 // BulkTaskListQuery is what BulkTaskList can be asked for.
 type BulkTaskListQuery struct {
-	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
+	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
 	Kind string `url:"kind"`
 	// unfinished tasks only
 	Active *bool `url:"active"`
@@ -287,10 +294,20 @@ type BulkTaskListQuery struct {
 
 // BulkTaskList: List bulk tasks
 // Newest first. Lists only the kinds of task the caller may run
-// (exec, package_check and package_install need hosts:exec, agent_upgrade
+// (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
 // hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
 func (c *Client) BulkTaskList(ctx context.Context, pid string, q *BulkTaskListQuery) (*BulkTasksResponse, error) {
 	return call[BulkTasksResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks", query: query(q)})
+}
+
+// BulkTaskRestore: Restore the files a bulk task replaced
+// Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on
+// the hosts that kept a copy. A file that was changed since stays as it is, with the code
+// changed_since or target_changed. The answer is a bulk task of kind ssh_key_restore or
+// file_restore. Needs the permission for the kind of the task: hosts:exec for keys,
+// files:write for a file.
+func (c *Client) BulkTaskRestore(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/restore"})
 }
 
 // BulkTaskRetry: Retry a bulk task
@@ -301,6 +318,7 @@ func (c *Client) BulkTaskList(ctx context.Context, pid string, q *BulkTaskListQu
 // scope_digest approves that change and repeats only the hosts waiting for
 // it; without them the approval of the first task still counts. The same
 // plugin build is sent again.
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskRetry(ctx context.Context, pid string, id string, body *BulkTaskRetryRequest) (*BulkTaskView, error) {
 	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/retry", body: body})
 }
@@ -378,12 +396,19 @@ func (c *Client) CheckAccessDocument(ctx context.Context, q *CheckAccessDocument
 }
 
 // CheckHostPackageFiles: Compare the host's programs and libraries with their packages now
-// Has the package manager read every installed file, which can take over a
-// minute, and stores which programs and libraries differ, as items of the types
+// Has the package manager read every installed file, which can take
+// minutes, and stores which programs and libraries differ, as items of the types
 // file_check and changed_file. They stay until the next check. A check that
-// fails or takes too long stores nothing. Rate limited.
+// fails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.
 func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid string) (*PackageFileCheck, error) {
 	return call[PackageFileCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/package-audit/check-files"})
+}
+
+// CommentAlert: Comment on an alert
+// Needs alerts:ack. Whoever may read the alert reads the comment. It is plain
+// text and cannot be changed, only deleted. An alert may have 100.
+func (c *Client) CommentAlert(ctx context.Context, pid string, id string, body *CommentAlertRequest) (*AlertCommentView, error) {
+	return call[AlertCommentView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/" + url.PathEscape(id) + "/comments", body: body})
 }
 
 // CompareHostsQuery is what CompareHosts can be asked for.
@@ -500,6 +525,23 @@ func (c *Client) CreateInspection(ctx context.Context, pid string, body *Inspect
 	return call[InspectionView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inspections", body: body})
 }
 
+// CreateInvitation: Invite somebody with a link
+// Whoever opens the link chooses a user name and a password. It works once, for
+// seven days, and only while the caller may still give what is in it. The rights
+// needed are those of create_user. It cannot make an administrator.
+func (c *Client) CreateInvitation(ctx context.Context, body *CreateInvitationRequest) (*NewLinkJSON, error) {
+	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/account-links", body: body})
+}
+
+// CreatePasswordLink: Let a user set a new password with a link
+// It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
+// is used; then the user is signed out everywhere and their tokens are revoked. A
+// second factor stays. The rights needed are those of a new password by update_user;
+// for an administrator it takes a signed-in session, with account_password (and code).
+func (c *Client) CreatePasswordLink(ctx context.Context, id string, body *ProofBody) (*NewLinkJSON, error) {
+	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/password-link", body: body})
+}
+
 // CreateProject: Create a project
 // The caller becomes its admin. Needs projects:create on the server.
 func (c *Client) CreateProject(ctx context.Context, body *CreateProjectRequest) (*ProjectResponse, error) {
@@ -539,10 +581,22 @@ func (c *Client) CreateUser(ctx context.Context, body *CreateUserRequest) (*User
 	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/users", body: body})
 }
 
+// DeleteAccountLink: Take back a link
+// Needs admin:users.
+func (c *Client) DeleteAccountLink(ctx context.Context, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/account-links/" + url.PathEscape(id)})
+}
+
 // DeleteAlertChannel: Delete an alert channel
 // Needs alerts:manage. Its messages are deleted too, also those not sent yet.
 func (c *Client) DeleteAlertChannel(ctx context.Context, pid string, id string) (*DeletedAlertChannel, error) {
 	return call[DeletedAlertChannel](ctx, c, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_channels/" + url.PathEscape(id)})
+}
+
+// DeleteAlertComment: Delete a comment on an alert
+// Needs alerts:ack for the caller's own, alerts:manage for that of somebody else.
+func (c *Client) DeleteAlertComment(ctx context.Context, pid string, id string, cid string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/" + url.PathEscape(id) + "/comments/" + url.PathEscape(cid)})
 }
 
 // DeleteAlertRule: Delete an alert rule
@@ -654,6 +708,12 @@ func (c *Client) EndOldPATSecret(ctx context.Context, tid string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/account/pat/" + url.PathEscape(tid) + "/old_secret"})
 }
 
+// EndTerminal: End the terminal or desktop of somebody else
+// Who has it open reads your user name. Needs projects:settings.
+func (c *Client) EndTerminal(ctx context.Context, pid string, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/shared/" + url.PathEscape(id)})
+}
+
 // EndTunnel: End a tunnel
 // Cuts it and every connection in it. Somebody else's needs projects:settings; a
 // token needs tunnels:open or projects:settings.
@@ -675,9 +735,8 @@ func (c *Client) ExchangeToken(ctx context.Context, body *TokenRequest) (*TokenR
 }
 
 // Exec: Run a command on a host
-// Runs one command and waits for it. Answers 200 when the agent answered:
-// exit_code is that of the command, and error says why one could not be
-// started. The output is text: a byte that is none is lost, unless raw asks for
+// Runs one command and waits for it. Answers 200 when it ran, with its
+// exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for
 // all of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;
 // more is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is
 // 30000 by default and at most 300000. Needs hosts:exec.
@@ -918,6 +977,28 @@ type ExportInspectionResultsQuery struct {
 // Rate limited.
 func (c *Client) ExportInspectionResults(ctx context.Context, pid string, id string, q *ExportInspectionResultsQuery) (*http.Response, error) {
 	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inspection_runs/" + url.PathEscape(id) + "/results/export", query: query(q)})
+}
+
+// FilesHoldBody is what FilesHold sends.
+type FilesHoldBody []int64
+
+// FilesHold: Give the server a file to send
+// Keeps the body, encrypted, so that files_send can write it to many hosts. At most 64 MiB,
+// or less if the server allows less for uploads. A file that no task takes is deleted after
+// an hour, the file of a task 7 days after the end of the last task that sent it. Only who
+// gave a file can send it. Needs files:write.
+func (c *Client) FilesHold(ctx context.Context, pid string, body *FilesHoldBody) (*HeldFile, error) {
+	return call[HeldFile](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/files/held", body: body})
+}
+
+// FilesSend: Send a file to hosts
+// Writes a file that files_hold keeps to the same path on each host, five hosts at a time.
+// A link stays, the file behind it is replaced. The old file stays beside it, in the folder
+// .platypus; bulk_task_restore puts it back. A host that has the same file already is not
+// changed. After the first failure no other host is begun. Linux hosts only. The answer is a
+// bulk task of kind file_send: its hosts say what was done. Needs files:write.
+func (c *Client) FilesSend(ctx context.Context, pid string, body *FileSend) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/files/send", body: body})
 }
 
 // FSArchive: Download files and directories as an archive
@@ -1164,17 +1245,12 @@ type GetAccessQuery struct {
 	Project string `url:"project"`
 }
 
-// GetAccessAnswer is the answer of GetAccess.
-type GetAccessAnswer struct {
-	Permissions []PermissionAccess `json:"permissions,omitzero"`
-}
-
 // GetAccess: Say what you may do
 // Every permission, and whether the caller holds it on the server or in the
 // project. A project the caller is not in answers like one that does not
 // exist: nothing in it is held.
-func (c *Client) GetAccess(ctx context.Context, q *GetAccessQuery) (*GetAccessAnswer, error) {
-	return call[GetAccessAnswer](ctx, c, request{method: "GET", path: "/api/v1/account/access", query: query(q)})
+func (c *Client) GetAccess(ctx context.Context, q *GetAccessQuery) (*AccessResponse, error) {
+	return call[AccessResponse](ctx, c, request{method: "GET", path: "/api/v1/account/access", query: query(q)})
 }
 
 // GetAccessLevels: How the permissions are grouped
@@ -1230,6 +1306,13 @@ func (c *Client) GetConfigAudit(ctx context.Context, pid string, hid string, q *
 // host can check which server controls it. Needs hosts:read.
 func (c *Client) GetControlProof(ctx context.Context, pid string, hid string) (*HostControlProofResponse, error) {
 	return call[HostControlProofResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/control-proof"})
+}
+
+// GetDesktopPolicy: Read the remote desktop settings of a project
+// The switch, whether the clipboard is carried, and the desktops of the hosts that
+// may be opened, as protocol and port.
+func (c *Client) GetDesktopPolicy(ctx context.Context, pid string) (*DesktopPolicyResponse, error) {
+	return call[DesktopPolicyResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/desktop_policy"})
 }
 
 // GetEnrollmentTokenAnswer is the answer of GetEnrollmentToken.
@@ -1577,7 +1660,7 @@ func (c *Client) GetServerBackup(ctx context.Context) (*ServerBackupJSON, error)
 }
 
 // GetServerInfo: Get server info
-// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
+// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
 func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error) {
 	return call[ServerInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/info"})
 }
@@ -1729,6 +1812,17 @@ func (c *Client) IssueInstallArtifact(ctx context.Context, pid string, body *Iss
 // problems. A field that neither of the two has is refused.
 func (c *Client) IssuePAT(ctx context.Context, body *IssueAccountPATRequest) (*IssueAccountPATResponse, error) {
 	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat", body: body})
+}
+
+// ListAccountLinksAnswer is the answer of ListAccountLinks.
+type ListAccountLinksAnswer struct {
+	Links []OpenLinkJSON `json:"links,omitzero"`
+}
+
+// ListAccountLinks: List the open links for new users and new passwords
+// Who used a link, and when, is in the activity log. Needs admin:users.
+func (c *Client) ListAccountLinks(ctx context.Context) (*ListAccountLinksAnswer, error) {
+	return call[ListAccountLinksAnswer](ctx, c, request{method: "GET", path: "/api/v1/account-links"})
 }
 
 // ListActivitiesQuery is what ListActivities can be asked for.
@@ -2590,6 +2684,20 @@ func (c *Client) ListHostTransfers(ctx context.Context, pid string, hid string, 
 	return call[TransferListResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/transfers", query: query(q)})
 }
 
+// ListHostWorkQuery is what ListHostWork can be asked for.
+type ListHostWorkQuery struct {
+	// Only on this host
+	HostID string `url:"host_id"`
+}
+
+// ListHostWork: Who works on the hosts now
+// Open terminals, desktops and tunnels, running transfers and tasks, and commands
+// that run for more than 2 seconds, the longest first, at most 500. Look before you
+// restart something. It never says which command, file or port. Needs activity:read.
+func (c *Client) ListHostWork(ctx context.Context, pid string, q *ListHostWorkQuery) (*HostWorkList, error) {
+	return call[HostWorkList](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/host_work", query: query(q)})
+}
+
 // ListHostsQuery is what ListHosts can be asked for.
 type ListHostsQuery struct {
 	// Tag filter, key or key=value (repeatable; all must match)
@@ -2628,8 +2736,7 @@ type ListHostsQuery struct {
 // holds limit hosts (default 50, at most 200); pass next_cursor
 // back as cursor for the next page (absent on the last page), with the
 // same filters and order.
-// total counts the matching hosts over all pages. Before #518
-// this route returned every host in one response.
+// total counts the matching hosts over all pages.
 // Repeat tag to filter: tag=key keeps hosts
 // with that tag (any value), tag=key=value those with exactly that
 // value; several tags mean all of them. Keys and values match as
@@ -3004,6 +3111,9 @@ type ListRecordingsQuery struct {
 	AgentID string `url:"agent_id"`
 	// Only with this status
 	Status string `url:"status"`
+	// Only of terminals or of desktops
+	// One of: terminal, desktop
+	Kind string `url:"kind"`
 	// Text in the title, shell, host or agent
 	Q string `url:"q"`
 	// Order by this column (default: newest first)
@@ -3017,7 +3127,7 @@ type ListRecordingsQuery struct {
 	Cursor string `url:"cursor"`
 }
 
-// ListRecordings: List the recordings of terminals
+// ListRecordings: List the recordings of terminals and desktops
 // total counts all that match. recording_enabled and retention_days tell how
 // the server records now. Needs recordings:read.
 func (c *Client) ListRecordings(ctx context.Context, pid string, q *ListRecordingsQuery) (*RecordingPage, error) {
@@ -3329,6 +3439,39 @@ func (c *Client) Logout(ctx context.Context) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/auth/logout"})
 }
 
+// LookAtAccountLink: See what a link is for
+// That does not use it up. The secret is the credential.
+func (c *Client) LookAtAccountLink(ctx context.Context, body *LinkRequest) (*LinkPurpose, error) {
+	return call[LinkPurpose](ctx, c, request{method: "POST", path: "/api/v1/auth/link", body: body})
+}
+
+// LookOnTerminalQuery is what LookOnTerminal can be asked for.
+type LookOnTerminalQuery struct {
+	// Also if it is not shared; the owner sees your name
+	Uninvited *bool `url:"uninvited"`
+}
+
+// LookOnTerminal: Look on at a terminal or desktop that somebody shares
+// A WebSocket for the web UI, with the token as for open_terminal. A binary message
+// from the server is output, first the screen as it is; one to the server is what
+// the guest types, which is dropped unless the owner allowed it. A text message is
+// JSON: the server sends "about" (whose terminal it is), "size" and "state" (who
+// types, and what you may do); the guest sends {"type": "ask"} to ask to type and
+// {"type": "stop"} to give that back, and {"type": "redraw"} for the whole screen
+// again. It closes with code 4010 and the reason
+// "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
+// invited, and the page of the owner is gone), and with 4004 when your access ends.
+// Without a WebSocket it says why you may not look on.
+// Of a desktop, a binary message is one update of the picture: messages of RFB,
+// each after its length in 32 bits (little-endian), as one frame of zstd. What the
+// guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
+// {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+// Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
+// To type needs hosts:exec too, and at a desktop desktops:open instead.
+func (c *Client) LookOnTerminal(ctx context.Context, pid string, id string, q *LookOnTerminalQuery) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/shared/" + url.PathEscape(id) + "/ws", query: query(q)})
+}
+
 // MarkNetworkMachine: Say that a machine is expected
 // Marks a machine as expected, with a note of what it is, or takes the mark away. A
 // marked machine is not deleted by the retention. Needs hosts:annotate.
@@ -3352,6 +3495,13 @@ func (c *Client) MoveAlertMuteEnd(ctx context.Context, pid string, id string, bo
 	return call[AlertMuteView](ctx, c, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_mutes/" + url.PathEscape(id), body: body})
 }
 
+// NewHostRuns: List the scripts that ran on a new host
+// The first one first, each with how it ended. A script with new_hosts runs once on
+// each host that is approved after that was turned on. Needs hosts:exec.
+func (c *Client) NewHostRuns(ctx context.Context, pid string, hid string) (*NewHostRuns, error) {
+	return call[NewHostRuns](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/new_host_runs"})
+}
+
 // NewPATSecret: Give a personal access token a new secret
 // The answer has the token with its new secret, only this once. Its ID
 // and permissions stay, and its end without expires_in_days. The old secret works
@@ -3373,6 +3523,56 @@ func (c *Client) NewRecoveryCodes(ctx context.Context, body *ProofBody) (*Recove
 // second factor on. Needs a browser session, not a token.
 func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) {
 	return call[NewSecondFactor](ctx, c, request{method: "POST", path: "/api/v1/account/second-factor/new"})
+}
+
+// OpenDesktopQuery is what OpenDesktop can be asked for.
+type OpenDesktopQuery struct {
+	// What the user was told about the recording: another value than it is ends the desktop
+	Recorded *bool `url:"recorded"`
+	// Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal
+	TellID *bool `url:"tell_id"`
+	// For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>
+	Certificate string `url:"certificate"`
+}
+
+// OpenDesktop: Open the desktop of a host
+// A WebSocket that speaks RFB, the protocol of VNC, or RDP beginning with
+// RDCleanPath, with a desktop on a port of the host itself. A program sends its token in the Authorization header; a browser
+// cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
+// Both switches must be on, and the project must list the port. Whoever opens it
+// signs in at the desktop as with any VNC viewer; the server never learns the password.
+// Close codes: 1012 the server restarts, 4001 the desktop ended or did not answer,
+// 4002 the agent connected again, 4003 the connection to the host was lost, 4004
+// the access ended. The reason says more.
+// Desktops are in the activity log. Needs desktops:open.
+// protocol: The protocol
+// port: The port on the host
+func (c *Client) OpenDesktop(ctx context.Context, pid string, agentID string, protocol string, port int64, q *OpenDesktopQuery) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/desktop/ws", query: query(q, "protocol", protocol, "port", port)})
+}
+
+// OpenDesktopRecording: Download the recording of a desktop
+// What the desktop showed, as messages of VNC in packed blocks with an index at the end.
+// Takes a Range header. What was typed is not in it, beyond what the screen shows: see
+// desktop_input. Needs recordings:read.
+func (c *Client) OpenDesktopRecording(ctx context.Context, pid string, id string) (*http.Response, error) {
+	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/desktop"})
+}
+
+// OpenDesktopRecordingInput: Get what was typed in the recording of a desktop
+// As desktop_pointer, and also: [ms, who, "down", key, text], where key is the number of an
+// X11 keysym and the text is left out if the key writes none; [ms, who, "up", key]; and
+// [ms, who, "paste", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.
+// Each call is in the activity log. Needs recordings:read and recordings:read-input.
+func (c *Client) OpenDesktopRecordingInput(ctx context.Context, pid string, id string) (*http.Response, error) {
+	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/desktop_input"})
+}
+
+// OpenDesktopRecordingPointer: Get the pointer in the recording of a desktop
+// A line of JSON for each event: [ms, who, "move", x, y] or [ms, who, "buttons", x, y,
+// bits of the buttons that are down]. Needs recordings:read.
+func (c *Client) OpenDesktopRecordingPointer(ctx context.Context, pid string, id string) (*http.Response, error) {
+	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/desktop_pointer"})
 }
 
 // OpenRecordingCast: Download a recording
@@ -3490,6 +3690,13 @@ func (c *Client) PutFileWatch(ctx context.Context, pid string, body *PutFileWatc
 // collection disabled by its policy keeps what was stored. Rate limited.
 func (c *Client) ReadHostLists(ctx context.Context, pid string, body *ReadHostListsBody) (*HostListsRead, error) {
 	return call[HostListsRead](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/compare/read", body: body})
+}
+
+// ReadyScriptList: List the ready-made scripts
+// They come with the server, each with its text and, in English and Chinese, what it
+// does. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.
+func (c *Client) ReadyScriptList(ctx context.Context, pid string) (*ReadyScripts, error) {
+	return call[ReadyScripts](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ready_scripts"})
 }
 
 // RefreshAuthEvents: Collect the host's login events now
@@ -3649,6 +3856,15 @@ type RejectHostAnswer struct {
 // revoke the certificate to end it. Needs hosts:manage.
 func (c *Client) RejectHost(ctx context.Context, pid string, hid string, body *ApprovalDecisionRequest) (*RejectHostAnswer, error) {
 	return call[RejectHostAnswer](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/reject", body: body})
+}
+
+// ReleaseAlerts: Give alerts back
+// Needs alerts:ack. Nobody works on these alerts any more, and channels that
+// were told of them hear so, with the urgency of the alert. Only open alerts that
+// the caller has are changed and counted. An id that names no alert is a 404, as
+// when taking them.
+func (c *Client) ReleaseAlerts(ctx context.Context, pid string, body *ReleaseAlertsRequest) (*ReleasedAlerts, error) {
+	return call[ReleasedAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/release", body: body})
 }
 
 // RemoveHost: Remove a host and its agent
@@ -3815,7 +4031,8 @@ func (c *Client) RunInspection(ctx context.Context, pid string, id string) (*Ins
 }
 
 // ScriptCreate: Create a script
-// With a schedule it also runs by itself, with the right of who saved it last.
+// With a schedule it also runs by itself, with the right of who saved it last. With
+// new_hosts it runs once on each host that is approved from then on.
 // Needs hosts:exec.
 func (c *Client) ScriptCreate(ctx context.Context, pid string, body *ScriptFields) (*ScriptView, error) {
 	return call[ScriptView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/scripts", body: body})
@@ -3979,6 +4196,22 @@ func (c *Client) SearchHostDiskSpace(ctx context.Context, pid string, hid string
 	return call[DiskSpaceEvent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/disk-space/search", body: body})
 }
 
+// SearchLogs: Search the logs of many hosts
+// Looks for a text, upper and lower case alike, in the journal, in a file with its
+// rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+// over at most 7 days. The logs are read on the hosts now, and nothing of them is
+// stored. The answer has a line of JSON with host for each host as it is done; the
+// last line has result, or error and code. A search that fails before the first line
+// answers with a status as usual. Closing the request ends it on the hosts too. A
+// host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+// give at most 5000 entries; stopped says when there is more. Secrets are masked by
+// the inventory policy before the text is compared. The text is kept in the activity
+// log, for those with inventory:history. One search runs per person. Needs files:read.
+// Rate limited.
+func (c *Client) SearchLogs(ctx context.Context, pid string, body *LogSearchBody) (*LogSearchEvent, error) {
+	return call[LogSearchEvent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/logs/search", body: body})
+}
+
 // SearchMarketplaceQuery is what SearchMarketplace can be asked for.
 type SearchMarketplaceQuery struct {
 	// Text in the name, ID or description
@@ -4031,6 +4264,14 @@ func (c *Client) SecondFactorCoverage(ctx context.Context) (*SecondFactorCoverag
 // hosts:scan.
 func (c *Client) SecurityScan(ctx context.Context, pid string, hid string, body *RescanRequest) (*ScanResponse, error) {
 	return call[ScanResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/security-scan", body: body})
+}
+
+// SetDesktopPolicy: Change the remote desktop settings of a project
+// Replaces all of them, also for open desktops: one that is not allowed any more
+// ends. A desktop is named by protocol and port, such as vnc:5900 or rdp:3389. Needs
+// projects:settings.
+func (c *Client) SetDesktopPolicy(ctx context.Context, pid string, body *DesktopPolicyRequest) (*DesktopPolicyResponse, error) {
+	return call[DesktopPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/desktop_policy", body: body})
 }
 
 // SetHostInventoryPolicy: Set the inventory policy of a host
@@ -4101,6 +4342,34 @@ func (c *Client) SetTunnelPolicy(ctx context.Context, pid string, body *TunnelPo
 	return call[TunnelPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/tunnel_policy", body: body})
 }
 
+// ShareTerminal: Share your terminal or desktop
+// A WebSocket for the page of the web UI that opened the terminal or desktop, with the same
+// sign-in. All messages are JSON. The server sends "state": whether it is shared,
+// who looks on, asks to type and may type. The page sends {"type": "share"},
+// "unshare", "take_back", and "allow" or "refuse" with the "guest". While it is
+// not open, nobody else can type.
+func (c *Client) ShareTerminal(ctx context.Context, id string) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/shared/" + url.PathEscape(id) + "/owner/ws"})
+}
+
+// SSHKeysAdd: Add SSH keys on hosts
+// Adds public keys to the first authorized keys file of one user on each host. A key that
+// is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
+// bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
+func (c *Client) SSHKeysAdd(ctx context.Context, pid string, body *SSHKeysAdd) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_keys/add", body: body})
+}
+
+// SSHKeysRemove: Remove SSH keys from hosts
+// Removes every copy of the keys from the authorized keys files that sshd reads, for all
+// accounts of each host. The old file stays beside the new one. A host where nobody could
+// sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
+// removes them there too. Open sessions are not ended. The answer is a bulk task of kind
+// ssh_key_remove. Needs hosts:exec.
+func (c *Client) SSHKeysRemove(ctx context.Context, pid string, body *SSHKeysRemove) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_keys/remove", body: body})
+}
+
 // StartContainer: Start a container
 // Starts a container of Docker or Podman and collects the host's containers again. Needs
 // hosts:exec. Rate limited.
@@ -4152,6 +4421,16 @@ type StopContainerQuery struct {
 // would_delete, unless delete is true. Needs hosts:exec. Rate limited.
 func (c *Client) StopContainer(ctx context.Context, pid string, hid string, cid string, q *StopContainerQuery) (*ContainerActionResult, error) {
 	return call[ContainerActionResult](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/" + url.PathEscape(cid) + "/stop", query: query(q)})
+}
+
+// TakeAlerts: Take alerts
+// Needs alerts:ack. The caller works on these alerts now, and channels that were
+// told of them hear so. All or none: an id that names no alert of the project, or
+// one of a kind the caller may not read, is a 404. Alerts that are not open or that
+// the caller has already are not counted. One that somebody else has stays theirs
+// and is in others, unless take_over is set.
+func (c *Client) TakeAlerts(ctx context.Context, pid string, body *TakeAlertsRequest) (*TakenAlerts, error) {
+	return call[TakenAlerts](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/take", body: body})
 }
 
 // TestAlertChannel: Test an alert channel
@@ -4319,4 +4598,17 @@ func (c *Client) UpgradeAgent(ctx context.Context, pid string, agentID string, b
 // the system publisher's builds need no approval.
 func (c *Client) UpgradePlugin(ctx context.Context, pid string, agentID string, pluginID string, body *PluginUpgradeRequest) (*PluginUpgradeResponse, error) {
 	return call[PluginUpgradeResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade", body: body})
+}
+
+// UseInvitation: Create your account with an invitation
+// Uses the link up, and gives no session: sign in afterwards.
+func (c *Client) UseInvitation(ctx context.Context, body *LinkAccountRequest) (*UserBody, error) {
+	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/auth/link/account", body: body})
+}
+
+// UsePasswordLink: Set your new password with a link
+// Uses the link up, signs you out everywhere and revokes your tokens. It gives no
+// session: sign in afterwards, with the code if you have a second factor.
+func (c *Client) UsePasswordLink(ctx context.Context, body *LinkPasswordRequest) (*UserBody, error) {
+	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/auth/link/password", body: body})
 }

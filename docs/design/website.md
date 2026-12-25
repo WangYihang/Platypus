@@ -1,6 +1,6 @@
 # The website
 
-The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.execve.workers.dev.
+The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.overflow.host.
 
 This is the website of a product. For every element, ask whether a new visitor needs it to decide or to start. What is still being built, what is missing and how the project works inside belong in the docs, the changelog or the issues. A limit that a user has to know stands where the choice is made: the test version beside the commands and on the download page, a system without a recorded test beside that system in the quick start and on the Compatibility page.
 
@@ -132,7 +132,7 @@ The Compose way downloads `compose.yaml` of the newest release, which is `deploy
 
 ## The docs of a release
 
-From v2.1 on the web UI links to the guides here, those of the version that the server runs, in its language (`desktop/frontend/src/lib/docsLinks.ts`). v2.1.0, its repairs and its release candidates share `/docs/v2.1/`, which shows the newest of them: so a repair needs no address of its own, and the text gets better, not older. `scripts/set-release.sh` writes the entry into `versions` of `data/docs.yaml`; `scripts/release.sh` and `pnpm check` stop without it. Any other build links to the pages of main. Between the release and the next build of the site, the 404 page leads on to the same page of main.
+From v2.2 on the server carries these guides and shows them under *Help*: `desktop/frontend/vite/guides/` takes the pages of `data/docs.yaml` into the web UI. The web UI of v2.1 links to the guides here, those of the version that the server runs, in its language (`desktop/frontend/src/lib/docsLinks.ts`); later ones do so before anyone signed in, and for the upgrade to a new version. v2.1.0, its repairs and its release candidates share `/docs/v2.1/`, which shows the newest of them: so a repair needs no address of its own, and the text gets better, not older. `scripts/set-release.sh` writes the entry into `versions` of `data/docs.yaml`; `scripts/release.sh` and `pnpm check` stop without it. Any other build links to the pages of main. Between the release and the next build of the site, the 404 page leads on to the same page of main.
 
 `pnpm test` finds the page and the section of every link of the UI in `docs/`, and the page in `docs/zh`. To send the links elsewhere, for example to docs inside the server ([#661](https://github.com/WangYihang/Platypus/issues/661)), change `guideURL`.
 
@@ -156,7 +156,7 @@ The headings of the Chinese docs pages get the ids of the English ones, so a lin
 
 **When the English changes.** `src/i18n/zh.json` holds a hash of the English text each translation was made from. For the pages of the site, and for `docs/install.md` and `docs/quickstart.md`, `pnpm check` fails when the English changed and the Chinese did not follow. Change the Chinese, then run `pnpm zh:done`. For the plugin directory it compares each function, plugin and permission by itself, so a new plugin needs its Chinese before the check passes. The check also compares the commands of the docs pages. It cannot tell whether the translation is right.
 
-**The same code in several languages.** Write one block after the other with nothing in between, each with the name of its language after the fence: `python`, `go`, `ts`, in this order. On GitHub they stand below each other. On the website they become tabs, and the chosen language stays for the whole page and the next visit (`src/lib/tabs.ts`, which also has the list of languages).
+**The same code in several languages.** Write one block after the other with nothing in between, each with the name of its language after the fence: `python`, `go`, `ts`, in this order. On GitHub they stand below each other. On the website and under *Help* in the web UI they become tabs, and the chosen language stays for the whole page and the next visit (`src/lib/tabs.ts`; the list of languages is `CODE_LANGUAGES` in `desktop/frontend/src/lib/guideText.ts`).
 
 **Adding a guide.** The website is for people who use Platypus. Guides for plugin authors and contributors are not in `data/docs.yaml`: they stay on GitHub, in English only. The other guides change too often for that rule, so a translation of them may stay behind.
 
@@ -227,10 +227,9 @@ Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yam
 
 **Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The last run (2026-12-23, amd64, seven distributions) recorded 216 passed checks, 0 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
 
-**Systems, processors and versions.** The first tables of the page are written by `src/lib/compatibility.ts`. What there is a program for comes from `.goreleaser.yaml` and the matrix of `desktop.yaml`, the rest from `results.json`: `agents` (by `os/arch`), `programs` (by `server/os/arch` or `cli/os/arch`) and `versions` (agent and server). A cell is "In emulator" when the run says `"emulated": true`, "Does not work" when the link or its plugins failed, "With limits" when another check failed. A sentence about a system or a pair of versions stands under `limits` in `compatibility.*.yaml`. Each has its own run:
+**Systems and processors.** The first tables of the page are written by `src/lib/compatibility.ts`. What there is a program for comes from `.goreleaser.yaml` and the matrix of `desktop.yaml`, the rest from `results.json`: `agents` (by `os/arch`) and `programs` (by `server/os/arch` or `cli/os/arch`). A cell is "In emulator" when the run says `"emulated": true`, "Does not work" when the link or its plugins failed, "With limits" when another check failed. A sentence about a system stands under `limits` in `compatibility.*.yaml`. Each has its own run:
 
 - `pnpm test:platforms --arch [processor …]` runs the Linux agent for each of the `architectures` in `platforms.yaml`, one after another: the checks above, a transfer with a checksum, an upgrade, the stop, and what one round of all plugins costs in time and memory. A foreign processor needs QEMU: `apt-get install qemu-user-static` and a mounted `binfmt_misc`. Where QEMU cannot do what a plugin asks, such as netlink for the firewall, the seed says `skip`.
-- `pnpm test:platforms --versions <tag> <folder>` runs the agent of a release with the server of main and the other way round. The folder has `platypus-server` and `platypus-agent` of the release. Run it after each release, so that the table gets its row.
 - `pnpm test:platforms --programs` runs the Linux server and platypus-cli of each processor.
 
 The entries of the BSDs were written by hand after a test in `qemu-system-x86_64`, with `"environment": "vm"`; `by` says so. A result on another system, such as Windows, can be added the same way.
@@ -281,7 +280,11 @@ The build is a folder of static files, so every option works and moving later is
 
 **Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy` and the build variable `NODE_VERSION` 26. GitHub Pages would need `SITE_URL=https://wangyihang.github.io/Platypus`, or styles and pictures are looked for in the wrong place. Everything else is in `website/wrangler.jsonc`.
 
-**The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. `website/worker.ts` asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
+**The address** is https://platypus.overflow.host, a custom domain of the Worker. The one before, `platypus.execve.workers.dev`, stays for ever, because released programs link to it. `website/worker.ts` answers there with a 301 to the same path at the new address; previews, whose names are `<version>-platypus.execve.workers.dev`, are not redirected.
+
+`run_worker_first` in `wrangler.jsonc` sends only pages, whose addresses end in a slash, to the worker first. Files are served without it, at the old address too. The price: when the worker fails, or after 100,000 requests in a day (UTC) to all Workers of the account, the limit of the [free plan](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), pages answer with an error at both addresses until it is repaired or the day ends; files still work.
+
+**The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. The worker asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
 
 | Name | Where | Value | Without it |
 | --- | --- | --- | --- |
@@ -299,7 +302,7 @@ Made by the owner on 2026-12-22.
 | Question | Decision |
 | --- | --- |
 | Hosting | GitHub Pages |
-| Domain | One the owner controls, not named yet. No server is told to use the index before that: the address ends up in servers' settings |
+| Domain | `platypus.overflow.host`, the owner's (2026-12-25). Servers do not know it yet: `Address` in `internal/website` is empty, so they offer no index |
 | Languages | English and Chinese for all pages of the site, chosen by the languages of the browser (2026-12-23). The guides one by one |
 | What the first page says | What a new visitor needs. No test matrix, no list of what is missing (2026-12-23) |
 | Official index on by default | No. The operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which is the operator's choice |
@@ -315,16 +318,16 @@ Made by the owner on 2026-12-22.
 2. In an empty folder, write `vercel.json`:
 
    ```json
-   { "redirects": [{ "source": "/(.*)", "destination": "https://platypus.execve.workers.dev/v1/", "permanent": false }] }
+   { "redirects": [{ "source": "/(.*)", "destination": "https://platypus.overflow.host/v1/", "permanent": false }] }
    ```
 
 3. In that folder run `npx vercel link`, choose the existing project, then `npx vercel deploy --prod`.
-4. Open an old address, such as `/getting-started/`: it must end at the new `/v1/` page. When the domain is chosen, change the address and deploy again; `"permanent": true` can wait until then.
+4. Open an old address, such as `/getting-started/`: it must end at the new `/v1/` page. Then `"permanent": true` is possible.
 
 ## Build order
 
 1. Done: decisions, the CI job, Dependabot, the workflow for GitHub Pages.
-2. Publish, when the owner has seen the pages. Then the domain.
+2. Done: published, and the domain.
 3. Matrix results from real machines, with #489.
 4. The signed manifest (#568), and the index signature in the server.
 5. Done: the registry and its check. Open: the first outside plugins, after 4. Then reconsider the default.

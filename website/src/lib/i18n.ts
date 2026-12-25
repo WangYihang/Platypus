@@ -1,12 +1,13 @@
 // The pages that exist in Chinese as well. Everything else is English only,
 // and the middleware marks links from Chinese pages to it. A guide is translated
 // when it is in docs/zh, of the tree or of a release.
-import { has, slugOf, translatedIn, versions } from "./guides.ts";
+import { slugOf } from "../../../desktop/frontend/src/lib/guideText.ts";
+import { has, translatedIn, versions } from "./guides.ts";
 
 export const ZH = "zh-Hans";
 export type Lang = "en" | typeof ZH;
 export const TRANSLATED = ["/", "/features/", "/quickstart/", "/try/", "/platforms/", "/download/", "/plugins/", "/changelog/", "/sponsor/", "/v1/", "/404.html", ...versions.flatMap((v) => translatedIn(v).filter((f) => has(v, f)).map((f) => `/${v.path}/${slugOf(f)}/`))];
-export const isTranslated = (url: string) => TRANSLATED.includes(url) || /^\/(plugins\/[\w.-]+|blog(\/[a-z0-9-]+)?)\/$/.test(url);
+export const isTranslated = (url: string) => TRANSLATED.includes(url) || /^\/(plugins\/[\w.-]+|blog(\/[a-z0-9-]+)?|docs(\/v[\w.-]+)?\/api-reference(\/[a-z-]+)?)\/$/.test(url);
 /** The address of an English page in a language, if it exists there. */
 export const inLang = (lang: Lang, url: string) => (lang === ZH && isTranslated(url) ? `/zh${url}` : url);
 

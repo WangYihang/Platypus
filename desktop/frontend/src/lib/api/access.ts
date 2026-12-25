@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+
 import { authFetch, authJSON } from "../auth";
 import { withProof } from "../proof";
 import type * as api from "./schema.gen";
@@ -30,7 +32,16 @@ export function checkAccess(text: string, target: AccessTargetQuery): Promise<Ac
 export const getRoleDocument = (slug: string) => read<api.RoleDetail>(rolePath(slug));
 export const getTokenDocument = (id: string) => read<api.AccountPATDetail>(tokenPath(id));
 
-export const createRole = (text: string) => authJSON<api.RoleDetail>("/api/v1/admin/roles", documentRequest("POST", text));
+/** createRole makes a role. A server before v2.2.0 drops the user of the hosts
+ *  without a word, and people with the role would then work as root: such a role
+ *  is taken away again. */
+export async function createRole(text: string): Promise<api.RoleDetail> {
+    const role = await authJSON<api.RoleDetail>("/api/v1/admin/roles", documentRequest("POST", text));
+    const { host_user } = JSON.parse(text) as { host_user?: string };
+    if (!host_user || role.host_user === host_user) return role;
+    await authFetch(rolePath(role.slug), { method: "DELETE" });
+    throw new Error(t("common:error.serverTooOldForRole"));
+}
 export const createToken = (text: string) =>
     authJSON<api.IssueAccountPATResponse>("/api/v1/account/pat", documentRequest("POST", text));
 

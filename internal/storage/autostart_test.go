@@ -135,7 +135,7 @@ func TestAutostartFindingsInSecurity(t *testing.T) {
 		var ids []string
 		cursor := ""
 		for {
-			found, next, err := repo.ListFindings(ctx, h.ProjectID, storage.ListFindingsFilter{Limit: 1, Cursor: cursor})
+			found, next, err := repo.ListFindings(ctx, storage.AllHosts(), h.ProjectID, storage.ListFindingsFilter{Limit: 1, Cursor: cursor})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -147,11 +147,11 @@ func TestAutostartFindingsInSecurity(t *testing.T) {
 			}
 			cursor = next
 		}
-		n, _, err := repo.CountFindings(ctx, h.ProjectID, storage.ListFindingsFilter{})
+		n, _, err := repo.CountFindings(ctx, storage.AllHosts(), h.ProjectID, storage.ListFindingsFilter{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		sum, err := repo.Summary(ctx, h.ProjectID)
+		sum, err := repo.Summary(ctx, storage.AllHosts(), h.ProjectID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +159,7 @@ func TestAutostartFindingsInSecurity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		inv, err := repo.InventoryForHost(ctx, h.ID)
+		inv, err := repo.InventoryForHost(ctx, storage.AllHosts(), h.ID)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -82,6 +82,7 @@
     "one_by_one": [
         "hosts:exec",
         "rpc:invoke",
+        "desktops:open",
         "tunnels:open",
         "inventory:secrets",
         "inventory:history",

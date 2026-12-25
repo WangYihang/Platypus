@@ -139,11 +139,12 @@ type CommandHistoryEntry struct {
 }
 
 func (db *DB) CommandHistory() *CommandHistoryRepo {
-	return &CommandHistoryRepo{db: db.DB}
+	return &CommandHistoryRepo{db: db.DB, sqlite: dialectOf(db) == dialectSQLite}
 }
 
 type CommandHistoryRepo struct {
-	db *sql.DB
+	db     *sql.DB
+	sqlite bool
 }
 
 func commandHash(command string) string {
@@ -473,7 +474,7 @@ const MaxSearchLimit = 10000
 
 const historyTimeExpr = "(CASE WHEN occurred_at_unix > 0 THEN occurred_at_unix ELSE first_seen_at_unix END)"
 
-func (f CommandHistorySearch) where() (string, []any) {
+func (f CommandHistorySearch) where(reach HostReach) (string, []any) {
 	var where strings.Builder
 	where.WriteString("project_id = ?")
 	args := []any{f.ProjectID}
@@ -501,12 +502,13 @@ func (f CommandHistorySearch) where() (string, []any) {
 		where.WriteString(" AND " + historyTimeExpr + " <= ?")
 		args = append(args, f.UntilUnix)
 	}
-	return where.String(), args
+	reached, reachArgs := reach.ofRows("host_command_history")
+	return where.String() + reached, append(args, reachArgs...)
 }
 
 // Search returns one page of the project's command history matching f,
 // newest first.
-func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch) (*CommandHistoryPage, error) {
+func (r *CommandHistoryRepo) Search(ctx context.Context, reach HostReach, f CommandHistorySearch) (*CommandHistoryPage, error) {
 	if f.ProjectID == "" {
 		return nil, errors.New("host_command_history: search needs a project")
 	}
@@ -514,8 +516,16 @@ func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch)
 	if limit <= 0 {
 		limit = 200
 	}
-	where, args := f.where()
-	return r.page(ctx, where, args, min(limit, MaxSearchLimit), f.Offset, f.Visible)
+	limit = min(limit, MaxSearchLimit)
+	where, args := f.where(reach)
+	scan, err := r.scans(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	if scan {
+		return r.scanPage(ctx, where, args, limit, f.Offset)
+	}
+	return r.page(ctx, where, args, limit, f.Offset, f.Visible)
 }
 
 // SearchEach is Search with at most MaxPageLimit entries in memory: it
@@ -523,11 +533,11 @@ func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch)
 // entries these are is decided at the start, so none is left out or comes
 // twice when others are added meanwhile; one deleted meanwhile may be
 // missing.
-func (r *CommandHistoryRepo) SearchEach(ctx context.Context, f CommandHistorySearch, each func([]CommandHistoryEntry) error) (*CommandHistoryPage, error) {
+func (r *CommandHistoryRepo) SearchEach(ctx context.Context, reach HostReach, f CommandHistorySearch, each func([]CommandHistoryEntry) error) (*CommandHistoryPage, error) {
 	if f.ProjectID == "" {
 		return nil, errors.New("host_command_history: search needs a project")
 	}
-	where, args := f.where()
+	where, args := f.where(reach)
 	limit, offset := min(f.Limit, MaxSearchLimit), max(f.Offset, 0)
 	ids, total, err := r.pageIDs(ctx, where, args, limit, offset, f.Visible)
 	if err != nil {

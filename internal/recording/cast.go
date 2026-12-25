@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -27,6 +26,8 @@ type Header struct {
 	Title     string            `json:"title,omitempty"`
 	Command   string            `json:"command,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
+	// Typist types where no marker names another. It is not in the file.
+	Typist string `json:"-"`
 }
 
 // Writer writes events to a .cast file, with their time since the start. It
@@ -44,6 +45,9 @@ type Writer struct {
 	// split holds the first bytes of a character whose rest is in the next
 	// read, per event kind: JSON has no place for half a character.
 	split map[string]string
+	gap   gap
+	// typist is who typed last; the owner of the terminal until a guest does.
+	typist string
 }
 
 // NewWriter creates a new cast file at path and writes the header
@@ -95,6 +99,7 @@ func NewWriter(path string, h Header) (*Writer, error) {
 		f:            f,
 		bytesWritten: int64(n),
 		split:        map[string]string{},
+		typist:       h.Typist,
 	}, nil
 }
 
@@ -107,16 +112,29 @@ func (w *Writer) WriteOutput(data []byte) error {
 	return w.writeEvent("o", string(data))
 }
 
-// WriteInput appends an input event ("i"). asciinema v2 supports it
-// but most players ignore input events on playback; we still capture
-// it so audit consumers can replay what the operator typed without
-// guessing it from the echo.
-func (w *Writer) WriteInput(data []byte) error {
+// WriteInput appends an input event ("i") with what name typed, so that nobody
+// has to guess it from the echo. When it was somebody else before, a marker names
+// them first.
+func (w *Writer) WriteInput(name string, data []byte) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if len(data) == 0 {
 		return nil
 	}
-	return w.writeEvent("i", string(data))
+	if name != w.typist && !w.closed {
+		// Half a character of the one is not to be joined to that of the other.
+		if rest := w.split["i"]; rest != "" {
+			w.split["i"] = ""
+			_ = w.appendEvent("i", rest)
+		}
+		w.typist = name
+		_ = w.appendEvent("m", typingMarker+name)
+	}
+	return w.write("i", string(data))
 }
+
+// typingMarker begins the marker with the name of who types from there on.
+const typingMarker = "typing: "
 
 // WriteResize appends a resize event ("r") with the new pty
 // dimensions. cols/rows must be positive; zero-or-negative values are
@@ -137,6 +155,11 @@ func (w *Writer) WriteResize(cols, rows uint32) error {
 func (w *Writer) writeEvent(kind, payload string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	return w.write(kind, payload)
+}
+
+// write is writeEvent with w.mu held.
+func (w *Writer) write(kind, payload string) error {
 	if w.closed {
 		return errors.New("recording: writer closed")
 	}
@@ -185,14 +208,8 @@ func (w *Writer) appendEvent(kind, payload string) error {
 
 	// 0.123456 keeps six fractional digits — matches the asciinema
 	// reference recorder and is well below the 1ms playback grain.
-	line := fmt.Sprintf("[%.6f, %q, %s]\n", delta, kind, pj)
-	n, err := io.WriteString(w.f, line)
-	if err != nil {
-		return fmt.Errorf("recording: write event: %w", err)
-	}
-	w.bytesWritten += int64(n)
-	w.frameCount++
-	return nil
+	w.gap.add(delta, fmt.Sprintf("[%.6f, %q, %s]\n", delta, kind, pj))
+	return w.writeWaiting(false)
 }
 
 // Stats returns a snapshot of the cumulative counters: bytes written
@@ -225,6 +242,10 @@ func (w *Writer) Close() error {
 		if rest := w.split[kind]; rest != "" {
 			err = errors.Join(err, w.appendEvent(kind, rest))
 		}
+	}
+	if werr := w.writeWaiting(true); werr != nil {
+		w.gap.drop()
+		err = errors.Join(err, werr)
 	}
 	err = errors.Join(err, w.f.Close())
 	w.f = nil

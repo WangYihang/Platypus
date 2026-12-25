@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/hostuser"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -46,6 +48,8 @@ type Deps struct {
 	// Tunnels are the open tunnels of this replica. Nil disables port
 	// forwarding.
 	Tunnels *Tunnels
+	// Desktops are the open desktops of this replica. Nil disables them.
+	Desktops *Desktops
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
@@ -73,6 +77,9 @@ type Deps struct {
 	// Channels checks the addresses of alert channels and sends tests.
 	// Nil disables changing and testing them.
 	Channels *alerts.Channels
+	// HostActs is told of what somebody does to a host while others have a
+	// terminal there (api.HostActNotifier in production). Nil tells nobody.
+	HostActs func(HostAct)
 	// Hooks are told about changes other parts of the server must
 	// follow at once.
 	Hooks Hooks
@@ -94,6 +101,9 @@ type Deps struct {
 	// longer valid, or may no longer be used from ip. Nil keeps the caller
 	// as they were.
 	Refresh func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error)
+	// KeepSignedIn counts an open terminal or desktop as a use of the sign-in
+	// of p. Nil does not.
+	KeepSignedIn func(ctx context.Context, p *authz.Principal) error
 	// AccessRecheck is how often such a stream is checked; 0 is the
 	// default.
 	AccessRecheck time.Duration
@@ -177,10 +187,12 @@ type Service struct {
 	limiter Limiter
 	// logReads says which reads of a container's log have an activity row.
 	logReads    partReads
+	logSearches logSearches
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
 	tunnels     *Tunnels
+	desktops    *Desktops
 	jobs        HostJobCanceller
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
@@ -190,7 +202,9 @@ type Service struct {
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
 	refreshing, collecting turns
-	relays                 relayProjects
+	// fileChecks has the hosts whose installed files are being checked.
+	fileChecks sync.Map
+	relays     relayProjects
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -209,18 +223,21 @@ type Service struct {
 	setupLimiter     Limiter
 	firstRefusal     func(kind, ip string) bool
 	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
+	keepSignedIn     func(context.Context, *authz.Principal) error
 
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
 	accessRecheck        time.Duration
-	enrollment           *enrollment.Service
-	pki                  *pki.Service
-	agentHostAllowed     func(string) bool
-	settings             *settings.Registry
-	agentLinks           AgentLinkDeps
-	backups              *ServerBackups
-	restores             *backup.Incoming
-	chain                []Interceptor
-	specs                []Spec
+	// workAfter is workShownAfter, but in tests.
+	workAfter        time.Duration
+	enrollment       *enrollment.Service
+	pki              *pki.Service
+	agentHostAllowed func(string) bool
+	settings         *settings.Registry
+	agentLinks       AgentLinkDeps
+	backups          *ServerBackups
+	restores         *backup.Incoming
+	chain            []Interceptor
+	specs            []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 
@@ -272,6 +289,7 @@ type Service struct {
 	ListPendingHosts  *Op[ProjectRequest, HostRows]
 	CountPendingHosts *Op[ProjectRequest, Count]
 	HostSummary       *Op[ProjectRequest, HostSummary]
+	ListHostWork      *Op[HostWorkRequest, HostWorkList]
 	ListArchivedHosts *Op[ListArchivedHostsRequest, HostRows]
 	ApproveHost       *Op[HostDecisionRequest, Done]
 	RejectHost        *Op[HostDecisionRequest, Done]
@@ -418,6 +436,8 @@ type Service struct {
 	ExpectProblem              *Op[ExpectProblemRequest, Done]
 	UnexpectProblem            *Op[UnexpectProblemRequest, Done]
 
+	SearchLogs *Op[LogSearchRequest, LogSearchEnd]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]
@@ -504,25 +524,34 @@ type Service struct {
 	ListHostSessions *Op[ListHostSessionsRequest, Sessions]
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]
+	LookOn           *Op[SharedRequest, Viewer]
+	ShareTerminal    *Op[SharedOwnerRequest, Done]
+	EndTerminal      *Op[SharedRequest, Done]
 
-	OpenTunnel      *Op[OpenTunnelRequest, NewTunnel]
-	ConnectTunnel   *Op[ConnectTunnelRequest, Tunnel]
-	ListTunnels     *Op[ProjectRequest, TunnelList]
-	EndTunnel       *Op[TunnelRequest, Done]
-	GetTunnelPolicy *Op[ProjectRequest, TunnelPolicyView]
-	SetTunnelPolicy *Op[SetTunnelPolicyRequest, TunnelPolicyView]
+	OpenDesktop      *Op[DesktopRequest, Desktop]
+	GetDesktopPolicy *Op[ProjectRequest, DesktopPolicyView]
+	SetDesktopPolicy *Op[SetDesktopPolicyRequest, DesktopPolicyView]
+	OpenTunnel       *Op[OpenTunnelRequest, NewTunnel]
+	ConnectTunnel    *Op[ConnectTunnelRequest, Tunnel]
+	ListTunnels      *Op[ProjectRequest, TunnelList]
+	EndTunnel        *Op[TunnelRequest, Done]
+	GetTunnelPolicy  *Op[ProjectRequest, TunnelPolicyView]
+	SetTunnelPolicy  *Op[SetTunnelPolicyRequest, TunnelPolicyView]
 
 	GetRelayPolicy *Op[ProjectRequest, RelayPolicy]
 	SetRelayPolicy *Op[SetRelayPolicyRequest, RelayPolicy]
 	SetHostRelay   *Op[SetHostRelayRequest, Done]
 
-	ListRecordings             *Op[ListRecordingsRequest, RecordingPage]
-	GetRecording               *Op[RecordingRequest, RecordingView]
-	OpenRecordingCast          *Op[RecordingRequest, RecordingCast]
-	OpenRecordingCastWithInput *Op[RecordingRequest, RecordingCastWithInput]
-	RecordingDownloadURL       *Op[RecordingRequest, RecordingURL]
-	UpdateRecording            *Op[UpdateRecordingRequest, RecordingView]
-	DeleteRecording            *Op[RecordingRequest, Done]
+	ListRecordings              *Op[ListRecordingsRequest, RecordingPage]
+	GetRecording                *Op[RecordingRequest, RecordingView]
+	OpenRecordingCast           *Op[RecordingRequest, RecordingCast]
+	OpenRecordingCastWithInput  *Op[RecordingRequest, RecordingFile]
+	OpenDesktopRecording        *Op[RecordingRequest, RecordingFile]
+	OpenDesktopRecordingPointer *Op[RecordingRequest, DesktopRecordingInput]
+	OpenDesktopRecordingInput   *Op[RecordingRequest, DesktopRecordingInput]
+	RecordingDownloadURL        *Op[RecordingRequest, RecordingURL]
+	UpdateRecording             *Op[UpdateRecordingRequest, RecordingView]
+	DeleteRecording             *Op[RecordingRequest, Done]
 
 	AuthInfo          *Op[AuthInfoRequest, AuthInfo]
 	Bootstrap         *Op[BootstrapRequest, NewSession]
@@ -537,6 +566,14 @@ type Service struct {
 	SetSecondFactor     *Op[SetSecondFactorRequest, RecoveryCodes]
 	NewRecoveryCodes    *Op[ChangeSecondFactorRequest, RecoveryCodes]
 	TurnOffSecondFactor *Op[ChangeSecondFactorRequest, Done]
+
+	ListAccountLinks   *Op[ListUsersRequest, AccountLinks]
+	CreateInvitation   *Op[CreateInvitationRequest, NewAccountLink]
+	CreatePasswordLink *Op[CreatePasswordLinkRequest, NewAccountLink]
+	DeleteAccountLink  *Op[AccountLinkRequest, Done]
+	LookAtLink         *Op[LookAtLinkRequest, AccountLinkView]
+	UseInvitation      *Op[UseInvitationRequest, UserRow]
+	UsePasswordLink    *Op[UsePasswordLinkRequest, UserRow]
 
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
 	IssueCLICode      *Op[IssuePATRequest, NewCLICode]
@@ -572,19 +609,23 @@ type Service struct {
 	RevokeCert *Op[RevokeCertRequest, Done]
 	BuildCRL   *Op[ProjectRequest, CRL]
 
-	ListAlerts        *Op[ListAlertsRequest, AlertsPage]
-	GetAlert          *Op[AlertRequest, AlertView]
-	AlertsSummary     *Op[ProjectRequest, AlertsSummary]
-	AcknowledgeAlerts *Op[AcknowledgeAlertsRequest, AcknowledgedAlerts]
-	ListAlertRules    *Op[ListAlertRulesRequest, AlertRulesPage]
-	UpdateAlertRule   *Op[UpdateAlertRuleRequest, AlertRuleView]
-	CreateAlertRule   *Op[CreateAlertRuleRequest, AlertRuleView]
-	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
-	ListAlertMutes    *Op[ListAlertMutesRequest, AlertMutesPage]
-	CreateAlertMute   *Op[CreateAlertMuteRequest, AlertMuteView]
-	MoveAlertMuteEnd  *Op[MoveAlertMuteEndRequest, AlertMuteView]
-	EndAlertMute      *Op[AlertMuteRequest, Done]
-	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
+	ListAlerts         *Op[ListAlertsRequest, AlertsPage]
+	GetAlert           *Op[AlertRequest, AlertView]
+	AlertsSummary      *Op[ProjectRequest, AlertsSummary]
+	AcknowledgeAlerts  *Op[AcknowledgeAlertsRequest, AcknowledgedAlerts]
+	TakeAlerts         *Op[TakeAlertsRequest, TakenAlerts]
+	ReleaseAlerts      *Op[ReleaseAlertsRequest, ReleasedAlerts]
+	CommentAlert       *Op[CommentAlertRequest, AlertCommentView]
+	DeleteAlertComment *Op[DeleteAlertCommentRequest, Done]
+	ListAlertRules     *Op[ListAlertRulesRequest, AlertRulesPage]
+	UpdateAlertRule    *Op[UpdateAlertRuleRequest, AlertRuleView]
+	CreateAlertRule    *Op[CreateAlertRuleRequest, AlertRuleView]
+	DeleteAlertRule    *Op[AlertRuleRequest, DeletedAlertRule]
+	ListAlertMutes     *Op[ListAlertMutesRequest, AlertMutesPage]
+	CreateAlertMute    *Op[CreateAlertMuteRequest, AlertMuteView]
+	MoveAlertMuteEnd   *Op[MoveAlertMuteEndRequest, AlertMuteView]
+	EndAlertMute       *Op[AlertMuteRequest, Done]
+	PreviewAlertRule   *Op[PreviewAlertRuleRequest, alerts.Preview]
 
 	ListAlertChannels          *Op[ListAlertChannelsRequest, AlertChannelsPage]
 	CreateAlertChannel         *Op[CreateAlertChannelRequest, AlertChannelView]
@@ -595,6 +636,8 @@ type Service struct {
 	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
 
 	ListScripts  *Op[ListScriptsRequest, ScriptsPage]
+	ReadyScripts *Op[ReadyScriptsRequest, ReadyScripts]
+	NewHostRuns  *Op[NewHostRunsRequest, NewHostRuns]
 	GetScript    *Op[ScriptRequest, ScriptView]
 	ScriptHosts  *Op[ScriptHostsRequest, ScriptHosts]
 	CreateScript *Op[CreateScriptRequest, ScriptView]
@@ -604,6 +647,13 @@ type Service struct {
 
 	CheckPackages   *Op[CheckPackagesRequest, BulkTaskView]
 	InstallPackages *Op[InstallPackagesRequest, BulkTaskView]
+
+	AddSSHKeys    *Op[AddSSHKeysRequest, BulkTaskView]
+	RemoveSSHKeys *Op[RemoveSSHKeysRequest, BulkTaskView]
+
+	HoldFile        *Op[HoldFileRequest, HeldFile]
+	SendFile        *Op[SendFileRequest, BulkTaskView]
+	RestoreBulkTask *Op[RestoreBulkTaskRequest, BulkTaskView]
 
 	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
 	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
@@ -642,18 +692,19 @@ type Service struct {
 	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
 	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]
 	RenewAgentCert  *Op[RenewAgentCertRequest, RenewedCert]
+	hostActs        func(HostAct)
 }
 
 // New registers every operation.
 func New(d Deps) *Service {
 	s := &Service{
-		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
+		db: d.DB, links: d.Links, authz: authz.New(d.DB), hostActs: d.HostActs, limiter: d.Limiter, nameLimiter: d.NameLimiter,
+		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
+		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
@@ -670,6 +721,7 @@ func New(d Deps) *Service {
 	s.registerFileRPCs()
 	s.registerFileStreams()
 	s.registerDiskSpace()
+	s.registerLogSearch()
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()
@@ -678,6 +730,7 @@ func New(d Deps) *Service {
 	s.registerHostLifecycle()
 	s.registerHostEnd()
 	s.registerHostSummary()
+	s.registerHostWork()
 	s.registerHostConflicts()
 	s.registerControlProof()
 	s.registerTopology()
@@ -696,10 +749,16 @@ func New(d Deps) *Service {
 	s.registerConfigAudit()
 	s.registerAlerts()
 	s.registerAlertMutes()
+	s.registerAlertPeople()
 	s.registerAlertChannels()
 	s.registerInspections()
 	s.registerScripts()
+	s.registerNewHostRuns()
 	s.registerPackageUpdates()
+	s.registerSSHKeys()
+	s.registerHeldFiles()
+	s.registerSendFile()
+	s.registerBulkRestore()
 
 	s.registerResumable()
 	s.registerActivities()
@@ -713,6 +772,8 @@ func New(d Deps) *Service {
 	s.registerServerBackups()
 	s.registerRestore()
 	s.registerTerminal()
+	s.registerShared()
+	s.registerDesktops()
 	s.registerTunnels()
 	s.registerRelay()
 	s.registerRecordings()
@@ -721,6 +782,7 @@ func New(d Deps) *Service {
 	s.registerSecondFactor()
 	s.registerAccountTokens()
 	s.registerCLICodes()
+	s.registerAccountLinks()
 	s.registerAccessDocuments()
 	s.registerEnrollment()
 	s.registerPKI()
@@ -733,16 +795,22 @@ func New(d Deps) *Service {
 // Specs lists every registered operation's declaration.
 func (s *Service) Specs() []Spec { return append([]Spec(nil), s.specs...) }
 
-// callAgent runs one RPC on agentID and classifies failures:
+// callAgent runs one RPC on agentID for c and classifies failures:
 // offline → apierror.CodeOffline, transport error → apierror.CodeUpstream (Err set),
 // agent-reported error → apierror.CodeUpstream, or apierror.CodeUnsupported when
 // classifyUnsupported and the text says so.
-func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRequest, classifyUnsupported bool) (*v2pb.RpcResponse, error) {
+func (s *Service) callAgent(ctx context.Context, c *Call, agentID string, req *v2pb.RpcRequest, classifyUnsupported bool) (*v2pb.RpcResponse, error) {
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
-	resp, err := core.CallAgentRPC(ctx, s.links, agentID, req)
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
+	resp, err := core.CallAgentRPC(ctx, s.links, c.hostAs(), agentID, req)
 	if err != nil {
+		if refused := refusal(err); refused != nil {
+			return nil, refused
+		}
 		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {
 			return nil, &Error{Kind: apierror.CodeOffline, Msg: fmt.Sprintf("agent %s not connected", agentID), Err: err}
 		}
@@ -755,6 +823,25 @@ func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRe
 		return nil, AgentError(resp.Error)
 	}
 	return resp, nil
+}
+
+// refusal is the error of an agent that could not become the user of the host
+// that the caller's role names, or lacks the plugin, or nil. Nothing ran there.
+func refusal(err error) *Error {
+	if missing, ok := errors.AsType[*core.PluginMissingError](err); ok {
+		if !missing.Coming {
+			return AgentError(missing.Message)
+		}
+		return &Error{Kind: apierror.CodeHostPreparing, Msg: missing.Error(), Err: err}
+	}
+	refused, ok := errors.AsType[*core.HostUserError](err)
+	switch {
+	case !ok:
+		return nil
+	case refused.Code == hostuser.CodeUnsupported:
+		return &Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: refused.Error(), Err: err}
+	}
+	return &Error{Kind: apierror.CodeHostUser, Msg: refused.Error(), Err: err}
 }
 
 // needAgent returns the resolved host's agent id.

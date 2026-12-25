@@ -112,6 +112,9 @@ export const scriptRoutes: Routes = {
         const chosen = agents ? fleet.filter((h) => agents.includes(h.agentID)) : inside(script.project_id, script.scope);
         return viewOf(start(script, world.visitor, chosen.filter((h) => runsOn(h, script.interpreter))));
     },
+    [`GET ${P}/ready_scripts`]: async (): Promise<api.ReadyScripts> => ({ scripts: (await import("./catalog/ready_scripts")).READY }),
+    // Nobody approves a host while the demo is open.
+    [`GET ${P}/hosts/:host/new_host_runs`]: (): api.NewHostRuns => ({ runs: [] }),
     [`GET ${P}/script_hosts`]: ({ at, query }): api.ScriptHosts => {
         const all = inside(at.project!, { tag: query.get("tag") ?? undefined, not_tag: query.get("not_tag") ?? undefined });
         const hosts = all.filter((h) => runsOn(h, query.get("interpreter") ?? undefined)).length;

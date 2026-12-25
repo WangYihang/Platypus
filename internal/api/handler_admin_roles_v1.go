@@ -61,6 +61,9 @@ type roleDTO struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 	Permissions []string  `json:"permissions,omitempty"`
+	// HostUser is the user of the hosts that people with the role work as;
+	// absent for the agent's own, often root.
+	HostUser string `json:"host_user,omitempty"`
 }
 
 func toRoleDTO(r *storage.Role) roleDTO {
@@ -74,6 +77,7 @@ func toRoleDTO(r *storage.Role) roleDTO {
 		CreatedAt:   r.CreatedAt,
 		UpdatedAt:   r.UpdatedAt,
 		Permissions: r.Permissions,
+		HostUser:    r.HostUser,
 	}
 }
 
@@ -92,23 +96,38 @@ func describeRole(c *gin.Context, r *storage.Role) roleDetail {
 }
 
 type createRoleRequest struct {
-	Slug        string   `json:"slug"`
-	Name        string   `json:"name"`
+	Slug        string   `json:"slug" example:"deployer"`
+	Name        string   `json:"name" example:"Deployer"`
 	Description string   `json:"description,omitempty"`
 	IsGlobal    bool     `json:"is_global,omitempty"`
-	IsProject   bool     `json:"is_project,omitempty"`
-	Permissions []string `json:"permissions,omitempty"`
+	IsProject   bool     `json:"is_project,omitempty" example:"true"`
+	Permissions []string `json:"permissions,omitempty" example:"hosts:read,files:write"`
+	// HostUser is the user of the hosts that people with the role work as,
+	// without it that of the agent; only for a role in projects. It needs
+	// version 1 and kind role: a server before 2.3.0 then refuses it, where it
+	// would leave a field out that it does not know.
+	HostUser string `json:"host_user,omitempty"`
+	// Version and Kind make the body a document.
+	Version int    `json:"version,omitempty"`
+	Kind    string `json:"kind,omitempty"`
 }
+
+// hostUserAsField is the answer to a host_user that is not in a document. An
+// older server beside this one would leave it out, and the role would work with
+// the rights of the agent; a document it refuses.
+const hostUserAsField = "host_user is only taken in a document of kind role: send version 1 and kind role with it, and to change a role the whole document with PUT"
 
 type updateRoleRequest struct {
 	// Pointer-typed so a missing field stays unchanged. The
 	// permissions slice is required if present (empty list = strip
 	// everything, allowed for non-admin roles).
-	Name        *string   `json:"name,omitempty"`
+	Name        *string   `json:"name,omitempty" example:"Deployer"`
 	Description *string   `json:"description,omitempty"`
 	IsGlobal    *bool     `json:"is_global,omitempty"`
 	IsProject   *bool     `json:"is_project,omitempty"`
 	Permissions *[]string `json:"permissions,omitempty"`
+	// HostUser is refused: hostUserAsField.
+	HostUser *string `json:"host_user,omitempty" swaggerignore:"true"`
 	proofBody
 }
 
@@ -193,7 +212,7 @@ func (h *AdminRolesHandler) ListRoles(c *gin.Context) {
 // @ID          get_role
 // @Tags        roles
 // @Produce     json
-// @Param       slug path string true "Role slug"
+// @Param       slug path string true "Role slug" example(deployer)
 // @Success     200 {object} roleDetail
 // @Header      200 {string} ETag "for If-Match"
 // @Failure     403 {object} deniedJSON "missing admin:roles"
@@ -233,6 +252,10 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), "invalid body")
 		return
 	}
+	if doc == nil && body.HostUser != "" {
+		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), "%s", hostUserAsField)
+		return
+	}
 	req := &operations.CreateRoleRequest{
 		Slug: body.Slug, Name: body.Name, Description: body.Description,
 		IsGlobal: body.IsGlobal, IsProject: body.IsProject, Permissions: body.Permissions,
@@ -263,7 +286,7 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 // @Tags        roles
 // @Accept      json
 // @Produce     json
-// @Param       slug path string true "Role slug"
+// @Param       slug path string true "Role slug" example(deployer)
 // @Param       body body updateRoleRequest true "What changes"
 // @Success     200 {object} roleDetail
 // @Failure     400 {object} errorJSON "invalid body, unknown permission or not allowed for a built-in role"
@@ -275,9 +298,11 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	var req updateRoleRequest
 	doc, err := readAccessBody(c, accessdoc.KindRole, &req)
-	if err != nil || doc != nil {
+	if err != nil || doc != nil || req.HostUser != nil {
 		msg := "invalid body"
-		if doc != nil { // read as fields, its limits would be ignored
+		if err == nil && doc == nil {
+			msg = hostUserAsField
+		} else if doc != nil { // read as fields, its limits would be ignored
 			msg = "a document replaces the role: send it with PUT"
 		}
 		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}), "%s", msg)
@@ -305,7 +330,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 // @Tags        roles
 // @Accept      json
 // @Produce     json
-// @Param       slug path string true "Role slug"
+// @Param       slug path string true "Role slug" example(deployer)
 // @Param       If-Match header string false "ETag of the role the change was made from"
 // @Param       body body object true "The document"
 // @Success     200 {object} roleDetail
@@ -315,6 +340,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "changed_meanwhile, or a project would be left without an admin"
 // @Security    BearerAuth
+// @x-example   {"version": 1, "kind": "role", "slug": "deployer", "name": "Deployer", "is_project": true, "permissions": ["hosts:read", "files:write"]}
 // @Router      /api/v1/admin/roles/{slug} [put]
 func (h *AdminRolesHandler) ReplaceRole(c *gin.Context) {
 	slug := c.Param("slug")
@@ -349,7 +375,7 @@ func (h *AdminRolesHandler) ReplaceRole(c *gin.Context) {
 // @ID          delete_role
 // @Tags        roles
 // @Produce     json
-// @Param       slug path string true "Role slug"
+// @Param       slug path string true "Role slug" example(deployer)
 // @Success     204
 // @Failure     403 {object} deniedJSON "missing admin:roles"
 // @Failure     404 {object} errorJSON

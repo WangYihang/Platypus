@@ -54,7 +54,7 @@ func TestToolTable(t *testing.T) {
 		}
 	}
 	for _, never := range []string{
-		"search_host_disk_space", "get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "mark_network_machine", "expect_problem", "unexpect_problem", "bulk_tag_hosts", "set_inventory_policy",
+		"search_host_disk_space", "search_logs", "get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "mark_network_machine", "expect_problem", "unexpect_problem", "bulk_tag_hosts", "set_inventory_policy",
 		"install_plugin", "upgrade_plugin", "uninstall_plugin", "enable_plugin", "plugin_upgrade_preview",
 		"list_plugin_publishers", "trust_plugin_publisher", "untrust_plugin_publisher",
 		"acknowledge_alerts", "update_alert_rule", "create_alert_rule", "delete_alert_rule", "preview_alert_rule", "list_alert_mutes", "create_alert_mute", "move_alert_mute_end", "end_alert_mute",
@@ -99,12 +99,12 @@ func TestToolsAreInTheGuides(t *testing.T) {
 func TestBulkTasksNotExposed(t *testing.T) {
 	never := map[string]bool{}
 	for _, spec := range testOps(t).Specs() {
-		if spec.Name == "bulk_exec" || spec.Name == "bulk_connect" || strings.HasPrefix(spec.Name, "bulk_task_") {
+		if spec.Name == "bulk_exec" || spec.Name == "bulk_connect" || strings.HasPrefix(spec.Name, "bulk_task_") || strings.HasPrefix(spec.Name, "files_") {
 			never[spec.Name] = true
 		}
 	}
-	if len(never) != 8 {
-		t.Fatalf("bulk task operations = %v, want 8", never)
+	if len(never) != 11 {
+		t.Fatalf("bulk task operations = %v, want 11", never)
 	}
 	for _, tl := range Tools(testOps(t)) {
 		if never[tl.Spec.Name] || strings.Contains(tl.Description, "bulk task") {

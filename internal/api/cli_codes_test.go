@@ -55,7 +55,7 @@ func TestCLICode_GivesATokenOnce(t *testing.T) {
 	e.expect(t, http.StatusNoContent, "POST", "/api/v1/auth/logout", got.Token, nil)
 	e.expect(t, http.StatusUnauthorized, "GET", "/api/v1/account/pat", got.Token, nil)
 
-	rows, _, err := e.db.Activities().List(testCtx(), storage.ActivityFilter{Actions: []string{"pat.issue"}})
+	rows, _, err := e.db.Activities().List(testCtx(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"pat.issue"}})
 	if err != nil {
 		t.Fatal(err)
 	}

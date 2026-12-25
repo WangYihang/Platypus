@@ -25,7 +25,9 @@
         "requestId": "Request ID",
         "meta": "Meta",
         "command": "Command",
-        "commandShortened": "The command is shortened here. To see all of it, you need the permission {{permission}}."
+        "commandShortened": "The command is shortened here. To see all of it, you need the permission {{permission}}.",
+        "searched": "Searched for",
+        "searchedHidden": "To see what was searched for, you need the permission {{permission}}."
     },
     "column": {
         "action": "Action",

@@ -37,8 +37,8 @@ const named = (pages: readonly Page[]): readonly NavPage[] =>
         },
     }));
 
-// What starts a task on many hosts: a command, an upgrade or a plugin.
-export const TASKS = ["hosts:exec", "hosts:upgrade", "plugins:manage"] as const satisfies readonly Permission[];
+// What starts a task on many hosts: a command, an upgrade, a plugin or a file.
+export const TASKS = ["hosts:exec", "hosts:upgrade", "plugins:manage", "files:write"] as const satisfies readonly Permission[];
 
 // mayOpen is whether a page is one for the caller.
 export const mayOpen = ({ can }: Access, page: NavPage | undefined) => !page?.needs || can(...page.needs);
@@ -87,6 +87,7 @@ export const PROJECT_NAV = named([
         children: [
             { path: "activity/sessions", label: "layout:nav.sessions" },
             { path: "activity/events", label: "layout:nav.events", keywords: "audit" },
+            { path: "activity/logs", label: "layout:nav.logSearch", needs: ["files:read"], keywords: "search journal container grep syslog" },
             // Whoever may start a task may read what became of it.
             { path: "activity/tasks", label: "layout:nav.tasks", needs: TASKS, keywords: "bulk commands upgrades installs running" },
             { path: "activity/scripts", label: "layout:nav.scripts", needs: ["hosts:exec"], keywords: "saved schedule cron bash python powershell" },
@@ -126,6 +127,7 @@ export const PROJECT_NAV = named([
             { path: "settings/members", label: "layout:nav.members", keywords: "team roles users" },
             { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
             { path: "settings/port-forwarding", label: "layout:nav.portForwarding", keywords: "tunnels socks proxy targets" },
+            { path: "settings/remote-desktop", label: "layout:nav.remoteDesktop", keywords: "vnc rdp screen clipboard" },
         ],
     },
 ]);
@@ -169,14 +171,20 @@ export function hostHref(slug: string, hostID: string, view: string = DEFAULT_HO
     return projectHref(slug, `hosts/${hostID}/${view}`);
 }
 
+/** The page of a guest in the terminal of somebody else. uninvited is for one that is not shared. */
+export function sharedHref(slug: string, id: string, uninvited = false): string {
+    return `/projects/${slug}/shared/${id}${uninvited ? "?uninvited=true" : ""}`;
+}
+
 // alertsHref is the open alerts, which is where the page opens, or those
 // of a kind of rule in any state.
 export function alertsHref(slug: string, kind?: string): string {
     return projectHref(slug, kind ? `alerts/list?kind=${kind}` : "alerts");
 }
 
-export function taskHref(slug: string, taskID: string): string {
-    return projectHref(slug, `activity/tasks/${taskID}`);
+// taskHref is a task, or what one host of it (its seq) answered.
+export function taskHref(slug: string, taskID: string, seq?: number): string {
+    return projectHref(slug, `activity/tasks/${taskID}${seq === undefined ? "" : `?host=${seq}`}`);
 }
 
 const SCRIPTS = "activity/scripts";
@@ -184,6 +192,9 @@ const SCRIPTS = "activity/scripts";
 export function scriptHref(slug: string, id?: string, page?: "edit"): string {
     return projectHref(slug, [SCRIPTS, id, page].filter(Boolean).join("/"));
 }
+
+/** The scripts that come with the server. */
+export const readyScriptsHref = (slug: string) => scriptHref(slug, "ready");
 
 /** The form of a new script, filled in from another one. */
 export function newScriptHref(slug: string, from?: string): string {
@@ -217,6 +228,12 @@ export function hostsHref(
 export function compareHref(slug: string, hostIDs: readonly string[]): string {
     const search = new URLSearchParams(hostIDs.map((id) => ["host", id]));
     return projectHref(slug, `inventory/compare?${search}`);
+}
+
+// logSearchHref is the search in the logs, of these hosts.
+export function logSearchHref(slug: string, hostIDs: readonly string[] = []): string {
+    const search = new URLSearchParams(hostIDs.map((id) => ["host", id]));
+    return projectHref(slug, `activity/logs?${search}`);
 }
 
 // allPages is a navigation with its sub-tabs, parents first. A sub-tab

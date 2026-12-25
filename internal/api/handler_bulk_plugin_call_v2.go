@@ -20,8 +20,8 @@ import (
 // per Go's default []byte encoding.
 type BulkPluginCallRequest struct {
 	AgentIDs       []string `json:"agent_ids"`
-	PluginID       string   `json:"plugin_id"`
-	Method         string   `json:"method"`
+	PluginID       string   `json:"plugin_id" example:"com.example.disk-monitor"`
+	Method         string   `json:"method" example:"read"`
 	Payload        []byte   `json:"payload,omitempty" swaggertype:"string" format:"base64"`
 	TimeoutMS      uint32   `json:"timeout_ms,omitempty"`
 	MaxConcurrency int      `json:"max_concurrency,omitempty"`
@@ -64,6 +64,8 @@ func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rba
 	base.POST("/connect", v2BulkConnect(ops))
 	base.POST("/sys_info", v2BulkSysInfo(ops))
 	registerV1BulkTaskRoutes(engine, ops, rbac)
+	registerV1SSHKeyRoutes(engine, ops, rbac)
+	registerV1SendFileRoutes(engine, ops, rbac)
 	return tasks
 }
 

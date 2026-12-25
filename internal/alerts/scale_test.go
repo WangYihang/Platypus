@@ -61,7 +61,7 @@ func BenchmarkFleet(b *testing.B) {
 			keys, func(storage.SharedKeys) []*storage.AuditFinding { return nil }))
 	}
 	open := func(kind string, want int) {
-		n, err := db.Alerts().OpenBySeverity(ctx, hosts[0].ProjectID, []string{kind})
+		n, err := db.Alerts().OpenBySeverity(ctx, storage.AllHosts(), hosts[0].ProjectID, []string{kind})
 		must(err)
 		if got := n[storage.SeverityHigh] + n[storage.SeverityMedium]; got != want {
 			b.Fatalf("%d open %s alerts, want %d", got, kind, want)

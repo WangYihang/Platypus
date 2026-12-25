@@ -45,6 +45,8 @@ func (s *Service) registerContainerActions() {
 	s.ContainerLogs = define(s, Spec{
 		Name:        "container_logs",
 		Action:      authz.FilesRead,
+		Reach:       ReachHost,
+		HostUser:    HostUserRuns,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryFile, Action: "container.logs", Target: TargetHost},
 	}, s.containerLogs)
@@ -54,6 +56,8 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 	return define(s, Spec{
 		Name:        verb + "_container",
 		Action:      authz.HostsExec,
+		Reach:       ReachHost,
+		HostUser:    HostUserRuns,
 		SideEffect:  Destructive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryCommand, Action: "container." + verb, Target: TargetHost},
@@ -71,6 +75,9 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 			if strings.TrimSpace(out) == "true" {
 				return nil, Errorf(apierror.CodeWouldDelete, "the container was made with --rm: stopping it deletes it")
 			}
+		}
+		if act := containerAct(verb, req.Delete); act != "" {
+			s.tellWorkers(ctx, c, act, ct.Name)
 		}
 		_, err = s.runContainer(ctx, c, ct, verb)
 		// Collected also after a failure, which may have changed the state,
@@ -91,7 +98,7 @@ func (s *Service) runContainer(ctx context.Context, c *Call, ct *storage.Contain
 	}
 	ctx, cancel := context.WithTimeout(ctx, containerActionTimeout+execReplyGrace)
 	defer cancel()
-	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
+	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
 		Command: containerProgram, Args: containerArgs(ct, what...), TimeoutMs: uint32(containerActionTimeout.Milliseconds()),
 	}}}, true)
 	if err != nil {
@@ -100,9 +107,9 @@ func (s *Service) runContainer(ctx context.Context, c *Call, ct *storage.Contain
 		}
 		return "", err
 	}
-	e := resp.GetExec()
-	if e.GetError() != "" {
-		return "", AgentError(e.GetError())
+	e, err := execAnswerOf(resp)
+	if err != nil {
+		return "", err
 	}
 	if what[0] != "inspect" { // The row is about the action.
 		c.setMeta("exit_code", e.GetExitCode())
@@ -121,13 +128,7 @@ var errContainerSlow = Errorf(apierror.CodeTimeout, "the container is still not 
 // collectContainerState collects the host's containers, so that the list is
 // true after an action, and returns the state of the one with this ID.
 func (s *Service) collectContainerState(ctx context.Context, c *Call, id string) string {
-	ctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	err := s.collectTarget(ctx, c)
-	if err == nil {
-		_, _, err = inventory.RefreshContainers(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
-	}
-	if err != nil {
+	if err := s.collectContainers(ctx, c); err != nil {
 		log.L.WarnContext(ctx, "container.collect_failed", "host_id", c.Host.ID, "error", err.Error())
 		return ""
 	}
@@ -136,4 +137,15 @@ func (s *Service) collectContainerState(ctx context.Context, c *Call, id string)
 		return ""
 	}
 	return ct.State
+}
+
+// collectContainers stores what containers the call's host has now.
+func (s *Service) collectContainers(ctx context.Context, c *Call) error {
+	if err := s.collectTarget(ctx, c); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
+	defer cancel()
+	_, _, err := inventory.RefreshContainers(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+	return err
 }

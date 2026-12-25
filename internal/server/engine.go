@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -37,14 +38,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/internal/webui"
 	"github.com/WangYihang/Platypus/pkg/version"
-
-	// Registers the API description that the swagger UI handler in
-	// internal/api looks up by name.
-	_ "github.com/WangYihang/Platypus/docs"
 )
 
 // openPluginCatalog returns the marketplace catalog and the client that
@@ -98,7 +97,9 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *Clu
 		return
 	}
 	feishu := notify.NewFeishuWebhook(cfg.FeishuWebhook, cfg.FeishuWebhookSecret, nil)
+	language, _ := translate.Parse(cmp.Or(cfg.NotifyLanguage, string(translate.Chinese))) // checked by config.Options.Check
 	monitor, err := notify.NewHostPresenceMonitor(db, feishu, notify.HostPresenceConfig{
+		Language:      language,
 		WebURL:        cfg.WebURL,
 		TitleTemplate: cfg.NotifyTitleTemplate,
 		BodyTemplate:  cfg.NotifyBodyTemplate,
@@ -115,12 +116,13 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *Clu
 
 // newAlertChannels builds the sender of alert channels. config.Options.Check
 // has checked the settings.
-func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
+func newAlertChannels(cfg *config.Options, db *storage.DB, settingsReg *settings.Registry) *alerts.Channels {
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress)
 	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
 	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
 	channels.Proxies, channels.ServerBot, channels.TelegramAPI = proxies, cfg.FeishuWebhook, cfg.TelegramAPIURL
 	channels.SMTP, channels.MailsPerHour = cfg.SMTP(), cfg.SMTPHourlyLimit
+	channels.AlertDays = settingsReg.AlertRetentionDays
 	if channels.SMTP != nil && channels.SMTP.TLS == notify.SMTPNoTLS {
 		log.L.Warn("smtp_without_tls", "address", channels.SMTP.Address, "hint", "mails can be read on the way to the mail server; --smtp-tls=starttls or implicit encrypts them")
 	}
@@ -196,6 +198,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	logHub := logingest.New(logingest.Options{}, nil)
 	tunnels := operations.NewTunnels(db, cl.links, settingsReg)
 	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel)).WithTunnels(tunnels)
+	cl.elector.Add("member-ends", projectsH.RunMemberEnds)
 
 	// The agent binaries and the installer; for where the binaries come from
 	// see agent_releases.go.
@@ -268,6 +271,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// to see it, and a socket follows its session (closed on logout
 	// or revocation, current role on each event).
 	notifyHub := api.NewNotifyHub(api.NotifyVisibility(db), tokenVerifier.Refresh)
+	rbac.WithNotify(notifyHub)
 	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
 	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
@@ -312,7 +316,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)
 	alertsChanged := api.AlertsNotifier(notifyHub)
-	channels := newAlertChannels(cfg, db)
+	channels := newAlertChannels(cfg, db, settingsReg)
 	channels.OnChange = alertsChanged
 	cl.elector.Add("alert-channels", channels.Run)
 	api.RegisterV1AlertRoutes(rest, rbac, alertsChanged, channels)
@@ -445,8 +449,11 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		Drain:         cl.dr,
 	}, activityRec)
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
-	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
+	shared := share.NewHub()
+	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, shared, api.WithTerminalTransfers(fileTransfers))
+	api.RegisterV1ShareRoutes(rest, rbac, shared, cl.forwarder())
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
+	api.RegisterV1DesktopRoutes(rest, rbac, operations.NewDesktops(db, agentLinkSvc, settingsReg, tunnels, recMgr), shared)
 	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
@@ -484,10 +491,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// Online threshold matches the desktop frontend's
 	// lib/time.ts ONLINE_WINDOW_MS (60 s) so a host that's "green"
 	// on the dashboard is also counted in live_host_count.
-	const onlineWindow = 60 * time.Second
-	api.Counts = func(ctx context.Context) (storage.Counts, error) {
-		return db.Counts(ctx, onlineWindow)
-	}
+	api.Counts = countsFor(db, 60*time.Second)
 
 	// Measure the CPU of the server in the background, as gopsutil blocks for
 	// a second. If that cannot start, the info shows none.
@@ -519,4 +523,19 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 func withTransferAudit(d api.FileArchiveDeps, rec *activity.Recorder) api.FileArchiveDeps {
 	d.Activity = operations.NewTransferAudit(rec)
 	return d
+}
+
+// countsFor are the counts of the whole server, nil for a caller who sees only
+// some hosts of a project.
+func countsFor(db *storage.DB, onlineWindow time.Duration) func(context.Context, *operations.Caller) (*storage.Counts, error) {
+	access := authz.New(db)
+	return func(ctx context.Context, caller *operations.Caller) (*storage.Counts, error) {
+		if caller != nil {
+			if reach, err := access.Reach(ctx, &caller.Principal); err != nil || reach.Limited() {
+				return nil, err
+			}
+		}
+		counts, err := db.Counts(ctx, onlineWindow)
+		return &counts, err
+	}
 }

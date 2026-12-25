@@ -66,6 +66,15 @@ export interface AccessLevelsJSON {
     unused: string[];
 }
 
+export interface AccessResponse {
+    /**
+     * HostTags: the caller sees only the hosts of the project with all of these
+     * tags. Left out for every host.
+     */
+    host_tags?: string[];
+    permissions: PermissionAccess[];
+}
+
 export interface Account {
     /** AuthorizedKeys counts the account's keys that were kept. */
     authorized_keys: number;
@@ -223,6 +232,21 @@ export interface ActivityView {
 }
 
 export interface AddMemberRequest {
+    /** AllHosts takes the limit to chosen hosts away. */
+    all_hosts?: boolean;
+    /**
+     * EndsAt is when the access ends by itself. Without it, a member keeps the
+     * end they have, and a new one has none.
+     */
+    ends_at?: string;
+    /**
+     * HostTags let the member see only hosts that have all of these tags, each
+     * "key" or "key=value". Without them, a member keeps the ones they have, and a
+     * new one sees every host.
+     */
+    host_tags?: string[];
+    /** NoEnd takes the end away. */
+    no_end?: boolean;
     role: string;
     user_id?: string;
     username?: string;
@@ -290,6 +314,11 @@ export interface AlertChannelCreateRequest {
     /** HostEvents has the channel told of hosts that go online or offline. */
     host_events?: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
+    /**
+     * Language is that of the messages, en-US for a new channel that names
+     * none. json has no other: it is for programs.
+     */
+    language?: "en-US" | "zh-CN";
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
@@ -298,10 +327,19 @@ export interface AlertChannelCreateRequest {
      * messages with the addresses, tags and system of their hosts, which also
      * needs hosts:read. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
-     * bark device_key, and email recipients, separated by commas. In a
-     * change "" removes one, and those that are absent stay.
+     * bark device_key, and email recipients, separated by commas. email may
+     * have weekly_report, "true" for a weekly summary with a PDF that names
+     * all hosts concerned; it needs what weekly_summary needs. In a change ""
+     * removes one, and those that are absent stay.
      */
     settings?: Record<string, string>;
+    /**
+     * WeeklySummary has the channel told once a week of disks that are
+     * nearly full, security updates, alerts and hosts that are gone; every is
+     * week, {} for never. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelDeliveriesPage {
@@ -320,10 +358,17 @@ export interface AlertChannelDelivery {
     id: string;
     /** NextAttemptAtMs is when a pending one is sent, at the earliest. */
     next_attempt_at_ms?: number;
-    /** Opened and Resolved count alerts, without those deleted since. */
+    /**
+     * Opened, Resolved, Taken and Released count alerts, without those deleted
+     * since. Released ones were given back.
+     */
     opened: number;
+    released: number;
     resolved: number;
     state: "pending" | "sent" | "failed";
+    taken: number;
+    /** WeeklySummary: it is the weekly summary, which counts none of these. */
+    weekly_summary: boolean;
 }
 
 export interface AlertChannelFields {
@@ -336,6 +381,11 @@ export interface AlertChannelFields {
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
     /** HostEvents has the channel told of hosts that go online or offline. */
     host_events?: boolean;
+    /**
+     * Language is that of the messages, en-US for a new channel that names
+     * none. json has no other: it is for programs.
+     */
+    language?: "en-US" | "zh-CN";
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
@@ -344,10 +394,19 @@ export interface AlertChannelFields {
      * messages with the addresses, tags and system of their hosts, which also
      * needs hosts:read. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
-     * bark device_key, and email recipients, separated by commas. In a
-     * change "" removes one, and those that are absent stay.
+     * bark device_key, and email recipients, separated by commas. email may
+     * have weekly_report, "true" for a weekly summary with a PDF that names
+     * all hosts concerned; it needs what weekly_summary needs. In a change ""
+     * removes one, and those that are absent stay.
      */
     settings?: Record<string, string>;
+    /**
+     * WeeklySummary has the channel told once a week of disks that are
+     * nearly full, security updates, alerts and hosts that are gone; every is
+     * week, {} for never. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelTest {
@@ -365,6 +424,8 @@ export interface AlertChannelView {
     host_events: boolean;
     id: string;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
+    /** Language is that of its messages. Those of json are always in English. */
+    language: "en-US" | "zh-CN";
     /**
      * LastError is why the last message did not arrive, absent once one
      * arrived again.
@@ -387,6 +448,11 @@ export interface AlertChannelView {
     updated_at_ms: number;
     updated_by?: string;
     updated_by_name?: string;
+    /**
+     * WeeklySummary is when it is told what the project needs, absent for
+     * never.
+     */
+    weekly_summary?: Schedule;
 }
 
 export interface AlertChannelsPage {
@@ -407,18 +473,45 @@ export interface AlertCollecting {
     until_ms: number;
 }
 
+export interface AlertCommentView {
+    body: string;
+    created_at_ms: number;
+    id: string;
+    user_id: string;
+    /** UserName is absent when the user is deleted. */
+    user_name?: string;
+}
+
 export interface AlertDeliveryView {
     attempts: number;
     channel_id: string;
     channel_name: string;
     error?: string;
-    event: "opened" | "resolved";
+    event: "opened" | "resolved" | "taken" | "released";
     finished_at_ms?: number;
     /** ID is absent while it waits to join a message. */
     id?: string;
     /** NextAttemptAtMs is when a pending one is sent, at the earliest. */
     next_attempt_at_ms?: number;
     state: "pending" | "sent" | "failed";
+}
+
+export interface AlertHolder {
+    id: string;
+    taken_by: string;
+    /** TakenByName is absent when the user is deleted. */
+    taken_by_name?: string;
+}
+
+export interface AlertLastTime {
+    comments: AlertCommentView[];
+    /** FinishedAtMs is absent while it is not over. */
+    finished_at_ms?: number;
+    id: string;
+    last_seen_at_ms: number;
+    opened_at_ms: number;
+    taken_by?: string;
+    taken_by_name?: string;
 }
 
 export interface AlertMuteView {
@@ -573,6 +666,12 @@ export interface AlertView {
     acknowledged_by_name?: string;
     /** Collecting is set while the alert has its host collected every hour. */
     collecting?: AlertCollecting;
+    /**
+     * Comments are what people wrote about it, the oldest first. A list of
+     * alerts has only their number.
+     */
+    comments?: AlertCommentView[];
+    comments_total?: number;
     /** Count is how often it happened. */
     count: number;
     /** DefaultName: the rule had the name that its kind gives it. */
@@ -593,6 +692,11 @@ export interface AlertView {
     id: string;
     kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     last_seen_at_ms: number;
+    /**
+     * LastTime is the newest earlier alert of the same rule about the same thing
+     * that has comments. A list of alerts leaves it out.
+     */
+    last_time?: AlertLastTime;
     /** MutedUntilMs is set while messages about the alert are held back. */
     muted_until_ms?: number;
     opened_at_ms: number;
@@ -610,6 +714,13 @@ export interface AlertView {
      * about ends (resolved).
      */
     state: "open" | "acknowledged" | "resolved";
+    taken_at_ms?: number;
+    /**
+     * TakenBy works on it since TakenAtMs, absent for nobody. Both stay when
+     * the alert ends.
+     */
+    taken_by?: string;
+    taken_by_name?: string;
     /**
      * Texts are title, detail and resolved_reason by code, for the web UI in
      * other languages; absent for an alert that an older server stored.
@@ -1634,6 +1745,8 @@ export interface BulkTaskHostResponse {
      * failed shows its stderr, if it wrote any.
      */
     exit_code?: number;
+    /** File is what sending or restoring a file did on the host. */
+    file?: FileChange;
     finished_at_ms?: number;
     host_id: string;
     hostname: string;
@@ -1658,6 +1771,8 @@ export interface BulkTaskHostResponse {
     result?: BulkExecResult;
     /** Its place in the task. */
     seq: number;
+    /** SSHKeys is what an SSH key task changed on the host. */
+    ssh_keys?: SSHKeyChanges;
     started_at_ms?: number;
     state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown";
     /**
@@ -1686,6 +1801,8 @@ export interface BulkTaskHostView {
      * failed shows its stderr, if it wrote any.
      */
     exit_code?: number;
+    /** File is what sending or restoring a file did on the host. */
+    file?: FileChange;
     finished_at_ms?: number;
     host_id: string;
     hostname: string;
@@ -1704,6 +1821,8 @@ export interface BulkTaskHostView {
     plugin?: BulkInstallReply;
     /** Its place in the task. */
     seq: number;
+    /** SSHKeys is what an SSH key task changed on the host. */
+    ssh_keys?: SSHKeyChanges;
     started_at_ms?: number;
     state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown";
     /**
@@ -1753,12 +1872,24 @@ export interface BulkTaskView {
     created_at_ms: number;
     created_by: string;
     created_by_name?: string;
+    /**
+     * FileUntilMs is until when the file of a finished task that sent one can
+     * be sent again; then the server deletes it.
+     */
+    file_until_ms?: number;
     finished_at_ms?: number;
+    /**
+     * HostUser is the user of the hosts that it runs as, because of the role of
+     * who started it; absent for that of the agent.
+     */
+    host_user?: string;
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install";
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore";
     max_concurrency: number;
+    /** NewHosts: it runs the script on hosts because they are new. */
+    new_hosts?: boolean;
     project_id: string;
     /**
      * Request is what was asked for, on a single task only. For a
@@ -1770,7 +1901,10 @@ export interface BulkTaskView {
      * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
      * granted_capabilities (for an upgrade: beyond each host's own),
      * confirm_scope_change and scope_digest. For package updates:
-     * security_only, and for an install check_id and restart.
+     * security_only, and for an install check_id and restart. For SSH keys:
+     * fingerprints and names (their comments), to add them user and keys, to
+     * remove them last_way_in, to restore files of (a task) and of_kind. For a
+     * file: name, path, size, sha256, owner and mode, and to restore of.
      */
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
@@ -1924,7 +2058,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "host_preparing" | "not_run" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -1949,6 +2083,11 @@ export interface CommandHistoryUse {
     last_unix?: number;
     shell: string;
     username: string;
+}
+
+export interface CommentAlertRequest {
+    /** Body is plain text of at most 2,000 characters. */
+    body: string;
 }
 
 export type CompareState = "present" | "absent" | "unknown";
@@ -2221,6 +2360,13 @@ export interface CreateHostReportRequest {
     values?: boolean;
 }
 
+export interface CreateInvitationRequest {
+    projects?: UserProjectRole[];
+    /** Recipient says whom it is for. Only the list and the activity log show it. */
+    recipient: string;
+    role: string;
+}
+
 export interface CreateProjectRequest {
     name: string;
     slug: string;
@@ -2249,11 +2395,21 @@ export interface CreateResumableScheduleRequest {
 
 export interface CreateRoleRequest {
     description?: string;
+    /**
+     * HostUser is the user of the hosts that people with the role work as,
+     * without it that of the agent; only for a role in projects. It needs
+     * version 1 and kind role: a server before 2.3.0 then refuses it, where it
+     * would leave a field out that it does not know.
+     */
+    host_user?: string;
     is_global?: boolean;
     is_project?: boolean;
+    kind?: string;
     name: string;
     permissions?: string[];
     slug: string;
+    /** Version and Kind make the body a document. */
+    version?: number;
 }
 
 export interface CreateUserRequest {
@@ -2333,6 +2489,25 @@ export interface DeniedJSON {
     /** Error says what went wrong, for people. It may change. */
     error: string;
     permission?: string;
+}
+
+export interface DesktopPolicyRequest {
+    clipboard: boolean;
+    enabled: boolean;
+    ports: string[];
+}
+
+export interface DesktopPolicyResponse {
+    clipboard: boolean;
+    enabled: boolean;
+    ports: string[];
+    /**
+     * Recorded: a desktop that is opened now is recorded with all input. It is not
+     * if a server admin has turned recording off.
+     */
+    recorded: boolean;
+    /** ServerEnabled is the switch of the server; both must be on. */
+    server_enabled: boolean;
 }
 
 export interface DirState {
@@ -2644,8 +2819,6 @@ export interface ExchangeCLICodeResponse {
 }
 
 export interface ExecResponse {
-    /** Error says why the command could not be started, else "". */
-    error: string;
     exit_code: number;
     stderr: string;
     stderr_base64?: string;
@@ -2668,6 +2841,21 @@ export interface ExpectProblemRequest {
     /** Note says why, at most 500 bytes. */
     note: string;
     problem: string;
+}
+
+export interface FileChange {
+    /** Copy is the old file. */
+    copy?: string;
+    old_sha256?: string;
+    /** Path is the file itself, where the path that was asked for is a link. */
+    path: string;
+    /** SHA256 is of the file that is there now, OldSHA256 of the copy. */
+    sha256: string;
+    /**
+     * State is replaced, new (there was none), same (nothing was changed) or
+     * restored.
+     */
+    state: "replaced" | "new" | "same" | "restored";
 }
 
 export interface FileChanges {
@@ -2733,6 +2921,28 @@ export interface FileGroups {
     groups: FileGroup[];
     /** Total may be more than are listed. */
     total: number;
+}
+
+export interface FileSend {
+    agent_ids: string[];
+    /** FileID is the id that the server gave the file (files_hold). */
+    file_id: string;
+    /** Mode is three octal digits. Without it the mode stays; a new file gets 0644. */
+    mode?: string;
+    /** Name is what the file is called where it comes from. It is shown only. */
+    name: string;
+    /**
+     * Owner is a user or user:group. Without it the owner stays; a new file is
+     * that of the agent, root.
+     */
+    owner?: string;
+    /** Path is the full path of the file on the hosts. Its folder must exist. */
+    path: string;
+    /**
+     * Selector is how the hosts were chosen, such as "tag:env=prod". It is
+     * recorded only.
+     */
+    selector?: string;
 }
 
 export interface FileState {
@@ -2945,6 +3155,14 @@ export interface HeldBackPlugin {
     reasons: string[];
     /** The version held back, not the one installed. */
     version: string;
+}
+
+export interface HeldFile {
+    /** ExpiresAtMs is when it is deleted unless a task has taken it. */
+    expires_at_ms: number;
+    id: string;
+    sha256: string;
+    size: number;
 }
 
 export interface HistoryEntry {
@@ -3679,6 +3897,11 @@ export interface HostResponse {
     security_severity_counts?: SeverityCounts;
     /** Tags are the host's tags, ordered by key (list only). */
     tags?: HostTagView[];
+    /**
+     * TakesFiles: a file can be sent to it with others (files_send): it runs
+     * Linux, and the agent is new enough.
+     */
+    takes_files: boolean;
     timezone?: string;
     /**
      * Usage is what the host used in the last minute recorded (#553), as
@@ -3814,6 +4037,35 @@ export interface HostVulnerabilityCheck {
     unknown: number;
 }
 
+export interface HostWorkItem {
+    /**
+     * Automatic: a schedule or a new host began the task, not a person. The user
+     * is then the one who set it up.
+     */
+    automatic: boolean;
+    host_id: string;
+    /** HostUser is as whom it is done on the host; absent for the agent's user. */
+    host_user?: string;
+    /** ID tells the entries apart. */
+    id: string;
+    kind: "terminal" | "shared_terminal" | "desktop" | "shared_desktop" | "download" | "upload" | "command" | "tunnel" | "task";
+    mine: boolean;
+    started_at_ms: number;
+    /** TaskID is there only for who may open the task. */
+    task_id?: string;
+    /** TaskKind is what a task does. */
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore";
+    user_id: string;
+    /** Username is empty for a user that was deleted. */
+    username: string;
+}
+
+export interface HostWorkList {
+    /** Truncated: there is more than the list has. */
+    truncated: boolean;
+    work: HostWorkItem[];
+}
+
 export interface HostauditWarning {
     code: string;
     line?: number;
@@ -3823,6 +4075,11 @@ export interface HostauditWarning {
 
 export interface HostsByTagResult {
     host_ids: string[];
+}
+
+export interface InBothLanguages {
+    en: string;
+    zh: string;
 }
 
 export interface IncompatibleJSON {
@@ -4592,6 +4849,11 @@ export interface IssuedCertItem {
     serial: number;
 }
 
+export interface JoinedByLink {
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+}
+
 export interface Key {
     all_repositories: boolean;
     created_unix?: number;
@@ -4652,11 +4914,37 @@ export interface Line {
     text: string;
 }
 
+export interface LinkAccountRequest {
+    password: string;
+    secret: string;
+    username: string;
+}
+
 export interface LinkBackupRequest {
     /** AccountPassword is that of the caller. */
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+}
+
+export interface LinkPasswordRequest {
+    password: string;
+    secret: string;
+}
+
+export interface LinkPurpose {
+    expires_at: string;
+    kind: "invitation" | "password";
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+    projects: UserProject[];
+    role?: string;
+    /** Username is the user who gets a new password. */
+    username?: string;
+}
+
+export interface LinkRequest {
+    secret: string;
 }
 
 export interface ListActivitiesResponse {
@@ -4696,6 +4984,76 @@ export interface ListenerOwner {
     ppid: number;
     unit?: string;
     user: string;
+}
+
+export interface LogEntry {
+    /** Cut: it was longer. */
+    cut?: boolean;
+    /** Source is the program, the file or the container. */
+    source: string;
+    text: string;
+    /** Time is by the clock of the host, RFC 3339, or "" when it has none. */
+    time?: string;
+}
+
+export interface LogSearchBody {
+    agent_ids: string[];
+    /**
+     * Name is a service of the journal (may be empty), the path of a file, or the
+     * name of a container.
+     */
+    name?: string;
+    /** Selector is how the hosts were chosen, for the activity log only. */
+    selector?: string;
+    since: string;
+    source: "journal" | "file" | "container";
+    text: string;
+    until: string;
+}
+
+export interface LogSearchEnd {
+    entries: number;
+    hosts: number;
+    /** MaskedValues is how many secrets the inventory policy masked. */
+    masked_values: number;
+}
+
+export interface LogSearchEvent {
+    code?: string;
+    error?: string;
+    host?: LogSearchHost;
+    result?: LogSearchEnd;
+}
+
+export interface LogSearchHost {
+    agent_id: string;
+    /**
+     * Code is no_journal, no_file, not_a_file, not_readable, no_container,
+     * no_tool, not_reached (the search ended before its turn), or that of an error.
+     */
+    code?: string;
+    /** Entries are the newest first; those without a time come last. */
+    entries: LogEntry[];
+    error?: string;
+    /** From and Until are what was searched of a partial host, where known. */
+    from?: string;
+    host_id: string;
+    hostname: string;
+    /** OwnOnly: the agent may not read the entries of others in the journal. */
+    own_only?: boolean;
+    /** Skipped: there are files compressed in another way than gzip. */
+    skipped?: boolean;
+    /**
+     * State is done; partial, when Stopped says why not everything was
+     * searched; or failed, when Code says why.
+     */
+    state: "done" | "partial" | "failed";
+    /**
+     * Stopped is entries or bytes (there are more), read (the files are too
+     * large), time or error.
+     */
+    stopped?: "entries" | "bytes" | "read" | "time" | "error";
+    until?: string;
 }
 
 export interface LoginRequest {
@@ -4823,6 +5181,15 @@ export interface McpSettings {
 }
 
 export interface MemberResponse {
+    /** EndsAt is when the access ends by itself, if it does. */
+    ends_at?: string;
+    /**
+     * HostTags are the tags that a host must all have for the member to see it.
+     * Left out for somebody who sees only some hosts themselves.
+     */
+    host_tags?: string[];
+    /** Limited: only some of the project's hosts. */
+    limited?: boolean;
     role: string;
     user_id: string;
     username: string;
@@ -4985,6 +5352,36 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewHostRunView {
+    code?: string;
+    finished_at_ms?: number;
+    script_id: string;
+    script_name: string;
+    seq: number;
+    started_at_ms: number;
+    state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown";
+    /** SucceededLater: a later run of the script did succeed there. */
+    succeeded_later?: boolean;
+    /** TaskID and Seq name its result: the host Seq of that bulk task. */
+    task_id: string;
+    /** Waiting: nothing was sent to the host, and it is tried again. */
+    waiting?: boolean;
+}
+
+export interface NewHostRuns {
+    runs: NewHostRunView[];
+}
+
+export interface NewLinkJSON {
+    expires_at: string;
+    id: string;
+    /**
+     * Secret is shown only here. The link is the address of the server with
+     * /link# and the secret.
+     */
+    secret: string;
+}
+
 export interface NewSecondFactor {
     secret: string;
     /** URI is what the QR code holds. */
@@ -5040,6 +5437,27 @@ export interface OomKill {
     service?: string;
     /** ServiceLimit: the service reached its own limit. */
     service_limit?: boolean;
+}
+
+export interface OpenLinkJSON {
+    created_at: string;
+    expires_at: string;
+    id: string;
+    kind: "invitation" | "password";
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+    /** that the caller cannot see */
+    other_projects: number;
+    projects: UserProject[];
+    recipient?: string;
+    /**
+     * Refused says why the link would not work now: maker, who made it may not
+     * give this any more; changed, a role, project or user in it is not what it was.
+     */
+    refused?: "maker" | "changed";
+    role?: string;
+    /** Username is the user who gets a new password. */
+    username?: string;
 }
 
 export interface OpenTunnelRequest {
@@ -5764,6 +6182,22 @@ export interface ReadHostListsBody {
     section: string;
 }
 
+export interface ReadyScript {
+    /** About says what it does and what it changes on the host. */
+    about: InBothLanguages;
+    id: string;
+    name: InBothLanguages;
+    /** Settings: it does nothing useful before its first lines are filled in. */
+    settings?: boolean;
+    /** Systems are those it was tried on. */
+    systems: string[];
+    text: string;
+}
+
+export interface ReadyScripts {
+    scripts: ReadyScript[];
+}
+
 export interface ReauditRequest {
     auditor_ids?: string[];
     categories?: string[];
@@ -5801,7 +6235,13 @@ export interface RecordingView {
     host_alias?: string;
     host_hostname?: string;
     host_id: string;
+    /**
+     * HostUser is the user of the host that the shell ran as, because of the
+     * role; absent for that of the agent.
+     */
+    host_user?: string;
     id: string;
+    kind: "terminal" | "desktop";
     project_id: string;
     rows: number;
     shell?: string;
@@ -5845,6 +6285,15 @@ export interface RelayPolicy {
 
 export interface RelayPolicyRequest {
     enabled: boolean;
+}
+
+export interface ReleaseAlertsRequest {
+    /** IDs are 1 to 200 alert ids. */
+    ids: string[];
+}
+
+export interface ReleasedAlerts {
+    released: number;
 }
 
 export interface Remote {
@@ -6295,6 +6744,11 @@ export interface RoleChoice {
 export interface RoleDTO {
     created_at: string;
     description?: string;
+    /**
+     * HostUser is the user of the hosts that people with the role work as;
+     * absent for the agent's own, often root.
+     */
+    host_user?: string;
     is_builtin: boolean;
     is_global: boolean;
     is_project: boolean;
@@ -6308,6 +6762,11 @@ export interface RoleDetail {
     created_at: string;
     description?: string;
     document: Record<string, unknown>;
+    /**
+     * HostUser is the user of the hosts that people with the role work as;
+     * absent for the agent's own, often root.
+     */
+    host_user?: string;
     is_builtin: boolean;
     is_global: boolean;
     is_project: boolean;
@@ -6362,6 +6821,46 @@ export interface SSHD {
     version: string | null;
 }
 
+export interface SSHKeyChanges {
+    files?: SSHKeyFile[];
+    /** LastKey are the users who have no key left. */
+    last_key?: string[];
+    /**
+     * Unchecked says that the keys were not collected again after removing, so
+     * that only the change itself says that they are gone.
+     */
+    unchecked?: boolean;
+    /**
+     * Unseen are the settings by which sshd may take keys that nobody looked at:
+     * authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
+     * does not say what it is.
+     */
+    unseen?: string[];
+}
+
+export interface SSHKeyFile {
+    /**
+     * Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+     * or of one that waits no_admin: only accounts that cannot become root could
+     * sign in afterwards.
+     */
+    code?: string;
+    /** Copy is the old file, beside the new one. */
+    copy?: string;
+    error?: string;
+    /** Keys is how many copies were added or removed. */
+    keys?: number;
+    path?: string;
+    /** SHA256 is of the new file: only that one is replaced by the copy again. */
+    sha256?: string;
+    /**
+     * State is changed, there (the key was there already), waiting (for an
+     * approval), left (the key is there after all) or failed.
+     */
+    state: "changed" | "there" | "waiting" | "left" | "failed";
+    user: string;
+}
+
 export interface SSHKeyLastLogin {
     host_us?: number;
     project_us?: number;
@@ -6401,6 +6900,32 @@ export interface SSHKeyView {
     /** Truncated: the options or the comment were cut. */
     truncated?: boolean;
     user?: string;
+}
+
+export interface SSHKeysAdd {
+    agent_ids: string[];
+    /** Keys are lines of .pub files, without options. At most 20. */
+    keys: string[];
+    /**
+     * Selector is how the hosts were chosen, such as "tag:env=prod". It is
+     * recorded only.
+     */
+    selector?: string;
+    /** User is the account that the keys let in. It must exist on each host. */
+    user: string;
+}
+
+export interface SSHKeysRemove {
+    agent_ids: string[];
+    /** Fingerprints are the SHA256 fingerprints of the keys. At most 20. */
+    fingerprints: string[];
+    /**
+     * LastWayIn removes the keys also where nobody can sign in by SSH
+     * afterwards. Without it such a host stays as it is, with the code
+     * needs_approval.
+     */
+    last_way_in?: boolean;
+    selector?: string;
 }
 
 export interface SaveBackupCheckRequest {
@@ -6533,6 +7058,11 @@ export interface ScriptChange {
     interpreter?: "sh" | "bash" | "python3" | "powershell";
     name?: string;
     /**
+     * NewHosts runs it once on each host in scope that is approved after it was
+     * turned on, when the host is online.
+     */
+    new_hosts?: boolean;
+    /**
      * Revision is that of the script the change was made on. When it is not
      * the present one, nothing is changed.
      */
@@ -6553,6 +7083,11 @@ export interface ScriptFields {
      */
     interpreter?: "sh" | "bash" | "python3" | "powershell";
     name?: string;
+    /**
+     * NewHosts runs it once on each host in scope that is approved after it was
+     * turned on, when the host is online.
+     */
+    new_hosts?: boolean;
     /** Schedule is {} to run it only by hand. */
     schedule?: Schedule;
     scope?: AlertScope;
@@ -6584,6 +7119,11 @@ export interface ScriptView {
     /** LastRun is absent before the first. */
     last_run?: BulkTaskView;
     name: string;
+    /**
+     * NewHosts: it also runs once on each host that is approved from now on,
+     * with the same right.
+     */
+    new_hosts?: boolean;
     next_run_at_ms?: number;
     project_id: string;
     /** Revision goes up with every save; a change names the one it is made on. */
@@ -6602,7 +7142,7 @@ export interface ScriptView {
     skipped?: "overlap" | "late" | "no_hosts" | "error";
     skipped_at_ms?: number;
     /**
-     * StoppedAtMs is when the schedule turned itself off, because who saved
+     * StoppedAtMs is when it stopped to run by itself, because who saved
      * the script last may no longer run commands. Saving it starts it again.
      */
     stopped_at_ms?: number;
@@ -6689,7 +7229,8 @@ export interface ServerInfoResponse {
     /** Network identity. */
     public_addr: string;
     /**
-     * Counts over all projects, absent for a token for chosen projects.
+     * Counts over all projects, absent for a token for chosen projects and
+     * for who sees only some hosts of one.
      *
      * SessionCount stays as the legacy "live agent count" alias for
      * backwards-compat with older clients; new fields are
@@ -7142,6 +7683,19 @@ export interface SystemPluginsResponse {
     plugins: SystemPluginInfo[];
 }
 
+export interface TakeAlertsRequest {
+    /** IDs are 1 to 200 alert ids. */
+    ids: string[];
+    /** TakeOver takes also those that somebody else has. */
+    take_over?: boolean;
+}
+
+export interface TakenAlerts {
+    /** Others are those that somebody else has. They stayed as they are. */
+    others: AlertHolder[];
+    taken: number;
+}
+
 export interface TargetExistsJSON {
     /** Code says it for programs, and is stable. */
     code: Code;
@@ -7229,6 +7783,11 @@ export interface TopologyLink {
     b: string;
     /** RTTNs is from B to the server and back, also if A is a host between. */
     rtt_ns?: number;
+    /**
+     * ThroughAnother: B is connected through a host that you do not see, and A is
+     * the server.
+     */
+    through_another?: boolean;
     up: boolean;
 }
 
@@ -7659,6 +8218,8 @@ export interface UserBody {
 
 export interface UserListing {
     id: string;
+    /** JoinedByLink is there for a user who joined with an invitation link. */
+    joined_by_link?: JoinedByLink;
     /** OtherProjects counts the user's projects the caller cannot see. */
     other_projects: number;
     /** Those the caller can see. */
@@ -7670,12 +8231,28 @@ export interface UserListing {
 }
 
 export interface UserProject {
+    /** EndsAt is when the access ends by itself, if it does. */
+    ends_at?: string;
+    /**
+     * HostTags are the tags that a host must all have for the member to see it.
+     * Left out for somebody who sees only some hosts themselves.
+     */
+    host_tags?: string[];
     id: string;
+    /** Limited: only some of the project's hosts. */
+    limited?: boolean;
     name: string;
     role: string;
 }
 
 export interface UserProjectRole {
+    /** EndsAt is when the access ends by itself. Without it, it has no end. */
+    ends_at?: string;
+    /**
+     * HostTags let the user see only hosts that have all of these tags, each
+     * "key" or "key=value". Without them, every host.
+     */
+    host_tags?: string[];
     project_id: string;
     role: string;
 }

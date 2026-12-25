@@ -33,10 +33,17 @@
             "deleteOne": "Delete {{role}}",
             "newSubtitle": "A role is a list of what somebody can do.",
             "where": "Can be given",
-            "slugNote": "For programs. Lowercase letters, digits and hyphens; it never changes."
+            "slugNote": "For programs. Lowercase letters, digits and hyphens; it never changes.",
+            "hostUser": "User of the hosts",
+            "agentUser": "The user of the agent, often root",
+            "hostUserNote": "Terminals, commands, scripts and files on Linux work as this user; where it is missing they are refused, and root is never used instead. Services, and files on other systems, are refused. Not covered: the inventory, reports, port forwarding and remote desktops. A user in the group docker, or with sudo for everything, can become root."
         }
     },
     "users": {
+        "joined": {
+            "title": "Joined",
+            "link": "By a link of {{user}}"
+        },
         "new": {
             "usernameRequired": "username is required",
             "roleRequired": "role is required",
@@ -92,7 +99,12 @@
             "title": "Reset password",
             "description": "All of the user's active sessions are invalidated.",
             "do": "Reset",
-            "password": "New password"
+            "password": "New password",
+            "of": "Reset the password of {{user}}",
+            "how": "How they get a new one",
+            "byLink": "Send a link",
+            "linkDescription": "With the link they set a new password within 24 hours. Then their sessions and tokens end; until then nothing changes.",
+            "factorStays": "The second factor stays: signing in still takes a code."
         },
         "subtitle": "Manage who can log in and what they can do",
         "counts": "{{n}} total, {{admins}} admin, {{operators}} operator",
@@ -246,7 +258,7 @@
             "distributor": "Agent distributor",
             "audit": "Audit log",
             "plugins": "Plugins",
-            "recordings": "Terminal recordings",
+            "recordings": "Recordings",
             "bulk_tasks": "bulk_tasks",
             "alerts": "alerts",
             "resumable": "resumable",
@@ -259,6 +271,7 @@
             "metrics": "metrics",
             "tunnels": "Port forwarding",
             "vulnerabilities": "Known vulnerabilities",
+            "desktops": "Remote desktop",
             "relay": "Hosts behind hosts",
             "backup": "Backup",
             "updates": "New versions"
@@ -303,7 +316,7 @@
             "enrollment.require_approval": "Require admin approval",
             "plugins.allow_unknown_publishers": "Allow unknown plugin publishers",
             "plugins.official_index": "Official plugin directory",
-            "recordings.enabled": "Record terminal sessions",
+            "recordings.enabled": "Record terminals and desktops",
             "recordings.retention_days": "Retention (days)",
             "reports.retention_days": "Host report retention (days)",
             "inspections.retention_days": "Inspection run retention (days)",
@@ -312,6 +325,7 @@
             "metrics.interval_minutes": "Interval (minutes)",
             "metrics.minutes_retention_days": "Detailed usage retention (days)",
             "metrics.hours_retention_days": "Hourly usage retention (days)",
+            "desktops.enabled": "Remote desktop",
             "relay.enabled": "Reach hosts through other hosts",
             "tunnels.enabled": "Port forwarding",
             "tunnels.max_per_user": "Tunnels per user",
@@ -352,8 +366,8 @@
             "enrollment.require_approval": "When on, fresh agent enrollments land in `pending` and can't open a link until an admin approves them. PATs minted with auto_approve=true bypass this regardless of the global setting.",
             "plugins.allow_unknown_publishers": "When off, installing a plugin signed by a publisher key that is not trusted (Plugin publishers; the system key and keys the marketplace lists are trusted implicitly) is refused. Off on fresh deployments; deployments upgraded from before it was added start with it on.",
             "plugins.official_index": "When on, the Marketplace page lists the plugins of the official directory, and the server asks the Platypus website for the list once a day. The website then sees the address of this server. A plugin index set with PLATYPUS_PLUGIN_INDEX is used instead.",
-            "recordings.enabled": "When off, new terminal sessions are not recorded (no cast file, no Recordings entry). Sessions already being recorded finish recording; existing recordings stay viewable.",
-            "recordings.retention_days": "Delete finished recordings (the cast in the object store and the entry) that started more than this many days ago. Checked hourly; recordings still in progress are never deleted. 0 (the default) = keep forever; 90 is a reasonable bound.",
+            "recordings.enabled": "When off, new terminal sessions are not recorded (no file, no Recordings entry), and neither are desktops: the page says so before they open. Sessions already being recorded finish recording; existing recordings stay viewable.",
+            "recordings.retention_days": "Delete finished recordings (the files in the object store and the entry) that started more than this many days ago. Checked hourly; recordings still in progress are never deleted. 0 (the default) = keep forever; 90 is a reasonable bound.",
             "reports.retention_days": "Delete reports on hosts made more than this many days ago. Checked hourly. 0 (the default) = keep forever.",
             "inspections.retention_days": "Delete runs of inspections, with their results, that ended more than this many days ago. Checked hourly. 0 (the default) = keep forever. A run stores one row per host and one more per check that did not pass: a daily run on 1,000 hosts with two such checks each adds about 1.1 million rows a year.",
             "uploads.keep_days": "Give up an upload, and delete its data on the host, after this many days without progress: 1 to 90. For uploads started from now on.",
@@ -361,6 +375,7 @@
             "metrics.interval_minutes": "Record the CPU, memory, disk and network usage of each host this often, 60 at most. 0 = record nothing.",
             "metrics.minutes_retention_days": "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
             "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever.",
+            "desktops.enabled": "Lets projects that turn it on show the desktops of their hosts in the browser. Turning it off ends every open desktop.",
             "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
             "tunnels.enabled": "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
             "tunnels.max_per_user": "How many tunnels a user may have open. 0 = no limit.",
@@ -373,5 +388,44 @@
             "vulnerabilities.download": "While known vulnerabilities are on: get the files once a day from osv-vulnerabilities.storage.googleapis.com and security-metadata.canonical.com, for the distributions that the hosts have. They then see the address of this server. When off, only files that somebody copied into the directory vulnerabilities of the data directory are read.",
             "updates.notice": "The server asks GitHub once a day which versions of Platypus there are. It sends nothing about itself; GitHub sees the address the request comes from."
         }
+    },
+    "links": {
+        "title": "Links not used yet",
+        "whenUsed": "When a link was used is in the activity log.",
+        "how": "How they get in",
+        "invite": "Send an invitation link",
+        "typePassword": "Set a password myself",
+        "description": "Whoever opens the link chooses their own user name and password.",
+        "recipient": "For",
+        "recipientHint": "Only to find the link in the list. They choose the user name and password themselves.",
+        "recipientRequired": "Say whom it is for",
+        "noAdministrator": "An invitation cannot make an administrator: change the role after they have joined.",
+        "create": "Create link",
+        "made": {
+            "invitation": "The invitation is ready",
+            "password": "The link for a new password is ready",
+            "description": "Send it to {{recipient}}. It works once, until {{until}}.",
+            "invitationNote": "Whoever has the link can join, so send it to nobody else. You can take it back in the list.",
+            "passwordNote": "Whoever has the link can set the password, so make sure who asked, and send it to nobody else. You can take it back in the list."
+        },
+        "kind": "Purpose",
+        "kinds": {
+            "invitation": "Invitation",
+            "password": "New password"
+        },
+        "gives": "Gives",
+        "givesPassword": "A new password",
+        "noProject": "No project",
+        "madeBy": "Made by",
+        "nobody": "a deleted user",
+        "until": "Works until",
+        "refused": {
+            "maker": "Does not work: {{user}} may no longer give this",
+            "changed": "Does not work: a role, project or user in it has changed"
+        },
+        "takeBack": "Take back",
+        "takeBackTitle": "Take back the link for {{recipient}}?",
+        "takeBackNote": "It stops working at once. You can make a new one.",
+        "takenBack": "The link no longer works"
     }
 }

@@ -7,6 +7,7 @@
         "components/SecretDialog.tsx": 1,
         "components/StateView.tsx": 1,
         "components/ui/button.tsx": 1,
+        "layout/ShortcutsDialog.tsx": 1,
         "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,
         "pages/fleet/ConflictDecisionDialog.tsx": 1,
         "pages/fleet/enroll/EnrollAgentWizard.tsx": 1,
@@ -14,7 +15,8 @@
         "pages/host/plugins/InstallFromFilesDialog.tsx": 1,
         "pages/host/plugins/InstallFromMarketplaceDialog.tsx": 1,
         "pages/host/plugins/InstallProgressView.tsx": 1,
-        "pages/host/plugins/UpgradePluginDialog.tsx": 1
+        "pages/host/plugins/UpgradePluginDialog.tsx": 1,
+        "pages/recordings/PreviewOverlay.tsx": 1
     },
     "fontSize": {
         "components/ui/input.tsx": 1,
@@ -31,10 +33,11 @@
         "pages/recordings/RecordingThumbnail.tsx": 1
     },
     "rawClipboard": {
-        "lib/clipboard.ts": 1
+        "lib/clipboard.ts": 3
     },
     "rawField": {
         "components/ui/input.tsx": 1,
+        "components/ui/slider.tsx": 1,
         "components/ui/textarea.tsx": 1,
         "pages/host/files/FilePagination.tsx": 2,
         "pages/host/files/FolderArchiveDialog.tsx": 1,

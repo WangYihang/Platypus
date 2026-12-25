@@ -262,6 +262,7 @@ func (h *HostsHandler) GetFileWatch(c *gin.Context) {
 // @Failure     403 {object} deniedJSON "missing inventory:policy"
 // @Failure     404 {object} errorJSON
 // @Security    BearerAuth
+// @x-example   {"entries": [{"path": "/etc/nginx", "severity": "medium", "exclude": ["*.bak"]}]}
 // @Router      /api/v1/projects/{pid}/inventory/file-watch [put]
 func (h *HostsHandler) PutFileWatch(c *gin.Context) {
 	var req operations.PutFileWatchRequest

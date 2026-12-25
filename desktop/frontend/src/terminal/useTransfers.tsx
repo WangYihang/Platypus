@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
 
 import { loadCode } from "@/lib/staleCode";
+import { withTexts } from "@/i18n";
 
 import type { SendTransfer, ServerMessage, Transfer, TransferView } from "./transfer";
 import type TransferPanel from "./TransferPanel";
@@ -28,7 +29,7 @@ export function useTransfers(focusTerminal: () => void): {
     const loading = useRef<Promise<Transfer> | null>(null);
 
     const onMessage = useCallback((message: Message, send: SendTransfer) => {
-        loading.current ??= loadCode(() => Promise.all([import("./transfer"), import("./TransferPanel")])).then(
+        loading.current ??= loadCode(withTexts(() => Promise.all([import("./transfer"), import("./TransferPanel")]), "terminal")).then(
             ([{ Transfer }, { default: Panel }]) => {
                 const transfer = new Transfer(send, (next, outcome = "") => {
                     setView(next);

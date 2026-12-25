@@ -312,7 +312,7 @@ func TestInspectionEnded(t *testing.T) {
 	}
 	e = got[0].body.Events[0]
 	want := "[inspection ended] Baseline: 1 of 1 hosts failed, 1 check newly failed, by scale, "
-	if line := eventLine(storage.ChannelEvent{Event: e.Event, EventData: e.EventData}); !strings.HasPrefix(line, want) {
+	if line := (message{}).eventLine(storage.ChannelEvent{Event: e.Event, EventData: e.EventData}); !strings.HasPrefix(line, want) {
 		t.Errorf("%s, want %s", line, want)
 	}
 

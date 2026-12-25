@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // tmpPrefix starts the name of a Local backend file being written.
@@ -153,11 +154,18 @@ func (l *Local) Delete(_ context.Context, key string) error {
 	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("objstore: delete %s: %w", key, err)
 	}
+	if strings.Count(key, "/") > 1 {
+		_ = os.Remove(filepath.Dir(p)) // the folder of one thing, if it is empty now
+	}
 	return nil
 }
 
+// tmpMaxAge is far longer than any Put takes.
+const tmpMaxAge = 24 * time.Hour
+
 // List walks the directory holding prefix. Dot-files (temporary
-// uploads, probes) and symlinks are skipped.
+// uploads, probes) and symlinks are skipped; what a Put left whose server
+// stopped is deleted.
 func (l *Local) List(ctx context.Context, prefix string, fn func(Info) error) error {
 	if err := checkPrefix(prefix); err != nil {
 		return err
@@ -193,6 +201,9 @@ func (l *Local) walkEntry(p string, d fs.DirEntry, prefix string, fn func(Info) 
 	if strings.HasPrefix(d.Name(), ".") {
 		if d.IsDir() {
 			return filepath.SkipDir
+		}
+		if st, err := d.Info(); err == nil && strings.HasPrefix(d.Name(), tmpPrefix) && time.Since(st.ModTime()) > tmpMaxAge {
+			_ = os.Remove(p)
 		}
 		return nil
 	}

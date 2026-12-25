@@ -33,7 +33,7 @@ import (
 // @Produce     octet-stream,json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
+// @Param       path query string true "Absolute path on the host" example(/var/log/nginx/error.log)
 // @Param       offset query int false "Start at this byte"
 // @Param       length query int false "At most this many bytes; 0 for all"
 // @Param       user query string false "From fs_preview_token"
@@ -66,7 +66,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			badRequest(c, "path query param required")
 			return
 		}
-		d := &fileDownload{c: c, deps: deps.by(caller), files: files, path: path, userID: caller.UserID}
+		d := &fileDownload{c: c, deps: deps.by(caller).on(files), files: files, path: path, userID: caller.UserID}
 		if caller.Grant != nil {
 			d.userID = caller.Grant.MadeBy
 		}

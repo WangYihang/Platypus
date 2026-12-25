@@ -25,6 +25,8 @@ type gatherLimits struct {
 	// budget is when no further page is asked for, which leaves the last
 	// one its time under Timeout.
 	budget time.Duration
+	// pageMS is the time for one page, 0 for what the plugin usually gets.
+	pageMS uint32
 }
 
 var defaultGatherLimits = gatherLimits{warnings: 2000, bytes: 32 << 20, pages: 400, budget: 75 * time.Second}
@@ -45,6 +47,14 @@ type gathered struct {
 	// last one kept, for a collection that stops early.
 	add  func(item string, raw json.RawMessage) error
 	last string
+	// turn, if not nil, says which page comes after one, in place of the plugin.
+	turn func(next string, done bool) (string, bool)
+	// slow, if not nil, says which page comes after one that took all its time.
+	// Without it, that ends the collection with nothing.
+	slow func() (string, bool)
+	// answered: a page came. Until then tookLong is why none did.
+	answered bool
+	tookLong error
 	// seen are the items so far: what changes between two pages may come
 	// again.
 	seen         map[string]bool
@@ -60,6 +70,14 @@ type gatherPage struct {
 	NextCursor string            `json:"next_cursor"`
 	Done       bool              `json:"done"`
 	Truncated  bool              `json:"truncated"`
+}
+
+func (g *gathered) read(raw json.RawMessage) (*gatherPage, error) {
+	pg := &gatherPage{}
+	if err := json.Unmarshal(raw, pg); err != nil {
+		return nil, err
+	}
+	return pg, g.addPage(pg)
 }
 
 func (g *gathered) addPage(pg *gatherPage) error {
@@ -133,10 +151,15 @@ func keep[T any](g *gathered, raw json.RawMessage, to *[]*T, limit int, what str
 }
 
 // pageTimeoutMS is the time for one page. Windows can need more to go through
-// what it knows about updates, and answers in a single one.
+// what it knows about updates, and answers in a single one. A page of containers
+// takes up to three commands, each of 10 seconds at most, and more when one
+// container cannot be read.
 func pageTimeoutMS(pluginID string) uint32 {
-	if pluginID == PackageAuditWindowsPluginID {
+	switch pluginID {
+	case PackageAuditWindowsPluginID:
 		return 90_000
+	case ContainersPluginID:
+		return 40_000
 	}
 	return pluginCallTimeoutMS
 }
@@ -149,37 +172,59 @@ func (g *gathered) gather(
 	g.seen, g.dropped = map[string]bool{}, map[string]int{}
 	// Items that a limit leaves out are remembered too.
 	tooMuch := ""
+	pageMS := cmp.Or(g.limits.pageMS, pageTimeoutMS(pluginID))
 	stopped, err := walkPages("", g.limits.pages, g.limits.budget, func(cursor string) (string, bool, error) {
 		var raw json.RawMessage
 		req := map[string]any{"cursor": cursor, "max_items": gatherPageMaxItems, "max_bytes": pageMaxBytes}
-		if err := callPluginJSON(ctx, svc, agentID, pluginID, method, pageTimeoutMS(pluginID), req, &raw); err != nil {
-			return "", false, oldPlugin(pluginID, err)
+		began := time.Now()
+		if err := callPluginJSON(ctx, svc, agentID, pluginID, method, pageMS, req, &raw); err != nil {
+			late := ctx.Err() == nil && time.Since(began) >= time.Duration(pageMS)*time.Millisecond
+			return g.unanswered(oldPlugin(pluginID, err), late)
 		}
-		var pg gatherPage
-		err := json.Unmarshal(raw, &pg)
-		if err == nil {
-			err = g.addPage(&pg)
-		}
+		g.tookLong, g.answered = nil, true
+		pg, err := g.take(raw, method, each)
 		if err != nil {
-			return "", false, fmt.Errorf("decode %s: %w", method, err)
-		}
-		if each != nil {
-			if err := each(raw); err != nil {
-				return "", false, err
-			}
+			return "", false, err
 		}
 		if g.seenBytes > 2*g.limits.bytes && !pg.Done {
 			tooMuch = fmt.Sprintf("stopped at more than %d MiB", 2*g.limits.bytes>>20)
 			return "", true, nil
 		}
+		if g.turn != nil {
+			next, done := g.turn(pg.NextCursor, pg.Done)
+			return next, done, nil
+		}
 		return pg.NextCursor, pg.Done, nil
 	})
-	if err != nil {
+	if err = cmp.Or(err, g.tookLong); err != nil {
 		return err
 	}
-	stopped = cmp.Or(stopped, tooMuch)
-	g.sumUp(stopped)
+	g.sumUp(cmp.Or(stopped, tooMuch))
 	return nil
+}
+
+// unanswered says what comes after a page that did not. late is one that took
+// all its time.
+func (g *gathered) unanswered(err error, late bool) (string, bool, error) {
+	if !late || g.slow == nil {
+		return "", false, err
+	}
+	if !g.answered {
+		g.tookLong = err
+	}
+	next, done := g.slow()
+	return next, done, nil
+}
+
+func (g *gathered) take(raw json.RawMessage, method string, each func(json.RawMessage) error) (*gatherPage, error) {
+	pg, err := g.read(raw)
+	if err != nil {
+		return nil, fmt.Errorf("decode %s: %w", method, err)
+	}
+	if each != nil {
+		err = each(raw)
+	}
+	return pg, err
 }
 
 // sumUp says what is missing: what comes after the last page, if the

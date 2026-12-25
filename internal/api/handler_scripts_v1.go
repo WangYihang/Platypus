@@ -14,7 +14,7 @@ import (
 type ScriptChange struct {
 	// Revision is that of the script the change was made on. When it is not
 	// the present one, nothing is changed.
-	Revision int64 `json:"revision" binding:"required"`
+	Revision int64 `json:"revision" binding:"required" example:"3"`
 	operations.ScriptFields
 }
 
@@ -38,6 +38,8 @@ func RegisterV1ScriptRoutes(engine *gin.Engine, links *core.AgentLinkService, rb
 	g.GET("/scripts", listScripts(ops))
 	g.POST("/scripts", createScript(ops))
 	g.GET("/script_hosts", scriptHosts(ops))
+	g.GET("/ready_scripts", readyScripts(ops))
+	g.GET("/hosts/:hid/new_host_runs", newHostRuns(ops))
 	g.GET("/scripts/:id", getScript(ops))
 	g.PATCH("/scripts/:id", updateScript(ops))
 	g.DELETE("/scripts/:id", deleteScript(ops))
@@ -81,7 +83,7 @@ func listScripts(ops *operations.Service) gin.HandlerFunc {
 // @Tags        scripts
 // @Produce     json
 // @Param       pid         path  string true  "Project ID"
-// @Param       interpreter query string true  "sh, bash, python3 or powershell"
+// @Param       interpreter query string true  "sh, bash, python3 or powershell" example(bash)
 // @Param       tag         query string false "only hosts with this tag"
 // @Param       not_tag     query string false "only hosts without this tag"
 // @Success     200 {object} operations.ScriptHosts
@@ -100,10 +102,56 @@ func scriptHosts(ops *operations.Service) gin.HandlerFunc {
 	}
 }
 
+// readyScripts lists the scripts that come with the server.
+//
+// @Summary     List the ready-made scripts
+// @Description They come with the server, each with its text and, in English and Chinese, what it
+// @Description does. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.
+// @ID          ready_script_list
+// @Tags        scripts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} operations.ReadyScripts
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/ready_scripts [get]
+func readyScripts(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.ReadyScripts.Do(c.Request.Context(), restCaller(c), &operations.ReadyScriptsRequest{Project: c.Param("pid")})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// newHostRuns lists the scripts that ran on a host because it was new.
+//
+// @Summary     List the scripts that ran on a new host
+// @Description The first one first, each with how it ended. A script with new_hosts runs once on
+// @Description each host that is approved after that was turned on. Needs hosts:exec.
+// @ID          new_host_runs
+// @Tags        scripts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} operations.NewHostRuns
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such host"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/new_host_runs [get]
+func newHostRuns(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.NewHostRuns.Do(c.Request.Context(), restCaller(c), &operations.NewHostRunsRequest{
+			HostTarget: operations.HostTarget{Project: c.Param("pid"), Host: c.Param("hid")},
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
 // createScript saves a new script.
 //
 // @Summary     Create a script
-// @Description With a schedule it also runs by itself, with the right of who saved it last.
+// @Description With a schedule it also runs by itself, with the right of who saved it last. With
+// @Description new_hosts it runs once on each host that is approved from then on.
 // @Description Needs hosts:exec.
 // @ID          script_create
 // @Tags        scripts
@@ -117,6 +165,7 @@ func scriptHosts(ops *operations.Service) gin.HandlerFunc {
 // @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} errorJSON "the project has as many as it may"
 // @Security    BearerAuth
+// @x-example   {"name": "Clean the package cache", "text": "apt-get clean", "interpreter": "sh", "scope": {"tag": "env=prod"}}
 // @Router      /api/v1/projects/{pid}/scripts [post]
 func createScript(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -171,6 +220,7 @@ func getScript(ops *operations.Service) gin.HandlerFunc {
 // @Failure     404 {object} errorJSON "no such script"
 // @Failure     409 {object} errorJSON "somebody saved it meanwhile"
 // @Security    BearerAuth
+// @x-example   {"revision": 3, "text": "apt-get clean && apt-get autoremove -y"}
 // @Router      /api/v1/projects/{pid}/scripts/{id} [patch]
 func updateScript(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {

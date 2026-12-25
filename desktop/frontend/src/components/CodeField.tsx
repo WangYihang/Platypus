@@ -1,3 +1,4 @@
+import { cn } from "@/lib/cn";
 import { useState } from "react";
 
 import Field from "@/components/Field";
@@ -48,6 +49,7 @@ export function SignInCodeField({ step }: { step: SignInCode }) {
                 onChange={step.setCode}
                 error={step.error}
                 hint={t("common:secondFactor.noPhone")}
+                wide
             />
         </>
     );
@@ -62,10 +64,12 @@ interface Props {
     /** Only six digits, no recovery code: a phone then shows its digits. */
     digits?: boolean;
     autoFocus?: boolean;
+    /** As wide as the button below it. */
+    wide?: boolean;
 }
 
 // CodeField takes the six digits of an authenticator app, or a recovery code.
-export default function CodeField({ label, value, onChange, error, hint, digits = false, autoFocus = true }: Props) {
+export default function CodeField({ label, value, onChange, error, hint, digits = false, autoFocus = true, wide = false }: Props) {
     const t = useT();
     return (
         <Field label={label ?? t("common:secondFactor.code")} error={error} hint={hint}>
@@ -75,7 +79,7 @@ export default function CodeField({ label, value, onChange, error, hint, digits 
                 autoCapitalize="none"
                 spellCheck={false}
                 inputMode={digits ? "numeric" : undefined}
-                className="max-w-72 font-mono text-base tracking-widest"
+                className={cn("font-mono text-base tracking-widest", !wide && "max-w-72")}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 aria-invalid={!!error}

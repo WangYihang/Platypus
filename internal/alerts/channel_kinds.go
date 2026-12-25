@@ -19,6 +19,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // Kinds of channels.
@@ -43,6 +44,8 @@ const (
 	// SettingHostDetails is "true" when messages have what is known about
 	// their hosts (HostDetails).
 	SettingHostDetails = "host_details"
+	// SettingWeeklyReport is "true" when the weekly summary has its PDF.
+	SettingWeeklyReport = "weekly_report"
 )
 
 const maxSigningKey = 256
@@ -70,7 +73,7 @@ var channelKinds = map[string]channelKind{
 	ChannelTelegram: {map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}, 30 * time.Second, checkTelegram, sendTelegram},
 	ChannelWeCom:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelWeCom), sendWeCom},
 	ChannelDingTalk: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelDingTalk), sendDingTalk},
-	ChannelEmail:    {map[string]bool{settingRecipients: true}, emailSpacing, checkEmail, sendEmail},
+	ChannelEmail:    {map[string]bool{settingRecipients: true, SettingWeeklyReport: false}, emailSpacing, checkEmail, sendEmail},
 	ChannelNtfy:     {map[string]bool{settingURL: true, settingTopic: true, settingToken: false}, 30 * time.Second, checkNtfy, sendNtfy},
 	ChannelGotify:   {map[string]bool{settingURL: true, settingToken: true}, 30 * time.Second, checkURL(ChannelGotify), sendGotify},
 	ChannelBark:     {map[string]bool{settingURL: true, settingDeviceKey: true}, 30 * time.Second, checkURL(ChannelBark), sendBark},
@@ -152,6 +155,7 @@ const (
 )
 
 func sendJSON(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
+	m.language = translate.English // it is for programs
 	m.listed, m.hosts = m.listed[:min(len(m.listed), maxListed)], m.hosts[:min(len(m.hosts), maxListed)]
 	if settings[SettingHostDetails] != "" {
 		var err error

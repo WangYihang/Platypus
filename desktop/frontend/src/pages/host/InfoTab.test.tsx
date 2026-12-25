@@ -12,6 +12,7 @@ vi.mock("@/lib/api", async (original) => ({
 }));
 vi.mock("@/pages/alerts/mutes/later", () => ({ HostMuted: () => null }));
 vi.mock("./HostProblems", () => ({ default: () => null }));
+vi.mock("./NewHostScripts", () => ({ default: () => null }));
 vi.mock("./HostNote", () => ({ default: () => null }));
 vi.mock("./ControlProof", () => ({ default: () => null }));
 

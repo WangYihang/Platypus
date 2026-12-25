@@ -3,7 +3,8 @@ import type * as api from "@/lib/api/schema.gen";
 import { world } from "../world/current";
 import { MINUTE, ago, iso, now } from "../world/time";
 import { fleet, hostByID, perProject } from "../world/world";
-import { P, type Routes, notFound } from "./server";
+import { lets } from "./pages";
+import { type Call, P, type Routes, notFound } from "./server";
 
 const named = (name: string) => fleet.find((h) => h.facts.name === name)!;
 
@@ -16,7 +17,14 @@ const tunnelsIn = perProject(({ tunnel: { open } }): api.TunnelResponse[] => {
     return [{ id: "tunnel-1", host_id: through.id, hostname: through.facts.name, mode: "ports", user_id: open.who.id, username: open.who.name, started_at: iso(Math.max(ago(47 * MINUTE + 12), world.clock.workday(1, "09:00:00"))) }];
 });
 
+/** Who works on a host now: of what others do, the demo has only tunnels. */
+const work = ({ at, query }: Call): api.HostWorkList => ({
+    truncated: false,
+    work: tunnelsIn(at.project).filter((t) => lets(query, "host_id", t.host_id)).map((t) => ({ id: t.id, host_id: t.host_id, kind: "tunnel", automatic: false, mine: t.user_id === world.visitor.id, started_at_ms: Date.parse(t.started_at), user_id: t.user_id, username: t.username })),
+});
+
 export const tunnelRoutes: Routes = {
+    [`GET ${P}/host_work`]: work,
     [`GET ${P}/tunnels`]: ({ at }) => ({ tunnels: tunnelsIn(at.project) }),
     [`GET ${P}/tunnel_policy`]: ({ at }) => policies(at.project),
     [`PUT ${P}/tunnel_policy`]: async (c) => {

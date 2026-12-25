@@ -159,17 +159,21 @@ func (s *Service) registerInventoryCompare() {
 	s.CompareHosts = define(s, Spec{
 		Name:   "compare_hosts",
 		Action: authz.InventoryRead,
+		Reach:  ReachFiltered,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.compare"},
 	}, s.compareHosts(false))
 	s.ExportHostComparison = define(s, Spec{
 		Name:        "export_host_comparison",
 		Action:      authz.InventoryRead,
+		Reach:       ReachFiltered,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.compare.export"},
 	}, s.compareHosts(true))
 	s.ReadHostLists = define(s, Spec{
 		Name:        "read_host_lists",
 		Action:      authz.RPCInvoke,
+		Reach:       ReachFiltered,
+		HostUser:    HostUserReport,
 		SideEffect:  Additive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.compare.read"},
@@ -224,7 +228,7 @@ func (s *Service) compareHosts(export bool) RunFunc[CompareHostsRequest, Compari
 		if err != nil {
 			return nil, err
 		}
-		hosts, err := s.namedHosts(ctx, req.Project, req.HostIDs, MinCompareHosts)
+		hosts, err := s.namedHosts(ctx, c.visible(), req.Project, req.HostIDs, MinCompareHosts)
 		if err != nil {
 			return nil, err
 		}
@@ -284,10 +288,14 @@ func compareBoundsFor(c *Call, req *CompareHostsRequest, export bool) compareBou
 
 // namedHosts are the project's hosts with these ids, in their order and
 // each once: at least least of them, at most MaxCompareHosts.
-func (s *Service) namedHosts(ctx context.Context, project string, ids []string, least int) ([]*storage.Host, error) {
+func (s *Service) namedHosts(ctx context.Context, reach storage.HostReach, project string, ids []string, least int) ([]*storage.Host, error) {
 	ids = distinct(ids, func(id string) string { return id })
 	if len(ids) < least || len(ids) > MaxCompareHosts {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%d different host ids given; it takes %d to %d", len(ids), least, MaxCompareHosts)
+	}
+	seen, err := s.db.Hosts().Reached(ctx, reach, ids...)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
 	}
 	hosts := make([]*storage.Host, len(ids))
 	for i, id := range ids {
@@ -295,7 +303,7 @@ func (s *Service) namedHosts(ctx context.Context, project string, ids []string, 
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "host lookup", Err: err}
 		}
-		if err != nil || h.ProjectID != project || h.ArchivedAt != nil {
+		if err != nil || !seen[id] || h.ProjectID != project || h.ArchivedAt != nil {
 			return nil, Errorf(apierror.CodeNotFound, "host %q is not in this project, or is archived", id)
 		}
 		hosts[i] = h
@@ -452,7 +460,7 @@ func (s *Service) readHostLists(ctx context.Context, c *Call, req *ReadHostLists
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "live agent links not configured")
 	}
-	hosts, err := s.namedHosts(ctx, req.Project, req.HostIDs, 1)
+	hosts, err := s.namedHosts(ctx, c.visible(), req.Project, req.HostIDs, 1)
 	if err != nil {
 		return nil, err
 	}

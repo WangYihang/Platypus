@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -38,6 +39,9 @@ func (h *ProjectsHandler) WithTunnels(ts *operations.Tunnels) *ProjectsHandler {
 	return h
 }
 
+// RunMemberEnds is work of the leader (operations.Service.RunMemberEnds).
+func (h *ProjectsHandler) RunMemberEnds(ctx context.Context) { h.ops.RunMemberEnds(ctx) }
+
 // WithDeletion gives the deletion of a project what it needs outside the
 // database: the agents' links, the recordings and the project that cannot be
 // deleted (operations.Deps.CertProject).
@@ -53,14 +57,59 @@ func NewProjectsHandler(db *storage.DB) *ProjectsHandler {
 }
 
 type createProjectRequest struct {
-	Name string `json:"name" binding:"required"`
-	Slug string `json:"slug" binding:"required"`
+	Name string `json:"name" binding:"required" example:"Web shop"`
+	Slug string `json:"slug" binding:"required" example:"web-shop"`
 }
 
 type addMemberRequest struct {
 	UserID   string `json:"user_id,omitempty"`
-	Username string `json:"username,omitempty"`
-	Role     string `json:"role" binding:"required"`
+	Username string `json:"username,omitempty" example:"alice"`
+	Role     string `json:"role" binding:"required" example:"operator"`
+	// EndsAt is when the access ends by itself. Without it, a member keeps the
+	// end they have, and a new one has none.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
+	// NoEnd takes the end away.
+	NoEnd bool `json:"no_end,omitempty"`
+	// HostTags let the member see only hosts that have all of these tags, each
+	// "key" or "key=value". Without them, a member keeps the ones they have, and a
+	// new one sees every host.
+	HostTags []string `json:"host_tags,omitempty" example:"role=web"`
+	// AllHosts takes the limit to chosen hosts away.
+	AllHosts bool `json:"all_hosts,omitempty"`
+}
+
+// memberHosts are the hosts that a member sees, in an answer.
+type memberHosts struct {
+	// Limited: only some of the project's hosts.
+	Limited bool `json:"limited,omitempty"`
+	// HostTags are the tags that a host must all have for the member to see it.
+	// Left out for somebody who sees only some hosts themselves.
+	HostTags []string `json:"host_tags,omitempty"`
+}
+
+func hostsOfMember(l storage.HostLimit) memberHosts {
+	tags, _ := l.Tags()
+	return memberHosts{Limited: len(l) > 0, HostTags: tags}
+}
+
+// memberEnd is the end in a request; the zero time for none.
+func memberEnd(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	end := t.UTC().Truncate(time.Millisecond) // as it is stored
+	if end.IsZero() {
+		return time.UnixMilli(1).UTC() // the year 1 is long ago, and must not read as "none"
+	}
+	return end
+}
+
+// endsAt is an end in an answer; nil for none.
+func endsAt(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }
 
 type projectResponse struct {
@@ -92,6 +141,9 @@ type memberResponse struct {
 	UserID   string    `json:"user_id"`
 	Username string    `json:"username"`
 	Role     user.Role `json:"role" swaggertype:"string"`
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
+	memberHosts
 }
 
 func (h *ProjectsHandler) toProjectResponse(p *storage.Project) projectResponse {
@@ -225,7 +277,7 @@ func (h *ProjectsHandler) Delete(c *gin.Context) {
 // PATCH that omits the key must not silently turn the opt-in off.
 type updateProjectRequest struct {
 	AISummariesEnabled *bool   `json:"ai_summaries_enabled,omitempty"`
-	LogForwardLevel    *string `json:"log_forward_level,omitempty"`
+	LogForwardLevel    *string `json:"log_forward_level,omitempty" example:"warn"`
 }
 
 // Update handles PATCH /projects/:pid: the AI-summary opt-in and the
@@ -290,10 +342,13 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 // and every permission of the role given. The body names the user by
 // user_id, or by username, which only adds someone who is no member yet.
 //
-// @Summary     Add a member, or change their role
+// @Summary     Add a member, or change their role, the end of their access or their hosts
 // @Description Name the user by user_id or by username; by username only somebody who is
 // @Description not a member yet. The caller must hold every permission of the role, and
-// @Description of the role the member has. Needs projects:settings.
+// @Description of the role the member has; one whose own access ends gives and changes nothing
+// @Description that lasts longer. With ends_at the access ends by itself. With host_tags the member
+// @Description sees only the hosts with all of these tags, and what is about the whole project is
+// @Description refused. Needs projects:settings.
 // @ID          add_project_member
 // @Tags        projects
 // @Accept      json
@@ -301,10 +356,10 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       body body addMemberRequest true "The user and the role"
 // @Success     204
-// @Failure     400 {object} errorJSON "invalid body or role, or no user has the username"
+// @Failure     400 {object} errorJSON "invalid body or role, an end that has passed, or no user has the username"
 // @Failure     403 {object} deniedJSON "missing projects:settings"
 // @Failure     404 {object} errorJSON "no such project or user"
-// @Failure     409 {object} errorJSON "a member already, or the last admin of the project"
+// @Failure     409 {object} errorJSON "a member already, or the last admin whose access has no end and no limit"
 // @Failure     429 {object} errorJSON "too many added by username; Retry-After says how long to wait"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/members [post]
@@ -314,9 +369,28 @@ func (h *ProjectsHandler) AddMember(c *gin.Context) {
 		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{Project: c.Param("pid")}), "%s", err)
 		return
 	}
-	_, err := h.ops.AddMember.Do(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{
-		Project: c.Param("pid"), UserID: req.UserID, Username: req.Username, Role: req.Role,
-	})
+	op := &operations.AddMemberRequest{Project: c.Param("pid"), UserID: req.UserID, Username: req.Username, Role: req.Role}
+	if req.EndsAt != nil || req.NoEnd {
+		end := memberEnd(req.EndsAt)
+		op.EndsAt = &end
+	}
+	if len(req.HostTags) > 0 || req.AllHosts {
+		op.HostTags = &req.HostTags
+	}
+	var wrong string
+	switch {
+	case req.EndsAt != nil && req.NoEnd:
+		wrong = "give either ends_at or no_end"
+	case len(req.HostTags) > 0 && req.AllHosts:
+		wrong = "give either host_tags or all_hosts"
+	case req.HostTags != nil && len(req.HostTags) == 0 && !req.AllHosts:
+		wrong = "host_tags is empty: all_hosts gives every host"
+	}
+	if wrong != "" {
+		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), op), "%s", wrong)
+		return
+	}
+	_, err := h.ops.AddMember.Do(c.Request.Context(), restCaller(c), op)
 	if err != nil {
 		writeError(c, err)
 		return
@@ -369,7 +443,7 @@ func (h *ProjectsHandler) ListMembers(c *gin.Context) {
 	}
 	out := make([]memberResponse, 0, len(res.Members))
 	for _, m := range res.Members {
-		out = append(out, memberResponse{UserID: m.UserID, Username: m.Username, Role: m.Role})
+		out = append(out, memberResponse{UserID: m.UserID, Username: m.Username, Role: m.Role, EndsAt: endsAt(m.EndsAt), memberHosts: hostsOfMember(m.Hosts)})
 	}
 	c.JSON(http.StatusOK, gin.H{"members": out})
 }

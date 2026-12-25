@@ -1,6 +1,6 @@
 import { type ComponentType, type ReactNode, Suspense, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowUpCircle, Cable, Layers, PackageCheck, Puzzle, Tag, Terminal } from "lucide-react";
+import { ArrowUpCircle, Cable, FileUp, KeyRound, Layers, PackageCheck, Puzzle, Tag, Terminal } from "lucide-react";
 import { toast } from "sonner";
 
 import { asDialog, lazyPart } from "@/components/lazyPart";
@@ -17,17 +17,18 @@ import { humanizeError } from "@/lib/humanizeError";
 import type { Permission } from "@/lib/permissions";
 import { useAccess } from "@/lib/useAccess";
 
-import BulkConnectDialog from "./BulkConnectDialog";
-import BulkExecDialog from "./BulkExecDialog";
-import BulkTagDialog from "./BulkTagDialog";
-import BulkUpdatesDialog from "./BulkUpdatesDialog";
-import BulkUpgradeDialog from "./BulkUpgradeDialog";
 import { type BulkDialogProps } from "./BulkStartDialog";
 import { selectorLabel } from "./bulkTargets";
 import { type TextKey, useT, withTexts } from "@/i18n";
 
-// Loaded when somebody opens it: it brings the permissions of plugins with it.
+const BulkAddKeyDialog = lazyPart(withTexts(() => import("./BulkAddKeyDialog"), "hosts", "plugins"), asDialog);
+const BulkConnectDialog = lazyPart(withTexts(() => import("./BulkConnectDialog"), "hosts", "plugins"), asDialog);
+const BulkExecDialog = lazyPart(withTexts(() => import("./BulkExecDialog"), "hosts", "plugins"), asDialog);
 const BulkInstallPluginDialog = lazyPart(withTexts(() => import("./BulkInstallPluginDialog"), "hosts", "plugins"), asDialog);
+const BulkSendFileDialog = lazyPart(withTexts(() => import("./BulkSendFileDialog"), "hosts", "plugins"), asDialog);
+const BulkTagDialog = lazyPart(withTexts(() => import("./BulkTagDialog"), "hosts"), asDialog);
+const BulkUpdatesDialog = lazyPart(withTexts(() => import("./BulkUpdatesDialog"), "hosts", "plugins"), asDialog);
+const BulkUpgradeDialog = lazyPart(withTexts(() => import("./BulkUpgradeDialog"), "hosts", "plugins"), asDialog);
 
 export interface BulkAction {
     label: TextKey;
@@ -43,6 +44,8 @@ const BULK_ACTIONS: readonly BulkAction[] = [
     { label: "hosts:bulk.exec.menu", Icon: Terminal, Dialog: BulkExecDialog, needs: "hosts:exec" },
     { label: "hosts:bulk.connect.menu", Icon: Cable, Dialog: BulkConnectDialog, needs: "hosts:exec" },
     { label: "hosts:bulk.updates.menu", Icon: PackageCheck, Dialog: BulkUpdatesDialog, needs: "hosts:exec" },
+    { label: "hosts:bulk.addKey.menu", Icon: KeyRound, Dialog: BulkAddKeyDialog, needs: "hosts:exec" },
+    { label: "hosts:bulk.sendFile.menu", Icon: FileUp, Dialog: BulkSendFileDialog, needs: "files:write" },
     { label: "hosts:bulk.tag.menu", Icon: Tag, Dialog: BulkTagDialog, needs: "hosts:annotate" },
     { label: "hosts:bulk.upgrade.menu", Icon: ArrowUpCircle, Dialog: BulkUpgradeDialog, needs: "hosts:upgrade" },
     { label: "hosts:bulk.install.menu", Icon: Puzzle, Dialog: BulkInstallPluginDialog, needs: "plugins:manage" },
@@ -68,7 +71,7 @@ export function useBulkActions(projectID: string): BulkActions {
         actions: BULK_ACTIONS.filter((a) => can(a.needs)),
         start: (action, hosts, selector = "") => setOpen({ action, hosts, selector, key: Date.now() }),
         dialog: open && (
-            <Suspense>
+            <Suspense fallback={null}>
                 <open.action.Dialog
                     key={open.key}
                     projectID={projectID}

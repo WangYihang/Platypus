@@ -47,7 +47,9 @@ authenticator app. Each user turns it on under **Account → Sign-in**.
 - **Recovery codes**, ten, are shown at setup. Each replaces the app for one
   sign-in. Keep them where the phone is not.
 - **Somebody lost the phone and the codes**: an administrator removes the
-  second factor under **Admin → Users**. Make sure who is asking, for example
+  second factor under **Admin → Users**. A
+  [link for a new password](permissions.md#links-to-join-and-for-a-new-password)
+  does not remove it. Make sure who is asking, for example
   by calling them.
 - **The last administrator lost them**: run
   `platypus-server user remove-second-factor NAME` on the server, with its
@@ -144,11 +146,15 @@ network you trust.
   [cloud's metadata address](port-forwarding.md#what-to-know-before), and with
   it the credentials of cloud machines: list only what is needed. An agent
   started with `--no-forwarding` never forwards.
+- [Remote desktop](remote-desktop.md) is off. Once it is on for the server and a
+  project, only administrators can open desktops, until you give another role
+  `desktops:open`. A desktop may be the open session of somebody else. Leave
+  *Send the clipboard* off where text must not leave the hosts.
 - [Hosts behind other hosts](hosts-behind-hosts.md) is off. Once it is on for the
   server and a project, every host of the project listens on port 7420: open it
   between the hosts only. An agent started with `--no-relay` never connects others.
-- *Admin → Settings → Terminal recordings* sets which terminals are
-  recorded. Changes are in the activity log; it can be downloaded.
+- *Admin → Settings → Recordings* sets whether terminals and
+  [desktops](remote-desktop.md#the-recording) are recorded. Changes are in the activity log; it can be downloaded.
 
 ## Stay up to date
 

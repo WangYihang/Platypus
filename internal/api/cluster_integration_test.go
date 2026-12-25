@@ -24,6 +24,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/resumable"
+	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -126,7 +127,7 @@ func (c *itCluster) start(id string) *itReplica {
 	engine := gin.New()
 	RegisterWebSocketRoutes(engine, r.auth, r.notify)
 	RegisterV2AgentRPCRoutes(engine, r.links, rbac)
-	RegisterV2TerminalRoute(engine, r.links, rbac, recMgr)
+	RegisterV2TerminalRoute(engine, r.links, rbac, recMgr, share.NewHub())
 	want, err := storage.ExpectedSchemaVersion()
 	if err != nil {
 		t.Fatal(err)
@@ -349,7 +350,7 @@ func TestMultiReplicaCluster(t *testing.T) {
 	// is writing; a recording left by a dead replica is failed.
 	var live *storage.TerminalRecording
 	itEventually(t, 5*time.Second, "c's recording row", func() bool {
-		recs, _, _ := a.db.TerminalRecordings().List(ctx, storage.RecordingFilter{AgentID: agentID})
+		recs, _, _ := a.db.TerminalRecordings().List(ctx, storage.AllHosts(), storage.RecordingFilter{AgentID: agentID})
 		if len(recs) == 1 {
 			live = recs[0]
 		}

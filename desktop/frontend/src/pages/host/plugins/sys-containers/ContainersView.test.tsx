@@ -7,6 +7,8 @@ import type { Container } from "@/lib/api";
 import { ApiError } from "@/lib/apiError";
 import { authJSON } from "@/lib/auth";
 import type { Permission } from "@/lib/permissions";
+import { rememberShell, rememberedShell } from "@/lib/terminalShells";
+import { useTerminals } from "@/terminal/terminals";
 import { accessAs } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -14,6 +16,7 @@ import { type HostContextValue, HostContextProvider } from "../../HostContext";
 import ContainersView from "./ContainersView";
 
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), authJSON: vi.fn() }));
+vi.mock("@/lib/servers", async (orig) => ({ ...(await orig<typeof import("@/lib/servers")>()), getActiveServerId: () => "srv1" }));
 
 const ID = "a".repeat(64);
 const container = (over: Partial<Container> = {}) => ({
@@ -39,7 +42,7 @@ function show({ items = [container()], access = ["files:read", "hosts:exec"], ag
         }
         return call.includes("inventory/status") ? { online: true, schedule_interval_seconds: 0, kinds: [] } : {};
     });
-    const host = { host: {}, access: accessAs(access), live, installed: null } as unknown as HostContextValue;
+    const host = { host: { id: "h1", hostname: "web-1" }, access: accessAs(access), live, installed: null } as unknown as HostContextValue;
     return renderWithQueryClient(
         <MemoryRouter>
             <HostContextProvider value={host}>
@@ -48,6 +51,17 @@ function show({ items = [container()], access = ["files:read", "hosts:exec"], ag
         </MemoryRouter>,
     );
 }
+
+it("does not say that all was read when a runtime could not be asked", async () => {
+    const audit = { collected: true, runtimes: [{ runtime: "docker", status: "denied" }], states: {}, findings: [], warnings: [] };
+    for (const incomplete of [true, false]) {
+        answers = { "GET /containers/": () => ({ containers: [], images: [], total: 0 }), "GET /containers": () => ({ ...audit, incomplete }) };
+        const { unmount } = show();
+        await screen.findByText("Coverage");
+        expect(screen.queryAllByText("Every container and image that was found could be read.")).toHaveLength(incomplete ? 0 : 1);
+        unmount();
+    }
+});
 
 const button = (name: string | RegExp) => screen.findByRole("button", { name });
 async function choose(action: string) {
@@ -90,14 +104,33 @@ describe("a container's buttons", () => {
         expect(await screen.findByText(/systemd runs this container/)).toBeInTheDocument();
     });
 
+    it("open a terminal in it, whose shell is no habit of the host", async () => {
+        rememberShell("h1", "/bin/zsh");
+        show();
+        fireEvent.click(await button("Terminal in web"));
+        const [shell] = useTerminals.getState().shells;
+        expect(shell).toMatchObject({ container: { id: ID, name: "web" }, label: "web · web-1", shell: "" });
+        useTerminals.getState().setStartedShell(shell!.id, "/bin/sh");
+        expect(rememberedShell("h1")).toBe("/bin/zsh");
+    });
+
+    it("open none in one that is paused", async () => {
+        show({ items: [container({ state: "paused" })] });
+        const terminal = await button("Terminal in web");
+        expect(terminal).toBeDisabled();
+        expect(terminal.parentElement?.title).toBe("The container does not run");
+    });
+
     it.each([
         ["may not", { access: [] }, /./],
         ["the host is offline", { live: false }, /offline/],
     ])("are off when the caller %s", async (_, how, why) => {
         show(how);
-        const logs = await button("Logs of web");
-        expect(logs).toBeDisabled();
-        expect(logs.parentElement?.title).toMatch(why);
+        for (const name of ["Logs of web", "Terminal in web"]) {
+            const off = await button(name);
+            expect(off).toBeDisabled();
+            expect(off.parentElement?.title).toMatch(why);
+        }
         expect(await button("Actions for web")).toBeDisabled();
     });
 

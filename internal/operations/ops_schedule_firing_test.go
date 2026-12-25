@@ -69,7 +69,7 @@ func (f *scheduleFixture) tick(t *testing.T) {
 
 func (f *scheduleFixture) jobsOf(t *testing.T, scheduleID string) []*storage.ResumableJob {
 	t.Helper()
-	jobs, err := f.db.ResumableJobs().List(context.Background(), storage.ResumableJobFilter{ProjectID: "A", PluginID: "p-" + scheduleID})
+	jobs, err := f.db.ResumableJobs().List(context.Background(), storage.AllHosts(), storage.ResumableJobFilter{ProjectID: "A", PluginID: "p-" + scheduleID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,11 +146,50 @@ func TestScheduleFiringReauthorizesCreator(t *testing.T) {
 	}
 }
 
+// A schedule for all hosts is for those that its creator sees now; one for a
+// host that they do not see stops, as one for a host that is gone.
+func TestScheduleFiringOfALimit(t *testing.T) {
+	f := newScheduleFixture(t)
+	ctx, op := t.Context(), f.callers["operator"]
+	web := mkTestHost(t, f.fixture, "A", "web", "ag-web")
+	if err := f.db.Hosts().Approve(ctx, web.ID, "u-a-admin", "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Hosts().SetAgentSupport(ctx, web.AgentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeatureContinuation}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.HostAnnotations().SetTag(ctx, web.ID, "A", "role", "web", "admin", 1); err != nil {
+		t.Fatal(err)
+	}
+	f.schedule(t, "s-all", op.UserID)
+	f.schedule(t, "s-hidden", op.UserID)
+	for _, q := range []string{
+		`UPDATE resumable_job_schedules SET agent_id = '' WHERE id = 's-all'`,
+		`UPDATE project_members SET host_tags = '["role=web"]' WHERE user_id = '` + op.UserID + `'`,
+	} {
+		if _, err := f.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.tick(t)
+	if jobs := f.jobsOf(t, "s-all"); len(jobs) != 1 || jobs[0].HostID != web.ID {
+		t.Errorf("for all hosts: %+v", jobs)
+	}
+	if jobs := f.jobsOf(t, "s-hidden"); len(jobs) != 0 {
+		t.Errorf("for the hidden host: %+v", jobs)
+	}
+	for id, on := range map[string]bool{"s-all": true, "s-hidden": false} {
+		if sc, err := f.db.ResumableJobs().GetSchedule(ctx, id); err != nil || sc.Enabled != on {
+			t.Errorf("%s = %+v, %v", id, sc, err)
+		}
+	}
+}
+
 // startRow returns a resumable_job.start row of project A with outcome.
 func startRow(t *testing.T, db *storage.DB, outcome string) *storage.Activity {
 	t.Helper()
 	pid := "A"
-	rows, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{ProjectID: &pid, Actions: []string{"resumable_job.start"}})
+	rows, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid, Actions: []string{"resumable_job.start"}})
 	if err != nil {
 		t.Fatal(err)
 	}

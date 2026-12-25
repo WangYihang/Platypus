@@ -95,9 +95,24 @@ are shown as they are sent. The same test covers both groups.
 The server makes the PDF and the HTML of a [host report](../host-report.md) in
 the reader's language itself. The texts of its own are in
 `internal/hostreport/texts/zh-CN.json`, by the English that the code has. The
-sections, findings and words are those of the web UI, copied by
-`go test ./scripts/finding_texts -update`; that test fails while the copy is
+sections, findings and words are those of the web UI, copied to
+`internal/translate/web-ui.zh-CN.json` by `go test ./scripts/finding_texts -update`; that test fails while the copy is
 old.
+
+The messages of alert channels take their sentences from the same copy. Words of
+their own are in `internal/alerts/words.go`, and those of the server's Feishu bot
+in `internal/notify/words.go`, each with its English and Chinese side by side:
+`translate.Both("Open host", "查看主机")`. The details of
+problems, which `internal/hostfacts` writes and the database keeps in English, have
+their forms in `details.json` beside `findings.json`, for the web UI (`lib/detailText`)
+and, copied by `go test ./scripts/finding_texts -update`, for the server. The tests of the
+collectors name those that are missing. A form needs an example in
+`internal/translate/testdata/details.json`, with which both are tested. After adding a kind of alert or an event:
+
+1. Give it an example in `internal/alerts/words_test.go`; the test names the kinds
+   and events that have none, and the lines without Chinese.
+2. `go test ./internal/alerts -run WordsInBothLanguages -update` writes all messages
+   in both languages to `internal/alerts/testdata/messages.txt`. Read them there.
 
 ## What stays as it is
 
@@ -153,7 +168,7 @@ the English for what it means and write that; do not follow its sentences.
 | terminal, recording | 终端, 录像 | |
 | file transfer, upload, download | 文件传输, 上传, 下载 | |
 | alert, rule, channel | 告警, 规则, 渠道 | |
-| acknowledge, resolved, open | 确认, 已恢复, 未处理 | of an alert |
+| acknowledge, resolved, open | 确认, 已恢复, 未确认 | of an alert |
 | inventory | 主机资产 | |
 | bulk task | 批量任务 | |
 | tag, note | 标签, 备注 | |

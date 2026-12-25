@@ -140,7 +140,7 @@ func TestReadWait(t *testing.T) {
 			t.Logf("skipped: %v", err)
 			continue
 		}
-		f, err := openFileChecked(path, nil)
+		f, err := rwCtx("/").openFSRead(path)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -56,7 +56,7 @@ func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
+// @Param       path query string true "Absolute path on the host" example(/srv/www/index.html)
 // @Param       append query bool false "Add to the end of the file instead of replacing it"
 // @Param       mkdirs query bool false "Create missing directories"
 // @Param       body body string true "The bytes of the file"
@@ -94,7 +94,7 @@ func v2FileUpload(ops *operations.Service, audit *operations.TransferAudit) gin.
 		if err != nil {
 			failure = endReason(c.Request.Context(), err)
 		}
-		audit.By(caller).Access(files.Host, "upload.file", path, failure, map[string]any{"bytes_transferred": sent, "append": appendMode})
+		audit.By(caller).On(files).Access(files.Host, "upload.file", path, failure, map[string]any{"bytes_transferred": sent, "append": appendMode})
 		if err != nil {
 			writeCutError(c, err)
 			return

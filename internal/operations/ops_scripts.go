@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/readyscripts"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -63,7 +64,10 @@ type ScriptView struct {
 	// who saved the script last.
 	Schedule    *storage.Schedule `json:"schedule,omitempty"`
 	NextRunAtMs int64             `json:"next_run_at_ms,omitempty"`
-	// StoppedAtMs is when the schedule turned itself off, because who saved
+	// NewHosts: it also runs once on each host that is approved from now on,
+	// with the same right.
+	NewHosts bool `json:"new_hosts,omitempty"`
+	// StoppedAtMs is when it stopped to run by itself, because who saved
 	// the script last may no longer run commands. Saving it starts it again.
 	StoppedAtMs int64 `json:"stopped_at_ms,omitempty"`
 	// Skipped is why the latest run, due at SkippedAtMs, was left out:
@@ -101,6 +105,9 @@ type ScriptFields struct {
 	Scope      *storage.AlertScope `json:"scope,omitempty"`
 	// Schedule is {} to run it only by hand.
 	Schedule *storage.Schedule `json:"schedule,omitempty"`
+	// NewHosts runs it once on each host in scope that is approved after it was
+	// turned on, when the host is online.
+	NewHosts *bool `json:"new_hosts,omitempty"`
 }
 
 // CreateScriptRequest adds a script.
@@ -126,7 +133,7 @@ type RunScriptRequest struct {
 	// Revision, unless it is 0, is the only one to run.
 	Revision int64
 
-	scheduled bool
+	scheduled, newHosts bool
 }
 
 // ScriptHostsRequest asks where a script of these fields would run.
@@ -145,6 +152,16 @@ type ScriptHosts struct {
 	LeftOut int `json:"left_out"`
 }
 
+// ReadyScriptsRequest asks for the scripts that come with the server.
+type ReadyScriptsRequest struct{ Project string }
+
+func (r *ReadyScriptsRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// ReadyScripts are the scripts that come with the server.
+type ReadyScripts struct {
+	Scripts []readyscripts.ReadyScript `json:"scripts"`
+}
+
 // DeletedScript is the answer to deleting one.
 type DeletedScript struct {
 	Deleted bool `json:"deleted"`
@@ -154,20 +171,21 @@ func (s *Service) registerScripts() {
 	audit := func(action string, reads bool) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryCommand, Action: action, Reads: reads}
 	}
-	s.ListScripts = define(s, Spec{Name: "script_list", Action: authz.HostsExec, Audit: audit("script.list", true)}, s.listScripts)
-	s.GetScript = define(s, Spec{Name: "script_get", Action: authz.HostsExec, Audit: audit("script.get", true)}, s.getScript)
-	s.ScriptHosts = define(s, Spec{Name: "script_hosts", Action: authz.HostsExec}, s.scriptHosts)
+	s.ListScripts = define(s, Spec{Name: "script_list", Action: authz.HostsExec, Reach: ReachFiltered, HostUser: HostUserNoHost, Audit: audit("script.list", true)}, s.listScripts)
+	s.GetScript = define(s, Spec{Name: "script_get", Action: authz.HostsExec, Reach: ReachFiltered, HostUser: HostUserNoHost, Audit: audit("script.get", true)}, s.getScript)
+	s.ReadyScripts = define(s, Spec{Name: "ready_script_list", Action: authz.HostsExec, Reach: ReachNoHosts, HostUser: HostUserNoHost}, s.readyScripts)
+	s.ScriptHosts = define(s, Spec{Name: "script_hosts", Action: authz.HostsExec, Reach: ReachFiltered, HostUser: HostUserNoHost}, s.scriptHosts)
 	s.CreateScript = define(s, Spec{
-		Name: "script_create", Action: authz.HostsExec, SideEffect: Additive, Audit: audit("script.create", false),
+		Name: "script_create", Action: authz.HostsExec, Reach: ReachRefused, SideEffect: Additive, Audit: audit("script.create", false),
 	}, s.createScript)
 	s.UpdateScript = define(s, Spec{
-		Name: "script_update", Action: authz.HostsExec, SideEffect: Destructive, Audit: audit("script.update", false),
+		Name: "script_update", Action: authz.HostsExec, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("script.update", false),
 	}, s.updateScript)
 	s.DeleteScript = define(s, Spec{
-		Name: "script_delete", Action: authz.HostsExec, SideEffect: Destructive, Audit: audit("script.delete", false),
+		Name: "script_delete", Action: authz.HostsExec, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("script.delete", false),
 	}, s.deleteScript)
 	s.RunScript = define(s, Spec{
-		Name: "script_run", Action: authz.HostsExec, SideEffect: Destructive, RateLimited: true, Audit: audit("script.run", false),
+		Name: "script_run", Action: authz.HostsExec, Reach: ReachFiltered, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true, Audit: audit("script.run", false),
 	}, s.runScript)
 }
 
@@ -211,6 +229,9 @@ func (f *ScriptFields) apply(v *storage.Script, now time.Time) error {
 	wanted := v.Schedule
 	if f.Schedule != nil {
 		wanted = *f.Schedule
+	}
+	if f.NewHosts != nil {
+		v.NewHosts = *f.NewHosts
 	}
 	// Also when it stays: one that had stopped starts again.
 	var err error
@@ -262,6 +283,9 @@ func (c *Call) saved(v *storage.Script) {
 	c.setMeta("scope", v.Scope)
 	if v.Schedule.Every != "" {
 		c.setMeta("schedule", v.Schedule)
+	}
+	if v.NewHosts {
+		c.setMeta("new_hosts", true)
 	}
 }
 
@@ -327,7 +351,7 @@ func (s *Service) deleteScript(ctx context.Context, c *Call, _ *ScriptRequest) (
 func (s *Service) scriptView(ctx context.Context, v *storage.Script, names map[string]string) *ScriptView {
 	out := &ScriptView{
 		ID: v.ID, ProjectID: v.ProjectID, Name: v.Name, Text: v.Text, Unreadable: v.Unreadable, Interpreter: v.Interpreter, TimeoutSec: v.TimeoutSec,
-		Scope: v.Scope, NextRunAtMs: v.NextRunAt, StoppedAtMs: v.StoppedAt, Skipped: v.Skipped, SkippedAtMs: v.SkippedAt, Revision: v.Revision,
+		Scope: v.Scope, NextRunAtMs: v.NextRunAt, NewHosts: v.NewHosts, StoppedAtMs: v.StoppedAt, Skipped: v.Skipped, SkippedAtMs: v.SkippedAt, Revision: v.Revision,
 		CreatedAtMs: v.CreatedAt, UpdatedAtMs: v.UpdatedAt, UpdatedBy: v.UpdatedBy, UpdatedByName: s.username(ctx, v.UpdatedBy, names),
 	}
 	if v.Schedule.Every != "" {
@@ -336,8 +360,8 @@ func (s *Service) scriptView(ctx context.Context, v *storage.Script, names map[s
 	return out
 }
 
-func (s *Service) scriptViews(ctx context.Context, rows []*storage.Script) ([]ScriptView, error) {
-	last, err := s.db.BulkTasks().LatestOfScripts(ctx, distinct(rows, func(v *storage.Script) string { return v.ID }))
+func (s *Service) scriptViews(ctx context.Context, reach storage.HostReach, rows []*storage.Script) ([]ScriptView, error) {
+	last, err := s.db.BulkTasks().LatestOfScripts(ctx, reach, distinct(rows, func(v *storage.Script) string { return v.ID }))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the latest runs", Err: err}
 	}
@@ -354,6 +378,7 @@ func (s *Service) scriptViews(ctx context.Context, rows []*storage.Script) ([]Sc
 }
 
 func (s *Service) listScripts(ctx context.Context, c *Call, req *ListScriptsRequest) (*ScriptsPage, error) {
+	reach := c.visible()
 	page, err := req.page()
 	if err != nil {
 		return nil, err
@@ -362,7 +387,7 @@ func (s *Service) listScripts(ctx context.Context, c *Call, req *ListScriptsRequ
 	if err != nil {
 		return nil, listError("list scripts", err)
 	}
-	views, err := s.scriptViews(ctx, rows)
+	views, err := s.scriptViews(ctx, reach, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -378,18 +403,18 @@ func (s *Service) getScript(ctx context.Context, c *Call, req *ScriptRequest) (*
 		return nil, lookupError(err, ObjectScript, "read script")
 	}
 	c.setTarget("script", v.ID, v.Name)
-	views, err := s.scriptViews(ctx, []*storage.Script{v})
+	views, err := s.scriptViews(ctx, c.visible(), []*storage.Script{v})
 	if err != nil {
 		return nil, err
 	}
 	return &views[0], nil
 }
 
-// scriptTargets are the hosts of the project that a script runs on, in scope
+// scriptTargets are the hosts of the project in reach that a script runs on, in scope
 // or with agents exactly those, and how many it leaves out because they have
 // another system.
-func (s *Service) scriptTargets(ctx context.Context, project, interpreter string, scope storage.AlertScope, agents []string) (on []*storage.BulkTaskHost, leftOut int, err error) {
-	hosts, err := s.db.Scripts().Hosts(ctx, project, scope, agents)
+func (s *Service) scriptTargets(ctx context.Context, reach storage.HostReach, project, interpreter string, scope storage.AlertScope, agents []string) (on []*storage.BulkTaskHost, leftOut int, err error) {
+	hosts, err := s.db.Scripts().Hosts(ctx, reach, project, scope, agents)
 	if err != nil {
 		return nil, 0, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
@@ -407,6 +432,7 @@ func (s *Service) scriptTargets(ctx context.Context, project, interpreter string
 }
 
 func (s *Service) scriptHosts(ctx context.Context, c *Call, req *ScriptHostsRequest) (*ScriptHosts, error) {
+	reach := c.visible()
 	if err := checkInterpreter(req.Interpreter); err != nil {
 		return nil, err
 	}
@@ -414,15 +440,19 @@ func (s *Service) scriptHosts(ctx context.Context, c *Call, req *ScriptHostsRequ
 	if err != nil {
 		return nil, err
 	}
-	on, leftOut, err := s.scriptTargets(ctx, c.Resource.ProjectID, req.Interpreter, scope, nil)
+	on, leftOut, err := s.scriptTargets(ctx, reach, c.Resource.ProjectID, req.Interpreter, scope, nil)
 	return &ScriptHosts{Hosts: len(on), LeftOut: leftOut}, err
+}
+
+func (s *Service) readyScripts(context.Context, *Call, *ReadyScriptsRequest) (*ReadyScripts, error) {
+	return &ReadyScripts{Scripts: readyscripts.All}, nil
 }
 
 // errNoScriptHosts: there is no host to run a script on.
 var errNoScriptHosts = errors.New("no hosts")
 
 func (s *Service) runScript(ctx context.Context, c *Call, req *RunScriptRequest) (*BulkTaskView, error) {
-	v := c.Object.(*storage.Script)
+	v, reach := c.Object.(*storage.Script), c.visible()
 	c.describeScript(v)
 	if req.Revision != 0 && req.Revision != v.Revision {
 		return nil, Errorf(apierror.CodeConflict, "the script was changed meanwhile; load it again")
@@ -439,14 +469,11 @@ func (s *Service) runScript(ctx context.Context, c *Call, req *RunScriptRequest)
 	if s.links == nil || s.bulk == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
-	hosts, leftOut, err := s.scriptTargets(ctx, v.ProjectID, v.Interpreter, v.Scope, req.Agents)
+	hosts, leftOut, err := s.scriptTargets(ctx, reach, v.ProjectID, v.Interpreter, v.Scope, req.Agents)
 	if err != nil {
 		return nil, err
 	}
-	c.setMeta("agents", len(hosts))
-	if leftOut > 0 {
-		c.setMeta("left_out", leftOut)
-	}
+	c.describeRun(req, len(hosts), leftOut)
 	if len(hosts) == 0 {
 		return nil, &Error{Kind: apierror.CodeConflict, Msg: "there is no host to run the script on", Err: errNoScriptHosts}
 	}
@@ -459,7 +486,7 @@ func (s *Service) runScript(ctx context.Context, c *Call, req *RunScriptRequest)
 		selector = scopeSelector(v.Scope)
 	}
 	t, err := s.createBulkTask(ctx, c, &BulkRequest{Selector: selector}, &storage.BulkTask{
-		Kind: bulkKindExec, Title: v.Name, Request: string(request), ScriptID: v.ID, Scheduled: req.scheduled,
+		Kind: bulkKindExec, Title: v.Name, Request: string(request), ScriptID: v.ID, Scheduled: req.scheduled, NewHosts: req.newHosts,
 	}, "", hosts)
 	if err != nil {
 		return nil, err
@@ -467,6 +494,16 @@ func (s *Service) runScript(ctx context.Context, c *Call, req *RunScriptRequest)
 	view := s.bulkTaskView(ctx, t, map[string]string{})
 	s.bulk.start(ctx, t.ID, nil)
 	return &view, nil
+}
+
+func (c *Call) describeRun(req *RunScriptRequest, hosts, leftOut int) {
+	c.setMeta("agents", hosts)
+	if req.newHosts {
+		c.setMeta("new_hosts", true)
+	}
+	if leftOut > 0 {
+		c.setMeta("left_out", leftOut)
+	}
 }
 
 // scopeSelector is how a task's hosts were chosen, as a person reads it.
@@ -486,10 +523,11 @@ func (t *execTask) again(run *storage.BulkTask) scriptRun {
 	if t.Interpreter == "" {
 		return scriptRun{}
 	}
-	return scriptRun{id: run.ScriptID, title: run.Title, interpreter: t.Interpreter}
+	return scriptRun{id: run.ScriptID, title: run.Title, interpreter: t.Interpreter, newHosts: run.NewHosts}
 }
 
 // scriptRun makes a bulk command the run of a script.
 type scriptRun struct {
 	id, title, interpreter string
+	newHosts               bool
 }

@@ -12,7 +12,7 @@ const TEXT_NAMES =
 const TEXT_ATTRIBUTES = /^(error|warning)$/;
 // Those that never do.
 const CODE_NAMES =
-    /^(className|class|style|id|key|href|src|to|path|type|role|d|viewBox|name|value|htmlFor|data-.+|aria-(labelledby|describedby|controls)|queryKey|accessorKey|gridTemplateColumns|gridTemplate.*|transition|animation|noun|font.*|boxShadow|background.*|border.*|k)$/i;
+    /^(className|class|style|id|key|href|src|to|path|type|role|d|viewBox|name|value|htmlFor|data-.+|aria-(labelledby|describedby|controls)|queryKey|accessorKey|gridTemplateColumns|gridTemplate.*|transition|animation|noun|font.*|keys|boxShadow|background.*|border.*|k)$/i;
 const CODE_CALLS = /^(cn|cva|clsx|page|withTexts|word|t|querySelector(All)?|closest|matches|addEventListener|removeEventListener|getItem|setItem|removeItem|createElement|matchMedia|RegExp|includes|startsWith|endsWith|indexOf|split|replace|replaceAll|join|get|set|has|append|test|format)$/;
 
 const LETTERS = /\p{L}{2,}/u;

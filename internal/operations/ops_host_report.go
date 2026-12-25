@@ -23,7 +23,7 @@ import (
 
 const (
 	// maxHostReports are made or read at a time: one of a host that filled
-	// every text takes about 200 MB (hostreport/pdf_budget.go).
+	// every text takes about 200 MB (pdfbook/budget.go).
 	maxHostReports = 1
 	// reportOldAfter is the age from which a section is called old.
 	reportOldAfter = storage.SSHAuditStaleAfter
@@ -426,9 +426,8 @@ func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 const maxReportNotes = 20
 
 // note says something about the section's data.
-func (sec *ReportSection) note(t sentence.Text) { sec.addNote(t.String(), t) }
-
-func (sec *ReportSection) addNote(english string, t sentence.Text) {
+func (sec *ReportSection) note(t sentence.Text) {
+	english := t.String()
 	if slices.Contains(sec.Notes, english) {
 		return
 	}
@@ -454,6 +453,6 @@ func (sec *ReportSection) partial(why sentence.Text) {
 func (sec *ReportSection) incomplete(why ...string) {
 	sec.Incomplete = true
 	for _, note := range why {
-		sec.addNote(note, nil)
+		sec.note(sentence.Of("report_collector", "%s", "reason", note))
 	}
 }

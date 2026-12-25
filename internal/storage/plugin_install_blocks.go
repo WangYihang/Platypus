@@ -149,13 +149,15 @@ func (r *PluginInstallBlockRepo) All(ctx context.Context) ([]PluginInstallBlock,
 // ListByProject returns the blocks of every live (not archived) host
 // in the project, ordered by agent then plugin id. Blocks of agents
 // with no host row in the project are left out.
-func (r *PluginInstallBlockRepo) ListByProject(ctx context.Context, projectID string) ([]PluginInstallBlock, error) {
+func (r *PluginInstallBlockRepo) ListByProject(ctx context.Context, reach HostReach, projectID string) ([]PluginInstallBlock, error) {
+	reached, args := reach.where("h.project_id", "h.id")
+	//nolint:gosec // G202: constant fragments, values bound
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT b.agent_id, b.plugin_id, b.version, b.reason, b.missing, b.source, b.created_at, b.updated_at
 		  FROM plugin_install_blocks b
 		  JOIN hosts h ON h.agent_id = b.agent_id
-		 WHERE h.project_id = ? AND h.archived_at IS NULL
-		 ORDER BY b.agent_id, b.plugin_id`, projectID)
+		 WHERE h.project_id = ? AND h.archived_at IS NULL`+reached+`
+		 ORDER BY b.agent_id, b.plugin_id`, append([]any{projectID}, args...)...)
 	if err != nil {
 		return nil, err
 	}

@@ -75,9 +75,9 @@ func (h *InstallTokensHandler) WithAllowedHosts(allow func(string) bool) *Instal
 // --- Request / Response shapes -------------------------------------------
 
 type issueInstallRequest struct {
-	ServerEndpoint      string `json:"server_endpoint" binding:"required"`
-	TargetOS            string `json:"target_os,omitempty"`
-	TargetArch          string `json:"target_arch,omitempty"`
+	ServerEndpoint      string `json:"server_endpoint" binding:"required" example:"platypus.example.com:443"`
+	TargetOS            string `json:"target_os,omitempty" example:"linux"`
+	TargetArch          string `json:"target_arch,omitempty" example:"amd64"`
 	TTLSeconds          int    `json:"ttl_seconds,omitempty"`
 	MaxUses             int    `json:"max_uses,omitempty"`
 	PATTTLSeconds       int    `json:"pat_ttl_seconds,omitempty"`

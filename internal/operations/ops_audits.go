@@ -144,6 +144,7 @@ func auditSpec(kind, verb, action string) Spec {
 	return Spec{
 		Name:   verb + "_host_" + kind,
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory." + kind + "." + action, Target: TargetHost},
 	}
 }

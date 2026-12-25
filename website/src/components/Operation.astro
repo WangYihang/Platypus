@@ -1,0 +1,57 @@
+---
+// One route of the API reference.
+import { Code } from "astro:components";
+import type { Operation } from "@/lib/apiReference";
+import type { Version } from "../lib/data.ts";
+import { has, urlOf } from "../lib/docs.ts";
+import type { ReferenceWords } from "../lib/reference.ts";
+import Fields from "./Fields.astro";
+interface Props { op: Operation; t: ReferenceWords; version: Version }
+const { op, t, version } = Astro.props;
+const HIGHLIGHT: Record<string, "bash" | "python" | "go" | "ts"> = { curl: "bash", python: "python", go: "go", ts: "ts" };
+const permissions = has(version, "permissions.md") ? urlOf(version, "permissions.md") : undefined;
+const needs = [...op.permissions, ...(op.administrator ? [t.administrator] : [])];
+---
+<section aria-labelledby={op.id}>
+  <h2 id={op.id} data-pagefind-weight="1" lang="en">{op.title}</h2>
+  <p class="route"><strong>{op.method}</strong> <code>{op.path}</code></p>
+  <p class="type">{t.name} <code>{op.id}</code></p>
+  <div data-pagefind-ignore>
+    <div lang="en">{op.description && op.description.split("\n\n").map((p) => <p>{p}</p>)}</div>
+    <p class="needs"><span class="type">{t.needs}</span>{" "}
+      {op.caller === "anybody" ? t.nobody : op.caller === "session" ? <>{needs.length > 0 && <>{needs.join(t.comma)}{t.semicolon}</>}{t.session}</> : needs.length ? <>{needs.map((n, i) => <>{i > 0 && t.comma}{n === t.administrator ? n : <a href={permissions}><code>{n}</code></a>}</>)}{t.comma}{t.token}</> : t.signedIn}
+    </p>
+    {op.parameters.length > 0 && <>
+      <h3>{t.parameters}</h3>
+      <ul class="fields">
+        {op.parameters.map((p) => (
+          <li>
+            <code>{p.name}</code> <span class="type">{[p.type, t.in[p.in], ...(p.required ? [t.required] : [])].join(t.comma)}</span>
+            {p.description && <p lang="en">{p.description}</p>}
+            {p.values.length > 0 && <p class="type">{t.values} {p.values.map((x, i) => <>{i > 0 && t.listComma}<code>{x}</code></>)}</p>}
+          </li>
+        ))}
+      </ul>
+    </>}
+    {op.body && <>
+      <h3>{t.body}</h3>
+      <p class="type"><code>{op.body.contentType}</code>{!op.body.required && `${t.comma}${t.optionalBody}`}</p>
+      {op.body.fields.length > 0 && <div lang="en"><Fields fields={op.body.fields} t={t} request /></div>}
+    </>}
+    <h3>{t.example}</h3>
+    {op.samples.map((s) => <Code code={s.source} lang={HIGHLIGHT[s.lang] ?? "bash"} theme="github-dark-default" data-language={s.lang} />)}
+    <h3>{t.answers}</h3>
+    {op.answers.map((a) => a.fields.length ? (
+      <details>
+        <summary><strong>{a.status}</strong> <span lang="en">{a.description}</span> <span class="type">{a.type}</span></summary>
+        <Fields fields={a.fields} t={t} />
+      </details>
+    ) : <p><strong>{a.status}</strong> <span lang="en">{a.description}</span> <span class="type">{a.type}</span></p>)}
+    {op.errors.length > 0 && <>
+      <h3>{t.errors}</h3>
+      <ul class="fields">
+        {op.errors.map((e) => <li><strong>{e.status}</strong> <span lang="en">{e.description}</span>{e.fields.length > 0 && <p class="type">{t.also} {e.fields.map((f, i) => <>{i > 0 && t.listComma}<code>{f.name}</code></>)}</p>}</li>)}
+      </ul>
+    </>}
+  </div>
+</section>

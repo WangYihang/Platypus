@@ -22,25 +22,26 @@ const (
 type line struct {
 	text  string
 	tells int
+	host  string // when it is about one
 }
 
 // lines tell of everything that was read, in its order, which has the most
 // severe first.
 func (m message) lines() []line {
 	alertHosts := func(a storage.NoticedAlert) (id, name string) { return a.HostID, a.Hostname }
-	out := together(m.listed, alertKind, alertHosts, alertsLine, func(a storage.NoticedAlert) string { return alertLine(a, m.count() <= 5) })
+	out := together(m.listed, alertKind, alertHosts, m.alertsLine, func(a storage.NoticedAlert) string { return m.alertLine(a, m.count() <= 5) })
 	noticed := func(h storage.NoticedHost) (id, name string) { return h.ID, h.Name }
 	state := func(h storage.NoticedHost) string { return fmt.Sprint(h.Online, h.ChangedAt > 0) }
-	out = append(out, together(m.hosts, state, noticed, hostsLine, hostLine)...)
+	out = append(out, together(m.hosts, state, noticed, m.hostsLine, m.hostLine)...)
 	for _, e := range m.events {
-		out = append(out, line{eventLine(e), 1})
+		out = append(out, line{text: m.eventLine(e), tells: 1})
 	}
 	return out
 }
 
 // together makes one line of what is of one kind on enough hosts, where the
 // first of them is, and a line each of the rest, as of what is about no host.
-func together[T any](all []T, kind func(T) string, host func(T) (id, name string), many func(same []T, hosts int, names string) string, one func(T) string) []line {
+func together[T any](all []T, kind func(T) string, host func(T) (id, name string), many func(same []T, hosts []string) string, one func(T) string) []line {
 	byKind := map[string][]T{}
 	for _, v := range all {
 		byKind[kind(v)] = append(byKind[kind(v)], v)
@@ -61,33 +62,35 @@ func together[T any](all []T, kind func(T) string, host func(T) (id, name string
 			}
 		}
 		if len(names) < togetherFrom {
-			out = append(out, line{one(v), 1})
+			_, name := host(v)
+			out = append(out, line{one(v), 1, name})
 			continue
 		}
 		told[k] = true
-		out = append(out, line{many(byKind[k], len(names), someNames(names)), len(byKind[k])})
+		out = append(out, line{text: many(byKind[k], names), tells: len(byKind[k])})
 	}
 	return out
 }
 
 // someNames is such as "web-01, web-02, web-03 and 9 more".
-func someNames(names []string) string {
+func (m message) someNames(names []string) string {
+	first := strings.Join(names[:min(len(names), maxNamed)], betweens.In(m.language))
 	if len(names) <= maxNamed {
-		return strings.Join(names, ", ")
+		return first
 	}
-	return fmt.Sprintf("%s and %d more", strings.Join(names[:maxNamed], ", "), len(names)-maxNamed)
+	return andOthers.In(m.language, first, len(names)-maxNamed)
 }
 
 // alertKind is the same for alerts that say the same of their hosts: of one
 // rule, severity and subject, such as a disk or a service.
 func alertKind(a storage.NoticedAlert) string {
-	key, _ := json.Marshal([]any{a.Event, a.RuleID, a.Severity, unmeasured(a.Texts.Title, a.Title), overSince(a), unmeasured(a.Texts.ResolvedReason, a.ResolvedReason)})
+	key, _ := json.Marshal([]any{a.Event, a.RuleID, a.Severity, unmeasured(a.Texts.Title, a.Title), overSince(a), a.TakenBy, unmeasured(a.Texts.ResolvedReason, a.ResolvedReason)})
 	return string(key)
 }
 
-// overSince: a new alert that is told so late that it is over.
+// overSince: news of an alert that is told so late that it is over.
 func overSince(a storage.NoticedAlert) bool {
-	return a.Event == storage.AlertEventOpened && a.State == storage.AlertResolved
+	return a.Event != storage.AlertEventResolved && a.State == storage.AlertResolved
 }
 
 // unmeasured is t without what differs from host to host, or its English
@@ -107,38 +110,77 @@ func unmeasured(t sentence.Text, english string) any {
 }
 
 // alertsLine is such as "[high] 5 hosts (a, b, c and 2 more): Disk / fails".
-func alertsLine(same []storage.NoticedAlert, hosts int, names string) string {
-	a, over := same[0], same[0].Event == storage.AlertEventResolved
-	label := a.Severity
-	if over {
-		label = "over"
-	}
-	offline := len(a.Texts.Title) == 1 && a.Texts.Title[0].Code == "offline"
+func (m message) alertsLine(same []storage.NoticedAlert, hosts []string) string {
+	l, a, n, names := m.language, same[0], len(hosts), m.someNames(hosts)
+	ended := a.Event == storage.AlertEventResolved
+	wasOffline := len(a.Texts.Title) == 1 && a.Texts.Title[0].Code == "offline"
 	back := len(a.Texts.ResolvedReason) == 1 && a.Texts.ResolvedReason[0].Code == "back_online"
 	var out string
 	switch {
-	case offline && over && back:
-		return fmt.Sprintf("[%s] %d hosts back online: %s", label, hosts, names)
-	case offline && !over:
-		out = fmt.Sprintf("[%s] %d hosts offline: %s", label, hosts, names)
+	case wasOffline && ended && back:
+		return manyBack.In(l, m.label(a), n, names)
+	case wasOffline && !ended:
+		out = manyOffline.In(l, m.label(a), n, names)
 	default:
-		out = fmt.Sprintf("[%s] %d hosts (%s): %s", label, hosts, names, sameTitle(same))
+		out = manyAlerts.In(l, m.label(a), n, names, m.sameTitle(same))
 	}
+	out = m.then(out, m.holder(a))
 	switch {
 	case overSince(a):
-		out += ". It is over by now."
-	case over && a.ResolvedReason != "" && allSame(same, func(a storage.NoticedAlert) string { return a.ResolvedReason }):
-		out += ". " + a.ResolvedReason
+		return m.then(out, isOver.In(l))
+	case ended && allSame(same, func(a storage.NoticedAlert) string { return a.ResolvedReason }):
+		return m.then(out, m.reason(a))
 	}
 	return out
 }
 
-// sameTitle has the first title as an example when they differ in a number.
-func sameTitle(same []storage.NoticedAlert) string {
-	if allSame(same, func(a storage.NoticedAlert) string { return a.Title }) {
-		return same[0].Title
+// holder says who works on an alert, "" when that is no news.
+func (m message) holder(a storage.NoticedAlert) string {
+	on := a.Event == storage.AlertEventTaken || a.Event == storage.AlertEventOpened && a.State == storage.AlertOpen && a.TakenBy != ""
+	switch {
+	case a.Event == storage.AlertEventReleased:
+		return nobodyHas.In(m.language)
+	case on && a.TakenByName != "":
+		return takenBy.In(m.language, a.TakenByName)
+	case on:
+		return takenByOne.In(m.language)
 	}
-	return same[0].RuleName + ", such as: " + same[0].Title
+	return ""
+}
+
+// label is the severity of an alert, or what became of it.
+func (m message) label(a storage.NoticedAlert) string {
+	switch a.Event {
+	case storage.AlertEventResolved:
+		return over.In(m.language)
+	case storage.AlertEventTaken:
+		return taken.In(m.language)
+	}
+	return severityWord(m.language, a.Severity)
+}
+
+func (m message) alertTitle(a storage.NoticedAlert) string {
+	return m.language.Sentences(a.Title, a.Texts.Title)
+}
+
+func (m message) reason(a storage.NoticedAlert) string {
+	return m.language.Sentences(a.ResolvedReason, a.Texts.ResolvedReason)
+}
+
+// then is line and another sentence, if there is one.
+func (m message) then(line, next string) string {
+	if next == "" {
+		return line
+	}
+	return strings.TrimRight(line, ".。") + stop.In(m.language) + next
+}
+
+// sameTitle has the first title as an example when they differ in a number.
+func (m message) sameTitle(same []storage.NoticedAlert) string {
+	if allSame(same, func(a storage.NoticedAlert) string { return a.Title }) {
+		return m.alertTitle(same[0])
+	}
+	return suchAs.In(m.language, ruleName(m.language, same[0]), m.alertTitle(same[0]))
 }
 
 func allSame(all []storage.NoticedAlert, of func(storage.NoticedAlert) string) bool {
@@ -150,49 +192,50 @@ func allSame(all []storage.NoticedAlert, of func(storage.NoticedAlert) string) b
 	return true
 }
 
+func (m message) onOffWord(isOnline bool) string {
+	if isOnline {
+		return online.In(m.language)
+	}
+	return offline.In(m.language)
+}
+
 // hostsLine is such as "[offline] 12 hosts: a, b, c and 9 more".
-func hostsLine(same []storage.NoticedHost, hosts int, names string) string {
+func (m message) hostsLine(same []storage.NoticedHost, hosts []string) string {
 	h := same[0]
-	out := fmt.Sprintf("[%s] %d hosts: %s", hostEvent(h), hosts, names)
+	out := manyHosts.In(m.language, m.onOffWord(h.Online), len(hosts), m.someNames(hosts))
 	if h.ChangedAt > 0 { // told late
-		h.Online = !h.Online
-		out += ". They are " + hostEvent(h) + " by now."
+		out = m.then(out, theyAre.In(m.language, m.onOffWord(!h.Online)))
 	}
 	return out
 }
 
-func alertLine(a storage.NoticedAlert, detail bool) string {
-	label := a.Severity
-	if a.Event == storage.AlertEventResolved {
-		label = "over"
-	}
-	line := fmt.Sprintf("[%s] ", label)
+func (m message) alertLine(a storage.NoticedAlert, detail bool) string {
+	line := "[" + m.label(a) + "] "
 	if a.HostID != "" {
-		line += a.Hostname + ": "
+		line += a.Hostname + colon.In(m.language)
 	}
-	line += a.Title
+	line += m.alertTitle(a)
 	switch {
-	case a.Event == storage.AlertEventResolved && a.ResolvedReason != "":
-		line += ". " + a.ResolvedReason
-	case detail && a.Detail != "":
-		line += ". " + a.Detail
+	case a.Event == storage.AlertEventResolved:
+		line = m.then(line, m.reason(a))
+	case detail && a.Event == storage.AlertEventOpened:
+		line = m.then(line, m.language.Sentences(a.Detail, a.Texts.Detail))
 	}
-	// Told late, after an outage of the receiver.
-	if a.Event == storage.AlertEventOpened && a.State == storage.AlertResolved {
-		line += ". It is over since " + utc(time.UnixMilli(a.FinishedAt)) + "."
+	line = m.then(line, m.holder(a))
+	if overSince(a) { // told late, after an outage of the receiver
+		line = m.then(line, isOverSince.In(m.language, utc(time.UnixMilli(a.FinishedAt))))
 	}
 	return line
 }
 
-func hostLine(h storage.NoticedHost) string {
-	line := fmt.Sprintf("[%s] %s", hostEvent(h), h.Name)
-	since, now := "since ", "offline"
-	if !h.Online {
-		since, now = "last seen ", "online"
+func (m message) hostLine(h storage.NoticedHost) string {
+	since := offlineSince
+	if h.Online {
+		since = onlineSince
 	}
-	line += ": " + since + utc(time.UnixMilli(h.At))
+	line := since.In(m.language, m.onOffWord(h.Online), h.Name, utc(time.UnixMilli(h.At)))
 	if h.ChangedAt > 0 { // told late
-		line += ". It is " + now + " since " + utc(time.UnixMilli(h.ChangedAt)) + "."
+		line = m.then(line, itIsSince.In(m.language, m.onOffWord(!h.Online), utc(time.UnixMilli(h.ChangedAt))))
 	}
 	return line
 }

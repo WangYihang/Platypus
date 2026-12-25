@@ -17,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/hostfacts/neighbours"
 	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -25,6 +26,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/metrics"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -48,7 +50,7 @@ type AgentLinkDeps struct {
 	// against its host's baseline after each connect; the control
 	// proof, the @reboot job and the inventory are refreshed after it.
 	// Nil skips all of that.
-	SystemPlugins func(ctx context.Context, sess *link.Session, host *storage.Host)
+	SystemPlugins func(ctx context.Context, agent *core.AgentStreams, host *storage.Host)
 }
 
 // AgentLink is an accepted agent link: Welcome is the answer the agent
@@ -85,6 +87,7 @@ const hostHeartbeatInterval = 20 * time.Second
 // link service (displacing a stale one), the host's bookkeeping and the
 // streams the agent opens. ctx ends with the request.
 func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer) {
+	defer drain.FromContext(ctx).TrackLink()()
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	sess, err := link.NewServerSession(conn)
 	if err != nil {
@@ -95,6 +98,8 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 	}
 	defer func() { _ = sess.Close() }()
 
+	// Before anybody can use the link: a new agent has no plugins yet.
+	sess.SetPreparing(l.s.db != nil && l.s.agentLinks.SystemPlugins != nil)
 	linkSessionID, prev := l.s.links.RegisterPeer(agentID, sess, core.LinkPeer{ProjectID: projectID, ClientIP: peer.ClientIP})
 	if prev != nil {
 		_ = prev.Close()
@@ -154,13 +159,17 @@ func (t turns) take(ctx context.Context, do func()) bool {
 // returns the function that ends it.
 func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session, peer AgentLinkPeer) func() {
 	linkCtx, endLink := context.WithCancel(ctx)
+	dr := drain.FromContext(ctx)
+	connected, told := dr.TrackLink(), dr.TrackLink()
 	go func() {
+		defer connected()
 		_ = log.Guard("the work after an agent's connect", func() error {
 			l.afterConnect(linkCtx, sess)
 			return nil
 		})
 	}()
 	go func() {
+		defer told()
 		_ = log.Guard("the hosts that carry others", func() error {
 			l.tellRelayHosts(linkCtx, sess, peer.ClientIP)
 			return nil
@@ -193,6 +202,7 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 // restart, and slow hosts must not hold up the others. It stops waiting when
 // ctx, the link's, ends; the next connect queues again.
 func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
+	defer sess.SetPreparing(false)
 	var host *storage.Host
 	if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
 		return
@@ -206,6 +216,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	if !collect(func() { l.reconcile(sess, host, fn) }) {
 		return
 	}
+	sess.SetPreparing(false)
 	// On Linux only the sys-info plugin knows the machine id, and a new host
 	// has the plugin only now.
 	if host == nil || host.MachineID == "" {
@@ -218,7 +229,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 		hooks.WriteControlProof(agentID, projectID)
 		hooks.InstallCronReboot(agentID, projectID)
 	}) {
-		inventory.CollectOnConnect(l.s.db, l.s.links, agentID, projectID, collect)
+		inventory.CollectOnConnect(l.s.db, l.s.links, settings.New(l.s.db, nil), agentID, projectID, collect)
 	}
 }
 
@@ -226,7 +237,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 const pluginSyncTimeout = 5 * time.Minute
 
 // reconcile runs the system plugin reconciler for the agent's host.
-func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(context.Context, *link.Session, *storage.Host)) {
+func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(context.Context, *core.AgentStreams, *storage.Host)) {
 	ctx, cancel := context.WithTimeout(context.Background(), pluginSyncTimeout)
 	defer cancel()
 	if host == nil {
@@ -239,7 +250,7 @@ func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(co
 		}
 		host = h
 	}
-	fn(ctx, sess, host)
+	fn(ctx, core.Streams(sess, authz.AsAgent()), host)
 }
 
 const (
@@ -515,7 +526,7 @@ func (l *AgentLink) refreshHost() *storage.Host {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
-	resp, err := core.CallAgentRPC(ctx, l.s.links, agentID, &v2pb.RpcRequest{
+	resp, err := core.CallAgentRPC(ctx, l.s.links, authz.AsAgent(), agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_SysInfo{SysInfo: &v2pb.SysInfoRequest{}},
 	})
 	if err != nil {

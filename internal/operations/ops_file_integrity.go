@@ -124,7 +124,7 @@ type FileDiff struct {
 type AcceptFileChangesRequest struct {
 	HostTarget `json:"-"`
 	IDs        []string `json:"ids"`
-	Note       string   `json:"note,omitempty"`
+	Note       string   `json:"note,omitempty" example:"planned change of the TLS settings"`
 }
 
 func (r *AcceptFileChangesRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -132,9 +132,9 @@ func (r *AcceptFileChangesRequest) scope() Scope { return Scope{Host: &r.HostTar
 // AcceptFileGroupRequest accepts one change on all hosts that have it now.
 type AcceptFileGroupRequest struct {
 	Project   string `json:"-"`
-	Path      string `json:"path"`
-	StateHash string `json:"state_hash"`
-	Note      string `json:"note,omitempty"`
+	Path      string `json:"path" example:"/etc/ssh/sshd_config"`
+	StateHash string `json:"state_hash" example:"9f2c4e7a1b6d8035"`
+	Note      string `json:"note,omitempty" example:"new cipher list"`
 }
 
 func (r *AcceptFileGroupRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -207,24 +207,24 @@ type FileWatchView struct {
 
 func (s *Service) registerFileIntegrity() {
 	kind := storage.InventoryKindFileIntegrity
-	host := func(name, action string, needs authz.Action, effect SideEffect) Spec {
-		return Spec{Name: name, Action: needs, SideEffect: effect, Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.file_integrity." + action, Target: TargetHost}}
+	host := func(name, action string, needs authz.Action, effect SideEffect, reach ReachRule) Spec {
+		return Spec{Name: name, Action: needs, Reach: reach, SideEffect: effect, Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.file_integrity." + action, Target: TargetHost}}
 	}
-	project := func(name, action string, needs authz.Action, effect SideEffect) Spec {
-		return Spec{Name: name, Action: needs, SideEffect: effect, Audit: &AuditSpec{
+	project := func(name, action string, needs authz.Action, effect SideEffect, reach ReachRule) Spec {
+		return Spec{Name: name, Action: needs, Reach: reach, SideEffect: effect, Audit: &AuditSpec{
 			Category: storage.CategoryProject, Action: "inventory.file_integrity." + action, Target: TargetProject, Reads: effect == ReadOnly,
 		}}
 	}
 	s.GetHostFileIntegrity = define(s, auditSpec(kind, "get", "view"), s.getHostFileIntegrity)
-	s.ListWatchedFiles = define(s, host("list_watched_files", "list", authz.InventoryRead, ReadOnly), s.listWatchedFiles)
-	s.ListFileChanges = define(s, host("list_file_changes", "changes", authz.InventoryRead, ReadOnly), s.listFileChanges)
-	s.DiffFileChange = define(s, host("diff_file_change", "diff", authz.FilesRead, ReadOnly), s.diffFileChange)
+	s.ListWatchedFiles = define(s, host("list_watched_files", "list", authz.InventoryRead, ReadOnly, ReachHost), s.listWatchedFiles)
+	s.ListFileChanges = define(s, host("list_file_changes", "changes", authz.InventoryRead, ReadOnly, ReachHost), s.listFileChanges)
+	s.DiffFileChange = define(s, host("diff_file_change", "diff", authz.FilesRead, ReadOnly, ReachHost), s.diffFileChange)
 	s.RefreshHostFileIntegrity = define(s, auditRefreshSpec(kind), s.refreshHostFileIntegrity)
-	s.AcceptFileChanges = define(s, host("accept_file_changes", "accept", authz.InventoryAccept, Destructive), s.acceptFileChanges)
-	s.ListFileGroups = define(s, project("list_file_groups", "groups", authz.InventoryRead, ReadOnly), s.listFileGroups)
-	s.AcceptFileGroup = define(s, project("accept_file_group", "accept_group", authz.InventoryAccept, Destructive), s.acceptFileGroup)
-	s.GetFileWatch = define(s, project("get_file_watch", "watch", authz.InventoryRead, ReadOnly), s.getFileWatch)
-	s.PutFileWatch = define(s, project("put_file_watch", "watch_update", authz.InventoryPolicy, Destructive), s.putFileWatch)
+	s.AcceptFileChanges = define(s, host("accept_file_changes", "accept", authz.InventoryAccept, Destructive, ReachHost), s.acceptFileChanges)
+	s.ListFileGroups = define(s, project("list_file_groups", "groups", authz.InventoryRead, ReadOnly, ReachFiltered), s.listFileGroups)
+	s.AcceptFileGroup = define(s, project("accept_file_group", "accept_group", authz.InventoryAccept, Destructive, ReachFiltered), s.acceptFileGroup)
+	s.GetFileWatch = define(s, project("get_file_watch", "watch", authz.InventoryRead, ReadOnly, ReachNoHosts), s.getFileWatch)
+	s.PutFileWatch = define(s, project("put_file_watch", "watch_update", authz.InventoryPolicy, Destructive, ReachRefused), s.putFileWatch)
 }
 
 func (s *Service) fileHead(ctx context.Context, hostID string) (*fileintegrity.Head, error) {
@@ -273,6 +273,14 @@ func (s *Service) fileViews(ctx context.Context, c *Call, list []*storage.FileVe
 	sums, err := s.allowed(ctx, c, authz.FilesRead)
 	if err != nil {
 		return nil, err
+	}
+	if sums {
+		// The agent read the files with its own rights.
+		may, err := s.accessInProject(ctx, c.Caller, authz.FilesRead, c.Resource.ProjectID)
+		if err != nil {
+			return nil, fromAuthz(err)
+		}
+		sums = may.As.Name() == ""
 	}
 	var bases []string
 	for _, v := range list {
@@ -456,7 +464,7 @@ func (s *Service) acceptFileChanges(ctx context.Context, c *Call, req *AcceptFil
 
 func (s *Service) acceptFileGroup(ctx context.Context, c *Call, req *AcceptFileGroupRequest) (*FileChangesAccepted, error) {
 	c.setMeta("path", req.Path)
-	list, err := s.db.FileIntegrity().InGroup(ctx, c.Resource.ProjectID, req.Path, req.StateHash, maxAccept)
+	list, err := s.db.FileIntegrity().InGroup(ctx, c.visible(), c.Resource.ProjectID, req.Path, req.StateHash, maxAccept)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the changes", Err: err}
 	}
@@ -498,13 +506,13 @@ func (s *Service) acceptVersions(ctx context.Context, c *Call, projectID, hostID
 func (s *Service) listFileGroups(ctx context.Context, c *Call, req *FileGroupsRequest) (*FileGroups, error) {
 	const named = 5
 	repo := s.db.FileIntegrity()
-	groups, total, err := repo.Groups(ctx, c.Resource.ProjectID, req.Query, maxFileGroups)
+	groups, total, err := repo.Groups(ctx, c.visible(), c.Resource.ProjectID, req.Query, maxFileGroups)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the changes", Err: err}
 	}
 	out := &FileGroups{Groups: make([]FileGroup, len(groups)), Total: total}
 	for i, g := range groups {
-		hosts, err := repo.InGroup(ctx, c.Resource.ProjectID, g.Path, g.StateHash, named)
+		hosts, err := repo.InGroup(ctx, c.visible(), c.Resource.ProjectID, g.Path, g.StateHash, named)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the hosts", Err: err}
 		}

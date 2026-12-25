@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -48,7 +48,7 @@ import {
 
 import PluginLogsDrawer from "./plugins/PluginLogsDrawer";
 import PublisherBadge from "./plugins/PublisherBadge";
-import UpgradePluginDialog, { usePluginLatest } from "./plugins/UpgradePluginDialog";
+import { usePluginLatest } from "./plugins/usePluginLatest";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
 import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
 import { viewsNeedingPlugin } from "./views";
@@ -60,7 +60,14 @@ import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import { HostActionButton } from "./HostContext";
 import PluginItem from "./PluginItem";
-import { t, useT } from "@/i18n";
+import { lazyPart } from "@/components/lazyPart";
+import { t, useT, withTexts } from "@/i18n";
+import { pluginAbout, pluginName } from "@/lib/pluginName";
+
+const UpgradePluginDialog = lazyPart(withTexts(() => import("./plugins/UpgradePluginDialog"), "plugins"), ({ open, onClose }) => ({
+    open,
+    onOpenChange: (o) => !o && onClose(),
+}));
 
 interface Props {
     projectID: string;
@@ -189,8 +196,11 @@ export default function PluginsTab({
             }
         },
         onSuccess: (res, vars) => {
-            if (res.status === "installed") toast.success(t("host:plugins.installed", { plugin: vars.p.name }));
-            else toast.error(installFailureHint(res) ?? `${vars.p.name}: ${res.status}`);
+            const plugin = pluginName(vars.p);
+            // The same version again: only its permissions changed.
+            const same = plugins.data?.some((p) => p.id === vars.p.id && p.version === vars.p.version);
+            if (res.status === "installed") toast.success(t(same ? "host:plugins.permissionsSaved" : "host:plugins.installed", { plugin }));
+            else toast.error(installFailureHint(res) ?? `${plugin}: ${res.status}`);
             setParams({}, { replace: true });
             void queryClient.invalidateQueries({ queryKey });
             void queryClient.invalidateQueries({ queryKey: compatKey });
@@ -341,7 +351,7 @@ export default function PluginsTab({
                     onOpenChange={() => setParams({}, { replace: true })}
                     pluginID={asked.id}
                     pluginVersion={asked.version}
-                    pluginName={asked.name}
+                    pluginName={pluginName(asked)}
                     declared={asked.scopes}
                     {...grantsOf(asked, list)}
                     onApprove={async (granted) => {
@@ -358,7 +368,7 @@ export default function PluginsTab({
                         setPurgeState(false);
                     }
                 }}
-                title={t("host:plugins.uninstall.title", { plugin: confirming?.name ?? "" })}
+                title={t("host:plugins.uninstall.title", { plugin: confirming ? pluginName(confirming) : "" })}
                 description={t("host:plugins.uninstall.what")}
                 confirmLabel={t("host:plugins.uninstall.do")}
                 destructive
@@ -376,18 +386,22 @@ export default function PluginsTab({
                 onClose={() => setLogsTarget(null)}
             />
 
-            <UpgradePluginDialog
-                open={upgrading !== null}
-                projectID={projectID}
-                agentID={agentID}
-                plugin={upgrading}
-                latest={upgrading ? latestOf(upgrading) : undefined}
-                onClose={() => setUpgrading(null)}
-                onUpgraded={() => {
-                    void queryClient.invalidateQueries({ queryKey });
-                    void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
-                }}
-            />
+            {upgrading && (
+                <Suspense fallback={null}>
+                    <UpgradePluginDialog
+                        open
+                        projectID={projectID}
+                        agentID={agentID}
+                        plugin={upgrading}
+                        latest={latestOf(upgrading)}
+                        onClose={() => setUpgrading(null)}
+                        onUpgraded={() => {
+                            void queryClient.invalidateQueries({ queryKey });
+                            void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
+                        }}
+                    />
+                </Suspense>
+            )}
 
             <InstallFromMarketplaceDialog
                 open={installerOpen}
@@ -453,7 +467,7 @@ function useAsked(catalog: UseQueryResult<SystemPlugin[]>, hostOS: string, ready
     const lost = !!id && !fits && ready && !catalog.isPending;
     useEffect(() => {
         if (!lost) return;
-        if (known) toast.error(t("plugins:included.otherSystem", { plugin: known.name, system: osName({ os: hostOS }) }));
+        if (known) toast.error(t("plugins:included.otherSystem", { plugin: pluginName(known), system: osName({ os: hostOS }) }));
         else toast.error(catalog.error ? humanizeError(catalog.error) : t("host:plugins.unknown", { plugin: id }));
         setParams({}, { replace: true });
     }, [lost, id, known, hostOS, catalog.error, setParams, t]);
@@ -502,7 +516,7 @@ function PluginRow({
     return (
         <PluginItem
             id={plugin.id}
-            name={plugin.name}
+            name={pluginName(plugin)}
             version={plugin.version}
             capabilities={plugin.granted_capabilities}
             badges={
@@ -632,9 +646,9 @@ function AvailablePluginRow({
     return (
         <PluginItem
             id={plugin.id}
-            name={plugin.name}
+            name={pluginName(plugin)}
             version={plugin.version}
-            description={plugin.description}
+            description={pluginAbout(plugin)}
             capabilities={plugin.capabilities}
             actions={
                 <Button size="sm" variant="outline" onClick={onInstall} loading={installing}>

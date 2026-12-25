@@ -48,18 +48,7 @@ export function useSelectionCallbacks(
         [setSelectedNames],
     );
 
-    // On a row that has the keyboard: Enter opens it, Space selects it.
-    const onRowKey = useCallback(
-        (entry: FileEntryDTO, ev: React.KeyboardEvent) => {
-            if (ev.target !== ev.currentTarget || (ev.key !== "Enter" && ev.key !== " ")) return;
-            ev.preventDefault();
-            if (ev.key === "Enter") onOpenRef.current(entry);
-            else onToggle(entry);
-        },
-        [onToggle],
-    );
-
     const onOpenEntry = useCallback((entry: FileEntryDTO) => onOpenRef.current(entry), []);
 
-    return { onRowClick, onRowKey, onToggle, onOpenEntry };
+    return { onRowClick, onToggle, onOpenEntry };
 }

@@ -216,6 +216,8 @@ describe("drawing", () => {
         const cell = vi.spyOn(nth(completeColumns, 0), "cell");
         const drawn = () => cell.mock.calls.splice(0).map(([p]) => p.name);
         const { user, again } = show(complete, { bar: vi.fn() });
+        // The row that has the keyboard is the one that Tab reaches.
+        act(() => screen.getByRole("row", { name: /Tom/ }).focus());
         drawn();
         await user.click(screen.getByRole("checkbox", { name: "Select Tom" }));
         expect(drawn()).toEqual(["Tom"]);

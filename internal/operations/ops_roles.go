@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/hostuser"
 	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -62,10 +63,12 @@ type CreateRoleRequest struct {
 	IsGlobal    bool     `json:"is_global"`
 	IsProject   bool     `json:"is_project"`
 	Permissions []string `json:"permissions"`
+	// HostUser is storage.Role.HostUser.
+	HostUser string `json:"host_user,omitempty"`
 }
 
 func (r *CreateRoleRequest) scope() Scope {
-	return Scope{Server: true, Grants: &GrantRef{Permissions: r.Permissions}}
+	return Scope{Server: true, Grants: &GrantRef{Permissions: r.Permissions, HostUser: &r.HostUser}}
 }
 
 // UpdateRoleRequest edits a role. Nil fields stay unchanged; a
@@ -77,6 +80,7 @@ type UpdateRoleRequest struct {
 	IsGlobal    *bool     `json:"is_global,omitempty"`
 	IsProject   *bool     `json:"is_project,omitempty"`
 	Permissions *[]string `json:"permissions,omitempty"`
+	HostUser    *string   `json:"host_user,omitempty"`
 	// IfMatch, when set, is the ETag of the document the change was made
 	// from.
 	IfMatch string `json:"-"`
@@ -84,9 +88,9 @@ type UpdateRoleRequest struct {
 }
 
 func (r *UpdateRoleRequest) scope() Scope {
-	g := &GrantRef{EditedRole: r.Slug}
+	g := &GrantRef{EditedRole: r.Slug, HostUser: r.HostUser}
 	if r.Permissions != nil {
-		g.Permissions = *r.Permissions
+		g.Permissions = append([]string{}, *r.Permissions...) // not nil: none is a change too
 	}
 	return Scope{Server: true, Grants: g}
 }
@@ -105,17 +109,17 @@ func roleAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerRoles() {
-	s.ListPermissions = define(s, Spec{Name: "list_permissions", Action: authz.AdminRoles}, s.listPermissions)
-	s.ListRoles = define(s, Spec{Name: "list_roles", Action: authz.AdminRoles}, s.listRoles)
-	s.GetRole = define(s, Spec{Name: "get_role", Action: authz.AdminRoles}, s.getRole)
+	s.ListPermissions = define(s, Spec{Name: "list_permissions", Action: authz.AdminRoles, Reach: ReachNoHosts}, s.listPermissions)
+	s.ListRoles = define(s, Spec{Name: "list_roles", Action: authz.AdminRoles, Reach: ReachNoHosts}, s.listRoles)
+	s.GetRole = define(s, Spec{Name: "get_role", Action: authz.AdminRoles, Reach: ReachNoHosts}, s.getRole)
 	s.CreateRole = define(s, Spec{
-		Name: "create_role", Action: authz.AdminRoles, SideEffect: Additive, Audit: roleAudit("role.create"),
+		Name: "create_role", Action: authz.AdminRoles, Reach: ReachNoHosts, SideEffect: Additive, Audit: roleAudit("role.create"),
 	}, s.createRole)
 	s.UpdateRole = define(s, Spec{
-		Name: "update_role", Action: authz.AdminRoles, SideEffect: Destructive, Audit: roleAudit("role.update"),
+		Name: "update_role", Action: authz.AdminRoles, Reach: ReachNoHosts, SideEffect: Destructive, Audit: roleAudit("role.update"),
 	}, s.updateRole)
 	s.DeleteRole = define(s, Spec{
-		Name: "delete_role", Action: authz.AdminRoles, SideEffect: Destructive, Audit: roleAudit("role.delete"),
+		Name: "delete_role", Action: authz.AdminRoles, Reach: ReachNoHosts, SideEffect: Destructive, Audit: roleAudit("role.delete"),
 	}, s.deleteRole)
 }
 
@@ -196,6 +200,9 @@ func validateNewRole(req *CreateRoleRequest) error {
 	if err := nameFits("slug", req.Slug); err != nil {
 		return err
 	}
+	if err := hostUserFits(&storage.Role{IsGlobal: req.IsGlobal, IsProject: req.IsProject, HostUser: req.HostUser}); err != nil {
+		return err
+	}
 	return nameFits("name", req.Name)
 }
 
@@ -209,7 +216,7 @@ func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleReques
 	now := time.Now().UTC()
 	role := &storage.Role{
 		Slug: req.Slug, Name: req.Name, Description: req.Description,
-		IsGlobal: req.IsGlobal, IsProject: req.IsProject, CreatedAt: now, UpdatedAt: now,
+		IsGlobal: req.IsGlobal, IsProject: req.IsProject, CreatedAt: now, UpdatedAt: now, HostUser: req.HostUser,
 	}
 	c.setTarget("role", role.Slug, role.Slug)
 	if err := s.db.Roles().Create(ctx, role, req.Permissions); err != nil {
@@ -221,6 +228,9 @@ func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleReques
 	c.setMeta("name", role.Name)
 	c.setMeta("is_global", role.IsGlobal)
 	c.setMeta("is_project", role.IsProject)
+	if role.HostUser != "" {
+		c.setMeta("host_user", role.HostUser)
+	}
 	c.setMeta("permissions", req.Permissions)
 	role.Permissions = req.Permissions
 	return &RoleRow{Role: role}, nil
@@ -247,6 +257,25 @@ func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
 	}
 	if !role.IsGlobal && !role.IsProject {
 		return Errorf(apierror.CodeInvalidArgument, "role must remain global or project")
+	}
+	if req.HostUser != nil {
+		role.HostUser = *req.HostUser
+	}
+	return hostUserFits(role)
+}
+
+// hostUserFits checks the user of the hosts that role names. Only a role in a
+// project can have one: it counts for the hosts of that project.
+func hostUserFits(role *storage.Role) error {
+	switch {
+	case role.HostUser == "":
+		return nil
+	case role.IsBuiltin:
+		return Errorf(apierror.CodeInvalidArgument, "a builtin role cannot have a user of the hosts: make a role of your own")
+	case !hostuser.ValidName(role.HostUser):
+		return Errorf(apierror.CodeInvalidArgument, "%.64q is not the name of a user of a host", role.HostUser)
+	case role.IsGlobal || !role.IsProject:
+		return Errorf(apierror.CodeInvalidArgument, "a role with a user of the hosts can be given in projects only")
 	}
 	return nil
 }
@@ -278,6 +307,12 @@ func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleReques
 	}
 	c.setMeta("permissions", role.Permissions)
 	c.setChange("", before.Permissions, role.Permissions)
+	if role.HostUser != "" || before.HostUser != "" {
+		c.setMeta("host_user", role.HostUser)
+	}
+	if role.HostUser != before.HostUser {
+		c.setMeta("host_user_before", before.HostUser)
+	}
 	return &RoleRow{Role: role}, nil
 }
 

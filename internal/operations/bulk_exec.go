@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/hostuser"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -106,7 +107,7 @@ func (t *execTask) on(h *storage.Host) (string, []string) {
 
 func execBulkKind(links *core.AgentLinkService) bulkKind {
 	return bulkKind{
-		action: authz.HostsExec, category: storage.CategoryCommand,
+		action: authz.HostsExec, hostUser: HostUserRuns, category: storage.CategoryCommand,
 		prepare: func(_ context.Context, task *storage.BulkTask, secrets string) (*bulkWork, error) {
 			var (
 				t   execTask
@@ -125,9 +126,9 @@ func execBulkKind(links *core.AgentLinkService) bulkKind {
 			}
 			return &bulkWork{
 				timeout: time.Duration(t.TimeoutMs)*time.Millisecond + execReplyGrace,
-				run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+				run: func(ctx context.Context, h *storage.Host, as authz.HostUser, _ func(string)) bulkOutcome {
 					command, args := t.on(h)
-					resp, err := core.CallAgentRPC(ctx, links, h.AgentID, &v2pb.RpcRequest{
+					resp, err := core.CallAgentRPC(ctx, links, as, h.AgentID, &v2pb.RpcRequest{
 						Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
 							Command: command, Args: args, Cwd: t.Cwd, Env: env, TimeoutMs: t.TimeoutMs,
 						}},
@@ -176,6 +177,12 @@ func callFailed(agentID string, err error) bulkOutcome {
 		offline *core.ErrAgentNotConnected
 		unsent  *link.NotSentError
 	)
+	if refused, ok := errors.AsType[*core.HostUserError](err); ok {
+		return bulkOutcome{state: storage.BulkFailed, code: hostUserCode(refused), err: err.Error()}
+	}
+	if _, missing := errors.AsType[*core.PluginMissingError](err); missing {
+		return notSent(err.Error())
+	}
 	switch {
 	case errors.As(err, &offline):
 		return bulkOutcome{state: storage.BulkOffline, err: offlineReplyPrefix + agentID}
@@ -185,6 +192,14 @@ func callFailed(agentID string, err error) bulkOutcome {
 		err = errors.New("no response")
 	}
 	return bulkOutcome{state: storage.BulkUnknown, code: bulkCodeNoReply, err: err.Error()}
+}
+
+// hostUserCode is the code of a host that could not become the user.
+func hostUserCode(e *core.HostUserError) string {
+	if e.Code == hostuser.CodeUnsupported {
+		return string(apierror.CodeNeedsAgentUpgrade)
+	}
+	return e.Code
 }
 
 func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (*BulkResult, error) {
@@ -227,7 +242,7 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	if gone != nil {
 		// The caller left: hosts not started yet are cancelled, running
 		// ones finish and keep their result in the task.
-		_, _ = s.bulk.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeDisconnected, gone.Error(), "")
+		_, _ = s.bulk.closeQueued(ctx, storage.AllHosts(), t, storage.BulkCancelled, bulkCodeDisconnected, gone.Error(), "")
 	}
 	res, err := s.bulkExecReplies(context.WithoutCancel(ctx), t.ID, req.Agents, gone)
 	if err != nil {
@@ -257,7 +272,7 @@ func (s *Service) createBulkExec(ctx context.Context, c *Call, req *BulkExecRequ
 		title = TruncateForAudit(strings.Join(append([]string{req.Command}, req.Args...), " "), 256)
 	}
 	return s.createBulkTask(ctx, c, &req.BulkRequest, &storage.BulkTask{
-		Kind: bulkKindExec, Title: title, Request: string(request), RetryOf: req.RetryOf, ScriptID: req.script.id,
+		Kind: bulkKindExec, Title: title, Request: string(request), RetryOf: req.RetryOf, ScriptID: req.script.id, NewHosts: req.script.newHosts,
 	}, string(secrets), taskHosts(c.Hosts))
 }
 
@@ -280,6 +295,7 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 		t.ID = uuid.NewString()
 	}
 	t.ProjectID, t.Selector = c.Resource.ProjectID, req.Selector
+	t.HostUser = s.bulk.kinds[t.Kind].hostUser.on(c.As).Name()
 	t.CreatedBy, t.CreatedAt = c.Caller.UserID, time.Now().UnixMilli()
 	if c.Caller.Token {
 		t.TokenID = c.Caller.TokenID
@@ -315,7 +331,7 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 // one per requested agent, repeats included. gone, when set, is why the
 // call stopped waiting for hosts without an outcome.
 func (s *Service) bulkExecReplies(ctx context.Context, id string, agents []string, gone error) (*BulkResult, error) {
-	hosts, err := s.db.BulkTasks().Hosts(ctx, id, storage.BulkHostFilter{})
+	hosts, err := s.db.BulkTasks().Hosts(ctx, storage.AllHosts(), id, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}

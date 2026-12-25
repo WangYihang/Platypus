@@ -56,6 +56,9 @@ func TestREST_PackageFiles(t *testing.T) {
 	answer := &v2pb.PluginCallResponse{}
 	admin, viewer, do := auditHost(t, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 		if pc.GetMethod() == "changed_files" {
+			if pc.GetTimeoutMs() < 260_000 {
+				t.Errorf("the check has %d ms; the plugin takes up to 4 minutes", pc.GetTimeoutMs())
+			}
 			return answer
 		}
 		return packageAuditAgent(pc)

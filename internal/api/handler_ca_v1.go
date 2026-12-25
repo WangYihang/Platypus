@@ -182,7 +182,7 @@ func (h *CAHandler) ListCerts(c *gin.Context) {
 // @Tags        pki
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       serial path string true "Serial number"
+// @Param       serial path string true "Serial number" example(1)
 // @Param       reason query string false "Why, for the activity log"
 // @Success     204
 // @Failure     400 {object} errorJSON "the serial number is not a number"

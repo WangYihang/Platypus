@@ -1,0 +1,47 @@
+# ironrdp-connector always asks sspi for smart cards, which this client does not
+# offer: its credentials are a name and a password. The newest release (0.14.0) does too.
+# `cargo tree --target all -i <crate>` in this directory shows the way of each.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0574"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: no SortedLinkedList."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0575"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: no spsc queue, and the page has one thread."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0576"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: no IndexMap."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0577"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: bytes have no Drop that could panic, and a panic aborts here."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0578"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: no SortedLinkedList."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0579"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: no Deque."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0580"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: no pool, and the page has one thread."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0581"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: no Deque."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0582"
+reason = "heapless comes only through iso7816, which uses of it only Vec of bytes: no IndexMap."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2023-0089"
+reason = "atomic-polyfill is unmaintained, not faulty, and heapless takes it only on microcontrollers: it is not in the tree of wasm32."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0441"
+reason = "pin-utils is unmaintained, not faulty, and sspi takes it, through async-dnssd, only on macOS and iOS: it is not in the tree of wasm32."

@@ -27,6 +27,7 @@
         "activity": "活动",
         "sessions": "会话",
         "events": "事件",
+        "logSearch": "日志",
         "tasks": "任务",
         "recordings": "录像",
         "transfers": "传输",
@@ -46,6 +47,7 @@
         "members": "成员",
         "dataCollection": "数据采集",
         "portForwarding": "端口转发",
+        "remoteDesktop": "远程桌面",
         "projects": "项目",
         "servers": "服务端",
         "marketplace": "插件市场",
@@ -58,7 +60,7 @@
         "scripts": "脚本"
     },
     "pendingHosts_other": "{{count}} 台主机待批准",
-    "openAlerts_other": "{{count}} 条未处理的告警",
+    "openAlerts_other": "{{count}} 条未确认的告警",
     "pagesOf": "{{page}}的子页面",
     "main": "主导航",
     "page": "“{{page}}”页面",
@@ -84,12 +86,13 @@
         "title": "命令面板",
         "pages": "页面",
         "actions": "操作",
+        "guides": "使用指南",
         "server": "服务端",
         "project": "项目",
         "enroll": "添加主机",
         "terminal": "打开 {{host}} 的终端",
         "goInProject": "查找页面、主机、项目，或执行操作…",
-        "go": "查找页面或项目…",
+        "go": "查找页面、主机或项目…",
         "suggestions": "匹配项"
     },
     "servers": {
@@ -113,6 +116,7 @@
             "description": "会从本机删除保存的地址、显示名称和刷新令牌。服务端本身不受影响，之后可以再添加。"
         },
         "subtitle": "管理保存在本机的 Platypus 服务端",
+        "oneInBrowser": "在浏览器中使用其他服务端，请直接打开它的地址。桌面应用可以连接多个服务端。",
         "addShort": "添加服务端",
         "empty": "还没有保存服务端",
         "emptyHint": "先添加一个 Platypus 服务端的地址。它们保存在本机，可以在顶栏切换。"
@@ -121,7 +125,8 @@
         "account": "账号",
         "agents": "AI 客户端",
         "cli": "命令行",
-        "docs": "文档",
+        "help": "帮助",
+        "shortcuts": "键盘快捷键",
         "website": "官网",
         "reportProblem": "反馈问题",
         "preferences": "偏好设置",
@@ -193,6 +198,7 @@
         "neighbours": "网络邻居",
         "network": "网络",
         "reachability": "连通性",
+        "desktop": "远程桌面",
         "port-forwarding": "端口转发",
         "firewall": "防火墙",
         "file-caps": "文件 capabilities",
@@ -209,5 +215,20 @@
         "history": {
             "windows": "只有 PowerShell 会保存历史，而且没有时间。含有 password、token 等词的命令不会保存。"
         }
+    },
+    "terminal": {
+        "title": "终端",
+        "blocked": "主机离线时不可用",
+        "noSessions": "没有打开的会话",
+        "height": "终端高度",
+        "tooMany": "最多同时打开 {{n}} 个终端，先关闭一个。",
+        "notApproved": "先批准这台主机",
+        "hostOffline": "主机离线"
+    },
+    "transfers": {
+        "title": "传输",
+        "stalled": "停滞",
+        "timeLeft": "剩余 {{time}}",
+        "phoneHint": "手机锁屏或切到其他应用时，上传会停下，回来后继续。"
     }
 }

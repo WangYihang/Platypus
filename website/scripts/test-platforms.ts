@@ -4,7 +4,6 @@
 //
 //   node scripts/test-platforms.ts [name ...]     default: every target
 //   node scripts/test-platforms.ts --arch [name ...]     the processors
-//   node scripts/test-platforms.ts --versions <tag> <folder>
 //   node scripts/test-platforms.ts --programs     the Linux server and platypus-cli
 //
 // Build first: scripts/task build -- go
@@ -15,11 +14,6 @@
 //   docker run --privileged --rm tonistiigi/binfmt --install all
 // or the packages qemu-user-static and binfmt-support. These runs also move a
 // larger file, upgrade the agent and stop it.
-//
-// --versions runs each of two agents, that of a release and the one just built,
-// against each of the two servers. The folder has platypus-server and
-// platypus-agent of the release. An administrator approves the host; nothing is
-// upgraded.
 //
 // --programs builds the server and platypus-cli for each processor that has a
 // Linux release of them, connects an agent on this machine to each server, and
@@ -137,7 +131,7 @@ class Server {
             secret: readFileSync(secretFile, "utf8").trim(), username: "matrix", password: crypto.randomUUID(),
         });
         this.token = auth.session_token;
-        await this.call("PUT", "/admin/settings/enrollment.require_approval", { value: pairs });
+        await this.call("PUT", "/admin/settings/enrollment.require_approval", { value: programs });
         const { projects } = await this.ask(Answers.projects, "GET", "/projects");
         this.project = `/projects/${must(projects[0], "the first project").id}`;
     }
@@ -439,8 +433,8 @@ async function testTarget(s: Server, target: Machine) {
 
 const prettyName = (osRelease: string) => must(osRelease.match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1], "PRETTY_NAME");
 
-// testVersions is one agent with one server, of which one may be older.
-async function testVersions(s: Server, target: Machine, name: string, binary: string) {
+// testServer is an agent on this machine's processor with a server for any.
+async function testServer(s: Server, target: Machine, name: string, binary: string) {
     const results: Results = {}, check = checker(name, results);
     let release: string;
     try {
@@ -481,13 +475,17 @@ async function testVersions(s: Server, target: Machine, name: string, binary: st
 
 const { targets, architectures } = readPlatforms();
 const archs = process.argv[2] === "--arch";
-const versions = process.argv[2] === "--versions";
-const programs = process.argv[2] === "--programs", pairs = versions || programs;
-const only = pairs ? ["debian"] : process.argv.slice(archs ? 3 : 2);
+const programs = process.argv[2] === "--programs";
+const only = programs ? ["debian"] : process.argv.slice(archs ? 3 : 2);
 const INSTALLED = "0.0.1", OFFERED = "0.0.2";
 const host = await docker("version", "-f", "{{.Server.Arch}}");
 const emulated = (arch: string) => arch !== host && !(arch === "386" && host === "amd64");
 const machines: Machine[] = archs ? architectures.map((a) => ({ ...a, emulated: emulated(a.id) })) : targets.flatMap(({ id, image, setup = "" }) => (image ? [{ id, image, setup }] : []));
+const unknown = only.filter((name) => !machines.some((t) => t.id === name));
+if (unknown.length) {
+    console.error(`no image in website/data/platforms.yaml for ${unknown.join(", ")}: choose from ${machines.map((t) => t.id).join(", ")}`);
+    process.exit(2);
+}
 const chosen = machines.filter((t) => !only.length || only.includes(t.id));
 const all = readResults(OUT);
 const save = () => writeFileSync(OUT, JSON.stringify(all, null, 2) + "\n");
@@ -509,20 +507,6 @@ async function withServer(folder: string, fn: () => Promise<void>) {
     await gone;
     server = new Server();
 }
-if (versions) {
-    const [tag, folder] = process.argv.slice(3), target = must(chosen[0], "the container");
-    const sides = [{ version: must(tag, "the tag of the release"), folder: path.resolve(must(folder, "the folder of the release")) }, { version: "main", folder: BUILD }];
-    await prepare(target);
-    for (const to of sides) await withServer(to.folder, async () => {
-        for (const from of sides) {
-            const tested = await testVersions(server, target, `matrix-${from.version}-${to.version}`.replaceAll(".", "-"), path.join(from.folder, "platypus-agent"));
-            all.versions = [...all.versions.filter((v) => v.agent !== from.version || v.server !== to.version), { agent: from.version, server: to.version, ...about, ...tested }];
-            save();
-        }
-    });
-    await docker("rmi", `${nameOf(target)}:prepared`);
-    process.exit(0);
-}
 if (programs) {
     const target = must(chosen[0], "the container"), { dir, manifest } = must(systemPlugins()[0], "a system plugin");
     const release = prettyName(readFileSync("/etc/os-release", "utf8"));
@@ -531,7 +515,7 @@ if (programs) {
         const folder = mkdtempSync(path.join(tmpdir(), "platypus-programs-"));
         for (const what of ["server", "cli"]) await run("go", ["build", "-trimpath", "-o", path.join(folder, `platypus-${what}`), `./cmd/platypus-${what}`], { cwd: REPO, env: { ...process.env, CGO_ENABLED: "0", GOOS: "linux", GOARCH: arch } });
         const its = { release, emulated: emulated(arch), ...about, environment: "host" as const, arch };
-        await withServer(folder, async () => { all.programs[`server/linux/${arch}`] = { ...its, results: (await testVersions(server, target, `matrix-server-${arch}`, path.join(BUILD, "platypus-agent"))).results }; });
+        await withServer(folder, async () => { all.programs[`server/linux/${arch}`] = { ...its, results: (await testServer(server, target, `matrix-server-${arch}`, path.join(BUILD, "platypus-agent"))).results }; });
         const results: Results = {};
         await checker(`cli-${arch}`, results)("verify", async () => { await run(path.join(folder, "platypus-cli"), ["plugin", "verify", "--pub", path.join(EMBEDDED, "publisher.pub"), "--manifest", path.join(dir, "plugin.yaml"), "--wasm", path.join(dir, manifest.runtime.entry)]); });
         all.programs[`cli/linux/${arch}`] = { ...its, results };

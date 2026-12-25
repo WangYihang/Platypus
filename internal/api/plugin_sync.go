@@ -12,7 +12,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -471,7 +471,6 @@ func dedupeAppend(out []string, ids []string) []string {
 	return out
 }
 
-// Compile-time assertion: *link.Session satisfies pluginSyncSession.
 // The interface only exists to make the reconciler testable; the
-// production caller passes the real session.
-var _ pluginSyncSession = (*link.Session)(nil)
+// production caller passes these.
+var _ pluginSyncSession = (*core.AgentStreams)(nil)

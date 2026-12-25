@@ -4,6 +4,7 @@ import { useAgentUpgradeMutation } from "./useAgentUpgrade";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import RC1AgentNote from "../fleet/RC1AgentNote";
 import { HostActionButton } from "./HostContext";
+import { OthersAtWork } from "./work/later";
 import { compareVersions } from "./plugins/pluginVersions";
 import { useT } from "@/i18n";
 
@@ -67,7 +68,9 @@ export function UpgradeAgentButton({
                 onConfirm={() =>
                     upgradeMu.mutateAsync({ target_version: latestVersion, channel: "stable" })
                 }
-            />
+            >
+                <OthersAtWork projectID={projectID} hostIDs={[hostID]} />
+            </ConfirmDialog>
         </>
     );
 }

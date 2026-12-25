@@ -41,6 +41,11 @@ func parseMail(t *testing.T, raw string) parsedMail {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if kind, inner, err := mime.ParseMediaType(p.Header.Get("Content-Type")); err == nil && kind == "multipart/related" {
+			if p, err = multipart.NewReader(p, inner["boundary"]).NextPart(); err != nil {
+				t.Fatal(err)
+			}
+		}
 		b, _ := io.ReadAll(p) // decodes quoted-printable
 		*to = string(b)
 	}
@@ -90,8 +95,8 @@ func TestEmailHeadersAreSafe(t *testing.T) {
 	if got.Header.Get("Message-Id") != "<d1@example.com>" || got.Header.Get("In-Reply-To") != "<d00@example.com>" || got.Header.Get("References") != "<d0@example.com> <d00@example.com>" {
 		t.Errorf("thread %v", got.Header)
 	}
-	if !strings.HasPrefix(got.subject, "1 new alert in x") || strings.Contains(got.html, "<b>") || !strings.Contains(got.html, "&lt;b&gt;body") ||
-		!strings.Contains(got.html, `<a href="https://p.example/projects/x/alerts/list">`) || !strings.Contains(got.text, "Open alerts: https://p.example/projects/x/alerts/list") {
+	if !strings.HasPrefix(got.subject, "1 new alert in x") || strings.Contains(got.html, "<b>body") || !strings.Contains(got.html, "&lt;b&gt;body") ||
+		!strings.Contains(got.html, `<a href="https://p.example/projects/x/alerts/list"`) || !strings.Contains(got.text, "Open alerts: https://p.example/projects/x/alerts/list") {
 		t.Errorf("subject %q\ntext %s\nhtml %s", got.subject, got.text, got.html)
 	}
 	for line := range strings.SplitSeq(string(raw), "\r\n") {

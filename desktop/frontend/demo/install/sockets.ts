@@ -1,10 +1,12 @@
 import type { NotifyEvent } from "@/lib/notify";
+import type * as closing from "@/lib/terminalClose";
 
 import { shellOpened } from "../api/activities";
 import { record } from "../api/recordings";
 import { SERVER } from "../api/server";
 import { Session } from "../shell/session";
 import type { Host } from "../world/host";
+import { notInDemo } from "../texts";
 import { world } from "../world/current";
 import { now } from "../world/time";
 import { hostByID } from "../world/world";
@@ -23,6 +25,7 @@ const NEWS_MS = 5000;
 
 /** Only its type comes from the app, which must not load before this. */
 const CHANGED: (typeof NotifyEvent)["HostsChanged"] = "hosts.changed";
+const SHELL_FAILED: (typeof closing)["SHELL_FAILED"] = "shell_failed: ";
 
 /** Says that the hosts of a project changed. What the visitor changes itself is DemoFrame's part. */
 function news(send: (data: string) => void): End {
@@ -94,7 +97,7 @@ export class DemoSocket extends EventTarget {
 
     private open() {
         if (this.readyState !== DemoSocket.CONNECTING) return;
-        const { origin, pathname } = new URL(this.url);
+        const { origin, pathname, searchParams } = new URL(this.url);
         const host = hostByID(/\/agents\/([^/]+)\/terminal\/ws$/.exec(pathname)?.[1]);
         const send = (data: ArrayBuffer | string) => this.readyState === DemoSocket.OPEN && this.dispatchEvent(new MessageEvent("message", { data }));
         if (origin !== SERVER.replace("http", "ws") || (pathname !== "/notify" && !host?.online)) {
@@ -103,6 +106,14 @@ export class DemoSocket extends EventTarget {
             return;
         }
         this.readyState = DemoSocket.OPEN;
+        if (searchParams.has("container")) {
+            // The hosts have containers, but nothing to run in them.
+            this.end = { close: () => {} };
+            this.dispatchEvent(new Event("open"));
+            // Once the page listens.
+            setTimeout(() => this.close(4000, `${SHELL_FAILED}${notInDemo()}`));
+            return;
+        }
         this.end = pathname === "/notify" ? news(send) : terminal(host!, send, () => this.close());
         this.dispatchEvent(new Event("open"));
     }

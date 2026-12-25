@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // Creates and deletes projects, reads them, and changes their settings and
@@ -75,13 +75,19 @@ type AddMemberRequest struct {
 	UserID   string `json:"user_id"`
 	Username string `json:"username"`
 	Role     string `json:"role"`
+	// EndsAt is when the access ends by itself, the zero time for never. Nil
+	// leaves a member the end they have.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
+	// HostTags are the tags that a host must all have for the member to see it,
+	// empty for every host. Nil leaves a member the ones they have.
+	HostTags *[]string `json:"host_tags,omitempty"`
 }
 
 // The caller must hold every permission of the role it hands out and
 // of the member's current role, so it cannot demote or replace a
 // member who holds more than it does.
 func (r *AddMemberRequest) scope() Scope {
-	return Scope{Project: r.Project, Grants: &GrantRef{Role: r.Role, MemberRole: r.UserID}}
+	return Scope{Project: r.Project, Grants: &GrantRef{Role: r.Role, Ends: r.EndsAt, MemberRole: r.UserID}}
 }
 
 // RemoveMemberRequest removes a member.
@@ -101,30 +107,30 @@ func projectAudit(action string) *AuditSpec {
 
 func (s *Service) registerProjectAdmin() {
 	s.CreateProject = define(s, Spec{
-		Name: "create_project", Action: authz.ProjectsCreate, SideEffect: Additive,
+		Name: "create_project", Action: authz.ProjectsCreate, Reach: ReachNoHosts, SideEffect: Additive,
 		Audit: projectAudit("project.create"),
 	}, s.createProject)
-	s.GetProject = define(s, Spec{Name: "get_project", Action: authz.ProjectsRead}, s.getProject)
+	s.GetProject = define(s, Spec{Name: "get_project", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.getProject)
 	s.DeleteProject = define(s, Spec{
-		Name: "delete_project", Action: authz.ProjectsDelete, SideEffect: Destructive,
+		Name: "delete_project", Action: authz.ProjectsDelete, Reach: ReachNoHosts, SideEffect: Destructive,
 		Audit: projectAudit("project.delete"),
 	}, s.deleteProject)
 	s.SetAISummaries = define(s, Spec{
-		Name: "set_project_ai_summaries", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_project_ai_summaries", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.ai_summaries.set"),
 	}, s.setAISummaries)
 	s.SetLogForwardLevel = define(s, Spec{
-		Name: "set_project_log_forward_level", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_project_log_forward_level", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.log_forward_level.set"),
 	}, s.setLogForwardLevel)
-	s.ListMembers = define(s, Spec{Name: "list_project_members", Action: authz.ProjectsRead}, s.listMembers)
+	s.ListMembers = define(s, Spec{Name: "list_project_members", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.listMembers)
 	s.AddMember = define(s, Spec{
-		Name: "add_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "add_project_member", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.member_add"),
 	}, s.addMember)
-	s.ListProjectRoles = define(s, Spec{Name: "list_project_roles", Action: authz.ProjectsRead}, s.listProjectRoles)
+	s.ListProjectRoles = define(s, Spec{Name: "list_project_roles", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.listProjectRoles)
 	s.RemoveMember = define(s, Spec{
-		Name: "remove_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "remove_project_member", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.member_remove"),
 	}, s.removeMember)
 }
@@ -254,6 +260,14 @@ func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list members", Err: err}
 	}
+	// The tags in the limits of others are those of hosts that the caller may not see.
+	if c.visible().Limited() {
+		for _, m := range members {
+			if len(m.Hosts) > 0 && m.UserID != c.Caller.UserID {
+				m.Hosts = storage.HiddenLimit()
+			}
+		}
+	}
 	return &ProjectMembers{Members: members}, nil
 }
 
@@ -261,8 +275,12 @@ func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (
 // answer AddMember would give the caller.
 func (s *Service) listProjectRoles(ctx context.Context, c *Call, req *ProjectRequest) (*AssignableRoles, error) {
 	yes := true
+	var until time.Time // somebody whose own access ends can give the role until then
+	if own, err := s.db.Projects().Member(ctx, req.Project, c.Caller.UserID); err == nil {
+		until = own.EndsAt
+	}
 	return s.assignableRoles(ctx, storage.RoleFilter{IsProject: &yes}, func(slug string) error {
-		return s.AddMember.Check(ctx, c.Caller.asking(), &AddMemberRequest{Project: req.Project, Role: slug})
+		return s.AddMember.Check(ctx, c.Caller.asking(), &AddMemberRequest{Project: req.Project, Role: slug, EndsAt: &until})
 	})
 }
 
@@ -274,9 +292,18 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 	if err != nil {
 		return nil, err
 	}
-	c.setMeta("role", string(role))
+	// The end that the caller was allowed to give, also where the request names
+	// none: the member's own may have passed since.
+	m := storage.Membership{ProjectID: c.Resource.ProjectID, Role: role, EndsAt: c.Resource.GrantEnds[0]}
+	if err := s.memberHosts(ctx, &m, req); err != nil {
+		return nil, err
+	}
+	if err := s.checkMembership(ctx, m); err != nil {
+		return nil, err
+	}
+	setMembershipMeta(c, m)
 	if req.Username != "" {
-		return s.addMemberByName(ctx, c, strings.TrimSpace(req.Username), role)
+		return s.addMemberByName(ctx, c, strings.TrimSpace(req.Username), m)
 	}
 	c.setTarget("user", req.UserID, req.UserID)
 	u, err := s.db.Users().GetByID(ctx, req.UserID)
@@ -287,7 +314,7 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 		return nil, userLookup(err, "add member")
 	}
 	c.setTarget("user", u.ID, u.Username)
-	err = s.db.Projects().SetMemberRoleKeepAdmin(ctx, c.Resource.ProjectID, u.ID, role, string(authz.ProjectsSettings))
+	err = s.db.Projects().SetMemberKeepAdmin(ctx, u.ID, m, string(authz.ProjectsSettings))
 	if err != nil {
 		return nil, memberChanged(err, "add member")
 	}
@@ -300,7 +327,7 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 // answer that says no more than that nobody was added, every try is in
 // the activity log, and tries are limited whether they find someone or
 // not.
-func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, role user.Role) (*Done, error) {
+func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, m storage.Membership) (*Done, error) {
 	c.setTarget("user", "", name)
 	if s.nameLimiter != nil && !s.nameLimiter.Allow(c.Caller.rateKey()) {
 		err := Errorf(apierror.CodeRateLimited, "too many users added by name: wait a minute, then try again")
@@ -315,7 +342,7 @@ func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, rol
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "add member", Err: err}
 	}
 	c.setTarget("user", u.ID, u.Username)
-	err = s.db.Projects().InsertMember(ctx, c.Resource.ProjectID, u.ID, role)
+	err = s.db.Projects().InsertMember(ctx, u.ID, m)
 	if storage.IsUniqueViolation(err) {
 		return nil, Errorf(apierror.CodeAlreadyExists, "%s is already a member", u.Username)
 	}
@@ -323,6 +350,70 @@ func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, rol
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "add member", Err: err}
 	}
 	return &Done{}, nil
+}
+
+// memberHosts sets the hosts that req gives m, or that the member has.
+func (s *Service) memberHosts(ctx context.Context, m *storage.Membership, req *AddMemberRequest) (err error) {
+	if req.HostTags != nil {
+		m.Hosts, err = parseHostLimit(*req.HostTags)
+		return err
+	}
+	m.KeepHosts = true
+	now, err := s.db.Projects().Member(ctx, m.ProjectID, req.UserID)
+	switch {
+	case err == nil:
+		m.Hosts = now.Hosts
+	case !errors.Is(err, storage.ErrNotFound):
+		return &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
+	}
+	return nil
+}
+
+// maxLimitTags is how many tags a limit has at most.
+const maxLimitTags = 20
+
+// parseHostLimit is the limit to hosts with all of tags, nil without tags.
+func parseHostLimit(tags []string) (storage.HostLimit, error) {
+	if len(tags) > maxLimitTags {
+		return nil, Errorf(apierror.CodeInvalidArgument, "at most %d tags can choose hosts", maxLimitTags)
+	}
+	var out storage.HostLimit
+	values := map[string]string{}
+	for _, tag := range tags {
+		f, err := ParseTagFilters([]string{tag})
+		if err != nil {
+			return nil, err
+		}
+		if len(f) == 0 {
+			return nil, Errorf(apierror.CodeInvalidArgument, "host_tags has an empty tag")
+		}
+		key, value := f[0].Key, f[0].Value
+		if err := validateTagValue(value); err != nil {
+			return nil, Errorf(apierror.CodeInvalidArgument, "tag value: %v", err)
+		}
+		if other, twice := values[key]; twice && other != value {
+			return nil, Errorf(apierror.CodeInvalidArgument, "a host has the tag %s once: give one value for it", key)
+		} else if twice {
+			continue
+		}
+		values[key] = value
+		if value != "" {
+			key += "=" + value
+		}
+		out = append(out, key)
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+func setMembershipMeta(c *Call, m storage.Membership) {
+	c.setMeta("role", string(m.Role))
+	if len(m.Hosts) > 0 {
+		c.setMeta("host_tags", []string(m.Hosts))
+	}
+	if !m.EndsAt.IsZero() {
+		c.setMeta("ends_at", m.EndsAt.UTC().Format(time.RFC3339))
+	}
 }
 
 func (s *Service) removeMember(ctx context.Context, c *Call, req *RemoveMemberRequest) (*Done, error) {
@@ -343,7 +434,7 @@ func memberChanged(err error, msg string) error {
 	case errors.Is(err, storage.ErrNotFound):
 		return Errorf(apierror.CodeNotFound, "member not found")
 	case errors.Is(err, storage.ErrLastProjectAdmin):
-		return Errorf(apierror.CodeConflict, "a project must keep at least one admin")
+		return errNoLastingAdmin()
 	}
 	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }

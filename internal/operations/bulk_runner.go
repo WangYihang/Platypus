@@ -45,12 +45,12 @@ const (
 
 // Codes of a host in a bulk task: what State alone does not say.
 const (
-	bulkCodeNotSent      = "not_sent"
+	bulkCodeNotSent      = storage.BulkCodeNotSent
 	bulkCodeNoReply      = "no_reply"
 	bulkCodeAgentError   = "agent_error"
 	bulkCodeExitNonzero  = "exit_nonzero"
 	bulkCodeForbidden    = "forbidden"
-	bulkCodeCancelled    = "cancelled"
+	bulkCodeCancelled    = storage.BulkCodeCancelled
 	bulkCodeDisconnected = "caller_disconnected"
 	bulkCodeUnreadable   = "request_unreadable"
 	bulkCodeHostGone     = "host_not_in_project"
@@ -69,8 +69,13 @@ type bulkKind struct {
 	// action is what the creator needs on a host when its turn comes,
 	// and what a user needs to read, cancel or retry the task.
 	action authz.Action
+	// hostUser is what it does when the creator's role names a user of the
+	// hosts, as in Spec.
+	hostUser HostUserRule
 	// category is the activity category of the task's rows.
 	category string
+	// act, if set, is what others with a terminal on a host are told of.
+	act string
 	// prepare turns a stored task into the work to do on each host. An
 	// error other than errNotNow says that it never will.
 	prepare func(ctx context.Context, t *storage.BulkTask, secrets string) (*bulkWork, error)
@@ -83,8 +88,8 @@ type bulkWork struct {
 	// run does the work on h. It is called at most once per host and
 	// task, and must report BulkUnknown when it cannot tell whether the
 	// agent acted. progress stores how far it got, as the host's result
-	// so far.
-	run func(ctx context.Context, h *storage.Host, progress func(result string)) bulkOutcome
+	// so far. as is as whom to call the agent.
+	run func(ctx context.Context, h *storage.Host, as authz.HostUser, progress func(result string)) bulkOutcome
 }
 
 // bulkOutcome is what became of one host (storage.BulkTaskHost).
@@ -118,8 +123,10 @@ type BulkTasks struct {
 	// Notify tells listeners that a task changed, at most once per
 	// bulkNotifyEvery and task. Nil tells nobody.
 	Notify func(projectID, taskID, kind string)
-	// Builds keeps the plugin builds of tasks. Nil keeps none: a task
-	// runs in the process that accepted it only.
+	// HostActs is Deps.HostActs.
+	HostActs func(HostAct)
+	// Builds keeps the plugin builds of tasks, and the files to send. Nil
+	// keeps none: a plugin task runs in the process that accepted it only.
 	Builds objstore.Store
 	// ListedKey is the publisher key the marketplace index lists for a
 	// plugin version now, nil when it lists none. Without it the key
@@ -139,6 +146,9 @@ type BulkTasks struct {
 	// packages collects the packages of a host again and says whether it
 	// needs a restart.
 	packages func(ctx context.Context, h *storage.Host) string
+	// sshKeysNow collects the SSH keys of a host again and returns the files
+	// that have one of the fingerprints; false when it could not.
+	sshKeysNow func(ctx context.Context, h *storage.Host, fingerprints []string) ([]SSHKeyFile, bool)
 	// hosts holds what pushing a plugin to a host needs.
 	hosts *Service
 	// accepted holds the builds of tasks just created here, by task id,
@@ -152,6 +162,8 @@ type BulkTasks struct {
 	// notices are the tasks Notify was called for in the last
 	// bulkNotifyEvery; true once they changed again since.
 	notices map[string]bool
+	// arriving is how many bytes are being kept now, by project.
+	arriving map[string]int64
 	// probe, in tests, is called at each point the server could stop
 	// at; an error at bulkPointClaimed is a commit in doubt.
 	probe func(point string) error
@@ -171,11 +183,11 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 	b := &BulkTasks{
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
 		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links},
-		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
+		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, arriving: map[string]int64{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
 		probe: func(string) error { return nil },
 	}
 	b.hosts.bulk = b
-	b.packages = b.collectPackages
+	b.packages, b.sshKeysNow = b.collectPackages, b.collectSSHKeys
 	b.kinds = map[string]bulkKind{
 		bulkKindExec:           execBulkKind(links),
 		bulkKindConnect:        connectBulkKind(links),
@@ -184,6 +196,11 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		bulkKindPluginUpgrade:  b.pluginKind(true),
 		bulkKindPackageCheck:   b.packageKind(false),
 		bulkKindPackageInstall: b.packageKind(true),
+		bulkKindSSHKeyAdd:      b.sshKeyKind(),
+		bulkKindSSHKeyRemove:   b.sshKeyKind(),
+		bulkKindSSHKeyRestore:  b.sshKeyKind(),
+		bulkKindFileSend:       b.fileKind(),
+		bulkKindFileRestore:    b.fileKind(),
 	}
 	return b
 }
@@ -197,7 +214,7 @@ func (b *BulkTasks) create(ctx context.Context, t *storage.BulkTask, secrets str
 	}
 	// The commit may have gone through all the same. The caller is told
 	// it failed, so nothing of it should run.
-	_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeNotSent, "the task could not be stored", "")
+	_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkCancelled, bulkCodeNotSent, "the task could not be stored", "")
 	return err
 }
 
@@ -255,7 +272,8 @@ func (b *BulkTasks) start(ctx context.Context, id string, onlineOnly func(agentI
 			b.mu.Unlock()
 			close(done)
 		}()
-		b.pump(context.WithoutCancel(ctx), id, onlineOnly)
+		// It outlives the call, and asks for each host itself (admit).
+		b.pump(storage.WithWriteCheck(context.WithoutCancel(ctx), nil), id, onlineOnly)
 	}()
 	return done
 }
@@ -314,7 +332,7 @@ func (b *BulkTasks) claimAndRun(ctx context.Context, t *storage.BulkTask, work *
 // load reads task id and prepares its work. A request this server
 // cannot read ends the task's queued hosts as failed.
 func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bulkWork, error) {
-	t, err := b.db.BulkTasks().Get(ctx, id)
+	t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id)
 	if t == nil {
 		return nil, nil, err
 	}
@@ -339,7 +357,7 @@ func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bu
 		return nil, nil, err
 	}
 	if err != nil {
-		_, _ = b.closeQueued(ctx, t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")
+		_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")
 		return nil, nil, err
 	}
 	return t, work, nil
@@ -398,16 +416,19 @@ func (b *BulkTasks) execute(ctx context.Context, t *storage.BulkTask, work *bulk
 	// A third of the grace is kept for storing the outcome.
 	ctx, cancel := context.WithDeadline(ctx, time.UnixMilli(h.DeadlineAt).Add(-bulkSettleGrace/3))
 	defer cancel()
-	host, refused := b.admit(ctx, t, h)
+	host, as, refused := b.admit(ctx, t, h)
 	if refused != nil {
 		return *refused
 	}
 	if ctx.Err() != nil || b.probe(bulkPointSend) != nil {
 		return notSent("the server was too slow to send it")
 	}
+	if act := b.kinds[t.Kind].act; act != "" {
+		b.tellWorkers(ctx, t, act, host)
+	}
 	ctx, cancelRun := context.WithTimeout(ctx, work.timeout)
 	defer cancelRun()
-	return work.run(ctx, host, func(result string) {
+	return work.run(ctx, host, as, func(result string) {
 		if err := b.db.BulkTasks().SaveProgress(ctx, h, result); err != nil {
 			log.L.WarnContext(ctx, "bulk_task.progress_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
 			return
@@ -425,36 +446,66 @@ func bulkCancelled(code, why string) *bulkOutcome {
 }
 
 // admit checks, just before h's turn, what may have changed since the
-// task was created: that its creator may still do this in the project,
-// and that the host is still there. A creator who may not is refused
-// for every host left.
-func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, *bulkOutcome) {
-	action := b.kinds[t.Kind].action
-	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
-	if err == nil {
-		err = b.authz.CheckScope(&caller.Principal, action)
-	}
-	if err == nil {
-		err = b.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: t.ProjectID})
-	}
+// task was created: that its creator may still do this in the project, as the
+// same user of the hosts, and that the host is still there. A creator who may
+// not is refused for every host left.
+func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, authz.HostUser, *bulkOutcome) {
+	may, err := b.creatorAs(ctx, t)
+	as := may.As
 	if err != nil {
 		var no *authz.Denied
 		if !errors.As(err, &no) {
 			log.L.WarnContext(ctx, "bulk_task.authorize_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
 			out := notSent("the creator's permission could not be checked")
-			return nil, &out
+			return nil, as, &out
 		}
 		why := "the user who started this may no longer do it: " + no.Msg
-		_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeForbidden, why, "")
-		return nil, bulkCancelled(bulkCodeForbidden, why)
+		_, _ = b.closeQueued(ctx, storage.AllHosts(), t, storage.BulkCancelled, bulkCodeForbidden, why, "")
+		return nil, as, bulkCancelled(bulkCodeForbidden, why)
 	}
+	host, refused := b.hostNow(ctx, t, h, may.Hosts)
+	return host, as, refused
+}
+
+// creatorAs asks whether t's creator may still do it, as whom, and on which
+// hosts.
+func (b *BulkTasks) creatorAs(ctx context.Context, t *storage.BulkTask) (authz.Access, error) {
+	kind := b.kinds[t.Kind]
+	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
+	if err != nil {
+		return authz.Access{}, err
+	}
+	if err := b.authz.CheckScope(&caller.Principal, kind.action); err != nil {
+		return authz.Access{}, err
+	}
+	may, err := b.authz.Authorize(ctx, &caller.Principal, kind.action, authz.Resource{ProjectID: t.ProjectID})
+	switch now := kind.hostUser.on(may.As); {
+	case err != nil:
+		return authz.Access{}, err
+	case now.Name() != "" && kind.hostUser != HostUserRuns:
+		return authz.Access{}, authz.NotAsHostUser(now)
+	case now.Name() != t.HostUser:
+		return authz.Access{}, authz.OtherHostUser(now)
+	default:
+		may.As = now
+		return may, nil
+	}
+}
+
+// hostNow is h's host as it is now, if t may still go there: a host that the
+// creator does not reach now is as one that is gone.
+func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost, reach storage.HostReach) (*storage.Host, *bulkOutcome) {
 	host, err := b.db.Hosts().GetByID(ctx, h.HostID)
+	var reached map[string]bool
+	if err == nil {
+		reached, err = b.db.Hosts().Reached(ctx, reach, h.HostID)
+	}
 	switch {
 	case err != nil && !errors.Is(err, storage.ErrNotFound):
 		log.L.WarnContext(ctx, "bulk_task.host_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
 		out := notSent("the host could not be looked up")
 		return nil, &out
-	case err != nil || host.ProjectID != t.ProjectID || host.AgentID != h.AgentID:
+	case err != nil || !reached[h.HostID] || host.ProjectID != t.ProjectID || host.AgentID != h.AgentID:
 		return nil, bulkCancelled(bulkCodeHostGone, fmt.Sprintf("agent %s not in project %s", h.AgentID, t.ProjectID))
 	case host.ArchivedAt != nil:
 		return nil, bulkCancelled(bulkCodeHostArchived, "the host is archived")
@@ -487,11 +538,11 @@ func (b *BulkTasks) settle(ctx context.Context, t *storage.BulkTask, h *storage.
 	}
 }
 
-// closeQueued ends t's queued hosts without running them.
-func (b *BulkTasks) closeQueued(ctx context.Context, t *storage.BulkTask, state, code, why, by string) (int, error) {
+// closeQueued ends t's queued hosts in reach without running them.
+func (b *BulkTasks) closeQueued(ctx context.Context, reach storage.HostReach, t *storage.BulkTask, state, code, why, by string) (int, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bulkDBTimeout)
 	defer cancel()
-	n, finished, err := b.db.BulkTasks().CloseQueued(ctx, t.ID, state, code, why, by, time.Now())
+	n, finished, err := b.db.BulkTasks().CloseQueued(ctx, reach, t.ID, state, code, why, by, time.Now())
 	if err != nil {
 		log.L.WarnContext(ctx, "bulk_task.close_failed", "task_id", t.ID, "error", err.Error())
 		return 0, err
@@ -506,7 +557,7 @@ func (b *BulkTasks) closeQueued(ctx context.Context, t *storage.BulkTask, state,
 // change that ended the task writes its activity row.
 func (b *BulkTasks) after(ctx context.Context, t *storage.BulkTask, finished bool) {
 	if finished {
-		if full, err := b.db.BulkTasks().Get(ctx, t.ID); full != nil {
+		if full, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), t.ID); full != nil {
 			activity.Record(b.endRow(full))
 		} else {
 			log.L.WarnContext(ctx, "bulk_task.end_audit_failed", "task_id", t.ID, "error", err.Error())
@@ -555,7 +606,7 @@ func (b *BulkTasks) wait(ctx context.Context, id string) error {
 			return ctx.Err()
 		case <-b.start(ctx, id, nil):
 		}
-		t, err := b.db.BulkTasks().Get(ctx, id)
+		t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id)
 		if err == nil && t.FinishedAt != 0 {
 			return nil
 		}
@@ -599,7 +650,7 @@ func (b *BulkTasks) sweep(ctx context.Context) {
 		return
 	}
 	for id, finished := range lost {
-		if t, err := b.db.BulkTasks().Get(ctx, id); t != nil {
+		if t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id); t != nil {
 			b.after(ctx, t, finished)
 		} else {
 			log.L.WarnContext(ctx, "bulk_task.sweep_failed", "task_id", id, "error", err.Error())

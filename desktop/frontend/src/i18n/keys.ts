@@ -10,16 +10,19 @@ interface Texts {
     backups: typeof import("./locales/en-US/backups.json");
     collected: typeof import("./locales/en-US/collected.json");
     common: typeof import("./locales/en-US/common.json");
+    desktop: typeof import("./locales/en-US/desktop.json");
     diskSpace: typeof import("./locales/en-US/diskSpace.json");
     enrollment: typeof import("./locales/en-US/enrollment.json");
     files: typeof import("./locales/en-US/files.json");
     hardware: typeof import("./locales/en-US/hardware.json");
+    help: typeof import("./locales/en-US/help.json");
     host: typeof import("./locales/en-US/host.json");
     hosts: typeof import("./locales/en-US/hosts.json");
     inspections: typeof import("./locales/en-US/inspections.json");
     inventory: typeof import("./locales/en-US/inventory.json");
     layout: typeof import("./locales/en-US/layout.json");
     login: typeof import("./locales/en-US/login.json");
+    logSearch: typeof import("./locales/en-US/logSearch.json");
     logs: typeof import("./locales/en-US/logs.json");
     notifications: typeof import("./locales/en-US/notifications.json");
     onboarding: typeof import("./locales/en-US/onboarding.json");
@@ -33,6 +36,8 @@ interface Texts {
     security: typeof import("./locales/en-US/security.json");
     services: typeof import("./locales/en-US/services.json");
     settings: typeof import("./locales/en-US/settings.json");
+    share: typeof import("./locales/en-US/share.json");
+    shortcuts: typeof import("./locales/en-US/shortcuts.json");
     system: typeof import("./locales/en-US/system.json");
     tasks: typeof import("./locales/en-US/tasks.json");
     terminal: typeof import("./locales/en-US/terminal.json");
@@ -40,6 +45,7 @@ interface Texts {
     transfers: typeof import("./locales/en-US/transfers.json");
     tunnels: typeof import("./locales/en-US/tunnels.json");
     vulnerabilities: typeof import("./locales/en-US/vulnerabilities.json");
+    work: typeof import("./locales/en-US/work.json");
 }
 
 type Names<T> = keyof T & string;

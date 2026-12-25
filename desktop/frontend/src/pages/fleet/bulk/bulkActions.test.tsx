@@ -40,8 +40,8 @@ beforeEach(() => {
 
 describe("who may do what", () => {
     it.each([
-        ["admin", ["Run command…", "Check a connection…", "Install updates…", "Tag…", "Upgrade…", "Install plugin…"]],
-        ["operator", ["Run command…", "Check a connection…", "Install updates…"]],
+        ["admin", ["Run command…", "Check a connection…", "Install updates…", "Add SSH keys…", "Send file…", "Tag…", "Upgrade…", "Install plugin…"]],
+        ["operator", ["Run command…", "Check a connection…", "Install updates…", "Add SSH keys…", "Send file…"]],
         ["viewer", []],
     ])("%s", (name, labels) => {
         role.value = name;
@@ -83,7 +83,7 @@ describe("tagging the selected hosts", () => {
         const user = userEvent.setup();
         renderWithQueryClient(<Harness />);
         await user.click(screen.getByRole("button", { name: "Tag…" }));
-        expect(screen.getByRole("button", { name: "Add tag" })).toBeDisabled();
+        expect(await screen.findByRole("button", { name: "Add tag" })).toBeDisabled();
         await user.type(screen.getByLabelText("Tag key"), " env ");
         await user.type(screen.getByLabelText("Tag value"), "dev");
         await user.click(screen.getByRole("button", { name: "Add tag" }));

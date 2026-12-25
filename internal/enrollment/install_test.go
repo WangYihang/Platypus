@@ -405,7 +405,7 @@ func TestRefusalsLeaveOneRecord(t *testing.T) {
 		t.Errorf("%d records of the link, %v; want a success and a refusal", len(events), err)
 	}
 	activity.GetRecorder().Close() // writes what is waiting
-	rows, _, err := svc.DB().Activities().List(ctx, storage.ActivityFilter{Limit: 50})
+	rows, _, err := svc.DB().Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Limit: 50})
 	if err != nil || len(rows) != 2 {
 		t.Errorf("%d records of tokens, %v; want a malformed and an unknown one", len(rows), err)
 	}

@@ -11,6 +11,7 @@ import { fromNow } from "@/lib/time";
 
 import FindingText from "../../FindingText";
 import { type TextKey, findingTexts, useT, word } from "@/i18n";
+import { reasonText } from "@/lib/detailText";
 
 
 // AuditFindings lists what the rules found in a stored inventory.
@@ -66,7 +67,7 @@ export function NotCovered({ notes }: { notes: readonly string[] }) {
         <Alert tone="warning" title={t("system:shared.notAllRead")}>
             <ul className="list-disc pl-4 text-xs">
                 {notes.map((n, i) => (
-                    <li key={i}>{n}</li>
+                    <li key={i}>{reasonText(n)}</li>
                 ))}
             </ul>
         </Alert>
@@ -77,8 +78,11 @@ export function NotCovered({ notes }: { notes: readonly string[] }) {
 type LookedAt = "container" | "file" | "part" | "path" | "place" | "thing";
 
 // Unread lists what a collection found but could not read.
-export function Unread({ warnings, of }: { warnings: readonly InventoryWarning[]; of: LookedAt }) {
+export function Unread({ audit, of }: { audit: { warnings: readonly InventoryWarning[]; incomplete: boolean }; of: LookedAt }) {
     const t = useT();
+    const { warnings } = audit;
+    // Incomplete without a warning: NotCovered has said what is missing.
+    if (warnings.length === 0 && audit.incomplete) return null;
     if (warnings.length === 0) return <Alert>{t(`system:shared.allRead.${of}`)}</Alert>;
     return (
         <Disclosure summary={t(`system:shared.unread.${of}`, { count: warnings.length })}>
@@ -86,7 +90,7 @@ export function Unread({ warnings, of }: { warnings: readonly InventoryWarning[]
                 {warnings.map((w, i) => (
                     <li key={i} className="wrap-anywhere">
                         {w.path && <span className="font-mono">{w.line ? `${w.path}:${w.line}` : w.path}: </span>}
-                        {findingTexts("findings:warning", w.code)?.text ?? w.message}
+                        {findingTexts("findings:warning", w.code)?.text ?? reasonText(w.message)}
                     </li>
                 ))}
             </ul>
@@ -124,8 +128,7 @@ export function AuditCoverage({
                         })}
                     </p>
                 )}
-                {/* Incomplete without a warning: NotCovered has said what is missing. */}
-                {(audit.warnings.length > 0 || !audit.incomplete) && <Unread warnings={audit.warnings} of={of} />}
+                <Unread audit={audit} of={of} />
             </div>
         </Section>
     );

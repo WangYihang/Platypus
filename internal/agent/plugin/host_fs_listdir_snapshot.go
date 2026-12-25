@@ -35,8 +35,8 @@ import (
 //   - browseIdleTTL without a read.
 //
 // For an id that is gone the answer has a new one and its taken_at. A snapshot
-// belongs to the plugin, the resolved path and the allowlist it was made
-// under; with any other an id is unknown, and the path is checked as in every
+// belongs to the plugin, the resolved path, the allowlist and the user of the
+// host it was made under; with any other an id is unknown, and the path is checked as in every
 // listing.
 const (
 	// listdirOrderSnapshot is the request/response "order" of browse
@@ -94,6 +94,7 @@ type browseLimits struct {
 
 type browseKey struct {
 	plugin, path, scope string
+	user                string // of the host, "" for the agent
 }
 
 type browseEntry struct {
@@ -207,7 +208,7 @@ func (pctx *pluginCtx) snapshotPage(req fsListdirPageRequest) (fsSnapshotPage, e
 		return fsOffsetPage(dir, offset, limit)
 	}
 	store := pctx.browseStore()
-	snap, err := store.acquire(browseKey{plugin: pctx.id, path: clean, scope: pctx.fsReadScope()}, req.Snapshot, dir)
+	snap, err := store.acquire(browseKey{plugin: pctx.id, path: clean, scope: pctx.fsReadScope(), user: req.user}, req.Snapshot, dir)
 	if errors.Is(err, errBrowseTooLarge) {
 		// The snapshot attempt read part of dir; start over.
 		if _, err := dir.f.Seek(0, io.SeekStart); err != nil {

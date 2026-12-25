@@ -79,7 +79,8 @@ const (
 	TunnelAgentReconnected = "agent_reconnected"
 )
 
-// Tunnels are the open tunnels of this replica. Every Service of a server
+// Tunnels are the open tunnels of this replica, and tell its open desktops too when
+// to check. Every Service of a server
 // shares one.
 type Tunnels struct {
 	db       *storage.DB
@@ -88,8 +89,21 @@ type Tunnels struct {
 	relay    func()
 
 	mu    sync.Mutex
-	open  map[*Tunnel]struct{}
+	open  map[poke]struct{}
 	conns map[connsOf]int
+}
+
+// poke asks for a check of the access at once.
+type poke chan struct{}
+
+func newPoke() poke { return make(poke, 1) }
+
+// ask does not wait: one that waits already is enough.
+func (p poke) ask() {
+	select {
+	case p <- struct{}{}:
+	default:
+	}
 }
 
 // connsOf names what connections are counted for: a host, or one user of
@@ -98,7 +112,7 @@ type connsOf struct{ host, user string }
 
 // NewTunnels returns the tunnels of a server.
 func NewTunnels(db *storage.DB, links *core.AgentLinkService, reg *settings.Registry) *Tunnels {
-	return &Tunnels{db: db, links: links, settings: reg, open: map[*Tunnel]struct{}{}, conns: map[connsOf]int{}}
+	return &Tunnels{db: db, links: links, settings: reg, open: map[poke]struct{}{}, conns: map[connsOf]int{}}
 }
 
 // OnRecheck has fn tell the other replicas of a Recheck. Call at startup.
@@ -121,21 +135,21 @@ func (ts *Tunnels) Recheck() {
 func (ts *Tunnels) RecheckLocal() {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
-	for t := range ts.open {
-		t.recheck()
+	for p := range ts.open {
+		p.ask()
 	}
 }
 
-func (ts *Tunnels) add(t *Tunnel) {
+// watch has Recheck ask p too, until stop is called.
+func (ts *Tunnels) watch(p poke) (stop func()) {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
-	ts.open[t] = struct{}{}
-}
-
-func (ts *Tunnels) remove(t *Tunnel) {
-	ts.mu.Lock()
-	defer ts.mu.Unlock()
-	delete(ts.open, t)
+	ts.open[p] = struct{}{}
+	return func() {
+		ts.mu.Lock()
+		defer ts.mu.Unlock()
+		delete(ts.open, p)
+	}
 }
 
 // connect counts one more connection of a user through a host, unless there
@@ -217,7 +231,7 @@ type Tunnel struct {
 	allowed   func(context.Context) error
 	log       *tunnelLog
 	connected time.Time
-	poke      chan struct{}
+	poke      poke
 	poking    atomic.Bool
 	targets   atomic.Pointer[[]forward.Target]
 
@@ -231,9 +245,12 @@ func (s *Service) newTunnel(row *storage.Tunnel, host *storage.Host, caller *Cal
 	now := time.Now()
 	t := &Tunnel{
 		ts: s.tunnels, row: row, host: host, caller: *caller, sess: sess,
-		connected: now, unused: now, conns: map[*tunnelConn]struct{}{}, poke: make(chan struct{}, 1),
+		connected: now, unused: now, conns: map[*tunnelConn]struct{}{}, poke: newPoke(),
 	}
-	t.allowed = func(ctx context.Context) error { return s.mayStillUse(ctx, &t.caller, authz.TunnelsOpen, host) }
+	t.allowed = func(ctx context.Context) error {
+		_, err := s.mayStillUse(ctx, &t.caller, authz.TunnelsOpen, host)
+		return err
+	}
 	every := s.accessRecheck
 	if every <= 0 {
 		every = TunnelCheckInterval
@@ -250,22 +267,14 @@ func (s *Service) newTunnel(row *storage.Tunnel, host *storage.Host, caller *Cal
 	return t
 }
 
-// recheck asks for a check now; one that waits already is enough.
-func (t *Tunnel) recheck() {
-	select {
-	case t.poke <- struct{}{}:
-	default:
-	}
-}
-
 // recheckSoon checks after a connection failed: if the agent's link is
 // gone, that shows in a moment, and 2 s later if another replica had it.
 func (t *Tunnel) recheckSoon() {
 	if t.poking.CompareAndSwap(false, true) {
-		time.AfterFunc(time.Second, t.recheck)
+		time.AfterFunc(time.Second, t.poke.ask)
 		time.AfterFunc(3*time.Second, func() {
 			t.poking.Store(false)
-			t.recheck()
+			t.poke.ask()
 		})
 	}
 }
@@ -293,7 +302,7 @@ func (t *Tunnel) check(ctx context.Context) error {
 	if reason := t.over(rules, before); reason != "" {
 		return &accessEnd{reason}
 	}
-	if reason := t.linkEnd(); reason != "" {
+	if reason := linkEnd(&hostLink{t.ts.links, t.sess, t.host.AgentID}); reason != "" {
 		return &accessEnd{reason}
 	}
 	t.apply(rules)
@@ -318,14 +327,13 @@ func (t *Tunnel) over(rules tunnelRules, before storage.TunnelCounts) string {
 	return ""
 }
 
-// linkEnd is why the agent's link does not serve the tunnel any more, or
-// "".
-func (t *Tunnel) linkEnd() string {
-	_, id, ok := t.ts.links.GetWithSessionID(t.host.AgentID)
+// linkEnd is why the link l is not the agent's any more, or "".
+func linkEnd(l *hostLink) string {
+	_, id, ok := l.links.GetWithSessionID(l.agentID)
 	switch {
 	case !ok:
 		return TunnelLinkLost
-	case id != t.sess.LinkSessionID():
+	case id != l.sess.LinkSessionID():
 		return TunnelAgentReconnected
 	}
 	return ""
@@ -383,9 +391,8 @@ func (t *Tunnel) Serve(ctx context.Context, conn net.Conn, onEnd func(reason str
 			end()
 		}
 	})()
-	t.ts.add(t)
-	defer t.ts.remove(t)
-	t.recheck() // what changed since it was opened had nobody to tell
+	defer t.ts.watch(t.poke)()
+	t.poke.ask() // what changed since it was opened had nobody to tell
 
 	t.accept(ctx, conn, moved, func() {
 		if AccessEnded(ctx) {
@@ -602,7 +609,7 @@ func (t *Tunnel) connect(ctx context.Context, c *tunnelConn) (*forward.Conn, str
 		return nil, "", &forward.Refusal{Code: forward.CodeBusy, Message: "the connection cannot be recorded, so it is refused"}
 	}
 	late := time.AfterFunc(tunnelConnectWait, func() { c.cancel(context.DeadlineExceeded) })
-	conn, address, err := forward.Open(ctx, t.sess, c.host, c.port, grant, "tunnel-"+t.row.ID)
+	conn, address, err := forward.Open(ctx, core.Streams(t.sess, authz.AsAgent()), c.host, c.port, grant, "tunnel-"+t.row.ID)
 	late.Stop()
 	var refusal *forward.Refusal
 	switch {

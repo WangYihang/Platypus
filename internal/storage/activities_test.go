@@ -30,7 +30,7 @@ func TestActivities_RecordAndList(t *testing.T) {
 		}
 	}
 
-	got, cursor, err := db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid})
+	got, cursor, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestActivities_Cursor_ConsistencyAcrossPages(t *testing.T) {
 	f := storage.ActivityFilter{ProjectID: &pid, Limit: 7}
 	pages := 0
 	for {
-		page, cursor, err := db.Activities().List(ctx, f)
+		page, cursor, err := db.Activities().List(ctx, storage.AllHosts(), f)
 		if err != nil {
 			t.Fatalf("List page %d: %v", pages, err)
 		}
@@ -129,7 +129,7 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 	}
 
 	// Project + actor filter.
-	got, _, _ := db.Activities().List(ctx, storage.ActivityFilter{
+	got, _, _ := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{
 		ProjectID: &pid,
 		ActorUser: "alice",
 	})
@@ -138,7 +138,7 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 	}
 
 	// Category filter.
-	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{
+	got, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{
 		ProjectID:  &pid,
 		Categories: []string{storage.CategoryCommand},
 	})
@@ -147,7 +147,7 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 	}
 
 	// Outcome filter.
-	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{
+	got, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{
 		ProjectID: &pid,
 		Outcome:   storage.OutcomeError,
 	})
@@ -161,20 +161,20 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Record with token: %v", err)
 	}
-	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid2, ActorTokenID: "pat_1"})
+	got, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid2, ActorTokenID: "pat_1"})
 	if len(got) != 1 || got[0].ActorTokenID != "pat_1" {
 		t.Fatalf("rows of pat_1: got %+v", got)
 	}
 
 	// include_global=false does not leak proj-2 rows.
-	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid})
+	got, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid})
 	if len(got) != 4 {
 		t.Fatalf("project-1 rows: got %d; want 4", len(got))
 	}
 
 	// Global-only (ProjectID=&""): only rows with NULL project_id match.
 	empty := ""
-	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &empty})
+	got, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &empty})
 	if len(got) != 0 {
 		t.Fatalf("global rows: got %d; want 0", len(got))
 	}
@@ -190,11 +190,11 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Record global: %v", err)
 	}
-	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid, IncludeGlobal: true})
+	got, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid, IncludeGlobal: true})
 	if len(got) != 5 {
 		t.Fatalf("proj-1+global rows: got %d; want 5", len(got))
 	}
-	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid})
+	got, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid})
 	if len(got) != 4 {
 		t.Fatalf("proj-1 alone (after adding a global): got %d; want 4", len(got))
 	}
@@ -203,8 +203,8 @@ func TestActivities_Filter_Combinations(t *testing.T) {
 	// project's rows are all kept. Count agrees with List.
 	for actor, want := range map[string]int{"alice": 5, "bob": 4} {
 		f := storage.ActivityFilter{ProjectID: &pid, IncludeGlobal: true, GlobalActor: actor}
-		got, _, _ = db.Activities().List(ctx, f)
-		n, _, err := db.Activities().Count(ctx, f)
+		got, _, _ = db.Activities().List(ctx, storage.AllHosts(), f)
+		n, _, err := db.Activities().Count(ctx, storage.AllHosts(), f)
 		if err != nil || len(got) != want || n != int64(want) {
 			t.Fatalf("proj-1 + %s's global rows: got %d (count %d, %v); want %d", actor, len(got), n, err, want)
 		}
@@ -243,7 +243,7 @@ func TestActivities_Filter_ActorTypes(t *testing.T) {
 		}
 	}
 
-	got, _, _ := db.Activities().List(ctx, storage.ActivityFilter{
+	got, _, _ := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{
 		ProjectID:  &pid,
 		ActorTypes: []string{storage.ActorTypeAgent},
 	})
@@ -253,7 +253,7 @@ func TestActivities_Filter_ActorTypes(t *testing.T) {
 
 	// "Human" union: user + api_token. Lets the UI's source=human
 	// alias map cleanly to one query.
-	got, _, _ = db.Activities().List(ctx, storage.ActivityFilter{
+	got, _, _ = db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{
 		ProjectID:  &pid,
 		ActorTypes: []string{storage.ActorTypeUser, storage.ActorTypeAPIToken},
 	})
@@ -263,7 +263,7 @@ func TestActivities_Filter_ActorTypes(t *testing.T) {
 
 	// Count must apply the same predicate so include_total matches
 	// the listing.
-	n, _, err := db.Activities().Count(ctx, storage.ActivityFilter{
+	n, _, err := db.Activities().Count(ctx, storage.AllHosts(), storage.ActivityFilter{
 		ProjectID:  &pid,
 		ActorTypes: []string{storage.ActorTypeSystem},
 	})
@@ -294,7 +294,7 @@ func TestActivities_TimeRange(t *testing.T) {
 		}
 	}
 
-	got, _, _ := db.Activities().List(ctx, storage.ActivityFilter{
+	got, _, _ := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{
 		ProjectID: &pid,
 		From:      base.Add(1 * time.Hour),
 		To:        base.Add(3 * time.Hour),
@@ -332,7 +332,7 @@ func TestActivities_Count(t *testing.T) {
 			Outcome:   storage.OutcomeSuccess,
 		})
 	}
-	n, _, err := db.Activities().Count(ctx, storage.ActivityFilter{ProjectID: &pid})
+	n, _, err := db.Activities().Count(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid})
 	if err != nil {
 		t.Fatalf("Count: %v", err)
 	}
@@ -357,7 +357,7 @@ func TestActivities_KeepAnyText(t *testing.T) {
 	}
 	check := func() {
 		t.Helper()
-		rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{})
+		rows, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{})
 		if err != nil || len(rows) != 1 {
 			t.Fatalf("%d rows, %v", len(rows), err)
 		}
@@ -395,7 +395,7 @@ func TestActivities_KeepLongIDs(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	rows, _, err := db.Activities().List(t.Context(), storage.ActivityFilter{})
+	rows, _, err := db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{})
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%d rows, %v", len(rows), err)
 	}
@@ -421,7 +421,7 @@ func TestActivities_KeepLongTexts(t *testing.T) {
 	if err := db.Activities().Record(t.Context(), &storage.Activity{Category: storage.CategoryAuth, Action: "x.y", TargetLabel: long, Meta: long}); err != nil {
 		t.Fatal(err)
 	}
-	rows, _, err := db.Activities().List(t.Context(), storage.ActivityFilter{Search: "needle"})
+	rows, _, err := db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Search: "needle"})
 	if err != nil || len(rows) != 1 || rows[0].TargetLabel != long || rows[0].Meta != long {
 		t.Fatalf("%d rows, %v", len(rows), err)
 	}

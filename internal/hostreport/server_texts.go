@@ -7,6 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/shellquote"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // Findings and sentences of the server, as findingText.ts and sentence.ts of
@@ -22,30 +23,32 @@ func (w writer) findingText(f *operations.ReportFinding) findingText {
 	return w.chinese(id, "", findingText{f.Title, f.Description, f.Remediation})
 }
 
+// evidence of hardware, services and packages is written by the server, a detail in
+// each line. That of other checks is what stands on the host.
+func (w writer) evidence(f *operations.ReportFinding) string {
+	kind, _, _ := strings.Cut(f.CheckID, ".")
+	if kind != "hardware" && kind != "services" && kind != "package_audit" {
+		return f.Evidence
+	}
+	lines := strings.Split(f.Evidence, "\n")
+	for i, line := range lines {
+		lines[i], _ = translate.Language(w.Language).Detail(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (w writer) leakText(k *operations.ReportLeak) findingText {
 	return w.chinese(k.LeakID, k.Location, findingText{title: k.Title, remediation: k.Remediation})
 }
 
 // chinese is sent in Chinese by its id. What has no text there stays.
 func (w writer) chinese(id, location string, sent findingText) findingText {
-	dot := strings.LastIndex(id, ".")
-	if w.Language != Chinese || dot < 0 {
-		return sent
-	}
-	kind, name := id[:dot], id[dot+1:]
-	texts := map[string]string{}
-	// "cloud.aws.gitleaks.jwt" has the title of "*.jwt" and the rest of
-	// "cloud.aws.gitleaks.*".
-	for _, key := range []string{"*." + name, kind + ".*", id} {
-		for field, s := range webUI.Findings["finding"][key] {
-			texts[field] = s
-		}
-	}
+	texts := translate.Language(w.Language).FindingTexts(id)
 	if s := texts["title"]; s != "" {
-		sent.title = strings.Replace(s, "{{name}}", name, 1)
+		sent.title = s
 	}
 	if s := texts["description"]; s != "" {
-		sent.description = s + confidence(kind, sent.description)
+		sent.description = s + confidence(id[:strings.LastIndex(id, ".")], sent.description)
 	}
 	if s := texts["remediation"]; s != "" {
 		sent.remediation = remedy(s, location)
@@ -63,7 +66,7 @@ func confidence(kind, description string) string {
 		return ""
 	}
 	if m := confidenceNote.FindStringSubmatch(said); m != nil {
-		if s := webUI.Findings["note"][kind+"."+m[1]]["text"]; s != "" {
+		if s := translate.Chinese.Note(kind + "." + m[1]); s != "" {
 			said = s
 		}
 	}
@@ -78,51 +81,13 @@ func remedy(s, location string) string {
 		return strings.Replace(s, "{{path}}", lineNumber.ReplaceAllString(location, ""), 1)
 	}
 	if location == "" || location != showInvisible(location) {
-		return strings.ReplaceAll(s, shellPath, "<path>") + webUI.Findings["note"]["path.not_shown"]["text"]
+		return strings.ReplaceAll(s, shellPath, "<path>") + translate.Chinese.Note("path.not_shown")
 	}
 	return strings.ReplaceAll(s, shellPath, shellquote.Sh(location))
 }
 
-var placeholder = regexp.MustCompile(`{{\w+}}`)
-
-// sentences is sent in Chinese by its codes; as it was sent when a code or a
-// value is not known.
 func (w writer) sentences(sent string, parts sentence.Text) string {
-	if w.Language != Chinese || len(parts) == 0 {
-		return sent
-	}
-	var out strings.Builder
-	whole := true
-	for _, p := range parts {
-		s := webUI.Findings["sentence"][p.Code]["text"]
-		if p.Code == "finding" {
-			s = w.chinese(p.Values["id"], "", findingText{}).title
-		}
-		whole = whole && s != ""
-		out.WriteString(placeholder.ReplaceAllStringFunc(s, func(name string) string {
-			name = strings.Trim(name, "{}")
-			value, ok := p.Values[name]
-			whole = whole && ok
-			return w.valueWord(name, value)
-		}))
-	}
-	if !whole {
-		return sent
-	}
-	return out.String()
-}
-
-// valueWord is a value that is a word itself.
-func (w writer) valueWord(name, value string) string {
-	if name == "finding" {
-		if t := w.chinese(value, "", findingText{}).title; t != "" {
-			return t
-		}
-	}
-	if s := webUI.Words["value_"+name][value]; s != "" {
-		return s
-	}
-	return value
+	return translate.Language(w.Language).Sentences(sent, parts)
 }
 
 // notes are what a section says about its data.

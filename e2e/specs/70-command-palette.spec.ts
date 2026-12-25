@@ -28,6 +28,8 @@ test("goes to pages, hosts, views and projects", async ({ page }) => {
         ["server status", "Server status", "/admin/server"],
         ["staging", "Staging", "/projects/staging/overview"],
     ]) {
+        // A project opens at the section of the page that is shown.
+        if (label === "Staging") await expect(page.getByRole("heading", { level: 1, name: "Server status" })).toBeVisible();
         await search(page, query);
         await expect(selected(page)).toContainText(label);
         await expect(selected(page)).toBeInViewport({ ratio: 1 });
@@ -35,6 +37,17 @@ test("goes to pages, hosts, views and projects", async ({ page }) => {
         await expect(page).toHaveURL(url);
         await expect(page.getByRole("dialog")).toHaveCount(0);
     }
+});
+
+test("finds hosts outside of a project", async ({ page }) => {
+    await loginAsAdmin(page);
+    await openBaselineHost(page);
+    const name = await page.getByTestId("host-switcher-trigger").innerText();
+    await page.goto("/projects");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await search(page, name);
+    await page.getByRole("option", { name }).first().click();
+    await expect(page).toHaveURL(new RegExp(`${H}/[^/]+/info`));
 });
 
 test("a longer list scrolls back to the best match as one types", async ({ page }) => {
@@ -74,7 +87,10 @@ test("offers a viewer nothing they cannot do", async ({ page }) => {
     await expect(page.getByTestId("hosts-table").getByText("web-fra-01")).toBeVisible();
     for (const query of ["open terminal", "enroll agent", "data collection", "admin"]) {
         await search(page, query);
-        await expect(page.getByText("No matches.")).toBeVisible();
+        // The guides are for everyone.
+        const guides = page.getByRole("group", { name: "Guides" }).getByRole("option");
+        await expect(guides.first()).toBeVisible();
+        expect(await page.getByRole("option").count()).toBe(await guides.count());
         await page.keyboard.press("Escape");
     }
     await search(page, "web-fra");

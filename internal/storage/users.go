@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/user"
@@ -47,6 +48,38 @@ func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, 
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := createUser(ctx, tx, u, check, memberships); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ErrUsernameTaken refuses a new user with the name of another one, also when
+// it differs in upper and lower case: people would take one for the other.
+var ErrUsernameTaken = errors.New("storage: the user name is taken")
+
+// onlyOneInAnyCase runs after the insert, which holds the write lock: of two
+// such names at the same time, the second sees the first. The databases fold
+// letters beyond ASCII differently, so it is done here.
+func onlyOneInAnyCase(ctx context.Context, tx *sql.Tx, u *user.User) error {
+	rows, err := tx.QueryContext(ctx, `SELECT username FROM users WHERE id != ?`, u.ID)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		if strings.EqualFold(name, u.Username) {
+			return ErrUsernameTaken
+		}
+	}
+	return rows.Err()
+}
+
+func createUser(ctx context.Context, tx *sql.Tx, u *user.User, check RoleCheck, memberships []Membership) error {
 	var lastLogin any
 	if u.LastLoginAt != nil {
 		lastLogin = u.LastLoginAt.UTC()
@@ -54,7 +87,12 @@ func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO users (id, username, password_hash, role, created_at, last_login_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
-		u.ID, u.Username, u.PasswordHash, string(u.Role), u.CreatedAt.UTC(), lastLogin); err != nil {
+		u.ID, u.Username, u.PasswordHash, string(u.Role), u.CreatedAt.UTC(), lastLogin); IsUniqueViolation(err) {
+		return ErrUsernameTaken
+	} else if err != nil {
+		return err
+	}
+	if err := onlyOneInAnyCase(ctx, tx, u); err != nil {
 		return err
 	}
 	for _, m := range memberships {
@@ -62,10 +100,7 @@ func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, 
 			return err
 		}
 	}
-	if err := check.of(ctx, tx, string(u.Role)); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return check.of(ctx, tx, string(u.Role))
 }
 
 // ErrUsersExist is CreateFirst's answer when a human user already
@@ -118,6 +153,25 @@ func (r *UserRepo) Names(ctx context.Context, ids []string) (map[string]string, 
 	return queryNames(ctx, r.db, `SELECT id, username FROM users WHERE id IN `, ids)
 }
 
+// InvitedBy is who made the link with which a user joined, by the id of the
+// user. Those who joined in another way are left out.
+func (r *UserRepo) InvitedBy(ctx context.Context) (map[string]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id, invited_by FROM users WHERE invited_by != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, by string
+		if err := rows.Scan(&id, &by); err != nil {
+			return nil, err
+		}
+		out[id] = by
+	}
+	return out, rows.Err()
+}
+
 // List returns human users — the "system" pseudo-user seeded at
 // startup for FK targets is always filtered out so UI listings and
 // bootstrap-gate checks don't have to know about the implementation
@@ -163,15 +217,22 @@ var ErrPasswordChanged = errors.New("storage: the password has changed")
 // ReplacePasswordHash is UpdatePasswordHash while the user still has the old
 // one, or ErrPasswordChanged.
 func (r *UserRepo) ReplacePasswordHash(ctx context.Context, id, old, hash string) error {
-	res, err := checkedExec(ctx, r.db, `UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?`, hash, id, old)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
-	err = expectOneRow(res)
-	if errors.Is(err, ErrNotFound) {
+	defer func() { _ = tx.Rollback() }()
+	n, err := execCount(ctx, tx, `UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?`, hash, id, old)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
 		return ErrPasswordChanged
 	}
-	return err
+	if err := endPasswordLink(ctx, tx, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // UpdatePasswordHashIf is UpdatePasswordHash for a user whose role check allows.
@@ -181,13 +242,26 @@ func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, ch
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := setPassword(ctx, tx, id, hash, check); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func setPassword(ctx context.Context, tx *sql.Tx, id, hash string, check RoleCheck) error {
 	if err := check.ofUser(ctx, tx, id); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, id); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return endPasswordLink(ctx, tx, id)
+}
+
+// endPasswordLink goes with each new password: an open link would set another.
+func endPasswordLink(ctx context.Context, tx *sql.Tx, id string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM account_links WHERE user_id = ?`, id)
+	return err
 }
 
 // ofUser is of for the role that the user has.
@@ -270,11 +344,11 @@ func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string, c
 	orphaned, err := txCount(ctx, tx, `
 		SELECT COUNT(*) FROM project_members m
 		JOIN role_permissions rp ON rp.role_slug = m.role
-		WHERE m.user_id = ? AND rp.perm_slug = ?
+		WHERE m.user_id = ? AND rp.perm_slug = ? AND m.ends_at = 0 AND m.host_tags = ''
 		  AND NOT EXISTS (
 		    SELECT 1 FROM project_members m2
 		    JOIN role_permissions rp2 ON rp2.role_slug = m2.role
-		    WHERE m2.project_id = m.project_id AND rp2.perm_slug = ? AND m2.user_id <> ?
+		    WHERE m2.project_id = m.project_id AND rp2.perm_slug = ? AND m2.user_id <> ? AND m2.ends_at = 0 AND m2.host_tags = ''
 		  )`, id, adminPerm, adminPerm, id)
 	if err != nil {
 		return err

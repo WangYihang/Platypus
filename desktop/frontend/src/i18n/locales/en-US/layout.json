@@ -27,6 +27,7 @@
         "activity": "Activity",
         "sessions": "Sessions",
         "events": "Events",
+        "logSearch": "Logs",
         "tasks": "Tasks",
         "recordings": "Recordings",
         "transfers": "Transfers",
@@ -46,6 +47,7 @@
         "members": "Members",
         "dataCollection": "Data collection",
         "portForwarding": "Port forwarding",
+        "remoteDesktop": "Remote desktop",
         "projects": "Projects",
         "servers": "Servers",
         "marketplace": "Marketplace",
@@ -86,12 +88,13 @@
         "title": "Command palette",
         "pages": "Pages",
         "actions": "Actions",
+        "guides": "Guides",
         "server": "Server",
         "project": "Project",
         "enroll": "Enroll agent",
         "terminal": "Open terminal on {{host}}",
         "goInProject": "Go to a page, host or project, or run a command…",
-        "go": "Go to a page or project…",
+        "go": "Go to a page, host or project…",
         "suggestions": "Suggestions"
     },
     "servers": {
@@ -115,6 +118,7 @@
             "description": "The saved URL, display name, and refresh token will be deleted from this client. The server itself is untouched — you can always add it back."
         },
         "subtitle": "Manage the Platypus servers saved in this client",
+        "oneInBrowser": "In a browser, open the address of another server to use it. The desktop app connects to several.",
         "addShort": "Add server",
         "empty": "No servers saved",
         "emptyHint": "Add the URL of a Platypus server to get started. Saved profiles persist locally and let you flip between servers from the top-bar switcher."
@@ -123,7 +127,8 @@
         "account": "Account",
         "agents": "AI agents",
         "cli": "Command line",
-        "docs": "Documentation",
+        "help": "Help",
+        "shortcuts": "Keyboard shortcuts",
         "website": "Website",
         "reportProblem": "Report a problem",
         "preferences": "Preferences",
@@ -195,6 +200,7 @@
         "neighbours": "Neighbours",
         "network": "Network",
         "reachability": "Reachability",
+        "desktop": "Remote desktop",
         "port-forwarding": "Port forwarding",
         "firewall": "Firewall",
         "file-caps": "File capabilities",
@@ -211,5 +217,20 @@
         "history": {
             "windows": "Only PowerShell keeps a history, without times. It leaves out lines with words such as password or token."
         }
+    },
+    "terminal": {
+        "title": "Terminal",
+        "blocked": "Unavailable while the host is offline",
+        "noSessions": "No open sessions",
+        "height": "Terminal height",
+        "tooMany": "Up to {{n}} terminals can be open. Close one to open another.",
+        "notApproved": "Approve the host first",
+        "hostOffline": "The host is offline"
+    },
+    "transfers": {
+        "title": "Transfers",
+        "stalled": "Stalled",
+        "timeLeft": "{{time}} left",
+        "phoneHint": "An upload stops while the phone is locked or shows another app, and goes on when you come back."
     }
 }

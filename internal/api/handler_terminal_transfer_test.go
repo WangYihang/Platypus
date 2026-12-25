@@ -24,6 +24,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
+	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -127,7 +128,7 @@ func openRecordedTerminal(t *testing.T, f *agentRouteFixture, rec *recording.Man
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2TerminalRoute(r, links, f.RBAC, rec, WithTerminalTransfers(FileArchiveDeps{
+	RegisterV2TerminalRoute(r, links, f.RBAC, rec, share.NewHub(), WithTerminalTransfers(FileArchiveDeps{
 		Recorder: tt.recorder, Cancels: NewTransferCancelRegistry(), Activity: operations.NewTransferAudit(tt.audit),
 	}))
 	srv := httptest.NewServer(r)
@@ -252,7 +253,7 @@ func (tt *transferTerminal) end(t *testing.T) (typed, cast string, rows []*stora
 	}
 	cast = tt.cast(t)
 	tt.audit.Close()
-	rows, _, err := tt.DB.Activities().List(context.Background(), storage.ActivityFilter{ProjectID: &tt.ProjectID, Categories: []string{storage.CategoryFile}})
+	rows, _, err := tt.DB.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{ProjectID: &tt.ProjectID, Categories: []string{storage.CategoryFile}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -597,7 +598,7 @@ func newPipeHost(t *testing.T) *pipeHost {
 	typed, in := io.Pipe()
 	ctx, stop := context.WithCancelCause(t.Context())
 	h := &pipeHost{prints: prints, typed: typed, shown: make(chan string, 1<<12), done: make(chan error, 1)}
-	h.terminalBridge = &terminalBridge{ctx: ctx, stop: stop, stream: pipeStream{out, in}, deps: &FileArchiveDeps{}, toWS: func(op byte, p []byte) error {
+	h.terminalBridge = &terminalBridge{ctx: ctx, caller: &operations.Caller{Username: "lina"}, stop: stop, stream: pipeStream{out, in}, deps: &FileArchiveDeps{}, toWS: func(op byte, p []byte) error {
 		h.shown <- string(append([]byte{op}, p...))
 		return nil
 	}}
@@ -659,7 +660,7 @@ func TestTerminalBridge_HeaderInALog(t *testing.T) {
 			h.print("log " + header + "\r\nend\r\n")
 			<-typed // the answer: a probe is under way
 			for _, k := range c.keys {
-				if err := h.input([]byte(k)); err != nil {
+				if err := h.input("lina", []byte(k)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -687,7 +688,7 @@ func TestTerminalBridge_HeaderInALog(t *testing.T) {
 			// No second probe until a line is entered.
 			h.print(header + "again")
 			h.wait(t, 200*time.Millisecond, "again")
-			if err := h.input([]byte("sz f\r")); err != nil {
+			if err := h.input("lina", []byte("sz f\r")); err != nil {
 				t.Fatal(err)
 			}
 			<-typed
@@ -728,7 +729,7 @@ func TestTerminalBridge_KeysBeforeAHeader(t *testing.T) {
 				}
 			}()
 			for _, k := range c.before {
-				if err := h.input([]byte(string(k))); err != nil {
+				if err := h.input("lina", []byte(string(k))); err != nil {
 					t.Fatal(err)
 				}
 				<-typed
@@ -736,7 +737,7 @@ func TestTerminalBridge_KeysBeforeAHeader(t *testing.T) {
 			h.print("**\x18B00000000000000\r\n")
 			<-typed // the probe
 			if c.during != "" {
-				if err := h.input([]byte(c.during)); err != nil {
+				if err := h.input("lina", []byte(c.during)); err != nil {
 					t.Fatal(err)
 				}
 			}

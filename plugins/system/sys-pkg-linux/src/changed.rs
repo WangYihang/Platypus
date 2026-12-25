@@ -12,7 +12,8 @@ use serde::Serialize;
 pub const MAX_FILES: usize = 200;
 const MAX_PATH: usize = 1000;
 /// Below max_invocation_ms, so a command that takes too long gets an answer.
-const TIMEOUT_MS: u32 = 80_000;
+/// 83 seconds were measured on a desktop.
+const TIMEOUT_MS: u32 = 240_000;
 
 #[derive(Serialize, Debug, Default, Clone, PartialEq)]
 pub struct Changed {

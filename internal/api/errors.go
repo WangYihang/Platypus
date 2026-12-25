@@ -198,9 +198,7 @@ func upstreamError(c *gin.Context, what string, err error) {
 	writeError(c, upstream(what, err))
 }
 
-func upstream(what string, err error) *operations.Error {
-	return &operations.Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err}
-}
+func upstream(what string, err error) *operations.Error { return operations.Upstream(what, err) }
 
 // accessEnded answers a request that was cut because the caller's access
 // ended (openHostFiles), and reports whether that is so.

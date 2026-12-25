@@ -334,6 +334,7 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.GET("/hosts/:hid/metrics", h.GetHostMetrics)
 	g.GET("/hosts/:hid/disk-space", h.GetHostDiskSpace)
 	g.POST("/hosts/:hid/disk-space/search", h.SearchHostDiskSpace)
+	g.POST("/logs/search", h.SearchLogs)
 	registerHostReportRoutes(g, h)
 	registerInventorySearchRoutes(g, h)
 	registerInventoryCompareRoutes(g, h)
@@ -354,6 +355,7 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	registerGitRepositoriesRoutes(g, h)
 	registerNetworkMachinesRoutes(g, h)
 	registerProblemsRoutes(g, h)
+	g.GET("/host_work", h.ListHostWork)
 	registerVulnerabilitiesRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }

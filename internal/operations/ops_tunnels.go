@@ -15,7 +15,9 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/forward"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -102,22 +104,22 @@ func tunnelAudit(action string, target AuditTarget) *AuditSpec {
 
 func (s *Service) registerTunnels() {
 	s.OpenTunnel = define(s, Spec{
-		Name: "open_tunnel", Action: authz.TunnelsOpen, SideEffect: Destructive, Audit: tunnelAudit("tunnel.open", TargetAgent),
+		Name: "open_tunnel", Action: authz.TunnelsOpen, Reach: ReachHost, SideEffect: Destructive, Audit: tunnelAudit("tunnel.open", TargetAgent),
 	}, s.openTunnel)
 	// The code is the credential. It stands for whoever opened the tunnel,
 	// whose access is checked here again.
 	s.ConnectTunnel = define(s, Spec{
-		Name: "connect_tunnel", Action: authz.Public, SideEffect: Destructive, Audit: tunnelAudit("tunnel.connect", TargetAgent),
+		Name: "connect_tunnel", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Destructive, Audit: tunnelAudit("tunnel.connect", TargetAgent),
 	}, s.connectTunnel)
 	// Whoever is in the project sees and ends their own tunnels, with a token
 	// that has tunnels:open; those of others take projects:settings.
-	s.ListTunnels = define(s, Spec{Name: "list_tunnels", Action: authz.ProjectsRead}, s.listTunnels)
+	s.ListTunnels = define(s, Spec{Name: "list_tunnels", Action: authz.ProjectsRead, Reach: ReachFiltered}, s.listTunnels)
 	s.EndTunnel = define(s, Spec{
-		Name: "end_tunnel", Action: authz.ProjectsRead, SideEffect: Destructive, Audit: tunnelAudit("tunnel.end", TargetProject),
+		Name: "end_tunnel", Action: authz.ProjectsRead, Reach: ReachHost, SideEffect: Destructive, Audit: tunnelAudit("tunnel.end", TargetProject),
 	}, s.endTunnel)
-	s.GetTunnelPolicy = define(s, Spec{Name: "get_tunnel_policy", Action: authz.ProjectsRead}, s.getTunnelPolicy)
+	s.GetTunnelPolicy = define(s, Spec{Name: "get_tunnel_policy", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.getTunnelPolicy)
 	s.SetTunnelPolicy = define(s, Spec{
-		Name: "set_tunnel_policy", Action: authz.ProjectsSettings, SideEffect: Destructive, Audit: tunnelAudit("tunnel.policy.set", TargetProject),
+		Name: "set_tunnel_policy", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive, Audit: tunnelAudit("tunnel.policy.set", TargetProject),
 	}, s.setTunnelPolicy)
 }
 
@@ -149,8 +151,7 @@ func (s *Service) openTunnel(ctx context.Context, c *Call, req *OpenTunnelReques
 		return nil, Errorf(apierror.CodeInvalidArgument, "mode must be %s or %s", TunnelModePorts, TunnelModeSOCKS)
 	}
 	c.setMeta("mode", req.Mode)
-	agentID, err := needAgent(c)
-	if err != nil {
+	if _, err := needAgent(c); err != nil {
 		return nil, err
 	}
 	code, now := rand.Text(), time.Now()
@@ -162,20 +163,29 @@ func (s *Service) openTunnel(ctx context.Context, c *Call, req *OpenTunnelReques
 	if err := ts.refuse(ctx, c, row); err != nil {
 		return nil, err
 	}
-	if !plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureTCPConnect) {
-		return nil, Errorf(apierror.CodeUnsupported, "the agent of this host does not forward ports: it is too old, or it was started with --no-forwarding")
-	}
-	if ts.links == nil {
-		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
-	}
-	if _, ok := ts.links.Get(agentID); !ok {
-		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
+	if _, err := connectingLink(ts.links, c.Host); err != nil {
+		return nil, err
 	}
 	if err := s.db.Tunnels().Create(ctx, row); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store tunnel", Err: err}
 	}
 	c.setMeta("tunnel", row.ID)
 	return &NewTunnel{ID: row.ID, Code: code, ExpiresAt: time.UnixMilli(row.CodeExpiresAtMs).UTC()}, nil
+}
+
+// connectingLink is the link of a host whose agent connects to ports.
+func connectingLink(links *core.AgentLinkService, host *storage.Host) (*link.Session, error) {
+	if !plugincompat.Resolve(host.AgentSupport).HasFeature(plugincompat.FeatureTCPConnect) {
+		return nil, Errorf(apierror.CodeUnsupported, "the agent of this host does not forward ports: it is too old, or it was started with --no-forwarding")
+	}
+	if links == nil {
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
+	}
+	sess, ok := links.Get(host.AgentID)
+	if !ok {
+		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", host.AgentID)
+	}
+	return sess, nil
 }
 
 // refuse says why the switches or the limits do not allow one more tunnel.
@@ -296,7 +306,7 @@ func (s *Service) listTunnels(ctx context.Context, c *Call, _ *ProjectRequest) (
 	if all {
 		of = ""
 	}
-	list, err := s.db.Tunnels().List(ctx, c.Resource.ProjectID, of)
+	list, err := s.db.Tunnels().List(ctx, c.visible(), c.Resource.ProjectID, of)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list tunnels", Err: err}
 	}

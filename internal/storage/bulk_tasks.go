@@ -39,6 +39,13 @@ const activeBulkStates = `'queued', 'running'`
 // another task of an exclusive kind.
 const BulkCodeBusy = "busy"
 
+const (
+	// BulkCodeNotSent: it failed before anything was sent.
+	BulkCodeNotSent = "not_sent"
+	// BulkCodeCancelled: a person cancelled it.
+	BulkCodeCancelled = "cancelled"
+)
+
 var (
 	// ErrBulkTaskSealed: a stored request cannot be opened with the
 	// server's key-encryption key.
@@ -60,7 +67,8 @@ type BulkTask struct {
 	// Request is the operation's request as JSON, without its secrets.
 	// Only Get fills it.
 	Request string
-	// BuildKey is the object holding the plugin build the task installs.
+	// BuildKey is the object holding what the task brings to the hosts: a
+	// plugin build, or a file.
 	BuildKey       string
 	Selector       string
 	MaxConcurrency int
@@ -74,9 +82,14 @@ type BulkTask struct {
 	// ScriptID is the script it runs, Scheduled whether its schedule began it.
 	ScriptID  string
 	Scheduled bool
+	// NewHosts: it runs the script on hosts because they are new.
+	NewHosts bool
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string
 	CreatedBy string
+	// HostUser is the user of the hosts that it runs as, "" for that of the
+	// agent.
+	HostUser string
 	// TokenID is the personal access token it was created with.
 	TokenID     string
 	CreatedAt   int64
@@ -129,7 +142,8 @@ func (db *DB) BulkTasks() *BulkTasksRepo { return &BulkTasksRepo{db: db.DB} }
 // Create stores t with its hosts in that order: queued, or as State says for
 // one that will not run. It sets t.FinishedAt if none is left to run. secrets
 // is what the task needs and must never show; it is dropped at the end. A
-// retry while another of the same task runs is ErrBulkTaskRetrying.
+// retry while another of the same task runs is ErrBulkTaskRetrying, a run on new
+// hosts of which one is not ErrHostNotNew.
 func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string, hosts []*BulkTaskHost) error {
 	sealed := [3]string{t.Title, t.Request, secrets}
 	for i, text := range sealed {
@@ -151,10 +165,10 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO bulk_tasks
 			(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at,
-				script_id, scheduled, stop_after)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				script_id, scheduled, stop_after, new_hosts, host_user)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, plainText(t.Selector), t.MaxConcurrency,
-			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter); err != nil {
+			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter, boolInt(t.NewHosts), t.HostUser); err != nil {
 			return err
 		}
 		if err := insertBulkHosts(ctx, tx, t, hosts); err != nil {
@@ -198,7 +212,10 @@ func insertBulkHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*Bulk
 		rows[i] = []any{t.ID, i, h.HostID, h.AgentID, plainText(h.Hostname), h.State, h.Code, plainText(h.Error), ended}
 	}
 	_, err := insertRows(ctx, tx, "bulk_task_hosts", "task_id, seq, host_id, agent_id, hostname, state, code, error, finished_at", "", rows)
-	return err
+	if err != nil {
+		return err
+	}
+	return takeNewHosts(ctx, tx, t, hosts)
 }
 
 // skipBusyHosts fails the hosts whose agent has unfinished work in
@@ -232,7 +249,7 @@ func skipBusyHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkTa
 }
 
 const bulkTaskCols = `id, project_id, kind, title, build_key, selector, max_concurrency, retry_of, created_by, token_id,
-	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0), script_id, scheduled, stop_after`
+	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0), script_id, scheduled, stop_after, new_hosts, host_user`
 
 // scanBulkTask reads bulkTaskCols, then extra.
 func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
@@ -241,7 +258,7 @@ func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
 	if err := s.Scan(append([]any{
 		&t.ID, &t.ProjectID, &t.Kind, &title, &t.BuildKey, &t.Selector, &t.MaxConcurrency, &t.RetryOf,
 		&t.CreatedBy, &t.TokenID, &t.CreatedAt, &t.CancelledAt, &t.CancelledBy, &t.FinishedAt,
-		&t.ScriptID, &t.Scheduled, &t.StopAfter,
+		&t.ScriptID, &t.Scheduled, &t.StopAfter, &t.NewHosts, &t.HostUser,
 	}, extra...)...); err != nil {
 		return nil, err
 	}
@@ -250,20 +267,57 @@ func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
 	return t, nil
 }
 
-// Get returns the task with its request and counts, or ErrNotFound. When
+// bulkHostsIn is the condition that keeps the rows of table, a name of
+// bulk_task_hosts, about a host in reach.
+func bulkHostsIn(reach HostReach, table string) (string, []any) {
+	return reach.where("(SELECT b.project_id FROM bulk_tasks b WHERE b.id = "+table+".task_id)", table+".host_id")
+}
+
+// bulkTasksIn is the condition that keeps the rows of table, a name of
+// bulk_tasks, with a host in reach, of which one is not done if active.
+func bulkTasksIn(reach HostReach, table string, active bool) (string, []any) {
+	if !reach.Limited() {
+		if active {
+			return " AND " + table + ".finished_at IS NULL", nil
+		}
+		return "", nil
+	}
+	seen, args := bulkHostsIn(reach, "seen")
+	if active {
+		seen += " AND seen.state IN (" + activeBulkStates + ")"
+	}
+	return " AND EXISTS (SELECT 1 FROM bulk_task_hosts seen WHERE seen.task_id = " + table + ".id" + seen + ")", args
+}
+
+// Shows says that task id has a host in reach.
+func (r *BulkTasksRepo) Shows(ctx context.Context, reach HostReach, id string) (bool, error) {
+	seen, args := bulkTasksIn(reach, "bulk_tasks", false)
+	var n int
+	//nolint:gosec // G202: constant fragments, values bound
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks WHERE id = ?`+seen, append([]any{id}, args...)...).Scan(&n)
+	if err != nil {
+		return false, fmt.Errorf("bulk_tasks: shows: %w", err)
+	}
+	return n > 0, nil
+}
+
+// Get returns the task with its request and counts, or ErrNotFound, also if it
+// has no host in reach. When
 // the request cannot be opened it returns the task without it and
 // ErrBulkTaskSealed.
-func (r *BulkTasksRepo) Get(ctx context.Context, id string) (*BulkTask, error) {
+func (r *BulkTasksRepo) Get(ctx context.Context, reach HostReach, id string) (*BulkTask, error) {
 	var request string
+	seen, args := bulkTasksIn(reach, "bulk_tasks", false)
+	//nolint:gosec // G202: constant fragments, values bound
 	t, err := scanBulkTask(r.db.QueryRowContext(ctx,
-		`SELECT `+bulkTaskCols+`, request FROM bulk_tasks WHERE id = ?`, id), &request)
+		`SELECT `+bulkTaskCols+`, request FROM bulk_tasks WHERE id = ?`+seen, append([]any{id}, args...)...), &request)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("bulk_tasks: get: %w", err)
 	}
-	if err := r.count(ctx, []*BulkTask{t}); err != nil {
+	if err := r.count(ctx, reach, []*BulkTask{t}); err != nil {
 		return nil, err
 	}
 	t.Request, err = openText(request)
@@ -295,18 +349,18 @@ type BulkTaskFilter struct {
 	PageOpts
 }
 
-// List returns one page of f's tasks, newest first, without their
+// List returns one page of f's tasks with a host in reach, newest first, without their
 // requests, and the next cursor.
-func (r *BulkTasksRepo) List(ctx context.Context, f BulkTaskFilter) ([]*BulkTask, string, error) {
+func (r *BulkTasksRepo) List(ctx context.Context, reach HostReach, f BulkTaskFilter) ([]*BulkTask, string, error) {
 	if len(f.Kinds) == 0 {
 		return []*BulkTask{}, "", nil
 	}
 	in, kinds := inList(f.Kinds)
 	q := `SELECT ` + bulkTaskCols + ` FROM bulk_tasks WHERE project_id = ? AND kind IN (` + in + `)`
 	args := append([]any{f.ProjectID}, kinds...)
-	if f.Active {
-		q += ` AND finished_at IS NULL`
-	}
+	seen, seenArgs := bulkTasksIn(reach, "bulk_tasks", f.Active)
+	q += seen
+	args = append(args, seenArgs...)
 	if f.ScriptID != "" {
 		q += ` AND script_id = ? AND script_id <> ''`
 		args = append(args, f.ScriptID)
@@ -325,11 +379,12 @@ func (r *BulkTasksRepo) List(ctx context.Context, f BulkTaskFilter) ([]*BulkTask
 	if err != nil {
 		return nil, "", fmt.Errorf("bulk_tasks: list: %w", err)
 	}
-	return tasks, next, r.count(ctx, tasks)
+	return tasks, next, r.count(ctx, reach, tasks)
 }
 
-// count fills the counts of tasks.
-func (r *BulkTasksRepo) count(ctx context.Context, tasks []*BulkTask) error {
+// count fills the counts of tasks. With a reach that leaves out hosts, a task is
+// what it would be with the others alone.
+func (r *BulkTasksRepo) count(ctx context.Context, reach HostReach, tasks []*BulkTask) error {
 	if len(tasks) == 0 {
 		return nil
 	}
@@ -339,27 +394,47 @@ func (r *BulkTasksRepo) count(ctx context.Context, tasks []*BulkTask) error {
 		byID[t.ID], ids[i] = t, t.ID
 	}
 	in, args := inList(ids)
-	//nolint:gosec // G202: only placeholders are repeated
-	rows, err := r.db.QueryContext(ctx, `SELECT task_id, state, code, COUNT(*) FROM bulk_task_hosts
-		WHERE task_id IN (`+in+`) GROUP BY task_id, state, code`, args...)
+	seen, seenArgs := bulkHostsIn(reach, "bulk_task_hosts")
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := r.db.QueryContext(ctx, `SELECT task_id, state, code, COUNT(*), MAX(COALESCE(finished_at, 0)) FROM bulk_task_hosts
+		WHERE task_id IN (`+in+`)`+seen+` GROUP BY task_id, state, code`, append(args, seenArgs...)...)
 	if err != nil {
 		return fmt.Errorf("bulk_tasks: count: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
+	last := map[string]int64{}
 	for rows.Next() {
 		var (
 			id, state, code string
 			n               int
+			ended           int64
 		)
-		if err := rows.Scan(&id, &state, &code, &n); err != nil {
+		if err := rows.Scan(&id, &state, &code, &n, &ended); err != nil {
 			return err
 		}
+		last[id] = max(last[id], ended)
 		byID[id].Counts[state] += n
 		if code != "" {
 			byID[id].Codes[code] += n
 		}
 	}
+	if reach.Limited() {
+		for _, t := range tasks {
+			t.endAt(last[t.ID])
+		}
+	}
 	return rows.Err()
+}
+
+// endAt has t end when the last of its counted hosts did, at ms.
+func (t *BulkTask) endAt(ms int64) {
+	t.FinishedAt = 0
+	if t.Counts[BulkQueued]+t.Counts[BulkRunning] == 0 {
+		t.FinishedAt = ms
+	}
+	if t.Counts[BulkCancelled] == 0 {
+		t.CancelledAt, t.CancelledBy = 0, ""
+	}
 }
 
 const bulkHostCols = `task_id, seq, host_id, agent_id, hostname, state, code, error, runner,
@@ -397,9 +472,10 @@ type BulkHostFilter struct {
 	PageOpts
 }
 
-// query selects f's hosts of a task with their results.
-func (f BulkHostFilter) query(taskID string) (string, []any) {
-	q, args := `SELECT `+bulkHostCols+`, result FROM bulk_task_hosts WHERE task_id = ?`, []any{taskID}
+// query selects f's hosts of a task in reach with their results.
+func (f BulkHostFilter) query(reach HostReach, taskID string) (string, []any) {
+	seen, args := bulkHostsIn(reach, "bulk_task_hosts")
+	q, args := `SELECT `+bulkHostCols+`, result FROM bulk_task_hosts WHERE task_id = ?`+seen, append([]any{taskID}, args...)
 	if len(f.States) > 0 {
 		var conds []string
 		for _, term := range f.States {
@@ -426,10 +502,10 @@ func (f BulkHostFilter) query(taskID string) (string, []any) {
 	return q, args
 }
 
-// HostsPage returns one page of f's hosts of a task in request order and
+// HostsPage returns one page of f's hosts of a task, those in reach, in request order and
 // the next cursor.
-func (r *BulkTasksRepo) HostsPage(ctx context.Context, taskID string, f BulkHostFilter) ([]*BulkTaskHost, string, error) {
-	q, args := f.query(taskID)
+func (r *BulkTasksRepo) HostsPage(ctx context.Context, reach HostReach, taskID string, f BulkHostFilter) ([]*BulkTaskHost, string, error) {
+	q, args := f.query(reach, taskID)
 	if f.Cursor != "" {
 		key, err := decodeCursor(f.Cursor, 1)
 		if err != nil {
@@ -450,10 +526,11 @@ func (r *BulkTasksRepo) HostsPage(ctx context.Context, taskID string, f BulkHost
 	return hosts, next, nil
 }
 
-// Host returns one host of a task with its result, or ErrNotFound.
-func (r *BulkTasksRepo) Host(ctx context.Context, taskID string, seq int) (*BulkTaskHost, error) {
-	h, err := scanBulkHostResult(r.db.QueryRowContext(ctx,
-		`SELECT `+bulkHostCols+`, result FROM bulk_task_hosts WHERE task_id = ? AND seq = ?`, taskID, seq))
+// Host returns one host of a task with its result, or ErrNotFound, also if it is
+// not in reach.
+func (r *BulkTasksRepo) Host(ctx context.Context, reach HostReach, taskID string, seq int) (*BulkTaskHost, error) {
+	q, args := BulkHostFilter{}.query(reach, taskID)
+	h, err := scanBulkHostResult(r.db.QueryRowContext(ctx, q+` AND seq = ?`, append(args, seq)...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -463,10 +540,10 @@ func (r *BulkTasksRepo) Host(ctx context.Context, taskID string, seq int) (*Bulk
 	return h, nil
 }
 
-// Hosts returns every one of f's hosts of a task with its result, in
-// request order.
-func (r *BulkTasksRepo) Hosts(ctx context.Context, taskID string, f BulkHostFilter) ([]*BulkTaskHost, error) {
-	q, args := f.query(taskID)
+// Hosts returns every one of f's hosts of a task, those in reach, with its
+// result, in request order.
+func (r *BulkTasksRepo) Hosts(ctx context.Context, reach HostReach, taskID string, f BulkHostFilter) ([]*BulkTaskHost, error) {
+	q, args := f.query(reach, taskID)
 	rows, err := r.db.QueryContext(ctx, q+` ORDER BY seq`, args...)
 	return collectBulkHosts(rows, err, scanBulkHostResult)
 }
@@ -584,6 +661,17 @@ func (r *BulkTasksRepo) UsesBuild(ctx context.Context, key string) (bool, error)
 	return n > 0, nil
 }
 
+// HoldsFile reports whether a task needs the file stored as key: one that is
+// not finished, or finished after since.
+func (r *BulkTasksRepo) HoldsFile(ctx context.Context, key string, since time.Time) (bool, error) {
+	var n int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks WHERE build_key = ? AND (finished_at IS NULL OR finished_at >= ?)`,
+		key, since.UnixMilli()).Scan(&n); err != nil {
+		return false, fmt.Errorf("bulk_tasks: file in use: %w", err)
+	}
+	return n > 0, nil
+}
+
 // Settle stores what became of a host h.Runner claimed: State, Code,
 // Error and Result. It corrects a host already given up as unknown, so
 // a late answer is not lost. settled is false when the host is no
@@ -602,28 +690,37 @@ func (r *BulkTasksRepo) Settle(ctx context.Context, h *BulkTaskHost, now time.Ti
 		if err := stopBulkTask(ctx, tx, h.TaskID, now); err != nil {
 			return err
 		}
+		if err := keepUnsentNew(ctx, tx, h.TaskID, now); err != nil {
+			return err
+		}
 		finished, err = finishBulkTask(ctx, tx, h.TaskID, now)
 		return err
 	})
 	return settled && err == nil, finished && err == nil, err
 }
 
-// CloseQueued ends a task's queued hosts without running them, in state
-// with code and reason, and returns how many there were and whether
-// that ended the task. by, when set, is the user who cancelled it.
-func (r *BulkTasksRepo) CloseQueued(ctx context.Context, taskID, state, code, reason, by string, now time.Time) (closed int, finished bool, err error) {
+// CloseQueued ends a task's queued hosts in reach without running them, in
+// state with code and reason, and returns how many there were and whether
+// that ended the task. by, when set, is the user who cancelled it. The task is
+// cancelled if none is left in the queue.
+func (r *BulkTasksRepo) CloseQueued(ctx context.Context, reach HostReach, taskID, state, code, reason, by string, now time.Time) (closed int, finished bool, err error) {
 	err = r.inTx(ctx, "close queued", func(tx *sql.Tx) error {
+		seen, args := bulkHostsIn(reach, "bulk_task_hosts")
 		n, err := execCount(ctx, tx, `UPDATE bulk_task_hosts SET state = ?, code = ?, error = ?, finished_at = ?
-			WHERE task_id = ? AND state = 'queued'`, state, code, plainText(reason), now.UnixMilli(), taskID)
+			WHERE task_id = ? AND state = 'queued'`+seen, append([]any{state, code, plainText(reason), now.UnixMilli(), taskID}, args...)...)
 		if err != nil || n == 0 {
 			return err
 		}
 		closed = int(n)
 		if state == BulkCancelled {
 			if _, err := tx.ExecContext(ctx, `UPDATE bulk_tasks SET cancelled_at = ?, cancelled_by = ?
-				WHERE id = ? AND cancelled_at IS NULL`, now.UnixMilli(), by, taskID); err != nil {
+				WHERE id = ? AND cancelled_at IS NULL
+					AND NOT EXISTS (SELECT 1 FROM bulk_task_hosts WHERE task_id = ? AND state = 'queued')`, now.UnixMilli(), by, taskID, taskID); err != nil {
 				return err
 			}
+		}
+		if err := keepUnsentNew(ctx, tx, taskID, now); err != nil {
+			return err
 		}
 		finished, err = finishBulkTask(ctx, tx, taskID, now)
 		return err

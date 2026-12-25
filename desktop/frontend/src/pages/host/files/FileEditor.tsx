@@ -14,6 +14,7 @@ import { useLanguageExtension } from "./languageExtension";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
 import { useT } from "@/i18n";
+import { pressed, useOffered } from "@/lib/shortcuts";
 
 // SMALL_FILE_LIMIT is the in-memory edit threshold. Below: full load,
 // edit, save. Above: caller should route to FileViewerPaged instead.
@@ -90,12 +91,12 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
         }
     }, [content, dirty, saving, projectID, sessionHash, path, onSaved, t]);
 
-    // Cmd/Ctrl+S keyboard shortcut inside the editor container.
+    useOffered("files.save");
     const keymapExt = useMemo<Extension>(
         () =>
             EditorView.domEventHandlers({
                 keydown(event) {
-                    if ((event.metaKey || event.ctrlKey) && event.key === "s") {
+                    if (pressed(event, "files.save")) {
                         event.preventDefault();
                         void save();
                         return true;

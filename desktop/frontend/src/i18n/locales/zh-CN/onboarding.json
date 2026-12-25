@@ -27,7 +27,7 @@
     "welcomeToast": "欢迎使用 {{name}}",
     "adminCreated": {
         "title": "管理员已创建，欢迎使用 Platypus",
-        "description": "服务端已删除 <mono>&lt;数据目录&gt;/bootstrap.secret</mono>，这个密钥不再有用。如果你在别处存过副本，也一并删除。"
+        "description": "服务端已删除 <mono><数据目录>/bootstrap.secret</mono>，这个密钥不再有用。如果你在别处存过副本，也一并删除。"
     },
     "step": "第 {{step}} 步，共 {{total}} 步",
     "restore": {

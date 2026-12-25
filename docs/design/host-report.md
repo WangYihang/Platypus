@@ -132,6 +132,7 @@ layout and its serif font:
 *Chosen: fpdf.* It has no dependencies and is MIT. A browser on the server
 would add hundreds of MB to the image and run host text through one.
 
+- **Layout:** `internal/pdfbook` draws any such book; its text comes from the report.
 - **Order:** `hostreport.newBook` puts the sections into chapters: what was
   found, what needs attention, the host, the state of the data, and the long
   lists as appendices. A usual host has 36 pages, 16 of them before the
@@ -173,7 +174,7 @@ for notes and findings of a scan, which stay English in them.
   adds about 0.1 kB.
 - Texts that v2.0.0 added or changed: run
   `go test ./scripts/finding_texts -update` for the Chinese words and findings
-  in `internal/hostreport/texts/web-ui.zh-CN.json`, and `task --force gen --
+  in `internal/translate/web-ui.zh-CN.json`, and `task --force gen --
   swagger` for the API files. Tests fail for a missing text.
 - A new section of the report needs a title there, a place in `outline`
   (`book.go`), or in `inAppendix` if it is a long list, and its plugin in

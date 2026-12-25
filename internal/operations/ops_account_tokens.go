@@ -89,6 +89,9 @@ func (*AccessRequest) scope() Scope { return Scope{} }
 // Access is every permission there is and whether the caller may use it.
 type Access struct {
 	Permissions []PermissionAccess
+	// Hosts are the tags of the hosts that the caller sees in the project; nil
+	// for all, or if it is not one of theirs.
+	Hosts storage.HostLimit
 }
 
 // PermissionAccess is one permission, and whether the caller may use it.
@@ -104,19 +107,19 @@ func patAudit(action string) *AuditSpec {
 
 func (s *Service) registerAccountTokens() {
 	s.IssuePAT = define(s, Spec{
-		Name: "issue_pat", Action: authz.ChangeAccount, SideEffect: Additive, Audit: patAudit("pat.issue"),
+		Name: "issue_pat", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Additive, Audit: patAudit("pat.issue"),
 	}, s.issuePAT)
-	s.ListPATs = define(s, Spec{Name: "list_pats", Action: authz.Authenticated}, s.listPATs)
-	s.GetPAT = define(s, Spec{Name: "get_pat", Action: authz.Authenticated}, s.getPAT)
+	s.ListPATs = define(s, Spec{Name: "list_pats", Action: authz.Authenticated, Reach: ReachNoHosts}, s.listPATs)
+	s.GetPAT = define(s, Spec{Name: "get_pat", Action: authz.Authenticated, Reach: ReachNoHosts}, s.getPAT)
 	s.UpdatePAT = define(s, Spec{
-		Name: "update_pat", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: patAudit("pat.update"),
+		Name: "update_pat", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Destructive, Audit: patAudit("pat.update"),
 	}, s.updatePAT)
 	s.RevokePAT = define(s, Spec{
-		Name: "revoke_pat", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
+		Name: "revoke_pat", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
 	}, s.revokePAT)
 	s.registerTokenSecrets()
-	s.ListMyPermissions = define(s, Spec{Name: "list_my_permissions", Action: authz.Authenticated}, s.listMyPermissions)
-	s.GetAccess = define(s, Spec{Name: "get_access", Action: authz.Authenticated}, s.getAccess)
+	s.ListMyPermissions = define(s, Spec{Name: "list_my_permissions", Action: authz.Authenticated, Reach: ReachNoHosts}, s.listMyPermissions)
+	s.GetAccess = define(s, Spec{Name: "get_access", Action: authz.Authenticated, Reach: ReachNoHosts}, s.getAccess)
 }
 
 // patScopes checks the requested scopes against what the caller
@@ -305,6 +308,9 @@ func (s *Service) getAccess(ctx context.Context, c *Call, req *AccessRequest) (*
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
 	}
 	out := &Access{Permissions: make([]PermissionAccess, len(catalog))}
+	if slices.Contains(held, string(authz.ProjectsRead)) {
+		out.Hosts = c.visible().LimitIn(req.Project)
+	}
 	for i, p := range catalog {
 		out.Permissions[i] = PermissionAccess{Slug: p.Slug, Description: p.Description, Held: slices.Contains(held, p.Slug)}
 	}

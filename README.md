@@ -9,9 +9,9 @@
 Once they are installed, you can open terminals, transfer files, look up host
 information and receive alerts in the browser.
 
-[Website](https://platypus.execve.workers.dev/) ·
-[Docs](https://platypus.execve.workers.dev/docs/install/) ·
-[Download](https://platypus.execve.workers.dev/download/) ·
+[Website](https://platypus.overflow.host/) ·
+[Docs](https://platypus.overflow.host/docs/install/) ·
+[Download](https://platypus.overflow.host/download/) ·
 [Changelog](./CHANGELOG.md)
 
 <p align="center">
@@ -39,6 +39,7 @@ The hosts, users and findings in the pictures are examples.
 - [Alerts](./docs/alerts.md) by Slack, Telegram, email, phone push or webhook
 - [Bulk actions](./docs/hosts.md#bulk-actions) on many hosts: commands, [saved scripts](./docs/scripts.md) by hand or on a schedule, [updates](./docs/inventory/software.md#installing-updates), agent upgrades and plugins
 - [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, or to [all of that network as with a VPN](./docs/port-forwarding.md#a-whole-network-as-with-a-vpn), and [hosts that reach the server only through another host](./docs/hosts-behind-hosts.md)
+- The [remote desktop](./docs/remote-desktop.md) of a host in the browser, over RDP or VNC
 - [Plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox
 - [Roles](./docs/permissions.md) for each project, and a [second factor](./docs/hardening.md#a-second-factor) to sign in
 - A [REST API](./docs/api.md) with [SDKs](./docs/sdk.md) for Python, Go and TypeScript, and an [MCP server](./docs/mcp.md) for AI clients
@@ -81,18 +82,18 @@ server faces a network that you do not trust.
 
 - Set up: [install](./docs/install.md), [configuration](./docs/configuration.md), [Docker Compose](./docs/deploy-compose.md), [Kubernetes](./docs/deploy-kubernetes.md), [hardening](./docs/hardening.md)
 - Run: [upgrading](./docs/upgrading.md), [backups](./docs/backup.md), [permissions](./docs/permissions.md), [metrics and health checks](./docs/observability.md)
-- [Which feature works on which system](https://platypus.execve.workers.dev/platforms/)
-- [What is new in 2.1.0](./docs/whats-new.md), also for those who know version 1
-- [All guides](https://platypus.execve.workers.dev/docs/install/), also [in Chinese](https://platypus.execve.workers.dev/zh/docs/install/)
+- [Which feature works on which system](https://platypus.overflow.host/platforms/)
+- [What is new in 2.2.0](./docs/whats-new.md), also for those who know version 1
+- [All guides](https://platypus.overflow.host/docs/install/), also [in Chinese](https://platypus.overflow.host/zh/docs/install/)
 
 ## Contributing
 
 [CONTRIBUTING.md](./CONTRIBUTING.md) has how to build from source, the checks and the layout.
 Report vulnerabilities as [SECURITY.md](./SECURITY.md) says, not in a public issue.
 
-<a href="https://github.com/WangYihang/Platypus/graphs/contributors"><img src="https://platypus.execve.workers.dev/people/contributors.png" alt="The contributors on GitHub"></a>
+<a href="https://github.com/WangYihang/Platypus/graphs/contributors"><img src="https://platypus.overflow.host/people/contributors.png" alt="The contributors on GitHub"></a>
 
 Sponsors: [Open Collective](https://opencollective.com/platypus) takes donations, with public
-income and spending. The [sponsor page](https://platypus.execve.workers.dev/sponsor/) has the sponsors and other ways to help.
+income and spending. The [sponsor page](https://platypus.overflow.host/sponsor/) has the sponsors and other ways to help.
 
 Licence: [LGPL-3.0](./LICENSE). [Third-party notices](./THIRD_PARTY_NOTICES.md) has the artwork and data of others.

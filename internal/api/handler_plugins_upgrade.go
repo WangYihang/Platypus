@@ -19,7 +19,7 @@ import (
 
 // pluginUpgradePreviewRequest is the POST body of an upgrade preview.
 type pluginUpgradePreviewRequest struct {
-	Version string `json:"version" binding:"required"`
+	Version string `json:"version" binding:"required" example:"1.3.0"`
 	// GrantedCapabilities are families to grant beyond the installed
 	// grant the new version still requests.
 	GrantedCapabilities []string `json:"granted_capabilities,omitempty"`
@@ -27,7 +27,7 @@ type pluginUpgradePreviewRequest struct {
 
 // pluginUpgradeRequest is the POST body of an upgrade.
 type pluginUpgradeRequest struct {
-	Version             string   `json:"version" binding:"required"`
+	Version             string   `json:"version" binding:"required" example:"1.3.0"`
 	GrantedCapabilities []string `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 	reviewedBuildJSON
@@ -45,8 +45,8 @@ type bulkPluginUpgradeRequest struct {
 	AgentIDs []string `json:"agent_ids" binding:"required"`
 	// Selector is how the caller chose agent_ids; recorded only.
 	Selector            string   `json:"selector,omitempty"`
-	PluginID            string   `json:"plugin_id" binding:"required"`
-	Version             string   `json:"version" binding:"required"`
+	PluginID            string   `json:"plugin_id" binding:"required" example:"com.example.disk-monitor"`
+	Version             string   `json:"version" binding:"required" example:"1.3.0"`
 	GrantedCapabilities []string `json:"granted_capabilities,omitempty"`
 	// confirm_scope_change needs scope_digest: it approves the agents
 	// whose change has that digest.
@@ -88,7 +88,7 @@ func (h *AgentPluginsHandler) upgradeResolver(pluginID, version, sha256 string) 
 // @Produce     json
 // @Param       pid       path string                true "Project ID"
 // @Param       agent_id  path string                true "Agent ID"
-// @Param       plugin_id path string                true "Plugin ID"
+// @Param       plugin_id path string                true "Plugin ID" example(com.example.disk-monitor)
 // @Param       body      body pluginUpgradePreviewRequest true "Target version"
 // @Success     200 {object} operations.PluginUpgradePreview
 // @Failure     400 {object} errorJSON "invalid body, or granted_capabilities the version does not request"
@@ -134,7 +134,7 @@ func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 // @Produce     json
 // @Param       pid       path string         true "Project ID"
 // @Param       agent_id  path string         true "Agent ID"
-// @Param       plugin_id path string         true "Plugin ID"
+// @Param       plugin_id path string         true "Plugin ID" example(com.example.disk-monitor)
 // @Param       body      body pluginUpgradeRequest true "Target version and approval"
 // @Success     200 {object} pluginUpgradeResponse
 // @Success     202 {object} pluginUpgradeResponse "outcome unknown: the progress stream ended early"

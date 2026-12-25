@@ -1,19 +1,24 @@
 import { toast } from "sonner";
 
 import { hostName } from "@/lib/hostName";
-import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, projectDeleted, shellFailure } from "@/lib/terminalClose";
+import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, endedBy, projectDeleted, shellFailure } from "@/lib/terminalClose";
 import { DEFAULT_SHELL, rememberShell, rememberedShell, shellName } from "@/lib/terminalShells";
 import { t } from "@/i18n";
 
 // Long enough to read: the terminal it explains is gone already.
 const READ_MS = 20_000;
 
-type Ended = { host: { id: string } & Parameters<typeof hostName>[0]; shell: string };
+type Ended = { host: { id: string } & Parameters<typeof hostName>[0]; shell: string; container?: { name: string } };
 
 // reportTerminalEnd says in a toast why a terminal closed by itself: its
 // tab, and with it the terminal's last line, is gone. Toasts about one
 // host's link replace each other, as one break ends all its terminals.
 export function reportTerminalEnd(reason: string | undefined, entry: Ended): void {
+    const name = endedBy(reason);
+    if (name !== undefined) {
+        toast.error(t("terminal:ended.byOther", { name, host: hostName(entry.host) }), { duration: READ_MS });
+        return;
+    }
     reportShellFailure(reason, entry);
     const options = { id: `terminal-link:${entry.host.id}`, duration: READ_MS };
     const host = hostName(entry.host);
@@ -51,6 +56,10 @@ export function reportTerminalEnd(reason: string | undefined, entry: Ended): voi
 function reportShellFailure(reason: string | undefined, entry: Ended): void {
     const failed = shellFailure(reason);
     if (failed === null) return;
+    if (entry.container) {
+        toast.error(t("terminal:ended.container", { name: entry.container.name }), { description: failed, duration: READ_MS });
+        return;
+    }
     const forget = entry.shell !== DEFAULT_SHELL && rememberedShell(entry.host.id) === entry.shell;
     if (forget) rememberShell(entry.host.id, DEFAULT_SHELL);
     const which = entry.shell ? shellName(entry.shell) : t("terminal:ended.defaultShell");

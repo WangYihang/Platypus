@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -9,6 +9,10 @@ import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 const as = vi.hoisted(() => ({ role: "admin" as string | string[] }));
 const api = vi.hoisted(() => ({
+    HOST_TAG_KEY_MAX: 64,
+    HOST_TAG_VALUE_MAX: 256,
+    listHostFilters: vi.fn(),
+    listHostPage: vi.fn(),
     listProjectMembers: vi.fn(),
     listProjectRoles: vi.fn(),
     listUsers: vi.fn(),
@@ -55,6 +59,45 @@ describe("<ProjectMembers>", () => {
             { id: "u2", username: "bob", role: "viewer" },
         ]);
         api.addProjectMember.mockResolvedValue(undefined);
+        api.listHostFilters.mockResolvedValue({ tag: [{ value: "role=web", count: 2 }] });
+        api.listHostPage.mockResolvedValue({ items: [{ id: "h1", hostname: "web-1" }, { id: "h2", hostname: "web-2" }], total: 2 });
+    });
+
+    it("limits a new member to hosts with tags, and says which these are now", async () => {
+        as.role = PROJECT_ADMIN;
+        const user = open();
+        await user.click(await screen.findByRole("button", { name: /add member/i }));
+        await user.type(screen.getByRole("textbox", { name: "User name" }), "bob");
+        await user.click(screen.getByRole("radio", { name: "Only hosts with these tags" }));
+        const add = within(screen.getByRole("dialog")).getAllByRole("button", { name: "Add" }).at(-1)!;
+        expect(add).toBeDisabled();
+        const tag = screen.getByRole("combobox", { name: "Tag" });
+        await user.type(tag, "no key=x");
+        expect(screen.getByText(/A tag key has letters/)).toBeInTheDocument();
+        await user.clear(tag);
+        await user.type(tag, "role=db{Enter}role=web{Enter}");
+        expect(await screen.findByText("2 hosts now: web-1, web-2")).toBeInTheDocument();
+        expect(screen.queryByText("role=db")).toBeNull();
+        // What is typed and not added yet counts too.
+        await user.type(tag, "env");
+        await user.click(add);
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { username: "bob" }, "viewer", undefined, ["role=web", "env"]));
+    });
+
+    it("shows whose hosts are limited, and takes a limit away", async () => {
+        api.listProjectMembers.mockResolvedValue([
+            { user_id: "u1", username: "ada", role: "ops", limited: true, host_tags: ["role=web"] },
+            { user_id: "u2", username: "bob", role: "ops", limited: true },
+            { user_id: "u3", username: "eve", role: "ops" },
+        ]);
+        const user = open();
+        expect(await screen.findByText("role=web")).toBeInTheDocument();
+        expect(screen.getByText("Some hosts")).toBeInTheDocument();
+        expect(screen.getByText("All hosts")).toBeInTheDocument();
+        await user.click(screen.getAllByRole("button", { name: "Change hosts" })[0]!);
+        await user.click(await screen.findByRole("radio", { name: "All hosts" }));
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "u1" }, "ops", undefined, null));
     });
 
     it("adds from the list for those who may see the users, and can stay open for another", async () => {
@@ -70,7 +113,7 @@ describe("<ProjectMembers>", () => {
         await user.click(screen.getByRole("option", { name: "On call" }));
         expect(screen.getByText("About On call.")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Add another" }));
-        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "u2" }, "ops"));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "u2" }, "ops", undefined, undefined));
         expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
@@ -84,7 +127,7 @@ describe("<ProjectMembers>", () => {
         expect(await screen.findByText(/No user was added/)).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Add" }));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        expect(api.addProjectMember).toHaveBeenLastCalledWith("p1", { username: "bob" }, "viewer");
+        expect(api.addProjectMember).toHaveBeenLastCalledWith("p1", { username: "bob" }, "viewer", undefined, undefined);
         expect(api.listUsers).not.toHaveBeenCalled();
     });
 
@@ -93,6 +136,30 @@ describe("<ProjectMembers>", () => {
         expect(await screen.findByRole("combobox", { name: "Role of ada" })).toHaveTextContent("On call");
         await waitFor(() => expect(screen.getByRole("combobox", { name: "Role of ada" })).toBeEnabled());
         expect(screen.getByRole("combobox", { name: "Role of eve" })).toBeDisabled();
+    });
+
+    it("moves the end of a member, and takes it away", async () => {
+        const ends = new Date(Date.now() + 2 * 86_400_000).toISOString();
+        api.listProjectMembers.mockResolvedValue([{ user_id: "u1", username: "ada", role: "ops", ends_at: ends }]);
+        const user = open();
+        expect(await screen.findByText("in 2 days")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Change end" }));
+        await user.click(screen.getByRole("combobox", { name: "Access ends" }));
+        await user.click(await screen.findByRole("option", { name: "No end" }));
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "u1" }, "ops", null, undefined));
+    });
+
+    it("offers somebody whose own access ends no later end", async () => {
+        as.role = PROJECT_ADMIN;
+        const own = new Date(Date.now() + 8 * 86_400_000).toISOString();
+        api.listProjectMembers.mockResolvedValue([{ user_id: "u-me", username: "me", role: "boss", ends_at: own }]);
+        const user = open();
+        await user.click(await screen.findByRole("button", { name: /add member/i }));
+        await user.click(screen.getByRole("combobox", { name: "Access ends" }));
+        await screen.findByRole("option", { name: "In 7 days" });
+        expect(screen.queryByRole("option", { name: "No end" })).toBeNull();
+        expect(screen.queryByRole("option", { name: "In 30 days" })).toBeNull();
     });
 
     it("offers others nothing to change", async () => {

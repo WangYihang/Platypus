@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -43,9 +44,9 @@ func (h *UsersHandler) WithPasswords(t operations.LoginThrottle) *UsersHandler {
 }
 
 type createUserRequest struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required" minLength:"8"`
-	Role     string `json:"role" binding:"required"`
+	Username string `json:"username" binding:"required" example:"alice"`
+	Password string `json:"password" binding:"required" minLength:"8" example:"correct-horse-battery-staple"`
+	Role     string `json:"role" binding:"required" example:"viewer"`
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.
 	Projects []userProjectRole `json:"projects,omitempty"`
@@ -55,6 +56,11 @@ type createUserRequest struct {
 type userProjectRole struct {
 	ProjectID string `json:"project_id" binding:"required"`
 	Role      string `json:"role" binding:"required"`
+	// EndsAt is when the access ends by itself. Without it, it has no end.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
+	// HostTags let the user see only hosts that have all of these tags, each
+	// "key" or "key=value". Without them, every host.
+	HostTags []string `json:"host_tags,omitempty" example:"role=web"`
 }
 
 // userListing is a user in GET /users.
@@ -66,16 +72,26 @@ type userListing struct {
 	OtherProjects int `json:"other_projects"`
 	// SecondFactor says whether signing in takes a code too.
 	SecondFactor bool `json:"second_factor"`
+	// JoinedByLink is there for a user who joined with an invitation link.
+	JoinedByLink *joinedByLink `json:"joined_by_link,omitempty"`
+}
+
+type joinedByLink struct {
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
 }
 
 type userProject struct {
 	ID   string    `json:"id"`
 	Name string    `json:"name"`
 	Role user.Role `json:"role" swaggertype:"string"`
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
+	memberHosts
 }
 
 type updateUserRequest struct {
-	Role     *string `json:"role,omitempty"`
+	Role     *string `json:"role,omitempty" example:"operator"`
 	Password *string `json:"password,omitempty" minLength:"8"`
 	proofBody
 }
@@ -105,8 +121,11 @@ func (h *UsersHandler) List(c *gin.Context) {
 	out := make([]userListing, 0, len(res.Users))
 	for _, u := range res.Users {
 		row := userListing{userBody: toUserBody(u.User), Projects: make([]userProject, 0, len(u.Projects)), OtherProjects: u.OtherProjects, SecondFactor: u.SecondFactor}
+		if u.ByLink {
+			row.JoinedByLink = &joinedByLink{MadeBy: u.InvitedBy}
+		}
 		for _, p := range u.Projects {
-			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role})
+			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role, EndsAt: endsAt(p.EndsAt), memberHosts: hostsOfMember(p.Hosts)})
 		}
 		out = append(out, row)
 	}
@@ -137,12 +156,8 @@ func (h *UsersHandler) Create(c *gin.Context) {
 		writeUnparsed(c, h.ops.CreateUser.Check(c.Request.Context(), restCaller(c), nil), "%s", err)
 		return
 	}
-	projects := make([]operations.ProjectRole, 0, len(req.Projects))
-	for _, p := range req.Projects {
-		projects = append(projects, operations.ProjectRole{Project: p.ProjectID, Role: p.Role})
-	}
 	res, err := h.ops.CreateUser.Do(c.Request.Context(), restCaller(c), &operations.CreateUserRequest{
-		Username: req.Username, Password: req.Password, Role: req.Role, Projects: projects, Proof: req.proof(),
+		Username: req.Username, Password: req.Password, Role: req.Role, Projects: toProjectRoles(req.Projects), Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -257,7 +272,8 @@ func (h *UsersHandler) ListRoles(c *gin.Context) {
 	writeRoleChoices(c, res, err)
 }
 
-// RegisterV1UsersRoutes mounts /api/v1/users. The routes carry
+// RegisterV1UsersRoutes mounts /api/v1/users and
+// /api/v1/account-links. The routes carry
 // authentication only.
 func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
 	g := engine.Group("/api/v1/users")
@@ -270,5 +286,11 @@ func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
 		g.PATCH("/:id", h.Update)
 		g.DELETE("/:id", h.Delete)
 		g.POST("/:id/second-factor/remove", h.RemoveSecondFactor)
+		g.POST("/:id/password-link", h.PasswordLink)
 	}
+	links := engine.Group("/api/v1/account-links")
+	links.Use(rbac.RequireAuth())
+	links.GET("", h.ListLinks)
+	links.POST("", h.Invite)
+	links.DELETE("/:id", h.DeleteLink)
 }

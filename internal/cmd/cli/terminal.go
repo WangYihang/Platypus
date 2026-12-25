@@ -25,8 +25,9 @@ const (
 var errConnectionLost = errors.New("the connection to the server broke, and the shell ended with it")
 
 type terminalCmd struct {
-	Host  string `arg:"" complete:"host" help:"Name or ID of the host."`
-	Shell string `placeholder:"PATH" help:"The shell to start, such as /usr/bin/fish. Default: the usual one of the host."`
+	Host      string `arg:"" complete:"host" help:"Name or ID of the host."`
+	Shell     string `placeholder:"PATH" help:"The shell to start, such as /usr/bin/fish. Default: the usual one of the host."`
+	Container string `placeholder:"NAME" help:"Open it in this container of the host, by its name or full ID. The shell is then bash, or else sh."`
 	connection
 }
 
@@ -52,7 +53,7 @@ func (c *terminalCmd) Run(rc *runContext) error {
 	defer cancel(nil)
 	var transfer atomic.Bool
 	columns, rows := size(out)
-	t, err := host.Terminal(ctx, columns, rows, platypus.WithShell(c.Shell), platypus.OnTransfer(func() { transfer.Store(true) }))
+	t, err := host.Terminal(ctx, columns, rows, platypus.WithShell(c.Shell), platypus.InContainer(c.Container), platypus.OnTransfer(func() { transfer.Store(true) }))
 	if err != nil {
 		return err
 	}

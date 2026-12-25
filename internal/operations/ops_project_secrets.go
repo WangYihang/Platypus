@@ -53,13 +53,13 @@ func secretAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerProjectSecrets() {
-	s.ListSecrets = define(s, Spec{Name: "list_project_secrets", Action: authz.ProjectsSecrets}, s.listSecrets)
+	s.ListSecrets = define(s, Spec{Name: "list_project_secrets", Action: authz.ProjectsSecrets, Reach: ReachRefused}, s.listSecrets)
 	s.CreateSecret = define(s, Spec{
-		Name: "create_project_secret", Action: authz.ProjectsSecrets, SideEffect: Additive,
+		Name: "create_project_secret", Action: authz.ProjectsSecrets, Reach: ReachRefused, SideEffect: Additive,
 		Audit: secretAudit("project_secret.create"),
 	}, s.createSecret)
 	s.RevokeSecret = define(s, Spec{
-		Name: "revoke_project_secret", Action: authz.ProjectsSecrets, SideEffect: Destructive,
+		Name: "revoke_project_secret", Action: authz.ProjectsSecrets, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: secretAudit("project_secret.revoke"),
 	}, s.revokeSecret)
 }

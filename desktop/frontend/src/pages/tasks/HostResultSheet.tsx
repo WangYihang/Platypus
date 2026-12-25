@@ -16,6 +16,7 @@ import { clockTime, formatSeconds } from "@/lib/time";
 
 import ConnectionResult from "./ConnectionResult";
 import PackageChanges from "./PackageChanges";
+import SSHKeyFiles from "./SSHKeyFiles";
 import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence, outcomeLabel } from "./tasks";
 import { t } from "@/i18n";
 
@@ -65,6 +66,7 @@ export default function HostResultSheet({
                             {host.connection && <ConnectionResult check={host.connection} />}
                             {host.result && <Output result={host.result} errorsFirst={host.state === "failed"} />}
                             {host.packages && <PackageChanges updates={host.packages} />}
+                            {host.ssh_keys && <SSHKeyFiles changes={host.ssh_keys} />}
                         </div>
                         <SheetFooter>
                             <Button asChild variant="outline" size="sm" className="w-fit">
@@ -87,6 +89,11 @@ function facts(kind: BulkTaskKind, h: BulkTaskHost): DataListItem[] {
     if (h.finished_at_ms) out.push({ label: t("common:column.ended"), value: clockTime(h.finished_at_ms) });
     const took = hostTook(h);
     if (took) out.push({ label: t("common:column.took"), value: took });
+    if (h.file) {
+        const mono = (s: string) => <span className="font-mono text-xs break-all">{s}</span>;
+        out.push({ label: t("tasks:file.path"), value: mono(h.file.path) }, { label: "SHA256", value: mono(h.file.sha256) });
+        if (h.file.copy) out.push({ label: t("tasks:file.copy"), value: mono(h.file.copy) });
+    }
     // The sentence is for people; the server's own words help to look
     // further.
     if (h.error && h.exit_code === undefined && !h.connection && !hostSentence(kind, h).includes(h.error)) {

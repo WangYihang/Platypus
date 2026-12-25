@@ -714,18 +714,19 @@ func coalesceString(a, b string) string {
 	return b
 }
 
-// ListByProject returns the project's live hosts. Archived rows are
+// ListByProject returns the project's live hosts in reach. Archived rows are
 // excluded — see ListArchivedByProject for those.
-func (r *HostRepo) ListByProject(ctx context.Context, projectID string) ([]*Host, error) {
-	return r.ListByProjectTagged(ctx, projectID, nil)
+func (r *HostRepo) ListByProject(ctx context.Context, reach HostReach, projectID string) ([]*Host, error) {
+	return r.ListByProjectTagged(ctx, reach, projectID, nil)
 }
 
 // ListByProjectTagged is ListByProject narrowed to the hosts carrying
 // every tag in tags (see TagFilter); no tags means no narrowing.
-func (r *HostRepo) ListByProjectTagged(ctx context.Context, projectID string, tags []TagFilter) ([]*Host, error) {
+func (r *HostRepo) ListByProjectTagged(ctx context.Context, reach HostReach, projectID string, tags []TagFilter) ([]*Host, error) {
 	where, tagArgs := tagFilterSQL(tags)
-	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE project_id = ? AND archived_at IS NULL` + where + ` ORDER BY hostname ASC` //nolint:gosec // G202: tagFilterSQL emits constant fragments with ? placeholders; tag values bound via tagArgs
-	return r.query(ctx, q, append([]any{projectID}, tagArgs...)...)
+	reached, reachArgs := reach.ofHosts()
+	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE project_id = ? AND archived_at IS NULL` + where + reached + ` ORDER BY hostname ASC` //nolint:gosec // G202: tagFilterSQL emits constant fragments with ? placeholders; tag values bound via tagArgs
+	return r.query(ctx, q, append(append([]any{projectID}, tagArgs...), reachArgs...)...)
 }
 
 // ByIDs returns the hosts with these ids that exist, in no order.
@@ -1087,6 +1088,9 @@ func nullIfEmpty(s string) any {
 // mark. ErrNotFound for an unknown id.
 func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at time.Time) error {
 	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
 		// First, so its row lock has one of two at once tell of it.
 		changed, err := execCount(ctx, tx, `UPDATE hosts SET approval_status = 'approved' WHERE id = ? AND approval_status <> 'approved'`, id)
 		if err != nil {
@@ -1125,7 +1129,7 @@ func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at ti
 // agent can't re-link by simply retrying — Reject only updates the
 // approval flag.
 func (r *HostRepo) Reject(ctx context.Context, id, byUser, reason string, at time.Time) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := checkedExec(ctx, r.db, `
 		UPDATE hosts
 		   SET approval_status = 'rejected',
 		       hardware_uuid = NULL, hardware_serial = NULL, hardware_model = NULL, hardware_key = NULL,
@@ -1147,42 +1151,27 @@ func (r *HostRepo) Reject(ctx context.Context, id, byUser, reason string, at tim
 	return nil
 }
 
-// ListPendingByProject returns every host in a project still awaiting
+// ListPendingByProject returns every host in reach in a project still awaiting
 // admin approval, oldest first so the operator works through the
 // queue in arrival order. Drives the per-project approval drawer
 // + the badge count on the top-bar.
-func (r *HostRepo) ListPendingByProject(ctx context.Context, projectID string) ([]*Host, error) {
-	const pending = `
-		  FROM hosts
-		 WHERE project_id = ? AND approval_status = 'pending'
-		   AND archived_at IS NULL
-		 ORDER BY first_seen_at ASC`
-	rows, err := r.db.QueryContext(ctx, `SELECT `+hostAllCols+pending, projectID) //nolint:gosec // G202: fixed columns
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*Host{}
-	for rows.Next() {
-		h, err := scanHostRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, h)
-	}
-	return out, rows.Err()
+func (r *HostRepo) ListPendingByProject(ctx context.Context, reach HostReach, projectID string) ([]*Host, error) {
+	reached, args := reach.ofHosts()
+	return r.query(ctx, `SELECT `+hostAllCols+` FROM hosts
+		 WHERE project_id = ? AND approval_status = 'pending' AND archived_at IS NULL`+reached+`
+		 ORDER BY first_seen_at ASC`, append([]any{projectID}, args...)...) //nolint:gosec // G202: constant fragments, values bound via args
 }
 
 // CountPendingByProject is a cheap COUNT(*) for the pending-approvals
 // badge — avoids transferring all the rich-info columns when the UI
 // only wants a number.
-func (r *HostRepo) CountPendingByProject(ctx context.Context, projectID string) (int, error) {
+func (r *HostRepo) CountPendingByProject(ctx context.Context, reach HostReach, projectID string) (int, error) {
 	var n int
+	reached, args := reach.ofHosts()
 	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM hosts
 		 WHERE project_id = ? AND approval_status = 'pending'
-		   AND archived_at IS NULL`, projectID).Scan(&n); err != nil {
+		   AND archived_at IS NULL`+reached, append([]any{projectID}, args...)...).Scan(&n); err != nil {
 		return 0, err
 	}
 	return n, nil
@@ -1253,7 +1242,7 @@ func (r *HostRepo) SetPluginSpecs(ctx context.Context, hostID string, specs []Pl
 // host: whoever clears a list does not decide to destroy evidence. Restore
 // undoes it.
 func (r *HostRepo) Archive(ctx context.Context, id, byUser, reason string, at time.Time) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := checkedExec(ctx, r.db, `
 		UPDATE hosts
 		   SET archived_at = ?,
 		       archived_by_user = ?,
@@ -1314,7 +1303,7 @@ func (r *HostRepo) Remove(ctx context.Context, id, byUser, reason string, at tim
 // the archive metadata so a later archive records its own actor and
 // reason rather than inheriting the previous one.
 func (r *HostRepo) Restore(ctx context.Context, id string) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := checkedExec(ctx, r.db, `
 		UPDATE hosts
 		   SET archived_at = NULL,
 		       archived_by_user = NULL,
@@ -1337,9 +1326,10 @@ func (r *HostRepo) Restore(ctx context.Context, id string) error {
 // hosts, most recently archived first (then by id), and the cursor of
 // the next page ("" on the last). Backs the "show archived" view an
 // operator uses to find something to restore.
-func (r *HostRepo) ListArchivedByProject(ctx context.Context, projectID string, page PageOpts) ([]*Host, string, error) {
-	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE project_id = ? AND archived_at IS NOT NULL`
-	args := []any{projectID}
+func (r *HostRepo) ListArchivedByProject(ctx context.Context, reach HostReach, projectID string, page PageOpts) ([]*Host, string, error) {
+	reached, args := reach.ofHosts()
+	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE project_id = ? AND archived_at IS NOT NULL` + reached
+	args = append([]any{projectID}, args...)
 	after, afterArgs, err := afterTimeID(page.Cursor, "archived_at", "id")
 	if err != nil {
 		return nil, "", err

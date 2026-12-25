@@ -1,4 +1,4 @@
-// The tables of systems, processors and versions on /platforms/. What there is
+// The tables of systems and processors on /platforms/. What there is
 // a program for comes from .goreleaser.yaml and the build of the desktop app,
 // what was tested from data/results.json. No list here is written by hand.
 import { z } from "astro/zod";
@@ -37,8 +37,6 @@ export const split = (target: string) => {
     return { os: must(os, `the system of ${target}`), arch: must(arch, `the processor of ${target}`) };
 };
 export const parts = { os: unique(built.agent.map((t) => split(t).os)), arch: unique(built.agent.map((t) => split(t).arch)), programs: unique([...built.server, ...built.cli, ...desktop]) };
-/** The versions of the version table: the releases, newest first, after "main". */
-export const versions = unique(recorded.versions.flatMap((v) => [v.agent, v.server])).sort((a, b) => Number(b === "main") - Number(a === "main") || b.localeCompare(a, "en", { numeric: true }));
 
 const isPlugin = (key: string) => key.startsWith("com.platypus.");
 const nameOf = (key: string, t: PageWords) => (isPlugin(key) ? short(key) : (at(t.checks, key.replace("core.", "")) ?? key));
@@ -77,12 +75,4 @@ export function programCell(what: Program, target: string, t: PageWords): Progra
         [t.lines.limits, what === "agent" ? at(t.limits, os) : undefined],
         [t.lines.file, fill(files.has(file) ? t.says.file : t.says.noFile, { file, tag: release.tag })],
     ]) };
-}
-
-/** An agent of one version with a server of another. */
-export function versionCell(agent: string, server: string, t: PageWords): ProgramCell {
-    const run = recorded.versions.find((v) => v.agent === agent && v.server === server);
-    if (!run) return { status: "expected", lines: [[t.lines.means, t.says.pairNone]] };
-    const status = outcome(run);
-    return { status, lines: kept([[t.lines.means, t.says.pairs[status]], ...told(run, t), [t.lines.limits, at(t.limits, `${agent}/${server}`)]]) };
 }

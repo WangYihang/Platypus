@@ -81,6 +81,10 @@ func sendTelegram(ctx context.Context, w *Channels, settings storage.ChannelSett
 // <pre>, where Telegram makes no links or mentions of it.
 func (m message) telegram() string {
 	href, _ := m.link()
+	if m.summary != nil { // <pre> would have no links
+		code := func(s string) string { return "<code>" + html.EscapeString(s) + "</code>" }
+		return "<b>" + html.EscapeString(m.title()) + "</b>\n" + m.text(telegramText, code) + "\n" + html.EscapeString(href)
+	}
 	return "<b>" + html.EscapeString(m.title()) + "</b>\n<pre>" + m.text(telegramText, html.EscapeString) + "</pre>\n" + html.EscapeString(href)
 }
 

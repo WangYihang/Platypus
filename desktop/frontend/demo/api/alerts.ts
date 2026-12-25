@@ -74,13 +74,39 @@ function acknowledge(project: string | undefined, ids: string[]): { acknowledged
     return { acknowledged: found.length };
 }
 
+/** Only one's own name can be on an alert here, so there is nobody to take it over from. */
+function hold(project: string | undefined, ids: string[], take: boolean): number {
+    const found = current(project).filter((a) => ids.includes(a.id) && a.state === "open" && Boolean(a.taken_by) !== take);
+    for (const a of found) Object.assign(a, take ? { taken_at_ms: now() * 1000, taken_by: USER.id, taken_by_name: USER.username } : { taken_at_ms: undefined, taken_by: undefined, taken_by_name: undefined });
+    return found.length;
+}
+
+function one({ at }: Call): api.AlertView {
+    const alert = current(at.project).find((a) => a.id === at.alert);
+    if (!alert) throw notFound("alert");
+    return alert;
+}
+
+function setComments(alert: api.AlertView, comments: api.AlertCommentView[]) {
+    Object.assign(alert, { comments, comments_total: comments.length });
+}
+
 export const alertRoutes: Routes = {
     [`GET ${P}/alerts`]: list,
     [`GET ${P}/alerts/summary`]: ({ at }) => summary(at.project),
     [`POST ${P}/alerts/acknowledge`]: async (c) => acknowledge(c.at.project, (await c.json<{ ids: string[] }>()).ids),
-    [`GET ${P}/alerts/:alert`]: ({ at }) => {
-        const alert = current(at.project).find((a) => a.id === at.alert);
-        if (!alert) throw notFound("alert");
-        return alert;
+    [`POST ${P}/alerts/take`]: async (c): Promise<api.TakenAlerts> => ({ taken: hold(c.at.project, (await c.json<{ ids: string[] }>()).ids, true), others: [] }),
+    [`POST ${P}/alerts/release`]: async (c): Promise<api.ReleasedAlerts> => ({ released: hold(c.at.project, (await c.json<{ ids: string[] }>()).ids, false) }),
+    [`GET ${P}/alerts/:alert`]: one,
+    [`POST ${P}/alerts/:alert/comments`]: async (c) => {
+        const alert = one(c), before = alert.comments ?? [];
+        const comment: api.AlertCommentView = { id: crypto.randomUUID(), body: (await c.json<api.CommentAlertRequest>()).body, created_at_ms: now() * 1000, user_id: USER.id, user_name: USER.username };
+        setComments(alert, [...before, comment]);
+        return comment;
+    },
+    [`DELETE ${P}/alerts/:alert/comments/:comment`]: (c) => {
+        const alert = one(c);
+        setComments(alert, (alert.comments ?? []).filter((x) => x.id !== c.at.comment));
+        return undefined;
     },
 };

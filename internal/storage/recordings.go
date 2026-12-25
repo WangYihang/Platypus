@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -16,15 +17,23 @@ const (
 	RecordingStatusFailed    = "failed"
 )
 
+// What was recorded.
+const (
+	RecordingOfTerminal = "terminal"
+	RecordingOfDesktop  = "desktop"
+)
+
 // TerminalRecording is one row in terminal_recordings. The actual
-// .cast bytes live on disk; FilePath is relative to the configured
-// recordings dir.
+// bytes live on disk; FilePath is relative to the configured
+// recordings dir. Of a desktop, Cols and Rows are its size at the start.
 type TerminalRecording struct {
 	ID           string
+	Kind         string // RecordingOf...
 	ProjectID    string
 	HostID       string
 	AgentID      string
 	UserID       string
+	HostUser     string // as whom the shell ran, "" for the agent's own user
 	Cols         int
 	Rows         int
 	Shell        string
@@ -55,6 +64,7 @@ type RecordingFilter struct {
 	UserID    string
 	AgentID   string
 	Status    string
+	Kind      string
 	// Q is a case-insensitive substring of the title, shell, host or
 	// agent id, of the host's hostname or alias, or of the operator's name.
 	Q string
@@ -72,7 +82,7 @@ type RecordingsRepo struct {
 	replicaID string
 }
 
-const recordingColumns = "id, project_id, host_id, agent_id, user_id, cols, rows, shell, title, file_path, size_bytes, duration_ms, frame_count, status, error_message, started_at, ended_at, summary"
+const recordingColumns = "id, kind, project_id, host_id, agent_id, user_id, host_user, cols, rows, shell, title, file_path, size_bytes, duration_ms, frame_count, status, error_message, started_at, ended_at, summary"
 
 func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording, error) {
 	var (
@@ -81,7 +91,7 @@ func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording,
 		summary sql.NullString
 	)
 	if err := scanner.Scan(
-		&r.ID, &r.ProjectID, &r.HostID, &r.AgentID, &r.UserID,
+		&r.ID, &r.Kind, &r.ProjectID, &r.HostID, &r.AgentID, &r.UserID, &r.HostUser,
 		&r.Cols, &r.Rows, &r.Shell, &r.Title, &r.FilePath,
 		&r.SizeBytes, &r.DurationMs, &r.FrameCount,
 		&r.Status, &r.ErrorMessage, &r.StartedAt, &endedAt, &summary,
@@ -101,13 +111,13 @@ func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording,
 func (r *RecordingsRepo) Create(ctx context.Context, rec *TerminalRecording) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO terminal_recordings (
-			id, project_id, host_id, agent_id, user_id,
+			id, kind, project_id, host_id, agent_id, user_id, host_user,
 			cols, rows, shell, title, file_path,
 			size_bytes, duration_ms, frame_count, status, error_message,
 			started_at, ended_at, replica_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
 	`,
-		rec.ID, rec.ProjectID, rec.HostID, rec.AgentID, rec.UserID,
+		rec.ID, cmp.Or(rec.Kind, RecordingOfTerminal), rec.ProjectID, rec.HostID, rec.AgentID, rec.UserID, rec.HostUser,
 		rec.Cols, rec.Rows, rec.Shell, rec.Title, rec.FilePath,
 		rec.SizeBytes, rec.DurationMs, rec.FrameCount, rec.Status, rec.ErrorMessage,
 		rec.StartedAt.UTC(), nullIfEmpty(r.replicaID),
@@ -139,6 +149,14 @@ func (r *RecordingsRepo) Finish(ctx context.Context, id, status string, sizeByte
 		       error_message = ?, ended_at = ?
 		 WHERE id = ?
 	`, status, sizeBytes, durationMs, frameCount, errMsg, at.UTC(), id)
+	return err
+}
+
+// Measured sets how large and how long the recording is that a crash cut off.
+func (r *RecordingsRepo) Measured(ctx context.Context, id string, sizeBytes, durationMs, frameCount int64) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE terminal_recordings SET size_bytes = ?, duration_ms = ?, frame_count = ? WHERE id = ?
+	`, sizeBytes, durationMs, frameCount, id)
 	return err
 }
 
@@ -199,14 +217,14 @@ func (r *RecordingsRepo) query(ctx context.Context, q string, args ...any) ([]*T
 	return out, rows.Err()
 }
 
-// List returns rows newest-first for the given filter. When Limit is 0
+// List returns rows about hosts in reach, newest-first, for the given filter. When Limit is 0
 // it defaults to 50; pass a negative number to disable.
-func (r *RecordingsRepo) List(ctx context.Context, f RecordingFilter) ([]*TerminalRecording, string, error) {
+func (r *RecordingsRepo) List(ctx context.Context, reach HostReach, f RecordingFilter) ([]*TerminalRecording, string, error) {
 	by, err := pickOrder(f.SortOpts, newestFirst("started_at", "started_at"), recordingOrders...)
 	if err != nil {
 		return nil, "", err
 	}
-	conds, args := buildRecordingWhere(f)
+	conds, args := buildRecordingWhere(reach, f)
 	after, afterArgs, err := by.after(f.Cursor)
 	if err != nil {
 		return nil, "", err
@@ -239,12 +257,12 @@ func recordingKey(by listOrder, rec *TerminalRecording) string {
 	return timeKey(rec.StartedAt)
 }
 
-// Count returns the total number of rows matching the filter (ignoring
+// Count returns the total number of rows List has for the filter (ignoring
 // cursor / limit). Used by the list endpoint to populate the page
 // counter.
-func (r *RecordingsRepo) Count(ctx context.Context, f RecordingFilter) (int, error) {
+func (r *RecordingsRepo) Count(ctx context.Context, reach HostReach, f RecordingFilter) (int, error) {
 	q := "SELECT COUNT(*) FROM terminal_recordings"
-	conds, args := buildRecordingWhere(f)
+	conds, args := buildRecordingWhere(reach, f)
 	if len(conds) > 0 {
 		q += " WHERE " + strings.Join(conds, " AND ")
 	}
@@ -299,9 +317,8 @@ func (r *RecordingsRepo) MarkDeadReplicasAbandoned(ctx context.Context, msg stri
 	return res.RowsAffected()
 }
 
-func buildRecordingWhere(f RecordingFilter) ([]string, []any) {
-	var conds []string
-	var args []any
+func buildRecordingWhere(reach HostReach, f RecordingFilter) ([]string, []any) {
+	conds, args := reach.among("terminal_recordings", nil, nil)
 	if f.ProjectID != "" {
 		conds = append(conds, "project_id = ?")
 		args = append(args, f.ProjectID)
@@ -321,6 +338,10 @@ func buildRecordingWhere(f RecordingFilter) ([]string, []any) {
 	if f.Status != "" {
 		conds = append(conds, "status = ?")
 		args = append(args, f.Status)
+	}
+	if f.Kind != "" {
+		conds = append(conds, "kind = ?")
+		args = append(args, f.Kind)
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		conds = append(conds, recordingSearch)

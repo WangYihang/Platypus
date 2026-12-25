@@ -130,8 +130,8 @@ func (r *ProjectRepo) ListForUser(ctx context.Context, userID string, globalRole
 		SELECT p.id, p.name, p.slug, p.created_at, p.created_by, p.ai_summaries_enabled, p.log_forward_level
 		  FROM projects p
 		  JOIN project_members m ON m.project_id = p.id
-		 WHERE m.user_id = ?
-		 ORDER BY p.slug ASC`, userID)
+		 WHERE m.user_id = ? AND `+stillMember+`
+		 ORDER BY p.slug ASC`, userID, endsNow())
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +163,7 @@ var deleteProjectRows = []string{
 	`DELETE FROM sessions WHERE project_id = ?`,
 	`DELETE FROM install_download_tokens WHERE project_id = ?`, // refer to enrollment_tokens
 	`DELETE FROM plugin_install_blocks WHERE agent_id IN (SELECT agent_id FROM hosts WHERE project_id = ?)`,
-	`DELETE FROM agent_upgrade_batches WHERE project_id = ?`,
+	`DELETE FROM agent_upgrade_batches WHERE project_id = ?`, // not used since v2.2.0; dropped when no v2.1.0 can run on the database
 	`DELETE FROM machine_stats WHERE project_id = ?`,
 	`DELETE FROM mesh_link_stats WHERE project_id = ?`,
 	`DELETE FROM projects WHERE id = ?`,
@@ -246,17 +246,28 @@ func (r *ProjectRepo) AddMember(ctx context.Context, projectID, userID string, r
 type Membership struct {
 	ProjectID string
 	Role      user.Role
+	// EndsAt is when it ends by itself; zero for never.
+	EndsAt time.Time
+	// Hosts are the tags of the hosts the member sees, nil for all.
+	Hosts HostLimit
+	// KeepHosts: a change leaves the member the tags they have.
+	KeepHosts bool
 }
 
 // InsertMember adds a member; a user who is one already is a unique
-// violation.
-func (r *ProjectRepo) InsertMember(ctx context.Context, projectID, userID string, role user.Role) error {
+// violation, but not one whose access has ended.
+func (r *ProjectRepo) InsertMember(ctx context.Context, userID string, m Membership) error {
 	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := insertMember(ctx, tx, userID, Membership{ProjectID: projectID, Role: role}); err != nil {
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM project_members WHERE project_id = ? AND user_id = ? AND ends_at <> 0 AND ends_at <= ?`,
+		m.ProjectID, userID, endsNow()); err != nil {
+		return err
+	}
+	if err := insertMember(ctx, tx, userID, m); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -264,8 +275,8 @@ func (r *ProjectRepo) InsertMember(ctx context.Context, projectID, userID string
 
 func insertMember(ctx context.Context, db execer, userID string, m Membership) error {
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)`,
-		m.ProjectID, userID, string(m.Role))
+		`INSERT INTO project_members (project_id, user_id, role, ends_at, host_tags) VALUES (?, ?, ?, ?, ?)`,
+		m.ProjectID, userID, string(m.Role), endMillis(m.EndsAt), m.Hosts.column())
 	return err
 }
 
@@ -275,25 +286,33 @@ type UserProject struct {
 	ProjectID   string
 	ProjectName string
 	Role        user.Role
+	EndsAt      time.Time // zero for never
+	Hosts       HostLimit // nil for all
 }
 
 // Memberships are the members of every project, by project name.
 func (r *ProjectRepo) Memberships(ctx context.Context) ([]*UserProject, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.user_id, p.id, p.name, m.role
+		SELECT m.user_id, p.id, p.name, m.role, m.ends_at, m.host_tags
 		  FROM project_members m
 		  JOIN projects p ON p.id = m.project_id
-		 ORDER BY p.name, p.id`)
+		 WHERE `+stillMember+`
+		 ORDER BY p.name, p.id`, endsNow())
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	var out []*UserProject
 	for rows.Next() {
-		var m UserProject
-		if err := rows.Scan(&m.UserID, &m.ProjectID, &m.ProjectName, &m.Role); err != nil {
+		var (
+			m    UserProject
+			ends int64
+			tags string
+		)
+		if err := rows.Scan(&m.UserID, &m.ProjectID, &m.ProjectName, &m.Role, &ends, &tags); err != nil {
 			return nil, err
 		}
+		m.EndsAt, m.Hosts = endTime(ends), hostLimit(tags)
 		out = append(out, &m)
 	}
 	return out, rows.Err()
@@ -309,34 +328,10 @@ func (r *ProjectRepo) RemoveMember(ctx context.Context, projectID, userID string
 	return expectOneRow(res)
 }
 
-func (r *ProjectRepo) MemberRole(ctx context.Context, projectID, userID string) (user.Role, error) {
-	return memberRole(ctx, r.db, projectID, userID)
-}
-
-// RolesOfUser is userID's role in each project they are a member of, by
-// project id.
-func (r *ProjectRepo) RolesOfUser(ctx context.Context, userID string) (map[string]user.Role, error) {
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT project_id, role FROM project_members WHERE user_id = ?`, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	out := map[string]user.Role{}
-	for rows.Next() {
-		var pid, role string
-		if err := rows.Scan(&pid, &role); err != nil {
-			return nil, err
-		}
-		out[pid] = user.Role(role)
-	}
-	return out, rows.Err()
-}
-
 // IDsUsingRole are the projects with a member whose role is slug.
 func (r *ProjectRepo) IDsUsingRole(ctx context.Context, slug string) ([]string, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT DISTINCT project_id FROM project_members WHERE role = ?`, slug)
+		`SELECT DISTINCT m.project_id FROM project_members m WHERE m.role = ? AND `+stillMember, slug, endsNow())
 	if err != nil {
 		return nil, err
 	}
@@ -357,17 +352,19 @@ type ProjectMember struct {
 	UserID   string
 	Username string
 	Role     user.Role
+	EndsAt   time.Time // zero for never
+	Hosts    HostLimit // nil for all
 }
 
 // ListMembers returns every member of a project joined with the user row
 // so the UI can render "alice (operator)" without a second lookup.
 func (r *ProjectRepo) ListMembers(ctx context.Context, projectID string) ([]*ProjectMember, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT m.user_id, u.username, m.role
+		SELECT m.user_id, u.username, m.role, m.ends_at, m.host_tags
 		  FROM project_members m
 		  JOIN users u ON u.id = m.user_id
-		 WHERE m.project_id = ?
-		 ORDER BY u.username ASC`, projectID)
+		 WHERE m.project_id = ? AND `+stillMember+`
+		 ORDER BY u.username ASC`, projectID, endsNow())
 	if err != nil {
 		return nil, err
 	}
@@ -377,12 +374,13 @@ func (r *ProjectRepo) ListMembers(ctx context.Context, projectID string) ([]*Pro
 	for rows.Next() {
 		var (
 			m    ProjectMember
-			role string
+			ends int64
+			tags string
 		)
-		if err := rows.Scan(&m.UserID, &m.Username, &role); err != nil {
+		if err := rows.Scan(&m.UserID, &m.Username, &m.Role, &ends, &tags); err != nil {
 			return nil, err
 		}
-		m.Role = user.Role(role)
+		m.EndsAt, m.Hosts = endTime(ends), hostLimit(tags)
 		out = append(out, &m)
 	}
 	return out, rows.Err()

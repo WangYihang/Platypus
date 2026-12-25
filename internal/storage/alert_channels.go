@@ -13,12 +13,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // What a channel is told about an alert.
 const (
 	AlertEventOpened   = "opened"
 	AlertEventResolved = "resolved"
+	AlertEventTaken    = "taken"
+	AlertEventReleased = "released"
 )
 
 // States of a delivery.
@@ -63,10 +67,16 @@ type AlertChannel struct {
 	// Target says where it sends to, without what is secret.
 	Target  string
 	Enabled bool
+	// Language is that of its messages.
+	Language translate.Language
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool
 	// Events are those of ChannelEvents it is told of.
 	Events []string
+	// Summary is when it is told what the project needs, empty for never.
+	Summary Schedule
+	// SummaryNextAt is 0 without one, and while the channel is off.
+	SummaryNextAt int64
 	// Settings are the names of the settings that are stored, sorted.
 	Settings    []string
 	LastOKAt    int64
@@ -139,15 +149,18 @@ type AlertDelivery struct {
 	FinishedAt    int64
 }
 
-const alertChannelCols = `id, project_id, name, kind, target, enabled, host_events, events, setting_names, last_ok_at, last_error, last_error_at,
+const alertChannelCols = `id, project_id, name, kind, target, enabled, language, host_events, events, summary, summary_next_at, setting_names, last_ok_at, last_error, last_error_at,
 	created_by, created_at, updated_by, updated_at`
 
 func scanAlertChannel(s rowScanner) (*AlertChannel, error) {
 	w := &AlertChannel{}
-	var names, events string
-	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.HostEvents, &events, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
+	var names, events, summary string
+	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.Language, &w.HostEvents, &events, &summary, &w.SummaryNextAt, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
 		&w.CreatedBy, &w.CreatedAt, &w.UpdatedBy, &w.UpdatedAt)
 	w.Settings, w.Events = splitNames(names), splitNames(events)
+	if summary != "" {
+		err = errors.Join(err, json.Unmarshal([]byte(summary), &w.Summary))
+	}
 	return w, err
 }
 
@@ -214,12 +227,16 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	if err != nil {
 		return fmt.Errorf("alert_channels: create: %w", err)
 	}
+	summary, err := w.Summary.column()
+	if err != nil {
+		return err
+	}
 	ms := now.UnixMilli()
 	res, err := checkedExec(ctx, r.db, `INSERT INTO alert_channels
-		(id, project_id, name, kind, target, setting_names, settings, enabled, host_events, events, created_by, created_at, updated_by, updated_at)
-		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
+		(id, project_id, name, kind, target, setting_names, settings, enabled, language, host_events, events, summary, summary_next_at, created_by, created_at, updated_by, updated_at)
+		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS BIGINT), ?, ?, ?, ? FROM projects
 		 WHERE id = ? AND (SELECT COUNT(*) FROM alert_channels WHERE project_id = ?) < ?`,
-		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, by, ms, w.ProjectID, w.ProjectID, most)
+		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), string(w.Language), boolInt(w.HostEvents), strings.Join(w.Events, ","), summary, w.SummaryNextAt, by, ms, by, ms, w.ProjectID, w.ProjectID, most)
 	if err != nil {
 		return fmt.Errorf("alert_channels: create: %w", err)
 	}
@@ -230,18 +247,26 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	return nil
 }
 
-// UpdateChannel stores the name, target, Enabled, HostEvents and Events of
-// w, and changes the settings that change has: "" removes one. Turning it,
-// HostEvents or an event off gives up what was not sent yet.
+// UpdateChannel stores the name, target, Enabled, Language, HostEvents,
+// Events and Summary of w, and changes the settings that change has: "" removes one. Turning it,
+// HostEvents or an event off gives up what was not sent yet. The time of the
+// next summary stays unless Summary or Enabled changes: the leader may have
+// moved it since w was read.
 func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change ChannelSettings, by string, now time.Time) error {
+	summary, err := w.Summary.column()
+	if err != nil {
+		return err
+	}
 	return r.inTx(ctx, "update channel", func(tx *sql.Tx) error {
 		if err := mayWrite(ctx, tx); err != nil {
 			return err
 		}
 		ms := now.UnixMilli()
 		// First, so its row lock makes two changes take turns.
-		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?, enabled = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-			w.Name, w.Target, boolInt(w.Enabled), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, w.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?,
+			summary_next_at = CASE WHEN summary = ? AND enabled = ? THEN summary_next_at ELSE CAST(? AS BIGINT) END, summary = ?,
+			enabled = ?, language = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+			w.Name, w.Target, summary, boolInt(w.Enabled), w.SummaryNextAt, summary, boolInt(w.Enabled), string(w.Language), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, w.ID); err != nil {
 			return err
 		}
 		if err := changeSettings(ctx, tx, w.ID, change); err != nil {
@@ -362,7 +387,8 @@ func setRuleChannels(ctx context.Context, tx *sql.Tx, rule *AlertRule, ids []str
 // ---------- notices, written with the alerts ----------
 
 // Each time an alert opens anew for a channel is a round: one "opened"
-// and, once the alert has stayed resolved, one "resolved".
+// and, once the alert has stayed resolved, one "resolved". What noteHolder tells
+// has rounds of its own.
 
 // noteOpened tells the channels of its rule about each new alert.
 func noteOpened(ctx context.Context, tx *sql.Tx, alertIDs []string, ms int64) error {
@@ -409,19 +435,29 @@ func noteReopened(ctx context.Context, tx *sql.Tx, alertID string, ms int64) err
 	}
 	// "resolved" in a message that did not arrive must not be tried again:
 	// it would come after the new "opened".
-	const unsent = `SELECT id FROM alert_deliveries WHERE state <> '` + DeliverySent + `'`
-	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT delivery_id FROM alert_notices WHERE alert_id = ? AND event = '`+AlertEventResolved+`' AND delivery_id IN (`+unsent+`)`, alertID)
+	return dropUnsent(ctx, tx, []string{alertID}, AlertEventResolved)
+}
+
+// dropUnsent forgets an event of these alerts where it has not arrived, and the
+// messages that had nothing else.
+func dropUnsent(ctx context.Context, tx *sql.Tx, alertIDs []string, event string) error {
+	in, args := inList(alertIDs)
+	where := ` WHERE event = '` + event + `' AND alert_id IN (` + in + `) AND (delivery_id IS NULL
+		OR delivery_id IN (SELECT id FROM alert_deliveries WHERE state <> '` + DeliverySent + `'))`
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT delivery_id FROM alert_notices`+where+` AND delivery_id IS NOT NULL`, args...)
 	if err != nil {
 		return err
 	}
 	deliveries, err := scanStrings(rows)
-	if err != nil || len(deliveries) == 0 {
+	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM alert_notices WHERE alert_id = ? AND event = '`+AlertEventResolved+`' AND delivery_id IN (`+unsent+`)`, alertID); err != nil {
+	//nolint:gosec // G202: constant fragments, values bound
+	if _, err := tx.ExecContext(ctx, `DELETE FROM alert_notices`+where, args...); err != nil || len(deliveries) == 0 {
 		return err
 	}
-	in, args := inList(deliveries)
+	in, args = inList(deliveries)
 	//nolint:gosec // G202: placeholders only
 	_, err = tx.ExecContext(ctx, `DELETE FROM alert_deliveries WHERE id IN (`+in+`) AND NOT EXISTS (
 		SELECT 1 FROM alert_notices n WHERE n.delivery_id = alert_deliveries.id) AND NOT EXISTS (
@@ -532,11 +568,19 @@ func bundleNotices(ctx context.Context, tx *sql.Tx, channelID, deliveryID string
 // NoticedAlert is an alert in a message.
 type NoticedAlert struct {
 	Event string
+	// TakenByName is the name of whoever has it now. One with an @ is left
+	// out, because it may be an address.
+	TakenByName string
 	*Alert
 }
 
+const (
+	takenByName = `COALESCE((SELECT u.username FROM users u WHERE u.id = alerts.taken_by AND u.username NOT LIKE '%@%'), '')`
+	worstFirst  = `CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
+)
+
 // DeliveryAlerts returns up to limit alerts of a message, what opened
-// before what is over and the worst first, and counts all by event.
+// before the rest and the worst first, and counts all by event.
 func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limit int) ([]NoticedAlert, map[string]int, error) {
 	total := map[string]int{}
 	rows, err := r.db.QueryContext(ctx, `SELECT event, COUNT(*) FROM alert_notices WHERE delivery_id = ? GROUP BY event`, deliveryID)
@@ -555,9 +599,10 @@ func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limi
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
-	listed, err := r.db.QueryContext(ctx, `SELECT `+alertCols+`, event FROM alerts JOIN (
+	listed, err := r.db.QueryContext(ctx, `SELECT `+alertCols+`, event,
+			`+takenByName+` FROM alerts JOIN (
 			SELECT alert_id, event FROM alert_notices WHERE delivery_id = ?) n ON n.alert_id = alerts.id
-		ORDER BY event, CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, hostname, id
+		ORDER BY event, `+worstFirst+`, hostname, id
 		LIMIT ?`, deliveryID, limit)
 	if err != nil {
 		return nil, nil, fmt.Errorf("alert_notices: list: %w", err)
@@ -566,7 +611,7 @@ func (r *AlertsRepo) DeliveryAlerts(ctx context.Context, deliveryID string, limi
 	var out []NoticedAlert
 	for listed.Next() {
 		var n NoticedAlert
-		if n.Alert, err = scanAlert(listed, &n.Event); err != nil {
+		if n.Alert, err = scanAlert(listed, &n.Event, &n.TakenByName); err != nil {
 			return nil, nil, err
 		}
 		out = append(out, n)

@@ -104,9 +104,9 @@ The list is paged, filtered and searched by the server, as today. Only the open 
 
 ## Not in scope
 
-Creating, deleting and pausing containers, images, a shell in a container, whole Compose projects,
+Creating, deleting and pausing containers, images, whole Compose projects,
 several at once. No MCP tools: a client that may act has `exec`. No migration, no new plugin, no
-new permission.
+new permission. A shell in a container came later: [container-terminal.md](container-terminal.md).
 
 ## Tried for real
 

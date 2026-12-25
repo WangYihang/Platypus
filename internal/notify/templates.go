@@ -11,31 +11,14 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/storage"
-)
-
-const (
-	defaultPresenceTitleTemplate = `{{if .Online}}[Platypus] 主机上线{{else}}[Platypus] 主机下线{{end}}`
-
-	defaultPresenceBodyTemplate = `**主机**: {{.Host}}{{if .Project}}
-**项目**: {{.Project}}{{end}}{{if .SystemText}}
-**系统**: {{.SystemText}}{{if .KernelVersion}} · {{.KernelVersion}}{{end}}{{end}}{{if .CPUSummary}}
-**CPU**: {{.CPUSummary}}{{end}}{{if .MemorySummary}}
-**内存**: {{.MemorySummary}}{{end}}{{if .DiskSummary}}
-**磁盘**: {{.DiskSummary}}{{end}}{{if .MetricsTimeText}}
-**资源快照**: {{.MetricsTimeText}}{{end}}{{if .AgentText}}
-**Agent**: {{.AgentText}}{{end}}{{if .CurrentUser}}
-**用户**: {{.CurrentUser}}{{end}}{{if .PrimaryIP}}
-**IP**: {{.PrimaryIPText}}{{end}}{{if and .PublicAddress (ne .PublicAddress .PrimaryIP)}}
-**公网 IP**: {{.PublicAddressText}}{{end}}{{if and .Online .UptimeText}}
-**已运行**: {{.UptimeText}}{{end}}{{if and (not .Online) .LastSeenText}}
-**最后在线**: {{.LastSeenText}}{{end}}
-**时间**: {{.AtText}}`
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // HostPresenceConfig customizes host online/offline notifications.
-// Empty template fields use the built-in Chinese defaults; an empty
+// Empty template fields use the built-in ones in Language; an empty
 // WebURL disables the host link.
 type HostPresenceConfig struct {
+	Language      translate.Language
 	WebURL        string
 	TitleTemplate string
 	BodyTemplate  string
@@ -124,6 +107,7 @@ type HostPresenceTemplateData struct {
 // presenceTemplates holds the parsed title/body templates for host
 // presence notifications.
 type presenceTemplates struct {
+	language translate.Language
 	// own: the operator wrote one of them.
 	own   bool
 	title *template.Template
@@ -134,19 +118,19 @@ type presenceTemplates struct {
 // render for an online and an offline host, so unknown fields and bad
 // syntax fail at configuration time rather than when a host changes.
 func ValidatePresenceTemplates(titleSrc, bodySrc string) error {
-	_, err := parsePresenceTemplates(titleSrc, bodySrc)
+	_, err := parsePresenceTemplates(translate.English, titleSrc, bodySrc)
 	return err
 }
 
-func parsePresenceTemplates(titleSrc, bodySrc string) (*presenceTemplates, error) {
+func parsePresenceTemplates(l translate.Language, titleSrc, bodySrc string) (*presenceTemplates, error) {
 	titleSrc = strings.TrimSpace(titleSrc)
 	own := titleSrc != "" || strings.TrimSpace(bodySrc) != ""
 	if titleSrc == "" {
-		titleSrc = defaultPresenceTitleTemplate
+		titleSrc = "{{if .Online}}" + presenceTitle(l, true) + "{{else}}" + presenceTitle(l, false) + "{{end}}"
 	}
 	bodySrc = strings.TrimSpace(bodySrc)
 	if bodySrc == "" {
-		bodySrc = defaultPresenceBodyTemplate
+		bodySrc = defaultPresenceBody(l)
 	}
 	title, err := template.New("title").Option("missingkey=error").Parse(titleSrc)
 	if err != nil {
@@ -156,7 +140,7 @@ func parsePresenceTemplates(titleSrc, bodySrc string) (*presenceTemplates, error
 	if err != nil {
 		return nil, fmt.Errorf("body template: %w", err)
 	}
-	tmpls := &presenceTemplates{own: own, title: title, body: body}
+	tmpls := &presenceTemplates{language: l, own: own, title: title, body: body}
 	for _, online := range []bool{true, false} {
 		if _, _, err := tmpls.renderData(samplePresenceData(online)); err != nil {
 			return nil, err
@@ -184,26 +168,20 @@ func (t *presenceTemplates) render(h storage.HostPresence, online bool, now time
 		return Notification{}, err
 	}
 	if title == "" {
-		title = hostPresenceDefaultTitle(online)
+		title = presenceTitle(t.language, online)
 	}
 	event := EventHostOffline
 	if online {
 		event = EventHostOnline
 	}
 	return Notification{
-		Event: event,
-		Title: title,
-		Body:  body,
-		URL:   data.URL,
-		At:    now.UTC(),
+		Event:    event,
+		Title:    title,
+		Body:     body,
+		URL:      data.URL,
+		LinkText: viewHost.In(t.language),
+		At:       now.UTC(),
 	}, nil
-}
-
-func hostPresenceDefaultTitle(online bool) string {
-	if online {
-		return "[Platypus] 主机上线"
-	}
-	return "[Platypus] 主机下线"
 }
 
 func buildHostPresenceTemplateData(h storage.HostPresence, online bool, now time.Time) HostPresenceTemplateData {
@@ -308,11 +286,11 @@ func samplePresenceData(online bool) HostPresenceTemplateData {
 		ProjectID:             "default",
 		ProjectName:           "Default",
 		ProjectSlug:           "default",
-		System:                "ubuntu 24.04 / amd64",
-		SystemText:            "🐧 ubuntu 24.04 · x86_64",
+		System:                "Ubuntu 24.04 / amd64",
+		SystemText:            "🐧 Ubuntu 24.04 · x86_64",
 		OS:                    "linux",
 		OSEmoji:               "🐧",
-		OSText:                "🐧 ubuntu 24.04",
+		OSText:                "🐧 Ubuntu 24.04",
 		Arch:                  "amd64",
 		ArchText:              "x86_64",
 		Platform:              "ubuntu",
@@ -402,10 +380,7 @@ func hostPresenceProject(h storage.HostPresence) string {
 }
 
 func hostPresenceSystem(h storage.HostPresence) string {
-	base := h.Platform
-	if base == "" {
-		base = h.OS
-	}
+	base := osName(h)
 	if h.PlatformVersion != "" {
 		base = strings.TrimSpace(base + " " + h.PlatformVersion)
 	}
@@ -496,7 +471,7 @@ func osEmoji(osName, platform string) string {
 }
 
 func formatOSText(h storage.HostPresence) string {
-	name := nonEmpty(h.Platform, h.OS)
+	name := osName(h)
 	if name == "" {
 		return ""
 	}

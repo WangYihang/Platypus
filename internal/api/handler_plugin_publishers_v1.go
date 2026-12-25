@@ -25,8 +25,8 @@ type pluginPublishersJSON struct {
 // `platypus-cli plugin keygen` wrote, or its key line) and a display
 // name.
 type trustPublisherRequest struct {
-	Pubkey string `json:"pubkey" binding:"required"`
-	Name   string `json:"name,omitempty"`
+	Pubkey string `json:"pubkey" binding:"required" example:"RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3"`
+	Name   string `json:"name,omitempty" example:"Example Ltd"`
 }
 
 // RegisterV1PluginPublisherRoutes mounts the publisher trust list.
@@ -81,7 +81,7 @@ func (h *PluginPublishersHandler) List(c *gin.Context) {
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
-// @Param       key_id path string                true "Publisher key id (16 hex characters)"
+// @Param       key_id path string                true "Publisher key id (16 hex characters)" example(1fe8b442180f62e7)
 // @Param       body   body trustPublisherRequest true "The public key and a display name"
 // @Success     200 {object} operations.PluginPublisherView
 // @Failure     400 {object} errorJSON
@@ -114,7 +114,7 @@ func (h *PluginPublishersHandler) Trust(c *gin.Context) {
 // @Description plugin.publisher.untrust.
 // @ID          untrust_plugin_publisher
 // @Tags        plugins
-// @Param       key_id path string true "Publisher key id"
+// @Param       key_id path string true "Publisher key id" example(1fe8b442180f62e7)
 // @Success     204
 // @Failure     403 {object} deniedJSON
 // @Failure     404 {object} errorJSON

@@ -107,7 +107,7 @@ func (f *updating) wait(t *testing.T, v *BulkTaskView, err error) *BulkTaskView 
 	if err := f.svc.bulk.wait(ctx, v.ID); err != nil {
 		t.Fatal(err)
 	}
-	if v, err = f.svc.bulkTaskNow(ctx, v.ID); err != nil {
+	if v, err = f.svc.bulkTaskNow(ctx, storage.AllHosts(), v.ID); err != nil {
 		t.Fatal(err)
 	}
 	return v

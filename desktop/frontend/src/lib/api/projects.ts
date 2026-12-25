@@ -64,16 +64,27 @@ export async function listProjectRoles(pid: string): Promise<RoleChoice[]> {
     return (await authJSON<{ roles: RoleChoice[] }>(`/api/v1/projects/${pid}/roles`)).roles;
 }
 
-/** Adds a member, or changes their role; by user name it only adds. */
+/**
+ * Adds a member, or changes their role; by user name it only adds. Without
+ * ends_at a member keeps their end, and without hosts the hosts they see; null
+ * takes the end or the limit away.
+ */
 export async function addProjectMember(
     pid: string,
     user: { user_id: string } | { username: string },
     role: string,
+    endsAt?: string | null,
+    hosts?: readonly string[] | null,
 ): Promise<void> {
     await authFetch(`/api/v1/projects/${pid}/members`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...user, role }),
+        body: JSON.stringify({
+            ...user,
+            role,
+            ...(endsAt === null ? { no_end: true } : { ends_at: endsAt }),
+            ...(hosts === null ? { all_hosts: true } : { host_tags: hosts }),
+        }),
     });
 }
 

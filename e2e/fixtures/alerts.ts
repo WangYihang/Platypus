@@ -138,7 +138,7 @@ function mutes([memory, power, index]: readonly [string, string, string]): FakeM
 }
 
 function channels() {
-    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, events: [] as string[], settings: ["url"], ...over });
+    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, events: [] as string[], language: "en-US", settings: ["url"], ...over });
     return [
         channel("w1", "On-call channel", "slack", "hooks.slack.example", { host_events: true, last_ok_at_ms: Date.now() - 14 * MIN }),
         channel("w2", "Ticket system", "json", "tickets.example.com:8443", {
@@ -231,6 +231,13 @@ export async function fakeAlerts(page: Page, { none = false, more = 0, mutes: re
             const open = all.filter((a) => ids.includes(a.id) && a.state === "open");
             for (const a of open) Object.assign(a, { state: "acknowledged", acknowledged_at_ms: Date.now(), acknowledged_by_name: "admin" });
             return route.fulfill({ json: { acknowledged: open.length } });
+        }
+        if (path === "/alerts/take" || path === "/alerts/release") {
+            const { ids, take_over } = route.request().postDataJSON() as { ids: string[]; take_over?: boolean };
+            const take = path.endsWith("take");
+            const mine = all.filter((a) => ids.includes(a.id) && a.state === "open" && (!take || take_over || !a.taken_by));
+            for (const a of mine) Object.assign(a, take ? { taken_by: "admin", taken_by_name: "admin", taken_at_ms: Date.now() } : { taken_by: undefined });
+            return route.fulfill({ json: take ? { taken: mine.length, others: [] } : { released: mine.length } });
         }
         if (path === "/alerts") {
             const only = (name: string, of: string) => !url.searchParams.has(name) || url.searchParams.get(name)!.split(",").includes(of);

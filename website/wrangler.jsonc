@@ -1,10 +1,17 @@
-// Cloudflare Workers serves the build as static files; worker.ts only starts the daily build.
+// Cloudflare Workers serves the build as static files; worker.ts redirects the old address and starts the daily build.
 // Settings of the build itself, and the two secrets, are in docs/design/website.md.
 {
   "name": "platypus",
   "main": "./worker.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "404-page" },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Only pages, whose addresses all end in a slash: the free plan allows 100,000 requests a day
+    // to the worker. Files are served without it, also at the old address.
+    "run_worker_first": ["/", "/*/"]
+  },
   // Once a day, in UTC. Not on the full hour, when many others run too.
   "triggers": { "crons": ["23 19 * * *"] }
 }

@@ -40,7 +40,7 @@ func TestRPCv2_ReadsCoalesceExecDoesNot(t *testing.T) {
 	}
 	rec.Close() // drain the queue
 
-	rows, _, err := env.fixture.DB.Activities().List(context.Background(), storage.ActivityFilter{})
+	rows, _, err := env.fixture.DB.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}

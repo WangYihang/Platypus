@@ -36,6 +36,9 @@ type RBAC struct {
 	// settings and included: see WithServer.
 	settings *settings.Registry
 	included func(pluginID string) string
+	// hostActs is operations.Deps.HostActs. The server sets it before it
+	// registers routes.
+	hostActs func(operations.HostAct)
 }
 
 // NewRBAC wires the middleware: the opaque-token verifier for
@@ -53,14 +56,20 @@ func (r *RBAC) WithServer(reg *settings.Registry, systemBundle fs.FS) *RBAC {
 	return r
 }
 
+// WithNotify is where others learn what somebody does to a host.
+func (r *RBAC) WithNotify(hub NotifyPublisher) *RBAC {
+	r.hostActs = HostActNotifier(hub)
+	return r
+}
+
 // deps is what the operations of a group of routes start from. The one place
 // that sets these fields, as an operation without one of them does less and
 // says nothing.
 func (r *RBAC) deps(links *core.AgentLinkService) operations.Deps {
 	return operations.Deps{
 		DB: r.storage, Links: links, Limiter: r.RPCThrottle(), Settings: r.settings,
-		Marketplace: marketplaceCache(r.storage), Included: r.included,
-		Refresh: refreshPrincipal(r.verifier), AccessRecheck: r.accessRecheck,
+		Marketplace: marketplaceCache(r.storage), Included: r.included, HostActs: r.hostActs,
+		Refresh: refreshPrincipal(r.verifier), KeepSignedIn: keepSignedIn(r.verifier), AccessRecheck: r.accessRecheck,
 	}
 }
 
@@ -254,20 +263,17 @@ func abortUnauthorized(c *gin.Context, reason string) {
 func (r *RBAC) RequireFsReadAuth(signer *PreviewSigner) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if signer != nil && c.Query("preview_token") != "" {
-			pid := c.Param("pid")
-			aid := c.Param("agent_id")
-			path := c.Query("path")
-			user := c.Query("user")
+			f := PreviewFile{ProjectID: c.Param("pid"), AgentID: c.Param("agent_id"), UserID: c.Query("user"), Path: c.Query("path"), As: c.Query("as")}
 			exp, err := strconv.ParseInt(c.Query("exp"), 10, 64)
 			if err != nil {
 				abortUnauthorized(c, "invalid preview-token exp")
 				return
 			}
-			if !signer.Verify(pid, aid, user, path, exp, c.Query("preview_token")) {
+			if !signer.Verify(f, exp, c.Query("preview_token")) {
 				abortUnauthorized(c, "invalid preview token")
 				return
 			}
-			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: pid, AgentID: aid, Path: path, MadeBy: user})
+			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: f.ProjectID, AgentID: f.AgentID, Path: f.Path, MadeBy: f.UserID, As: authz.AsSigned(f.As)})
 			c.Next()
 			return
 		}

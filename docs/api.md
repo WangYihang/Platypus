@@ -12,8 +12,11 @@ see [webhooks](alert-webhook.md).
 * [Tasks that take long](#tasks-that-take-long)
 * [What stays stable](#what-stays-stable)
 
-Every route is described in [swagger.yaml](swagger.yaml) (also
-[JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
+The [API reference](https://platypus.overflow.host/docs/api-reference/) has every
+route with an example, the permission it needs and whether a token may call it.
+For tools the same is in [swagger.yaml](swagger.yaml) (also
+[JSON](swagger.json)). A running server gives it at
+`/swagger/doc.json`, and shows the reference for its own version under *Help*.
 
 For Python, Go and TypeScript there are [SDKs](sdk.md) with short calls for
 hosts, commands, terminals, files and alerts, and with paging, retries and errors by code for the rest.
@@ -45,9 +48,8 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 A server with its own certificate authority also needs `--cacert`. Do not use
 `curl -k`: whoever is in between can then read the token.
 
-A command that exits with an error is still a 200: look at `exit_code`, and at
-`error` for one that could not be started (its `exit_code` is 0). Here the output
-is text; in the results of bulk commands it is base64.
+A command that exits with an error is still a 200: look at `exit_code`. One that
+the host could not run is the error `not_run`. Here the output is text; in the results of bulk commands it is base64.
 
 ## Tokens
 
@@ -209,7 +211,9 @@ Every error is JSON with two fields that are always there:
 | `changed_meanwhile` | 409 | Somebody saved it after you read it: your `If-Match` is old. | after reading it again |
 | `already_exists` | 409 | The name is taken. | no |
 | `already_running` | 409 | Such a job is running already: `active_job_id`. | once that job has ended |
-| `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. | after upgrading the agent |
+| `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. Or it is too old to run something as the user in your role. | after upgrading the agent |
+| `host_user_unavailable` | 409 | The host cannot run it as the user that your role names, such as when it has no such user. It did not run. | after changing the host or the role |
+| `not_run` | 409 | The host could not run the command, such as when there is no such program. | after changing the command |
 | `unsupported_plugin` | 409 | No agent can run this plugin: `missing`. | no |
 | `publisher_not_trusted` | 409 | The server does not trust the plugin's publisher: `key_id`. | after trusting the key |
 | `publisher_key_conflict` | 409 | The server knows this key id with another key: `key_id`. | no |
@@ -226,6 +230,7 @@ Every error is JSON with two fields that are always there:
 | `upstream` | 502 | The agent or another service failed or reported an error. | reads only: a change may have happened |
 | `plugin_not_installed` | 502 | The host lacks the plugin that does this: `plugin_id`. | after installing the plugin |
 | `unavailable` | 503 | The server is too busy or is stopping. | yes, after a pause |
+| `host_preparing` | 503 | The host has just connected and its plugins are still being installed. Nothing was done. The server waits up to 8 seconds for them before it says so. | yes, after a few seconds |
 | `not_configured` | 503 | The server is not set up for this. | no: ask whoever runs the server |
 | `timeout` | 504 | No answer in time. | reads only: a change may have happened |
 | `no_space` | 507 | The host's disk has no room for it. | after making room |
@@ -284,6 +289,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 |---|---|
 | Calls that work on hosts or read much at once: commands, file changes, bulk calls, collecting and exporting the inventory | 30 at once, then 10 a second, per user. All tokens of a user and MCP count together. |
 | Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. Wrong sign-in codes count in the same way, per address. |
+| Wrong [links to join or for a new password](permissions.md#links-to-join-and-for-a-new-password), and user names that are taken there | as failed sign-ins, per address. At most 200 links are open at a time. |
 | Wrong current passwords when changing the password | 5 a minute per session |
 | Wrong codes of the second factor | 5 in a row per user. Then they are locked, for 30 seconds at first and up to 24 hours. A recovery code still works, and ends the lock; a new password does not. |
 | Hosts in one bulk call | 500 |
@@ -302,7 +308,7 @@ than you need it; `GET .../hosts` sends an `ETag` and answers 304 to
 
 ## Tasks that take long
 
-Commands, [scripts](scripts.md), [package updates](inventory/software.md#installing-updates), agent upgrades and plugin installs on many hosts are **bulk tasks**.
+Commands, [scripts](scripts.md), [package updates](inventory/software.md#installing-updates), [SSH keys](inventory/access.md#adding-and-removing-keys), agent upgrades and plugin installs on many hosts are **bulk tasks**.
 Start one with `"async": true`; the answer is 202 with the task. It goes on when
 your script or the server stops.
 

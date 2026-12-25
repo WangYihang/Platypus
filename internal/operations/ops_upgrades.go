@@ -74,7 +74,7 @@ type StartUpgradeBatchRequest struct {
 	// AgentIDs to upgrade. Ignored when AllAffected is set.
 	AgentIDs []string `json:"agent_ids,omitempty"`
 	// AllAffected upgrades every host the summary lists.
-	AllAffected bool `json:"all_affected,omitempty"`
+	AllAffected bool `json:"all_affected,omitempty" example:"true"`
 	// TargetVersion / Channel as for one agent.
 	TargetVersion string `json:"target_version,omitempty"`
 	Channel       string `json:"channel,omitempty"`
@@ -205,17 +205,17 @@ type UpgradeBatch struct {
 
 func (s *Service) registerUpgrades() {
 	s.UpgradeAgent = define(s, Spec{
-		Name: "upgrade_agent", Action: authz.HostsUpgrade, SideEffect: Destructive,
+		Name: "upgrade_agent", Action: authz.HostsUpgrade, Reach: ReachHost, SideEffect: Destructive,
 		// The flow writes its own start and end rows; the operation's
 		// row records only what stopped it before or at the start.
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "agent.upgrade", FailuresOnly: true},
 	}, s.upgradeAgent)
-	s.UpgradeSummary = define(s, Spec{Name: "upgrade_summary", Action: authz.HostsRead}, s.upgradeSummary)
+	s.UpgradeSummary = define(s, Spec{Name: "upgrade_summary", Action: authz.HostsRead, Reach: ReachFiltered}, s.upgradeSummary)
 	s.StartUpgradeBatch = define(s, Spec{
-		Name: "start_upgrade_batch", Action: authz.HostsUpgrade, SideEffect: Destructive, RateLimited: true,
+		Name: "start_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachFiltered, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "agent.upgrade.bulk", Target: TargetProject},
 	}, s.startUpgradeBatch)
-	s.GetUpgradeBatch = define(s, Spec{Name: "get_upgrade_batch", Action: authz.HostsUpgrade}, s.getUpgradeBatch)
+	s.GetUpgradeBatch = define(s, Spec{Name: "get_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachFiltered}, s.getUpgradeBatch)
 }
 
 func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRequest) (*UpgradeOutcome, error) {
@@ -223,6 +223,10 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 	if err != nil {
 		return nil, err
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
+	s.tellWorkers(ctx, c, ActUpgradeAgent, "")
 	// Detached from the request: the upgrade must not abort because the
 	// caller went away.
 	out, err := s.upg.run(context.WithoutCancel(ctx), c.Resource.ProjectID, agentID, req.UpgradeTarget, c.Caller, s.upg.recorder(c.Caller, nil), nil)
@@ -235,8 +239,8 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 	return &out, nil
 }
 
-func (s *Service) upgradeSummary(ctx context.Context, _ *Call, req *ProjectRequest) (*UpgradeSummary, error) {
-	out, err := s.upg.summary(ctx, req.Project, s.upg.cache.get(ctx, s.upg.Latest))
+func (s *Service) upgradeSummary(ctx context.Context, c *Call, req *ProjectRequest) (*UpgradeSummary, error) {
+	out, err := s.upg.summary(ctx, c.visible(), req.Project, s.upg.cache.get(ctx, s.upg.Latest))
 	if err != nil {
 		log.Warn("agent upgrades: summary for %s: %v", req.Project, err)
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
@@ -244,35 +248,28 @@ func (s *Service) upgradeSummary(ctx context.Context, _ *Call, req *ProjectReque
 	return &out, nil
 }
 
-func (s *Service) getUpgradeBatch(ctx context.Context, _ *Call, req *GetUpgradeBatchRequest) (*UpgradeBatch, error) {
-	t, err := s.db.BulkTasks().Get(ctx, req.BatchID)
+func (s *Service) getUpgradeBatch(ctx context.Context, c *Call, req *GetUpgradeBatchRequest) (*UpgradeBatch, error) {
+	reach := c.visible()
+	t, err := s.db.BulkTasks().Get(ctx, reach, req.BatchID)
 	switch {
-	case t == nil && !errors.Is(err, storage.ErrNotFound):
+	case err != nil && !errors.Is(err, storage.ErrNotFound):
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
-	case t == nil:
-		return s.bulk.oldUpgradeBatch(ctx, req.Project, req.BatchID)
-	case t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
+	case t == nil || t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
 		return nil, Errorf(apierror.CodeNotFound, "batch not found")
 	}
-	return s.upgradeBatch(ctx, t)
+	return s.upgradeBatch(ctx, reach, t)
 }
 
 func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgradeBatchRequest) (*UpgradeBatch, error) {
-	hosts, err := s.upgradeBatchHosts(ctx, c, req)
+	reach := c.visible()
+	hosts, err := s.upgradeBatchHosts(ctx, reach, c.Hosts, req)
 	if err != nil {
 		return nil, err
 	}
-	busy, err := s.bulk.oldUpgradesRunning(ctx)
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batches", Err: err}
-	}
 	const busyWhy = "already being upgraded by batch"
 	for _, h := range hosts {
-		switch old := busy[h.AgentID]; {
-		case !s.upg.online(h.AgentID):
+		if !s.upg.online(h.AgentID) {
 			h.State, h.Error = storage.BulkOffline, "agent not connected"
-		case old != "":
-			h.State, h.Code, h.Error = storage.BulkFailed, storage.BulkCodeBusy, busyWhy+" "+old
 		}
 	}
 	target := UpgradeTarget{TargetVersion: req.TargetVersion, Channel: req.Channel}
@@ -302,7 +299,7 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	c.setMeta("all_affected", strconv.FormatBool(req.AllAffected))
 	setSelectorMeta(c, req.Selector)
 
-	b, err := s.upgradeBatch(ctx, t)
+	b, err := s.upgradeBatch(ctx, reach, t)
 	if t.FinishedAt == 0 { // else no host is left to upgrade
 		s.bulk.start(ctx, t.ID, nil)
 	}
@@ -319,16 +316,16 @@ func (t UpgradeTarget) title() string {
 }
 
 // upgradeBatchHosts is the batch's hosts, each once, in order: the listed
-// ones, or every host the summary lists. Either way a batch holds at most
-// MaxBulkAgents hosts.
-func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgradeBatchRequest) ([]*storage.BulkTaskHost, error) {
+// ones, or every host in reach the summary lists. Either way a batch holds at
+// most MaxBulkAgents hosts.
+func (s *Service) upgradeBatchHosts(ctx context.Context, reach storage.HostReach, listed []*storage.Host, req *StartUpgradeBatchRequest) ([]*storage.BulkTaskHost, error) {
 	if !req.AllAffected {
 		if len(req.AgentIDs) == 0 {
 			return nil, Errorf(apierror.CodeInvalidArgument, "agent_ids must be non-empty, or set all_affected")
 		}
-		return taskHosts(c.Hosts), nil
+		return taskHosts(listed), nil
 	}
-	sum, err := s.upg.summary(ctx, req.Project, s.upg.Latest(ctx))
+	sum, err := s.upg.summary(ctx, reach, req.Project, s.upg.Latest(ctx))
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "build upgrade summary", Err: err}
 	}
@@ -342,10 +339,10 @@ func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgr
 	return hosts, nil
 }
 
-// upgradeBatch is t, an agent upgrade task, as the upgrade routes show
-// it.
-func (s *Service) upgradeBatch(ctx context.Context, t *storage.BulkTask) (*UpgradeBatch, error) {
-	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID, storage.BulkHostFilter{})
+// upgradeBatch is t, an agent upgrade task, with its hosts in reach, as the
+// upgrade routes show it.
+func (s *Service) upgradeBatch(ctx context.Context, reach storage.HostReach, t *storage.BulkTask) (*UpgradeBatch, error) {
+	hosts, err := s.db.BulkTasks().Hosts(ctx, reach, t.ID, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
 	}
@@ -527,7 +524,7 @@ func (u *AgentUpgrades) recorder(caller *Caller, extra map[string]string) func(a
 // bulkKind is agent upgrades as bulk tasks.
 func (u *AgentUpgrades) bulkKind() bulkKind {
 	return bulkKind{
-		action: authz.HostsUpgrade, category: storage.CategoryAdmin,
+		action: authz.HostsUpgrade, category: storage.CategoryAdmin, act: ActUpgradeAgent,
 		prepare: func(_ context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
 			var target UpgradeTarget
 			if err := json.Unmarshal([]byte(t.Request), &target); err != nil {
@@ -537,7 +534,7 @@ func (u *AgentUpgrades) bulkKind() bulkKind {
 			record := u.recorder(by, map[string]string{"batch_id": t.ID})
 			return &bulkWork{
 				timeout: upgradeStreamTimeout,
-				run: func(ctx context.Context, h *storage.Host, progress func(string)) bulkOutcome {
+				run: func(ctx context.Context, h *storage.Host, _ authz.HostUser, progress func(string)) bulkOutcome {
 					out, err := u.run(ctx, t.ProjectID, h.AgentID, target, by, record, saveUpgradeProgress(progress))
 					return out.bulkOutcome(err)
 				},
@@ -648,7 +645,7 @@ func (u *AgentUpgrades) run(
 
 	ctx, cancel := context.WithTimeout(ctx, upgradeStreamTimeout)
 	defer cancel()
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
+	stream, err := core.Streams(sess, authz.AsAgent()).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.upgrade: open stream agent=%s err=%v", agentID, err)
 		end.write("failed", "stream_open_failed", err.Error())

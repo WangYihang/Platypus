@@ -140,12 +140,12 @@ type BackupCheckPreview struct {
 type SaveBackupCheckRequest struct {
 	Project string `json:"-"`
 	ID      string `json:"-"`
-	Name    string `json:"name"`
+	Name    string `json:"name" example:"Nightly database dump"`
 	// Path or Unit is set, not both.
-	Path      string `json:"path,omitempty"`
+	Path      string `json:"path,omitempty" example:"/srv/backup/*.sql.gz"`
 	Unit      string `json:"unit,omitempty"`
 	Tag       string `json:"tag,omitempty"`
-	MaxAgeSec int64  `json:"max_age_sec"`
+	MaxAgeSec int64  `json:"max_age_sec" example:"93600"`
 	MinSize   int64  `json:"min_size,omitempty"`
 	AgeOnly   bool   `json:"age_only,omitempty"`
 }
@@ -154,20 +154,20 @@ func (r *SaveBackupCheckRequest) scope() Scope { return Scope{Project: r.Project
 
 func (s *Service) registerBackups() {
 	kind := storage.InventoryKindBackups
-	project := func(name, action string, needs authz.Action, effect SideEffect) Spec {
-		return Spec{Name: name, Action: needs, SideEffect: effect, Audit: &AuditSpec{
+	project := func(name, action string, needs authz.Action, effect SideEffect, reach ReachRule) Spec {
+		return Spec{Name: name, Action: needs, Reach: reach, SideEffect: effect, Audit: &AuditSpec{
 			Category: storage.CategoryProject, Action: "inventory.backups." + action, Target: TargetProject, Reads: effect == ReadOnly,
 		}}
 	}
 	s.GetHostBackups = define(s, auditSpec(kind, "get", "view"), s.getHostBackups)
 	s.ListHostBackups = define(s, auditSpec(kind, "list", "list"), s.listHostBackups)
 	s.RefreshHostBackups = define(s, auditRefreshSpec(kind), s.refreshHostBackups)
-	s.ListBackupChecks = define(s, project("list_backup_checks", "checks", authz.InventoryRead, ReadOnly), s.listBackupChecks)
-	s.ListBackupCheckHosts = define(s, project("list_backup_check_hosts", "check_hosts", authz.InventoryRead, ReadOnly), s.listBackupCheckHosts)
-	s.PreviewBackupCheck = define(s, project("preview_backup_check", "check_preview", authz.InventoryRead, ReadOnly), s.previewBackupCheck)
-	s.CreateBackupCheck = define(s, project("create_backup_check", "check_create", authz.InventoryPolicy, Additive), s.saveBackupCheck)
-	s.UpdateBackupCheck = define(s, project("update_backup_check", "check_update", authz.InventoryPolicy, Destructive), s.saveBackupCheck)
-	s.DeleteBackupCheck = define(s, project("delete_backup_check", "check_delete", authz.InventoryPolicy, Destructive), s.deleteBackupCheck)
+	s.ListBackupChecks = define(s, project("list_backup_checks", "checks", authz.InventoryRead, ReadOnly, ReachFiltered), s.listBackupChecks)
+	s.ListBackupCheckHosts = define(s, project("list_backup_check_hosts", "check_hosts", authz.InventoryRead, ReadOnly, ReachFiltered), s.listBackupCheckHosts)
+	s.PreviewBackupCheck = define(s, project("preview_backup_check", "check_preview", authz.InventoryRead, ReadOnly, ReachFiltered), s.previewBackupCheck)
+	s.CreateBackupCheck = define(s, project("create_backup_check", "check_create", authz.InventoryPolicy, Additive, ReachRefused), s.saveBackupCheck)
+	s.UpdateBackupCheck = define(s, project("update_backup_check", "check_update", authz.InventoryPolicy, Destructive, ReachRefused), s.saveBackupCheck)
+	s.DeleteBackupCheck = define(s, project("delete_backup_check", "check_delete", authz.InventoryPolicy, Destructive, ReachRefused), s.deleteBackupCheck)
 }
 
 // backupResult reads a stored result, nil before the first look.
@@ -266,7 +266,7 @@ func (s *Service) listBackupChecks(ctx context.Context, c *Call, _ *BackupChecks
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the checks", Err: err}
 	}
-	counts, err := repo.Counts(ctx, project)
+	counts, err := repo.Counts(ctx, c.visible(), project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count the hosts", Err: err}
 	}
@@ -306,7 +306,7 @@ func (s *Service) listBackupCheckHosts(ctx context.Context, c *Call, req *Backup
 		return nil, err
 	}
 	setSearchMeta(c, map[string]string{"check": check.Name, "state": req.State})
-	found, next, err := s.db.Backups().OfCheck(ctx, check.ID, backupStates, only, page)
+	found, next, err := s.db.Backups().OfCheck(ctx, c.visible(), check.ID, backupStates, only, page)
 	if err != nil {
 		return nil, listError("list the hosts", err)
 	}
@@ -332,10 +332,10 @@ func (s *Service) previewBackupCheck(ctx context.Context, c *Call, req *PreviewB
 		return nil, err
 	}
 	out := &BackupCheckPreview{Hosts: []BackupCheckHost{}}
-	if out.HostsTotal, err = s.db.Alerts().CountScope(ctx, c.Resource.ProjectID, scope); err != nil {
+	if out.HostsTotal, err = s.db.Alerts().CountScope(ctx, c.visible(), c.Resource.ProjectID, scope); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count the hosts", Err: err}
 	}
-	hosts, err := s.db.Alerts().ScopeHosts(ctx, c.Resource.ProjectID, scope, "", previewHosts)
+	hosts, err := s.db.Alerts().ScopeHosts(ctx, c.visible(), c.Resource.ProjectID, scope, "", previewHosts)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the hosts", Err: err}
 	}

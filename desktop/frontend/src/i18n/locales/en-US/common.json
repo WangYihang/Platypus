@@ -145,6 +145,8 @@
         "login event_other": "login events",
         "machine_one": "machine",
         "machine_other": "machines",
+        "link_one": "link",
+        "link_other": "links",
         "member_one": "member",
         "member_other": "members",
         "module_one": "module",
@@ -283,6 +285,8 @@
         "login event_other": "{{n}} login events",
         "machine_one": "{{n}} machine",
         "machine_other": "{{n}} machines",
+        "link_one": "{{n}} link",
+        "link_other": "{{n}} links",
         "member_one": "{{n}} member",
         "member_other": "{{n}} members",
         "module_one": "{{n}} module",
@@ -486,6 +490,7 @@
         "recordings:read": "List terminal recordings, read and download them.",
         "recordings:read-input": "Read what was typed in recorded sessions, also passwords.",
         "recordings:manage": "Rename and delete terminal recordings.",
+        "desktops:open": "Open the remote desktop of hosts, with mouse and keyboard.",
         "tunnels:open": "Forward ports through hosts to the targets the project allows.",
         "admin:roles": "Create, edit, and delete RBAC roles.",
         "enrollment:revoke": "Revoke agent enrollment tokens before they are redeemed.",
@@ -547,7 +552,8 @@
         "notLoggedIn": "not logged in",
         "notConnected": "not connected — log in first",
         "noServerUrl": "no server URL set",
-        "noTerminal": "terminal ws failed to open"
+        "noTerminal": "terminal ws failed to open",
+        "serverTooOldForRole": "This server is too old for a role with a user of the hosts. The role was not created."
     },
     "errorByCode": {
         "already_running": "Such a job is running already.",
@@ -573,7 +579,15 @@
     "loadMoreFailed": "load more: {{error}}",
     "tooManyServers": "Reached {{n}}-server limit",
     "ownPageOnly": "the server accepts terminals only from its own web page. Open {{server}} in a browser to use one",
+    "containerShell": {
+        "noShell": "The container has no shell: neither bash nor sh. Such images hold only one program. Its log still works.",
+        "notThisShell": "The container does not have this shell.",
+        "notRunning": "The container is stopped or paused. Start it first.",
+        "gone": "The container is gone. Collect the containers again.",
+        "noAnswer": "The container did not start a shell within 30 seconds."
+    },
     "terminalClosed": {
+        "endedBy": "{{name}} ended this terminal",
         "moved": "connection moved: the server is restarting for an upgrade. Reopen the terminal to continue.",
         "shellFailed": "the shell could not start: {{error}}",
         "reconnected": "the host's agent connected again, which ended this terminal",
@@ -634,6 +648,8 @@
     },
     "deletedUser": "a deleted user",
     "listComma": ", ",
+    "comma": ", ",
+    "fullStop": ".",
     "approval": {
         "approved": "approved",
         "rejected": "rejected",
@@ -709,5 +725,63 @@
             "newPhone": "If your phone is gone, set up the new one.",
             "open": "Open sign-in settings"
         }
-    }
+    },
+    "removeNamed": "Remove {{name}}",
+    "serverSettings": "Server settings",
+    "end": {
+        "label": "Access ends",
+        "column": "Access until",
+        "never": "No end",
+        "days_one": "In 1 day",
+        "days_other": "In {{count}} days",
+        "choose": "At a time I choose",
+        "at": "The time it ends",
+        "until": "until {{time}}",
+        "change": "Change end",
+        "title": "When the access of {{user}} to {{project}} ends",
+        "what": "Then the terminals, remote desktops, transfers and tunnels that {{user}} has open in this project close, and their tokens and schedules can no longer use it. The account stays.",
+        "lastAdmin": "A project keeps at least one admin whose access has no end and who sees all hosts.",
+        "saved": "Saved when the access of {{user}} ends",
+        "role": "{{project}}: {{role}}",
+        "roleUntil": "{{project}}: {{role}}, until {{time}}"
+    },
+    "hostLimit": {
+        "label": "Hosts they can access",
+        "column": "Hosts",
+        "all": "All hosts",
+        "chosen": "Only hosts with these tags",
+        "some": "Some hosts",
+        "only": "only hosts with {{tags}}",
+        "and": "{{what}}, {{hosts}}",
+        "tag": "Tag",
+        "placeholder": "key or key=value",
+        "remove": "Remove {{tag}}",
+        "bad": "A tag key has letters, digits and - _ . : / only.",
+        "every": "With several tags, a host must have all of them.",
+        "required": "Add a tag, or choose all hosts.",
+        "now_one": "{{count}} host now: {{names}}",
+        "now_other": "{{count}} hosts now: {{names}}",
+        "nowMore": "{{count}} hosts now: {{names}} and {{more}} more",
+        "none": "No host has these tags now.",
+        "others": "The other hosts of the project do not exist for this person. They also get hosts that are tagged this way later.",
+        "wholeProject": "What the role allows for the whole project does not count then, such as managing members, alert rules and adding hosts.",
+        "change": "Change hosts",
+        "title": "Hosts that {{user}} can access in {{project}}",
+        "saved": "Saved the hosts of {{user}}",
+        "lastAdmin": "A project keeps at least one admin who sees all hosts.",
+        "note": "You see the hosts with {{tags}}. Ask a project admin for others."
+    },
+    "tagAccess": {
+        "title": "Change who can access this host?",
+        "decides": "The tag {{key}} decides who can access hosts",
+        "gains": "{{user}} ({{role}}) gets access to this host.",
+        "loses": "{{user}} ({{role}}) no longer sees this host. What they have open there closes within 15 seconds.",
+        "gainsMany_one": "{{user}} ({{role}}) gets access to {{count}} host.",
+        "gainsMany_other": "{{user}} ({{role}}) gets access to {{count}} hosts.",
+        "losesMany_one": "{{user}} ({{role}}) no longer sees {{count}} host. What they have open there closes within 15 seconds.",
+        "losesMany_other": "{{user}} ({{role}}) no longer sees {{count}} hosts. What they have open there closes within 15 seconds.",
+        "confirm": "Change tag",
+        "failed": "Could not check who can access the hosts"
+    },
+    "asHostUser": "as <user>{{user}}</user>"
 }

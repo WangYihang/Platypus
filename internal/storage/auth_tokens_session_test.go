@@ -124,6 +124,47 @@ func TestTouchLastUsed_BumpsIdle(t *testing.T) {
 	}
 }
 
+// An open terminal keeps its session, but wakes none that is over.
+func TestKeepSignedIn(t *testing.T) {
+	t.Parallel()
+	db := newAuthDB(t)
+	makeUser(t, db, "u1")
+	now := time.Now().UTC().Truncate(time.Second)
+	later := now.Add(24 * time.Hour)
+	for id, c := range map[string]struct {
+		idle, hard time.Time
+		revoked    bool
+		want       time.Time
+	}{
+		"pst_open":    {now.Add(time.Hour), now.Add(48 * time.Hour), false, later},
+		"pst_justnow": {later.Add(-time.Minute), now.Add(48 * time.Hour), false, later.Add(-time.Minute)},
+		"pst_revoked": {now.Add(time.Hour), now.Add(48 * time.Hour), true, now.Add(time.Hour)},
+		"pst_idle":    {now.Add(-time.Second), now.Add(48 * time.Hour), false, now.Add(-time.Second)},
+		"pst_old":     {now.Add(time.Hour), now.Add(-time.Second), false, now.Add(time.Hour)},
+	} {
+		s := sampleSession(id, "u1")
+		s.IdleExpiresAt, s.ExpiresAt = c.idle, c.hard
+		if err := db.AuthTokens().CreateSession(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+		if c.revoked {
+			if err := db.AuthTokens().Revoke(t.Context(), id, "u1", "", now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := db.AuthTokens().KeepSignedIn(t.Context(), id, later, now); err != nil {
+			t.Fatal(err)
+		}
+		got, err := db.AuthTokens().GetSession(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.IdleExpiresAt.Equal(c.want) || !got.ExpiresAt.Equal(c.hard) || got.Revoked != c.revoked {
+			t.Errorf("%s: idle end %v, hard end %v, revoked %v; want idle end %v", id, got.IdleExpiresAt, got.ExpiresAt, got.Revoked, c.want)
+		}
+	}
+}
+
 func TestListSessionsForUser(t *testing.T) {
 	t.Parallel()
 	db := newAuthDB(t)

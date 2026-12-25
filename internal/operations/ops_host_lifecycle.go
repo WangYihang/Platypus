@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -66,51 +67,54 @@ func hostAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerHostLifecycle() {
-	s.ListPendingHosts = define(s, Spec{Name: "list_pending_hosts", Action: authz.HostsRead}, s.listPendingHosts)
-	s.CountPendingHosts = define(s, Spec{Name: "count_pending_hosts", Action: authz.HostsRead}, s.countPendingHosts)
-	s.ListArchivedHosts = define(s, Spec{Name: "list_archived_hosts", Action: authz.HostsRead}, s.listArchivedHosts)
+	s.ListPendingHosts = define(s, Spec{Name: "list_pending_hosts", Action: authz.HostsRead, Reach: ReachFiltered}, s.listPendingHosts)
+	s.CountPendingHosts = define(s, Spec{Name: "count_pending_hosts", Action: authz.HostsRead, Reach: ReachFiltered}, s.countPendingHosts)
+	s.ListArchivedHosts = define(s, Spec{Name: "list_archived_hosts", Action: authz.HostsRead, Reach: ReachFiltered}, s.listArchivedHosts)
 	s.ApproveHost = define(s, Spec{
-		Name: "approve_host", Action: authz.HostsManage, SideEffect: Additive, Audit: hostAudit("host.approve"),
+		Name: "approve_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Additive, Audit: hostAudit("host.approve"),
 	}, s.approveHost)
 	s.RejectHost = define(s, Spec{
-		Name: "reject_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.reject"),
+		Name: "reject_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.reject"),
 	}, s.rejectHost)
 	s.ArchiveHost = define(s, Spec{
-		Name: "archive_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.archive"),
+		Name: "archive_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.archive"),
 	}, s.archiveHost)
 	s.RestoreHost = define(s, Spec{
-		Name: "restore_host", Action: authz.HostsManage, SideEffect: Additive, Audit: hostAudit("host.restore"),
+		Name: "restore_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Additive, Audit: hostAudit("host.restore"),
 	}, s.restoreHost)
 }
 
-func (s *Service) listPendingHosts(ctx context.Context, _ *Call, req *ProjectRequest) (*HostRows, error) {
-	hosts, err := s.db.Hosts().ListPendingByProject(ctx, req.Project)
+func (s *Service) listPendingHosts(ctx context.Context, c *Call, req *ProjectRequest) (*HostRows, error) {
+	hosts, err := s.db.Hosts().ListPendingByProject(ctx, c.visible(), req.Project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list pending approvals", Err: err}
 	}
-	if err := s.dropClones(ctx, hosts, time.Now()); err != nil {
+	if err := cmp.Or(s.dropClones(ctx, hosts, time.Now()), s.hideConflicts(ctx, c.visible(), hosts)); err != nil {
 		return nil, err
 	}
 	return &HostRows{Hosts: hosts}, nil
 }
 
-func (s *Service) countPendingHosts(ctx context.Context, _ *Call, req *ProjectRequest) (*Count, error) {
-	n, err := s.db.Hosts().CountPendingByProject(ctx, req.Project)
+func (s *Service) countPendingHosts(ctx context.Context, c *Call, req *ProjectRequest) (*Count, error) {
+	n, err := s.db.Hosts().CountPendingByProject(ctx, c.visible(), req.Project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count pending approvals", Err: err}
 	}
 	return &Count{N: n}, nil
 }
 
-func (s *Service) listArchivedHosts(ctx context.Context, _ *Call, req *ListArchivedHostsRequest) (*HostRows, error) {
+func (s *Service) listArchivedHosts(ctx context.Context, c *Call, req *ListArchivedHostsRequest) (*HostRows, error) {
 	page, err := req.page()
 	if err != nil {
 		return nil, err
 	}
-	hosts, next, err := s.db.Hosts().ListArchivedByProject(ctx, req.Project, page)
+	hosts, next, err := s.db.Hosts().ListArchivedByProject(ctx, c.visible(), req.Project, page)
 	if err != nil {
 		log.Warn("hosts: list archived %s: %v", req.Project, err)
 		return nil, listError("list archived hosts", err)
+	}
+	if err := s.hideConflicts(ctx, c.visible(), hosts); err != nil {
+		return nil, err
 	}
 	return &HostRows{Hosts: hosts, NextCursor: next}, nil
 }
@@ -163,6 +167,7 @@ func (s *Service) archiveHost(ctx context.Context, c *Call, req *HostDecisionReq
 		c.setMeta("reason", req.Reason)
 		return &Done{}, nil
 	}
+	s.tellWorkers(ctx, c, ActArchiveHost, "")
 	if err := s.decide(ctx, c, req, "archive", s.db.Hosts().Archive); err != nil {
 		return nil, err
 	}

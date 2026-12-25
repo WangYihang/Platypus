@@ -2,6 +2,8 @@ package storage_test
 
 import (
 	"context"
+	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -36,7 +38,7 @@ func TestCommandHistory_SearchProject(t *testing.T) {
 	search := func(f storage.CommandHistorySearch) *storage.CommandHistoryPage {
 		t.Helper()
 		f.ProjectID = proj.ID
-		page, err := db.CommandHistory().Search(ctx, f)
+		page, err := db.CommandHistory().Search(ctx, storage.AllHosts(), f)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +69,56 @@ func TestCommandHistory_SearchProject(t *testing.T) {
 	if p := search(storage.CommandHistorySearch{Limit: storage.MaxSearchLimit + 5}); p.Limit != storage.MaxSearchLimit {
 		t.Fatalf("limit cap: %d", p.Limit)
 	}
-	if _, err := db.CommandHistory().Search(ctx, storage.CommandHistorySearch{}); err == nil {
+	if _, err := db.CommandHistory().Search(ctx, storage.AllHosts(), storage.CommandHistorySearch{}); err == nil {
 		t.Fatal("search without a project")
+	}
+}
+
+// The table and the index give the same page and total, and the way taken goes
+// by the part of the table that the project has.
+func TestCommandHistory_SearchBothWays(t *testing.T) {
+	storage.SkipOnPostgres(t, "only SQLite searches through the table")
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	large := seedProject(t, db, "large", "Large", admin)
+	small := seedProject(t, db, "small", "Small", admin)
+	if p, err := db.CommandHistory().Search(ctx, storage.AllHosts(), storage.CommandHistorySearch{ProjectID: small.ID, Query: "x"}); err != nil || p.Total != 0 {
+		t.Fatalf("without any history: %+v, %v", p, err)
+	}
+	for _, p := range []struct {
+		id      string
+		entries int
+	}{{small.ID, 60}, {large.ID, 400}} {
+		h := seedHostForInventoryTest(t, db, &storage.Project{ID: p.id}, "host-"+p.id)
+		entries := make([]*storage.CommandHistoryEntry, p.entries)
+		for i := range entries {
+			command := fmt.Sprintf("SUDO true %d", i)
+			if i%50 == 0 {
+				command = fmt.Sprintf("rare %d", i)
+			}
+			// Many at one time, and some without: the rest of the order counts.
+			entries[i] = &storage.CommandHistoryEntry{Username: "root", Shell: "bash", SourcePath: "/h", EntryIndex: int64(i), OccurredAtUnix: int64(i % 7 * 1000), Command: command}
+		}
+		if _, err := db.CommandHistory().UpsertEntries(ctx, h.ID, p.id, entries, 100); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, project := range []string{small.ID, large.ID} {
+		for _, query := range []string{"sudo", "rare", "absent"} {
+			for _, offset := range []int{0, 3, 390, 1000} {
+				f := storage.CommandHistorySearch{ProjectID: project, Query: query, User: "root", Limit: 5, Offset: offset}
+				index, scan, scans, err := storage.SearchHistoryBothWays(ctx, db, f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(index, scan) {
+					t.Errorf("%s %q from %d: by the index %+v, through the table %+v", project, query, offset, index, scan)
+				}
+				if scans != (project == large.ID) {
+					t.Errorf("%s: through the table = %v", project, scans)
+				}
+			}
+		}
 	}
 }

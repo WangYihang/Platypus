@@ -92,6 +92,10 @@ const (
 	// file uploads in parts that survive a lost connection. No
 	// plugin needs it; the server falls back to one FILE_WRITE stream.
 	FeatureFileUploadParts = "file_upload_parts"
+	// FeatureFileUploadExact: such an upload can refuse links on the way, and
+	// has its owner and mode before it has its name. Files for many hosts
+	// need it.
+	FeatureFileUploadExact = "file_upload_exact"
 	// FeatureTCPConnect: the agent opens TCP connections for port
 	// forwarding (STREAM_TYPE_TCP_CONNECT, #491). Agents without it, or
 	// started with --no-forwarding, reject the stream type.
@@ -117,6 +121,10 @@ const (
 	// (docs/design/fixed-commands.md). Linux only. An agent without it skips
 	// the field, so ParseManifest asks every such manifest for this flag.
 	FeatureFixedCommands = "fixed_commands"
+	// FeatureRunAsUser: the agent serves STREAM_TYPE_AS_USER for terminals and
+	// commands, and on Linux for files (docs/design/run-as-user.md). Not on Windows. That it can
+	// become a user, it says only when asked: it has to run as root.
+	FeatureRunAsUser = "run_as_user"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

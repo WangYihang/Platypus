@@ -328,8 +328,12 @@ func (r *AuthTokenRepo) RevokeAllSessions(ctx context.Context, reason string, at
 // RevokeAllPATsForUser revokes every live personal access token of a
 // user in one statement and returns their ids, for cache invalidation.
 // Called by an admin password reset, and by a password change that
-// asks for it.
+// asks for it. The links that the user made end too: whoever had the
+// account could come back with one.
 func (r *AuthTokenRepo) RevokeAllPATsForUser(ctx context.Context, userID, byUser, reason string, at time.Time) ([]string, error) {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM account_links WHERE made_by = ?`, userID); err != nil {
+		return nil, err
+	}
 	rows, err := r.db.QueryContext(ctx, `
 		UPDATE auth_tokens
 		   SET revoked_at = ?, revoked_by_user = ?, revoked_reason = ?
@@ -441,6 +445,17 @@ func (r *AuthTokenRepo) TouchLastUsed(ctx context.Context, tokenID, ip, ua strin
 		   SET last_used_at = ?, last_used_ip = ?, user_agent = COALESCE(?, user_agent)
 		 WHERE token_id = ? AND (last_used_at IS NULL OR last_used_at <= ?)`,
 		at.UTC(), nullableString(ip), nullableString(ua), tokenID, at.UTC())
+	return err
+}
+
+// KeepSignedIn moves the idle end of a session that is in use to idle, at most
+// once in ten minutes. It wakes none that was revoked or has ended.
+func (r *AuthTokenRepo) KeepSignedIn(ctx context.Context, tokenID string, idle, at time.Time) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE auth_tokens SET idle_expires_at = ?, last_used_at = ?
+		 WHERE token_id = ? AND kind = 'user_session' AND revoked_at IS NULL
+		   AND expires_at > ? AND idle_expires_at > ? AND idle_expires_at < ?`,
+		idle.UTC(), at.UTC(), tokenID, at.UTC(), at.UTC(), idle.Add(-10*time.Minute).UTC())
 	return err
 }
 

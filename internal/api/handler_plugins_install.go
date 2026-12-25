@@ -15,12 +15,12 @@ import (
 // installRequest is an install with the three files inline, as base64. The
 // agent enforces granted_capabilities whatever the manifest says.
 type installRequest struct {
-	PluginID            string                      `json:"plugin_id" binding:"required"`
-	Version             string                      `json:"version" binding:"required"`
-	PublisherPubkey     string                      `json:"publisher_pubkey" binding:"required"` // raw minisign .pub file contents
-	ManifestB64         string                      `json:"manifest_b64" binding:"required"`
-	WasmB64             string                      `json:"wasm_b64" binding:"required"`
-	SignatureB64        string                      `json:"signature_b64" binding:"required"`
+	PluginID            string                      `json:"plugin_id" binding:"required" example:"com.example.disk-monitor"`
+	Version             string                      `json:"version" binding:"required" example:"1.2.0"`
+	PublisherPubkey     string                      `json:"publisher_pubkey" binding:"required" example:"RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3"` // raw minisign .pub file contents
+	ManifestB64         string                      `json:"manifest_b64" binding:"required" example:"<plugin.yaml in base64>"`
+	WasmB64             string                      `json:"wasm_b64" binding:"required" example:"<plugin.wasm in base64>"`
+	SignatureB64        string                      `json:"signature_b64" binding:"required" example:"<plugin.yaml.minisig in base64>"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 }

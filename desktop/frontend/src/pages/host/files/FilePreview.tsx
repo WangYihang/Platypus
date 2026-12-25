@@ -11,12 +11,12 @@ import { lazyPart } from "@/components/lazyPart";
 import { useT, withTexts } from "@/i18n";
 
 // Lazy-loaded so CodeMirror's ~300 KiB payload doesn't land unless a file is opened.
-const FileEditor = lazyPart(withTexts(() => import("./FileEditor"), "files"));
-const FileViewerPaged = lazyPart(withTexts(() => import("./FileViewerPaged"), "files"));
-const ImageViewer = lazyPart(withTexts(() => import("./ImageViewer"), "files"));
-const PdfViewer = lazyPart(withTexts(() => import("./PdfViewer"), "files"));
-const MediaViewer = lazyPart(withTexts(() => import("./MediaViewer"), "files"));
-const MarkdownViewer = lazyPart(withTexts(() => import("./MarkdownViewer"), "files"));
+const FileEditor = lazyPart(withTexts(() => import("./FileEditor"), "files", "transfers"));
+const FileViewerPaged = lazyPart(withTexts(() => import("./FileViewerPaged"), "files", "transfers"));
+const ImageViewer = lazyPart(withTexts(() => import("./ImageViewer"), "files", "transfers"));
+const PdfViewer = lazyPart(withTexts(() => import("./PdfViewer"), "files", "transfers"));
+const MediaViewer = lazyPart(withTexts(() => import("./MediaViewer"), "files", "transfers"));
+const MarkdownViewer = lazyPart(withTexts(() => import("./MarkdownViewer"), "files", "transfers"));
 
 // Files larger than 5 MiB use the paged read-only viewer; smaller files load
 // whole into CodeMirror.

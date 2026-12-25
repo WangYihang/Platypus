@@ -75,8 +75,8 @@ func hostLatencyTick(seen []storage.HostSeen, now time.Time) int64 {
 
 // hostListUnchanged sends the ETag of an answer made from the project's host
 // list, and reports whether the client has it already; it has then answered
-// 304, or an error. The tag also covers the latency tick, the path and the
-// query.
+// 304, or an error. The tag also covers the latency tick, which hosts the caller
+// may see, the path and the query.
 func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
 	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
 	if err != nil {
@@ -85,7 +85,7 @@ func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done b
 	}
 	now := time.Now()
 	tick := strconv.FormatInt(hostLatencyTick(rev.Seen, now), 10)
-	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, now) + "|" + tick + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
+	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, now) + "|" + tick + "|" + rev.Reach + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
 	etag := `"hl-` + hex.EncodeToString(sum[:12]) + `"`
 	c.Header("ETag", etag)
 	c.Header("Cache-Control", "private, no-cache")
@@ -139,23 +139,27 @@ type HostListNotifier struct {
 }
 
 // ProjectReadCheck decides whether a principal holds permission
-// action in a project, for the /notify events about it;
-// NotifyVisibility in production.
-type ProjectReadCheck func(ctx context.Context, p *Principal, projectID string, action authz.Action) bool
+// action on what scope, one with a project, is about, for the /notify
+// events; NotifyVisibility in production.
+type ProjectReadCheck func(ctx context.Context, p *Principal, scope NotifyScope, action authz.Action) bool
 
 // NotifyVisibility is the production ProjectReadCheck: authz's
-// visibility answer for one project (authz.CanSeeProject), with the
+// visibility answer (authz.CanSee), with the
 // principal's token scopes bound as on any REST call. A nil principal,
 // or one bound to another project, sees nothing.
 func NotifyVisibility(db *storage.DB) ProjectReadCheck {
 	a := authz.New(db)
-	return func(ctx context.Context, p *Principal, projectID string, action authz.Action) bool {
-		if p == nil || (p.ProjectID != "" && p.ProjectID != projectID) {
+	return func(ctx context.Context, p *Principal, scope NotifyScope, action authz.Action) bool {
+		if p == nil || (p.ProjectID != "" && p.ProjectID != scope.projectID) {
 			return false
 		}
 		ap := authzPrincipal(p)
 		ap.BindScopes(true)
-		return a.CanSeeProject(ctx, &ap, action, projectID)
+		res := authz.Resource{ProjectID: scope.projectID}
+		if scope.hostID != "" {
+			res.Hosts = []authz.Host{{ID: scope.hostID, ProjectID: scope.projectID}}
+		}
+		return a.CanSee(ctx, &ap, action, res, authz.EventHosts{Whole: scope.allHosts, BulkTaskID: scope.bulkTaskID})
 	}
 }
 

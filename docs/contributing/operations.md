@@ -23,7 +23,7 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 `bulk_task_host`, `bulk_task_cancel`, `bulk_task_retry`), the host control proof
 (`get_control_proof`, `rotate_control_proof`), topology (`topology`,
 `link_history`), the usage of a host over time (`host_metrics`), what uses its disk space
-(`get_host_disk_space`, `search_host_disk_space`) and agent upgrades (`upgrade_agent`,
+(`get_host_disk_space`, `search_host_disk_space`), the logs of many hosts (`search_logs`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
 plugins (`list_plugins`, `plugin_logs`, `plugin_compat`, `plugin_reports`,
 `install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
@@ -49,7 +49,10 @@ docs/host-inventory.md), containers (`container_logs`, `start_container`,
 `add_project_member`, `remove_project_member`), project secrets
 (`list_project_secrets`, `create_project_secret`,
 `revoke_project_secret`), users (`list_users`, `get_user`,
-`create_user`, `update_user`, `delete_user`) and roles
+`create_user`, `update_user`, `delete_user`), links for new users and new
+passwords (`list_account_links`, `create_invitation`, `create_password_link`,
+`delete_account_link`, `look_at_account_link`, `use_invitation`,
+`use_password_link`) and roles
 (`list_permissions`, `list_roles`, `get_role`, `create_role`,
 `update_role`, `delete_role`), agent sessions (`list_sessions`,
 `list_host_sessions`, `dispatch`), the interactive terminal
@@ -204,7 +207,8 @@ without access still gets the refusal and not a 400 (`writeUnparsed`). Add
 swagger annotations, with `errorJSON` for errors, `deniedJSON` for a 403 and the
 operation's name as `@ID`, and run `scripts/task gen -- swagger`. A test
 (`spec_test.go`) fails for a route that is not described; one that no client
-calls goes on its list `internalRoutes` with the reason.
+calls goes on its list `internalRoutes` with the reason. The API reference also
+needs [an example and its permission](../../CONTRIBUTING.md#types-of-the-rest-api).
 
 The codes and their statuses are the table in `internal/apierror`. Take the
 one that tells a client what to do: `not_configured` when only whoever runs
@@ -230,7 +234,10 @@ only stream is the agent's PTY (`OpenShell`); `Moving` tells the
 handler whether a cut stream was a drain moving the link, and `Closed`
 writes the `shell.close` activity row (the operation writes
 `shell.open`, refused attempts included). The WebSocket bridge, the
-recording and the drain handling stay in the handler. A recording's
+recording and the drain handling stay in the handler.
+Who looks on at it or types into it comes through `look_on_terminal`; its
+`Viewer` checks the access of that person for as long as they are there
+([design](../design/share-terminal.md)). A recording's
 cast is read the same way: `open_recording_cast` returns a handle that
 reads that one object of the store.
 

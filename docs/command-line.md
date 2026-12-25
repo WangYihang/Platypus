@@ -70,7 +70,7 @@ could then read the token.
 | `cp` | [Copy files](#copy-files) |
 | `terminal HOST` | [Open a terminal](#open-a-terminal) |
 | `task list`, `show`, `follow`, `cancel`, `retry` | What runs on many hosts |
-| `alert list`, `show`, `ack` | [Alerts](alerts.md) |
+| `alert list`, `show`, `ack`, `take` | [Alerts](alerts.md) |
 | `problem list` | What is broken on hosts now |
 | `forward` | [Forward ports](port-forwarding.md) |
 | `plugin` | [Make your own plugins](plugins/AUTHORS.md) |
@@ -163,6 +163,9 @@ A file name with a colon needs a slash in front, such as `./a:b`.
 `--shell /usr/bin/fish` chooses another. It ends with the shell and has its exit
 code. The server records it like a [terminal in the web UI](terminal.md), if that
 is turned on.
+
+`--container shop-web` opens it [in a container](inventory/software.md#container-terminal) of the
+host, by its name or full ID: `bash`, or else `sh`.
 
 `sz` and `rz` do not work in it: use `cp`.
 

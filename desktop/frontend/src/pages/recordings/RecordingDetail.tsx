@@ -11,7 +11,7 @@ export default function RecordingDetail({ rec, onPreview }: { rec: TerminalRecor
     const t = useT();
     return (
         <div className="grid items-start gap-4 md:grid-cols-[20rem_minmax(0,1fr)]">
-            {rec.status !== "recording" && rec.size_bytes > 0 && (
+            {rec.kind === "terminal" && rec.status !== "recording" && rec.size_bytes > 0 && (
                 <RecordingThumbnail projectId={rec.project_id} recordingId={rec.id} onClick={onPreview} />
             )}
             <DataList

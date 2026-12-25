@@ -205,7 +205,7 @@ func (w *bookWriter) sources() []block {
 		}
 		state := txt(w.state(sec))
 		for _, n := range w.notes(sec) {
-			state.add(n, soft)
+			state.Add(n, soft)
 		}
 		t.Rows = append(t.Rows, []cell{name, txt(formatTime(sec.CollectedAtUnix)), txt(shown), state})
 	}

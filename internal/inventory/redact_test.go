@@ -138,6 +138,10 @@ func TestRedactor_Command(t *testing.T) {
 			t.Errorf("Command(%q) = %q, want it unchanged", in, got)
 		}
 	}
+	r = NewRedactor(masked("a-b", "[xy]z", "p?n*"), true)
+	if got := r.Command("--a-b 1 yz=2 pin=3 n=4 c-yz=5"); got != "--a-b "+Mask+" yz="+Mask+" pin="+Mask+" n=4 c-yz="+Mask {
+		t.Errorf("patterns of its own: %q", got)
+	}
 	// Outside masked mode commands are shown as recorded.
 	for _, r := range []*Redactor{NewRedactor(nil, true), NewRedactor(nil, false)} {
 		if got := r.Command("export API_TOKEN=abc"); got != "export API_TOKEN=abc" {
@@ -146,10 +150,119 @@ func TestRedactor_Command(t *testing.T) {
 	}
 }
 
+// Logs have secrets as JSON and logfmt, and the arguments of a command too.
+func TestRedactor_Structured(t *testing.T) {
+	r := NewRedactor(masked(), true)
+	for in, want := range map[string]string{
+		`{"user":"bob","password":"hunter2","n":1}`:            `{"user":"bob","password":` + Mask + `,"n":1}`,
+		`{"password" : "a \"b\" c\\", "n": "x"}`:               `{"password" : ` + Mask + `, "n": "x"}`,
+		`{"api-key":"a b","db.password":"x"}`:                  `{"api-key":` + Mask + `,"db.password":` + Mask + `}`,
+		`{"password":123456,"token":-1.5e3}`:                   `{"password":` + Mask + `,"token":` + Mask + `}`,
+		`{"tokens":["a b","c"],"n":[1]}`:                       `{"tokens":` + Mask + `,"n":[1]}`,
+		`{"credentials":{"user":"bob","secret":"x"}}`:          `{"credentials":{"user":"bob","secret":` + Mask + `}}`,
+		`{"log":"{\"password\":\"a \\\"b c\",\"n\":1}","x":2}`: `{"log":"{\"password\":` + Mask + `,\"n\":1}","x":2}`,
+		`{"log":"{\"password\":\"a b","x":2}`:                  `{"log":"{\"password\":` + Mask + `","x":2}`,
+		`{'password': 'hunter2', 'n': 1}`:                      `{'password': ` + Mask + `, 'n': 1}`,
+		`{"password"=>"hunter2", "n"=>1}`:                      `{"password"=>` + Mask + `, "n"=>1}`,
+		`{ user: 'bob', password: 'hun ter2' }`:                `{ user: 'bob', password: ` + Mask + ` }`,
+		`level=info password="a \"b\" c" user=bob`:             `level=info password=` + Mask + ` user=bob`,
+		`msg="login" db_password=x, n=1`:                       `msg="login" db_password=` + Mask + ` n=1`,
+		`x-api-key=x n-m=1`:                                    `x-api-key=` + Mask + ` n-m=1`,
+		// A line that was cut.
+		`{"n":1,"password":"hunter2 hun`:  `{"n":1,"password":` + Mask,
+		`{"n":1,"tokens":["hunter2", "hu`: `{"n":1,"tokens":` + Mask,
+		`DB_PASSWORD="hunter2 hun`:        `DB_PASSWORD=` + Mask,
+	} {
+		if got := r.Command(in); got != want {
+			t.Errorf("Command(%s)\n got %s\nwant %s", in, got, want)
+		}
+	}
+	for _, in := range []string{
+		`{"password":null,"token":true,"secret": false}`, `{'password': None}`, `{"msg":"password: wrong","code":401}`,
+		`{"a":"password","b":"token"}`, `{"user":"bob","n":[1,2]}`, `password: wrong`, `session: opened for "bob"`,
+		`["token", "password"]`, `{"time":"2026-01-02T03:04:05Z","path":"C:\\token\\"}`,
+	} {
+		if got := r.Command(in); got != in {
+			t.Errorf("Command(%s) = %s, want it unchanged", in, got)
+		}
+	}
+}
+
+func TestRedactor_Names(t *testing.T) {
+	r, own := NewRedactor(masked(), true), NewRedactor(StrictPolicy(masked("author", "pin")), true)
+	for _, line := range []string{
+		`"accessKey":"x"`, `"access_key_id":"x"`, `"secretKey":"x"`, `"apiKey":"x"`, `"x-api-key":"x"`, `"privateKey":"x"`,
+		`"clientSecret":"x"`, `"authToken":"x"`, `"refreshToken":"x"`, `"encryptionKey":"x"`, `"databaseUrl":"x"`, `"dbPass":"x"`,
+		`"authorization":"x"`, `"Authorisation":"x"`, `"proxyAuthorization":"x"`, `"authorAuth":"x"`, `"auth":1`, `"password":1`,
+		`"pass":"x"`, `"pass":"1234"`, `"token":"x"`, `"token":1`, `"tokens":"x"`, `"tokens":12345678901`, `"reset_tokens":123456`, `"resetTokens":123456`, `reset_tokens=5`, `"pass":123456`, `pass=12345`, `accessKey=x`, `pass=x`,
+	} {
+		n := strings.IndexAny(line, ":=") + 1
+		if got := r.Command("{" + line + "}"); got != "{"+line[:n]+Mask+"}" && got != "{"+line[:n]+Mask {
+			t.Errorf("%s = %s", line, got)
+		}
+	}
+	for _, line := range []string{
+		`"author":"x"`, `"authors":["x"]`, `"authority":"x"`, `"author_name":"x"`, `"GIT_AUTHOR_EMAIL":"x"`, `author=x`,
+		`"total_tokens":5`, `"max_tokens": 4096`, `"maxTokens":4096`, `"tokens":1.5`, `"token_count":7`, `"prompt_token_count":7`, `"input_tokens":7`,
+		`"cachedTokens":7`, `"max_output_tokens":7`, `"usage.completion_tokens":7`, `"pass":1234`, `total_tokens=5, n=1`, `--max-tokens 5`,
+		`"pass":12`, `"pass":true`, `pass=3`, `"passed":"x"`, `"bypass":"x"`, `"key":"x"`, `"keyboard":"x"`, `"monkey":"x"`,
+	} {
+		if got := r.Command("{" + line + "}"); got != "{"+line+"}" {
+			t.Errorf("%s = %s, want it unchanged", line, got)
+		}
+	}
+	if got := own.Command("author=x authority=x PIN=1 max_tokens=5"); got != "author="+Mask+" authority=x PIN="+Mask+" max_tokens=5" {
+		t.Errorf("own patterns = %s", got)
+	}
+	if got := r.Cmdline([]string{"run", "--max-tokens", "5", "--pass", "x", "--accessKey", "x"}); !slices.Equal(got, []string{"run", "--max-tokens", "5", "--pass", Mask, "--accessKey", Mask}) {
+		t.Errorf("arguments = %q", got)
+	}
+	if a, b := r.Value("GIT_AUTHOR_NAME", "x"), r.Value("ACCESSKEY", "x"); a != "x" || b != Mask {
+		t.Errorf("values = %q, %q", a, b)
+	}
+}
+
+func TestRedactor_Lines(t *testing.T) {
+	const begin, end, part = "-----BEGIN RSA PRIVATE KEY-----", "-----END RSA PRIVATE KEY-----", "MIIEpAIBAAKCAQEA0Z3VS5JJ"
+	for name, c := range map[string]struct{ in, want []string }{
+		"whole": {[]string{"a", "key: " + begin, "app | " + part, "", "x9==", end + " token=x", "b"},
+			[]string{"a", "key: " + Mask, Mask, Mask, Mask, Mask + " token=" + Mask, "b"}},
+		"no end":        {[]string{begin, "Proc-Type: 4,ENCRYPTED", part, "GET /orders 200", part}, []string{Mask, Mask, Mask, "GET /orders 200", part}},
+		"end of log":    {[]string{begin, part}, []string{Mask, Mask}},
+		"only the name": {[]string{"no " + begin + " found", "GET /", "b"}, []string{"no " + Mask, "GET /", "b"}},
+		"two keys":      {[]string{begin, "GET /", begin, "x9==", end, "b"}, []string{Mask, "GET /", Mask, Mask, Mask, "b"}},
+		"one line":      {[]string{begin + part + end + " a", "b"}, []string{Mask + " a", "b"}},
+	} {
+		if got := NewRedactor(masked(), true).Lines(c.in); !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", name, got, c.want)
+		}
+	}
+	if got := NewRedactor(nil, true).Lines([]string{begin, part}); got[1] != part {
+		t.Errorf("without masking: %q", got)
+	}
+}
+
+func BenchmarkRedactor_Command(b *testing.B) {
+	r := NewRedactor(masked(), true)
+	for name, part := range map[string]string{
+		"json":   `{"time":"2026-01-02T03:04:05Z","level":"info","msg":"order paid","user":"bob","n":17} `,
+		"secret": `{"level":"info","msg":"order paid","user":"bob","password":"hunter2","n":17,"url":"https://h/"} `,
+		"text":   `192.0.2.77 - - [02/Jan/2026:03:04:05 +0000] "GET /orders/17 HTTP/1.1" 200 48 "-" rt=0.2 `,
+	} {
+		line := strings.Repeat(part, 8000/len(part))
+		b.Run(name, func(b *testing.B) {
+			b.SetBytes(int64(len(line)))
+			for b.Loop() {
+				r.Command(line)
+			}
+		})
+	}
+}
+
 // Hosts choose how long a command is: masking takes time in proportion to it.
 func TestRedactor_LongCommands(t *testing.T) {
 	r := NewRedactor(masked(), true)
-	for _, part := range []string{"a=(x ", "-p (x ", "$a=(", "API_TOKEN=(x ", "a=a=", `"a='`, "mysql -", "curl '", "docker login "} {
+	for _, part := range []string{"a=(x ", "-p (x ", "$a=(", "API_TOKEN=(x ", "a=a=", `"a='`, "mysql -", "curl '", "docker login ", `"token":[`, `"a":"`, `"token":\"`, `token: "`, `\\`} {
 		start := time.Now()
 		r.Command(strings.Repeat(part, 100_000/len(part)))
 		if took := time.Since(start); took > 20*time.Second {
@@ -264,7 +377,7 @@ func TestCollectOnConnect_ReadsThePolicyAtEachTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	turns := 0
-	CollectOnConnect(db, nil, "agent-wait", host.ProjectID, func(do func()) bool {
+	CollectOnConnect(db, nil, twoIntervals{}, "agent-wait", host.ProjectID, func(do func()) bool {
 		if turns++; turns == 1 { // turned off while the host waits; collecting would panic on the nil service
 			if err := db.InventoryPolicies().Put(t.Context(), &storage.InventoryPolicy{ProjectID: host.ProjectID, Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 1}); err != nil {
 				t.Fatal(err)

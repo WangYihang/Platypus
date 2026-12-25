@@ -21,7 +21,8 @@ import (
 // Every one of them covers only the kinds whose source the caller may
 // read (alerts.Kind.Reads): an alert about a login says who logged in.
 
-// MaxAcknowledge is how many alerts one request may acknowledge.
+// MaxAcknowledge is how many alerts one request may acknowledge, take or give
+// back.
 const MaxAcknowledge = 200
 
 // ListAlertsRequest lists a project's alerts, the last seen first.
@@ -73,8 +74,13 @@ type AlertView struct {
 	AcknowledgedAtMs   int64  `json:"acknowledged_at_ms,omitempty"`
 	AcknowledgedBy     string `json:"acknowledged_by,omitempty"`
 	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
-	ResolvedAtMs       int64  `json:"resolved_at_ms,omitempty"`
-	ResolvedReason     string `json:"resolved_reason,omitempty"`
+	// TakenBy works on it since TakenAtMs, absent for nobody. Both stay when
+	// the alert ends.
+	TakenBy        string `json:"taken_by,omitempty"`
+	TakenByName    string `json:"taken_by_name,omitempty"`
+	TakenAtMs      int64  `json:"taken_at_ms,omitempty"`
+	ResolvedAtMs   int64  `json:"resolved_at_ms,omitempty"`
+	ResolvedReason string `json:"resolved_reason,omitempty"`
 	// MutedUntilMs is set while messages about the alert are held back.
 	MutedUntilMs int64 `json:"muted_until_ms,omitempty"`
 	// Collecting is set while the alert has its host collected every hour.
@@ -85,6 +91,13 @@ type AlertView struct {
 	Deliveries []AlertDeliveryView `json:"deliveries,omitempty"`
 	// Of these, deliveries has the last 50.
 	DeliveriesTotal int `json:"deliveries_total,omitempty"`
+	// Comments are what people wrote about it, the oldest first. A list of
+	// alerts has only their number.
+	Comments      []AlertCommentView `json:"comments,omitempty"`
+	CommentsTotal int                `json:"comments_total,omitempty"`
+	// LastTime is the newest earlier alert of the same rule about the same thing
+	// that has comments. A list of alerts leaves it out.
+	LastTime *AlertLastTime `json:"last_time,omitempty"`
 }
 
 // AlertCollecting says what is collected every hour on the host of an open
@@ -110,9 +123,7 @@ type AlertRequest struct {
 	ID      string `json:"id" jsonschema:"Alert id."`
 }
 
-func (r *AlertRequest) scope() Scope {
-	return Scope{Project: r.Project, Object: &ObjectRef{Kind: ObjectAlert, ID: r.ID}}
-}
+func (r *AlertRequest) scope() Scope { return alertScope(r.Project, r.ID) }
 
 // AlertsSummary counts a project's open alerts.
 type AlertsSummary struct {
@@ -357,24 +368,24 @@ func (s *Service) registerAlerts() {
 	reads := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryProject, Action: action, Reads: true}
 	}
-	s.ListAlerts = define(s, Spec{Name: "list_alerts", Action: authz.HostsRead, Audit: reads("alert.list")}, s.listAlerts)
-	s.GetAlert = define(s, Spec{Name: "get_alert", Action: authz.HostsRead, Audit: reads("alert.get")}, s.getAlert)
-	s.AlertsSummary = define(s, Spec{Name: "alerts_summary", Action: authz.HostsRead}, s.alertsSummary)
+	s.ListAlerts = define(s, Spec{Name: "list_alerts", Action: authz.HostsRead, Reach: ReachFiltered, Audit: reads("alert.list")}, s.listAlerts)
+	s.GetAlert = define(s, Spec{Name: "get_alert", Action: authz.HostsRead, Reach: ReachHost, Audit: reads("alert.get")}, s.getAlert)
+	s.AlertsSummary = define(s, Spec{Name: "alerts_summary", Action: authz.HostsRead, Reach: ReachFiltered}, s.alertsSummary)
 	s.AcknowledgeAlerts = define(s, Spec{
-		Name: "acknowledge_alerts", Action: authz.AlertsAck, SideEffect: Additive, Audit: audit("alert.acknowledge"),
+		Name: "acknowledge_alerts", Action: authz.AlertsAck, Reach: ReachFiltered, SideEffect: Additive, Audit: audit("alert.acknowledge"),
 	}, s.acknowledgeAlerts)
-	s.ListAlertRules = define(s, Spec{Name: "list_alert_rules", Action: authz.HostsRead, Audit: reads("alert_rule.list")}, s.listAlertRules)
+	s.ListAlertRules = define(s, Spec{Name: "list_alert_rules", Action: authz.HostsRead, Reach: ReachRefused, Audit: reads("alert_rule.list")}, s.listAlertRules)
 	s.UpdateAlertRule = define(s, Spec{
-		Name: "update_alert_rule", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_rule.update"),
+		Name: "update_alert_rule", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("alert_rule.update"),
 	}, s.updateAlertRule)
 	s.CreateAlertRule = define(s, Spec{
-		Name: "create_alert_rule", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_rule.create"),
+		Name: "create_alert_rule", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert_rule.create"),
 	}, s.createAlertRule)
 	s.DeleteAlertRule = define(s, Spec{
-		Name: "delete_alert_rule", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_rule.delete"),
+		Name: "delete_alert_rule", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("alert_rule.delete"),
 	}, s.deleteAlertRule)
 	s.PreviewAlertRule = define(s, Spec{
-		Name: "preview_alert_rule", Action: authz.AlertsManage, Audit: reads("alert_rule.preview"),
+		Name: "preview_alert_rule", Action: authz.AlertsManage, Reach: ReachRefused, Audit: reads("alert_rule.preview"),
 	}, s.previewAlertRule)
 }
 
@@ -451,7 +462,7 @@ func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsReques
 	if f.Kinds, err = s.visibleAlertKinds(ctx, c, kinds...); err != nil {
 		return nil, err
 	}
-	rows, next, err := s.db.Alerts().List(ctx, f)
+	rows, next, err := s.db.Alerts().List(ctx, c.visible(), f)
 	if err != nil {
 		return nil, listError("list alerts", err)
 	}
@@ -466,6 +477,9 @@ func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsReques
 	if err := s.addMuted(ctx, out.Alerts); err != nil {
 		return nil, err
 	}
+	if err := s.addCommentCounts(ctx, out.Alerts); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -477,12 +491,13 @@ func (s *Service) alertView(ctx context.Context, a *storage.Alert, names map[str
 		Count: a.Count, OpenedAtMs: a.OpenedAt, LastSeenAtMs: a.LastSeenAt,
 		AcknowledgedAtMs: a.AcknowledgedAt, AcknowledgedBy: a.AcknowledgedBy, ResolvedReason: a.ResolvedReason,
 		AcknowledgedByName: s.username(ctx, a.AcknowledgedBy, names), DefaultName: alerts.DefaultName(a.Kind, a.RuleName),
+		TakenBy: a.TakenBy, TakenByName: s.username(ctx, a.TakenBy, names), TakenAtMs: a.TakenAt,
 	}
 	if a.Texts.Title != nil {
 		v.Texts = &a.Texts
 	}
 	if a.HostID == "" {
-		v.ScriptID = a.Subject
+		v.ScriptID = alerts.ScriptOf(a.Subject)
 	}
 	if a.State == storage.AlertResolved {
 		v.ResolvedAtMs = a.FinishedAt
@@ -495,6 +510,7 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 	if err := s.alertKindVisible(ctx, c, a.Kind, ObjectAlert); err != nil {
 		return nil, err
 	}
+	a.HideOtherHosts(c.visible())
 	views := []AlertView{s.alertView(ctx, a, map[string]string{})}
 	if err := s.addCollecting(ctx, views); err != nil {
 		return nil, err
@@ -514,7 +530,7 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 		v.Deliveries = append(v.Deliveries, alertDeliveryView(d))
 	}
 	v.DeliveriesTotal = total
-	return v, nil
+	return v, s.addComments(ctx, a, v)
 }
 
 // addCollecting says for which of the alerts the host is collected every
@@ -558,11 +574,14 @@ func (s *Service) alertsSummary(ctx context.Context, c *Call, _ *ProjectRequest)
 		return nil, err
 	}
 	out := &AlertsSummary{}
-	if out.BySeverity, err = s.db.Alerts().OpenBySeverity(ctx, c.Resource.ProjectID, kinds); err != nil {
+	if out.BySeverity, err = s.db.Alerts().OpenBySeverity(ctx, c.visible(), c.Resource.ProjectID, kinds); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count alerts", Err: err}
 	}
 	for _, n := range out.BySeverity {
 		out.Open += n
+	}
+	if c.visible().Limited() {
+		return out, nil // the channels are the project's
 	}
 	if out.FailingChannels, err = s.db.Alerts().FailingChannels(ctx, c.Resource.ProjectID); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count channels", Err: err}
@@ -577,25 +596,16 @@ func (s *Service) alertsChanged(c *Call) {
 }
 
 func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *AcknowledgeAlertsRequest) (*AcknowledgedAlerts, error) {
-	ids := distinct(req.IDs, func(id string) string { return id })
-	if len(ids) == 0 || len(ids) > MaxAcknowledge {
-		return nil, Errorf(apierror.CodeInvalidArgument, "ids must name 1 to %d alerts", MaxAcknowledge)
-	}
-	c.setMeta("alert_ids", ids)
-	kinds, err := s.visibleAlertKinds(ctx, c)
+	out := &AcknowledgedAlerts{}
+	err := s.changeAlerts(ctx, c, req.IDs, "acknowledge alerts", func(kinds, ids []string) (err error) {
+		out.Acknowledged, err = s.db.Alerts().Acknowledge(ctx, c.visible(), c.Resource.ProjectID, kinds, ids, c.Caller.UserID, s.now())
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	n, err := s.db.Alerts().Acknowledge(ctx, c.Resource.ProjectID, kinds, ids, c.Caller.UserID, s.now())
-	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(apierror.CodeNotFound, "alert not found: nothing was acknowledged, because an id names no alert of this project")
-	}
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "acknowledge alerts", Err: err}
-	}
-	c.setMeta("acknowledged", n)
-	s.alertsChanged(c)
-	return &AcknowledgedAlerts{Acknowledged: n}, nil
+	c.setMeta("acknowledged", out.Acknowledged)
+	return out, nil
 }
 
 func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRulesRequest) (*AlertRulesPage, error) {

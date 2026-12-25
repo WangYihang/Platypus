@@ -24,6 +24,7 @@ import (
 var sessionOps = []string{
 	"list_sessions", "session_stats", "list_host_sessions", "dispatch", "open_terminal",
 	"list_recordings", "get_recording", "open_recording_cast", "open_recording_cast_with_input", "recording_download_url",
+	"open_desktop_recording", "open_desktop_recording_pointer", "open_desktop_recording_input",
 	"update_recording", "delete_recording",
 }
 
@@ -102,6 +103,12 @@ func (f *sessionFixture) call(name string, c *Caller, h *storage.Host) error {
 		}
 	case "open_recording_cast_with_input":
 		_, err = f.svc.OpenRecordingCastWithInput.Do(ctx, c, &rec)
+	case "open_desktop_recording":
+		_, err = f.svc.OpenDesktopRecording.Do(ctx, c, &rec)
+	case "open_desktop_recording_pointer":
+		_, err = f.svc.OpenDesktopRecordingPointer.Do(ctx, c, &rec)
+	case "open_desktop_recording_input":
+		_, err = f.svc.OpenDesktopRecordingInput.Do(ctx, c, &rec)
 	case "recording_download_url":
 		_, err = f.svc.RecordingDownloadURL.Do(ctx, c, &rec)
 	case "update_recording":
@@ -115,16 +122,18 @@ func (f *sessionFixture) call(name string, c *Caller, h *storage.Host) error {
 	return err
 }
 
-// presignOff is the answer of recording_download_url on a store that
-// cannot sign: authorized, but not available.
-func presignOff(op string, err error) bool {
-	return op == "recording_download_url" && KindOf(err) == apierror.CodeNotFound && !Refused(err)
+// unavailable is the answer of recording_download_url on a store that cannot
+// sign, and of the desktop operations to the recording of a terminal:
+// authorized, but not there.
+func unavailable(op string, err error) bool {
+	return (op == "recording_download_url" || strings.HasPrefix(op, "open_desktop_")) && KindOf(err) == apierror.CodeNotFound && !Refused(err)
 }
 
 func TestSessionOperationsAuthorizationMatrix(t *testing.T) {
-	reads := []string{"list_sessions", "session_stats", "list_host_sessions", "list_recordings", "get_recording", "open_recording_cast"}
+	reads := []string{"list_sessions", "session_stats", "list_host_sessions", "list_recordings", "get_recording", "open_recording_cast",
+		"open_desktop_recording", "open_desktop_recording_pointer"}
 	operator := append(slices.Clone(reads), "dispatch", "open_terminal", "update_recording", "delete_recording")
-	admin := append(slices.Clone(operator), "open_recording_cast_with_input", "recording_download_url")
+	admin := append(slices.Clone(operator), "open_recording_cast_with_input", "open_desktop_recording_input", "recording_download_url")
 	want := map[string][]string{
 		"viewer":       reads,
 		"operator":     operator,
@@ -143,7 +152,7 @@ func TestSessionOperationsAuthorizationMatrix(t *testing.T) {
 			if !authorized(err) && KindOf(err) != apierror.CodeForbidden {
 				t.Errorf("%s %s: refusal kind %s (%v)", role, op, KindOf(err), err)
 			}
-			if authorized(err) && err != nil && !presignOff(op, err) {
+			if authorized(err) && err != nil && !unavailable(op, err) {
 				t.Errorf("%s %s: %v", role, op, err)
 			}
 		}
@@ -175,7 +184,7 @@ func TestSessionOperationsCustomRolePerPermission(t *testing.T) {
 				continue // checked last, it removes the recording
 			}
 			// What was typed takes two permissions, so one is never enough.
-			exp := specAction(f.svc, op) == perm && op != "open_recording_cast_with_input" && op != "recording_download_url"
+			exp := specAction(f.svc, op) == perm && !slices.Contains([]string{"open_recording_cast_with_input", "open_desktop_recording_input", "recording_download_url"}, op)
 			if got := authorized(f.call(op, c, f.dbA)); got != exp {
 				t.Errorf("role with %s, %s: authorized=%v want %v", perm, op, got, exp)
 			}
@@ -302,7 +311,7 @@ func TestTerminalActivityRows(t *testing.T) {
 	term.Closed(nil)
 	rec.Close()
 	pid := "A"
-	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{ProjectID: &pid, Categories: []string{storage.CategorySession}})
+	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid, Categories: []string{storage.CategorySession}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,7 +403,7 @@ func TestRecordingInputActivity(t *testing.T) {
 	}
 	_ = f.call("open_recording_cast_with_input", f.callers["operator"], f.dbA)
 	rec.Close()
-	rows, _, err := f.db.Activities().List(t.Context(), storage.ActivityFilter{})
+	rows, _, err := f.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

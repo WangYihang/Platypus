@@ -31,6 +31,9 @@ func (s *Service) uploadFiles(ctx context.Context, c *Call, req *HostFilesReques
 	if err != nil {
 		return nil, err
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	support := plugincompat.Resolve(h.Host.AgentSupport)
 	h.canAppend = support.HasFeature(plugincompat.FeatureFileWriteAppend)
 	h.anySize = support.HasFeature(plugincompat.FeatureStreamResultsFreed) || s.pluginFreesFrames(ctx, h.Host.ID)

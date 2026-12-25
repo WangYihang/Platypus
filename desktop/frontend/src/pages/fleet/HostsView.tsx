@@ -1,12 +1,12 @@
 import { useMemo } from "react";
-import { Columns3, Monitor } from "lucide-react";
+import { Columns3, FileSearch, Monitor } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import DataTable from "@/components/DataTable";
 import { PageBody } from "@/components/PageShell";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
-import { compareHref, hostHref } from "@/layout/nav";
+import { compareHref, hostHref, logSearchHref } from "@/layout/nav";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import {
     type Host,
@@ -14,6 +14,7 @@ import {
     MAX_COMPARE_HOSTS,
     MIN_COMPARE_HOSTS,
     listMatchingHosts,
+    MAX_LOG_SEARCH_HOSTS,
 } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import {
@@ -37,6 +38,7 @@ import { hostColumns } from "./hostColumns";
 import HostsViewSwitch from "./HostsViewSwitch";
 import PendingHosts from "./PendingHosts";
 import PluginUpdatesPanel from "./PluginUpdatesPanel";
+import HostLimitNote from "./HostLimitNote";
 import { useT } from "@/i18n";
 
 // HostsView is the host list, with what needs an admin's attention in it.
@@ -54,6 +56,7 @@ function HostsTable() {
     const t = useT();
     const project = useCurrentProject();
     const { can } = useAccess(project.id);
+    const navigate = useNavigate();
     const pollMs = useFleetPollMs();
     const state = useTableState(HOST_FILTERS, HOSTS_BY_NAME);
     const { filters, toggleFilter } = state;
@@ -91,6 +94,12 @@ function HostsTable() {
                     actions: (hosts) => (
                         <>
                             <CompareButton slug={project.slug} hosts={hosts} />
+                            {can("files:read") && (
+                                <Button size="sm" variant="outline" disabled={hosts.length > MAX_LOG_SEARCH_HOSTS} onClick={() => void navigate(logSearchHref(project.slug, hosts.map(hostID)))}>
+                                    <FileSearch />
+                                    {t("hosts:searchLogs")}
+                                </Button>
+                            )}
                             <BulkActionButtons hosts={hosts} actions={bulk.actions} start={bulk.start} />
                         </>
                     ),
@@ -107,6 +116,7 @@ function HostsTable() {
                 leading={<HostsViewSwitch value="hosts" />}
                 notice={
                     <>
+                        <HostLimitNote projectID={project.id} />
                         {/* Agents too old for the current plugins (#408).
                             Renders nothing when no host is affected. */}
                         <AgentUpgradeBanner projectID={project.id} />

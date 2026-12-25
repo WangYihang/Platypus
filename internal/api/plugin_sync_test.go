@@ -942,7 +942,7 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 		t.Fatalf("calls = %+v, want all upgraded", sess.calls)
 	}
 	rec.Close()
-	rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"plugin.system.scope_widened"}})
+	rows, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Actions: []string{"plugin.system.scope_widened"}})
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("rows = %+v, %v", rows, err)
 	}

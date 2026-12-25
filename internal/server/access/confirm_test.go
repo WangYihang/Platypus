@@ -45,6 +45,10 @@ var needProof = map[string]func(t *testing.T, s *accessServer, name string) (met
 		s.session(t, name, "admin", "", "")
 		return http.MethodPatch, "/api/v1/users/u-" + name, `{"role":"viewer","password":"long enough"`
 	},
+	"a link for the password of an administrator": func(t *testing.T, s *accessServer, name string) (string, string, string) {
+		s.session(t, name, "helpdesk", "", "")
+		return http.MethodPost, "/api/v1/users/u-" + name + "/password-link", `{`
+	},
 	"the second factor of an administrator": func(t *testing.T, s *accessServer, name string) (string, string, string) {
 		s.session(t, name, "admin", "", "")
 		s.giveSecondFactor(t, "u-"+name)
@@ -121,8 +125,9 @@ func TestAdministratorsTakeProof(t *testing.T) {
 			want("no code", session, proof(accountPassword, ""), "confirmation_required missing")
 			want("a wrong code", session, proof(accountPassword, "abcd-efgh"), "confirmation_required wrong")
 			want("a code without the password", session, proof("wrong", codeOf(t, secret, 0)), "confirmation_required")
-			want("the password and a code", session, proof(accountPassword, codeOf(t, secret, 0)), "done")
-			want("the same code", session, proof(accountPassword, codeOf(t, secret, 0)), "confirmation_required used")
+			code := codeOf(t, secret, 0)
+			want("the password and a code", session, proof(accountPassword, code), "done")
+			want("the same code", session, proof(accountPassword, code), "confirmation_required used")
 
 			for range 6 {
 				c.try(t, session, proof("wrong", ""))

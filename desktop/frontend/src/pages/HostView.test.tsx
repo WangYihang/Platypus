@@ -34,7 +34,7 @@ vi.mock("@/lib/useAccess", () => ({
 }));
 vi.mock("@/lib/api/agents/plugins", () => ({ listPlugins: vi.fn(), listPluginReports: vi.fn(async () => [{ id: "org.db", name: "Databases" }]) }));
 vi.mock("./host/HostHeader", () => ({ default: () => null }));
-vi.mock("./host/plugins/registry", () => ({ HOST_VIEW_COMPONENTS: { files: () => <p>The files</p> } }));
+vi.mock("./host/plugins/registry", () => ({ HOST_VIEW_COMPONENTS: { files: () => <p>The files</p> }, prepareView: () => {}, loadFiles: async () => {} }));
 
 import { listPlugins } from "@/lib/api/agents/plugins";
 import HostView from "./HostView";

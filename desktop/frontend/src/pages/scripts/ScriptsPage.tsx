@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { FileCode, Plus } from "lucide-react";
+import { FileCode, LibraryBig, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
@@ -9,14 +9,14 @@ import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { newScriptHref, scriptHref, taskHref } from "@/layout/nav";
+import { newScriptHref, readyScriptsHref, scriptHref, taskHref } from "@/layout/nav";
 import type { Script } from "@/lib/api";
 import { useScripts } from "@/lib/queries/scripts";
-import { scheduleText } from "@/lib/schedule";
+import { useAccess } from "@/lib/useAccess";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { TaskCounts } from "@/pages/tasks/TaskProgress";
 
-import { savedBy } from "./scripts";
+import { savedBy, whenItRuns } from "./scripts";
 import { type T, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
@@ -27,17 +27,27 @@ export default function ScriptsPage() {
     const project = useCurrentProject();
     const { data, error, refetch } = useScripts(project.id);
     const columns = useMemo(() => scriptColumns(t, project.slug), [t, project.slug]);
-    const add = (
-        <Button asChild size="sm">
-            <Link to={newScriptHref(project.slug)}>
-                <Plus />
-                {t("scripts:add")}
-            </Link>
-        </Button>
+    // Whoever sees only some hosts saves no script: others run it on all.
+    const limited = useAccess(project.id).hostTags.length > 0;
+    const add = limited ? null : (
+        <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+                <Link to={readyScriptsHref(project.slug)}>
+                    <LibraryBig />
+                    {t("scripts:ready.title")}
+                </Link>
+            </Button>
+            <Button asChild size="sm">
+                <Link to={newScriptHref(project.slug)}>
+                    <Plus />
+                    {t("scripts:add")}
+                </Link>
+            </Button>
+        </div>
     );
     return (
         <PageBody>
-            <p className="text-sm text-text-secondary">{t("scripts:subtitle")}</p>
+            <p className="text-sm text-text-secondary">{t(limited ? "scripts:limited" : "scripts:subtitle")}</p>
             <DataTable<Script>
                 mode="complete"
                 id="scripts"
@@ -79,7 +89,7 @@ const scriptColumns = (t: T, slug: string): CompleteColumn<Script>[] => [
                     <span className="block text-xs">{t("scripts:stoppedWhy", { who: savedBy(s) })}</span>
                 </>
             ) : (
-                scheduleText(s.schedule)
+                whenItRuns(s)
             ),
     },
     {

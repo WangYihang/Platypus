@@ -644,6 +644,8 @@ export async function UploadBrowserFile(
 //   '2' JSON about an rz or sz (terminal/transfer.ts)
 //   '3' data of such a transfer
 //   '4' the shell that started, once, before any output
+//   '6' after it, the user of the host that it runs as, if the role names one
+//   '7' JSON for sharing the terminal: its ID, and the question what it shows
 //
 // ?shell= picks the shell, else the server does. If it does not start, the socket closes
 // with "shell_failed: …".
@@ -656,6 +658,9 @@ const OP_RESIZE = 0x31; // '1'
 const OP_TRANSFER = 0x32; // '2'
 const OP_FILE_DATA = 0x33; // '3'
 const OP_SHELL = 0x34; // '4'
+const OP_RECORDING = 0x35; // '5'
+const OP_HOST_USER = 0x36; // '6'
+const OP_SHARE = 0x37; // '7'
 
 interface Term {
     ws: WebSocket;
@@ -672,20 +677,22 @@ function wsURL(path: string): string {
 }
 
 // terminalWsPath is the terminal endpoint for an agent; shell "" (the
-// default) sends no ?shell= so the server picks the host's default.
-export function terminalWsPath(projectID: string, sessionHash: string, shell = ""): string {
+// default) sends no ?shell= so the server picks the usual one. container is
+// the ID of the container to run it in, "" the host itself.
+export function terminalWsPath(projectID: string, sessionHash: string, shell = "", container = ""): string {
     const path =
         "/api/v1/projects/" + encodeURIComponent(projectID) +
         "/agents/" + encodeURIComponent(sessionHash) + "/terminal/ws";
-    return shell ? path + "?shell=" + encodeURIComponent(shell) : path;
+    const query = Object.entries({ shell, container }).flatMap(([name, value]) => (value ? `${name}=${encodeURIComponent(value)}` : []));
+    return query.length ? `${path}?${query.join("&")}` : path;
 }
 
-export async function OpenTerminal(projectID: string, sessionHash: string, shell = ""): Promise<string> {
+export async function OpenTerminal(projectID: string, sessionHash: string, shell = "", container = ""): Promise<string> {
     const termID = `t${++termSeq}`;
     const session = getSession();
     if (!session) throw new Error(t("common:error.notConnected"));
     const ws = new WebSocket(
-        wsURL(terminalWsPath(projectID, sessionHash, shell)),
+        wsURL(terminalWsPath(projectID, sessionHash, shell, container)),
         ["tty", "Bearer." + session.sessionToken],
     );
     ws.binaryType = "arraybuffer";
@@ -714,6 +721,15 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
                 break;
             case OP_SHELL:
                 emitEvent(`terminal:shell:${termID}`, new TextDecoder().decode(payload));
+                break;
+            case OP_RECORDING:
+                emitEvent(`terminal:recording:${termID}`, new TextDecoder().decode(payload));
+                break;
+            case OP_SHARE:
+                emitEvent(`terminal:share:${termID}`, JSON.parse(new TextDecoder().decode(payload)));
+                break;
+            case OP_HOST_USER:
+                emitEvent(`terminal:hostUser:${termID}`, new TextDecoder().decode(payload));
                 break;
             case OP_TRANSFER:
                 emitEvent(`terminal:transfer:${termID}`, JSON.parse(new TextDecoder().decode(payload)), sendTransfer);
@@ -761,6 +777,13 @@ export async function SendTerminalInput(termID: string, data: number[]): Promise
     const t = terminals.get(termID);
     if (!t || t.closed) return;
     sendFrame(t, OP_INPUT, data);
+}
+
+// SendTerminalScreen answers the question of that number: what the terminal shows, for a guest.
+export async function SendTerminalScreen(termID: string, screen: number, data: string): Promise<void> {
+    const t = terminals.get(termID);
+    if (!t || t.closed) return;
+    sendFrame(t, OP_SHARE, new TextEncoder().encode(JSON.stringify({ screen, data })));
 }
 
 export async function ResizeTerminal(termID: string, cols: number, rows: number): Promise<void> {

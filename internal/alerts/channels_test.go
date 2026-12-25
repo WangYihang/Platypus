@@ -19,6 +19,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 func init() {
@@ -293,7 +294,7 @@ func TestChannelLateMessages(t *testing.T) {
 		}
 	}
 	late := storage.NoticedAlert{Event: storage.AlertEventOpened, Alert: &storage.Alert{State: storage.AlertResolved, FinishedAt: r.now.UnixMilli()}}
-	if line := alertLine(late, false); !strings.Contains(line, "It is over since 20") {
+	if line := (message{}).alertLine(late, false); !strings.Contains(line, "It is over since 20") {
 		t.Errorf("line %q", line)
 	}
 }
@@ -495,6 +496,19 @@ func TestChannelTwoSenders(t *testing.T) {
 		wg.Wait()
 		if len(r.got) != i+1 {
 			t.Fatalf("round %d: %d messages", i, len(r.got))
+		}
+	}
+}
+
+func TestChannelLanguage(t *testing.T) {
+	r := newReceiver(newWorld(t, 1))
+	r.answer = "ok"
+	for kind, want := range map[string]string{ChannelSlack: "测试消息", ChannelJSON: "Test message for"} {
+		h := r.ch(kind, "")
+		h.Language = translate.Chinese
+		r.must(r.sender.Test(t.Context(), h))
+		if raw := string(r.got[len(r.got)-1].raw); !strings.Contains(raw, want) {
+			t.Errorf("%s: %s", kind, raw)
 		}
 	}
 }

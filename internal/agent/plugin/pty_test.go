@@ -29,7 +29,7 @@ func ptyLongCommand() *exec.Cmd {
 // startTestPTY starts cmd on an 80x24 terminal and closes it at cleanup.
 func startTestPTY(t *testing.T, cmd *exec.Cmd) ptySession {
 	t.Helper()
-	s, err := startPTY(cmd, 80, 24)
+	s, err := startPTY(cmd, nil, 80, 24)
 	if err != nil {
 		t.Fatalf("startPTY: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestPTY_Pid(t *testing.T) {
 
 func TestPTY_CommandNotFound(t *testing.T) {
 	cmd := exec.Command("platypus-no-such-command-for-pty-test")
-	s, err := startPTY(cmd, 80, 24)
+	s, err := startPTY(cmd, nil, 80, 24)
 	if err == nil {
 		_ = s.Kill()
 		_ = s.Close()

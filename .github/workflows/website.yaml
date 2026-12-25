@@ -17,6 +17,7 @@ on:
       # The demo is the whole web UI.
       - "desktop/frontend/**"
       - "internal/hostreport/report.css"
+      - "internal/readyscripts/**"
       - ".goreleaser.yaml"
       # What the install page is compared with.
       - "deploy/compose/**"

@@ -1,3 +1,5 @@
+import { MessageSquare, UserCheck } from "lucide-react";
+
 import type { FilterLook, FilterValues, ServerColumn } from "@/components/DataTable";
 import HostLink from "@/components/HostLink";
 import RelativeTime from "@/components/RelativeTime";
@@ -20,12 +22,23 @@ const STATES: Record<AlertState, Tone> = { open: "warning", acknowledged: "neutr
 const secondary = "text-text-secondary";
 
 
+// An open alert that somebody works on shows who, in place of its state.
+function State({ t, alert: a }: { t: T; alert: Alert }) {
+    if (a.state !== "open" || !a.taken_by) return <Badge tone={STATES[a.state]}>{t(`alerts:state.${a.state}`)}</Badge>;
+    return (
+        <Badge tone="info">
+            <UserCheck aria-hidden />
+            <span className="truncate">{t("alerts:people.has", { who: a.taken_by_name || t("common:deletedUser") })}</span>
+        </Badge>
+    );
+}
+
 /** The columns of the alerts; act is there for who may. */
 export const alertColumns = (
     t: T,
     slug: string,
     host: FilterLook & FilterValues,
-    act?: { acknowledge: (alert: Alert) => void; mute: (alert: Alert) => void },
+    act?: { take: (alert: Alert) => void; acknowledge: (alert: Alert) => void; mute: (alert: Alert) => void },
 ): ServerColumn<Alert>[] => [
     {
         id: "severity",
@@ -71,9 +84,15 @@ export const alertColumns = (
     {
         id: "state",
         header: t("alerts:column.state"),
+        phone: "below",
         cell: (a) => (
             <span className="inline-flex flex-wrap items-center gap-1.5">
-                <Badge tone={STATES[a.state]}>{t(`alerts:state.${a.state}`)}</Badge>
+                <State t={t} alert={a} />
+                {!!a.comments_total && (
+                    <span className="inline-flex items-center gap-1 text-xs text-text-secondary" title={t("alerts:comments.number", { count: a.comments_total })}>
+                        <MessageSquare className="size-3.5" aria-hidden /> {written(a.comments_total)}
+                    </span>
+                )}
                 <MutedBadge until={a.muted_until_ms} />
             </span>
         ),
@@ -89,6 +108,11 @@ export const alertColumns = (
                   cell: (a: Alert) =>
                       a.state !== "resolved" && (
                           <span className="flex justify-end gap-1.5 max-md:justify-start">
+                              {a.state === "open" && !a.taken_by && (
+                                  <Button size="sm" variant="outline" onClick={() => act.take(a)}>
+                                      {t("alerts:people.take")}
+                                  </Button>
+                              )}
                               {a.state === "open" && (
                                   <Button size="sm" variant="outline" onClick={() => act.acknowledge(a)}>
                                       {t("alerts:acknowledge.do")}

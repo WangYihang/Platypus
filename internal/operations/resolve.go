@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -30,7 +31,7 @@ const maxAmbiguous = 10
 func (s *Service) resolveHost(ctx context.Context, c *Call, t *HostTarget, project string) (*storage.Host, error) {
 	switch {
 	case t.HostID != "":
-		return s.hostByID(ctx, t.HostID, project)
+		return s.hostByID(ctx, c, t.HostID, project)
 	case t.AgentID != "":
 		return s.hostByAgentID(ctx, c, t.AgentID)
 	case t.Host != "":
@@ -39,8 +40,26 @@ func (s *Service) resolveHost(ctx context.Context, c *Call, t *HostTarget, proje
 	return nil, Errorf(apierror.CodeInvalidArgument, "host required")
 }
 
-func (s *Service) hostByID(ctx context.Context, id, project string) (*storage.Host, error) {
+// reachable is a lookup of a host for c: one that the caller does not see is not
+// there.
+func (s *Service) reachable(ctx context.Context, c *Call, h *storage.Host, err error) (*storage.Host, error) {
+	if err != nil {
+		return nil, err
+	}
+	reach, err := s.authz.Reach(ctx, &c.Caller.Principal)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := s.db.Hosts().Reached(ctx, reach, h.ID)
+	if err == nil && !seen[h.ID] {
+		err = storage.ErrNotFound
+	}
+	return h, err
+}
+
+func (s *Service) hostByID(ctx context.Context, c *Call, id, project string) (*storage.Host, error) {
 	h, err := s.db.Hosts().GetByID(ctx, id)
+	h, err = s.reachable(ctx, c, h, err)
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && project != "" && h.ProjectID != project) {
 		return nil, Errorf(apierror.CodeNotFound, "host not found")
 	}
@@ -69,6 +88,7 @@ func (s *Service) transferByID(ctx context.Context, id string) (*storage.FileTra
 // refused by authz's host-in-project check.
 func (s *Service) hostByAgentID(ctx context.Context, c *Call, agentID string) (*storage.Host, error) {
 	h, err := s.db.Hosts().GetByAgentID(ctx, agentID)
+	h, err = s.reachable(ctx, c, h, err)
 	if errors.Is(err, storage.ErrNotFound) {
 		if c.Caller.IsGlobalAdmin() && !c.Caller.Limited() {
 			return nil, Errorf(apierror.CodeNotFound, "agent not found")
@@ -94,12 +114,13 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 		}
 		projects = ids
 	}
-	if h, err := s.db.Hosts().GetByID(ctx, ref); err == nil && h.ArchivedAt == nil && slices.Contains(projects, h.ProjectID) {
+	h, err := s.db.Hosts().GetByID(ctx, ref)
+	if h, err = s.reachable(ctx, c, h, err); err == nil && h.ArchivedAt == nil && slices.Contains(projects, h.ProjectID) {
 		return h, nil
 	} else if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup host", Err: err}
 	}
-	matches, err := s.hostsNamed(ctx, ref, projects)
+	matches, err := s.hostsNamed(ctx, c, ref, projects)
 	if err != nil {
 		return nil, err
 	}
@@ -112,12 +133,16 @@ func (s *Service) hostByName(ctx context.Context, c *Call, ref, project string) 
 	return nil, ambiguous(ref, matches)
 }
 
-// hostsNamed lists the hosts in projects whose hostname or primary
+// hostsNamed lists the hosts in projects that the caller sees and whose hostname or primary
 // alias is ref, case-insensitively.
-func (s *Service) hostsNamed(ctx context.Context, ref string, projects []string) ([]*storage.Host, error) {
+func (s *Service) hostsNamed(ctx context.Context, c *Call, ref string, projects []string) ([]*storage.Host, error) {
+	reach, err := s.authz.Reach(ctx, &c.Caller.Principal)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup host", Err: err}
+	}
 	var matches []*storage.Host
 	for _, pid := range projects {
-		hosts, err := s.db.Hosts().ListByProject(ctx, pid)
+		hosts, err := s.db.Hosts().ListByProject(ctx, reach, pid)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 		}
@@ -182,6 +207,8 @@ const (
 const (
 	PersonalSession = "session"
 	PersonalPAT     = "pat"
+	// PersonalTerminal is a terminal or desktop that is open now.
+	PersonalTerminal = "terminal or desktop"
 )
 
 // objectByID looks up the object ref names and returns the project it
@@ -233,6 +260,41 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		return t.ProjectID, t, nil
 	}
 	return s.enrollmentObjectByID(ctx, ref)
+}
+
+func hostIDs(id string) []string {
+	if id == "" {
+		return nil
+	}
+	return []string{id}
+}
+
+// hostsOfObject sets which hosts obj, from objectByID, is about. A kind that is
+// not here is refused to somebody who sees only some hosts.
+func (s *Service) hostsOfObject(ctx context.Context, obj any, out *authz.Owned) error {
+	switch o := obj.(type) {
+	case *storage.ResumableJob:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.ResumableJobSchedule:
+		h, err := s.db.Hosts().GetByAgentID(ctx, o.AgentID)
+		switch {
+		case err == nil:
+			out.HostIDs = hostIDs(h.ID)
+		case !errors.Is(err, storage.ErrNotFound):
+			return &Error{Kind: apierror.CodeInternal, Msg: "agent lookup", Err: err}
+		}
+	case *storage.TerminalRecording:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.Tunnel:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.Alert:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.AlertMute:
+		out.HostIDs = hostIDs(o.HostID)
+	case *storage.Script, *storage.Inspection, *storage.InspectionRun:
+		out.NoHost = true
+	}
+	return nil
 }
 
 // inspectionObjectByID is objectByID for inspections and their runs.
@@ -327,6 +389,12 @@ func (s *Service) personalByID(ctx context.Context, ref *ObjectRef) (string, any
 			return "", nil, lookupError(err, ref.Kind, "get pat")
 		}
 		return t.UserID, t, nil
+	case PersonalTerminal:
+		w, err := s.db.HostWork().Get(ctx, storage.AllHosts(), ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get terminal")
+		}
+		return w.UserID, w, nil
 	}
 	return "", nil, Errorf(apierror.CodeInternal, "unknown personal object kind %q", ref.Kind)
 }
@@ -347,20 +415,21 @@ func ObjectMissing(err error, kind string) bool {
 	return KindOf(err) == apierror.CodeNotFound && err.Error() == kind+" not found"
 }
 
-// resolveGrants turns g into the permissions the caller must hold and
-// sets them on res, the resource the call is authorized on.
+// resolveGrants turns g into what the caller must hold and sets it on res,
+// the resource the call is authorized on.
 func (s *Service) resolveGrants(ctx context.Context, res *authz.Resource, g *GrantRef) error {
-	roles, err := s.grantRoles(ctx, res.ProjectID, g)
+	roles, ends, err := s.grantRoles(ctx, res.ProjectID, g)
 	if err != nil {
 		return err
 	}
-	perms, err := s.rolePermissions(ctx, roles...)
+	res.GrantEnds = ends
+	res.Grants, err = s.givenByRoles(ctx, roles...)
 	if err != nil {
 		return err
 	}
-	res.Grants = append(perms, g.Permissions...)
-	slices.Sort(res.Grants)
-	res.Grants = slices.Compact(res.Grants)
+	if err := s.addGiven(ctx, &res.Grants, g); err != nil {
+		return err
+	}
 	if !res.Server {
 		return nil
 	}
@@ -370,47 +439,72 @@ func (s *Service) resolveGrants(ctx context.Context, res *authz.Resource, g *Gra
 	return err
 }
 
-// projectGrants are the permissions a server-wide change acts over in
-// single projects: those of a user's role in each of their projects, and
-// those of an edited role (perms) wherever a member has it.
-func (s *Service) projectGrants(ctx context.Context, perms []string, g *GrantRef) (map[string][]string, error) {
-	out := map[string][]string{}
+// addGiven adds the permissions that g names itself. For an edited role they
+// are what it will give: a field that does not change is as it was.
+func (s *Service) addGiven(ctx context.Context, given *authz.Given, g *GrantRef) error {
+	perms, hostUser := g.Permissions, ""
+	if g.EditedRole != "" && (g.Permissions == nil || g.HostUser == nil) {
+		role, err := s.db.Roles().Get(ctx, g.EditedRole)
+		if errors.Is(err, storage.ErrNotFound) {
+			role, err = &storage.Role{}, nil
+		}
+		if err != nil {
+			return &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
+		}
+		if hostUser = role.HostUser; perms == nil {
+			perms = role.Permissions
+		}
+	}
+	if g.HostUser != nil {
+		hostUser = *g.HostUser
+	}
+	given.Add(perms, hostUser)
+	given.Compact()
+	return nil
+}
+
+// projectGrants is what a server-wide change acts over in single projects: that
+// of a user's role in each of their projects, and that of an edited role
+// (given) wherever a member has it.
+func (s *Service) projectGrants(ctx context.Context, given authz.Given, g *GrantRef) (map[string]authz.ProjectGrant, error) {
+	out := map[string]authz.ProjectGrant{}
 	if g.EditedRole != "" {
 		ids, err := s.db.Projects().IDsUsingRole(ctx, g.EditedRole)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
 		}
 		for _, pid := range ids {
-			out[pid] = perms
+			out[pid] = authz.ProjectGrant{Given: given} // the change has no end
 		}
 	}
 	if g.UserProjects != "" {
-		roles, err := s.db.Projects().RolesOfUser(ctx, g.UserProjects)
+		memberships, err := s.db.Projects().MembershipsOf(ctx, g.UserProjects)
 		if err != nil {
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
 		}
-		for pid, role := range roles {
-			if out[pid], err = s.rolePermissions(ctx, string(role)); err != nil {
+		for _, m := range memberships {
+			given, err := s.givenByRoles(ctx, string(m.Role))
+			if err != nil {
 				return nil, err
 			}
+			out[m.ProjectID] = authz.ProjectGrant{Given: given, EndsAt: m.EndsAt, Hosts: m.Hosts}
 		}
 	}
 	return out, nil
 }
 
-// rolePermissions are the permissions of the roles together; an unknown
-// role has none.
-func (s *Service) rolePermissions(ctx context.Context, roles ...string) ([]string, error) {
-	var out []string
+// givenByRoles is what the roles give together; an unknown role gives nothing.
+func (s *Service) givenByRoles(ctx context.Context, roles ...string) (authz.Given, error) {
+	var out authz.Given
 	for _, role := range roles {
 		r, err := s.db.Roles().Get(ctx, role)
 		if errors.Is(err, storage.ErrNotFound) {
 			continue
 		}
 		if err != nil {
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
+			return authz.Given{}, &Error{Kind: apierror.CodeInternal, Msg: "role lookup", Err: err}
 		}
-		out = append(out, r.Permissions...)
+		out.Add(r.Permissions, r.HostUser)
 	}
 	return out, nil
 }
@@ -444,26 +538,36 @@ func (s *Service) assignableRole(ctx context.Context, name string, project bool)
 
 // grantRoles lists the role slugs g names: the role handed out, the
 // role edited, a user's global role and a member's role in projectID.
-// A user or member that does not exist names none.
-func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef) ([]string, error) {
-	roles := []string{roleSlug(g.Role), g.EditedRole}
+// A user or member that does not exist names none. ends are those of the role
+// handed out, first, and of the member.
+func (s *Service) grantRoles(ctx context.Context, projectID string, g *GrantRef) (roles []string, ends []time.Time, err error) {
+	roles = []string{roleSlug(g.Role), g.EditedRole}
+	var given time.Time
 	if g.UserRole != "" {
 		u, err := s.db.Users().GetByID(ctx, g.UserRole)
 		switch {
 		case err == nil:
 			roles = append(roles, string(u.Role))
 		case !errors.Is(err, storage.ErrNotFound):
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "user lookup", Err: err}
+			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "user lookup", Err: err}
 		}
 	}
 	if g.MemberRole != "" && projectID != "" {
-		r, err := s.db.Projects().MemberRole(ctx, projectID, g.MemberRole)
+		m, err := s.db.Projects().Member(ctx, projectID, g.MemberRole)
 		switch {
 		case err == nil:
-			roles = append(roles, string(r))
+			roles = append(roles, string(m.Role))
+			ends = append(ends, m.EndsAt)
+			given = m.EndsAt
 		case !errors.Is(err, storage.ErrNotFound):
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
+			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "member lookup", Err: err}
 		}
 	}
-	return slices.DeleteFunc(roles, func(r string) bool { return r == "" }), nil
+	if g.Ends != nil {
+		given = *g.Ends
+	}
+	if g.Role != "" {
+		ends = slices.Insert(ends, 0, given)
+	}
+	return slices.DeleteFunc(roles, func(r string) bool { return r == "" }), ends, nil
 }

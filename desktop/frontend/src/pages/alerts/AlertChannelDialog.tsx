@@ -10,8 +10,10 @@ import { Input } from "@/components/ui/input";
 import { type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
 import MessageExample from "./MessageExample";
-import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, eventLabel } from "./kinds";
-import { t, useT } from "@/i18n";
+import WeeklySummary from "./WeeklySummary";
+import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, eventLabel } from "./kinds";
+import { scheduleComplete } from "@/lib/schedule";
+import { LANGUAGE_OPTIONS, type Language, language, t, useT } from "@/i18n";
 
 const kindOptions = () => Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
 
@@ -73,16 +75,25 @@ export default function AlertChannelDialog({
     const [values, setValues] = useState<Values>(() => known(channel));
     const [hostEvents, setHostEvents] = useState(start.host_events);
     const [events, setEvents] = useState<readonly ChannelEvent[]>(start.events);
+    const [weekly, setWeekly] = useState(channel?.weekly_summary);
+    // A new channel starts with the language its maker reads.
+    const [messages, setMessages] = useState<Language>(channel?.language ?? language());
+    // JSON is for programs and always English.
+    const hasLanguage = kind !== "json";
     const { settings } = CHANNEL_KINDS[kind];
     const set = (setting: string, value: string | null) => setValues((v) => ({ ...v, [setting]: value }));
     const unavailable = (!channel && unavailableKinds?.[kind]) || undefined;
+
+    const complete = [name.trim(), !isMissing(settings, values, !channel), scheduleComplete(weekly)].every(Boolean);
 
     async function save() {
         const fields: AlertChannelFields = {
             name: name.trim(),
             host_events: hostEvents,
             events: [...events],
+            weekly_summary: weekly ?? {},
             settings: given(settings, values),
+            ...(hasLanguage && { language: messages }),
         };
         await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
         toast.success(t(channel ? "alerts:channel.saved" : "alerts:channel.added"));
@@ -97,7 +108,7 @@ export default function AlertChannelDialog({
             title={t(channel ? "alerts:channel.edit" : "alerts:channel.add")}
             description={t("alerts:channel.trust")}
             submitLabel={t(channel ? "common:actions.save" : "alerts:channel.add")}
-            submitDisabled={!name.trim() || isMissing(settings, values, !channel) || !!unavailable}
+            submitDisabled={!complete || !!unavailable}
             onSubmit={save}
             data-testid="alert-channel-dialog"
         >
@@ -120,12 +131,29 @@ export default function AlertChannelDialog({
             {settings.filter((s) => !s.onOff).map((s) => (
                 <Setting key={s.name} setting={s} channel={channel} value={values[s.name]} onChange={(value) => set(s.name, value)} />
             ))}
+            {hasLanguage && (
+                <Field label={t("alerts:channel.language")}>
+                    <OptionSelect
+                        aria-label={t("alerts:channel.language")}
+                        value={messages}
+                        onChange={(l) => setMessages(l as Language)}
+                        options={LANGUAGE_OPTIONS}
+                    />
+                </Field>
+            )}
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
             <OtherEvents chosen={events} onChange={setEvents} />
-            {settings.filter((s) => s.onOff).map((s) => (
+            <WeeklySummary
+                schedule={weekly}
+                onChange={setWeekly}
+                report={!!values[WEEKLY_REPORT]}
+                onReport={(on) => set(WEEKLY_REPORT, on ? "true" : null)}
+                canReport={settings.some((s) => s.name === WEEKLY_REPORT)}
+            />
+            {settings.filter((s) => s.onOff && s.name !== WEEKLY_REPORT).map((s) => (
                 <Switchable key={s.name} label={s.label} hint={t(s.hint)} checked={!!values[s.name]} onChange={(on) => set(s.name, on ? "true" : null)} />
             ))}
-            {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} details={!!values[HOST_DETAILS]} />}
+            {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} weekly={!!weekly} details={!!values[HOST_DETAILS]} />}
         </FormDialog>
     );
 }

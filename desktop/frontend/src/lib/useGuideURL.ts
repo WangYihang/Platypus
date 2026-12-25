@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useLanguage } from "@/i18n";
 
-import { type Guide, guideURL } from "./docsLinks";
+import type { Guide } from "./docsLinks";
+import { guideURL } from "./guideLinks";
 import { qk } from "./queryKeys";
 import { defaultServerURL, getActiveServer, normaliseURL } from "./servers";
 

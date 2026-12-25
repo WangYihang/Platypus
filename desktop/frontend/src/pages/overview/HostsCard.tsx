@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useRef } from "react";
 import { Link } from "react-router-dom";
 
 import Section from "@/components/Section";
@@ -28,13 +28,14 @@ const VIEWS = [
 export default function HostsCard({ project, hosts }: { project: Project; hosts: Source<HostSummary> }) {
     const t = useT();
     const [view, setView] = usePreference("ui.overview.hosts");
+    const tabs = useRef<HTMLDivElement>(null);
     if (hosts.data?.approved === 0) return null;
     const asking = !hosts.data && !hosts.error;
     return (
         <Section
             title={t("layout:nav.hosts")}
             aside={
-                <div className="flex items-center gap-3">
+                <div ref={tabs} className="flex items-center gap-3">
                     <ViewTabs value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v.value, label: t(v.label) }))} data-testid="overview-hosts-switch" />
                     <Link to={projectHref(project.slug, `hosts/${view}`)} className="hover:underline">
                         {t("overview:openFull")}
@@ -54,7 +55,15 @@ export default function HostsCard({ project, hosts }: { project: Project; hosts:
                             <OverviewMap
                                 project={project}
                                 instead={
-                                    <Button size="sm" variant="outline" onClick={() => setView("topology")}>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => {
+                                            setView("topology");
+                                            // This button goes with the map.
+                                            tabs.current?.querySelector<HTMLElement>("[role=tab]:last-child")?.focus();
+                                        }}
+                                    >
                                         {t("overview:showTopology")}
                                     </Button>
                                 }

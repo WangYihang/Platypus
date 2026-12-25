@@ -58,6 +58,7 @@ function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot:
     const link = snapshot.links.find((l) => keyOf(l) === openLink) ?? null;
     const [a, b] = link ? endsOf(tree, link) : [];
     const server = t("topology:graph.server");
+    const hidden = !!link?.through_another;
     return (
         <>
             <div className="relative min-h-0 flex-1">
@@ -84,8 +85,8 @@ function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot:
             />
             <LinkDetailPanel
                 link={link}
-                ends={[a ?? server, b ?? server]}
-                through={a !== undefined}
+                ends={[a ?? (hidden ? t("topology:graph.another") : server), b ?? server]}
+                through={a !== undefined || hidden}
                 // What goes through a host is that of the one behind it.
                 traffic={traffic.get(tree.hosts.find((h) => h.link && h.link === link)?.id ?? "")}
                 onClose={() => setOpenLink(null)}

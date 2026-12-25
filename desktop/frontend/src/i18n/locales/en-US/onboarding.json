@@ -27,7 +27,7 @@
     "welcomeToast": "Welcome to {{name}}",
     "adminCreated": {
         "title": "Admin created — welcome to Platypus",
-        "description": "The server has deleted <mono>&lt;data-dir&gt;/bootstrap.secret</mono>: the secret no longer opens anything. If you copied it elsewhere, delete that copy too."
+        "description": "The server has deleted <mono><data-dir>/bootstrap.secret</mono>: the secret no longer opens anything. If you copied it elsewhere, delete that copy too."
     },
     "step": "Step {{step}} / {{total}}",
     "restore": {

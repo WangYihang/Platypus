@@ -59,16 +59,20 @@ The names are the same in the bucket and in the data directory:
 
 | Prefix | What |
 |---|---|
-| `recordings/` | Terminal recordings (asciicast v2), with [what was typed](terminal.md#what-was-typed). Give access to the bucket to few. |
+| `recordings/` | Recordings of terminals (asciicast v2) and [desktops](remote-desktop.md#the-recording), with [what was typed](terminal.md#what-was-typed). Give access to the bucket to few. |
 | `releases/` | Agent releases that you host yourself. You put them there. |
 | `release-cache/` | Agent programs that the server downloaded. |
 | `plugin-artifacts/` | Plugins from the marketplace. |
 | `bulk-builds/` | Plugins of [bulk tasks](hosts.md#bulk-tasks). |
+| `bulk-files/` | Files that are [sent to many hosts](transfers.md#one-file-to-many-hosts), encrypted before they are stored. |
 
 The server deletes recordings, when you delete them or their project or when
-their time is over, and `bulk-builds/` that no task needs any more. If you set
-lifecycle rules in the bucket, note that a recording that they delete stays in
-the list.
+their time is over, `bulk-builds/` that no task needs any more, and `bulk-files/` 7 days
+after their task ended, or an hour after they came if no task took them. A server that was
+stopped does it once it runs again. If you set lifecycle rules in the bucket, note that a
+recording that they delete stays in the list. One rule is useful: a server that stops in the
+middle of an upload to the bucket leaves parts there that only a rule for incomplete multipart
+uploads removes.
 
 The rest stays in the data directory of each replica: the SQLite database,
 recordings of open terminals, and small caches. `cert.pem`, `key.pem`, `ca.kek` and
@@ -77,17 +81,18 @@ recordings of open terminals, and small caches. `cert.pem`, `key.pem`, `ca.kek` 
 ## Recordings
 
 While a terminal is open, its recording is a file in `spool/recordings/` of the
-data directory. It goes to the store when the terminal closes. If that fails, the
+data directory. It goes to the store when the terminal closes. That of a desktop is a
+folder with parts of about 64 MB, and each goes there when it is complete. If that fails, the
 server tries 4 more times within about 30 seconds, and again at its next start. Until
 then a download answers `410 Gone`.
 
 ### Turning recording off and retention
 
-*Admin → Settings → Terminal recordings*. Changes work at once:
+*Admin → Settings → Recordings*. Changes work at once:
 
 | Setting | Default | Effect |
 |---|---|---|
-| `recordings.enabled` | on | When off, new terminals are not recorded. One that is being recorded goes on until it closes, and old recordings stay. |
+| `recordings.enabled` | on | When off, new terminals and desktops are not recorded. One that is being recorded goes on until it closes, and old recordings stay. |
 | `recordings.retention_days` | 0 (for ever) | Deletes recordings that started more than this many days ago. |
 
 **By default nothing is deleted**, so set a limit, such as 90 days, if space matters.
@@ -114,8 +119,8 @@ download always comes from the server, which leaves the input out.
 
 2. Stop the server and run the command again. It copies only what is new.
 3. Set `--objects-backend s3` and start the server.
-4. When everything works, delete `recordings`, `release-cache`, `plugin-artifacts` and
-   `bulk-builds` from the data directory, and `releases` if you do not want it there.
+4. When everything works, delete `recordings`, `release-cache`, `plugin-artifacts`,
+   `bulk-builds` and `bulk-files` from the data directory, and `releases` if you do not want it there.
 
 With Compose, run it in the image of the server with the same volume and `.env`; with
 Kubernetes, with `kubectl exec` in the pod.

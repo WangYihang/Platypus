@@ -62,7 +62,7 @@ export function fakeProblems({ role = "admin", empty = false }: { role?: string;
               problem(web, "high", "raid_degraded", "disk md0", "md0 (raid1): 1 missing", 3 * HOUR),
               problem(web, "high", "service_failed", "backup-db.service", "backup-db.service: exit code 1", 3 * HOUR),
               problem(cache, "high", "disk_offline", "disk sdc", "sdc: offline", 2 * DAY),
-              problem(web, "medium", "backup_small", "Database dump", "shop-5h.sql.gz has 2 MiB, the 5 before it about 840 MiB.", 5 * HOUR),
+              problem(web, "medium", "backup_small", "Database dump", "/backup/db/shop-5h.sql.gz of 2026-12-22 00:12 UTC has 2 MiB, the 5 before it about 840 MiB.", 5 * HOUR),
               problem(cache, "medium", "memory_corrected", "memory", "12 corrected errors", 9 * DAY),
               problem(web, "low", "reboot_pending", "boot", "running 6.8.0-49-generic, installed 6.8.0-51-generic", 12 * DAY),
           ];

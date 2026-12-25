@@ -104,6 +104,7 @@ func tlID(e storage.TimelineEvent) string {
 
 func (h *tlHost) filter() storage.TimelineFilter {
 	return storage.TimelineFilter{
+		Reach:  storage.AllHosts(),
 		HostID: h.host.ID, ProjectID: h.host.ProjectID, AgentID: h.host.AgentID, Sources: tlSources,
 		AlertKinds: []string{"host_offline"}, UntilUs: (tlAt + 1000) * second, NotActions: []string{"session.start"},
 	}

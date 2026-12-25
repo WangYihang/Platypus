@@ -40,7 +40,7 @@ const NAME_LENGTH = 100;
 // neededPermissions are those of NEEDED that the user has in some project.
 async function neededPermissions(): Promise<PermissionAccess[]> {
     const [all, held] = await Promise.all([getAccess(), listMyPermissions()]);
-    return all.filter((p) => held.includes(p.slug) && (NEEDED as readonly string[]).includes(p.slug));
+    return all.permissions.filter((p) => held.includes(p.slug) && (NEEDED as readonly string[]).includes(p.slug));
 }
 
 // CommandLineTab signs platypus-cli in: its command opens this page, and takes

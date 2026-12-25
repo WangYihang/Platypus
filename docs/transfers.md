@@ -70,6 +70,44 @@ start again. It is also a 409 if somebody pressed **Cancel** while it ran. The d
 of most hosts is exact to a second: a change of equal size within the same second
 is not noticed. An archive of a folder cannot go on.
 
+## One file to many hosts
+
+Tick hosts under *Hosts* and choose **Send file…**, or use **Bulk actions (N)** for a tag. The file goes to the same
+path on each of them: the same `nginx.conf` on 10 web hosts, say. It becomes a [bulk task](hosts.md#bulk-tasks), whose page
+says for each host what was done. For Linux hosts with an updated agent; needs `files:write`. The dialog names the other
+hosts and leaves them out.
+
+- **Five hosts at a time, and none after a failure** (but for `copies_blocked`). So a wrong file reaches few hosts. Send it to the rest with **Retry…**.
+- **The old file is kept** in the folder `.platypus` beside it, as `nginx.conf.20261224-201500~`, for root only. **Restore old
+  file…** on the page of the task puts it back, unless the file was changed since. Nothing deletes these copies. Where
+  there was no file before, the new one stays.
+- A host that has the same file already, with the owner and mode you ask for, is not changed.
+- The folder must exist. A path that ends in `/` gets the name of your file. If the path is a symbolic link, the link stays
+  and the file behind it is replaced. The link of an ordinary user is followed only to a folder of that user.
+- **Owner and mode** stay as they were, unless you give others; a new file belongs to root and gets 0644. The file
+  has them before it takes its place. Others can be given only in a folder that nobody but root can write to.
+- **The server keeps the file**, unlike that of any other upload: at most 64 MiB, encrypted with the
+  [KEK](configuration.md#the-ca-key-encryption-key), until 7 days after the task ended. Until then **Retry…** sends it to
+  hosts that were offline. No [backup](backup.md) has it. A project can keep 1 GiB of such files,
+  with those on their way. One that no task takes goes after an hour.
+- If the server stops in the middle, the host shows as **Unknown**. It may keep a hidden `.platypus-upload-….part`, for root
+  only. **Retry…** sends the file again, **Restore old file…** makes sure of the old one; the agent deletes the part after a day.
+- No program is told of the new file. Use **Run command…** on the same hosts, such as
+  `nginx -t && systemctl reload nginx`.
+- Programs that read a folder of settings, such as nginx, cron, sudo or logrotate, do not look into `.platypus`. One does:
+  Apache, if it is told to `Include` a whole folder without a pattern such as `*.conf`.
+
+| Code | What to do |
+|---|---|
+| `no_folder`, `not_a_file` | The folder is not there, or the path is a folder, a device, a link that leads nowhere, or one of an ordinary user that leads to a folder of somebody else. Nothing was changed |
+| `no_owner`, `open_folder` | The host has no such user or group, or others than root can write to the folder. Leave owner and mode empty there |
+| `no_copy` | The old file could not be kept, so it was not replaced |
+| `copies_blocked` | `.platypus` is a link or belongs to somebody else, so nothing was changed. Look who made it. The other hosts go on |
+| `target_changed`, `copy_lost` | Somebody changed the file, its path or its copy meanwhile. Look at it first |
+| `no_space`, `denied` | The disk is full, or the plugin that writes files is missing or may not write there |
+| `needs_agent_upgrade`, `not_root`, `unsupported` | Upgrade the agent; it has to run as root, on Linux, to set an owner |
+| `file_gone` | The 7 days are over. Send the file again |
+
 ## On a phone
 
 ![The transfers drawer on a phone, with an upload that waits for its file](screenshots/transfers-phone.webp)

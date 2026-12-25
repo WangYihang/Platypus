@@ -95,10 +95,10 @@ func (h *HostsHandler) RefreshHostPackageAudit(c *gin.Context) {
 // CheckHostPackageFiles handles POST /projects/:pid/hosts/:hid/package-audit/check-files.
 //
 // @Summary     Compare the host's programs and libraries with their packages now
-// @Description Has the package manager read every installed file, which can take over a
-// @Description minute, and stores which programs and libraries differ, as items of the types
+// @Description Has the package manager read every installed file, which can take
+// @Description minutes, and stores which programs and libraries differ, as items of the types
 // @Description file_check and changed_file. They stay until the next check. A check that
-// @Description fails or takes too long stores nothing. Rate limited.
+// @Description fails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.
 // @ID          check_host_package_files
 // @Tags        inventory
 // @Produce     json
@@ -107,7 +107,7 @@ func (h *HostsHandler) RefreshHostPackageAudit(c *gin.Context) {
 // @Success     200 {object} operations.PackageFileCheck
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
-// @Failure     409 {object} errorJSON "nothing collected yet, plugin missing or too old, or collection disabled by policy"
+// @Failure     409 {object} errorJSON "nothing collected yet, plugin missing or too old, a check is running, or collection disabled by policy"
 // @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/package-audit/check-files [post]

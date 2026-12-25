@@ -228,11 +228,11 @@ func previewProblems(ctx context.Context, db *storage.DB, r rule, out *Preview) 
 			f.Kinds = append(f.Kinds, kind)
 		}
 	}
-	counts, err := db.Problems().Count(ctx, f)
+	counts, err := db.Problems().Count(ctx, storage.AllHosts(), f)
 	if err != nil {
 		return err
 	}
-	found, _, err := db.Problems().List(ctx, f, false, storage.PageOpts{Limit: previewExamples})
+	found, _, err := db.Problems().List(ctx, storage.AllHosts(), f, false, storage.PageOpts{Limit: previewExamples})
 	if err != nil {
 		return err
 	}

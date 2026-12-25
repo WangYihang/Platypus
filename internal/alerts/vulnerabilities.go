@@ -84,7 +84,7 @@ func (r *rule) newVulnerable(base *vulnerabilitiesBaseline, found []storage.Host
 		ids[v.Package] = append(ids[v.Package], v.ID)
 	}
 	for name, f := range now {
-		f.detail = sentence.Of("problem_detail", "%s.", "detail", strings.Join(ids[name], ", "))
+		f.detail = sentence.Of("vulnerability_ids", "%s.", "names", strings.Join(ids[name], ", "))
 		if more := len(ids[name]) - 3; more > 0 {
 			f.detail = sentence.Of("and_more", "%s and %d more.", "names", strings.Join(ids[name][:3], ", "), "more", more)
 		}
@@ -122,7 +122,7 @@ func (in *input) endVulnerable(base, next *vulnerabilitiesBaseline, out *storage
 func previewVulnerabilities(ctx context.Context, db *storage.DB, r rule, out *Preview) (err error) {
 	f := storage.VulnerabilityFilter{ProjectID: r.ProjectID, Scope: r.Scope, Severities: r.severities(), Repaired: true}
 	var found []storage.HostVulnerablePackage
-	found, out.Found, out.Hosts, err = db.Vulnerabilities().OnHosts(ctx, f, previewExamples)
+	found, out.Found, out.Hosts, err = db.Vulnerabilities().OnHosts(ctx, storage.AllHosts(), f, previewExamples)
 	for _, v := range found {
 		out.Examples = append(out.Examples, example(v.HostID, v.Hostname, sentence.Of("vulnerabilities_in", "Vulnerabilities in %s", "package", v.Package),
 			sentence.Of("severity", "%s", "severity", v.Severity)))

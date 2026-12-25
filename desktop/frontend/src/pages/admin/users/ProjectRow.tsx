@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import EndField from "@/components/EndField";
+import HostsField from "@/components/HostsField";
 import OptionSelect from "@/components/OptionSelect";
 import RoleSelect from "@/components/RoleSelect";
 import type { Project } from "@/lib/api";
@@ -9,6 +11,9 @@ import { useT } from "@/i18n";
 export interface ProjectRole {
     project_id: string;
     role: string;
+    ends_at?: string;
+    /** The tags of the hosts they see; undefined for every host. */
+    host_tags?: string[];
 }
 
 export const NEW_ROW: ProjectRole = { project_id: "", role: "viewer" };
@@ -47,7 +52,7 @@ export default function ProjectRow({
                         options={projects
                             .filter((p) => p.id === value.project_id || !taken.includes(p.id))
                             .map((p) => ({ value: p.id, label: p.name }))}
-                        onChange={(project_id) => onChange({ ...value, project_id })}
+                        onChange={(project_id) => onChange({ ...value, project_id, host_tags: undefined })}
                     />
                 </div>
                 <RoleSelect
@@ -62,6 +67,13 @@ export default function ProjectRow({
                 {children}
             </div>
             {role?.description && <p className="text-xs text-text-muted">{role.description}</p>}
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+                {t("common:end.label")}
+                <EndField value={value.ends_at} onChange={(ends_at) => onChange({ ...value, ends_at })} />
+            </div>
+            {value.project_id && (
+                <HostsField key={value.project_id} projectID={value.project_id} value={value.host_tags} onChange={(host_tags) => onChange({ ...value, host_tags })} />
+            )}
         </div>
     );
 }

@@ -144,7 +144,7 @@ func TestBulkTaskPermissions(t *testing.T) {
 		t.Error("a kind this server does not know is listed")
 	}
 	svc.bulk.adopt(ctx, nil)
-	if h, err := f.db.BulkTasks().Host(ctx, "future", 0); err != nil || h.State != storage.BulkQueued {
+	if h, err := f.db.BulkTasks().Host(ctx, storage.AllHosts(), "future", 0); err != nil || h.State != storage.BulkQueued {
 		t.Errorf("its host = %+v, %v; want untouched", h, err)
 	}
 }

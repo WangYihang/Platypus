@@ -31,7 +31,7 @@ func readEvent(at time.Time) *storage.Activity {
 
 func listAll(t *testing.T, db *storage.DB) []*storage.Activity {
 	t.Helper()
-	got, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{Limit: storage.MaxActivityListLimit})
+	got, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Limit: storage.MaxActivityListLimit})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestActivities_SearchFTS(t *testing.T) {
 		{"  ", []string{"upload.file", "user.create", "download.file", "command.exec"}}, // blank = no filter
 	}
 	for _, tc := range cases {
-		got, _, err := db.Activities().List(ctx, storage.ActivityFilter{Search: tc.q})
+		got, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Search: tc.q})
 		if err != nil {
 			t.Fatalf("List(q=%q): %v", tc.q, err)
 		}
@@ -309,7 +309,7 @@ func TestActivities_SearchFTSStaysInSync(t *testing.T) {
 	ctx := context.Background()
 	search := func(q string) int {
 		t.Helper()
-		got, _, err := db.Activities().List(ctx, storage.ActivityFilter{Search: q})
+		got, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Search: q})
 		if err != nil {
 			t.Fatalf("List(q=%q): %v", q, err)
 		}
@@ -373,18 +373,18 @@ func TestActivities_CountCapped(t *testing.T) {
 	}
 	record(t, db, &storage.Activity{Category: storage.CategoryAdmin, Action: "user.create", TargetLabel: "dave"})
 
-	n, capped, err := db.Activities().Count(ctx, storage.ActivityFilter{})
+	n, capped, err := db.Activities().Count(ctx, storage.AllHosts(), storage.ActivityFilter{})
 	if err != nil {
 		t.Fatalf("Count: %v", err)
 	}
 	if !capped || n != storage.ActivityCountCap {
 		t.Fatalf("Count = %d, capped=%v; want %d, true", n, capped, storage.ActivityCountCap)
 	}
-	n, capped, err = db.Activities().Count(ctx, storage.ActivityFilter{Search: "bulk"})
+	n, capped, err = db.Activities().Count(ctx, storage.AllHosts(), storage.ActivityFilter{Search: "bulk"})
 	if err != nil || !capped || n != storage.ActivityCountCap {
 		t.Fatalf("Count(q=bulk) = %d, %v, %v; want cap, true, nil", n, capped, err)
 	}
-	n, capped, err = db.Activities().Count(ctx, storage.ActivityFilter{Search: "dave"})
+	n, capped, err = db.Activities().Count(ctx, storage.AllHosts(), storage.ActivityFilter{Search: "dave"})
 	if err != nil || capped || n != 1 {
 		t.Fatalf("Count(q=dave) = %d, %v, %v; want 1, false, nil", n, capped, err)
 	}

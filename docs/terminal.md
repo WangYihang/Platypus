@@ -32,12 +32,65 @@ The browser remembers the last shell that started, for each host, and
 uses it for the next terminal there. **Default** goes back to the list
 above. A remembered shell that no longer starts is forgotten.
 
+In a container of the host, [the button in the list of containers](inventory/software.md#container-terminal)
+opens the shell.
+
+## How long a terminal stays open
+
+As long as you like, also in a tab in the background. It ends when you close it, sign
+out, lose the permission, or when the agent or the server restarts.
+
+Your sign-in ends 24 hours after you last used the web UI. An open terminal or
+[remote desktop](remote-desktop.md) counts as use. 30 days after you signed in it ends in
+any case, and what is open ends with it.
+
+## Sharing a terminal
+
+A colleague can look on at your running terminal, and type in it if you allow it.
+
+1. Select **Share** in the bar of the terminals, then **Start sharing**, and send the link.
+2. Who opens it sees the screen as it is and everything that comes after, in the size of your
+   window. The lines above the screen stay with you, and so does what you type unless the
+   terminal shows it. Up to 10 people can look on; the bar says how many, and the button who.
+3. To type, they select **Ask to type**, and you answer above your terminal. One person at a
+   time types beside you. **Take back** ends it at once.
+
+The link is no key: it opens only for somebody who can sign in and has `hosts:read` and
+`recordings:read` in the project. To type they need `hosts:exec` on the host themselves. Their
+keys go to your shell, with its user, so allow it only to people you would give that shell.
+Somebody whose role [names a user of the host](permissions.md#a-user-of-the-hosts-for-a-role) types only in a
+terminal that runs as that user; in any other they can look on.
+
+The right to type also ends when either of you closes the page or loses the connection, and
+when they lose a permission. **Stop sharing** sends everybody away; the terminal stays open.
+Files with `sz` and `rz` go to and from your browser only.
+
+An administrator (`projects:settings`) sees **Look on** and **End** beside each terminal under
+[*Working on this host now*](hosts.md#who-works-on-a-host), shared or not. You see the name of who
+looks on, and of who ended it. A terminal of the command line has no page that could show a
+name, so nobody can look on there.
+
+The recording shows who typed: the player has the name of a guest before their keys. The
+activity log has `shell.share`, `shell.unshare`, `shell.join`, `shell.leave`,
+`shell.typing_begin`, `shell.typing_end` and `shell.end_by_other`.
+
+### When somebody restarts what you work on
+
+A line above your terminal says when a colleague restarts or stops a service, a container or
+the host, installs updates, or upgrades, stops or removes the agent. It comes as they begin.
+
 ## Recordings
 
 A recording holds what the terminal showed and what was typed. Everybody with
 `recordings:read` in the project can play and download what it showed; the
 built-in roles Viewer, Operator and Admin have it. See
 [turning recording off and how long recordings are kept](object-storage.md#turning-recording-off-and-retention).
+
+The bar of the terminals says whether the open one is recorded. A terminal also opens
+when its recording cannot begin, for example because the disk is full: the bar says so,
+and the activity log has a row `shell.unrecorded`. If the server cannot write for a while
+later on, the player has a mark on the time line where something is missing, and the
+details of the recording say for how long.
 
 ### What was typed
 
@@ -47,8 +100,9 @@ you can give it to other roles and tokens. It covers all recordings, old ones to
 
 Who has it sees **Download with input** beside the normal download. That file is
 complete: in asciinema's format, the lines with `"i"` are the input. The player on
-the page shows the screen only. Each download with input is in the activity log as
-`recording.input_read`, and so is one that was refused.
+the page shows them the keys at the lower edge while it plays; **Show keys** below it
+hides them. Each look at the input, played or downloaded, is in the activity log as
+`recording.input_read`, and so is one that was refused. All others see the screen only.
 
 In the API, `GET .../recordings/{id}/cast` is the screen, for everybody, and
 `GET .../recordings/{id}/cast_with_input` the complete file.
@@ -99,6 +153,8 @@ A message says why:
   replaced the one the terminal ran on. Once in a while that is a network
   that dropped and came back.
 - **The project was deleted**, and the host with it (close code 4004, `ended`).
+- **Somebody ended it**: an administrator of the project, whose name you see (close code 4004,
+  `ended_by:` and the name).
 - **Your access ended** (close code 4004, `access_ended`): you signed out,
   your session or token was revoked or expired, or your role no longer has
   `hosts:exec` in the project. An open terminal is checked every 15 seconds.

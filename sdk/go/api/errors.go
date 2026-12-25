@@ -21,11 +21,13 @@ var (
 	ErrNotFound  = errors.New("not found")
 	ErrOffline   = errors.New("offline")
 	ErrForbidden = errors.New("forbidden")
+	ErrNotRun    = errors.New("the command did not run")
 )
 
 // A file that is there already is the same error as on this computer.
 var codeErrors = map[Code]error{
 	CodeNotFound: ErrNotFound, CodeOffline: ErrOffline, CodeForbidden: ErrForbidden, CodeAlreadyExists: fs.ErrExist,
+	CodeNotRun: ErrNotRun,
 }
 
 // Error is a refusal or a failure that the server answered with. When there
@@ -55,8 +57,8 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("%d %s: %s", e.Status, code, e.Message)
 }
 
-// Is lets errors.Is compare e with ErrNotFound, ErrOffline, ErrForbidden and
-// fs.ErrExist.
+// Is lets errors.Is compare e with ErrNotFound, ErrOffline, ErrForbidden,
+// ErrNotRun and fs.ErrExist.
 func (e *Error) Is(target error) bool { return target != nil && codeErrors[e.Code] == target }
 
 // IsCode reports whether err is an Error with this code.

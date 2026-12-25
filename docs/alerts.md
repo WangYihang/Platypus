@@ -26,7 +26,7 @@ A rule says what opens an alert. Every project has these sixteen, under *Alerts 
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](inventory/changes.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](inventory/changes.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
 | Different machine (`machine_changed`) | a host reports [other hardware](agent-link.md#how-a-machine-is-recognised) than before | medium | no |
-| Scheduled script failed (`script_failed`) | a [scheduled run of a script](scripts.md#schedule) fails on a host, or the schedule stops because who saved the script last may no longer run commands | medium | yes |
+| Scheduled script failed (`script_failed`) | a [scheduled run of a script](scripts.md#schedule) fails on a host, or a script fails on a [new host](scripts.md#new-hosts), or it stops running by itself because who saved it last may no longer run commands | medium | yes |
 
 Six are off: four because on many hosts they would alert every day, *Different machine* because VMs that are
 moved or restored can change their hardware on purpose, and *Host connected through another* as that is how it is meant to work.
@@ -59,7 +59,7 @@ somebody marks the problem as expected under *Inventory → Problems*.
 updated, or its vulnerabilities are marked as expected.
 
 **Scheduled script failed** (`script_failed`) opens one alert for each script, not for each host, and names up to 10 of the
-hosts. It ends with the next scheduled run without failures. The rule is for all scripts, so it has no hosts to
+hosts. It ends with the next scheduled run without failures. Failures on new hosts are an alert of their own, which ends once the script has succeeded there. The rule is for all scripts, so it has no hosts to
 choose. Reading it takes `hosts:exec`.
 
 When one collection finds more than 10 new problems, new things of a kind or changed files, they are one alert.
@@ -97,7 +97,7 @@ minute, for memory up to two. How old the data is depends on how often it is
 | Data | Collected |
 |---|---|
 | Services | every 5 minutes (`inventory.services_interval_minutes`) |
-| Logins, SSH keys, watched files, network security, hardware | every hour (`inventory.access_interval_hours`), and when an agent connects |
+| Logins, SSH keys, watched files, network security, hardware | every hour (`inventory.access_interval_hours`), and when an agent connects after a longer time |
 | Autostart, containers, credential files, updates, Git repositories | once a day (`inventory.schedule_interval_hours`) |
 | Security scan | only when you start one |
 
@@ -119,7 +119,7 @@ more, [use a webhook](alert-webhook.md).
 
 | State | Meaning |
 |---|---|
-| `open` | Nobody has dealt with it |
+| `open` | Nobody has acknowledged it. [Somebody may work on it](#who-works-on-an-alert) |
 | `acknowledged` | Somebody has seen it. It stays quiet unless the finding gets more severe |
 | `resolved` | It is over, or its rule was switched off, or the host was archived or deleted |
 
@@ -132,6 +132,25 @@ more, [use a webhook](alert-webhook.md).
 
 Alerts are kept for ever. To delete finished ones after some days, set `alerts.retention_days` under
 *Admin → Settings*.
+
+## Who works on an alert
+
+When five people get the same message, one chooses *Take*. The list then shows their name in place of the state,
+so the others need not look.
+
+- **Taking is not acknowledging.** *Take* says "I am working on it" and the alert stays open. *Acknowledge* says "seen,
+  nothing more to do".
+- Only an open alert that nobody has can be taken. In the details of one that somebody else has, *Take over* makes it
+  yours. *Give back* is only for whoever has it. There is no time limit.
+- The name stays when the alert is over, and counts again if it comes back within an hour. An alert that was
+  acknowledged and then got more severe has nobody.
+
+**Comments** are in the details: write what the cause was and what you did. The next time the same happens on the
+same host, they are shown there as *Comments from last time*. Everyone who may see the alert can read them, so enter no
+passwords. A comment is plain text of up to 2,000 characters, and an alert has up to 100. It cannot be
+changed; you can delete your own, and an admin every one.
+
+On the command line: `platypus-cli alert take`, with `--take-over` or `--release`.
 
 ## Mutes
 
@@ -170,15 +189,21 @@ When the mute ends:
 
 ![Channels of a project: Slack, a service that gets JSON, whose last message failed with HTTP 503, and a Feishu bot that is turned off](screenshots/alert-channels.webp)
 
-([On a phone](screenshots/alert-channels-phone.webp))
+![The channels on a phone](screenshots/alert-channels-phone.webp)
 
 A project can have 20 channels. **Messages name hosts, accounts, IP addresses and
 key fingerprints.** When messages do not arrive, a red note over the alerts tells everybody.
 
+Each channel has a language, English or Chinese, for all its messages, mails and tests too. A new one starts with the language you use
+the web UI in; one made through the API without a `language` is in English. Names, times in UTC and text of programs on the host
+stay as they are. Webhook (JSON) is for programs and always in English.
+
 ### What is sent
 
-- One message when an alert opens, and one when it has been over for 10 minutes. Nothing when somebody
-  acknowledges it.
+- One message when an alert opens, and one when it has been over for 10 minutes.
+- One when somebody [takes it](#who-works-on-an-alert), after about 30 seconds and without a sound where the channel can
+  do that, and one when they give it back, as urgent as the alert. Only channels that were told of the alert get
+  them. Nothing when somebody takes it over, acknowledges it or comments.
 - At most one message in 30 seconds, with everything since the last one, the most severe first. It has
   up to 50 lines and says how many alerts there are.
 - The same on three or more hosts is one line: `12 hosts offline: web-01, web-02, web-03 and 9 more`. The same means one
@@ -220,6 +245,33 @@ Under *Tell also when* you can choose more:
 - A plugin installed on many hosts at once is one `bulk_task.ended`.
 - To choose an event you also need `activity:read`; for `enrollment_token.created` `hosts:enroll`, and
   for `inspection.ended` `inventory:read`.
+
+### Weekly summary
+
+Switch on *Send a weekly summary* in a channel and choose the weekday, the time and the time zone. Once a week one message
+says what the project needs, each with a link:
+
+- **Disks nearly full**: hosts with a disk that is at least 90% full, the fullest first.
+- **Security updates not installed**: from the daily [package check](inventory/software.md#updates-and-package-trust), most first.
+- **Alerts of the week**: how many opened in the last 7 days, how many of them are still active, and the most frequent rule.
+- **Offline for more than a day**: these hosts are in none of the other lists.
+
+It names three hosts of each and counts the rest. What there is nothing to tell of is left out, and when all is well one
+line says so. Hosts whose disks or updates are not known are named, so that nobody takes them for healthy.
+
+**In a mail** the summary has the numbers, the first three things to do and a PDF with the whole lists: what to do first, the disks and how they
+changed in a week, the updates, the alerts by day and by rule, all that are still open and who works on them, and the hosts that
+are offline or without data. *Attach a PDF report* is on when you switch on the summary.
+
+- The PDF names all hosts concerned, up to 200 in a list. Think of who gets the mail, and to whom it may be forwarded.
+- Without the PDF the mail names the hosts as other channels do. So it does when the PDF cannot be made or is larger than 5 MB; it then says so.
+- A week with nothing to report has no PDF. The server does not keep the PDFs.
+
+For all channels:
+
+- ntfy, Gotify and Bark get only the counts, without a sound where the app can do that.
+- If the server is off at that time, the summary comes later, up to a day. After that it is left out until the next week.
+- It is off at first. To switch it on you also need `hosts:read` and `inventory:read`.
 
 ### Details of hosts
 
@@ -309,9 +361,12 @@ The operator sets the mail server, then admins of projects can enter recipients:
 always checked, and a server without STARTTLS gets no mail with `starttls`.
 
 - A channel sends at most one mail in 5 minutes.
+- The logo comes with the mail. Nothing is fetched when somebody opens it, so nobody learns of it.
 - Each recipient counts as one mail, and tests count too. At the limit the channel shows until when it waits;
   the alerts come in the next mail.
 - Recipients see each other and are not asked before.
+- **The addresses do not follow the members of the project.** Somebody who leaves it keeps getting the mails, with the PDF of the
+  weekly summary, until an admin removes the address from the channel.
 
 ### Addresses
 
@@ -354,11 +409,11 @@ again later and never sends directly. Without a proxy, a host name in that setti
 | Permission | Allows | Held by |
 |---|---|---|
 | `hosts:read` | read alerts and rules | viewer, operator, admin |
-| `alerts:ack` | acknowledge and mute alerts | operator, admin |
-| `alerts:manage` | change rules and channels, send a test, send a failed message again | admin |
+| `alerts:ack` | acknowledge, take and mute alerts, comment on them | operator, admin |
+| `alerts:manage` | change rules and channels, send a test, send a failed message again, delete comments of others | admin |
 
 You see only alerts about data that you may read: keys, health, services, backups, vulnerabilities, new things and
 watched files need `inventory:read`, the two login rules `inventory:history`. The activity log has who
-acknowledged or muted an alert or changed a rule or channel.
+acknowledged, took, gave back or muted an alert, commented on it, or changed a rule or channel.
 
 Scripts can use the [REST API](api.md), and AI agents can read alerts and rules ([MCP](mcp.md#tools)).

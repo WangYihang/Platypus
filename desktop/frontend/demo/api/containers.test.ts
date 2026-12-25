@@ -23,10 +23,11 @@ describe("a container", () => {
     });
     it("gives the lines from a time on", async () => {
         const all = await logs("lines=50");
-        const since = all[40]!.time;
+        // How many there are depends on the hour.
+        const since = all[Math.floor(all.length / 2)]!.time;
         const later = await logs(`lines=1000&since=${since}`);
         expect(later[0]!.time).toBe(since);
-        expect(later.length).toBeGreaterThanOrEqual(10);
-        expect(later.length).toBeLessThan(50);
+        expect(later.length).toBeGreaterThanOrEqual(Math.floor(all.length / 2));
+        expect(later.length).toBeLessThan(all.length);
     });
 });

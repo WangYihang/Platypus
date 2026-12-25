@@ -33,10 +33,17 @@
             "deleteOne": "删除 {{role}}",
             "newSubtitle": "角色就是一份清单，写明可以做哪些事。",
             "where": "可以用在哪里",
-            "slugNote": "给程序用。使用小写字母、数字和连字符，创建后不变。"
+            "slugNote": "给程序用。使用小写字母、数字和连字符，创建后不变。",
+            "hostUser": "主机上的用户",
+            "agentUser": "agent 的用户，通常是 root",
+            "hostUserNote": "终端、命令、脚本和 Linux 上的文件都以这个用户的身份操作；主机上没有它时会拒绝，不会改用 root。服务，以及其他系统上的文件，会被拒绝。不受限制的有：主机资产、报告、端口转发和远程桌面。属于 docker 组或可以用 sudo 执行任何命令的用户能成为 root。"
         }
     },
     "users": {
+        "joined": {
+            "title": "加入方式",
+            "link": "{{user}} 的邀请链接"
+        },
         "new": {
             "usernameRequired": "填写用户名",
             "roleRequired": "选择角色",
@@ -92,7 +99,12 @@
             "title": "重置密码",
             "description": "这个用户的所有登录都会失效。",
             "do": "重置",
-            "password": "新密码"
+            "password": "新密码",
+            "of": "重置 {{user}} 的密码",
+            "how": "设置方式",
+            "byLink": "发链接",
+            "linkDescription": "对方用链接在 24 小时内设置新密码。设置后，原有的登录和令牌失效；在那之前什么都不变。",
+            "factorStays": "第二步验证不变，登录时仍然需要验证码。"
         },
         "subtitle": "管理谁可以登录、能做什么",
         "counts": "共 {{n}} 个，其中 Admin {{admins}} 个，Operator {{operators}} 个",
@@ -157,7 +169,7 @@
             "ready": "备份文件已生成：{{size}}",
             "counts": "下载之后才计为“上次备份”。",
             "readyMeta": "由 {{user}} 创建，<time/>。文件会自动删除：<expires/>。",
-            "withRecordings": "包含终端录像。",
+            "withRecordings": "包含录像。",
             "download": "下载",
             "delete": "删除",
             "deleteTitle": "删除这个备份？",
@@ -172,7 +184,7 @@
                 "passwordHint": "至少 {{count}} 个字符。没有它，备份就毫无用处，而且谁也找不回来：请保存到密码管理器里。",
                 "repeat": "再输入一次密码",
                 "mismatch": "两次输入的密码不一致。",
-                "recordings": "包含终端录像",
+                "recordings": "包含录像",
                 "recordingsHint": "录像可能很大。",
                 "submit": "开始备份"
             },
@@ -245,7 +257,7 @@
             "distributor": "agent 分发",
             "audit": "审计日志",
             "plugins": "插件",
-            "recordings": "终端录像",
+            "recordings": "录像",
             "bulk_tasks": "批量任务",
             "alerts": "告警",
             "resumable": "可续传的任务",
@@ -258,6 +270,7 @@
             "metrics": "用量",
             "tunnels": "端口转发",
             "vulnerabilities": "已知漏洞",
+            "desktops": "远程桌面",
             "relay": "经由其他主机连接",
             "backup": "备份",
             "updates": "新版本"
@@ -301,7 +314,7 @@
             "enrollment.require_approval": "需要管理员批准",
             "plugins.allow_unknown_publishers": "允许未知的插件发布者",
             "plugins.official_index": "官方插件目录",
-            "recordings.enabled": "录制终端会话",
+            "recordings.enabled": "录制终端和远程桌面",
             "recordings.retention_days": "保留时间（天）",
             "reports.retention_days": "主机报告保留时间（天）",
             "inspections.retention_days": "巡检运行保留时间（天）",
@@ -310,6 +323,7 @@
             "metrics.interval_minutes": "间隔（分钟）",
             "metrics.minutes_retention_days": "详细用量保留时间（天）",
             "metrics.hours_retention_days": "每小时用量保留时间（天）",
+            "desktops.enabled": "远程桌面",
             "relay.enabled": "通过其他主机连接主机",
             "tunnels.enabled": "端口转发",
             "tunnels.max_per_user": "每个用户的隧道数",
@@ -350,7 +364,7 @@
             "enrollment.require_approval": "开启后，新注册的 agent 先处于待批准（`pending`）状态，管理员批准后才能连接。用 auto_approve=true 创建的注册令牌不受此限制。",
             "plugins.allow_unknown_publishers": "关闭时，签名密钥不受信任的插件会被拒绝安装。受信任的密钥在“插件发布者”里管理；系统密钥和插件市场列出的密钥默认受信任。新部署的服务端默认关闭；从没有这项设置的旧版本升级来的，默认开启。",
             "plugins.official_index": "开启后，“插件市场”页会列出官方目录里的插件，服务端每天向 Platypus 网站获取一次列表。网站会看到这台服务端的地址。如果用 PLATYPUS_PLUGIN_INDEX 设置了插件索引，则使用那个索引。",
-            "recordings.enabled": "关闭后，新的终端会话不再录制，也不会出现在“录像”里。正在录制的会话会录完，已有的录像仍可以查看。",
+            "recordings.enabled": "关闭后，新的终端会话不再录制，也不会出现在“录像”里；远程桌面也不录像，打开之前页面会说明。正在录制的会话会录完，已有的录像仍可以查看。",
             "recordings.retention_days": "删除开始时间早于这么多天的录像（包括对象存储里的录像文件）。每小时检查一次，正在录制的不会删除。0（默认）= 永久保留；一般设为 90 比较合适。",
             "reports.retention_days": "删除生成超过这么多天的主机报告。每小时检查一次。0（默认）= 永久保留。",
             "inspections.retention_days": "删除结束超过这么多天的巡检运行和结果。每小时检查一次。0（默认）= 永久保留。每次运行，每台主机存一行，每个没有通过的检查项再存一行：1,000 台主机每天运行一次，每台有两个没通过，一年大约增加 110 万行。",
@@ -359,6 +373,7 @@
             "metrics.interval_minutes": "每隔多久记录一次每台主机的 CPU、内存、磁盘和网络用量，最长 60 分钟。0 = 不记录。",
             "metrics.minutes_retention_days": "过了这么多天，每小时只保留一个平均值和一个最大值。0 = 全部永久保留。",
             "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。",
+            "desktops.enabled": "允许已开启此功能的项目在浏览器中显示主机的桌面。关闭后，所有打开的桌面都会结束。",
             "relay.enabled": "允许已开启此功能的项目中的主机，为无法连接服务端的主机转接。关闭后，这些主机会离线。",
             "tunnels.enabled": "开启了端口转发的项目，可以通过自己的主机转发到项目允许的目标。关闭后，所有打开的隧道都会结束。",
             "tunnels.max_per_user": "每个用户最多能同时打开多少条隧道。0 = 不限。",
@@ -371,5 +386,44 @@
             "vulnerabilities.download": "开启“已知漏洞”后，每天从 osv-vulnerabilities.storage.googleapis.com 和 security-metadata.canonical.com 下载一次主机所用发行版的数据文件。这两个网站会看到这台服务端的地址。关闭后，只读取有人放到数据目录下 vulnerabilities 目录中的文件。",
             "updates.notice": "服务端每天向 GitHub 查询一次 Platypus 有哪些版本。请求里不包含这台服务端的任何信息，但 GitHub 会看到请求来自哪个地址。"
         }
+    },
+    "links": {
+        "title": "未使用的链接",
+        "whenUsed": "链接是什么时候用的，可以在活动日志里查到。",
+        "how": "加入方式",
+        "invite": "发邀请链接",
+        "typePassword": "自己设置密码",
+        "description": "对方打开链接后，自己填写用户名和密码。",
+        "recipient": "给谁",
+        "recipientHint": "只用来在列表里认出这个链接。用户名和密码由对方自己填。",
+        "recipientRequired": "填写给谁",
+        "noAdministrator": "管理员角色不能通过邀请给出：先邀请，等对方加入后再修改角色。",
+        "create": "创建链接",
+        "made": {
+            "invitation": "邀请链接已创建",
+            "password": "设置新密码的链接已创建",
+            "description": "发给 {{recipient}}。只能用一次，{{until}} 前有效。",
+            "invitationNote": "谁拿到它，谁就能加入，所以只发给本人。发错了可以在列表里撤回。",
+            "passwordNote": "谁拿到它，谁就能设置密码，所以先确认是本人要的，也只发给本人。发错了可以在列表里撤回。"
+        },
+        "kind": "用途",
+        "kinds": {
+            "invitation": "邀请",
+            "password": "设置新密码"
+        },
+        "gives": "会得到",
+        "givesPassword": "新密码",
+        "noProject": "没有项目",
+        "madeBy": "创建人",
+        "nobody": "已删除的用户",
+        "until": "有效期到",
+        "refused": {
+            "maker": "不能使用：{{user}} 已没有这个权限",
+            "changed": "不能使用：其中的角色、项目或用户变了"
+        },
+        "takeBack": "撤回",
+        "takeBackTitle": "撤回给 {{recipient}} 的链接？",
+        "takeBackNote": "链接马上失效，之后可以再创建一个。",
+        "takenBack": "链接已撤回"
     }
 }

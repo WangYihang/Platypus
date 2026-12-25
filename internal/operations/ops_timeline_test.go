@@ -284,7 +284,7 @@ func TestHostTimelineAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec.Close()
-	rows, _, err := f.db.Activities().List(context.Background(), storage.ActivityFilter{Actions: []string{"timeline.view"}})
+	rows, _, err := f.db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"timeline.view"}})
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("%v, %v", rows, err)
 	}

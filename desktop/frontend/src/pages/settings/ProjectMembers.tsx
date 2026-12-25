@@ -3,6 +3,9 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 
+import EndDialog from "@/components/EndDialog";
+import HostsDialog from "@/components/HostsDialog";
+import HostLimitText from "@/components/HostLimitText";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import { field } from "@/components/tableField";
@@ -21,9 +24,12 @@ import {
     removeProjectMember,
 } from "@/lib/api";
 import { useCurrentProject } from "@/layout/ProjectShell";
+import { getSessionUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
+import { limitText } from "@/lib/hostLimit";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { clockTime, fromNow } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
 import { roleName, useMemberChange, useProjectRoles } from "@/lib/useRoles";
 import { useTableState } from "@/lib/useTableState";
@@ -46,6 +52,8 @@ export default function ProjectMembers() {
     const { data: roles } = useProjectRoles(project.id);
     const [addOpen, setAddOpen] = useState(false);
     const [pendingRemove, setPendingRemove] = useState<ProjectMember | null>(null);
+    const [moveEnd, setMoveEnd] = useState<ProjectMember | null>(null);
+    const [hostsOf, setHostsOf] = useState<ProjectMember | null>(null);
 
     const {
         data: members,
@@ -68,10 +76,12 @@ export default function ProjectMembers() {
     const access = useAccess(project.id);
     const canManage = access.can("projects:settings");
     const columns = useMemo(
-        () => (canManage ? managedColumns(t, project.id, roles, setPendingRemove) : memberColumns(t, roles)),
+        () => (canManage ? managedColumns(t, project.id, roles, { hosts: setHostsOf, end: setMoveEnd, remove: setPendingRemove }) : memberColumns(t, roles)),
         [t, canManage, project.id, roles],
     );
     const state = useTableState(FILTERS, BY_NAME);
+    const me = getSessionUser();
+    const ownEnd = me?.role === "admin" ? undefined : members?.find((m) => m.user_id === me?.id)?.ends_at;
 
     return (
         <>
@@ -105,7 +115,31 @@ export default function ProjectMembers() {
                 />
             </div>
 
-            {addOpen && <AddMemberDialog project={project} members={members} roles={roles} onClose={() => setAddOpen(false)} />}
+            {addOpen && <AddMemberDialog project={project} members={members} roles={roles} maxEnd={ownEnd} onClose={() => setAddOpen(false)} />}
+            {moveEnd && (
+                <EndDialog
+                    user={moveEnd.username}
+                    project={project.name}
+                    endsAt={moveEnd.ends_at}
+                    max={ownEnd}
+                    onSave={(ends) =>
+                        memberChange(project.id, addProjectMember(project.id, { user_id: moveEnd.user_id }, moveEnd.role, ends, moveEnd.host_tags), t("common:end.saved", { user: moveEnd.username }))
+                    }
+                    onClose={() => setMoveEnd(null)}
+                />
+            )}
+
+            {hostsOf && (
+                <HostsDialog
+                    user={hostsOf.username}
+                    project={project}
+                    hosts={hostsOf.host_tags}
+                    onSave={(hosts) =>
+                        memberChange(project.id, addProjectMember(project.id, { user_id: hostsOf.user_id }, hostsOf.role, hostsOf.ends_at, hosts), t("common:hostLimit.saved", { user: hostsOf.username }))
+                    }
+                    onClose={() => setHostsOf(null)}
+                />
+            )}
 
             <RemoveMemberDialog
                 member={pendingRemove}
@@ -124,29 +158,60 @@ const roleColumn = (t: T, roles: readonly RoleChoice[] | undefined): CompleteCol
     filter: { values: (m) => [m.role], label: (role) => translated("common:roles", role, role) },
 });
 
+const hostsColumn = (t: T): CompleteColumn<ProjectMember> =>
+    field("host_tags", t("common:hostLimit.column"), { phone: "below", cell: (m) => <HostLimitText hosts={m} />, text: (m) => limitText(t, m) });
+
+const DAY = 86_400_000;
+const endColumn = (t: T): CompleteColumn<ProjectMember> =>
+    field("ends_at", t("common:end.column"), { phone: "below", cell: (m) => <MemberEnd endsAt={m.ends_at} /> });
+
+function MemberEnd({ endsAt }: { endsAt: string | undefined }) {
+    const t = useT();
+    const [opened] = useState(Date.now);
+    return (
+        <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="md:hidden">{t("common:end.column")}</span>
+            {endsAt ? clockTime(endsAt) : t("common:end.never")}
+            {endsAt && Date.parse(endsAt) - opened < 3 * DAY && <Badge tone="warning">{fromNow(endsAt)}</Badge>}
+        </span>
+    );
+}
+
 const memberColumns = (t: T, roles: readonly RoleChoice[] | undefined): readonly CompleteColumn<ProjectMember>[] => [
     nameColumn(t),
     roleColumn(t, roles),
+    hostsColumn(t),
+    endColumn(t),
 ];
 
 const managedColumns = (
     t: T,
     projectID: string,
     roles: readonly RoleChoice[] | undefined,
-    remove: (member: ProjectMember) => void,
+    change: Record<"hosts" | "end" | "remove", (member: ProjectMember) => void>,
 ): readonly CompleteColumn<ProjectMember>[] => [
     nameColumn(t),
     { ...roleColumn(t, roles), cell: (m) => <MemberRole projectID={projectID} member={m} roles={roles} /> },
+    hostsColumn(t),
+    endColumn(t),
     {
         id: "actions",
         header: t("common:column.actions"),
         actions: true,
         phone: "below",
         cell: (m) => (
-            <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => remove(m)}>
-                <Trash2 />
-                {t("common:actions.remove")}
-            </Button>
+            <div className="flex justify-end gap-1 max-md:justify-start">
+                <Button variant="ghost" size="sm" onClick={() => change.hosts(m)}>
+                    {t("common:hostLimit.change")}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => change.end(m)}>
+                    {t("common:end.change")}
+                </Button>
+                <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => change.remove(m)}>
+                    <Trash2 />
+                    {t("common:actions.remove")}
+                </Button>
+            </div>
         ),
     },
 ];
@@ -166,7 +231,9 @@ function MemberRole({
         try {
             await memberChange(
                 projectID,
-                addProjectMember(projectID, { user_id: member.user_id }, role),
+                // The end and the hosts as shown: if they are no member any more, the
+                // change must not add them again with more.
+                addProjectMember(projectID, { user_id: member.user_id }, role, member.ends_at, member.host_tags),
                 `${member.username} → ${roleName(roles, role)}`,
             );
         } catch (e) {

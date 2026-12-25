@@ -1267,6 +1267,9 @@
         "indirect_through": {
             "text": "它经由 {{host}} 连接。没有其他主机为它转接时，它就会离线。"
         },
+        "indirect_through_another": {
+            "text": "它经由另一台主机连接。没有其他主机为它转接时，它就会离线。"
+        },
         "item_new": {
             "text": "新增：{{name}}"
         },
@@ -1402,6 +1405,9 @@
         "report_check_partial": {
             "text": "检查 {{check}} 没有覆盖全部内容。"
         },
+        "report_collector": {
+            "text": "{{reason}}"
+        },
         "report_collection_failed": {
             "text": "最近一次采集失败：{{error}}"
         },
@@ -1477,6 +1483,9 @@
         "script_failed": {
             "text": "{{name}}：{{hosts}} 台主机中有 {{failed}} 台失败"
         },
+        "script_failed_new": {
+            "text": "“{{name}}”在新主机上失败"
+        },
         "script_failed_on": {
             "text": "{{hosts}}"
         },
@@ -1485,6 +1494,9 @@
         },
         "script_fine": {
             "text": "最近一次运行没有失败。"
+        },
+        "script_new_fine": {
+            "text": "已经没有它失败的新主机。"
         },
         "script_runs_again": {
             "text": "定时已重新开启。"
@@ -1551,6 +1563,9 @@
         },
         "vulnerability_gone": {
             "text": "软件包不再有这样的漏洞，或已标记为预期内。"
+        },
+        "vulnerability_ids": {
+            "text": "{{names}}。"
         },
         "vulnerability_new": {
             "text": "{{package}} 有新的漏洞"

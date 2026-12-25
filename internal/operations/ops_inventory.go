@@ -103,11 +103,13 @@ func (s *Service) registerInventory() {
 	s.GetHostEnvironment = define(s, Spec{
 		Name:   "get_host_environment",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.env.view"},
 	}, s.getHostEnvironment)
 	s.RefreshHostEnvironment = define(s, Spec{
 		Name:        "refresh_host_environment",
 		Action:      authz.InventoryRefresh,
+		Reach:       ReachHost,
 		SideEffect:  Additive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.env.refresh"},
@@ -115,21 +117,25 @@ func (s *Service) registerInventory() {
 	s.ListCommandHistory = define(s, Spec{
 		Name:   "list_command_history",
 		Action: authz.InventoryHistory,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.history.view"},
 	}, s.listCommandHistory)
 	s.GetHostEnvironmentSummary = define(s, Spec{
 		Name:   "get_host_environment_summary",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.env.summary", Target: TargetHost},
 	}, s.getHostEnvironmentSummary)
 	s.ListHostEnvVariables = define(s, Spec{
 		Name:   "list_host_env_variables",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.env.variables", Target: TargetHost},
 	}, s.listHostEnvVariables)
 	s.RefreshCommandHistory = define(s, Spec{
 		Name:        "refresh_command_history",
 		Action:      authz.InventoryRefresh,
+		Reach:       ReachHost,
 		SideEffect:  Additive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.history.refresh"},
@@ -460,7 +466,7 @@ func (r *InventoryPolicyRequest) scope() Scope {
 // SetInventoryPolicyRequest replaces a project's or host's policy.
 type SetInventoryPolicyRequest struct {
 	InventoryPolicyRequest
-	Mode           string   `json:"mode,omitempty" enums:"full,masked,disabled"`
+	Mode           string   `json:"mode,omitempty" enums:"full,masked,disabled" example:"masked"`
 	RedactPatterns []string `json:"redact_patterns,omitempty"`
 	// Inherit removes the row: a host falls back to its project's
 	// policy, a project to the default.
@@ -533,10 +539,12 @@ func (s *Service) registerInventoryPolicy() {
 	s.GetInventoryPolicy = define(s, Spec{
 		Name:   "get_inventory_policy",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 	}, s.getInventoryPolicy)
 	s.SetInventoryPolicy = define(s, Spec{
 		Name:       "set_inventory_policy",
 		Action:     authz.InventoryPolicy,
+		Reach:      ReachRefused,
 		SideEffect: Destructive,
 		Audit:      &AuditSpec{Category: storage.CategoryProject, Action: "inventory.policy.update"},
 	}, s.setInventoryPolicy)

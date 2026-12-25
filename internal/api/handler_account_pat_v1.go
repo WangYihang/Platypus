@@ -37,10 +37,10 @@ const (
 // --- Wire shapes ----------------------------------------------------------
 
 type issueAccountPATRequest struct {
-	Name        string   `json:"name"`
+	Name        string   `json:"name" example:"backup"`
 	Description string   `json:"description,omitempty"`
-	Scopes      []string `json:"scopes,omitempty"`
-	TTLSeconds  int      `json:"ttl_seconds,omitempty"`
+	Scopes      []string `json:"scopes,omitempty" example:"hosts:read,files:read"`
+	TTLSeconds  int      `json:"ttl_seconds,omitempty" example:"2592000"`
 	// MCP marks a token made for an AI agent.
 	MCP bool `json:"mcp,omitempty"`
 }
@@ -301,6 +301,7 @@ func (h *AccountPATHandler) Get(c *gin.Context) {
 // @Failure     404 {object} errorJSON "no such token of the caller"
 // @Failure     409 {object} errorJSON "changed_meanwhile, or the token is revoked or expired"
 // @Security    BearerAuth
+// @x-example   {"version": 1, "kind": "token", "name": "deploy-web", "projects": ["web"], "permissions": ["files:*", "hosts:read"]}
 // @Router      /api/v1/account/pat/{tid} [put]
 func (h *AccountPATHandler) Update(c *gin.Context) {
 	req := &operations.UpdatePATRequest{TokenID: c.Param("tid"), IfMatch: ifMatch(c)}
@@ -352,6 +353,13 @@ type permissionAccess struct {
 	Held        bool   `json:"held"`
 }
 
+type accessResponse struct {
+	Permissions []permissionAccess `json:"permissions"`
+	// HostTags: the caller sees only the hosts of the project with all of these
+	// tags. Left out for every host.
+	HostTags []string `json:"host_tags,omitempty"`
+}
+
 // Access handles GET /api/v1/account/access?project=<id>: every
 // permission and whether the caller may use it, on the server and in the
 // project. A UI offers what is held; each request is checked again.
@@ -364,7 +372,7 @@ type permissionAccess struct {
 // @Tags        account
 // @Produce     json
 // @Param       project query string false "Project ID; only the server without it"
-// @Success     200 {object} object{permissions=[]permissionAccess}
+// @Success     200 {object} accessResponse
 // @Security    BearerAuth
 // @Router      /api/v1/account/access [get]
 func (h *AccountPATHandler) Access(c *gin.Context) {
@@ -377,7 +385,8 @@ func (h *AccountPATHandler) Access(c *gin.Context) {
 	for i, p := range res.Permissions {
 		out[i] = permissionAccess(p)
 	}
-	c.JSON(http.StatusOK, gin.H{"permissions": out})
+	tags, _ := res.Hosts.Tags()
+	c.JSON(http.StatusOK, accessResponse{Permissions: out, HostTags: tags})
 }
 
 // Revoke handles DELETE /api/v1/account/pat/:tid. Idempotent, and 204

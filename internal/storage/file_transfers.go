@@ -207,12 +207,12 @@ func (r *FileTransfersRepo) ForbidResume(ctx context.Context, id string) error {
 	return err
 }
 
-// List returns one page of rows newest first (started_at, then id),
+// List returns one page of rows about hosts in reach, newest first (started_at, then id),
 // optionally filtered, and the cursor of the next page ("" on the
 // last). The keyset order keeps a page boundary in place while new
 // transfers start.
-func (r *FileTransfersRepo) List(ctx context.Context, f FileTransferFilter) ([]*FileTransfer, string, error) {
-	conds, args := buildTransferWhere(f)
+func (r *FileTransfersRepo) List(ctx context.Context, reach HostReach, f FileTransferFilter) ([]*FileTransfer, string, error) {
+	conds, args := buildTransferWhere(reach, f)
 	after, afterArgs, err := afterTimeID(f.Cursor, "started_at", "id")
 	if err != nil {
 		return nil, "", err
@@ -235,10 +235,10 @@ func (r *FileTransfersRepo) List(ctx context.Context, f FileTransferFilter) ([]*
 
 // CountActive returns the number of transfers in pending/running
 // state matching the filter.
-func (r *FileTransfersRepo) CountActive(ctx context.Context, f FileTransferFilter) (int, error) {
+func (r *FileTransfersRepo) CountActive(ctx context.Context, reach HostReach, f FileTransferFilter) (int, error) {
 	var q strings.Builder
 	q.WriteString(`SELECT COUNT(*) FROM file_transfers WHERE status IN ('pending','running')`)
-	conds, args := buildTransferWhere(f)
+	conds, args := buildTransferWhere(reach, f)
 	for _, c := range conds {
 		// status filter is meaningless here; ignore if present.
 		if strings.HasPrefix(c, "status =") {
@@ -258,9 +258,8 @@ func (r *FileTransfersRepo) CountActive(ctx context.Context, f FileTransferFilte
 	return n, nil
 }
 
-func buildTransferWhere(f FileTransferFilter) ([]string, []any) {
-	var conds []string
-	var args []any
+func buildTransferWhere(reach HostReach, f FileTransferFilter) ([]string, []any) {
+	conds, args := reach.among("file_transfers", nil, nil)
 	if f.ProjectID != "" {
 		conds = append(conds, "project_id = ?")
 		args = append(args, f.ProjectID)

@@ -72,7 +72,9 @@ own, set with the [API](api.md)
   and others), and a value that looks like one: a private key, a token of AWS,
   GitHub, GitLab, Slack or Platypus, a JWT, a password in a URL. In commands,
   `NAME=value`, `--flag=value` and `--flag value` are masked by the same
-  rules.
+  rules, in logs also `"name": "value"` of JSON.
+  A pattern without `_` also matches names with `_` or `-`: `*APIKEY*` finds `api_key` and `apiKey`.
+  The built-in list leaves out `author`, `authority`, counts such as `max_tokens` with a number, and `pass` with a number of up to 4 digits.
 - **`disabled`**: do not collect, also not with *Collect now*, and do not
   record [usage](hosts.md#usage). What is stored stays readable.
 
@@ -113,6 +115,9 @@ login's user is not logged. Calls of [AI clients](mcp.md) have `origin: mcp`.
 | `inventory.services_interval_minutes` | 5 | services; `0` turns only them off |
 
 - The hosts are spread over the interval. Hosts that are offline are left out.
+- A host that connects again is collected from only for what is older than its interval, or
+  than the default with `0`. After a restart of the host, a failure or an update of
+  the plugin that collects, it is collected at once.
 - After a failure the server tries again after 5 minutes, then waits longer each
   time, up to the interval.
 - When many hosts connect at once, their collections wait in a queue: one to
@@ -218,8 +223,8 @@ makes two at a time, and a third one waits 10 seconds and then gets `503`.
 
 ## API and AI clients
 
-<a id="per-host-api"></a>The views and lists have [API](api.md) routes; your
-server describes them at `/swagger/index.html`. <a id="ai-agents-mcp"></a>AI
+<a id="per-host-api"></a>The views and lists have [API](api.md) routes, described
+in the [API reference](https://platypus.overflow.host/docs/api-reference/inventory/). <a id="ai-agents-mcp"></a>AI
 clients read the same data with [MCP tools](mcp.md#tools). They get no secret
 values unless the server allows it
 ([details](mcp.md#environment-values-and-secrets)).

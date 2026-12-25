@@ -90,7 +90,7 @@ func TestHostRepo_Upsert_OtherAgentMachineIDConflicts(t *testing.T) {
 	if err != nil || stored.ID != h.ID || stored.ConflictHostID != f.victim.ID {
 		t.Fatalf("stored conflicting row: %+v, %v", stored, err)
 	}
-	pending, err := f.db.Hosts().ListPendingByProject(f.ctx, f.proj.ID)
+	pending, err := f.db.Hosts().ListPendingByProject(f.ctx, storage.AllHosts(), f.proj.ID)
 	if err != nil || len(pending) != 1 || pending[0].ID != h.ID {
 		t.Fatalf("pending queue = %v, %v; want the conflicting row", pending, err)
 	}

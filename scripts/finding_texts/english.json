@@ -1267,6 +1267,9 @@
         "indirect_through": {
             "text": "It is connected through {{host}}. Without a host that connects it, it goes offline."
         },
+        "indirect_through_another": {
+            "text": "It is connected through another host. Without a host that connects it, it goes offline."
+        },
         "item_new": {
             "text": "New: {{name}}"
         },
@@ -1408,6 +1411,9 @@
         "report_collection_off": {
             "text": "Automatic collection is off."
         },
+        "report_collector": {
+            "text": "{{reason}}"
+        },
         "report_held_back": {
             "text": "The collector is not installed: {{reason}}."
         },
@@ -1477,6 +1483,9 @@
         "script_failed": {
             "text": "{{name}} failed on {{failed}} of {{hosts}} hosts"
         },
+        "script_failed_new": {
+            "text": "{{name}} failed on new hosts"
+        },
         "script_failed_on": {
             "text": "{{hosts}}"
         },
@@ -1485,6 +1494,9 @@
         },
         "script_fine": {
             "text": "The last run had no failures."
+        },
+        "script_new_fine": {
+            "text": "No new host is left on which it failed."
         },
         "script_runs_again": {
             "text": "The schedule was started again."
@@ -1551,6 +1563,9 @@
         },
         "vulnerability_gone": {
             "text": "The package has no such vulnerability any more, or it is expected."
+        },
+        "vulnerability_ids": {
+            "text": "{{names}}."
         },
         "vulnerability_new": {
             "text": "New vulnerability in {{package}}"

@@ -471,12 +471,21 @@ func (n *Node) agentOpener(agentID string, p storage.AgentPresence) link.StreamO
 }
 
 func (n *Node) openAgentStream(ctx context.Context, addr, agentID string) (io.ReadWriteCloser, error) {
-	st, _, err := n.pool.open(ctx, addr, request{Op: opAgentStream, AgentID: agentID})
+	st, resp, err := n.pool.open(ctx, addr, request{Op: opAgentStream, AgentID: agentID})
 	if err != nil {
 		return nil, err
 	}
-	return st, nil
+	return agentStream{st, resp.Preparing}, nil
 }
+
+// agentStream also tells the session about the agent, as its replica said.
+type agentStream struct {
+	net.Conn
+	preparing bool
+}
+
+// Preparing is link.Session.Preparing.
+func (s agentStream) Preparing() bool { return s.preparing }
 
 // ---- HTTP forwarding ------------------------------------------------
 
@@ -491,6 +500,23 @@ func (n *Node) OwnerOf(agentID string) (addr string, ok bool) {
 		return "", false
 	}
 	return p.ReplicaAddr, true
+}
+
+// AddrOf returns the channel address of another live replica.
+func (n *Node) AddrOf(ctx context.Context, replicaID string) (addr string, ok bool) {
+	if replicaID == n.cfg.ReplicaID {
+		return "", false
+	}
+	live, err := n.liveReplicas(ctx)
+	if err != nil {
+		n.logger.Warn("cluster: replica lookup failed", "error", err.Error())
+	}
+	for _, r := range live {
+		if r.ID == replicaID {
+			return r.Addr, true
+		}
+	}
+	return "", false
 }
 
 // ForwardHTTP proxies r to the replica at addr, which serves it with

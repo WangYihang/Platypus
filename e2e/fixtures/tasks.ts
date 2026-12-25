@@ -91,7 +91,7 @@ function tasks(): FakeTask[] {
                 { state: "succeeded", upgrade: { phase: "", resolved_version: "v2.0.0" } },
                 { state: "succeeded", upgrade: { phase: "", resolved_version: "v2.0.0" } },
                 { state: "running", upgrade: { phase: "PHASE_DOWNLOAD", bytes_done: 48, bytes_total: 100 } },
-                { state: "running", upgrade: { phase: "PHASE_VERIFY" } },
+                { state: "running", upgrade: { phase: "PHASE_VERIFY_SHA256" } },
                 { state: "queued" },
                 { state: "queued" },
                 { state: "failed", code: "busy" },
@@ -195,9 +195,88 @@ function view({ rows, ...t }: FakeTask) {
 const json = (route: Route, body: unknown, status = 200) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-/** Answers the task routes of every project; retries is what was sent. */
+interface KeyChange {
+    agent_ids: string[];
+    user?: string;
+    keys?: string[];
+    fingerprints?: string[];
+    last_way_in?: boolean;
+}
+
+// keyTask is what adding or removing SSH keys did: nobody could sign in on the
+// first host without them, so removing waits there until somebody approves.
+function keyTask(id: string, what: string, body: KeyChange): FakeTask {
+    const file = { user: "ada", path: "/home/ada/.ssh/authorized_keys", keys: 1 };
+    const changed = { ...file, state: "changed", copy: "/home/ada/.ssh/.authorized_keys.platypus-20261224-120000~" };
+    const waits = what === "remove" && !body.last_way_in;
+    return {
+        id,
+        kind: `ssh_key_${what}`,
+        title: "ada@laptop",
+        request: { user: body.user, fingerprints: body.fingerprints },
+        created_at_ms: Date.now(),
+        finished_at_ms: Date.now(),
+        rows: hosts(
+            Date.now(),
+            ...body.agent_ids.map((agent_id, i) =>
+                waits && i === 0
+                    ? { state: "failed" as const, code: "needs_approval", agent_id, ssh_keys: { files: [{ ...file, state: "waiting" }] } }
+                    : { state: "succeeded" as const, agent_id, ssh_keys: { files: [changed] } },
+            ),
+        ),
+    };
+}
+
+interface FileSend {
+    file_id: string;
+    name: string;
+    path: string;
+    agent_ids: string[];
+}
+
+// fileTask sent a file: the last host had the same one already.
+function fileTask(id: string, body: FileSend): FakeTask {
+    const file = { path: body.path, sha256: "5f".repeat(32) };
+    const copy = `/etc/nginx/.platypus/${body.name}.20261224-1200~`;
+    return {
+        id,
+        kind: "file_send",
+        title: `${body.name} → ${body.path}`,
+        request: { name: body.name, path: body.path, size: 10, sha256: file.sha256 },
+        created_at_ms: Date.now(),
+        finished_at_ms: Date.now(),
+        rows: hosts(
+            Date.now(),
+            ...body.agent_ids.map((agent_id, i, all) => ({
+                state: "succeeded" as const,
+                agent_id,
+                file: i === all.length - 1 ? { ...file, state: "same" } : { ...file, state: "replaced", copy, old_sha256: "a0".repeat(32) },
+            })),
+        ),
+    };
+}
+
+/** Answers the task routes of every project; retries, keyChanges and sent are what was sent. */
 export async function fakeTasks(page: Page) {
     const all = tasks();
+    const keyChanges: KeyChange[] = [];
+    await page.route(/\/api\/v1\/projects\/[^/]+\/ssh_keys\/(add|remove)$/, (route) => {
+        const body = route.request().postDataJSON() as KeyChange;
+        const task = keyTask(`task-keys-${keyChanges.push(body)}`, route.request().url().split("/").pop()!, body);
+        all.unshift(task);
+        return json(route, view(task), 202);
+    });
+    const sent: ({ held: string } | FileSend)[] = [];
+    await page.route(/\/api\/v1\/projects\/[^/]+\/files\/(held|send)$/, (route) => {
+        if (route.request().url().endsWith("/held")) {
+            sent.push({ held: route.request().postData() ?? "" });
+            return json(route, { id: "held-1", size: 10, sha256: "5f".repeat(32) }, 201);
+        }
+        const body = route.request().postDataJSON() as FileSend;
+        const task = fileTask(`task-file-${sent.push(body)}`, body);
+        all.unshift(task);
+        return json(route, view(task), 202);
+    });
     const retries: { states?: string[]; confirm_scope_change?: boolean; scope_digest?: string }[] = [];
     await page.route(/\/api\/v1\/projects\/[^/]+\/bulk_tasks(\/|\?|$)/, async (route) => {
         const url = new URL(route.request().url());
@@ -229,6 +308,11 @@ export async function fakeTasks(page: Page) {
                 task.cancelled_at_ms = Date.now();
                 for (const h of task.rows) if (h.state === "queued") Object.assign(h, { state: "cancelled", code: "cancelled" });
                 return json(route, view(task));
+            case "restore": {
+                const back = { ...task, id: `${id}-back`, kind: "file_restore", rows: task.rows.slice(0, 1) };
+                all.unshift(back);
+                return json(route, view(back), 202);
+            }
             default: {
                 const body = route.request().postDataJSON() as (typeof retries)[number];
                 retries.push(body);
@@ -251,5 +335,5 @@ export async function fakeTasks(page: Page) {
             }
         }
     });
-    return { retries };
+    return { retries, keyChanges, sent };
 }

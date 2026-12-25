@@ -136,7 +136,7 @@ func (s *accessServer) noPasswords(t *testing.T) {
 	t.Helper()
 	var rows []string
 	for len(rows) < 7 { // the log is written in the background
-		all, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Categories: []string{storage.CategoryAdmin}, Limit: 50})
+		all, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Categories: []string{storage.CategoryAdmin}, Limit: 50})
 		must(t, err)
 		rows = nil
 		for _, a := range all {

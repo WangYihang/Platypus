@@ -202,7 +202,7 @@ A webhook belongs to a project. A rule names the webhooks it sends to;
 built-in rules name none, so nothing leaves the server until an admin sets
 it up.
 
-**Content.** Event (`opened`, `resolved`), rule, severity, project, host
+**Content.** Event (`opened`, `resolved`, `taken`, `released`), rule, severity, project, host
 name and id, title, a short detail, count, times, and a link to the alert
 (`--web-url`). The detail may name an account that exists on the host, an
 IP address, a key fingerprint and a finding's title. It never contains
@@ -221,7 +221,7 @@ typed in failed logins.
   cannot contradict the newer message. An `opened` that arrives late says
   that the alert is over, if it is.
 - Only webhooks that were told `opened` hear `resolved`. Acknowledging
-  sends nothing.
+  sends nothing. `taken` and `released` are in [Working together](working-together.md#1-taking-an-alert-655).
 - One message per webhook and 30 s at most. It lists up to 50 alerts and
   gives the total, so an outage of 3,000 hosts is a few
   messages. All the alerts are in the UI.
@@ -425,15 +425,27 @@ Otherwise a role without the activity log could have it sent to itself.
 and `event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
 `data` is the JSON of the fields as they were when it happened.
 
+## Language of a channel
+
+Each channel has a language, English or Chinese (#644); JSON is always English. An
+alert is stored once, in English and as codes with values
+(`internal/sentence`), and put into the language of the channel when a message is
+sent. Details of problems have no codes in the database: their closed list of forms, for
+the web UI and the server, is `details.json` beside `findings.json`, and text of programs stays as it is.
+
+![1440 wide: the form of a new channel in Chinese, with the language of its messages](alert-language/desktop.webp)
+
+![390 wide: the same form](alert-language/phone.webp)
+
 ## Permissions, audit, API
 
 | Who | May |
 |---|---|
 | `hosts:read` | List alerts and rules, but only of kinds whose source they may read: `inventory:read` for SSH keys, `inventory:history` for logins, `hosts:read` for the others. Bulk tasks do the same |
-| `alerts:ack` (new, operators) | Acknowledge the alerts they may read |
+| `alerts:ack` (new, operators) | Acknowledge and take the alerts they may read, comment on them |
 | `alerts:manage` (new, admins) | Change rules and webhooks, send a test, retry |
 
-Audited: every change of a rule or webhook, test, retry and acknowledge.
+Audited: every change of a rule or webhook, test, retry, acknowledge, take, release and comment.
 Alerts have their own history and are not copied to the activity log.
 
 REST, under `/projects/{pid}`, lists paged as usual:
@@ -442,7 +454,8 @@ REST, under `/projects/{pid}`, lists paged as usual:
 |---|---|
 | `GET /alerts`, `GET /alerts/{id}` | Filters: status, severity, kind, host, time. One alert comes with its deliveries |
 | `GET /alerts/summary` | Open alerts by severity |
-| `POST /alerts/acknowledge` | Up to 200 ids |
+| `POST /alerts/acknowledge`, `/alerts/take`, `/alerts/release` | Up to 200 ids |
+| `POST /alerts/{id}/comments`, `DELETE /alerts/{id}/comments/{cid}` | |
 | `GET`, `POST /alert_rules`; `PATCH`, `DELETE /alert_rules/{id}` | |
 | `POST /alert_rules/preview` | What a rule would have found |
 | `GET`, `POST /alert_channels`; `PATCH`, `DELETE /alert_channels/{id}` | |
@@ -464,9 +477,10 @@ The triggers need a PostgreSQL version of the file.
 | Table | Columns |
 |---|---|
 | `alert_rules` | id, project_id, kind, builtin, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at. Unique (project_id, builtin) |
-| `alerts` | id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key, state, severity, title, detail, count, opened_at, last_seen_at, acknowledged_at, acknowledged_by, finished_at, resolved_reason, texts and resolved_text (title, detail and reason by code, for the web UI). Unique (rule_id, active_key); indexes for the list, a host and open alerts |
+| `alerts` | id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key, state, severity, title, detail, count, opened_at, last_seen_at, acknowledged_at, acknowledged_by, taken_by, taken_at, finished_at, resolved_reason, texts and resolved_text (title, detail and reason by code, for the web UI). Unique (rule_id, active_key); indexes for the list, a host and open alerts |
+| `alert_comments` | id, alert_id, user_id, body, created_at |
 | `alert_sources` | host_id, source, project_id, rev, evaluated_rev, baseline. Primary key (host_id, source); partial index on `rev <> evaluated_rev` |
-| `alert_channels` | id, project_id, name, kind, target, setting_names, settings (sealed JSON), enabled, next_send_at, last_ok_at, last_error, last_error_at, created_by, created_at, updated_by, updated_at |
+| `alert_channels` | id, project_id, name, kind, language, target, setting_names, settings (sealed JSON), enabled, next_send_at, last_ok_at, last_error, last_error_at, created_by, created_at, updated_by, updated_at |
 | `alert_rule_channels` | rule_id, channel_id: where a rule sends |
 | `alert_deliveries` | id, channel_id, state, attempts, next_attempt_at, error, created_at, finished_at |
 | `alert_notices` | alert_id, event, channel_id, round, due_at, delivery_id. Primary key (alert_id, channel_id, event, round): a round is one `opened` and its `resolved` |

@@ -1,7 +1,8 @@
 // What had the keyboard or was pressed, newest last. Safari does not focus
 // a button that is clicked, so what was pressed counts as well.
+// As many as a large dialog has controls, so that what opened it stays among them.
 let used: HTMLElement[] = [];
-const REMEMBERED = 10;
+const REMEMBERED = 100;
 const CONTROLS = "button, a[href], input, textarea, select, [tabindex]";
 
 function remember({ target }: { target: EventTarget | null }) {
@@ -18,6 +19,11 @@ document.addEventListener("focusout", (e) => remember({ target: e.relatedTarget 
 /** The control used last that is still there, outside of `except`. */
 export function lastUsed(except?: Element | null): HTMLElement | null {
     return used.findLast((el) => el.isConnected && !except?.contains(el)) ?? null;
+}
+
+/** Another control takes the place of one that is gone. */
+export function replaceUsed(gone: HTMLElement, by: HTMLElement) {
+    used = used.map((el) => (el === gone ? by : el));
 }
 
 /** focusOr gives the keyboard to an element, or to the page if it is gone. */

@@ -40,7 +40,12 @@
         "plugin_install": "Plugin install",
         "plugin_upgrade": "Plugin upgrade",
         "package_check": "Check for updates",
-        "package_install": "Install updates"
+        "package_install": "Install updates",
+        "ssh_key_add": "Add SSH keys",
+        "ssh_key_remove": "Remove SSH keys",
+        "ssh_key_restore": "Restore SSH keys",
+        "file_send": "Send file",
+        "file_restore": "Restore file"
     },
     "title": {
         "unreadable": "A command this server cannot read",
@@ -51,7 +56,12 @@
         "checkSecurity": "Security updates that would be installed",
         "checkAll": "Updates that would be installed",
         "installSecurity": "Install security updates",
-        "installAll": "Install all updates"
+        "installAll": "Install all updates",
+        "ssh_key_add": "Add SSH key: {{keys}}",
+        "ssh_key_remove": "Remove SSH key: {{keys}}",
+        "ssh_key_restore": "Restore SSH key files: {{keys}}",
+        "file_send": "Send {{name}} to {{path}}",
+        "file_restore": "Restore {{path}}"
     },
     "unknown": {
         "command": "The command may have run.",
@@ -76,7 +86,12 @@
         "host_rejected": "Not started: the host was rejected.",
         "plugin_not_installed": "The plugin is not installed on this host.",
         "stopped": "Not started, because other hosts failed.",
-        "needs_agent_upgrade": "The agent of this host is too old for this. Upgrade it first."
+        "needs_agent_upgrade": "The agent of this host is too old for this. Upgrade it first.",
+        "no_such_user": "Not started: the user of the role was not found on this host, or its directory did not answer.",
+        "user_is_root": "Not started: on this host the user of the role is root under another name.",
+        "cannot_switch_user": "Not started: the agent of this host cannot work as another user. It must run as root, on Linux, macOS or BSD.",
+        "bad_user_name": "Not started: the role names no valid user.",
+        "user_lookup_failed": "Not started: the host could not look up the user of the role."
     },
     "offline": "The agent was not connected. Nothing was sent.",
     "installedVersion": "Installed {{version}}. The agent restarts with it.",
@@ -170,7 +185,14 @@
         "securityOnly": "Security updates only",
         "allUpdates": "All updates",
         "restart": "Restart",
-        "restartIfNeeded": "If a host needs it"
+        "restartIfNeeded": "If a host needs it",
+        "keys": "SSH keys",
+        "user": "User",
+        "file": "File",
+        "path": "Path",
+        "owner": "Owner",
+        "mode": "Mode",
+        "fileUntil": "File kept until"
     },
     "column": {
         "output": "Output",
@@ -196,6 +218,7 @@
     },
     "script": "Script",
     "scheduled": "Started by its schedule",
+    "newHosts": "Run on new hosts",
     "stopped": {
         "title_one": "{{count}} host was not started",
         "title_other": "{{count}} hosts were not started",
@@ -239,7 +262,7 @@
         "code": {
             "unsupported": "Only Linux hosts with apt or dnf can be updated here.",
             "busy": "Another program is installing packages on the host. Try again later.",
-            "not_root": "The agent does not run as root, so it cannot install packages.",
+            "not_root": "Only root can install packages. The agent does not run as root, or your role works as another user.",
             "no_security_list": "The repositories of this host do not say which updates are for security. Choose all updates for it.",
             "interrupted": "It ended halfway, as when the host restarts. A retry repairs that first.",
             "not_back": "The updates are installed, but the host was not back 10 minutes after its restart."
@@ -322,5 +345,108 @@
         "yes": "{{host}} reaches {{target}}",
         "no": "{{host}} cannot use {{target}}",
         "unsure": "No result for {{target}}"
+    },
+    "keys": {
+        "changed": {
+            "ssh_key_add_one": "Added to {{count}} file",
+            "ssh_key_add_other": "Added to {{count}} files",
+            "ssh_key_remove_one": "Removed from {{count}} file",
+            "ssh_key_remove_other": "Removed from {{count}} files",
+            "ssh_key_restore_one": "{{count}} file restored",
+            "ssh_key_restore_other": "{{count}} files restored"
+        },
+        "nothing": {
+            "ssh_key_add": "It was there already",
+            "ssh_key_remove": "The keys were not on this host",
+            "ssh_key_restore": "Nothing was left to restore"
+        },
+        "lastKey": "No key left for: {{users}}",
+        "unseenShort": "Not every source of keys was looked at",
+        "uncheckedShort": "Not checked afterwards",
+        "unchecked": "The keys of this host were not collected again after the change, because the collection is off or failed. That they are gone was not checked a second time.",
+        "unseen": "sshd may also accept keys from places that were not looked at: {{names}}.",
+        "code": {
+            "unsupported": "SSH keys can be changed only on Linux hosts that have the usual tools.",
+            "busy": "Another task was changing SSH keys on this host. Try again.",
+            "not_root": "The agent does not run as root, so it cannot change SSH keys.",
+            "needs_approval": "Not changed: nobody could sign in by SSH afterwards.",
+            "no_admin": "Not changed: only users who cannot become root could sign in by SSH afterwards.",
+            "still_there": "A key is still on this host.",
+            "not_writable": "A file could not be changed. It is as it was.",
+            "changed_since": "A file was changed since, so it was not restored.",
+            "no_user": "The user does not exist on this host.",
+            "no_key_file": "sshd reads no key file for this user."
+        },
+        "files": "Files",
+        "state": {
+            "changed_one": "changed, {{count}} key line",
+            "changed_other": "changed, {{count}} key lines",
+            "there": "the key was there already",
+            "waiting": "not changed, waits for approval",
+            "left": "still has the key",
+            "failed": "not changed"
+        },
+        "copy": "Copy of the old file: {{path}}",
+        "unknown": "The host may have changed its files. A retry is safe: it changes only what is left.",
+        "restore": {
+            "open": "Restore…",
+            "title_one": "Restore the key files on {{count}} host",
+            "title_other": "Restore the key files on {{count}} hosts",
+            "submit_one": "Restore on {{count}} host",
+            "submit_other": "Restore on {{count}} hosts",
+            "afterAdd": "The files become what they were before the keys were added. A file that was changed since stays as it is. A file that was new has no copy; remove the key there instead.",
+            "afterRemove": "The files become what they were before, so the removed keys can sign in again. A file that was changed since stays as it is.",
+            "none": "The task replaced no file, so there is none to restore.",
+            "loading": "the hosts with a copy"
+        },
+        "lastWayIn": {
+            "title_one": "{{count}} host needs your approval",
+            "title_other": "{{count}} hosts need your approval",
+            "why": "Without the keys nobody could sign in by SSH on: {{names}}. Nothing was changed there. The terminal of Platypus works while the agent is online.",
+            "whyNoAdmin": "Without the keys only users who cannot become root could sign in by SSH on: {{names}}. Nothing was changed there.",
+            "open": "Remove there too…",
+            "ask_one": "Remove the keys on {{count}} host too?",
+            "ask_other": "Remove the keys on {{count}} hosts too?",
+            "means": "Afterwards nobody can sign in by SSH on: {{names}}. The hosts are then reached only through Platypus or their console.",
+            "meansNoAdmin": "Afterwards only users who cannot become root can sign in by SSH on: {{names}}.",
+            "confirm_one": "Remove on {{count}} host",
+            "confirm_other": "Remove on {{count}} hosts",
+            "notLoaded": "Could not load the hosts that need approval"
+        }
+    },
+    "file": {
+        "state": {
+            "replaced": "Replaced",
+            "new": "Created",
+            "same": "Already the same, not changed",
+            "restored": "Restored"
+        },
+        "oldFile": "Old file: {{path}}",
+        "path": "Path",
+        "copy": "Old file",
+        "gone": "The server no longer keeps the file, so it cannot be sent again from here.",
+        "unknown": "The host may have the new file. A retry is safe: a host that has it is not changed again.",
+        "code": {
+            "needs_agent_upgrade": "The agent is too old to take the file. Upgrade it first.",
+            "unsupported": "Files can be sent only to Linux hosts that have the usual tools.",
+            "no_folder": "The folder does not exist. Nothing was changed.",
+            "not_a_file": "The target is a folder, a device or something else that is not a plain file. Nothing was changed.",
+            "no_owner": "The owner does not exist on this host. Nothing was changed.",
+            "open_folder": "Owner and mode cannot be set in a folder that others than root can write. Nothing was changed.",
+            "not_root": "The agent does not run as root, so it cannot set the owner. Nothing was changed.",
+            "no_copy": "The old file could not be kept, so it was not replaced.",
+            "copies_blocked": "The old file goes to the folder .platypus, but that is a link or belongs to another user. Nothing was changed, and the other hosts go on.",
+            "target_changed": "The file or its path was changed meanwhile, so it was left as it is.",
+            "copy_lost": "The old file is gone or was changed, so it was not restored.",
+            "no_space": "The disk has no room for the file. Nothing was changed.",
+            "denied": "The agent may not write files there. Check the plugin for writing files. Nothing was changed.",
+            "file_gone": "The server no longer keeps the file. Nothing was changed."
+        },
+        "restore": {
+            "open": "Restore old file…",
+            "title_one": "Restore the old file on {{count}} host",
+            "title_other": "Restore the old file on {{count}} hosts",
+            "what": "The old file takes the place of the sent one. A file that was changed since stays as it is. Where there was no file before, the new one stays."
+        }
     }
 }

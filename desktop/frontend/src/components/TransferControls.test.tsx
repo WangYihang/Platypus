@@ -17,7 +17,8 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), getSession: 
 vi.mock("@/lib/transfers", async (orig) => ({ ...(await orig<object>()), cancelTransfer: m.cancelTransfer }));
 vi.mock("sonner", () => ({ toast: { success: m.success, error: m.error } }));
 
-import { TransferActions, TransferBadge, TransferNow, useMoving } from "./TransferControls";
+import { TransferActions, TransferBadge, TransferNow } from "./TransferControls";
+import { useMoving } from "@/lib/useMoving";
 
 const row = (over: Partial<TransferItem> = {}, upload: Partial<TransferUpload> = {}) =>
     ({

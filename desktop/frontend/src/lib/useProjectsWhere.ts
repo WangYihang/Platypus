@@ -7,6 +7,6 @@ import { accessQuery } from "@/lib/useAccess";
 export function useProjectsWhere<P extends { id: string }>(projects: readonly P[], permission: Permission): P[] {
     return useQueries({
         queries: projects.map((p) => accessQuery(p.id)),
-        combine: (all) => projects.filter((_, i) => toAccess(all[i]?.data).can(permission)),
+        combine: (all) => projects.filter((_, i) => toAccess(all[i]?.data?.permissions).can(permission)),
     });
 }

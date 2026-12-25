@@ -40,6 +40,17 @@ test("the tab opens on open alerts; one is read, then acknowledged", async ({ pa
     await expect(page).toHaveURL(`${URL}/list`);
 });
 
+test("whoever takes an alert is in place of its state, also on a phone", async ({ page }) => {
+    await fakeAlerts(page);
+    await loginAsAdmin(page);
+    await page.goto(`${URL}/list?state=open`);
+    await rows(page).first().getByRole("button", { name: "Take" }).click();
+    await expect(rows(page).first()).toContainText("admin is on it");
+    await expect(rows(page).first().getByRole("button", { name: "Take" })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("alerts-table").getByText("admin is on it")).toBeVisible();
+});
+
 test("a rule turned off asks first, one turned on does not", async ({ page }) => {
     const { calls } = await fakeAlerts(page);
     await loginAsAdmin(page);
@@ -182,11 +193,16 @@ test("the real server keeps the URL of a channel to itself", async ({ page }) =>
     await page.getByRole("option", { name: "Telegram" }).click();
     await expect(dialog.getByText("How to set it up")).toBeVisible();
     await dialog.getByLabel("Name").fill("Chat");
+    await dialog.getByRole("combobox", { name: "Language of the messages" }).click();
+    await page.getByRole("option", { name: "简体中文" }).click();
     await dialog.getByLabel("Bot token").fill("123456789:AAEmade-up-token-of-no-bot");
     await dialog.getByLabel("Chat id").fill("-1001234567890");
     await dialog.getByRole("button", { name: "Add channel" }).click();
     await expect(page.getByTestId("alert-channels-table")).toContainText("Telegram · -1001234567890");
     await expect(page.locator("body")).not.toContainText("made-up-token");
+    await page.getByRole("button", { name: "Edit Chat" }).click();
+    await expect(dialog.getByRole("combobox", { name: "Language of the messages" })).toHaveText("简体中文");
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Delete Chat" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete channel" }).click();
     await expect(page.getByTestId("alert-channels-table")).not.toContainText("Telegram");

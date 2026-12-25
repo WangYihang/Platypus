@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -226,7 +227,7 @@ func TestServerAlertsAndProblems(t *testing.T) {
 	}
 	ok(t, "alert", "list")
 	ok(t, "problem", "list")
-	for _, args := range [][]string{{"alert", "show", "nothing"}, {"alert", "ack", "nothing"}} {
+	for _, args := range [][]string{{"alert", "show", "nothing"}, {"alert", "ack", "nothing"}, {"alert", "take", "nothing"}, {"alert", "take", "--release", "nothing"}} {
 		if r := cli(t, "", args...); r.code != exitNotFound {
 			t.Errorf("%v: %+v", args, r)
 		}
@@ -245,7 +246,7 @@ func TestServerExec(t *testing.T) {
 		"one host":          {[]string{name, "--", "sh", "-c", "echo out; echo err >&2; exit 7"}, 7, "out\n", "err\n"},
 		"a shell":           {[]string{name, "--shell", "--", "echo a | tr a b"}, 0, "b\n", ""},
 		"flags of its own":  {[]string{name, "--", "echo", "--json", "--"}, 0, "--json --\n", ""},
-		"no such program":   {[]string{name, "--", "/no/such"}, exitNotRun, "", "did not run"},
+		"no such program":   {[]string{name, "--", "/no/such"}, exitNotRun, "", "could not run"},
 		"no such host":      {[]string{"nobody", "--", "true"}, exitNotRun, "", "not found"},
 		"every host":        {[]string{"--all", "--yes", "--", "echo", "hi"}, 0, name + " | hi\n", "1 succeeded."},
 		"it fails on some":  {[]string{"--all", "--yes", "--shell", "--", "echo x; exit 3"}, exitNotAll, name + " | x\n", "exit code 3"},
@@ -302,5 +303,48 @@ func TestServerTasks(t *testing.T) {
 	ok(t, "task", "cancel", again)
 	if out := ok(t, "task", "list"); !strings.Contains(out, again) || !strings.Contains(out, id) {
 		t.Errorf("list: %s", out)
+	}
+}
+
+// The commands that the API reference shows.
+func TestServerReference(t *testing.T) {
+	s := useServer(t)
+	s.signIn(t)
+	project, err := s.client.ProjectID(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.client.API().SetHostTag(t.Context(), project, s.host.ID, &api.SetHostTagBody{Key: "role", Value: new("web")}); err != nil {
+		t.Fatal(err)
+	}
+	text, err := os.ReadFile("testdata/reference.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	task := strings.TrimSpace(ok(t, "exec", "--all", "--yes", "--detach", "--", "false"))
+	real := strings.NewReplacer("web-1", s.host.Name, "TASK", task)
+	ran := 0
+	for line := range strings.Lines(string(text)) {
+		args := strings.Fields(real.Replace(line))
+		if len(args) == 0 || args[0] != "platypus-cli" {
+			continue
+		}
+		ran++
+		want := []int{0}
+		switch {
+		case args[1] == "terminal": // needs a screen: TestTerminal has one
+			want = []int{exitUsage}
+		case slices.Contains(args, "ALERT"): // a new server has none
+			want = []int{exitNotFound}
+		case slices.Contains(args, "nginx") || args[1] == "task" && (args[2] == "follow" || args[2] == "retry"):
+			want = []int{0, exitNotAll} // the command may fail on the host
+		}
+		if r := cli(t, "", args[1:]...); !slices.Contains(want, r.code) {
+			t.Errorf("%s: %+v", line, r)
+		}
+	}
+	if ran < 15 {
+		t.Errorf("only %d commands", ran)
 	}
 }

@@ -86,8 +86,9 @@ plugin-index: https://plugins.example.com/index.json
 | `--smtp-password-file` | `PLATYPUS_SMTP_PASSWORD_FILE` |  | 从这个文件读取 --smtp-password（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和 --smtp-password 同时设置。 |
 | `--smtp-from` | `PLATYPUS_SMTP_FROM` |  | 邮件的发件人，例如 Platypus &lt;alerts@example.com&gt;。设置了 --smtp-address 时必须填写。 |
 | `--smtp-hourly-limit` | `PLATYPUS_SMTP_HOURLY_LIMIT` | `200` | 每个项目一小时最多发多少封邮件，防止有人用服务端发垃圾邮件。发给 5 个收件人的一封邮件算 5 封。达到限额后，告警会等待，稍后再发。 |
-| `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` |  | 主机上线和离线的外部通知使用的标题模板，格式是 Go text/template。留空则使用内置的中文标题。可用的字段和示例：docs/notifications.md。 |
-| `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` |  | 主机上线和离线的外部通知使用的正文模板，格式是 Go text/template。留空则使用内置的中文正文，包括主机、项目、系统、用户、IP 和时间。可用的字段和示例：docs/notifications.md。 |
+| `--notify-language` | `PLATYPUS_NOTIFY_LANGUAGE` | `zh-CN` | --feishu-webhook 的消息使用的语言：en-US 或 zh-CN。项目的告警渠道各有自己的语言。 |
+| `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` |  | 主机上线和离线的外部通知使用的标题模板，格式是 Go text/template。留空则使用内置标题，语言由 --notify-language 决定。可用的字段和示例：docs/notifications.md。 |
+| `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` |  | 主机上线和离线的外部通知使用的正文模板，格式是 Go text/template。留空则使用内置正文，语言由 --notify-language 决定，包括主机、项目、系统、用户、IP 和时间。可用的字段和示例：docs/notifications.md。 |
 | `--metrics-listen` | `PLATYPUS_METRICS_LISTEN` | `127.0.0.1:9464` | 内部的运维端口（明文 HTTP），提供 Prometheus 的 /metrics、/debug/pprof/ 下的 net/http/pprof，以及 /livez 和 /readyz 健康检查。不要让公网能访问它：默认只监听环回地址；在 Kubernetes 里监听 0.0.0.0:9464，并且只在集群内开放这个端口。留空或 off 表示关闭。--listen 上也有这两个健康检查。见 docs/observability.md。 |
 | `--pyroscope-url` | `PLATYPUS_PYROSCOPE_URL` |  | 把持续性能剖析的数据（CPU、堆、goroutine、互斥锁、阻塞）推送到这个 Pyroscope 地址，例如 `http://pyroscope:4040`（也可以是 Grafana Cloud Profiles 或 Alloy 的 pyroscope.receive_http）。留空则不推送；--metrics-listen 上的 pprof 不受影响。链路追踪用标准的 OTEL_* 变量配置，不在这里设置。见 docs/observability.md。 |
 | `--pyroscope-user` | `PLATYPUS_PYROSCOPE_USER` |  | --pyroscope-url 的 HTTP basic auth 用户名（例如 Grafana Cloud 的 stack user id）。 |

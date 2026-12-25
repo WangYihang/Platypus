@@ -1,6 +1,6 @@
 import type { Client } from "./client.ts";
 import { type CopyOptions, download } from "./download.ts";
-import { NotRun, PlatypusError } from "./errors.ts";
+import { PlatypusError } from "./errors.ts";
 import { pages } from "./api/http.ts";
 import type * as t from "./api/types.gen.ts";
 import type { Result } from "./tasks.ts";
@@ -64,7 +64,6 @@ export class Host {
      */
     async exec(command: string, ...args: string[]): Promise<Result> {
         const r = await this.#client.api.exec(await this.#client.projectId(), this.agentId, { command, args, timeout_ms: EXEC_TIMEOUT_MS });
-        if (r.error) throw new NotRun(`${this.name}: the command did not run: ${r.error}`);
         const exitCode = r.exit_code ?? 0;
         return {
             host: this.name, hostId: this.id, state: exitCode === 0 ? "succeeded" : "failed", ok: exitCode === 0, exitCode,
@@ -78,10 +77,11 @@ export class Host {
      * questions or stays in a directory. For one command take exec; a person takes
      * platypus-cli terminal. It resolves once the shell runs, so nothing that is
      * written gets lost. shell is a program such as /bin/zsh; without it the usual
-     * one of the host starts.
+     * one of the host starts. container is the name or the full ID of a container of
+     * the host to start it in.
      */
-    async terminal(columns: number, rows: number, { shell }: { shell?: string } = {}): Promise<Terminal> {
-        return Terminal.start(await this.#client.openTerminal(this.agentId, shell), columns, rows);
+    async terminal(columns: number, rows: number, { shell, container }: { shell?: string; container?: string } = {}): Promise<Terminal> {
+        return Terminal.start(await this.#client.openTerminal(this.agentId, { shell, container }), columns, rows);
     }
 
     /** The entries of a directory. */

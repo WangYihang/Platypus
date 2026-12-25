@@ -44,10 +44,13 @@ export class Operations {
     }
 
     /**
-     * Add a member, or change their role
+     * Add a member, or change their role, the end of their access or their hosts
      * Name the user by user_id or by username; by username only somebody who is
      * not a member yet. The caller must hold every permission of the role, and
-     * of the role the member has. Needs projects:settings.
+     * of the role the member has; one whose own access ends gives and changes nothing
+     * that lasts longer. With ends_at the access ends by itself. With host_tags the member
+     * sees only the hosts with all of these tags, and what is about the whole project is
+     * refused. Needs projects:settings.
      */
     addProjectMember(pid: string, body: t.AddMemberRequest): Promise<void> {
         return this.#http.none("POST", `/api/v1/projects/${encodeURIComponent(pid)}/members`, { body });
@@ -202,6 +205,7 @@ export class Operations {
      * Hosts not started yet are cancelled. Running hosts finish: what was
      * already sent to an agent cannot be stopped. Cancelling a finished
      * task changes nothing.
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskCancel(pid: string, id: string): Promise<t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/cancel`);
@@ -213,6 +217,7 @@ export class Operations {
      * command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
      * environment variables (never their values); for an agent upgrade, the
      * target; for a plugin, its version, digest, grant and approval.
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskGet(pid: string, id: string): Promise<t.BulkTaskView> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}`);
@@ -224,6 +229,7 @@ export class Operations {
      * for the host: exit_code,
      * and stdout and stderr (base64, each cut to 16 KiB), as the host sent
      * them, unmasked.
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskHost(pid: string, id: string, seq: number): Promise<t.BulkTaskHostResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/hosts/${encodeURIComponent(seq)}`);
@@ -237,6 +243,7 @@ export class Operations {
      * Host states: queued, running, succeeded, failed, offline (nothing was
      * sent), cancelled (nothing was sent), unknown (the server stopped or lost
      * the agent after it may have sent the request, which may have taken effect).
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskHosts(pid: string, id: string, query?: BulkTaskHostsQuery): Promise<t.BulkTaskHostsResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/hosts`, { query });
@@ -245,11 +252,23 @@ export class Operations {
     /**
      * List bulk tasks
      * Newest first. Lists only the kinds of task the caller may run
-     * (exec, package_check and package_install need hosts:exec, agent_upgrade
+     * (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
      * hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
      */
     bulkTaskList(pid: string, query?: BulkTaskListQuery): Promise<t.BulkTasksResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks`, { query });
+    }
+
+    /**
+     * Restore the files a bulk task replaced
+     * Puts the old files of a task of kind ssh_key_add, ssh_key_remove or file_send back, on
+     * the hosts that kept a copy. A file that was changed since stays as it is, with the code
+     * changed_since or target_changed. The answer is a bulk task of kind ssh_key_restore or
+     * file_restore. Needs the permission for the kind of the task: hosts:exec for keys,
+     * files:write for a file.
+     */
+    bulkTaskRestore(pid: string, id: string): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/restore`);
     }
 
     /**
@@ -261,6 +280,7 @@ export class Operations {
      * scope_digest approves that change and repeats only the hosts waiting for
      * it; without them the approval of the first task still counts. The same
      * plugin build is sent again.
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskRetry(pid: string, id: string, body?: t.BulkTaskRetryRequest): Promise<t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/retry`, { body });
@@ -314,13 +334,22 @@ export class Operations {
 
     /**
      * Compare the host's programs and libraries with their packages now
-     * Has the package manager read every installed file, which can take over a
-     * minute, and stores which programs and libraries differ, as items of the types
+     * Has the package manager read every installed file, which can take
+     * minutes, and stores which programs and libraries differ, as items of the types
      * file_check and changed_file. They stay until the next check. A check that
-     * fails or takes too long stores nothing. Rate limited.
+     * fails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.
      */
     checkHostPackageFiles(pid: string, hid: string): Promise<t.PackageFileCheck> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/package-audit/check-files`);
+    }
+
+    /**
+     * Comment on an alert
+     * Needs alerts:ack. Whoever may read the alert reads the comment. It is plain
+     * text and cannot be changed, only deleted. An alert may have 100.
+     */
+    commentAlert(pid: string, id: string, body: t.CommentAlertRequest): Promise<t.AlertCommentView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/${encodeURIComponent(id)}/comments`, { body });
     }
 
     /**
@@ -434,6 +463,27 @@ export class Operations {
     }
 
     /**
+     * Invite somebody with a link
+     * Whoever opens the link chooses a user name and a password. It works once, for
+     * seven days, and only while the caller may still give what is in it. The rights
+     * needed are those of create_user. It cannot make an administrator.
+     */
+    createInvitation(body: t.CreateInvitationRequest): Promise<t.NewLinkJSON> {
+        return this.#http.json("POST", `/api/v1/account-links`, { body });
+    }
+
+    /**
+     * Let a user set a new password with a link
+     * It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
+     * is used; then the user is signed out everywhere and their tokens are revoked. A
+     * second factor stays. The rights needed are those of a new password by update_user;
+     * for an administrator it takes a signed-in session, with account_password (and code).
+     */
+    createPasswordLink(id: string, body?: t.ProofBody): Promise<t.NewLinkJSON> {
+        return this.#http.json("POST", `/api/v1/users/${encodeURIComponent(id)}/password-link`, { body });
+    }
+
+    /**
      * Create a project
      * The caller becomes its admin. Needs projects:create on the server.
      */
@@ -483,11 +533,27 @@ export class Operations {
     }
 
     /**
+     * Take back a link
+     * Needs admin:users.
+     */
+    deleteAccountLink(id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/account-links/${encodeURIComponent(id)}`);
+    }
+
+    /**
      * Delete an alert channel
      * Needs alerts:manage. Its messages are deleted too, also those not sent yet.
      */
     deleteAlertChannel(pid: string, id: string): Promise<t.DeletedAlertChannel> {
         return this.#http.json("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/alert_channels/${encodeURIComponent(id)}`);
+    }
+
+    /**
+     * Delete a comment on an alert
+     * Needs alerts:ack for the caller's own, alerts:manage for that of somebody else.
+     */
+    deleteAlertComment(pid: string, id: string, cid: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/${encodeURIComponent(id)}/comments/${encodeURIComponent(cid)}`);
     }
 
     /**
@@ -615,6 +681,14 @@ export class Operations {
     }
 
     /**
+     * End the terminal or desktop of somebody else
+     * Who has it open reads your user name. Needs projects:settings.
+     */
+    endTerminal(pid: string, id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/shared/${encodeURIComponent(id)}`);
+    }
+
+    /**
      * End a tunnel
      * Cuts it and every connection in it. Somebody else's needs projects:settings; a
      * token needs tunnels:open or projects:settings.
@@ -642,9 +716,8 @@ export class Operations {
 
     /**
      * Run a command on a host
-     * Runs one command and waits for it. Answers 200 when the agent answered:
-     * exit_code is that of the command, and error says why one could not be
-     * started. The output is text: a byte that is none is lost, unless raw asks for
+     * Runs one command and waits for it. Answers 200 when it ran, with its
+     * exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for
      * all of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;
      * more is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is
      * 30000 by default and at most 300000. Needs hosts:exec.
@@ -738,6 +811,29 @@ export class Operations {
      */
     exportInspectionResults(pid: string, id: string, query?: ExportInspectionResultsQuery): Promise<Answer> {
         return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/inspection_runs/${encodeURIComponent(id)}/results/export`, { query });
+    }
+
+    /**
+     * Give the server a file to send
+     * Keeps the body, encrypted, so that files_send can write it to many hosts. At most 64 MiB,
+     * or less if the server allows less for uploads. A file that no task takes is deleted after
+     * an hour, the file of a task 7 days after the end of the last task that sent it. Only who
+     * gave a file can send it. Needs files:write.
+     */
+    filesHold(pid: string, body: number[]): Promise<t.HeldFile> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/files/held`, { body });
+    }
+
+    /**
+     * Send a file to hosts
+     * Writes a file that files_hold keeps to the same path on each host, five hosts at a time.
+     * A link stays, the file behind it is replaced. The old file stays beside it, in the folder
+     * .platypus; bulk_task_restore puts it back. A host that has the same file already is not
+     * changed. After the first failure no other host is begun. Linux hosts only. The answer is a
+     * bulk task of kind file_send: its hosts say what was done. Needs files:write.
+     */
+    filesSend(pid: string, body: t.FileSend): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/files/send`, { body });
     }
 
     /**
@@ -906,7 +1002,7 @@ export class Operations {
      * project. A project the caller is not in answers like one that does not
      * exist: nothing in it is held.
      */
-    getAccess(query?: GetAccessQuery): Promise<{ permissions?: t.PermissionAccess[] }> {
+    getAccess(query?: GetAccessQuery): Promise<t.AccessResponse> {
         return this.#http.json("GET", `/api/v1/account/access`, { query });
     }
 
@@ -958,6 +1054,15 @@ export class Operations {
      */
     getControlProof(pid: string, hid: string): Promise<t.HostControlProofResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/control-proof`);
+    }
+
+    /**
+     * Read the remote desktop settings of a project
+     * The switch, whether the clipboard is carried, and the desktops of the hosts that
+     * may be opened, as protocol and port.
+     */
+    getDesktopPolicy(pid: string): Promise<t.DesktopPolicyResponse> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/desktop_policy`);
     }
 
     /**
@@ -1332,7 +1437,7 @@ export class Operations {
 
     /**
      * Get server info
-     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
+     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
      */
     getServerInfo(): Promise<t.ServerInfoResponse> {
         return this.#http.json("GET", `/api/v1/info`);
@@ -1493,6 +1598,14 @@ export class Operations {
      */
     issuePat(body: t.IssueAccountPATRequest): Promise<t.IssueAccountPATResponse> {
         return this.#http.json("POST", `/api/v1/account/pat`, { body });
+    }
+
+    /**
+     * List the open links for new users and new passwords
+     * Who used a link, and when, is in the activity log. Needs admin:users.
+     */
+    listAccountLinks(): Promise<{ links?: t.OpenLinkJSON[] }> {
+        return this.#http.json("GET", `/api/v1/account-links`);
     }
 
     /**
@@ -1870,6 +1983,16 @@ export class Operations {
     }
 
     /**
+     * Who works on the hosts now
+     * Open terminals, desktops and tunnels, running transfers and tasks, and commands
+     * that run for more than 2 seconds, the longest first, at most 500. Look before you
+     * restart something. It never says which command, file or port. Needs activity:read.
+     */
+    listHostWork(pid: string, query?: ListHostWorkQuery): Promise<t.HostWorkList> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/host_work`, { query });
+    }
+
+    /**
      * List a project's hosts
      * One page of the project's live (unarchived) hosts, with their tags
      * and latest security-scan summary, in hostname order unless sort says
@@ -1877,8 +2000,7 @@ export class Operations {
      * holds limit hosts (default 50, at most 200); pass next_cursor
      * back as cursor for the next page (absent on the last page), with the
      * same filters and order.
-     * total counts the matching hosts over all pages. Before #518
-     * this route returned every host in one response.
+     * total counts the matching hosts over all pages.
      * Repeat tag to filter: tag=key keeps hosts
      * with that tag (any value), tag=key=value those with exactly that
      * value; several tags mean all of them. Keys and values match as
@@ -2070,7 +2192,7 @@ export class Operations {
     }
 
     /**
-     * List the recordings of terminals
+     * List the recordings of terminals and desktops
      * total counts all that match. recording_enabled and retention_days tell how
      * the server records now. Needs recordings:read.
      */
@@ -2230,6 +2352,37 @@ export class Operations {
     }
 
     /**
+     * See what a link is for
+     * That does not use it up. The secret is the credential.
+     */
+    lookAtAccountLink(body: t.LinkRequest): Promise<t.LinkPurpose> {
+        return this.#http.json("POST", `/api/v1/auth/link`, { body });
+    }
+
+    /**
+     * Look on at a terminal or desktop that somebody shares
+     * A WebSocket for the web UI, with the token as for open_terminal. A binary message
+     * from the server is output, first the screen as it is; one to the server is what
+     * the guest types, which is dropped unless the owner allowed it. A text message is
+     * JSON: the server sends "about" (whose terminal it is), "size" and "state" (who
+     * types, and what you may do); the guest sends {"type": "ask"} to ask to type and
+     * {"type": "stop"} to give that back, and {"type": "redraw"} for the whole screen
+     * again. It closes with code 4010 and the reason
+     * "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
+     * invited, and the page of the owner is gone), and with 4004 when your access ends.
+     * Without a WebSocket it says why you may not look on.
+     * Of a desktop, a binary message is one update of the picture: messages of RFB,
+     * each after its length in 32 bits (little-endian), as one frame of zstd. What the
+     * guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
+     * {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
+     * Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
+     * To type needs hosts:exec too, and at a desktop desktops:open instead.
+     */
+    lookOnTerminal(pid: string, id: string, query?: LookOnTerminalQuery): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/shared/${encodeURIComponent(id)}/ws`, { query });
+    }
+
+    /**
      * Say that a machine is expected
      * Marks a machine as expected, with a note of what it is, or takes the mark away. A
      * marked machine is not deleted by the retention. Needs hosts:annotate.
@@ -2249,6 +2402,15 @@ export class Operations {
      */
     moveAlertMuteEnd(pid: string, id: string, body: t.MoveAlertMuteEndRequest): Promise<t.AlertMuteView> {
         return this.#http.json("PATCH", `/api/v1/projects/${encodeURIComponent(pid)}/alert_mutes/${encodeURIComponent(id)}`, { body });
+    }
+
+    /**
+     * List the scripts that ran on a new host
+     * The first one first, each with how it ended. A script with new_hosts runs once on
+     * each host that is approved after that was turned on. Needs hosts:exec.
+     */
+    newHostRuns(pid: string, hid: string): Promise<t.NewHostRuns> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/new_host_runs`);
     }
 
     /**
@@ -2278,6 +2440,54 @@ export class Operations {
      */
     newSecondFactor(): Promise<t.NewSecondFactor> {
         return this.#http.json("POST", `/api/v1/account/second-factor/new`);
+    }
+
+    /**
+     * Open the desktop of a host
+     * A WebSocket that speaks RFB, the protocol of VNC, or RDP beginning with
+     * RDCleanPath, with a desktop on a port of the host itself. A program sends its token in the Authorization header; a browser
+     * cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
+     * Both switches must be on, and the project must list the port. Whoever opens it
+     * signs in at the desktop as with any VNC viewer; the server never learns the password.
+     * Close codes: 1012 the server restarts, 4001 the desktop ended or did not answer,
+     * 4002 the agent connected again, 4003 the connection to the host was lost, 4004
+     * the access ended. The reason says more.
+     * Desktops are in the activity log. Needs desktops:open.
+     * @param protocol The protocol
+     * @param port The port on the host
+     */
+    openDesktop(pid: string, agentId: string, protocol: "vnc" | "rdp" | (string & {}), port: number, query?: OpenDesktopQuery): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/desktop/ws`, { query: { protocol: protocol, port: port, ...query } });
+    }
+
+    /**
+     * Download the recording of a desktop
+     * What the desktop showed, as messages of VNC in packed blocks with an index at the end.
+     * Takes a Range header. What was typed is not in it, beyond what the screen shows: see
+     * desktop_input. Needs recordings:read.
+     */
+    openDesktopRecording(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop`);
+    }
+
+    /**
+     * Get what was typed in the recording of a desktop
+     * As desktop_pointer, and also: [ms, who, "down", key, text], where key is the number of an
+     * X11 keysym and the text is left out if the key writes none; [ms, who, "up", key]; and
+     * [ms, who, "paste", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.
+     * Each call is in the activity log. Needs recordings:read and recordings:read-input.
+     */
+    openDesktopRecordingInput(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop_input`);
+    }
+
+    /**
+     * Get the pointer in the recording of a desktop
+     * A line of JSON for each event: [ms, who, "move", x, y] or [ms, who, "buttons", x, y,
+     * bits of the buttons that are down]. Needs recordings:read.
+     */
+    openDesktopRecordingPointer(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop_pointer`);
     }
 
     /**
@@ -2400,6 +2610,15 @@ export class Operations {
      */
     readHostLists(pid: string, body: t.ReadHostListsBody): Promise<t.HostListsRead> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/compare/read`, { body });
+    }
+
+    /**
+     * List the ready-made scripts
+     * They come with the server, each with its text and, in English and Chinese, what it
+     * does. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.
+     */
+    readyScriptList(pid: string): Promise<t.ReadyScripts> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/ready_scripts`);
     }
 
     /**
@@ -2584,6 +2803,17 @@ export class Operations {
     }
 
     /**
+     * Give alerts back
+     * Needs alerts:ack. Nobody works on these alerts any more, and channels that
+     * were told of them hear so, with the urgency of the alert. Only open alerts that
+     * the caller has are changed and counted. An id that names no alert is a 404, as
+     * when taking them.
+     */
+    releaseAlerts(pid: string, body: t.ReleaseAlertsRequest): Promise<t.ReleasedAlerts> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/release`, { body });
+    }
+
+    /**
      * Remove a host and its agent
      * The agent deletes what it made on the host and ends. Its certificates are
      * revoked and the host is archived, also when the agent is offline or too old
@@ -2735,7 +2965,8 @@ export class Operations {
 
     /**
      * Create a script
-     * With a schedule it also runs by itself, with the right of who saved it last.
+     * With a schedule it also runs by itself, with the right of who saved it last. With
+     * new_hosts it runs once on each host that is approved from then on.
      * Needs hosts:exec.
      */
     scriptCreate(pid: string, body: t.ScriptFields): Promise<t.ScriptView> {
@@ -2841,6 +3072,24 @@ export class Operations {
     }
 
     /**
+     * Search the logs of many hosts
+     * Looks for a text, upper and lower case alike, in the journal, in a file with its
+     * rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+     * over at most 7 days. The logs are read on the hosts now, and nothing of them is
+     * stored. The answer has a line of JSON with host for each host as it is done; the
+     * last line has result, or error and code. A search that fails before the first line
+     * answers with a status as usual. Closing the request ends it on the hosts too. A
+     * host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+     * give at most 5000 entries; stopped says when there is more. Secrets are masked by
+     * the inventory policy before the text is compared. The text is kept in the activity
+     * log, for those with inventory:history. One search runs per person. Needs files:read.
+     * Rate limited.
+     */
+    searchLogs(pid: string, body: t.LogSearchBody): Promise<t.LogSearchEvent> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/logs/search`, { body });
+    }
+
+    /**
      * List the plugins of the marketplace
      * By name, each in its newest version.
      */
@@ -2875,6 +3124,16 @@ export class Operations {
      */
     securityScan(pid: string, hid: string, body?: t.RescanRequest): Promise<t.ScanResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/security-scan`, { body });
+    }
+
+    /**
+     * Change the remote desktop settings of a project
+     * Replaces all of them, also for open desktops: one that is not allowed any more
+     * ends. A desktop is named by protocol and port, such as vnc:5900 or rdp:3389. Needs
+     * projects:settings.
+     */
+    setDesktopPolicy(pid: string, body: t.DesktopPolicyRequest): Promise<t.DesktopPolicyResponse> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/desktop_policy`, { body });
     }
 
     /**
@@ -2959,6 +3218,40 @@ export class Operations {
     }
 
     /**
+     * Share your terminal or desktop
+     * A WebSocket for the page of the web UI that opened the terminal or desktop, with the same
+     * sign-in. All messages are JSON. The server sends "state": whether it is shared,
+     * who looks on, asks to type and may type. The page sends {"type": "share"},
+     * "unshare", "take_back", and "allow" or "refuse" with the "guest". While it is
+     * not open, nobody else can type.
+     */
+    shareTerminal(id: string): Promise<void> {
+        return this.#http.none("GET", `/api/v1/shared/${encodeURIComponent(id)}/owner/ws`);
+    }
+
+    /**
+     * Add SSH keys on hosts
+     * Adds public keys to the first authorized keys file of one user on each host. A key that
+     * is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
+     * bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
+     */
+    sshKeysAdd(pid: string, body: t.SSHKeysAdd): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/add`, { body });
+    }
+
+    /**
+     * Remove SSH keys from hosts
+     * Removes every copy of the keys from the authorized keys files that sshd reads, for all
+     * accounts of each host. The old file stays beside the new one. A host where nobody could
+     * sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
+     * removes them there too. Open sessions are not ended. The answer is a bulk task of kind
+     * ssh_key_remove. Needs hosts:exec.
+     */
+    sshKeysRemove(pid: string, body: t.SSHKeysRemove): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/remove`, { body });
+    }
+
+    /**
      * Start a container
      * Starts a container of Docker or Podman and collects the host's containers again. Needs
      * hosts:exec. Rate limited.
@@ -3013,6 +3306,18 @@ export class Operations {
      */
     stopContainer(pid: string, hid: string, cid: string, query?: StopContainerQuery): Promise<t.ContainerActionResult> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/${encodeURIComponent(cid)}/stop`, { query });
+    }
+
+    /**
+     * Take alerts
+     * Needs alerts:ack. The caller works on these alerts now, and channels that were
+     * told of them hear so. All or none: an id that names no alert of the project, or
+     * one of a kind the caller may not read, is a 404. Alerts that are not open or that
+     * the caller has already are not counted. One that somebody else has stays theirs
+     * and is in others, unless take_over is set.
+     */
+    takeAlerts(pid: string, body: t.TakeAlertsRequest): Promise<t.TakenAlerts> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alerts/take`, { body });
     }
 
     /**
@@ -3196,6 +3501,23 @@ export class Operations {
     upgradePlugin(pid: string, agentId: string, pluginId: string, body: t.PluginUpgradeRequest): Promise<t.PluginUpgradeResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/upgrade`, { body });
     }
+
+    /**
+     * Create your account with an invitation
+     * Uses the link up, and gives no session: sign in afterwards.
+     */
+    useInvitation(body: t.LinkAccountRequest): Promise<t.UserBody> {
+        return this.#http.json("POST", `/api/v1/auth/link/account`, { body });
+    }
+
+    /**
+     * Set your new password with a link
+     * Uses the link up, signs you out everywhere and revokes your tokens. It gives no
+     * session: sign in afterwards, with the code if you have a second factor.
+     */
+    usePasswordLink(body: t.LinkPasswordRequest): Promise<t.UserBody> {
+        return this.#http.json("POST", `/api/v1/auth/link/password`, { body });
+    }
 }
 
 /** What buildCrl can be asked for. */
@@ -3218,7 +3540,7 @@ export interface BulkTaskHostsQuery {
 
 /** What bulkTaskList can be asked for. */
 export interface BulkTaskListQuery {
-    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install */
+    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore */
     kind?: string;
     /** unfinished tasks only */
     active?: boolean;
@@ -4108,6 +4430,12 @@ export interface ListHostTransfersQuery {
     cursor?: string;
 }
 
+/** What listHostWork can be asked for. */
+export interface ListHostWorkQuery {
+    /** Only on this host */
+    host_id?: string;
+}
+
 /** What listHosts can be asked for. */
 export interface ListHostsQuery {
     /** Tag filter, key or key=value (repeatable; all must match) */
@@ -4294,6 +4622,8 @@ export interface ListRecordingsQuery {
     agent_id?: string;
     /** Only with this status */
     status?: string;
+    /** Only of terminals or of desktops */
+    kind?: "terminal" | "desktop" | (string & {});
     /** Text in the title, shell, host or agent */
     q?: string;
     /** Order by this column (default: newest first) */
@@ -4444,6 +4774,22 @@ export interface ListWatchedFilesQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What lookOnTerminal can be asked for. */
+export interface LookOnTerminalQuery {
+    /** Also if it is not shared; the owner sees your name */
+    uninvited?: boolean;
+}
+
+/** What openDesktop can be asked for. */
+export interface OpenDesktopQuery {
+    /** What the user was told about the recording: another value than it is ends the desktop */
+    recorded?: boolean;
+    /** Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal */
+    tell_id?: boolean;
+    /** For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256> */
+    certificate?: string;
 }
 
 /** What pluginLogs can be asked for. */

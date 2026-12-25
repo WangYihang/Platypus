@@ -216,6 +216,13 @@ test.describe("recording playback", () => {
                     )
                     .not.toBe("--:--");
 
+                await expect(preview.getByTestId("key-strip")).toContainText("echo", { timeout: 20_000 });
+                await preview.locator(".ap-fullscreen-button").click();
+                await expect(page.locator(":fullscreen").getByTestId("key-strip")).toContainText("echo");
+                await page.evaluate(() => document.exitFullscreen());
+                await preview.getByRole("checkbox", { name: "Show keys" }).click();
+                await expect(preview.getByTestId("key-strip")).toHaveCount(0);
+
                 // Cast hygiene: no sub-floor resize events. Each
                 // event line starts with `[t, "r", "<cols>x<rows>"]`
                 // — match those and assert cols >= 40 and rows >= 10
@@ -225,7 +232,7 @@ test.describe("recording playback", () => {
                 // baked into the recording and replay as a sudden
                 // "huge text" jump mid-stream.
                 expect(castBytes, "captured /cast body").not.toBeNull();
-                // The player gets the screen; the input is a download of its own.
+                // The still gets the screen only; the player of an admin has the keys too.
                 const input = /^\[[\d.]+,\s*"i"/m;
                 expect(castBytes).not.toMatch(input);
                 const saved = page.waitForEvent("download");
@@ -242,6 +249,15 @@ test.describe("recording playback", () => {
                         `[${label}] sub-floor resize event in cast: ${cols}x${rows} (line: ${line})`,
                     ).toBe(true);
                 }
+
+                // It is a dialog: Tab stays in it, and closing it leads back.
+                for (let i = 0; i < 12; i++) {
+                    await page.keyboard.press("Tab");
+                    expect(await preview.evaluate((e) => e.contains(document.activeElement))).toBe(true);
+                }
+                await page.keyboard.press("Escape");
+                await expect(preview).toHaveCount(0);
+                await expect(page.getByRole("button", { name: "Preview", exact: true }).first()).toBeFocused();
             }
         });
     }

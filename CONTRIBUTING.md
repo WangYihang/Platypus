@@ -104,6 +104,18 @@ TypeScript clients; the Python client is built from it too. So the Go type has t
 * **One of a few words**: list them, `enums:"open,resolved"`. On a slice they
   are the values of its items.
 
+The [API reference](https://platypus.overflow.host/docs/api-reference/) is made
+from the same file. `scripts/api_spec` adds what the annotations do not say, and
+fails when something is missing:
+
+* **Permission and token**: from the list in `internal/server/access/rules.go`,
+  which a test holds every route against.
+* **Example**: `example:"…"` on a field, `example(…)` in a `@Param`, or `@x-example
+  {…}` on the handler for the whole body. A test sends each to a real server.
+* **Code**: from `sdk/*/examples/reference*` and `internal/cmd/cli/testdata/reference.sh`,
+  for operations that have a call there.
+* **Group**: `@Tags`, with its title in `internal/cmd/server/main.go`.
+
 The tests of `internal/api` hold each answer they get against the description
 and fail with `docs/swagger.json is not true`. The files in
 `desktop/frontend/src/lib/api` give the types the names the UI uses; do not
@@ -195,7 +207,8 @@ In `internal`, besides `agent`:
   `enrollment`, `accessdoc` (a role or a token as JSON)
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
 - connections: `link`, `relay` (hosts that carry others), `core`, `cluster`, `drain`,
-  `forward` (port forwarding), `vpn` (the network card of `platypus-cli forward --vpn`),
+  `share` (who looks on at a terminal and may type), `forward` (port forwarding),
+  `vpn` (the network card of `platypus-cli forward --vpn`),
   `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
@@ -203,14 +216,15 @@ In `internal`, besides `agent`:
   `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each;
   `hardwareid` tells whether two hosts are one machine, `vulnerabilities` which
   packages have a known vulnerability
-- watch and tell: `changes`, `hostmetrics`, `inspections`, `schedule` (when something runs by itself), `alerts`, `sentence` (texts by code), `notify`,
-  `hostreport`, `activity`
+- watch and tell: `changes`, `hostmetrics`, `inspections`, `schedule` (when something runs by itself), `readyscripts` (scripts to copy), `alerts`, `sentence` (texts by code), `translate` (their Chinese), `notify`,
+  `hostreport`, `weeklyreport`, `pdfbook` (the layout of their PDFs), `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`, `llm`, `shellquote`,
-  `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
+- the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`,
+  `hostuser` (names of users of a host), `llm`, `shellquote`, `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops),
+  `rfb` and `rdp` (the protocols of VNC and RDP), `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
 imports `internal/agent`; the server does so in tests, to run a real one.

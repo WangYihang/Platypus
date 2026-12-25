@@ -25,6 +25,9 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
+import { useTerminals } from "@/terminal/terminals";
+
+import { useHostContext } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { Unread } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
@@ -35,8 +38,9 @@ import ContainerDetails, { ImageDetails } from "./ContainerDetails";
 import { RUNTIME_LABEL, containerColumns, flagLabels, imageColumns } from "./containerColumns";
 import ContainerSheet from "./ContainerSheet";
 import { useCollectWhenOpened } from "./useCollectWhenOpened";
-import { useContainerActions } from "./useContainerActions";
+import { nameOf, useContainerActions } from "./useContainerActions";
 import { useT, word } from "@/i18n";
+import { reasonText } from "@/lib/detailText";
 
 const FILTERS = ["state", "flags", "runtime"] as const;
 const IMAGE_FILTERS = ["use"] as const;
@@ -105,7 +109,7 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                     <Section title={t("system:shared.coverage")}>
                         <div className="grid gap-3">
                             <p className="text-text-secondary">{t("collected:containers.coverage")}</p>
-                            <Unread warnings={audit.warnings} of="container" />
+                            <Unread audit={audit} of="container" />
                         </div>
                     </Section>
                 </>
@@ -139,7 +143,7 @@ function Runtimes({ runtimes }: { runtimes: RuntimeStatus[] }) {
                                 </Badge>
                                 {r.version && <span>{r.version}</span>}
                                 {r.message && (
-                                    <span className="min-w-0 text-xs wrap-anywhere text-text-secondary">{r.message}</span>
+                                    <span className="min-w-0 text-xs wrap-anywhere text-text-secondary">{reasonText(r.message)}</span>
                                 )}
                             </div>
                         ),
@@ -160,12 +164,19 @@ function Containers({ projectID, hostID, active, audit, state }: ViewProps & { a
         (cursor) => listHostContainers(projectID, hostID, filter, cursor),
         { enabled: active, keepPrevious: true },
     );
+    const { host } = useHostContext();
+    const openShell = useTerminals((s) => s.openShell);
     // The container whose log is open.
     const [shown, setShown] = useState<Container | null>(null);
     // A filter by state may take it off the list.
     const actions = useContainerActions(projectID, hostID, (done, now) => setShown((c) => (c?.id === done.id ? { ...c, state: now || "unknown" } : c)));
     const columns = containerColumns(t, Object.keys(audit.states).sort(), (c) => (
-        <ContainerButtons container={c} actions={actions} showLogs={() => setShown(c)} />
+        <ContainerButtons
+            container={c}
+            actions={actions}
+            showLogs={() => setShown(c)}
+            openTerminal={() => openShell({ projectID, host, container: { id: c.id, name: nameOf(c) } })}
+        />
     ));
     const first = containers.first;
     return (

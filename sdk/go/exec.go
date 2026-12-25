@@ -40,10 +40,7 @@ func (h *Host) Exec(ctx context.Context, command string, args ...string) (*Resul
 	}
 	r, err := h.client.api.Exec(ctx, project, h.AgentID, &api.V2RPCExecBody{Command: command, Args: args, TimeoutMs: new(int64(execTimeout))})
 	if err != nil {
-		return nil, err
-	}
-	if r.Error != "" {
-		return nil, fmt.Errorf("%s: %w: %s", h.Name, ErrNotRun, r.Error)
+		return nil, fmt.Errorf("%s: %w", h.Name, err)
 	}
 	out := &Result{
 		Host: h.Name, HostID: h.ID, State: "succeeded", OK: r.ExitCode == 0,

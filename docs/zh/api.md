@@ -11,8 +11,8 @@
 * [耗时较长的任务](#耗时较长的任务)
 * [哪些内容保持不变](#哪些内容保持不变)
 
-所有接口都写在 [swagger.yaml](../swagger.yaml) 里（也有 [JSON](../swagger.json) 版本）。运行中的服务端在
-`/swagger/index.html` 显示它。
+[API 参考](https://platypus.overflow.host/docs/api-reference/)（英文）列出每个接口、示例、所需权限，以及访问令牌能否调用。供工具使用的同一份描述在
+[swagger.yaml](../swagger.yaml) 里（也有 [JSON](../swagger.json) 版本）。运行中的服务端在 `/swagger/doc.json` 提供它，并在*帮助*里显示自己这个版本的 API 参考。
 
 Python、Go 和 TypeScript 有现成的 [SDK](sdk.md)：主机、命令、终端、文件和告警有简短的调用，其余操作也支持分页和重试，并按错误代码区分错误。
 
@@ -40,7 +40,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 
 如果服务端使用自己的证书颁发机构，还需要 `--cacert`。不要用 `curl -k`：那样中间人就能读到令牌。
 
-命令以错误退出时，返回的状态码仍是 200：请看 `exit_code`；命令没能启动时看 `error`（这时 `exit_code` 是 0）。
+命令以错误退出时，返回的状态码仍是 200：请看 `exit_code`。主机无法运行命令时，返回错误 `not_run`。
 这里的输出是文本，批量命令的结果里则是 base64。
 
 ## 令牌
@@ -161,7 +161,9 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `changed_meanwhile` | 409 | 你读取之后有人保存过：`If-Match` 已经过期。 | 重新读取后 |
 | `already_exists` | 409 | 名称已被使用。 | 否 |
 | `already_running` | 409 | 已经有一个这样的任务在运行：`active_job_id`。 | 那个任务结束后 |
-| `needs_agent_upgrade` | 409 | agent 的版本太旧，不支持这个插件或任务：`missing`。 | 升级 agent 后 |
+| `needs_agent_upgrade` | 409 | agent 的版本太旧，不支持这个插件或任务：`missing`；或者不支持以角色指定的用户运行。 | 升级 agent 后 |
+| `host_user_unavailable` | 409 | 主机无法以你的角色指定的用户运行，例如没有这个用户。命令没有运行。 | 修改主机或角色后 |
+| `not_run` | 409 | 主机无法运行这条命令，例如没有这个程序。 | 修改命令后 |
 | `unsupported_plugin` | 409 | 没有任何 agent 能运行这个插件：`missing`。 | 否 |
 | `publisher_not_trusted` | 409 | 服务端不信任这个插件的发布者：`key_id`。 | 信任这个密钥后 |
 | `publisher_key_conflict` | 409 | 服务端已经有这个 key id，但对应的是另一个密钥：`key_id`。 | 否 |
@@ -178,6 +180,7 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `upstream` | 502 | agent 或其他服务出错，或返回了错误。 | 只有读取可以：修改可能已经生效 |
 | `plugin_not_installed` | 502 | 主机上没有安装做这件事的插件：`plugin_id`。 | 安装插件后 |
 | `unavailable` | 503 | 服务端太忙，或者正在停止。 | 是，稍等一会儿 |
+| `host_preparing` | 503 | 主机刚刚连接，它的插件还在安装，没有执行任何操作。返回这个错误之前，服务端最多会等待 8 秒。 | 是，等待几秒后 |
 | `not_configured` | 503 | 服务端没有配置这个功能。 | 否，请联系服务端的运维人员 |
 | `timeout` | 504 | 没有在规定时间内得到响应。 | 只有读取可以：修改可能已经生效 |
 | `no_space` | 507 | 主机的磁盘空间不够。 | 腾出空间后 |
@@ -229,6 +232,7 @@ done
 |---|---|
 | 在主机上执行、或者一次读取很多数据的调用：命令、修改文件、批量调用、采集和导出主机资产 | 每个用户可以连续调用 30 次，之后每秒 10 次。同一个用户的所有令牌和 MCP 合在一起计算。 |
 | 登录失败 | 每个用户名加地址每分钟 5 次。连续失败 10 次后，这个用户名会被锁定，开始是 30 秒，最长 15 分钟。同一个地址对所有用户名合计每分钟 60 次。输错命令行登录代码也这样计算，按地址计数。 |
+| 无效的[邀请链接或设置新密码的链接](permissions.md#邀请链接和设置新密码的链接)，以及用邀请链接时填写已被占用的用户名 | 和登录失败一样计算，按地址计数。最多同时有 200 个未使用的链接。 |
 | 修改密码时输错当前密码 | 每个会话每分钟 5 次 |
 | 输错第二步验证的验证码 | 每个用户可以连续输错 5 次。之后验证码会被锁定，开始是 30 秒，最长 24 小时。锁定期间仍然可以使用恢复代码，用了就会解除锁定；修改密码不会解除锁定。 |
 | 一次批量调用的主机数 | 500 |
@@ -245,7 +249,7 @@ done
 
 ## 耗时较长的任务
 
-在很多主机上运行命令和[脚本](scripts.md)、[安装软件包更新](inventory/software.md#安装更新)、升级 agent 和安装插件都是**批量任务**。启动时加上 `"async": true`，会返回 202 和这个任务。
+在很多主机上运行命令和[脚本](scripts.md)、[安装软件包更新](inventory/software.md#安装更新)、[添加和移除 SSH 公钥](inventory/access.md#添加和移除公钥)、升级 agent 和安装插件都是**批量任务**。启动时加上 `"async": true`，会返回 202 和这个任务。
 即使你的脚本或服务端停止，任务也会继续。
 
 ```sh

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Terminal as Xterm, type ITheme } from "@xterm/xterm";
+import { Terminal as Xterm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { toast } from "sonner";
 import "@xterm/xterm/css/xterm.css";
@@ -9,6 +9,7 @@ import {
     OpenTerminal,
     ResizeTerminal,
     SendTerminalInput,
+    SendTerminalScreen,
 } from "@/platform/App.web";
 import { EventsOff, EventsOn } from "@/platform/runtime.web";
 import { font, palette } from "../layout/theme";
@@ -21,7 +22,9 @@ import { touchScroll } from "@/lib/touchScroll";
 import { keepEarlyInput } from "@/terminal/earlyInput";
 import { tellPaneSize } from "@/terminal/paneSize";
 import { useTerminals } from "../terminal/terminals";
+import { xtermTheme } from "../terminal/theme";
 import { useTransfers } from "../terminal/useTransfers";
+import { followGuests } from "@/share/owner";
 import { t } from "@/i18n";
 
 interface Props {
@@ -36,47 +39,18 @@ interface Props {
     // shell is the shell to start ("" or omitted = the server's per-OS
     // default, see lib/terminalShells).
     shell?: string;
+    // The ID of the container to start it in, instead of the host itself.
+    container?: string;
     // onShellStarted gets the shell the server reports it started.
     onShellStarted?: (shell: string) => void;
     // onClose gets the close reason (e.g. "shell_failed: …").
     onClose?: (reason?: string) => void;
 }
 
-// xtermTheme reads the design tokens; xterm paints on a canvas and needs
-// their values. The background is the page's, so the terminal blends in.
-function xtermTheme(): ITheme {
-    const c = {
-        black: cssValue(palette.rail),
-        red: cssValue("var(--color-ansi-red)"),
-        green: cssValue(palette.success),
-        yellow: cssValue("var(--color-ansi-yellow)"),
-        blue: cssValue("var(--color-ansi-blue)"),
-        magenta: cssValue("var(--color-ansi-magenta)"),
-        cyan: cssValue("var(--color-ansi-cyan)"),
-        white: cssValue(palette.textPrimary),
-    };
-    return {
-        background: cssValue(palette.main),
-        foreground: c.white,
-        cursor: c.white,
-        cursorAccent: cssValue(palette.main),
-        selectionBackground: cssValue(palette.borderStrong),
-        ...c,
-        brightBlack: cssValue(palette.textMuted),
-        brightRed: c.red,
-        brightGreen: c.green,
-        brightYellow: c.yellow,
-        brightBlue: c.blue,
-        brightMagenta: c.magenta,
-        brightCyan: c.cyan,
-        brightWhite: c.white,
-    };
-}
-
 // One <Terminal> per open session tab. Owns the xterm instance and the
 // underlying termID returned from OpenTerminal; reroutes Wails events to
 // xterm.write() and xterm.onData → SendTerminalInput.
-export default function Terminal({ projectID, sessionHash, shellId, focus, shell = "", onShellStarted, onClose }: Props) {
+export default function Terminal({ projectID, sessionHash, shellId, focus, shell = "", container = "", onShellStarted, onClose }: Props) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const xtermRef = useRef<Xterm | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
@@ -149,7 +123,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
             size?.changed();
         });
 
-        OpenTerminal(projectID, sessionHash, shell)
+        OpenTerminal(projectID, sessionHash, shell, container)
             .then((id: string) => {
                 if (cancelled) {
                     void CloseTerminal(id);
@@ -221,6 +195,21 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                     }
                     typed.sendTo(send);
                 });
+                EventsOn(`terminal:recording:${id}`, (recording: string) => useTerminals.getState().setRecording(shellId, recording));
+                let unfollow: (() => void) | undefined;
+                // Loaded before anybody can look on, as an answer has to be the
+                // screen at the moment of the question.
+                let snapshot: typeof import("../terminal/snapshot") | undefined;
+                EventsOn(`terminal:share:${id}`, (message: { id?: string; screen?: number }) => {
+                    const { id: shareID, screen } = message;
+                    if (screen) void snapshot?.screenOf(xterm).then((data) => SendTerminalScreen(id, screen, data));
+                    if (shareID) {
+                        import("../terminal/snapshot").then((loaded) => (snapshot = loaded)).catch(() => {}); // the guest is told that it is not there
+                        unfollow = followGuests(shareID, (share) => useTerminals.getState().setShare(shellId, share));
+                    }
+                });
+                cleanupFns.push(() => unfollow?.());
+                EventsOn(`terminal:hostUser:${id}`, (user: string) => useTerminals.getState().setHostUser(shellId, user));
                 EventsOn(`terminal:transfer:${id}`, onTransfer);
                 EventsOn(`terminal:closed:${id}`, (reason?: string) => {
                     stopTransfer();
@@ -231,6 +220,9 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 cleanupFns.push(() => {
                     EventsOff(`terminal:output:${id}`);
                     EventsOff(`terminal:shell:${id}`);
+                    EventsOff(`terminal:recording:${id}`);
+                    EventsOff(`terminal:share:${id}`);
+                    EventsOff(`terminal:hostUser:${id}`);
                     EventsOff(`terminal:transfer:${id}`);
                     EventsOff(`terminal:closed:${id}`);
                 });
@@ -255,7 +247,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
             }
             xterm.dispose();
         };
-    }, [projectID, sessionHash, shellId, shell, onTransfer, stopTransfer]);
+    }, [projectID, sessionHash, shellId, shell, container, onTransfer, stopTransfer]);
 
     // After the setup above, so a new terminal takes the keyboard too.
     useEffect(() => {

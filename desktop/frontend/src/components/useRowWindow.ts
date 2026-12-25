@@ -26,6 +26,8 @@ export interface RowWindow {
     measure: (line: HTMLElement | null) => void;
     /** For the body: which line has the keyboard or was pressed last. */
     onUse: (e: { target: EventTarget }) => void;
+    /** Draws a line now, wherever it is, as if it was used last. */
+    draw: (key: string) => void;
 }
 
 /**
@@ -50,6 +52,7 @@ export function useRowWindow(keys: readonly string[], lineHeight: number, listKe
         bodyRef.current = e;
     }, []);
     const used = useRef<string | undefined>(undefined);
+    const [, redraw] = useReducer((n: number) => n + 1, 0);
     const [margin, setMargin] = useState(0);
 
     // The list was whole until now: its real heights keep what is in view
@@ -124,6 +127,10 @@ export function useRowWindow(keys: readonly string[], lineHeight: number, listKe
                 : keys.map((_, index) => ({ index })),
         measure: v?.measureElement ?? ignore,
         onUse,
+        draw: (key) => {
+            used.current = key;
+            if (on) flushSync(redraw);
+        },
     };
 }
 

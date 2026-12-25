@@ -59,14 +59,42 @@ type hostAccess struct {
 	timeout, unknownFor time.Duration
 	// now, if set, asks for a check before the next is due.
 	now <-chan struct{}
+	// used, if set, is told of each yes while the handle is in use.
+	used func(context.Context)
+	// work, if set, lists the handle as work on the host until its context ends.
+	work func(context.Context)
+	// WorkID is the ID of that work, and listed what the list has of it.
+	WorkID string
+	listed *storage.HostWork
 }
 
-// newHostAccess is the access call c was just granted on its host.
-func (s *Service) newHostAccess(c *Call) *hostAccess {
-	caller, action, host := *c.Caller, c.Spec.Action, *c.Host
-	return &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
-		return s.mayStillUse(ctx, &caller, action, &host)
+// newHostAccess is the access call c was just granted on its host, for work of
+// this kind (storage.Work…), or "" for what nobody needs to see.
+func (s *Service) newHostAccess(c *Call, work string) *hostAccess {
+	caller, action, host, as, w := *c.Caller, c.Spec.Action, *c.Host, c.As, c.work(work)
+	return &hostAccess{every: s.recheckEvery(), WorkID: w.ID, listed: w, work: func(ctx context.Context) { s.noteWork(ctx, w) }, check: func(ctx context.Context) error {
+		now, err := s.mayStillUse(ctx, &caller, action, &host)
+		if err == nil && now != as {
+			return ErrAccessEnded // the role has another user of the host
+		}
+		return err
 	}}
+}
+
+// newUsedAccess is one that counts as a use of the caller's sign-in while it is
+// watched: that of a terminal or a desktop, where somebody works.
+func (s *Service) newUsedAccess(c *Call, work string) *hostAccess {
+	a, p := s.newHostAccess(c, work), c.Caller.Principal
+	if s.keepSignedIn != nil && c.Caller.Grant == nil {
+		a.used = func(ctx context.Context) {
+			ctx, cancel := context.WithTimeout(ctx, accessRecheckTimeout)
+			defer cancel()
+			if err := s.keepSignedIn(ctx, &p); err != nil && ctx.Err() == nil {
+				log.L.WarnContext(ctx, "access.keep_signed_in_failed", "error", err.Error())
+			}
+		}
+	}
+	return a
 }
 
 func (s *Service) recheckEvery() time.Duration {
@@ -77,26 +105,28 @@ func (s *Service) recheckEvery() time.Duration {
 }
 
 // mayStillUse is nil while caller, as they are now, may do action on
-// host, as it is now. Only an *authz.Denied or an *accessEnd is a no.
-func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.Action, host *storage.Host) error {
+// host, as it is now, and says as whom. Only an *authz.Denied or an *accessEnd
+// is a no.
+func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.Action, host *storage.Host) (authz.HostUser, error) {
 	if caller.Grant != nil {
-		return nil // a signed URL: whoever has it may use it, for one file only
+		return caller.Grant.As, nil // a signed URL: whoever has it may use it, for one file only
 	}
 	p, err := s.principalNow(ctx, caller)
 	if err != nil {
-		return err
+		return authz.HostUser{}, err
 	}
 	now, err := s.db.Hosts().GetByID(ctx, host.ID)
 	if errors.Is(err, storage.ErrNotFound) {
-		return &accessEnd{TunnelEndedByUser} // deleted with its project
+		return authz.HostUser{}, &accessEnd{TunnelEndedByUser} // deleted with its project
 	}
 	if err != nil {
-		return fmt.Errorf("host lookup: %w", err)
+		return authz.HostUser{}, fmt.Errorf("host lookup: %w", err)
 	}
-	return s.authz.Authorize(ctx, p, action, authz.Resource{
+	may, err := s.authz.Authorize(ctx, p, action, authz.Resource{
 		ProjectID: host.ProjectID,
 		Hosts:     []authz.Host{{ID: now.ID, ProjectID: now.ProjectID, AgentID: now.AgentID}},
 	})
+	return may.As, err
 }
 
 // principalNow is a signed-in caller as they are now.
@@ -123,6 +153,9 @@ func (a *hostAccess) WatchAccess(parent context.Context) (ctx context.Context, s
 	// Only a yes sets it again. So the access also ends if the check
 	// never returns.
 	expiry := time.AfterFunc(unknownFor, func() { cancel(ErrAccessEnded) })
+	if a.work != nil {
+		a.work(ctx)
+	}
 	go func() {
 		defer expiry.Stop()
 		t := time.NewTicker(a.every)
@@ -142,6 +175,9 @@ func (a *hostAccess) WatchAccess(parent context.Context) (ctx context.Context, s
 				return
 			case err == nil:
 				expiry.Reset(unknownFor - time.Since(asked))
+				if a.used != nil {
+					a.used(ctx)
+				}
 			case errors.Is(err, ErrAccessEnded):
 				cancel(err)
 			case errors.As(err, &no):

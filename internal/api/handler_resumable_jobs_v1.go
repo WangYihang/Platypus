@@ -35,8 +35,8 @@ func NewResumableJobsHandler(db *storage.DB, runner *resumable.Runner) *Resumabl
 // server default (5 s).
 type StartResumableJobRequest struct {
 	AgentID  string          `json:"agent_id"`
-	PluginID string          `json:"plugin_id"`
-	Method   string          `json:"method"`
+	PluginID string          `json:"plugin_id" example:"com.example.disk-monitor"`
+	Method   string          `json:"method" example:"scan"`
 	Request  json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 	PauseMs  int64           `json:"pause_ms,omitempty"`
 }
@@ -80,11 +80,11 @@ type ResumableJobResponse struct {
 // weekly; first_run_at_ms = 0 means "now".
 type CreateResumableScheduleRequest struct {
 	AgentID      string          `json:"agent_id"`
-	PluginID     string          `json:"plugin_id"`
-	Method       string          `json:"method"`
+	PluginID     string          `json:"plugin_id" example:"com.example.disk-monitor"`
+	Method       string          `json:"method" example:"scan"`
 	Request      json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 	PauseMs      int64           `json:"pause_ms,omitempty"`
-	Every        string          `json:"every" enums:"once,hourly,daily,weekly"`
+	Every        string          `json:"every" enums:"once,hourly,daily,weekly" example:"daily"`
 	FirstRunAtMs int64           `json:"first_run_at_ms,omitempty"`
 }
 
@@ -234,7 +234,7 @@ func restJobRequest(c *gin.Context) *operations.ResumableJobRequest {
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       jid path string true "Job ID"
+// @Param       jid path string true "Job ID" example(c0f4a9d2-3b61-4e87-9a5d-72e8b1f63c04)
 // @Success     200 {object} ResumableJobResponse
 // @Failure     404 {object} errorJSON
 // @Security    BearerAuth
@@ -257,7 +257,7 @@ func (h *ResumableJobsHandler) GetJob(c *gin.Context) {
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       jid path string true "Job ID"
+// @Param       jid path string true "Job ID" example(c0f4a9d2-3b61-4e87-9a5d-72e8b1f63c04)
 // @Success     200 {object} ResumableJobResponse
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "job already finished"

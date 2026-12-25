@@ -23,6 +23,24 @@ func (s *Service) ScheduledStart(ctx context.Context, sc *storage.ResumableJobSc
 	if err != nil {
 		return nil, err
 	}
+	// A schedule for all hosts is for those its creator sees now. Asked here, so
+	// that no activity row names another.
+	if sc.AgentID != "" {
+		return s.scheduledStart(ctx, caller, sc, req)
+	}
+	if may, err := s.accessInProject(ctx, caller, authz.RPCInvoke, sc.ProjectID); err == nil {
+		seen, err := s.db.Hosts().Reached(ctx, may.Hosts, req.HostID)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[req.HostID] {
+			return nil, resumable.ErrHostHidden
+		}
+	}
+	return s.scheduledStart(ctx, caller, sc, req)
+}
+
+func (s *Service) scheduledStart(ctx context.Context, caller *Caller, sc *storage.ResumableJobSchedule, req resumable.StartRequest) (*storage.ResumableJob, error) {
 	res, err := s.StartResumableJob.Do(ctx, caller, &StartResumableJobRequest{
 		Project: sc.ProjectID, AgentID: req.AgentID, PluginID: req.PluginID, Method: req.Method,
 		Request: req.Request, PauseMs: req.Pause.Milliseconds(), ScheduleID: sc.ID,

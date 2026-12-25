@@ -71,8 +71,12 @@ func updateFailed(code, why string) bulkOutcome {
 
 // packageKind is a check, or an install.
 func (b *BulkTasks) packageKind(install bool) bulkKind {
+	act := ""
+	if install {
+		act = ActInstallUpdates
+	}
 	return bulkKind{
-		action: authz.HostsExec, category: storage.CategoryCommand,
+		action: authz.HostsExec, hostUser: HostUserRuns, category: storage.CategoryCommand, act: act,
 		prepare: func(ctx context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
 			var req packageTask
 			if err := json.Unmarshal([]byte(t.Request), &req); err != nil {
@@ -84,8 +88,8 @@ func (b *BulkTasks) packageKind(install bool) bulkKind {
 			}
 			return &bulkWork{
 				timeout: updateRunLimit + b.updateBack + 5*time.Minute,
-				run: func(ctx context.Context, h *storage.Host, progress func(string)) bulkOutcome {
-					u := &hostUpdate{b: b, host: h, req: req, install: install, progress: progress}
+				run: func(ctx context.Context, h *storage.Host, as authz.HostUser, progress func(string)) bulkOutcome {
+					u := &hostUpdate{b: b, task: t, host: h, as: as, req: req, install: install, progress: progress}
 					u.Run = cmp.Or(unsettled[h.ID], t.ID)
 					out := u.do(ctx)
 					u.Phase = ""
@@ -105,7 +109,7 @@ func (b *BulkTasks) unsettledRuns(ctx context.Context, task string) (map[string]
 	if task == "" {
 		return nil, nil
 	}
-	hosts, err := b.db.BulkTasks().Hosts(ctx, task, storage.BulkHostFilter{States: []string{storage.BulkUnknown}})
+	hosts, err := b.db.BulkTasks().Hosts(ctx, storage.AllHosts(), task, storage.BulkHostFilter{States: []string{storage.BulkUnknown}})
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +135,9 @@ func packageUpdatesOf(h *storage.BulkTaskHost) *PackageUpdates {
 // outside of the agent, so a call that fails is simply made again.
 type hostUpdate struct {
 	b        *BulkTasks
+	task     *storage.BulkTask
 	host     *storage.Host
+	as       authz.HostUser
 	req      packageTask
 	install  bool
 	progress func(string)
@@ -215,6 +221,9 @@ func (u *hostUpdate) follow(ctx context.Context, limit time.Time) *bulkOutcome {
 
 // exited says why the script ended with code, from what it wrote.
 func (u *hostUpdate) exited(code int, wrote string) bulkOutcome {
+	if code == 77 && u.as.Name() != "" {
+		return updateFailed(bulkCodeNotRoot, "only root can do this: your role works on hosts as the user "+u.as.Name())
+	}
 	if known, ok := updateFailures[code]; ok {
 		return updateFailed(known.code, known.err)
 	}
@@ -250,6 +259,7 @@ func (u *hostUpdate) finish(ctx context.Context) *bulkOutcome {
 		return failed
 	}
 	u.in("restarting")
+	u.b.tellWorkers(ctx, u.task, ActRestartHost, u.host)
 	// Not again: the second one could reach the host after its restart.
 	ex, err := u.call(ctx, "restart")
 	if err == nil && ex.ExitCode != 0 {
@@ -306,6 +316,9 @@ func (u *hostUpdate) ask(ctx context.Context, limit time.Time, now bool, args ..
 		}
 		var refused *agentRefusal
 		out := callFailed(u.host.AgentID, err)
+		if _, no := errors.AsType[*core.HostUserError](err); no {
+			return nil, &out
+		}
 		switch {
 		case errors.As(err, &refused):
 			out = updateFailed(bulkCodeAgentError, err.Error())
@@ -328,11 +341,16 @@ type agentRefusal struct{ why string }
 func (e *agentRefusal) Error() string { return e.why }
 
 func (u *hostUpdate) call(ctx context.Context, args ...string) (*v2pb.ExecResponse, error) {
-	cctx, cancel := context.WithTimeout(ctx, updateCallTimeout+execReplyGrace)
+	return u.b.shell(ctx, u.as, u.host.AgentID, updateCallTimeout, append([]string{packageUpdatesScript, "platypus-update"}, args...)...)
+}
+
+// shell runs sh -c with args on a host as the user as. An answer that the agent did not run it
+// is an *agentRefusal.
+func (b *BulkTasks) shell(ctx context.Context, as authz.HostUser, agentID string, timeout time.Duration, args ...string) (*v2pb.ExecResponse, error) {
+	cctx, cancel := context.WithTimeout(ctx, timeout+execReplyGrace)
 	defer cancel()
-	resp, err := core.CallAgentRPC(cctx, u.b.links, u.host.AgentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
-		Command: "sh", Args: append([]string{"-c", packageUpdatesScript, "platypus-update"}, args...),
-		TimeoutMs: uint32(updateCallTimeout.Milliseconds()),
+	resp, err := core.CallAgentRPC(cctx, b.links, as, agentID, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
+		Command: "sh", Args: append([]string{"-c"}, args...), TimeoutMs: uint32(timeout.Milliseconds()),
 	}}})
 	switch {
 	case err != nil:

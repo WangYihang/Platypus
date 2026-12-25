@@ -52,7 +52,7 @@ type HostReplacement struct {
 // conflictingID is not marked as conflicting with targetID; for a conflicting
 // host that works already, also ErrReplacedOnline and ErrHostInTask.
 func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, req HostReplace) (*HostReplacement, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}
@@ -90,6 +90,10 @@ func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, req HostReplace) 
 		nullIfEmpty(pending.BuildDate), nullIfUint32(pending.ProtocolVersion),
 		laterOf(pending.LastSeenAt, target.LastSeenAt),
 		at, req.ByUser, nullIfEmpty(req.Reason), target.ID); err != nil {
+		return nil, err
+	}
+	// A machine that was installed again is not a new host (#649).
+	if err := notNewHosts(ctx, tx, `h.id = ?`, target.ID); err != nil {
 		return nil, err
 	}
 	revoked, err := revokeAgentCerts(ctx, tx, target.ProjectID, target.AgentID, req.ByUser, "host replaced by a newly enrolled agent", at)

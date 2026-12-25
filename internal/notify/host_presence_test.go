@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 type recordingNotifier struct {
@@ -83,7 +84,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	}
 
 	notifier := &recordingNotifier{}
-	m, err := NewHostPresenceMonitor(db, notifier, HostPresenceConfig{WebURL: "https://platypus.example.com/"})
+	m, err := NewHostPresenceMonitor(db, notifier, HostPresenceConfig{Language: translate.Chinese, WebURL: "https://platypus.example.com/"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 		t.Fatalf("online transition = %+v", got)
 	}
 	for _, want := range []string{
-		"**主机**: web-01", "**项目**: Default", "**系统**: 🐧 ubuntu 24.04 · x86_64",
+		"**主机**: web-01", "**项目**: Default", "**系统**: 🐧 Ubuntu 24.04 · x86_64",
 		"**CPU**: 4 vCPU · <font color='green'>█</font><font color='grey'>░░░░░░░░░</font> <font color='green'>12.5%</font>",
 		"**内存**: <font color='green'>█████</font><font color='grey'>░░░░░</font> <font color='green'>50.0%</font> (4.0 GiB / 8.0 GiB)",
 		"**磁盘**: <font color='green'>█████</font><font color='grey'>░░░░░</font> <font color='green'>50.0%</font> (100.0 GiB / 200.0 GiB)",
@@ -177,7 +178,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 }
 
 func TestHostPresenceTemplates(t *testing.T) {
-	tmpls, err := parsePresenceTemplates(
+	tmpls, err := parsePresenceTemplates(translate.English,
 		"{{if .Online}}UP {{.Host}}{{else}}DOWN {{.Host}}{{end}}",
 		"{{.Event}} {{.Project}} {{.URL}}",
 	)

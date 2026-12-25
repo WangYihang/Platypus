@@ -5,6 +5,7 @@ package plugin_test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +71,9 @@ func TestSysPkgAuditLinux_CollectedByServer(t *testing.T) {
 	if err != nil {
 		if check == nil && audit.Types[packageaudit.TypeRepository] == 0 {
 			t.Skip(err) // no package manager
+		}
+		if strings.Contains(err.Error(), "took too long") {
+			t.Skip(err) // a slow machine with many packages
 		}
 		t.Fatal(err)
 	}

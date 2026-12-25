@@ -16,7 +16,7 @@ import (
 // inspectRequest carries the manifest of a plugin the operator built
 // and signed, and optionally its publisher's public key.
 type inspectRequest struct {
-	ManifestB64     string `json:"manifest_b64" binding:"required"`
+	ManifestB64     string `json:"manifest_b64" binding:"required" example:"<plugin.yaml in base64>"`
 	PublisherPubkey string `json:"publisher_pubkey,omitempty"` // raw minisign .pub file contents
 }
 

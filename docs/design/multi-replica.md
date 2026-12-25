@@ -57,7 +57,7 @@ and `sessions`.
 | `agent_link_presence` | One per connected agent: the replica holding the link, the link session id and `connected_at`. Written when an agent registers and removed when it disconnects. |
 | `cluster_leases` | Named leases: holder (`replica-id/boot-id`), epoch and expiry. |
 | `ws_tickets` | WebSocket tickets (SHA-256 of the ticket), so a ticket minted on one replica opens a socket on another. |
-| `agent_upgrade_batches` | Agent upgrade batches of replicas from before [bulk tasks](#bulk-tasks-533). Read only; dropped one release later. |
+| `agent_upgrade_batches` | Not used since v2.2.0. v2.1.0 still reads it, so the table is dropped one release later. |
 
 `core.AgentLinkService` is still the in-memory registry of the links
 this replica holds. With `--cluster` it also asks the node:
@@ -288,8 +288,7 @@ database decides who gets a host.
 * **Events.** `bulk_task_updated` goes out at most once a second per
   task and replica.
 * **Rolling upgrades.** Batches still running on a replica from before
-  this keep running there; for one release the new replicas find them in
-  `agent_upgrade_batches` (`GET /agent_upgrades/{id}` and the busy check).
+  this keep running there, and new ones do not find them since v2.2.0.
   The old replica does not find batches started on a new one, and may
   upgrade the same agent a second time.
   A replica without bulk tasks answers 404 for

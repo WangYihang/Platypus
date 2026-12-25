@@ -101,6 +101,7 @@ export const qk = {
         query ? (["networkMachines", projectId, query] as const) : (["networkMachines", projectId] as const),
     vulnerabilities: (projectId: string, query?: object) =>
         query ? (["vulnerabilities", projectId, query] as const) : (["vulnerabilities", projectId] as const),
+    hostWork: (projectId: string, hostId?: string) => ["hostWork", projectId, hostId ?? null] as const,
     problems: (projectId: string, query?: object) =>
         query ? (["problems", projectId, query] as const) : (["problems", projectId] as const),
     hostGitRepositories: (projectId: string, hostId: string) =>
@@ -188,10 +189,14 @@ export const qk = {
         ["scripts", projectId] as const,
     scriptList: (projectId: string) =>
         ["scripts", projectId, "list"] as const,
+    readyScripts: (projectId: string) =>
+        ["scripts", projectId, "ready"] as const,
     script: (projectId: string, id: string) =>
         ["scripts", projectId, "one", id] as const,
     scriptHosts: (projectId: string, of: object) =>
         ["scripts", projectId, "hosts", of] as const,
+    newHostRuns: (projectId: string, hostId: string) =>
+        ["scripts", projectId, "new-host", hostId] as const,
     // The prefix of all about a project's inspections and their runs.
     inspections: (projectId: string) =>
         ["inspections", projectId] as const,
@@ -205,6 +210,8 @@ export const qk = {
     // --- Project-scoped lists -------------------------------------
     activities: (projectId: string, query: object) =>
         ["activities", projectId, query] as const,
+    desktopRecording: (projectId: string, id: string, withKeys: boolean) =>
+        ["desktop-recording", projectId, id, withKeys] as const,
     recordings: (projectId: string, query?: object) =>
         ["recordings", projectId, ...(query ? [query] : [])] as const,
     inventorySearch: (projectId: string, kind: string, asked: object) =>
@@ -221,6 +228,7 @@ export const qk = {
     enrollment: (projectId: string) =>
         ["enrollment", projectId] as const,
 
+    desktopPolicy: (projectId: string) => ["desktopPolicy", projectId] as const,
     tunnels: (projectId: string) => ["tunnels", projectId] as const,
     tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,
     relayPolicy: (projectId: string) => ["relayPolicy", projectId] as const,
@@ -229,6 +237,8 @@ export const qk = {
     projects: () => ["projects"] as const,
     project: (slug: string) => ["project", slug] as const,
     serverInfo: () => ["serverInfo"] as const,
+    guides: (language: string) => ["guides", language] as const,
+    apiReference: (version: string | undefined) => ["apiReference", version] as const,
     installPlatforms: () => ["installPlatforms"] as const,
 
     // --- Misc lookups --------------------------------------------
@@ -236,6 +246,8 @@ export const qk = {
 
     // --- Admin (server-wide) -------------------------------------
     adminUsers: () => ["adminUsers"] as const,
+    accountLinks: () => ["accountLinks"] as const,
+    linkPurpose: (secret: string) => ["linkPurpose", secret] as const,
     globalRoles: (userId: string | undefined) => ["globalRoles", userId] as const,
     adminRoles: () => ["adminRoles"] as const,
     adminPermissions: () => ["adminPermissions"] as const,

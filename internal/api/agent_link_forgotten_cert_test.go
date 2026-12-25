@@ -40,7 +40,7 @@ func forgottenCert(t *testing.T) (*agentLinkTestPKI, *storage.DB, *core.AgentLin
 
 func recordedCerts(t *testing.T, db *storage.DB) int {
 	t.Helper()
-	rows, _, err := db.Activities().List(context.Background(), storage.ActivityFilter{Actions: []string{"cert.record"}})
+	rows, _, err := db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"cert.record"}})
 	if err != nil {
 		t.Fatal(err)
 	}

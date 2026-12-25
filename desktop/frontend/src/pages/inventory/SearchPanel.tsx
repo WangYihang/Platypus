@@ -2,7 +2,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { hashKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import DataTable, { type ServerColumn } from "@/components/DataTable";
+import DataTable, { type ServerColumn, type TableSelection } from "@/components/DataTable";
 import { FilterMenu } from "@/components/DataTableToolbar";
 import HostLink from "@/components/HostLink";
 import StateView from "@/components/StateView";
@@ -50,6 +50,8 @@ interface Props<D, R extends OnHost, P extends SearchPage<R>> {
     total?: (pages: readonly P[]) => number;
     /** What else to say about the pages loaded so far. */
     note?: (pages: readonly P[]) => ReactNode;
+    /** What can be done with results that are ticked. */
+    selection?: TableSelection<R>;
     export?: { kind: InventoryExport; params: (draft: D) => URLSearchParams };
 }
 
@@ -120,6 +122,7 @@ export default function SearchPanel<D extends object, R extends OnHost, P extend
                 page={page}
                 total={pages.length > 0 ? total?.(pages) : undefined}
                 rowID={props.rowID}
+                selection={props.selection}
                 toolbar={
                     props.export &&
                     !(page.error && !page.first) && (
@@ -153,6 +156,7 @@ export function SearchField({
 }) {
     return (
         <Input
+            data-search-field
             aria-label={label}
             placeholder={label}
             value={value}

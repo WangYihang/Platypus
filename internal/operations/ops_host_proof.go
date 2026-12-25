@@ -46,9 +46,9 @@ type ControlProofResult struct {
 }
 
 func (s *Service) registerControlProof() {
-	s.GetControlProof = define(s, Spec{Name: "get_control_proof", Action: authz.HostsRead}, s.getControlProof)
+	s.GetControlProof = define(s, Spec{Name: "get_control_proof", Action: authz.HostsRead, Reach: ReachHost}, s.getControlProof)
 	s.RotateControlProof = define(s, Spec{
-		Name: "rotate_control_proof", Action: authz.HostsExec, SideEffect: Destructive,
+		Name: "rotate_control_proof", Action: authz.HostsExec, Reach: ReachHost, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "host.control_proof.rotate", Target: TargetHost},
 	}, s.rotateControlProof)
 }
@@ -70,6 +70,9 @@ func (s *Service) getControlProof(ctx context.Context, c *Call, _ *GetHostReques
 func (s *Service) rotateControlProof(ctx context.Context, c *Call, _ *GetHostRequest) (*ControlProofResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, hostControlProofTimeout)
 	defer cancel()
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	host := c.Host
 	proof, err := rotateHostControlProof(ctx, s.db, host)
 	if err != nil {
@@ -220,7 +223,7 @@ func callPluginJSON(ctx context.Context, links *core.AgentLinkService, agentID, 
 	if err != nil {
 		return fmt.Errorf("marshal plugin request: %w", err)
 	}
-	resp, err := core.CallAgentRPC(ctx, links, agentID, &v2pb.RpcRequest{
+	resp, err := core.CallAgentRPC(ctx, links, authz.AsAgent(), agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
 			PluginId: pluginID, Method: method, Payload: payload, TimeoutMs: pluginCallTimeoutMS,
 		}},

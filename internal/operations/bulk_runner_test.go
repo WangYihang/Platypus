@@ -198,7 +198,7 @@ func (s *bulkServer) submitKind(t *testing.T, f *fixture, kind string, concurren
 		s.svc.bulk.start(ctx, task.ID, nil)
 		id = task.ID
 	}
-	task, err := f.db.BulkTasks().Get(ctx, id)
+	task, err := f.db.BulkTasks().Get(ctx, storage.AllHosts(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func waitClosed(t *testing.T, what string, ch <-chan struct{}) {
 func ended(t *testing.T, db *storage.DB, id string) map[string]*storage.BulkTaskHost {
 	t.Helper()
 	within(t, "the task to end", func() bool {
-		task, err := db.BulkTasks().Get(context.Background(), id)
+		task, err := db.BulkTasks().Get(context.Background(), storage.AllHosts(), id)
 		return err == nil && task.FinishedAt != 0
 	})
 	return hostRows(t, db, id)
@@ -247,7 +247,7 @@ func ended(t *testing.T, db *storage.DB, id string) map[string]*storage.BulkTask
 
 func hostRows(t *testing.T, db *storage.DB, id string) map[string]*storage.BulkTaskHost {
 	t.Helper()
-	rows, err := db.BulkTasks().Hosts(context.Background(), id, storage.BulkHostFilter{})
+	rows, err := db.BulkTasks().Hosts(context.Background(), storage.AllHosts(), id, storage.BulkHostFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ func recordActivities(t *testing.T, db *storage.DB) func(action string, want int
 		// end is stored.
 		within(t, fmt.Sprintf("%d %s rows", want, action), func() bool {
 			var err error
-			rows, _, err = db.Activities().List(context.Background(), storage.ActivityFilter{Actions: []string{action}})
+			rows, _, err = db.Activities().List(context.Background(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{action}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -798,7 +798,7 @@ func TestBulkExecCallerDisconnects(t *testing.T) {
 		}
 	}
 	close(agents.hold[f.hostA.AgentID])
-	tasks, _, err := f.db.BulkTasks().List(context.Background(), storage.BulkTaskFilter{ProjectID: "A", Kinds: []string{bulkKindExec}})
+	tasks, _, err := f.db.BulkTasks().List(context.Background(), storage.AllHosts(), storage.BulkTaskFilter{ProjectID: "A", Kinds: []string{bulkKindExec}})
 	if err != nil || len(tasks) != 1 {
 		t.Fatalf("tasks = %v, %v", tasks, err)
 	}
@@ -830,8 +830,8 @@ func TestBulkExecEnvironmentStaysSecret(t *testing.T) {
 	if got["TOKEN"] != "s3cret" {
 		t.Errorf("agent got %v", got)
 	}
-	tasks, _, _ := f.db.BulkTasks().List(context.Background(), storage.BulkTaskFilter{ProjectID: "A", Kinds: []string{bulkKindExec}})
-	task, err := f.db.BulkTasks().Get(context.Background(), tasks[0].ID)
+	tasks, _, _ := f.db.BulkTasks().List(context.Background(), storage.AllHosts(), storage.BulkTaskFilter{ProjectID: "A", Kinds: []string{bulkKindExec}})
+	task, err := f.db.BulkTasks().Get(context.Background(), storage.AllHosts(), tasks[0].ID)
 	if err != nil || strings.Contains(task.Request, "s3cret") || !strings.Contains(task.Request, "TOKEN") {
 		t.Errorf("stored request = %s, %v", task.Request, err)
 	}
@@ -864,6 +864,29 @@ func TestBulkExecNeedsKey(t *testing.T) {
 	}
 }
 
+// A task outlives the sign-in of the call that started it: what may still run
+// is asked for each host (admit), not of the call.
+func TestBulkTaskHasNoCheckOfItsCall(t *testing.T) {
+	f := newFixture(t)
+	s := newBulkServer(f.db, core.NewAgentLinkService(), "r1", "")
+	kind, asked := s.svc.bulk.kinds[bulkKindExec], make(chan error, 1)
+	kind.prepare = func(ctx context.Context, _ *storage.BulkTask, _ string) (*bulkWork, error) {
+		asked <- storage.AskWriteCheck(ctx, f.db)
+		return nil, errNotNow
+	}
+	s.svc.bulk.kinds[bulkKindExec] = kind
+	over := func(context.Context, *storage.WriteReader) error { return storage.ErrSignedOut }
+	task := s.submit(t, f.callers["admin"], 1, nil, f.hostA)
+	<-asked // the start of submit
+	for s.svc.bulk.runsHere(task.ID) {
+		runtime.Gosched()
+	}
+	<-s.svc.bulk.start(storage.WithWriteCheck(t.Context(), over), task.ID, nil)
+	if err := <-asked; err != nil {
+		t.Errorf("the task has the check of the call: %v", err)
+	}
+}
+
 // A panic in one host's work ends that host only; whether the agent
 // acted is not known.
 func TestBulkHostPanic(t *testing.T) {
@@ -871,7 +894,7 @@ func TestBulkHostPanic(t *testing.T) {
 	s := newBulkServer(f.db, core.NewAgentLinkService(), "r1", "")
 	kind := s.svc.bulk.kinds[bulkKindExec]
 	kind.prepare = func(context.Context, *storage.BulkTask, string) (*bulkWork, error) {
-		return &bulkWork{timeout: time.Minute, run: func(_ context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+		return &bulkWork{timeout: time.Minute, run: func(_ context.Context, h *storage.Host, _ authz.HostUser, _ func(string)) bulkOutcome {
 			if h.ID == f.hostA.ID {
 				panic("unexpected answer")
 			}

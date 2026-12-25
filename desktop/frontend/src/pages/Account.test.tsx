@@ -106,7 +106,7 @@ describe("<Account>", () => {
             expect(listAccountPATs).toHaveBeenCalled();
         });
         // Empty state copy.
-        expect(screen.getByText(/no personal access tokens/i)).toBeInTheDocument();
+        expect(await screen.findByText(/no personal access tokens/i)).toBeInTheDocument();
     });
 
     it("lists where a token works, and links to change it unless it is over", async () => {

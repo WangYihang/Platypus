@@ -28,7 +28,8 @@ role's permissions under *Admin → Access control*.
 - **The last admin stays.** The last global admin cannot be deleted or get
   another role. A project keeps at least one member with
   `projects:settings`: the last one cannot be removed, get another role or
-  be deleted, and their role cannot lose that permission.
+  be deleted, and their role cannot lose that permission. A member whose
+  [access ends](#access-that-ends) or who sees [only some hosts](#only-some-hosts-of-a-project) does not count.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it. It never changes its owner's
   account (password, sessions, tokens, role), a second factor, or who must
@@ -55,12 +56,12 @@ role lost [reading files](#reading-files), and only Admin has
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
 | `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read), [inspections](inspections.md#permissions) and their results; read the [timeline](host-timeline.md#sources) of a host as far as they may read its sources; make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); the list of transfers | | ✓ | ✓ |
+| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); [search the logs](hosts.md#search-logs) of many hosts; the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log, [long commands shortened](#commands-in-the-activity-log) | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
-| `recordings:read` | List, play and download terminal recordings, as the screen showed them | ✓ | ✓ | ✓ |
+| `recordings:read` | List and play recordings of terminals and [desktops](remote-desktop.md#the-recording), as the screen showed them, and download those of terminals; with `hosts:read`, look on at a [shared terminal](terminal.md#sharing-a-terminal) or [desktop](remote-desktop.md#sharing-a-desktop) | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates); read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `hosts:exec` | Open terminals, also [in containers](inventory/software.md#container-terminal), run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates), [add and remove SSH keys](inventory/access.md#adding-and-removing-keys) on many hosts; read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
@@ -70,11 +71,12 @@ role lost [reading files](#reading-files), and only Admin has
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used; [complete commands](#commands-in-the-activity-log) in the activity log | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | | ✓ | ✓ |
-| `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
+| `alerts:ack` | Acknowledge, take and mute alerts, comment on them | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | ✓ | ✓ |
-| `recordings:read-input` | With `recordings:read`, download recordings [with what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
+| `recordings:read-input` | With `recordings:read`, see in recordings [what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
+| `desktops:open` | Open the [remote desktop](remote-desktop.md) of any host of the project, with mouse and keyboard; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
-| `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
+| `hosts:annotate` | **Edit host notes and tags**, except tags that [give access](#only-some-hosts-of-a-project); mark machines on the networks as expected | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore, replace and remove hosts, stop their agents | | | ✓ |
 | `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
 | `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |
@@ -82,7 +84,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy and [which files are watched](inventory/changes.md#file-integrity), and the [backup checks](inventory/health.md#backups) | | | ✓ |
-| `projects:settings` | Change the project's settings and members, also the switch and the targets of port forwarding (every member may see them); see and end the tunnels of others | | | ✓ |
+| `projects:settings` | Change the project's settings and members, also the switches of remote desktop and port forwarding, with their ports and targets (every member may see them); see and end the tunnels of others; [look on at and end](terminal.md#sharing-a-terminal) the terminals and desktops of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |
@@ -175,6 +177,7 @@ shortened, too. A token needs the scope as well.
 
 - In the API, `full_command` has the complete command if `meta` has it
   shortened. `full_command_hidden` says that there is one you may not see.
+- What somebody [searched for in logs](hosts.md#search-logs) is kept and hidden in the same way.
 - Events from before v2.0.0 have only the short form.
 - The page of a [bulk command](hosts.md#bulk-tasks) and of a
   [script](scripts.md) shows all of it to everyone with `hosts:exec`.
@@ -184,11 +187,13 @@ shortened, too. A token needs the scope as well.
 A new user:
 
 1. Open *Admin → Users* and choose **New user**.
-2. Enter a name and a first password of at least 8 characters. Leave the
+2. Keep **Send an invitation link** and write whom it is for. To choose the
+   name and a first password for them, take **Set a password myself**. Leave the
    global role at **Viewer**: by itself it shows no project.
 3. Under *Projects* choose **Add project**, then the project and the role
    in it. Repeat for more projects.
-4. **Create**. The user and all of their projects are saved together, or
+4. **Create link**, and send the link to that person. They choose their user
+   name and password. The user and all of their projects are saved together, or
    nothing is.
 
 Signed in, they see that project and no other. To change it later, choose
@@ -203,6 +208,122 @@ possible each minute, and each try is in the project's activity log.
 
 Both offer every role marked for projects, custom ones too, that holds no
 more than you do. A user without a project can sign in and sees none.
+
+## Access that ends
+
+Access to a project can end by itself, for example that of a contractor. Choose when under
+**Access ends**: in *New user*, for each project of an invitation, and when you add a member.
+*Settings → Members* shows the end to everybody in the project; **Change end** moves it or
+takes it away. A new role keeps the end.
+
+- From that moment the server refuses the member in this project, and their tokens too. Their
+  terminals, remote desktops, transfers and tunnels there close within about 15 seconds, and their
+  schedules turn off at the next run. The address of a file preview that is open already
+  works for up to 5 minutes more.
+- **Mails go on**, also after you remove a member: take their address out of the [mail channels](alerts.md#email) of the project.
+- The account stays, with its other projects. The activity log of the project has
+  `project.member_end`.
+- **Nobody gives more time than they have.** Somebody whose own access ends cannot add, change or
+  remove a member whose access lasts longer, nor move their own end further away. The
+  same holds for the password of such a user and for a role that the project uses.
+- A project keeps an admin whose access has no end and who sees all hosts. Without one, no admin
+  can be added with an end.
+- The role on the server has no end.
+
+## Only some hosts of a project
+
+A member can see only the hosts with certain [tags](hosts.md#notes-and-tags), such as `role=web`.
+For them the other hosts of the project do not exist. Choose it under **Hosts they can access**:
+in *New user*, for each project of an invitation, and when you add a member. In
+*Settings → Members*, **Change hosts** changes it or gives all hosts back. A new role or end keeps it.
+
+- A host must have **all** of the tags. `role` alone is for any value. A host that gets the tags
+  later is visible from then on; one without them, also a new one, is not.
+- One limit for each member and project. In other projects they see what they see there. Their
+  tokens have the same limit.
+- What the role allows for the whole project does not count: `projects:settings`,
+  `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:policy` and `alerts:manage`.
+  They read and run [scripts](scripts.md), but save, change and delete none, and start no inspection.
+- Lists, numbers, alerts, reports, the activity log and answers of AI clients have only their hosts.
+  Above the host list a line says by which tags they see hosts.
+- **The tags in a limit give access**, so setting or removing one needs `projects:settings`, not only
+  `hosts:annotate`. Before the change, the page says who gets the host and who loses it. What
+  somebody has open on a host they lose closes within about 15 seconds; the link of a download or a preview
+  works until it expires.
+- A project keeps an admin who sees all hosts. Global admins always do.
+
+It is no firewall: from a host that they see, somebody can still reach another one over the
+network. Messages to [alert channels](alerts.md) name every host. Names that people wrote
+into scripts and notes stay readable.
+
+In the API, `host_tags` of `POST /api/v1/projects/{pid}/members` sets the limit and `all_hosts` takes it away:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"username": "li", "role": "operator", "host_tags": ["role=web"]}' \
+  https://platypus.example.com/api/v1/projects/$PROJECT/members
+```
+
+## Links to join and for a new password
+
+A link to join comes from **New user**, one for a forgotten password from
+**Reset password** in the same list (`admin:users`).
+
+- **Whoever has the link can use it.** Send it only to the person it is for. Before you
+  make one for a password, make sure who asks. The link is shown once; the server
+  keeps only a hash of it.
+- It **works once**: an invitation for 7 days, a link for a password for 24 hours. A new
+  link for the password of a user replaces the one before, and so does a new password.
+- **It gives what you could give yourself**, and this is checked again when it is
+  used. If you have lost a right that it needs by then, or a role or project in it
+  is gone or now makes an administrator, it does not work. *Links not used yet*
+  below the list of users says so. There you can also **take back** a link.
+- When an administrator resets your password, the links that you made stop working, like your
+  tokens.
+- **No invitation makes an administrator.** Invite first, then change the role. A link for
+  the password of an administrator takes your own password and code when you make it.
+- **A second factor stays.** After a new password, signing in still takes the code. The
+  new password ends the sessions and tokens of the user.
+- Who made, took back or used a link, and when, is in the activity log. The column *Joined* in the
+  list of users says who joined with a link, and who made it.
+- A new user name cannot differ from another one only in upper and lower case. Users who have such
+  names already keep them.
+
+## A user of the hosts for a role
+
+An agent often runs as root, and so does what people run through it. A role in
+projects can name a user of the hosts instead, such as `deploy`: *Admin → Access
+control*, the role, *User of the hosts*. Whatever people with the role run on a
+host then runs as this user, or not at all.
+
+- **As the user**: terminals, also in a container; commands; scripts, also on a
+  schedule (the user of whoever saved it last); start, stop, restart and logs of
+  containers. An update of packages says that it needs root.
+- **Files on Linux, as the user**: list, read, download, upload, edit, rename and
+  delete what the user may, also with `platypus cp` and MCP. New files belong to the user.
+- **Refused**: files on macOS and BSD (`sz` and `rz` in a terminal work there);
+  what changed in watched files, and the space on a disk; services; SSH keys and files to many hosts; the search in logs; saving scripts; plugin methods that do such things, the system log, and calls
+  of plugins that are not system plugins.
+  `sudo systemctl` in a terminal works if the host allows it.
+- **As without it**: port forwarding, VPN mode, remote desktops, reports, the
+  inventory and alerts. Global admins too: their own role counts.
+
+Platypus does not create the user. A host that does not have it refuses, and never
+uses root instead. So do a host whose agent does not run as root, one with Windows,
+and one whose agent is older than v2.2.0: upgrade it first. Hosts with LDAP or
+the like find their users if `getent` does.
+
+The role is only as strong as the user. Somebody who may run any command with
+`sudo`, or is in the group `docker`, can still become root. The role does not hide
+what the agent collects either: that is what the `inventory:*` permissions are for.
+
+When a role gets another user, open terminals of its people end within 15
+seconds, and tasks that they started go to no more hosts. The activity log,
+recordings and tasks say as which user something ran.
+
+Upgrade every server to v2.2.0 before a role names a user. Until then do not
+change such a role on an older server: it does not know the user, and its people
+would run commands there as root.
 
 ## Roles as JSON
 
@@ -227,7 +348,8 @@ paste one:
 it takes `admin:roles`, and you cannot give a permission that you do not hold. How
 to check a document first, and what `files:*` means, is in the
 [API guide](api.md#tokens-for-chosen-projects). The document only allows: to
-forbid something, leave it out.
+forbid something, leave it out. `"host_user": "deploy"` names the
+[user of the hosts](#a-user-of-the-hosts-for-a-role); only a document can.
 
 ## Where they are described
 

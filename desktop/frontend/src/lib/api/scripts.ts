@@ -16,6 +16,10 @@ export type ScriptFields = Refine<Required<api.ScriptFields>, { schedule: Schedu
 
 export type ScriptHosts = api.ScriptHosts;
 
+export type ReadyScript = api.ReadyScript;
+
+export type NewHostRun = api.NewHostRunView;
+
 const base = (pid: string) => `/api/v1/projects/${encodeURIComponent(pid)}`;
 const path = (pid: string, id: string) => `${base(pid)}/scripts/${encodeURIComponent(id)}`;
 
@@ -23,6 +27,18 @@ const path = (pid: string, id: string) => `${base(pid)}/scripts/${encodeURICompo
 export async function listScripts(pid: string): Promise<Script[]> {
     const j = await authJSON<{ scripts: Script[] }>(`${base(pid)}/scripts?limit=${MAX_PAGE_LIMIT}`);
     return j.scripts;
+}
+
+/** The scripts that come with the server. */
+export async function listReadyScripts(pid: string): Promise<ReadyScript[]> {
+    const j = await authJSON<api.ReadyScripts>(`${base(pid)}/ready_scripts`);
+    return j.scripts;
+}
+
+/** The scripts that ran on a host because it was new, the first one first. */
+export async function listNewHostRuns(pid: string, hostID: string): Promise<NewHostRun[]> {
+    const j = await authJSON<api.NewHostRuns>(`${base(pid)}/hosts/${encodeURIComponent(hostID)}/new_host_runs`);
+    return j.runs;
 }
 
 export function getScript(pid: string, id: string): Promise<Script> {

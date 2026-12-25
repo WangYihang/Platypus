@@ -53,7 +53,6 @@ vars:
   OSV_SCANNER_VERSION: '{{.OSV_SCANNER_VERSION | default "v2.7.1"}}'
   GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.11.0
   PYTHON: '{{.PYTHON | default "python3"}}'
-  # Same version as the swaggo/swag library in go.mod.
   SWAG: '{{.SWAG | default (printf "%s github.com/swaggo/swag/cmd/swag@v1.16.6" .GO_RUN_TOOL)}}'
   # A field without omitempty is always in an answer, so it is required.
   # What a request may leave out has omitempty, and what can be null has
@@ -345,13 +344,16 @@ tasks:
       osv-scanner fails on any advisory, reached or not. Needs the network.
       .github/workflows/vulns.yaml runs it every week.
     cmds:
-      - '{{.GO_RUN_TOOL}} github.com/google/osv-scanner/v2/cmd/osv-scanner@{{.OSV_SCANNER_VERSION}} scan source -r .'
-      - '{{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./...'
-      - cmd: '{{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./...'
-        dir: desktop
+      # All of them, so that one finding does not hide the others.
+      - |
+        rc=0
+        {{.GO_RUN_TOOL}} github.com/google/osv-scanner/v2/cmd/osv-scanner@{{.OSV_SCANNER_VERSION}} scan source -r . || rc=1
+        {{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./... || rc=1
+        (cd desktop && {{.GO_RUN_TOOL}} {{.GOVULNCHECK}} -tags {{.WAILS_TAGS}} ./...) || rc=1
+        exit $rc
 
   gen:
-    desc: 'Protobuf, swagger, config reference, Helm copies  [-- proto swagger config helm python]'
+    desc: 'Protobuf, swagger, config reference, Helm copies  [-- proto swagger config helm rdp python]'
     summary: |
       Scopes (each skipped when its inputs are unchanged):
         proto    pkg/proto/v2/*.pb.go from proto/v2 (needs protoc + protoc-gen-go)
@@ -361,12 +363,14 @@ tasks:
         config   docs/configuration.md from the option structs
         helm     deploy/grafana copied into the Helm chart, and
                  deploy/kustomize/base rendered from it (needs helm)
+        rdp      desktop/frontend/src/desktop/rdp from desktop/rdp-client
+                 (needs cargo and wasm-bindgen); only when asked for
         python   sdk/python/platypus_client/_generated from docs/swagger.json
                  (needs Python 3.11 and Java 11); ignored by git, only when
                  asked for
       Commit what changes.
     vars:
-      ALL: proto swagger config helm python
+      ALL: proto swagger config helm rdp python
       SCOPES: '{{.SCOPES | default .ARGS | default "proto swagger config helm"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
@@ -1088,6 +1092,10 @@ tasks:
       - package.json
       - pnpm-lock.yaml
       - vite.config.ts
+      - vite/**/*
+      # The guides under Help.
+      - ../../docs/**/*
+      - ../../website/data/docs.yaml
       - tsconfig*.json
     generates: [dist-web/index.html]
     cmds:
@@ -1171,7 +1179,7 @@ tasks:
       CARGO_PROFILE_TEST_OPT_LEVEL: '1'
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml desktop/rdp-client/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/'
@@ -1298,7 +1306,8 @@ tasks:
   _test:python:
     internal: true
     dir: sdk/python
-    deps: [_gen:python]
+    # One test runs the TypeScript client against the same server.
+    deps: [_gen:python, "_deps:sdk-ts"]
     cmds:
       - .venv/bin/python -m pytest -q
 
@@ -1377,6 +1386,10 @@ tasks:
       - exclude: '**/*_test.go'
       - docs/swagger.yaml
       - docs/swagger.json
+      - scripts/api_spec/*.go
+      - sdk/*/examples/reference*
+      - sdk/go/examples/reference/main.go
+      - internal/cmd/cli/testdata/reference.sh
       - scripts/api_types/*.go
       - '{{.API_TYPES}}'
       - sdk/go/api/*.gen.go
@@ -1386,6 +1399,7 @@ tasks:
     cmds:
       - rm -rf {{.OUT}}
       - '{{.SWAG_INIT}} --quiet --output {{.OUT}}'
+      - '{{.GO}} run ./scripts/api_spec -dir {{.OUT}}'
       - '{{.GO}} run ./scripts/api_types -from {{.OUT}}/swagger.json -to {{.OUT}}/schema.gen.ts -go {{.OUT}} -ts {{.OUT}}'
       - |
         for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}} sdk/go/api/*.gen.go sdk/typescript/src/api/*.gen.ts; do
@@ -1469,7 +1483,7 @@ tasks:
     internal: true
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml desktop/rdp-client/Cargo.toml
     cmds:
       - for: { var: CRATES }
         cmd: cd {{dir .ITEM}} && cargo fmt
@@ -1496,12 +1510,35 @@ tasks:
       - cmd/**/*.go
       - internal/**/*.go
       - pkg/**/*.go
+      - scripts/api_spec/*.go
+      - sdk/*/examples/reference*
+      - sdk/go/examples/reference/main.go
+      - internal/cmd/cli/testdata/reference.sh
       - scripts/api_types/*.go
       - exclude: '**/*_test.go'
     generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}', sdk/go/api/*.gen.go, sdk/typescript/src/api/*.gen.ts]
     cmds:
       - '{{.SWAG_INIT}} --output docs'
+      - '{{.GO}} run ./scripts/api_spec -dir docs'
       - '{{.GO}} run ./scripts/api_types -to {{.API_TYPES}}'
+
+  # The version is that of Cargo.toml: the two must be the same.
+  _gen:rdp:
+    internal: true
+    label: gen rdp
+    dir: desktop/rdp-client
+    vars: { WASM_BINDGEN_VERSION: 0.2.130, OUT: ../frontend/src/desktop/rdp }
+    sources: [src/*.rs, Cargo.toml, Cargo.lock]
+    generates: ['{{.OUT}}/client*']
+    preconditions:
+      - sh: command -v cargo
+        msg: 'cargo not found: install https://rustup.rs/ and `rustup target add wasm32-unknown-unknown`'
+      - sh: wasm-bindgen --version | grep -qF {{.WASM_BINDGEN_VERSION}}
+        msg: 'wasm-bindgen not found: cargo install wasm-bindgen-cli --version {{.WASM_BINDGEN_VERSION}} --locked'
+    cmds:
+      - RUSTFLAGS="-D warnings --remap-path-prefix $HOME=" cargo build -q --release --target wasm32-unknown-unknown
+      - wasm-bindgen --target web --remove-name-section --remove-producers-section --out-dir {{.OUT}} --out-name client "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/platypus_rdp_client.wasm"
+      - rm {{.OUT}}/client_bg.wasm.d.ts
 
   # The chart cannot read deploy/grafana, so it carries copies;
   # deploy/helm/check.sh (task lint -- docs) fails when they drift. The

@@ -71,7 +71,7 @@ func TestFileRead_PreviewToken_Success(t *testing.T) {
 	defer srv.Close()
 
 	const path = "/tmp/movie.mp4"
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", path)
+	tok, exp := signer.Sign(PreviewFile{ProjectID: a.fixture.ProjectID, AgentID: a.fixture.AgentID, Path: path})
 
 	req, _ := http.NewRequest(http.MethodGet,
 		fsReadURLWithToken(srv.URL, a.fixture.URL(""), path, tok, exp), nil)
@@ -105,7 +105,7 @@ func TestFileRead_PreviewToken_Tampered(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", "/x")
+	tok, exp := signer.Sign(PreviewFile{ProjectID: a.fixture.ProjectID, AgentID: a.fixture.AgentID, Path: "/x"})
 
 	// Change a bit of the decoded MAC, not a character of its base64: the last
 	// character has two bits that the decoder ignores, so another one there
@@ -137,7 +137,7 @@ func TestFileRead_PreviewToken_Expired(t *testing.T) {
 	signer := signerForTests(t)
 	// Issue with the natural clock so exp is sane, then advance the
 	// signer's clock so verification fails.
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", "/x")
+	tok, exp := signer.Sign(PreviewFile{ProjectID: a.fixture.ProjectID, AgentID: a.fixture.AgentID, Path: "/x"})
 	signer.now = func() time.Time { return time.Unix(exp+1, 0) }
 
 	gin.SetMode(gin.TestMode)
@@ -171,7 +171,7 @@ func TestFileRead_PreviewToken_PathMismatch(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", "/a")
+	tok, exp := signer.Sign(PreviewFile{ProjectID: a.fixture.ProjectID, AgentID: a.fixture.AgentID, Path: "/a"})
 	req, _ := http.NewRequest(http.MethodGet,
 		fsReadURLWithToken(srv.URL, a.fixture.URL(""), "/b", tok, exp), nil)
 	resp, err := http.DefaultClient.Do(req)
@@ -245,7 +245,7 @@ func TestFileRead_PreviewTokenMint(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&minted); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if !signer.Verify(a.fixture.ProjectID, a.fixture.AgentID, "u-agent-route-admin", "/var/log/big.bin", minted.Exp, minted.Token) {
+	if !signer.Verify(PreviewFile{ProjectID: a.fixture.ProjectID, AgentID: a.fixture.AgentID, UserID: "u-agent-route-admin", Path: "/var/log/big.bin"}, minted.Exp, minted.Token) {
 		t.Fatalf("freshly-minted token did not verify")
 	}
 	// The returned URL should be ready to drop into a <video src> —
