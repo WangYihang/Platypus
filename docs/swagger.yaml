@@ -12437,6 +12437,11 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
         type: array
+      windows:
+        description: |-
+          Windows is how many hosts run Windows, while none is online: they need
+          another install command. OS has names like "Microsoft Windows 11 Pro".
+        type: integer
     required:
     - machine_type
     - machines

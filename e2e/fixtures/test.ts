@@ -120,12 +120,12 @@ function isEndedAgent(m: Capture): boolean {
     return /status of (404|502)/.test(m.text) && !!m.location?.endsWith("/sysinfo");
 }
 
-/** The IDs of hosts that a test deletes while their page is open: the page may
+/** The IDs of hosts, or of their agents, that a test deletes while their page is open: the page may
  *  hear of it, and ask for the host again, before it leaves. */
 export const deletedHosts = new Set<string>();
 
 function isDeletedHost(m: Capture): boolean {
-    return /status of 404/.test(m.text) && deletedHosts.has(m.location?.match(/\/hosts\/([\w-]+)(\/sessions)?$/)?.[1] ?? "");
+    return /status of 404/.test(m.text) && deletedHosts.has(m.location?.match(/\/(?:hosts|agents)\/([\w-]+)(\/(sessions|plugins|plugin_reports))?$/)?.[1] ?? "");
 }
 
 function isIgnored(m: Capture): boolean {

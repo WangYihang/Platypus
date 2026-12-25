@@ -3522,6 +3522,9 @@ type HostFacets struct {
 	SharedMachine int64       `json:"shared_machine"`
 	Status        []HostFacet `json:"status"`
 	Tag           []HostFacet `json:"tag"`
+	// Windows is how many hosts run Windows, while none is online: they need
+	// another install command. OS has names like "Microsoft Windows 11 Pro".
+	Windows int64 `json:"windows,omitzero"`
 }
 
 type HostFact struct {

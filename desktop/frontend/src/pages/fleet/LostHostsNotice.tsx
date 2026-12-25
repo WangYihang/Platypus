@@ -22,13 +22,15 @@ function Command({ what, text }: { what: string; text?: string }) {
     ) : null;
 }
 
+const offlineOf = (v: HostFilterValues) => v.status.find((s) => s.value === "offline")?.count ?? 0;
+
 /** The address that the hosts know, if all are offline as this page is at another.
  *  Not while they may still come back after a stop of the server. */
 function useLostAddress(projectID: string, here: string | undefined, values?: HostFilterValues): string | undefined {
     const { data: counts } = useHostSummary(projectID);
     const known = values?.last_address;
     if (!counts || counts.waiting > 0 || !known || !here || sameAddress(known, here)) return undefined;
-    return values.status.some((s) => s.value === "offline" && s.count > 0) ? known : undefined;
+    return offlineOf(values) > 0 ? known : undefined;
 }
 
 // LostHostsNotice is for hosts that are all offline because they only know an
@@ -43,13 +45,12 @@ export default function LostHostsNotice({ projectID, values }: { projectID: stri
         mutationFn: async (v: HostFilterValues) => {
             // The next install command needs it too.
             if (addresses.missing) await addresses.use();
-            const all = v.os.reduce((n, os) => n + os.count, 0);
-            const windows = v.os.find((os) => os.value === "windows")?.count ?? 0;
+            const windows = v.windows ?? 0;
             const make = async (target_os: string, hosts: number) =>
                 hosts > 0
                     ? (await issueInstallArtifact(projectID, { server_endpoint: here, target_os, max_uses: hosts, ttl_seconds: DAY_S })).install_command
                     : undefined;
-            return { unix: await make("", all - windows), windows: await make("windows", windows) };
+            return { unix: await make("", offlineOf(v) - windows), windows: await make("windows", windows) };
         },
     });
     if (!values || !known || !here) return null;

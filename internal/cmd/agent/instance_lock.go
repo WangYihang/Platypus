@@ -189,7 +189,10 @@ func readPID(f io.ReaderAt) int {
 // temporary binary.
 func lockInstance(logger *slog.Logger, opts *options.Options) *instanceLock {
 	l := newInstanceLock(logger, agent.ResolveIdentityDir(opts.DataDir))
-	handedOver, err := l.acquireOrHandOver(opts)
+	handedOver, err := false, besideAgentOfSystem(opts)
+	if err == nil {
+		handedOver, err = l.acquireOrHandOver(opts)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-agent: "+err.Error())
 	}

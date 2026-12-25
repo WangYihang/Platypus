@@ -383,6 +383,9 @@ type HostFacets struct {
 	// LastAddress is the address of the server that the host which connected
 	// last had used, while none is online.
 	LastAddress string `json:"last_address,omitempty" example:"platypus.example.com:443"`
+	// Windows is how many hosts run Windows, while none is online: they need
+	// another install command. OS has names like "Microsoft Windows 11 Pro".
+	Windows int `json:"windows,omitempty"`
 }
 
 // Facets counts the project's live hosts in reach by each filter of ListPage.
@@ -426,6 +429,9 @@ func (r *HostRepo) Facets(ctx context.Context, reach HostReach, projectID string
 		ORDER BY connected_at DESC LIMIT 1`, of...).Scan(&out.LastAddress) //nolint:gosec // G202: constant fragments, values bound via args
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("hosts: last address: %w", err)
+	}
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+decided+` AND os = 'windows'`, of...).Scan(&out.Windows); err != nil {
+		return nil, fmt.Errorf("hosts: windows: %w", err)
 	}
 	return out, nil
 }

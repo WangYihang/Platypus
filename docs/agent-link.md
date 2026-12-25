@@ -33,6 +33,10 @@ process runs, and exits with code 1. It changes nothing and uses no token.
 Only the install command of the same server does more: it gives the running agent
 [the new address](#the-server-gets-a-new-address).
 
+If the host has the Windows service or, on Linux, an agent of root, the install
+command of a user without these rights changes nothing and says so. Run a new
+one as administrator or root: each run counts as a use of the command.
+
 Upgrades from the web UI need none of this. For a second agent on purpose, use
 `--data-dir`.
 
