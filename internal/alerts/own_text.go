@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // ownPart is a piece of what a template made.
@@ -19,54 +20,60 @@ var (
 	openLink = regexp.MustCompile(`https?://[^\s<>"'|\\\[\]()（），。；、/?#]+[/?#][^\s<>"'|\\\[\]()（），。；、]*$`)
 )
 
+// linker writes what a template made with its links.
+type linker struct {
+	out  []ownPart
+	open bool // the last part is a link that may go on
+}
+
 // linked makes links of the addresses that the author wrote, and of href.
 // Values of hosts never become one, but may be a part of the author's.
 func linked(parts []ownPart, href string) []ownPart {
-	var out []ownPart
-	add := func(text string, link bool) {
-		if n := len(out); n > 0 && out[n-1].Link == link && !link {
-			out[n-1].Text += text
-		} else if text != "" {
-			out = append(out, ownPart{Text: text, Link: link})
-		}
-	}
-	open := false // the last part is a link that may go on
+	var l linker
 	size := 0
 	for _, p := range parts {
-		if size += len([]rune(p.Text)); size > MaxTemplateText {
-			add("…", false)
+		if size += utf8.RuneCountInString(p.Text); size > MaxTemplateText {
+			l.add("…", false)
 			break
 		}
-		if !p.authors {
-			switch {
-			case open:
-				out[len(out)-1].Text += url.PathEscape(p.Text)
-			default:
-				add(p.Text, p.Text == href)
-			}
-			continue
+		switch {
+		case p.authors:
+			l.authors(p.Text)
+		case l.open:
+			l.longer(url.PathEscape(p.Text))
+		default:
+			l.add(p.Text, p.Text == href)
 		}
-		text := p.Text
-		if open {
-			end := strings.IndexFunc(text, endsLink)
-			if end < 0 {
-				end = len(text)
-			}
-			out[len(out)-1].Text += text[:end]
-			if text = text[end:]; text == "" {
-				continue
-			}
-		}
-		open = openLink.MatchString(text)
-		at := 0
-		for _, m := range webLink.FindAllStringIndex(text, -1) {
-			add(text[at:m[0]], false)
-			add(text[m[0]:m[1]], true)
-			at = m[1]
-		}
-		add(text[at:], false)
 	}
-	return trimmed(closed(out))
+	return trimmed(closed(l.out))
+}
+
+func (l *linker) add(text string, link bool) {
+	if text != "" {
+		l.out = append(l.out, ownPart{Text: text, Link: link})
+	}
+}
+
+func (l *linker) longer(text string) { l.out[len(l.out)-1].Text += text }
+
+func (l *linker) authors(text string) {
+	if l.open {
+		end := strings.IndexFunc(text, endsLink)
+		if end < 0 {
+			l.longer(text)
+			return
+		}
+		l.longer(text[:end])
+		text = text[end:]
+	}
+	l.open = openLink.MatchString(text)
+	at := 0
+	for _, m := range webLink.FindAllStringIndex(text, -1) {
+		l.add(text[at:m[0]], false)
+		l.add(text[m[0]:m[1]], true)
+		at = m[1]
+	}
+	l.add(text[at:], false)
 }
 
 // closed has the punctuation behind a link in the text again.

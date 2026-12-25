@@ -75,7 +75,7 @@ func (a *aboutHost) joined(parts []string) string {
 func (a *aboutHost) joinedRows(rows []factRow, between string) string {
 	parts := make([]string, len(rows))
 	for i, r := range rows {
-		parts[i] = r.label + between + r.text
+		parts[i] = strings.ReplaceAll(r.label+between+r.text, "） ", "）")
 	}
 	return a.joined(parts)
 }

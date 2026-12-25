@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"math"
@@ -30,30 +31,16 @@ type HostPreview struct {
 // for nil.
 func (w *Channels) PreviewHost(ctx context.Context, ch *storage.AlertChannel, settings storage.ChannelSettings, h *storage.Host, online bool) (*HostPreview, error) {
 	has := func(name string) bool { return settings[name] != "" }
-	out := &HostPreview{Default: DefaultTemplate(ch.Language), Fields: []string{}}
-	for _, name := range slices.Sorted(maps.Keys(templateFields)) {
-		if needs := templateFields[name].needs; needs == "" || has(needs) {
-			out.Fields = append(out.Fields, name)
-		}
-	}
+	out := &HostPreview{Default: DefaultTemplate(ch.Language), Fields: fieldsWith(has)}
 	m := message{now: w.now(), language: ch.Language, zone: zoneOf(ch)}
 	if ch.HostTemplate != (storage.HostTemplate{}) {
 		if m.template, out.Problem = compileTemplate(ch.HostTemplate, has); out.Problem != nil {
 			return out, nil
 		}
 	}
-	f := exampleHost(m.now, online)
-	if h != nil {
-		n := storage.NoticedHost{ID: h.ID, ProjectID: h.ProjectID, Name: h.Hostname, Online: online, At: h.LastSeenAt.UnixMilli()}
-		if h.PrimaryAlias != "" {
-			n.Name = h.PrimaryAlias
-		}
-		if online {
-			n.At = m.now.UnixMilli()
-		}
-		if f = w.readFacts(ctx, n); f == nil {
-			return nil, storage.ErrNotFound
-		}
+	f := w.previewFacts(ctx, h, m.now, online)
+	if f == nil {
+		return nil, storage.ErrNotFound
 	}
 	m.hosts = []storage.NoticedHost{f.NoticedHost}
 	if err := w.place(ctx, ch, &m); err != nil {
@@ -67,6 +54,26 @@ func (w *Channels) PreviewHost(ctx context.Context, ch *storage.AlertChannel, se
 	out.Title, out.Top = about.title, about.top
 	out.Text = strings.TrimPrefix(strings.TrimPrefix(m.text(math.MaxInt, plain), about.top), "\n\n")
 	return out, nil
+}
+
+func fieldsWith(has func(setting string) bool) []string {
+	names := slices.Sorted(maps.Keys(templateFields))
+	return slices.DeleteFunc(names, func(name string) bool {
+		needs := templateFields[name].needs
+		return needs != "" && !has(needs)
+	})
+}
+
+// previewFacts are as if h changed just now, or was last seen offline.
+func (w *Channels) previewFacts(ctx context.Context, h *storage.Host, now time.Time, online bool) *hostFacts {
+	if h == nil {
+		return exampleHost(now, online)
+	}
+	at := h.LastSeenAt
+	if online {
+		at = now
+	}
+	return w.readFacts(ctx, storage.NoticedHost{ID: h.ID, ProjectID: h.ProjectID, Name: cmp.Or(h.PrimaryAlias, h.Hostname), Online: online, At: at.UnixMilli()})
 }
 
 var exampleProject = translate.Both("Example project", "示例项目")

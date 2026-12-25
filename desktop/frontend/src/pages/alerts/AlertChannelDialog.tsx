@@ -8,8 +8,9 @@ import OptionSelect from "@/components/OptionSelect";
 import { ZoneField, ownZone } from "@/components/ScheduleFields";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { ALL_PROJECTS, type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, type ChannelSchedule, type SameAddress, type Severity, createAlertChannel, updateAlertChannel } from "@/lib/api";
+import { ALL_PROJECTS, type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, type ChannelSchedule, type HostTemplate, type SameAddress, type Severity, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
+import HostMessage from "./HostMessage";
 import MessageExample from "./MessageExample";
 import WeeklySummary from "./WeeklySummary";
 import { ABOUT_HOSTS, CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, alertsFrom, eventLabel } from "./kinds";
@@ -49,7 +50,7 @@ function isMissing(settings: readonly ChannelSetting[], values: Values, isNew: b
     return settings.some((s) => (isNew || s.shown) && !s.optional && !values[s.name]?.trim());
 }
 
-type Start = Pick<AlertChannel, "least_severity" | "kind" | "name" | "host_events" | "events" | "language" | "time_zone" | "weekly_summary">;
+type Start = Pick<AlertChannel, "least_severity" | "kind" | "name" | "host_events" | "events" | "language" | "time_zone" | "weekly_summary" | "host_template">;
 
 // fresh is a new channel: it starts with the language its maker reads, and
 // their time zone when the server has none. One of the server is told of hosts.
@@ -88,11 +89,13 @@ export default function AlertChannelDialog({
     const [severity, setSeverity] = useState(start.least_severity);
     const [events, setEvents] = useState<readonly ChannelEvent[]>(start.events);
     const [weekly, setWeekly] = useState(start.weekly_summary);
+    const [template, setTemplate] = useState(start.host_template);
     const [messages, setMessages] = useState<Language>(start.language);
     const [zone, setZone] = useState(start.time_zone);
     const ofServer = projectID === ALL_PROJECTS;
-    // JSON is for programs and always English.
+    // JSON is for programs: always English, and without a template.
     const hasLanguage = kind !== "json";
+    const saysOfHosts = hostEvents && hasLanguage;
     const { settings } = CHANNEL_KINDS[kind];
     const set = (setting: string, value: string | null) => setValues((v) => ({ ...v, [setting]: value }));
     const about = <Switches of={settings.filter(isAboutHosts)} values={values} onChange={set} />;
@@ -108,7 +111,7 @@ export default function AlertChannelDialog({
             time_zone: zone.trim(),
             ...ownFields(projectID, severity, weekly),
             settings: given(settings, values),
-            ...(hasLanguage && { language: messages }),
+            ...(hasLanguage && { language: messages, host_template: template ?? builtIn(channel) }),
         };
         const saved = await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
         tellSaved(savedText(projectID, !channel), saved);
@@ -124,6 +127,7 @@ export default function AlertChannelDialog({
             description={t("alerts:channel.trust")}
             submitLabel={t(channel ? "common:actions.save" : "alerts:channel.add")}
             submitDisabled={!complete}
+            wide={saysOfHosts}
             onSubmit={save}
             data-testid="alert-channel-dialog"
         >
@@ -159,7 +163,11 @@ export default function AlertChannelDialog({
             <ZoneField value={zone} hint={t("alerts:channel.zoneHint")} onChange={setZone} />
             {ofServer && <ServerAlerts value={severity} onChange={setSeverity} />}
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
-            {hostEvents && kind !== "json" && about}
+            {saysOfHosts && (
+                <HostMessage projectID={projectID} settings={{ language: messages, time_zone: zone.trim(), ...switchedOn(values) }} template={template} onChange={setTemplate}>
+                    {about}
+                </HostMessage>
+            )}
             <OtherEvents chosen={events} onChange={setEvents} />
             {!ofServer && (
                 <WeeklySummary
@@ -176,6 +184,11 @@ export default function AlertChannelDialog({
         </FormDialog>
     );
 }
+
+// builtIn removes the template that a channel had.
+const builtIn = (channel: AlertChannel | null): HostTemplate | undefined => channel?.host_template && { title: "", text: "" };
+
+const switchedOn = (values: Values) => Object.fromEntries(ABOUT_HOSTS.map(({ name }) => [name, !!values[name]]));
 
 const severityChoices = () => [{ value: "", label: t("alerts:serverChannels.noAlerts") }, ...severityOptions().map(({ value }) => ({ value, label: alertsFrom(value) }))];
 

@@ -17,7 +17,9 @@ import { ABOUT_HOSTS, CHANNEL_KINDS, WEEKLY_REPORT } from "./kinds";
 
 vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), authJSON: vi.fn() }));
 const send = vi.mocked(authJSON);
-const sentBody = () => JSON.parse(nth(send.mock.calls, 0)[1]!.body as string) as unknown;
+// What was sent to be stored, without what the preview asks.
+const saves = () => send.mock.calls.filter(([url, init]) => init?.method && !url.endsWith("/preview"));
+const sentBody = () => JSON.parse(nth(saves(), 0)[1]!.body as string) as unknown;
 
 const stored: AlertChannel = { id: "w1", project_id: "p1", created_at_ms: 1, updated_at_ms: 1, name: "Pager", kind: "json", target: "pager.example", enabled: true, host_events: true, events: [], language: "en-US", time_zone: "Europe/Berlin", settings: ["signing_key", "url"] };
 
@@ -29,7 +31,7 @@ describe("<AlertChannelDialog>", () => {
         expect(screen.getByText("Leave empty to keep pager.example.")).toBeInTheDocument();
         await userEvent.type(screen.getByLabelText(/Name/), " 2");
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toEqual({ name: "Pager 2", host_events: true, events: [], time_zone: "Europe/Berlin", weekly_summary: {}, settings: {} });
     });
 
@@ -37,7 +39,7 @@ describe("<AlertChannelDialog>", () => {
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={stored} onClose={vi.fn()} onSaved={vi.fn()} />);
         await userEvent.click(screen.getByRole("checkbox", { name: "Remove the signing key" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toEqual({ name: "Pager", host_events: true, events: [], time_zone: "Europe/Berlin", weekly_summary: {}, settings: { signing_key: "" } });
     });
 
@@ -50,7 +52,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(details);
         expect(screen.queryByRole("checkbox", { name: "Include the note of the host" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toMatchObject({ settings: { host_details: "" } });
     });
 
@@ -74,7 +76,7 @@ describe("<AlertChannelDialog>", () => {
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
         await userEvent.type(zone, "Asia/Shanghai");
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         const weekly_summary = { every: "week", weekday: "monday", at: "09:00" } as const;
         expect(sentBody()).toMatchObject({ time_zone: "Asia/Shanghai", weekly_summary });
         unmount();
@@ -82,7 +84,7 @@ describe("<AlertChannelDialog>", () => {
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={{ ...stored, weekly_summary }} onClose={vi.fn()} onSaved={vi.fn()} />);
         await userEvent.click(screen.getByRole("checkbox", { name: "Send a weekly summary" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toMatchObject({ weekly_summary: {} });
     });
 
@@ -92,7 +94,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("checkbox", { name: "A host is approved" }));
         await userEvent.click(screen.getByRole("checkbox", { name: "A terminal is opened" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toMatchObject({ events: ["host.pending", "terminal.opened"] });
     });
 
@@ -108,7 +110,7 @@ describe("<AlertChannelDialog>", () => {
         expect(add).toBeDisabled();
         await userEvent.type(screen.getByLabelText(/Chat id/), "@ops");
         await userEvent.click(add);
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toEqual({ name: "Ops", host_events: false, events: [], time_zone: ownZone(), weekly_summary: {}, settings: { bot_token: "1:a", chat_id: "@ops" }, language: "en-US", kind: "telegram" });
     });
 
@@ -118,7 +120,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("combobox", { name: "Language of the messages" }));
         await userEvent.click(await screen.findByRole("option", { name: "简体中文" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toMatchObject({ language: "zh-CN" });
         unmount();
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={stored} onClose={vi.fn()} onSaved={vi.fn()} />);
@@ -156,7 +158,7 @@ describe("<AlertChannelDialog>", () => {
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
         await userEvent.type(field, "b@example.com");
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toMatchObject({ settings: { recipients: "b@example.com" } });
     });
 
@@ -167,7 +169,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("checkbox", { name: "Send a weekly summary" }));
         expect(screen.getByRole("checkbox", { name: "Attach a PDF report" })).toBeChecked();
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toMatchObject({ settings: { weekly_report: "true" }, weekly_summary: { every: "week" } });
     });
 
@@ -191,8 +193,37 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("checkbox", { name: "Tell when a host goes online or offline" }));
         await userEvent.click(screen.getByRole("checkbox", { name: "Include names of people" }));
         await userEvent.click(add);
-        await waitFor(() => expect(send).toHaveBeenCalled());
+        await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toEqual({ name: "Chat", host_events: true, events: [], time_zone: "Asia/Tokyo", weekly_summary: {}, settings: { url: "https://hooks.example/x", people: "true" }, language: "en-US", kind: "slack" });
+    });
+});
+
+describe("a template of one's own", () => {
+    const slack: AlertChannel = { ...stored, kind: "slack", settings: ["url"] };
+    const answer = { title: "web-01 is offline", top: "Example", text: "Last seen: 13:02", fields: ["Host", "Online"], default: { title: "{{.Host}}", text: "Bad: " } };
+
+    it("starts with the built-in one, takes a field and is saved", async () => {
+        send.mockReset().mockResolvedValue(answer);
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={slack} onClose={vi.fn()} onSaved={vi.fn()} />);
+        expect(await screen.findByTestId("host-message-preview")).toHaveTextContent("web-01 is offline");
+        await userEvent.click(screen.getByRole("checkbox", { name: "Use a template of your own" }));
+        expect(screen.getByLabelText("Title")).toHaveValue("{{.Host}}");
+        await userEvent.click(screen.getByLabelText("Text"));
+        await userEvent.click(screen.getByRole("button", { name: "Insert a field" }));
+        await userEvent.click(screen.getByRole("menuitem", { name: /Name of the host/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(saves()).toHaveLength(1));
+        expect(sentBody()).toMatchObject({ host_template: { title: "{{.Host}}", text: "Bad: {{.Host}}" } });
+    });
+
+    it("says what is wrong with it, and is removed", async () => {
+        send.mockReset().mockResolvedValue({ ...answer, title: "", text: "", problem: { part: "text", line: 3, reason: "field_off", what: ".Note", setting: "note" } });
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={{ ...slack, host_template: { title: "", text: "{{.Note}}" } }} onClose={vi.fn()} onSaved={vi.fn()} />);
+        expect(await screen.findByRole("alert")).toHaveTextContent("Text, line 3: the field .Note needs “Include the note of the host”.");
+        await userEvent.click(screen.getByRole("checkbox", { name: "Use a template of your own" }));
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(saves()).toHaveLength(1));
+        expect(sentBody()).toMatchObject({ host_template: { title: "", text: "" } });
     });
 });
 
@@ -213,8 +244,8 @@ describe("a channel of the server", () => {
         await userEvent.click(screen.getByRole("combobox", { name: "Alerts" }));
         await userEvent.click(await screen.findByRole("option", { name: "No alerts" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(nth(send.mock.calls, 0)[0]).toBe("/api/v1/admin/alert_channels/w1");
+        await waitFor(() => expect(saves()).toHaveLength(1));
+        expect(nth(saves(), 0)[0]).toBe("/api/v1/admin/alert_channels/w1");
         expect(sentBody()).toEqual({ name: "Pager", least_severity: "", host_events: true, events: [], time_zone: "Europe/Berlin", language: "en-US", settings: {} });
     });
 

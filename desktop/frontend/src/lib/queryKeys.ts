@@ -179,6 +179,8 @@ export const qk = {
         ["alerts", projectId, "channels"] as const,
     alertMutes: (projectId: string, query: object) =>
         ["alerts", projectId, "mutes", query] as const,
+    hostPreview: (projectId: string, message: string, host: string, online: boolean) =>
+        ["host-preview", projectId, message, host, online] as const,
     channelDeliveries: (projectId: string, id: string) =>
         ["alerts", projectId, "channels", id, "deliveries"] as const,
     alert: (projectId: string, id: string) =>

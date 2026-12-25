@@ -6,6 +6,7 @@ import { DAY } from "../world/time";
 import { perProject } from "../world/world";
 import { USER } from "./about";
 import { current } from "./alerts";
+import { previewHostMessage } from "./host_preview";
 import { STARTED } from "./project";
 import { P, Refusal, type Routes } from "./server";
 
@@ -40,6 +41,8 @@ export const alertChannelRoutes: Routes = {
         const phone = phones(c.at.project);
         return Object.assign(phone, { enabled: enabled ?? phone.enabled, name: name ?? phone.name, events: events ?? phone.events, time_zone: time_zone ?? phone.time_zone, weekly_summary: weekly_summary ? (weekly_summary.every ? weekly_summary : undefined) : phone.weekly_summary });
     },
+    [`POST ${ADMIN}/preview`]: previewHostMessage,
+    [`POST ${P}/alert_channels/preview`]: previewHostMessage,
     [`POST ${ADMIN}`]: nothingIsSent,
     [`DELETE ${ADMIN}/:channel`]: nothingIsSent,
     [`POST ${ADMIN}/:channel/test`]: nothingIsSent,

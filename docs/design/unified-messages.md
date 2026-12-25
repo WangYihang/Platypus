@@ -1,8 +1,7 @@
 # One way out for messages (#673)
 
-**Status: accepted for v2.3.0.** [Section 1](#1-a-channel-for-the-whole-server) and
-[section 2](#2-a-message-that-says-enough-about-a-host) are built, the others follow in the [order](#5-size-and-order)
-below. Before, a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
+**Status: accepted for v2.3.0.** [Section 1](#1-a-channel-for-the-whole-server),
+[2](#2-a-message-that-says-enough-about-a-host) and [3](#3-a-template-of-ones-own) are built, [section 4](#4-the-old-bot-goes) follows. Before, a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
 same hosts, with separate code. The bot has three things that channels lack: it covers all projects, its card says a lot about a host, and
 its text can be changed. Channels get these three, then the bot goes.
 
@@ -20,7 +19,7 @@ its text can be changed. Channels get these three, then the bot goes.
 | What a project sees of them | ![](unified-messages/4-project-1440.webp) | ![](unified-messages/4-project-390.webp) |
 
 The messages are what the server sends, with every switch on. The mail is itself; the others are drawn from their content, as a service shows it
-in its own way. The picture of the template is older: it has UTC and the short text.
+in its own way.
 
 ## 1. A channel for the whole server
 
@@ -110,15 +109,16 @@ If a message is too long, groups go from the bottom: host, hit, usage. Top and b
 - **Title and text**, 200 and 4,000 characters, as plain text. Project and link are always added. The old bot also took bold and colours of Feishu;
   that goes away, as one template must do for each service.
 - **Language:** a template has one, the author's. Values such as "3 days" are in the language of the channel.
-- **Three or more hosts** get the built-in message. With a template the old bot sends one for each host, 40 in an outage of 40 hosts.
-- **Fields** keep their old names, so old templates can be pasted: 23 of the 66, such as `.Host`, `.Project`, `.Online`, `.SystemText`, `.DiskSummary`,
+- **Three or more hosts** get the built-in message, one or two that of the template, each with its own title. With a template the old bot sends one for each host, 40 in an outage of 40 hosts.
+- **Fields** keep their old names, so old templates can be pasted: 19 of the 66, such as `.Host`, `.Project`, `.Online`, `.SystemText`, `.DiskSummary`,
   `.AgentText`, `.LastSeenText`, `.URL`, and 6 on addresses. Raw numbers, coloured bars and doubles go away.
   New are `.Bad`, `.Changes`, `.Before`, `.Note` and `.OfflineFor`, each in one text.
-- **Safe:** only text, fields and `if`/`else` with `and`, `or`, `not`, `eq`, `ne` are allowed, which is checked on the parsed template. No loops, no functions, so
+- **Safe:** only text, fields and `if`/`else` with `and`, `or`, `not`, `eq`, `ne` are allowed, which is checked on the parsed template and run by code of ours, not by `text/template`. No loops, no functions, so
   a project's admin cannot make the server work or allocate without end.
-- **Not more than the channel may show:** the fields on addresses do not exist while addresses are off, and those of people and the note likewise. Saving says so with the name of the field, also
+- **Links** are made of addresses that the author wrote. A value of a host is never one; behind the path of an address of the author it is a part of it, escaped.
+- **Not more than the channel may show:** the fields on addresses do not exist while addresses are off, and the note likewise. Names of people are left out of `.Before` and `.Bad`. Saving says so with the name of the field, also
   when addresses are switched off later.
-- **Preview** is made by the server from a host that the reader may see, online or offline, with the error and its line. *Back to the built-in one* fills in the
+- **Preview** is made by the server from an example, or from a host that the reader may see, online or offline, with the error and its line. *Back to the built-in one* fills in the
   built-in text; without the tick nothing is stored, and later versions can improve the message.
 
 ## 4. The old bot goes

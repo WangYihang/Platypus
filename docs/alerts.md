@@ -255,6 +255,26 @@ A message about one or two hosts says what the server knows:
 
 Commands, output, file names and usernames on the host are never in it.
 
+### A template of your own
+
+Tick *Use a template of your own* in the channel to write the title (200 characters) and the text (4,000) of these messages yourself, for instance with a
+link to your runbook. The preview beside it shows an example, or one of your hosts with its data of now.
+
+```
+{{if .Bad}}Problems: {{.Bad}}
+{{end}}Last seen: {{.LastSeenText}}
+Runbook: https://wiki.example.com/hosts/{{.Host}}
+```
+
+- **It is for messages about one or two hosts.** When more change together, the built-in summary is sent. JSON channels have no template.
+- It is plain text, so markup is shown as it is. Links that you write work. A name or note that comes from a host never becomes a link, but it can be the last part of yours.
+- The name of the project and the link to the host are always added.
+- Only fields, `if`, `else`, `and`, `or`, `not`, `eq` and `ne` are allowed. *Insert a field* lists the fields. One that is not known is empty, so
+  put it in an `if`.
+- `.PrimaryIP`, `.PrimaryIPText`, `.PublicAddress`, `.PublicAddressText`, `.Location` and `.ISP` need *Include IP addresses*, `.Note` needs *Include the note of the host*.
+  Without *Include names of people*, `.Before` and `.Bad` name nobody.
+- A template has one language, yours. Values such as "3 days" are in the language of the channel.
+
 ### Other events
 
 Under *Tell also when* you can choose more:

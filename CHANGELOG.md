@@ -20,6 +20,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   in each line; in a webhook each alert, host and event has its `project`, in place of the one at the top. Whoever manages the alerts of a project sees
   which of these channels there are, not where they send to. Saving a channel warns when another one of the server sends to the same address.
   Migration 000142.
+- (alerts) **A template of one's own in a channel** (#673), for the title and text of messages about one or two hosts that go offline or come back, with a
+  preview about an example or a real host. It has fields, `if` and the usual conditions, nothing that loops or calls. Fields on addresses
+  and the note need their switch. In the API `host_template`, and `POST .../alert_channels/preview`. Migration 000143.
 
 ### Added (v2.2.0)
 

@@ -183,6 +183,20 @@ export async function listChannelDeliveries(pid: string, id: string, cursor?: st
 
 export type AlertChannelFields = api.AlertChannelFields;
 
+/** The words of a channel for messages about one host. */
+export type HostTemplate = api.HostTemplate;
+
+export type HostPreview = api.HostPreview;
+
+export type TemplateProblem = api.TemplateProblem;
+
+/** What a message about a host depends on, beside the host and the template. */
+export type HostMessageSettings = Pick<api.PreviewHostMessageFields, "language" | "time_zone" | "addresses" | "people" | "note">;
+
+export function previewHostMessage(pid: string, message: api.PreviewHostMessageFields): Promise<HostPreview> {
+    return postJSON(`${channelBase(pid)}/alert_channels/preview`, message);
+}
+
 export function createAlertChannel(pid: string, channel: AlertChannelFields & { kind: ChannelKind }): Promise<AlertChannel> {
     return postJSON(`${channelBase(pid)}/alert_channels`, channel);
 }
