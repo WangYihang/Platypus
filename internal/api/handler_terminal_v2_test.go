@@ -19,6 +19,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
@@ -27,6 +29,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -101,7 +104,13 @@ func setupTerminalV2TestExit(t *testing.T, agentID, ackErr string, code int32) *
 			if err != nil {
 				return
 			}
-			if hdr.Type != v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN {
+			typ := hdr.Type
+			if typ == v2pb.StreamType_STREAM_TYPE_AS_USER {
+				var as v2pb.AsUserRequest
+				_ = proto.Unmarshal(hdr.GetMetadata(), &as)
+				typ = as.GetType()
+			}
+			if typ != v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN {
 				_ = stream.Close()
 				continue
 			}
@@ -428,6 +437,34 @@ func TestTerminalV2_AnnouncesStartedShell(t *testing.T) {
 	}
 	if got := string(data); got != "4/bin/zsh" {
 		t.Fatalf("first frame = %q, want %q", got, "4/bin/zsh")
+	}
+}
+
+// Whoever has a role that names a user of the host sees as whom the shell runs.
+func TestTerminalV2_SaysAsWhomItRuns(t *testing.T) {
+	env := setupTerminalV2Test(t, "agent-term-user")
+	db := env.fixture.DB
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := db.Roles().Create(ctx, &storage.Role{Slug: "deployer", Name: "Deployer", IsProject: true, HostUser: "deploy"}, []string{"projects:read", "hosts:read", "hosts:exec"}); err != nil {
+		t.Fatal(err)
+	}
+	li := seedUserForAPITest(t, db, "li", user.RoleViewer)
+	if err := db.Projects().AddMember(ctx, env.fixture.ProjectID, li.ID, "deployer"); err != nil {
+		t.Fatal(err)
+	}
+	env.fixture.Token = mintSessionForTest(t, db, li)
+	c := dialTerminalV2(t, ctx, env, "")
+	var frames []string
+	for range 4 {
+		_, data, err := c.Read(ctx)
+		if err != nil {
+			t.Fatalf("after %q: %v", frames, err)
+		}
+		frames = append(frames, string(data))
+	}
+	if frames[2] != "6deploy" || frames[3] != "0hello from v2\n" {
+		t.Errorf("frames %q", frames)
 	}
 }
 

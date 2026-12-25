@@ -55,6 +55,7 @@ export default function SidePanel(props: Props) {
                 allPermissions={data.all}
                 explain={explain}
                 exec={check.answer?.added.includes("hosts:exec") ?? false}
+                hostUser={doc?.host_user}
             />
             <SaveButtons {...props} ready={ready} />
             {doc && props.extra?.(doc)}

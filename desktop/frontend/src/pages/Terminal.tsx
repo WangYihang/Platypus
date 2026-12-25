@@ -224,6 +224,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                     typed.sendTo(send);
                 });
                 EventsOn(`terminal:recording:${id}`, (recording: string) => useTerminals.getState().setRecording(shellId, recording));
+                EventsOn(`terminal:hostUser:${id}`, (user: string) => useTerminals.getState().setHostUser(shellId, user));
                 EventsOn(`terminal:transfer:${id}`, onTransfer);
                 EventsOn(`terminal:closed:${id}`, (reason?: string) => {
                     stopTransfer();
@@ -235,6 +236,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                     EventsOff(`terminal:output:${id}`);
                     EventsOff(`terminal:shell:${id}`);
                     EventsOff(`terminal:recording:${id}`);
+                    EventsOff(`terminal:hostUser:${id}`);
                     EventsOff(`terminal:transfer:${id}`);
                     EventsOff(`terminal:closed:${id}`);
                 });

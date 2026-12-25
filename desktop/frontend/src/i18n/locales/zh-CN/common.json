@@ -413,7 +413,8 @@
         "notLoggedIn": "未登录",
         "notConnected": "未连接，先登录",
         "noServerUrl": "没有设置服务端地址",
-        "noTerminal": "终端的 WebSocket 连接不上"
+        "noTerminal": "终端的 WebSocket 连接不上",
+        "serverTooOldForRole": "服务端版本太旧，不支持在角色里指定主机上的用户。角色没有创建。"
     },
     "errorByCode": {
         "already_running": "已经有一个这样的任务在运行。",
@@ -598,5 +599,6 @@
         "saved": "已保存 {{user}} 的结束时间",
         "role": "{{project}}：{{role}}",
         "roleUntil": "{{project}}：{{role}}，到 {{time}}"
-    }
+    },
+    "asHostUser": "以 <user>{{user}}</user> 的身份"
 }

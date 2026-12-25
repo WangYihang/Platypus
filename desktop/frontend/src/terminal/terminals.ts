@@ -33,6 +33,8 @@ export interface ShellEntry {
     // What the server says of the recording: "on", "off" or "failed". A server
     // before v2.2.0 says nothing.
     recording?: string;
+    /** The user of the host that it runs as, if the role names one. */
+    hostUser?: string;
 }
 
 export interface OpenShellInput {
@@ -63,6 +65,7 @@ interface TerminalsState {
     takeInitialDir: (id: string) => string | undefined;
     setStartedShell: (id: string, shell: string) => void;
     setRecording: (id: string, recording: string) => void;
+    setHostUser: (id: string, hostUser: string) => void;
 }
 
 let counter = 0;
@@ -122,6 +125,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
         patch(set, id, { startedShell });
     },
     setRecording: (id, recording) => patch(set, id, { recording }),
+    setHostUser: (id, hostUser) => patch(set, id, { hostUser }),
 }));
 
 function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void, id: string, change: Partial<ShellEntry>) {

@@ -1,6 +1,6 @@
 # Terminals and commands as a chosen user of the host (#618)
 
-**Status: accepted, for v2.3.0.** The decisions are at the end. Built: step 1, the agent, and step 2, the server. Files are refused with such a role until step 3. "Tried" means: as root on Linux.
+**Status: accepted, for v2.3.0.** The decisions are at the end. Built: the agent, the server and the web UI (steps 1, 2, 4). Files are refused with such a role until step 3. "Tried" means: as root on Linux.
 
 **In one sentence: a role can name a user of the host, such as `deploy`, and whatever people with this role run or open on a host happens as that
 user, or not at all.**

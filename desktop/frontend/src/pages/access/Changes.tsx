@@ -62,6 +62,11 @@ function otherChanges(t: T, before: AccessDocument, after: AccessDocument) {
     for (const [field, name] of [["is_global", t("access:summary.global")], ["is_project", t("access:summary.project")]] as const) {
         if (!before[field] !== !after[field]) lines.push({ added: !!after[field], id: field, name, what: "" });
     }
+    if (before.host_user !== after.host_user) {
+        for (const [added, user] of [[false, before.host_user], [true, after.host_user]] as const) {
+            lines.push({ added, id: "host_user", name: user ? t("access:hostUser", { user }) : t("access:agentUser"), what: "" });
+        }
+    }
     if (before.name !== after.name) {
         lines.push({ added: false, id: "name", name: before.name, what: "" }, { added: true, id: "name", name: after.name, what: "" });
     }

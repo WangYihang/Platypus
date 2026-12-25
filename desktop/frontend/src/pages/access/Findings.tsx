@@ -18,10 +18,12 @@ interface Props {
     explain: (problem: AccessProblem) => string;
     /** Whether hosts:exec is given that was not there before. */
     exec: boolean;
+    /** The user of the hosts as whom a role works. */
+    hostUser: string | undefined;
 }
 
 // Findings are the mistakes, the warnings and the notes about a document.
-export default function Findings({ text, check, asText, allPermissions, explain, exec }: Props) {
+export default function Findings({ text, check, asText, allPermissions, explain, exec, hostUser }: Props) {
     const t = useT();
     const { answer, current } = check;
     const patterns = asText ? patternsIn(text) : [];
@@ -40,7 +42,7 @@ export default function Findings({ text, check, asText, allPermissions, explain,
                     ))}
                 </div>
             )}
-            {exec && <Alert tone="warning">{t("access:exec")}</Alert>}
+            {hostUser ? <Alert tone="warning">{t("access:checkSudo", { user: hostUser })}</Alert> : exec && <Alert tone="warning">{t("access:exec")}</Alert>}
             {patterns.map((pattern) => {
                 const list = matching(pattern, allPermissions);
                 return (

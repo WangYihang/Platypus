@@ -68,6 +68,7 @@ export const recordingColumns = (t: T, {
         filter: host,
     },
     { id: "operator", header: t("recordings:column.operator"), className: secondary, cell: (rec) => rec.username || "—" },
+    { id: "host_user", header: t("recordings:column.hostUser"), className: secondary, cell: (rec) => (rec.host_user ? <Mono>{rec.host_user}</Mono> : "—") },
     {
         id: "started_at",
         header: t("common:column.started"),
