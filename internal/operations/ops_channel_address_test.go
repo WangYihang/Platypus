@@ -160,3 +160,23 @@ func TestServerChannelAddressNeedsWhatItTells(t *testing.T) {
 		}
 	}
 }
+
+// The scope of a token counts, not only what its owner may read.
+func TestChannelAddressWithAToken(t *testing.T) {
+	f, _ := alertFixture(t)
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	owner := f.callers["admin"]
+	ch, err := f.svc.CreateAlertChannel.Do(t.Context(), owner, &CreateAlertChannelRequest{Project: "A", Kind: "slack", AlertChannelFields: AlertChannelFields{
+		Name: new("x"), Events: &[]string{storage.EventTerminalOpened}, Settings: map[string]string{"url": "https://hooks.example/x"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := *owner
+	token.Token, token.EnforceScopes, token.TokenID, token.Limits = true, true, "t", &storage.TokenProjects{All: true}
+	token.Scopes = []string{string(authz.AlertsManage)}
+	_, err = f.svc.UpdateAlertChannel.Do(t.Context(), &token, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: map[string]string{"url": "https://hooks.example/y"}}})
+	if KindOf(err) != apierror.CodeForbidden || !strings.Contains(err.Error(), string(authz.ActivityRead)) {
+		t.Error(err)
+	}
+}
