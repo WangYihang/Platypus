@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
+	"net/netip"
 	"slices"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -15,6 +16,8 @@ import (
 
 // maxAddresses bounds the list; the last ones are forgotten first.
 const maxAddresses = 20
+
+const addressesFor = 10 * time.Second
 
 // Addresses are the addresses (HOST:PORT) that agents may use for this server.
 // New install commands use the first. The list has what an administrator set
@@ -36,6 +39,22 @@ func (r *Registry) Addresses(ctx context.Context) []string {
 		r.addresses.Store(&kept)
 	}
 	return list
+}
+
+// AddressesForAgents are the Addresses that lead here from another host, read
+// at most every addressesFor: each link asks.
+func (r *Registry) AddressesForAgents(ctx context.Context) []string {
+	r.told.Lock()
+	defer r.told.Unlock()
+	if time.Since(r.told.at) > addressesFor {
+		r.told.list = slices.DeleteFunc(r.Addresses(ctx), func(a string) bool {
+			host := link.NormalizeHost(a)
+			ip, err := netip.ParseAddr(host)
+			return host == "localhost" || err == nil && (ip.IsLoopback() || ip.IsUnspecified())
+		})
+		r.told.at = time.Now()
+	}
+	return r.told.list
 }
 
 // Address is the first of Addresses, "" when there is none.
@@ -72,7 +91,7 @@ func (r *Registry) ExternalAddrGiven(ctx context.Context) error {
 		list = slices.Insert(list, min(1, len(list)), was)
 	}
 	if len(list) > 0 {
-		list = slices.DeleteFunc(list, func(a string) bool { return sameAddress(a, now) })
+		list = slices.DeleteFunc(list, func(a string) bool { return link.SameEndpoint(a, now) })
 		if err := r.Set(ctx, KeyServerAddresses, addressesJSON(slices.Insert(list, 0, now)), storage.SystemUserID); err != nil {
 			return err
 		}
@@ -103,14 +122,8 @@ func addressesJSON(list []string) string {
 	return string(raw)
 }
 
-func sameAddress(a, b string) bool {
-	_, portA, _ := net.SplitHostPort(a)
-	_, portB, _ := net.SplitHostPort(b)
-	return portA == portB && link.NormalizeHost(a) == link.NormalizeHost(b)
-}
-
 func hasAddress(list []string, addr string) bool {
-	return slices.ContainsFunc(list, func(a string) bool { return sameAddress(a, addr) })
+	return slices.ContainsFunc(list, func(a string) bool { return link.SameEndpoint(a, addr) })
 }
 
 func validateAddresses(list []string) error {

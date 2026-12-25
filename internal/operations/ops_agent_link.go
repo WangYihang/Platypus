@@ -63,6 +63,9 @@ type AgentLink struct {
 	// cert is the DER certificate the link was let in with.
 	cert  []byte
 	relay *link.HelloRelay
+	// addresses: the agent takes the addresses of the server, and has told.
+	addresses bool
+	told      []string
 }
 
 // AgentLinkPeer is the connection an agent link arrived on.
@@ -406,6 +409,7 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 		if ctx.Err() != nil {
 			return sessionID
 		}
+		l.tellAddresses(ctx, sess)
 		err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, time.Now(), latency)
 		// Not found: the re-check of live links ends this one.
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
@@ -421,6 +425,23 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 			}
 		}
 	}
+}
+
+// tellAddresses sends the agent the addresses of the server if they are others
+// than the last ones. Only heartbeat calls it.
+func (l *AgentLink) tellAddresses(ctx context.Context, sess *link.Session) {
+	if !l.addresses || l.s.settings == nil {
+		return
+	}
+	addrs := l.s.settings.AddressesForAgents(ctx)
+	if len(addrs) == 0 || slices.Equal(addrs, l.told) {
+		return
+	}
+	if err := sendFrame(sess, v2pb.StreamType_STREAM_TYPE_SERVER_ADDRESSES, &v2pb.ServerAddresses{Addresses: addrs}); err != nil {
+		log.L.Warn("agent not told of the addresses of the server", "agent_id", l.agent.AgentID, "error", err.Error())
+		return
+	}
+	l.told = addrs
 }
 
 // dispatchStream serves a stream the agent opened: log forwarding, usage

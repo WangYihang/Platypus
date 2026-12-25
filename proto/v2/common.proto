@@ -183,6 +183,18 @@ enum StreamType {
   // root. An older agent answers StreamReject with "unsupported_type". Agents
   // that have it advertise the "run_as_user" feature.
   STREAM_TYPE_AS_USER = 21;
+
+  // server->agent. The addresses by which agents may reach this server
+  // (docs/design/server-addresses.md): one ServerAddresses frame after the
+  // header. Sent when a link begins and after changes, only to an agent whose
+  // handshake says it takes them (link.Hello.Addresses).
+  STREAM_TYPE_SERVER_ADDRESSES = 22;
+}
+
+// ServerAddresses replaces what the agent was told before.
+message ServerAddresses {
+  // HOST:PORT.
+  repeated string addresses = 1;
 }
 
 // AsUserRequest is the header of a stream that the agent serves as a user of

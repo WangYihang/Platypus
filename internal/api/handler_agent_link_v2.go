@@ -274,7 +274,7 @@ func (h *AgentLinkHandler) accept(c *gin.Context, peer *link.Peer) (authz.Agent,
 		RequestID: c.GetString("request_id"),
 	}
 	l, err := h.operations().AcceptAgentLink.Do(ctx, caller,
-		&operations.AcceptAgentLinkRequest{Project: agent.ProjectID, AgentID: agent.AgentID, Cert: peer.Hello.Cert, Relay: peer.Hello.Relay})
+		&operations.AcceptAgentLinkRequest{Project: agent.ProjectID, AgentID: agent.AgentID, Cert: peer.Hello.Cert, Relay: peer.Hello.Relay, Addresses: peer.Hello.Addresses})
 	switch {
 	case operations.Refused(err):
 		return agent, nil, link.Welcome{Status: link.WelcomeDenied, Message: err.Error()}

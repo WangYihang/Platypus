@@ -32,6 +32,12 @@ type Registry struct {
 
 	// addresses is what Addresses last read.
 	addresses atomic.Pointer[[]string]
+	// told is what AddressesForAgents answers.
+	told struct {
+		sync.Mutex
+		at   time.Time
+		list []string
+	}
 
 	// onChange hears every Set / Reset after the write, so the cluster
 	// bus can drop the key from the other replicas' caches.

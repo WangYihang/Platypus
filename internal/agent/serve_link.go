@@ -42,6 +42,9 @@ type AgentHandlerDeps struct {
 	// OnRelayHosts hears STREAM_TYPE_RELAY_HOSTS (#595). Nil rejects it.
 	OnRelayHosts func(*v2pb.RelayHosts)
 
+	// OnServerAddresses hears STREAM_TYPE_SERVER_ADDRESSES. Nil rejects it.
+	OnServerAddresses func([]string)
+
 	// Open, when set, counts the streams of the server that are open:
 	// terminals, transfers, tunnels, requests.
 	Open *atomic.Int64
@@ -169,6 +172,16 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 			return
 		}
 		deps.OnRelayHosts(&hosts)
+		return
+	}
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_SERVER_ADDRESSES && deps.OnServerAddresses != nil {
+		defer func() { _ = stream.Close() }()
+		var addrs v2pb.ServerAddresses
+		if err := link.ReadFrame(stream, &addrs); err != nil {
+			log.Warn("agent: malformed server addresses: %v", err)
+			return
+		}
+		deps.OnServerAddresses(addrs.GetAddresses())
 		return
 	}
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_TCP_CONNECT && deps.TCPConnect != nil {
