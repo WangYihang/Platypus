@@ -17,7 +17,7 @@ func (r *Registry) List() []*v2pb.PluginInfo {
 	defer r.mu.RUnlock()
 	out := make([]*v2pb.PluginInfo, 0, len(r.plugins))
 	for _, l := range r.plugins {
-		out = append(out, &v2pb.PluginInfo{
+		info := &v2pb.PluginInfo{
 			Id:             l.id,
 			Name:           l.manifest.Name,
 			Version:        l.entry.Version,
@@ -29,7 +29,9 @@ func (r *Registry) List() []*v2pb.PluginInfo {
 			PublisherKeyId: l.entry.PublisherKeyID,
 			DeclaredScopes: pluginbundle.ScopesToProto(l.manifest.CapabilityScopes()),
 			Methods:        l.manifest.Methods(),
-		})
+		}
+		l.manifest.DescribeSettings(info)
+		out = append(out, info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].GetId() < out[j].GetId() })
 	return out

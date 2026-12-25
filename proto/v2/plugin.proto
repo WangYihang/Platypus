@@ -119,6 +119,7 @@ message PluginMgmtRequest {
     PluginListRequest      list      = 3;
     PluginEnableRequest    enable    = 4;
     PluginGetLogsRequest   get_logs  = 5;
+    PluginConfigureRequest configure = 6;
   }
 }
 
@@ -132,6 +133,7 @@ message PluginMgmtResponse {
     PluginUninstallResponse uninstall = 2;
     PluginEnableResponse    enable    = 4;
     PluginGetLogsResponse   get_logs  = 5;
+    PluginConfigureResponse configure = 6;
   }
   // Set when the request itself failed (auth, unknown plugin, etc.)
   // before the per-op handler ran.
@@ -294,6 +296,13 @@ message PluginInfo {
   // The methods of the manifest, so that the web UI can offer "report"
   // (docs/design/optional-plugin-pages.md). Empty from older agents.
   repeated string methods = 11;
+  // The settings that the plugin takes, from the manifest whose signature the
+  // agent checked: the JSON Schema, its version, and the JSON pointers of the
+  // secret ones (docs/design/plugin-secrets.md). Empty from older agents and
+  // for a plugin without settings.
+  bytes config_schema_json             = 12;
+  uint32 config_schema_version         = 13;
+  repeated string config_secret_fields = 14;
 }
 
 // PluginCapabilityScope is one capability family a manifest requests
@@ -312,6 +321,24 @@ message PluginEnableRequest {
 }
 
 message PluginEnableResponse {
+  string error = 1;
+}
+
+// PluginConfigureRequest gives a plugin its settings, with the values of
+// secrets in them. The agent keeps them in memory only and never logs them
+// (docs/design/plugin-secrets.md).
+message PluginConfigureRequest {
+  string plugin_id = 1;
+  // A JSON object. Empty takes away what an earlier request gave.
+  bytes config_json = 2;
+  // Whose plugin the settings are for: refused if another publisher signed
+  // what is installed.
+  string publisher_key_id = 3;
+  // The version of the plugin that the settings were checked for.
+  string version = 4;
+}
+
+message PluginConfigureResponse {
   string error = 1;
 }
 

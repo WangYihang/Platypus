@@ -18,6 +18,7 @@ func (pctx *pluginCtx) hostLog(_ context.Context, p *extism.CurrentPlugin, stack
 		stack[0] = 1
 		return
 	}
+	msg = pctx.secrets.cut(msg)
 	corr := pctx.correlationID()
 	pctx.logSink.append(pctx.now(), level, msg, corr)
 	args := []any{"plugin_id", pctx.id, "correlation_id", corr, "msg", msg}

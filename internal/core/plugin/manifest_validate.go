@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
-	"gopkg.in/yaml.v3"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
@@ -35,7 +34,7 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 			manifest.ID, schemaVersion, manifest.Config.SchemaVersion,
 		)
 	}
-	schemaJSON, err := yamlNodeToJSON(&manifest.Config.Schema)
+	schemaJSON, err := manifest.Config.SchemaJSON()
 	if err != nil {
 		return fmt.Errorf("plugin %q: serialise config schema: %w", manifest.ID, err)
 	}
@@ -65,45 +64,4 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 		return fmt.Errorf("plugin %q: config validation failed: %w", manifest.ID, err)
 	}
 	return nil
-}
-
-// yamlNodeToJSON serialises a YAML node tree into JSON bytes. JSON
-// Schema is conventionally JSON, but plugin manifests are YAML — we
-// take the YAML path through and convert at the boundary so plugin
-// authors don't have to switch encodings mid-file.
-func yamlNodeToJSON(n *yaml.Node) ([]byte, error) {
-	var v any
-	if err := n.Decode(&v); err != nil {
-		return nil, err
-	}
-	v = normaliseYAMLValue(v)
-	return json.Marshal(v)
-}
-
-// normaliseYAMLValue turns map[interface{}]interface{}, as YAML can give, into
-// map[string]interface{} for encoding/json. Keys that are no strings are
-// formatted.
-func normaliseYAMLValue(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(t))
-		for k, vv := range t {
-			out[k] = normaliseYAMLValue(vv)
-		}
-		return out
-	case map[any]any:
-		out := make(map[string]any, len(t))
-		for k, vv := range t {
-			out[fmt.Sprintf("%v", k)] = normaliseYAMLValue(vv)
-		}
-		return out
-	case []any:
-		out := make([]any, len(t))
-		for i, vv := range t {
-			out[i] = normaliseYAMLValue(vv)
-		}
-		return out
-	default:
-		return v
-	}
 }

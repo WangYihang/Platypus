@@ -95,6 +95,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureSSH,
 		// STREAM_TYPE_DROP_PLACE (internal/agent/drop).
 		plugincompat.FeatureDropPlace,
+		// PluginConfigureRequest (settings.go).
+		plugincompat.FeaturePluginSettings,
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)
