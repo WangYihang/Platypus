@@ -201,7 +201,7 @@ Every error is JSON with two fields that are always there:
 | `second_factor_required` | 401 | Signing in with a password: it is right, and a code of the [second factor](hardening.md#a-second-factor) is needed too. `reason` says `missing`, `wrong`, `used` or `locked`. | with a code; programs use an access token |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
 | `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one, or who is an administrator, or the account of one, or it backs up the server, or it makes the link of a [display](big-screen.md#a-display-on-a-wall). | after signing in |
-| `display_ended` | 403 | The link of a [display](big-screen.md#a-display-on-a-wall) does not work, or not any more. | no |
+| `display_ended` | 403 | The link of a [display](big-screen.md#a-display-on-a-wall) does not work, or not any more. | with a new link |
 | `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. Send both in the body; for a role, `{"document": …, "account_password": …, "code": …}`. | with account_password, and code if the answer has a reason |
 | `second_factor_setup_required` | 403 | The server requires a second factor and the signed-in user has none. Not for access tokens. | after setting one up on the account page |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
