@@ -1,0 +1,61 @@
+import { type Change, type Kind, nextOf } from "./model";
+
+/** Changes of one kind that belong together. */
+export interface Item {
+    id: string;
+    kind: Kind;
+    from: number;
+    to: number;
+    changes: Change[];
+    /** The host that the others were, or are, behind. */
+    head?: string;
+    /** In a large network: that part of it where all of this was. */
+    net?: string;
+    /** The server had stopped. */
+    server?: boolean;
+}
+
+/** From one change to the next one of the same entry, at most, in ms. The
+ *  clocks of two servers may differ by a second or two. */
+const TOGETHER: Record<Kind, number> = { lost: 3_000, back: 5_000, moved: 90_000, new: 60_000 };
+/** The same in a large network, where all takes longer. */
+const TOGETHER_LARGE = 60_000;
+
+/** The entries of the list, the oldest first. netOf is only for a large
+ *  network: the hosts of one of its networks are one entry then. */
+export function itemsOf(changes: readonly Change[], netOf?: (host: string) => string): Item[] {
+    const open = new Map<string, Item>();
+    const out: Item[] = [];
+    for (const c of changes) {
+        const server = c.kind === "lost" && c.before?.endedBy === "server";
+        const net = server ? undefined : netOf?.(c.host);
+        const way = c.kind === "moved" && net === undefined ? `${c.before?.via} ${c.after?.via}` : "";
+        const key = [c.kind, server, net, way].join("|");
+        const last = open.get(key);
+        if (last && c.at - last.to <= (net === undefined ? TOGETHER[c.kind] : TOGETHER_LARGE)) {
+            last.changes.push(c);
+            last.to = c.at;
+            continue;
+        }
+        const item: Item = { id: `${key} ${c.at} ${c.host}`, kind: c.kind, from: c.at, to: c.at, changes: [c], net, ...(server && { server }) };
+        open.set(key, item);
+        out.push(item);
+    }
+    for (const item of out) item.head = item.net === undefined && !item.server ? headOf(item) : undefined;
+    return out.sort((a, b) => a.from - b.from);
+}
+
+/** The one host that all others of an entry were behind. */
+function headOf({ kind, changes }: Item): string | undefined {
+    if ((kind !== "lost" && kind !== "back") || changes.length < 2) return undefined;
+    const names = new Set(changes.map((c) => c.host));
+    const first = changes.filter((c) => !names.has(nextOf(c.before)));
+    return first.length === 1 ? first[0]!.host : undefined;
+}
+
+/** The host that c was behind, if that one was lost at the same time. */
+export function lostWith(items: readonly Item[], c: Change): string | undefined {
+    const next = nextOf(c.before);
+    const lost = items.find((i) => i.kind === "lost" && !i.server && i.changes.some((x) => x.host === c.host && x.at === c.before?.to));
+    return lost?.changes.some((x) => x.host === next) ? next : undefined;
+}

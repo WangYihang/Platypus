@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+
+import { nth } from "@/lib/list";
+import { t } from "@/i18n";
+
+import { SERVER } from "../hostTree";
+import { pictureOfPast } from "../picture";
+import { filmOf, timeIn } from "./film";
+import { itemsOf } from "./items";
+import { changesOf, lastBefore, type Links, linksOf, nextOf, stateAt, wayOf } from "./model";
+import { partsOf } from "./parts";
+import { placesIn, treeAt } from "./plan";
+import { FROM, lab, machinesOf, NIGHT, outage, TO } from "./testdata/links";
+import { tell, tellOne, when } from "./words";
+
+const at = (s: number) => NIGHT + s * 1000;
+const WINDOW = { from: FROM, to: TO };
+const nameOf = (host: string) => host;
+const read = (links: ReturnType<typeof outage>["links"]) => linksOf({ links }, machinesOf({ links }));
+const said = (links: Links) => {
+    const items = itemsOf(changesOf(links, FROM));
+    return items.map((item) => [when(t, item), tell({ t, nameOf, items }, item).title, ...tell({ t, nameOf, items }, item).more].join(" | "));
+};
+
+describe("an outage of a gateway", () => {
+    const links = read(outage().links);
+
+    it("is told in a few entries, with the reason", () => {
+        expect(said(links)).toEqual([
+            "03:10:00 | gw-01 went offline, and with it 15 hosts connected through it | 14 hosts came back within 9s, now through gw-02 | 2 hosts came back later, the last at 03:40:03",
+            "03:10:05 – 03:10:09 | 14 hosts changed to a connection through gw-02 (before: through gw-01) | Reason: gw-01 went offline, interrupted for 5s to 9s, latency up from about 16 ms to about 42 ms",
+            "03:40:00 – 03:40:03 | gw-01 came back, and with it 1 host connected through it | Reason: the old connection did not answer, interrupted for 30m",
+            "03:41:00 – 03:45:20 | 14 hosts changed to a connection through gw-01 (before: through gw-02) | Reason: a faster way, latency down from about 42 ms to about 16 ms",
+        ]);
+    });
+
+    it("can be seen at each moment, also who is behind whom", () => {
+        const state = stateAt(links, at(603));
+        expect([state.get("web-01")?.online, state.get("web-01")?.since, state.get("log-01")?.online]).toEqual([false, at(600), true]);
+        expect([...wayOf(stateAt(links, at(700)), "web-01")]).toEqual(["web-01", "gw-02"]);
+        expect(stateAt(links, FROM - 1e9).size).toBe(0);
+    });
+
+    it("moves no host that keeps its way", () => {
+        const [machines, places] = [machinesOf(outage()), placesIn(links, WINDOW)];
+        const see = (s: number) => {
+            const state = stateAt(links, at(s));
+            return { state, ...pictureOfPast(treeAt(state, machines, String), { width: 980, height: 520 }, places).arranged };
+        };
+        let last = see(0);
+        for (const s of [601, 606, 608, 610, 2401, 2500, 2700, 2900]) {
+            const next = see(s);
+            const strange = next.cards.filter((c) => {
+                const old = last.cards.find((o) => o.id === c.id)!;
+                return c.id !== SERVER && (old.x !== c.x || old.y !== c.y) && nextOf(last.state.get(c.id)?.link) === nextOf(next.state.get(c.id)?.link);
+            });
+            expect(strange.map((c) => c.id), `at ${s}`).toEqual([]);
+            last = next;
+        }
+    });
+
+    it("is played from change to change", () => {
+        const film = filmOf(itemsOf(changesOf(links, FROM)), at(590), TO);
+        expect(film.slice(0, 4)).toEqual([
+            { ms: 600, from: at(590), to: at(590) },
+            { ms: 500, from: at(590), to: at(600) },
+            { ms: 1500, from: at(600), to: at(600) },
+            { ms: 500, from: at(600), to: at(605) },
+        ]);
+        expect(film.find((s) => s.skips)?.skips).toBe(1791_000);
+        expect(film.every((s, i) => i === 0 || s.from >= nth(film, i - 1).to)).toBe(true);
+        expect([timeIn(film, 850, false).t, timeIn(film, 850, true).t]).toEqual([at(595), at(590)]);
+        expect(timeIn(film, 1e9, false)).toEqual({ t: at(2720) });
+    });
+});
+
+const one = (...links: Partial<ReturnType<typeof outage>["links"][number]>[]) => read(links.map((l) => ({ host_id: "a", way: "direct", start: "", ...l })));
+const iso = (s: number) => new Date(at(s)).toISOString();
+
+describe("a single host", () => {
+    it.each([
+        ["took another way at once", [{ start: iso(-9999), end: iso(10) }, { start: iso(10), way: "another", why: "shorter" }], ["03:00:10 | a changed to a connection through another host (before: direct) | Reason: a way through fewer hosts"]],
+        ["was replaced at once by a link of the same way", [{ way: "another", start: iso(-9999), end: iso(10) }, { start: iso(10), way: "another", why: "slow" }], ["03:00:10 | a took another way, still through another host | Reason: the old way had become slow"]],
+        ["started again", [{ start: iso(-9999), end: iso(10) }, { start: iso(48), why: "started" }], ["03:00:10 | a went offline | for 38s", "03:00:48 | a came back, connected directly | Reason: the agent started again, interrupted for 38s"]],
+        ["is still away, which the server noticed late", [{ start: iso(-9999), end: iso(10), ended_by: "notice" }], ["about 03:00:10 | a went offline | did not come back in this time"]],
+        ["is from before the ways were kept", [{ way: "unknown", start: iso(-9999), end: iso(10) }, { way: "unknown", start: iso(10), end: iso(20) }, { start: iso(25) }], ["03:00:20 | a went offline | for 5s", "03:00:25 | a came back | Reason: not known, interrupted for 5s"]],
+        ["is new", [{ start: iso(10) }], ["03:00:10 | a connected for the first time"]],
+    ] as const)("%s", (_, links, words) => expect(said(one(...links))).toEqual(words));
+
+    it("changed last before the time that is shown", () => {
+        expect(lastBefore(one({ start: iso(-9999), end: iso(-5000) }, { start: iso(-4990) }), at(-4000))).toBe(at(-4990));
+    });
+});
+
+it("a stop of the server is one entry, not a failure of each host", () => {
+    const links = read(["a", "b", "c"].flatMap((host_id) => [
+        { host_id, way: "direct" as const, start: iso(-9999), end: iso(0), ended_by: "server" as const },
+        { host_id, way: "direct" as const, start: iso(4), why: "ended" as const },
+    ]));
+    expect(said(links)).toEqual([
+        "03:00:00 | The server stopped, which ended the connections of 3 hosts | 3 hosts came back within 4s",
+        "03:00:04 | 3 hosts came back, connected directly | Reason: the old connection ended, interrupted for 4s",
+    ]);
+});
+
+describe("the lab run with 272 hosts", () => {
+    const { links: rows, networks } = lab();
+    const links = read(rows);
+    const netOf = (host: string) => networks[host]!;
+    const items = itemsOf(changesOf(links, FROM), netOf);
+
+    it("is a list that one can read, by network", () => {
+        expect(links.size).toBe(272);
+        const changes = changesOf(links, FROM);
+        expect(items.length).toBeLessThan(changes.length / 10);
+        expect(items.reduce((n, i) => n + i.changes.length, 0)).toBe(changes.length);
+        const speaker = { t, nameOf, items };
+        for (const item of items) {
+            expect(tell(speaker, item).title).toMatch(/^Network \S+: \d+ hosts? /);
+            for (const c of item.changes) expect(tellOne(speaker, c, item)).not.toBe("");
+        }
+    });
+
+    it("has a box for each network, none on another, with all hosts", () => {
+        const { parts, width, height } = partsOf(links, netOf, WINDOW, { width: 1000, height: 560 });
+        expect(parts.flatMap((p) => p.hosts)).toHaveLength(272);
+        for (const [i, a] of parts.entries()) {
+            expect(a.x >= 0 && a.x + a.width <= width && a.y + a.height <= height).toBe(true);
+            for (const b of parts.slice(i + 1)) expect(Math.abs(a.x - b.x) >= a.width || a.y >= b.y + b.height || b.y >= a.y + a.height, `${a.net} on ${b.net}`).toBe(true);
+        }
+    });
+});
+
+it("puts very many networks in rows, which scroll", () => {
+    const links = read(Array.from({ length: 200 }, (_, i) => ({ host_id: `h${i}`, way: "direct" as const, start: iso(0) })));
+    const { parts, tree, width } = partsOf(links, (h) => `10.0.${h.slice(1)}.0/24`, WINDOW, { width: 1000, height: 560 });
+    expect([parts.length, tree, width <= 1000]).toEqual([200, false, true]);
+});
+
+it("draws nobody behind himself, whatever the clocks say", () => {
+    const rows = [
+        { host_id: "a", way: "host" as const, via: "b", start: iso(0) },
+        { host_id: "b", way: "host" as const, via: "a", start: iso(0) },
+    ];
+    const { hosts } = treeAt(stateAt(read(rows), at(1)), machinesOf({ links: rows }), String);
+    expect(hosts.map((h) => h.parent)).toContain(SERVER);
+});

@@ -22,6 +22,15 @@ export async function fetchTopologySnapshot(pid: string): Promise<TopologySnapsh
     return authJSON<TopologySnapshot>(`/api/v1/projects/${pid}/topology`);
 }
 
+export type PastLink = api.PastLink;
+export type TopologyHistory = api.TopologyHistory;
+
+/** How the hosts were connected from from to to, both in ms. */
+export async function fetchTopologyHistory(pid: string, from: number, to: number): Promise<TopologyHistory> {
+    const query = new URLSearchParams({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+    return authJSON<TopologyHistory>(`/api/v1/projects/${pid}/topology/history?${query}`);
+}
+
 export type TopologyLinkTraffic = api.TopologyLinkTraffic;
 export type TopologyTraffic = api.TopologyTraffic;
 

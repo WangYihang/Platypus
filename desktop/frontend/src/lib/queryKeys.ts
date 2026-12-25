@@ -257,6 +257,8 @@ export const qk = {
     serverBackupFile: () => ["serverBackupFile"] as const,
     newVersion: () => ["newVersion"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
+    /** of: a span up to now, or a time in the past. */
+    topologyHistory: (projectId: string, of: string) => ["topology", projectId, "history", of] as const,
     topologyTraffic: (projectId: string) => ["topology-traffic", projectId] as const,
 
     // --- Account (current user) ----------------------------------
