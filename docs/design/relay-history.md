@@ -41,6 +41,8 @@ bad nights in which every host changes four times, are 19,000 rows: 14 MB, of wh
 - Agents notice a silent way after 4 to 6 seconds, the server only after up to about 40.
   Once a host is back, its loss is dated as the start of the new link less the silence.
   Until then the server's time counts, and the entry says "约".
+- A host between that lost its power cannot say when. Those behind it know when they last
+  heard of it, so the UI takes that time, still with "约" (`past/late.ts`).
 - **"gw-01 离线" as a reason is a conclusion of the server**: the host that they went through
   was lost within the same minute. It is the rule that alerts already use (`lostWith`).
   Why gw-01 itself was lost is not known and not said; only whether its agent restarted.
