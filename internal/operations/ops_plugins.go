@@ -236,7 +236,7 @@ func (s *Service) livePlugins(ctx context.Context, h *storage.Host) ([]*v2pb.Plu
 		return nil, err
 	}
 	plugins := resp.GetList().GetPlugins()
-	snapshotPlugins(ctx, s.db, h.ID, plugins)
+	snapshotPlugins(context.WithoutCancel(ctx), s.db, h.ID, plugins)
 	return plugins, nil
 }
 

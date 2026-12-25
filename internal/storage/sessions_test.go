@@ -285,4 +285,9 @@ func TestSessions_StampOpenAuditRowsClosed_IdempotentAndScoped(t *testing.T) {
 	if n != 0 {
 		t.Fatalf("second sweep stamped %d rows; want 0", n)
 	}
+	var ends, right int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(CASE WHEN session_id = 'open-1' AND project_id = ? THEN 1 END)
+		FROM activities WHERE action = 'session.end'`, proj.ID).Scan(&ends, &right); err != nil || ends != 1 || right != 1 {
+		t.Errorf("the activity log has %d ends, %d of the open one, %v", ends, right, err)
+	}
 }

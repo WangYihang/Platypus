@@ -5,60 +5,105 @@ import (
 	"io"
 	"net"
 	"testing"
+	"time"
+
+	"github.com/hashicorp/yamux"
 )
 
-// closing is told when the connection is closed.
-type closing struct {
+// slowClose is a connection that takes until free is closed to close.
+type slowClose struct {
 	net.Conn
-	before func()
+	free chan struct{}
 }
 
-func (c closing) Close() error {
-	c.before()
+func (c slowClose) Close() error {
+	<-c.free
 	return c.Conn.Close()
 }
 
-// The streams must not hear of the end before the connection is closed: until
-// then their reads run in circles.
-func TestCloseEndsTheConnectionFirst(t *testing.T) {
-	a, b := net.Pipe()
-	var s *Session
-	first := true
-	conn := closing{Conn: a, before: func() {
-		select {
-		case <-s.sess.CloseChan():
-			if first {
-				t.Error("the session ended before its connection")
+// The calls on the streams end before the connection has closed: those of
+// yamux run in circles until then.
+func TestStreamsEndBeforeTheConnection(t *testing.T) {
+	for name, end := range map[string]func(*Session) error{
+		"closed here": (*Session).Close,
+		"broken":      func(s *Session) error { return s.sess.Close() }, // as yamux does
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, b := net.Pipe()
+			conn := slowClose{a, make(chan struct{})}
+			s, err := NewServerSession(conn)
+			if err != nil {
+				t.Fatal(err)
 			}
-		default:
-		}
-		first = false
-	}}
-	var err error
-	if s, err = NewServerSession(conn); err != nil {
-		t.Fatal(err)
-	}
-	peer, err := NewClientSession(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = peer.Close() }()
-	st, err := s.sess.OpenStream()
-	if err != nil {
-		t.Fatal(err)
-	}
-	read := make(chan error, 1)
-	go func() {
-		_, err := st.Read(make([]byte, 1))
-		read <- err
-	}()
-	if err := s.Close(); err != nil {
-		t.Error(err)
-	}
-	if err := <-read; !errors.Is(err, io.EOF) {
-		t.Errorf("the read ended with %v", err)
-	}
-	if _, err := s.AcceptRaw(); !errors.Is(err, io.EOF) {
-		t.Errorf("a session closed here ends with %v, want a plain end", err)
+			peer, err := NewClientSession(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = peer.Close() }()
+			opened, err := s.OpenRaw()
+			if err != nil {
+				t.Fatal(err)
+			}
+			theirs, err := peer.OpenRaw()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := theirs.Write([]byte("x")); err != nil {
+				t.Fatal(err)
+			}
+			accepted, err := s.AcceptRaw()
+			if err != nil {
+				t.Fatal(err)
+			}
+			arrived := make([]byte, 1)
+			if _, err := io.ReadFull(accepted, arrived); err != nil {
+				t.Fatal(err)
+			}
+
+			reads, writes := make(chan error, 2), make(chan error, 1)
+			for _, st := range []io.Reader{opened, accepted} {
+				go func() {
+					_, err := st.Read(make([]byte, 1))
+					reads <- err
+				}()
+			}
+			go func() {
+				_, err := opened.Write(make([]byte, 1<<20)) // nobody reads it
+				writes <- err
+			}()
+			time.Sleep(50 * time.Millisecond)
+			closed := make(chan error, 1)
+			go func() { closed <- end(s) }()
+			for range 3 {
+				select {
+				case err := <-reads:
+					if !errors.Is(err, io.EOF) {
+						t.Errorf("a read ended with %v", err)
+					}
+				case err := <-writes:
+					if !errors.Is(err, yamux.ErrSessionShutdown) {
+						t.Errorf("the write ended with %v", err)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatal("a call goes on until the connection has closed")
+				}
+			}
+			_ = accepted.SetReadDeadline(time.Time{}) // must not start it again
+			if _, err := accepted.Read(arrived); !errors.Is(err, io.EOF) {
+				t.Errorf("a later read ended with %v", err)
+			}
+			select {
+			case <-closed:
+				t.Error("the connection had closed before")
+			default:
+			}
+			close(conn.free)
+			if err := <-closed; err != nil {
+				t.Error(err)
+			}
+			if _, err := s.AcceptRaw(); !errors.Is(err, io.EOF) {
+				t.Errorf("a session closed here ends with %v, want a plain end", err)
+			}
+		})
 	}
 }

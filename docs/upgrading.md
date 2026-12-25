@@ -153,9 +153,13 @@ once:
    `async`).
 6. It closes the sessions of all its links in the database at once,
    waits for recording summaries, leaves the cluster and exits. If it
-   is killed before that, the next start closes them.
+   is killed before that, or has no time for it, the next start closes
+   them.
 
-Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
+Drain and clean-up take at most `--shutdown-grace` plus about 15 s, also
+when the database is slow or something hangs: each step has its share of
+the time. If the server still runs 2 s later, it logs `shutdown_forced`
+and exits with code 1.
 Give the process manager at least that much before it kills the server:
 Compose's `stop_grace_period` is 40 s, the chart's
 `terminationGracePeriodSeconds` is 45 s, and systemd's default
