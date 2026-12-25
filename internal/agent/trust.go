@@ -1,10 +1,12 @@
 package agent
 
 import (
+	"bytes"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"slices"
 )
 
 // ALPNAgent is the ALPN value the agent advertises on its outbound
@@ -60,15 +62,23 @@ func appendCerts(pool *x509.CertPool, pemBytes []byte) bool {
 	}
 }
 
-// ResolveTLSCA picks the extra outer-TLS CA to use: the explicitly
-// configured bundle when there is one, otherwise the one the active
-// enrollment under root persisted at install time.
+// ResolveTLSCA returns the extra CAs for the outer TLS: the explicitly
+// configured ones, and those that the active identity under root has, which may
+// be for another address of the server.
 func ResolveTLSCA(root string, explicit []byte) []byte {
-	if len(explicit) > 0 {
+	id, err := LoadActiveIdentity(root)
+	if err != nil {
 		return explicit
 	}
-	if id, err := LoadActiveIdentity(root); err == nil {
+	return id.tlsCAs(explicit)
+}
+
+func (id *Identity) tlsCAs(explicit []byte) []byte {
+	switch {
+	case len(explicit) == 0:
 		return id.TLSCAPEM
+	case bytes.Contains(explicit, bytes.TrimSpace(id.TLSCAPEM)):
+		return explicit
 	}
-	return nil
+	return slices.Concat(bytes.TrimSpace(explicit), []byte("\n"), id.TLSCAPEM)
 }

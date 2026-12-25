@@ -203,7 +203,7 @@ func runUpgradeAs(t *testing.T, fd *fakeDistributor, pubB64 string, req *v2pb.Ag
 	pipeWrite := &threadSafeWriter{w: pipeRead}
 
 	runner := &UpgradeRunner{
-		DistributorBaseURL:  srv.URL,
+		DistributorBaseURL:  func() string { return srv.URL },
 		HTTPClient:          srv.Client(),
 		SigningPublicKeyB64: pubB64,
 		BinaryPath:          binaryPath,
@@ -397,7 +397,7 @@ func TestUpgradeRunner_NoSigningKeyRefuses(t *testing.T) {
 		buf := &bytes.Buffer{}
 		stream := &readWriteCloser{Writer: &threadSafeWriter{w: buf}, Reader: &bytes.Buffer{}}
 		runner := &UpgradeRunner{
-			DistributorBaseURL:  srv.URL,
+			DistributorBaseURL:  func() string { return srv.URL },
 			HTTPClient:          srv.Client(),
 			SigningPublicKeyB64: "", // the gate we're testing
 			BinaryPath:          bin,
@@ -507,7 +507,7 @@ func TestUpgradeRunner_OneAtATime(t *testing.T) {
 		}
 	}
 	runner := &UpgradeRunner{
-		DistributorBaseURL: srv.URL, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
+		DistributorBaseURL: func() string { return srv.URL }, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
 		BinaryPath: bin, Restart: func() error { return nil },
 	}
 	handle := func() error {
@@ -589,7 +589,7 @@ func TestUpgradeRunner_KeepsTheOldAgent(t *testing.T) {
 			}
 			buf := &bytes.Buffer{}
 			runner := &UpgradeRunner{
-				DistributorBaseURL: srv.URL, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
+				DistributorBaseURL: func() string { return srv.URL }, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
 				BinaryPath: bin, Restart: tc.restart, CurrentVersion: "1.5.0",
 			}
 			err := runner.Handle(context.Background(), &readWriteCloser{Writer: buf, Reader: &bytes.Buffer{}}, &v2pb.AgentUpgradeRequest{})
