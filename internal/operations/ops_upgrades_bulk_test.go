@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net"
 	"strings"
@@ -162,9 +161,7 @@ func TestUpgradeBatchOutcomes(t *testing.T) {
 	ended(t, f.db, again.ID)
 }
 
-// An agent another batch is upgrading is busy: whether the batch is a
-// task, on whichever replica, or one of a replica from before bulk tasks
-// that still runs. The batches of old replicas are still found.
+// An agent that another batch is upgrading, on whichever replica, is busy.
 func TestUpgradeBatchBusy(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
 	ctx := context.Background()
@@ -177,25 +174,7 @@ func TestUpgradeBatchBusy(t *testing.T) {
 		sendProgress(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_EXITING})
 	}, ids...)
 
-	now := time.Now().UTC()
-	since := now.Add(-time.Minute)
-	for id, beat := range map[string]time.Time{"live": now, "dead": now.Add(-time.Hour)} {
-		if err := f.db.Replicas().Heartbeat(ctx, storage.Replica{ID: id, BootID: "1", StartedAt: now.Add(-2 * time.Hour), HeartbeatAt: beat}); err != nil {
-			t.Fatal(err)
-		}
-		old, _ := json.Marshal(UpgradeBatch{ID: "old-" + id, ProjectID: "A", Items: []UpgradeBatchItem{
-			{AgentID: map[string]string{"live": ids[1], "dead": ids[2]}[id], State: UpgradeItemRunning},
-			{AgentID: ids[0], State: UpgradeItemExited},
-		}})
-		if _, err := f.db.ExecContext(ctx, `INSERT INTO agent_upgrade_batches (id, project_id, owner_replica, status, state, created_at, updated_at)
-			VALUES (?, 'A', ?, 'running', ?, ?, ?)`, "old-"+id, id, string(old), since, since); err != nil {
-			t.Fatal(err)
-		}
-	}
 	a, b := newBulkServer(f.db, links, "a/1", ""), newBulkServer(f.db, links, "b/1", "")
-	for _, s := range []*bulkServer{a, b} {
-		s.svc.bulk.LiveSince = func() time.Time { return since }
-	}
 	start := func(s *bulkServer) *UpgradeBatch {
 		t.Helper()
 		got, err := s.svc.StartUpgradeBatch.Do(ctx, f.callers["admin"], &StartUpgradeBatchRequest{Project: "A", AgentIDs: ids})
@@ -205,9 +184,9 @@ func TestUpgradeBatchBusy(t *testing.T) {
 		return got
 	}
 	first := start(a)
-	for i, want := range []string{UpgradeItemQueued, UpgradeItemSkippedBusy, UpgradeItemQueued} {
-		if it := first.Items[i]; it.State != want || (want == UpgradeItemSkippedBusy) != strings.HasSuffix(it.ErrorMessage, "old-live") {
-			t.Errorf("first batch, item %d = %+v, want %s", i, it, want)
+	for i, it := range first.Items {
+		if it.State != UpgradeItemQueued {
+			t.Errorf("first batch, item %d = %+v", i, it)
 		}
 	}
 	second := start(b)
@@ -225,21 +204,10 @@ func TestUpgradeBatchBusy(t *testing.T) {
 	get := func(project, id string) (*UpgradeBatch, error) {
 		return a.svc.GetUpgradeBatch.Do(ctx, f.callers["global-admin"], &GetUpgradeBatchRequest{Project: project, BatchID: id})
 	}
-	if old, err := get("A", "old-live"); err != nil || old.Done || old.Items[0].State != UpgradeItemRunning {
-		t.Errorf("running old batch = %+v, %v", old, err)
-	}
-	if old, err := get("A", "old-dead"); err != nil || !old.Done || old.Items[0].State != UpgradeItemError || old.Items[1].State != UpgradeItemExited {
-		t.Errorf("old batch of a dead replica = %+v, %v", old, err)
-	}
-	for _, c := range [][2]string{{"B", "old-live"}, {"B", first.ID}, {"A", "nope"}} {
+	for _, c := range [][2]string{{"B", first.ID}, {"A", "nope"}} {
 		if _, err := get(c[0], c[1]); KindOf(err) != apierror.CodeNotFound {
 			t.Errorf("get %v: %v, want not found", c, err)
 		}
-	}
-	// A server running alone has no old replica beside it.
-	a.svc.bulk.LiveSince = nil
-	if busy, err := a.svc.bulk.oldUpgradesRunning(ctx); err != nil || len(busy) != 0 {
-		t.Errorf("busy on a single server = %v, %v", busy, err)
 	}
 }
 

@@ -251,11 +251,9 @@ func (s *Service) upgradeSummary(ctx context.Context, _ *Call, req *ProjectReque
 func (s *Service) getUpgradeBatch(ctx context.Context, _ *Call, req *GetUpgradeBatchRequest) (*UpgradeBatch, error) {
 	t, err := s.db.BulkTasks().Get(ctx, req.BatchID)
 	switch {
-	case t == nil && !errors.Is(err, storage.ErrNotFound):
+	case err != nil && !errors.Is(err, storage.ErrNotFound):
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batch", Err: err}
-	case t == nil:
-		return s.bulk.oldUpgradeBatch(ctx, req.Project, req.BatchID)
-	case t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
+	case t == nil || t.Kind != bulkKindAgentUpgrade || t.ProjectID != req.Project:
 		return nil, Errorf(apierror.CodeNotFound, "batch not found")
 	}
 	return s.upgradeBatch(ctx, t)
@@ -266,17 +264,10 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	if err != nil {
 		return nil, err
 	}
-	busy, err := s.bulk.oldUpgradesRunning(ctx)
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read upgrade batches", Err: err}
-	}
 	const busyWhy = "already being upgraded by batch"
 	for _, h := range hosts {
-		switch old := busy[h.AgentID]; {
-		case !s.upg.online(h.AgentID):
+		if !s.upg.online(h.AgentID) {
 			h.State, h.Error = storage.BulkOffline, "agent not connected"
-		case old != "":
-			h.State, h.Code, h.Error = storage.BulkFailed, storage.BulkCodeBusy, busyWhy+" "+old
 		}
 	}
 	target := UpgradeTarget{TargetVersion: req.TargetVersion, Channel: req.Channel}
