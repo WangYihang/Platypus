@@ -118,6 +118,15 @@ function GuestPointer({ screen, share }: { screen: RefObject<HTMLElement | null>
 // The desktop that was chosen on each host, until the page is loaded again.
 const chosenBefore = new Map<string, string>();
 
+function useChosenPort(agentID: string, ports: readonly string[]) {
+    const [chosen, setChosen] = useState(chosenBefore.get(agentID) ?? "");
+    const choose = (next: string) => {
+        chosenBefore.set(agentID, next);
+        setChosen(next);
+    };
+    return [ports.includes(chosen) ? chosen : ports[0]!, choose] as const;
+}
+
 function Screen({ projectID, agentID, policy }: ScreenProps) {
     const t = useT();
     const { host } = useHostContext();
@@ -125,7 +134,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const whole = useRef<HTMLDivElement>(null);
     const picture = useRef<HTMLDivElement>(null);
     const [quality, setQuality] = useState<Quality>("balanced");
-    const [chosen, setChosen] = useState(chosenBefore.get(agentID) ?? "");
+    const [which, choose] = useChosenPort(agentID, policy.ports);
     const { state, viewer, start, stop, share } = useDesktop(picture, quality);
     const [acts, forgetActs] = useActsOn(host.id, state.at === "open");
     // What was used of an ended desktop is gone.
@@ -141,15 +150,10 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     }, [state.at]);
     // As it was told, also if the switch changes while the desktop is open.
     const [recorded, setRecorded] = useState(policy.recorded);
-    const which = policy.ports.includes(chosen) ? chosen : policy.ports[0]!;
     const [protocol = "", port = ""] = which.split(":");
     const vnc = protocol === "vnc";
     const pastes = policy.clipboard && vnc;
 
-    function choose(next: string) {
-        chosenBefore.set(agentID, next);
-        setChosen(next);
-    }
     function connect() {
         setRecorded(policy.recorded);
         void start({ projectID, agentID, protocol, port, recorded: policy.recorded });
