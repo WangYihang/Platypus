@@ -12,7 +12,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   reason. In the topology of now, a host that takes another way moves there and is lit for a moment, and an offline host stays
   behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
   known from the upgrade of the server on, and why they changed from that of their agents on. See
-  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`. Migration 000152.
+  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`. Migration 000147.
 
 ### Added (v2.2.0)
 
