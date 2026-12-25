@@ -8,7 +8,7 @@ h1: Quick start
 lead: How to start the server, create the first admin and add a host.
 see: What you see
 look:
-  h: Demo
+  h: Local demo
   p: The server and three demo hosts run in containers, and one command removes them.
   link: Run the demo in containers
 start:

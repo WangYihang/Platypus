@@ -10,20 +10,23 @@ export const isTranslated = (url: string) => TRANSLATED.includes(url) || /^\/(pl
 /** The address of an English page in a language, if it exists there. */
 export const inLang = (lang: Lang, url: string) => (lang === ZH && isTranslated(url) ? `/zh${url}` : url);
 
+/** The demo is one page for both languages, which opens in that of the link. */
+export const demoIn = (lang: Lang) => `/demo/?lang=${lang === ZH ? "zh" : "en"}`;
+
 /** A day such as "2026-07-31" in words. */
 export const dayIn = (lang: Lang, day: string, month: "long" | "short" = "long") =>
     new Date(day).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: lang === "en" ? month : "long", year: "numeric", timeZone: "UTC" });
 
 /** The words around every page. */
 const english = {
-    skip: "Skip to the content", main: "Main", tabs: ["Overview", "Features", "Quick start", "Compatibility", "Plugins", "Docs", "Download"],
+    skip: "Skip to the content", main: "Main", tabs: ["Overview", "Features", "Demo", "Quick start", "Compatibility", "Plugins", "Docs", "Download"],
     search: "Search", searchLabel: "Search the docs and plugins", searchHint: "Type to search. The index is part of this site.", found: "pages found", noIndex: "Search needs a full build: pnpm build.",
     copy: "Copy", copyWhat: " the command", copied: "Copied",
     foot: ["Platypus is free software under the LGPL. No trackers on this site.", "Source", "Changelog", "Sponsor", "Report a vulnerability", "Version 1"], blog: "Blog",
     docs: "Docs", docsTitle: "Platypus docs", menu: "Docs menu", toc: "On this page", related: "Related", correction: "Correction to this page", turn: "Next and previous page", previous: "Previous", next: "Next", onGitHub: "This page on GitHub", codeLanguage: "Language of the code",
 };
 const chinese = {
-    skip: "跳至正文", main: "主导航", tabs: ["概览", "功能", "快速开始", "兼容性", "插件", "文档", "下载"],
+    skip: "跳至正文", main: "主导航", tabs: ["概览", "功能", "在线演示", "快速开始", "兼容性", "插件", "文档", "下载"],
     search: "搜索", searchLabel: "搜索文档和插件", searchHint: "请输入关键词。中文页面优先显示，仅有英文版的页面标有“英文”。", found: "个页面", english: "英文", noIndex: "搜索需要完整构建：pnpm build。",
     copy: "复制", copyWhat: "命令", copied: "已复制",
     foot: ["Platypus 是自由软件，采用 LGPL 许可证。本站没有跟踪代码。", "源代码", "更新日志", "赞助", "报告安全漏洞", "1.x 版本"], blog: "博客",
