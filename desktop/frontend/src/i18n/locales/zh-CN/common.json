@@ -505,6 +505,8 @@
     },
     "deletedUser": "已删除的用户",
     "listComma": "、",
+    "comma": "，",
+    "fullStop": "。",
     "approval": {
         "approved": "已批准",
         "rejected": "已拒绝",
