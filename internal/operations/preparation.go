@@ -37,6 +37,10 @@ const (
 	prepareCodeMost  = 64
 	// prepareSaveTimeout is how long the database may take.
 	prepareSaveTimeout = 5 * time.Second
+	// prepareEndRetry is the first pause before the end of a round is written
+	// again, each one is twice as long, and prepareEndTries how often.
+	prepareEndRetry = 2 * time.Second
+	prepareEndTries = 5
 )
 
 // PlannedPlugin is a plugin that a round installs.
@@ -83,6 +87,8 @@ func beginPreparation(ctx context.Context, db *storage.DB, host *storage.Host, w
 		log.L.Warn("host preparation: load", "host_id", host.ID, "error", err.Error())
 		return nil
 	}
+	// Rounds of one link must differ too: the end of the last may still be tried.
+	writer += "/" + uuid.NewString()
 	p := &Preparation{db: db, host: host, now: now, known: map[string]string{}, stop: make(chan struct{})}
 	resumed := goesOn(old, plan)
 	switch {
@@ -104,7 +110,7 @@ func beginPreparation(ctx context.Context, db *storage.DB, host *storage.Host, w
 		p.round = newRound(host, old, plan, have, p.now().UnixMilli())
 	}
 	p.round.Writer = writer
-	p.save(true)
+	_, _ = p.save(true)
 	if !resumed {
 		if err := db.HostPreparations().Prune(ctx, host.ID); err != nil {
 			log.L.Warn("host preparation: forget old rounds", "host_id", host.ID, "error", err.Error())
@@ -245,16 +251,18 @@ func (p *Preparation) Again(plan PlannedPlugin) {
 // Suspend ends the writing of a round that the next link goes on with.
 func (p *Preparation) Suspend() {
 	if p != nil {
-		p.leave(func(int64) {})
+		_, _ = p.leave(func(int64) {})
 	}
 }
 
-// End ends the round. What was not tried has failed with code.
+// End ends the round. What was not tried has failed with code. If the database
+// does not take it, that goes on in the background: the host is ready, and
+// would be shown as interrupted until its next link.
 func (p *Preparation) End(ctx context.Context, code string) {
 	if p == nil {
 		return
 	}
-	mine := p.leave(func(now int64) {
+	mine, err := p.leave(func(now int64) {
 		for _, a := range p.round.Last() {
 			if a.EndedAt == 0 {
 				p.round.Seq++
@@ -265,12 +273,28 @@ func (p *Preparation) End(ctx context.Context, code string) {
 		p.round.Count()
 		p.round.EndedAt = now
 	})
-	if mine {
+	if err != nil {
+		go p.endLater(ctx)
+	} else if mine {
 		p.tell(ctx)
 	}
 }
 
-func (p *Preparation) leave(do func(now int64)) (mine bool) {
+func (p *Preparation) endLater(ctx context.Context) {
+	pause := prepareEndRetry
+	for range prepareEndTries {
+		time.Sleep(pause)
+		pause *= 2
+		if mine, err := p.save(true); err == nil {
+			if mine {
+				p.tell(ctx)
+			}
+			return
+		}
+	}
+}
+
+func (p *Preparation) leave(do func(now int64)) (mine bool, err error) {
 	close(p.stop)
 	p.kept.Wait()
 	p.mu.Lock()
@@ -288,21 +312,21 @@ func (p *Preparation) keep() {
 		case <-p.stop:
 			return
 		case <-t.C:
-			p.save(false)
+			_, _ = p.save(false)
 		}
 	}
 }
 
 // save writes the round if it changed or has to be renewed, or in any case,
 // and reports whether it is still written over this link.
-func (p *Preparation) save(always bool) bool {
+func (p *Preparation) save(always bool) (mine bool, err error) {
 	p.saving.Lock()
 	defer p.saving.Unlock()
 	p.mu.Lock()
 	now := p.now()
 	if !always && !p.edited && now.Sub(time.UnixMilli(p.round.UpdatedAt)) < prepareRenewEvery {
 		p.mu.Unlock()
-		return true
+		return true, nil
 	}
 	p.edited = false
 	p.round.UpdatedAt = now.UnixMilli()
@@ -311,11 +335,11 @@ func (p *Preparation) save(always bool) bool {
 	p.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), prepareSaveTimeout)
 	defer cancel()
-	mine, err := p.db.HostPreparations().Save(ctx, &row)
+	mine, err = p.db.HostPreparations().Save(ctx, &row)
 	if err != nil {
 		log.L.Warn("host preparation: save", "host_id", p.host.ID, "error", err.Error())
 	}
-	return mine
+	return mine, err
 }
 
 // tell writes the entries of the host's timeline: one for the round and one

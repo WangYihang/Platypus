@@ -5,6 +5,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Fixed (v2.5.0)
+
+- (server) With several replicas, a connection between two of them that ends **takes no processor time while it closes**, as
+  the links of agents since v2.4.0.
+- (server) A host whose preparation ended while the database was busy is **no longer shown as interrupted** until it connects
+  again, and its log has the entry: the end is written again for about a minute.
+
 ### Removed (v2.4.0)
 
 Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agents of v2.1.0 or later come back by themselves.
