@@ -482,6 +482,60 @@ func (r *Redactor) afterDash(name string) string {
 	return name[strings.LastIndexByte(name, '-')+1:]
 }
 
+// keyLines is how many lines of a private key are looked for its end.
+const keyLines = 250
+
+var (
+	keyBegins = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
+	keyEnds   = regexp.MustCompile(`^.*?-----END [A-Z ]*PRIVATE KEY-----`)
+	// keyPart is a line of a key whose end is missing, perhaps behind a prefix.
+	keyPart = regexp.MustCompile(`^\s*$|^\s*(?:Proc-Type|DEK-Info):|(?:^|\s)[A-Za-z0-9+/=]{16,}\s*$`)
+)
+
+// Lines masks the lines of one log as Command does, and a private key over all
+// of its lines.
+func (r *Redactor) Lines(lines []string) []string {
+	if !r.policy {
+		return lines
+	}
+	out := make([]string, len(lines))
+	for i := 0; i < len(lines); i++ {
+		out[i] = r.Command(lines[i])
+		begins := keyBegins.FindAllStringIndex(lines[i], -1)
+		if begins == nil || keyEnds.MatchString(lines[i][begins[len(begins)-1][0]:]) {
+			continue
+		}
+		for n := keyLength(lines[i+1:]); n > 0; n-- {
+			i++
+			out[i] = Mask
+			if end := keyEnds.FindStringIndex(lines[i]); end != nil {
+				out[i] += r.Command(lines[i][end[1]:])
+			}
+		}
+	}
+	return out
+}
+
+// keyLength is how many lines go on with a private key. A line that only
+// speaks of a key must not hide the log after it.
+func keyLength(lines []string) int {
+	lines = lines[:min(len(lines), keyLines)]
+	for i, line := range lines {
+		if keyEnds.MatchString(line) {
+			return i + 1
+		}
+		if keyBegins.MatchString(line) {
+			break
+		}
+	}
+	for i, line := range lines {
+		if !keyPart.MatchString(line) || keyBegins.MatchString(line) {
+			return i
+		}
+	}
+	return len(lines)
+}
+
 // Cmdline masks a process command line, argument by argument, as Command
 // does. The value of a flag is the rest of its argument, or the whole next
 // one unless that is a flag too.

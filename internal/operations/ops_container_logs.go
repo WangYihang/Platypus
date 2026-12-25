@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -100,11 +101,26 @@ func (s *Service) containerLogs(ctx context.Context, c *Call, req *ContainerLogs
 	for len(out.Lines) > 0 && out.Lines[0].at.Before(since) {
 		out.Lines = out.Lines[1:]
 	}
-	for i := range out.Lines {
-		out.Lines[i].Text = red.Command(out.Lines[i].Text)
-	}
+	maskLogs(red, out.Lines)
 	out.MaskedValues = red.Masked()
 	return out, nil
+}
+
+// maskLogs masks each of the two outputs by itself: a line of the other can be
+// between the lines of a secret.
+func maskLogs(red *inventory.Redactor, lines []ContainerLogLine) {
+	for _, stderr := range []bool{false, true} {
+		var at []int
+		var texts []string
+		for i, line := range lines {
+			if line.Stderr == stderr {
+				at, texts = append(at, i), append(texts, line.Text)
+			}
+		}
+		for i, text := range red.Lines(texts) {
+			lines[at[i]].Text = text
+		}
+	}
 }
 
 func (r *ContainerLogsRequest) bounds() (lines int, since time.Time, err error) {

@@ -65,6 +65,14 @@ func TestContainerLogs(t *testing.T) {
 	if got, err = logs(d.operator(), "", ""); err != nil || got.MaskedValues != 1 || strings.Contains(got.Lines[0].Text, "hunter2") {
 		t.Errorf("masked policy = %+v, %v", got, err)
 	}
+	// A line of the other output is between those of a key.
+	answer = ran{
+		stdout: "2026-01-31T08:00:01Z -----BEGIN PRIVATE KEY-----\n2026-01-31T08:00:03Z hunter2\n2026-01-31T08:00:04Z -----END PRIVATE KEY-----\n2026-01-31T08:00:05Z ok\n",
+		stderr: "2026-01-31T08:00:02Z careful\n",
+	}
+	if got, err = logs(d.operator(), "", ""); err != nil || !slices.Equal(text(got), []string{"[redacted]", "careful", "[redacted]", "[redacted]", "ok"}) {
+		t.Errorf("a private key = %+v, %v", got, err)
+	}
 	answer = ran{code: 1, stderr: "Error response from daemon: configured logging driver does not support reading\n"}
 	if _, err := logs(d.operator(), "", ""); KindOf(err) != apierror.CodeUpstream || !strings.Contains(err.Error(), "does not support reading") {
 		t.Errorf("no log: %v", err)

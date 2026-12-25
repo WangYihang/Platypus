@@ -221,6 +221,26 @@ func TestRedactor_Names(t *testing.T) {
 	}
 }
 
+func TestRedactor_Lines(t *testing.T) {
+	const begin, end, part = "-----BEGIN RSA PRIVATE KEY-----", "-----END RSA PRIVATE KEY-----", "MIIEpAIBAAKCAQEA0Z3VS5JJ"
+	for name, c := range map[string]struct{ in, want []string }{
+		"whole": {[]string{"a", "key: " + begin, "app | " + part, "", "x9==", end + " token=x", "b"},
+			[]string{"a", "key: " + Mask, Mask, Mask, Mask, Mask + " token=" + Mask, "b"}},
+		"no end":        {[]string{begin, "Proc-Type: 4,ENCRYPTED", part, "GET /orders 200", part}, []string{Mask, Mask, Mask, "GET /orders 200", part}},
+		"end of log":    {[]string{begin, part}, []string{Mask, Mask}},
+		"only the name": {[]string{"no " + begin + " found", "GET /", "b"}, []string{"no " + Mask, "GET /", "b"}},
+		"two keys":      {[]string{begin, "GET /", begin, "x9==", end, "b"}, []string{Mask, "GET /", Mask, Mask, Mask, "b"}},
+		"one line":      {[]string{begin + part + end + " a", "b"}, []string{Mask + " a", "b"}},
+	} {
+		if got := NewRedactor(masked(), true).Lines(c.in); !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", name, got, c.want)
+		}
+	}
+	if got := NewRedactor(nil, true).Lines([]string{begin, part}); got[1] != part {
+		t.Errorf("without masking: %q", got)
+	}
+}
+
 func BenchmarkRedactor_Command(b *testing.B) {
 	r := NewRedactor(masked(), true)
 	for name, part := range map[string]string{
