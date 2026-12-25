@@ -46,6 +46,27 @@ closed() (
     done
 )
 
+# walk PATH: $at is where it leads, $users the ids of the ordinary users who
+# have a link on the way.
+walk() {
+    rest=$1 at='' left=40 users=''
+    while [ -n "$rest" ]; do
+        part=${rest%%/*}
+        case $rest in */*) rest=${rest#*/} ;; *) rest='' ;; esac
+        case $part in
+        '' | .) continue ;;
+        ..) at=${at%/*} && continue ;;
+        esac
+        at=$at/$part
+        [ -L "$at" ] || continue
+        uid=$(stat -c %u "$at")
+        [ "$uid" = 0 ] || [ "$uid" = "$me" ] || users="$users ${uid:-unknown}"
+        [ $((left -= 1)) -gt 0 ] && to=$(readlink -- "$at") || return 0
+        case $to in /*) at='' ;; *) at=${at%/*} ;; esac
+        rest=$to/$rest
+    done
+}
+
 # into PATH: goes to its folder; what follows is seen from there, wherever the
 # folder is moved. $name is the file.
 into() {
@@ -66,6 +87,13 @@ look() {
     dir=$(readlink -f -- "${path%/*}/") && [ -d "$dir" ] || die $NO_FOLDER
     real=${dir%/}/${path##*/}
     [ ! -e "$path" ] || real=$(readlink -f -- "$path")
+    # A user's link leads only to a folder where the user may do the same.
+    walk "$path"
+    [ -L "$real" ] || [ "$at" = "$real" ] || die $CHANGED
+    has=$(stat -c %u "${real%/*}/")
+    for user in $users; do
+        [ "$user" = "$has" ] || die $NOT_FILE "a link of user $user leads to $real"
+    done
     case $real in *[$TAB$NL]*) die $NOT_FILE "a name with a tab or a line break" ;; esac
     has=
     ! plain "$real" || has=$(stat -c '%u:%g %a' "$real")

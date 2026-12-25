@@ -286,7 +286,7 @@ func (s *hostSend) upload(ctx context.Context) ([]byte, error) {
 	defer func() { _ = file.Close() }()
 	mode, _ := strconv.ParseUint(s.task.Mode, 8, 32)
 	if _, err := uploadStep(ctx, s.files, &v2pb.FileUploadRequest{UploadId: s.id, Step: &v2pb.FileUploadRequest_Open{Open: &v2pb.FileUploadOpen{
-		Path: s.at.path, Size: s.task.Size, PartSize: UploadPartSize, Mode: uint32(mode), Replace: true, KeepSeconds: sendKeepSeconds,
+		Path: s.at.path, Size: s.task.Size, PartSize: UploadPartSize, Mode: uint32(mode), Replace: s.at.sum != "", KeepSeconds: sendKeepSeconds,
 	}}}); err != nil {
 		return nil, err
 	}
@@ -378,6 +378,8 @@ func (s *hostSend) notChanged(err error) bulkOutcome {
 	case "":
 	case "unsupported_type":
 		return updateFailed(bulkCodeNeedsUpgrade, uploadNeedsUpgrade().Error())
+	case "target_exists": // made since look
+		return updateFailed(bulkCodeTargetChanged, err.Error())
 	case "target_unsupported", "broken_link":
 		return updateFailed(bulkCodeNotAFile, err.Error())
 	default:
