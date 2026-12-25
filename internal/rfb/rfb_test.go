@@ -109,9 +109,9 @@ func TestHandshake(t *testing.T) {
 			fails: "refused the sign-in: no such password",
 		},
 		"only encrypted sign-ins": {
-			desktop: []step{{send: v38, want: v38}, {send: []byte{2, 19, 5}}},
-			browser: refusal("the desktop has no sign-in that is supported, only type 19, 5"),
-			fails:   "only type 19, 5",
+			desktop: []step{{send: v38, want: v38}, {send: []byte{3, 19, 19, 5}}},
+			browser: refusal("the desktop has no sign-in that is supported, only type 19 (VeNCrypt), 5"),
+			fails:   "only type 19 (VeNCrypt), 5",
 		},
 		"turned away": {
 			desktop: []step{{send: v38, want: v38}, {send: append([]byte{0}, text("too many")...)}},
