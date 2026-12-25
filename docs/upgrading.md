@@ -635,12 +635,10 @@ connected. What each side promises:
 * **Access tokens.** Limit existing tokens to
   [chosen projects or addresses](api.md#tokens-for-chosen-projects) only when all replicas are
   upgraded: a connection that is already open on an older one stays unlimited.
-* **Web UI and REST API.** JSON changes are additive within a major
-  version: new fields and new endpoints only. A field is never removed,
-  renamed or given a new meaning, so a page loaded from the new replica
-  works against the old one and the other way round. A field to retire
-  is deprecated first (and documented in the changelog) and removed in
-  a later major version. The full promise is in
+* **Web UI and REST API.** JSON changes are additive, new fields and new
+  endpoints, except for what the changelog names under *Removed*. A page
+  loaded from the new replica works against the old one and the other way
+  round. The full promise is in
   [Using the REST API](api.md#what-stays-stable).
 * **Agents.** A server keeps accepting agents of the previous protocol
   version: `MinSupportedProtocolVersion` may trail `ProtocolVersion` by

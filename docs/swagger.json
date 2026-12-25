@@ -3555,62 +3555,6 @@
                 "x-web-ui": true
             }
         },
-        "/api/v1/auth/token": {
-            "post": {
-                "description": "First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "auth"
-                ],
-                "summary": "Exchange secret for token",
-                "operationId": "exchange_token",
-                "parameters": [
-                    {
-                        "description": "Server secret",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tokenRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tokenResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "410": {
-                        "description": "Gone",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    }
-                },
-                "x-example": {
-                    "secret": "the-secret-from-the-data-directory"
-                }
-            }
-        },
         "/api/v1/display": {
             "get": {
                 "description": "The bearer token is the secret of a link for a display (create_display). The hosts\nare named only if the link says so. The code display_ended says that the link does\nnot work, or not any more; every other error may pass. A link may ask 30 times a minute.",
@@ -53391,30 +53335,6 @@
                 },
                 "target": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget"
-                }
-            }
-        },
-        "internal_api.tokenRequest": {
-            "type": "object",
-            "required": [
-                "secret"
-            ],
-            "properties": {
-                "secret": {
-                    "description": "Secret is the value printed at server startup (\"API secret: …\").",
-                    "type": "string",
-                    "example": "the-secret-from-the-data-directory"
-                }
-            }
-        },
-        "internal_api.tokenResponse": {
-            "type": "object",
-            "required": [
-                "token"
-            ],
-            "properties": {
-                "token": {
-                    "type": "string"
                 }
             }
         },

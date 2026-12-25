@@ -17312,23 +17312,6 @@ definitions:
     - error
     - target
     type: object
-  internal_api.tokenRequest:
-    properties:
-      secret:
-        description: 'Secret is the value printed at server startup ("API secret:
-          …").'
-        example: the-secret-from-the-data-directory
-        type: string
-    required:
-    - secret
-    type: object
-  internal_api.tokenResponse:
-    properties:
-      token:
-        type: string
-    required:
-    - token
-    type: object
   internal_api.topologyLink:
     properties:
       a:
@@ -20816,45 +20799,6 @@ paths:
       - auth
       x-session-only: true
       x-web-ui: true
-  /api/v1/auth/token:
-    post:
-      consumes:
-      - application/json
-      description: 'First run only: exchanges the bootstrap secret for a token valid
-        for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login
-        or use a personal access token instead.'
-      operationId: exchange_token
-      parameters:
-      - description: Server secret
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/internal_api.tokenRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/internal_api.tokenResponse'
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-        "401":
-          description: Unauthorized
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-        "410":
-          description: Gone
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-      summary: Exchange secret for token
-      tags:
-      - auth
-      x-example:
-        secret: the-secret-from-the-data-directory
   /api/v1/display:
     get:
       description: |-

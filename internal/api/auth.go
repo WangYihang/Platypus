@@ -1,96 +1,36 @@
 package api
 
 import (
-	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/hex"
-	"net/http"
 	"strings"
-	"sync"
-	"sync/atomic"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
-	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// LegacyTokenTTL is how long a token from the legacy single-secret
-// exchange (/api/v1/auth/token) stays valid.
-const LegacyTokenTTL = time.Hour
-
-// Auth authenticates bearer tokens. The exchange of the bootstrap secret for a
-// short-lived token (/api/v1/auth/token) works only while no user exists;
-// after that the tokens it issued stop working too.
+// Auth authenticates the bearer tokens and tickets of the routes that are not
+// behind RBAC: the server's info and the WebSocket of events. It also keeps
+// the secret with which the first user is made.
 type Auth struct {
-	mu     sync.RWMutex
-	tokens map[string]time.Time // legacy single-secret tokens and their expiry
-	secret string               // server secret for obtaining tokens
-	// usersExist reports whether any user exists; nil reads as none.
-	// Once it answers true, bootstrapped caches that.
-	usersExist   func(ctx context.Context) bool
-	bootstrapped atomic.Bool
-	now          func() time.Time
-	wsTickets    authn.Tickets // short-lived one-shot tickets for WS auth
-	// opaqueVerifier, if set, makes Middleware accept session tokens too,
-	// which browsers need for /api/v1/ws/ticket.
-	opaqueVerifier *TokenVerifier
+	secret    string
+	wsTickets authn.Tickets // short-lived one-shot tickets for WS auth
+	verifier  *TokenVerifier
 }
 
-// NewAuth creates an Auth instance with a random server secret.
+// NewAuth creates an Auth instance with a random server secret. Without
+// SetOpaqueVerifier it takes no token.
 func NewAuth() *Auth {
-	secret := generateRandomHex(32)
-	a := &Auth{
-		tokens:    make(map[string]time.Time),
-		secret:    secret,
-		wsTickets: authn.NewMemoryTickets(),
-		now:       time.Now,
-	}
-	return a
+	return &Auth{secret: generateRandomHex(32), wsTickets: authn.NewMemoryTickets()}
 }
 
-// RefuseLegacyAfterBootstrap ends the legacy single-secret path once
-// db holds a user: the exchange is refused and its tokens stop
-// working.
-func (a *Auth) RefuseLegacyAfterBootstrap(db *storage.DB) {
-	info := operations.New(operations.Deps{DB: db}).AuthInfo
-	a.usersExist = func(ctx context.Context) bool {
-		res, err := info.Do(ctx, &operations.Caller{Origin: operations.OriginREST}, &operations.AuthInfoRequest{})
-		// A failed lookup refuses: the legacy path is never needed
-		// badly enough to fail open.
-		return err != nil || res.AdminBootstrapped
-	}
-}
-
-// legacyClosed reports whether the legacy single-secret path has
-// ended (a user exists).
-func (a *Auth) legacyClosed(ctx context.Context) bool {
-	if a.bootstrapped.Load() {
-		return true
-	}
-	if a.usersExist == nil || !a.usersExist(ctx) {
-		return false
-	}
-	a.bootstrapped.Store(true)
-	a.mu.Lock()
-	clear(a.tokens)
-	a.mu.Unlock()
-	return true
-}
-
-// IssueWSTicket mints a short-lived, one-shot ticket for WebSocket auth.
-// Browsers can't set Bearer headers on a WS upgrade, so clients trade a
-// Bearer token for a ticket and pass ?ticket=<value> on the WS URL.
-func (a *Auth) IssueWSTicket() string {
-	return a.wsTickets.Issue()
-}
-
-// IssueWSTicketFor mints a ticket bound to p, so the socket it opens
-// knows its user (nil for the legacy single-secret token).
+// IssueWSTicketFor mints a short-lived, one-shot ticket for WebSocket auth,
+// which stands for p. Browsers can't set Bearer headers on a WS upgrade, so
+// clients trade a Bearer token for a ticket and pass ?ticket=<value> on the
+// WS URL.
 func (a *Auth) IssueWSTicketFor(p *Principal) string {
 	return a.wsTickets.IssueFor(p)
 }
@@ -98,36 +38,26 @@ func (a *Auth) IssueWSTicketFor(p *Principal) string {
 // Codes are the codes that sign a command line in, kept with the tickets.
 func (a *Auth) Codes() authn.Codes { return a.wsTickets }
 
-// ConsumeWSTicket validates and consumes a ticket. Returns true on success.
-func (a *Auth) ConsumeWSTicket(t string) bool {
-	return a.wsTickets.Consume(t)
-}
-
-// ConsumeWSTicketPrincipal is ConsumeWSTicket that also returns the
+// ConsumeWSTicketPrincipal validates and consumes a ticket, and returns the
 // principal the ticket was issued to.
 func (a *Auth) ConsumeWSTicketPrincipal(t string) (*Principal, bool) {
 	return a.wsTickets.ConsumePrincipal(t)
 }
 
 // bearerPrincipal validates the Bearer token of a request. The reason is that
-// of TokenVerifier.Verify, "success" for a valid one; p is its principal, nil
-// for the legacy single-secret token.
+// of TokenVerifier.Verify; p is the principal if it is "success", else nil.
 func (a *Auth) bearerPrincipal(c *gin.Context, token string) (p *Principal, reason string) {
-	ctx := c.Request.Context()
-	if a.validateLegacy(ctx, token) {
-		return nil, "success"
-	}
-	if a.opaqueVerifier == nil {
+	if a.verifier == nil {
 		return nil, "unrecognized"
 	}
-	p, reason, err := a.opaqueVerifier.Verify(ctx, token, c.ClientIP())
+	p, reason, err := a.verifier.Verify(c.Request.Context(), token, c.ClientIP())
 	if err != nil {
 		return nil, "error"
 	}
 	return p, reason
 }
 
-// GetSecret returns the server secret (printed at startup for operator).
+// GetSecret returns the secret that /api/v1/auth/bootstrap asks for.
 func (a *Auth) GetSecret() string {
 	return a.secret
 }
@@ -139,95 +69,13 @@ func (a *Auth) UseSharedWSTickets(db *storage.DB) {
 	a.wsTickets = authn.NewDBTickets(db)
 }
 
-// SetOpaqueVerifier enables opaque-token (session) acceptance in
-// Middleware(). Pass the same TokenVerifier used by RBAC. Optional —
-// without it Middleware() only accepts legacy single-secret tokens.
-// It also subscribes the WebSocket ticket store to v's revocations,
+// SetOpaqueVerifier sets what checks the tokens, the TokenVerifier that RBAC
+// has. It also subscribes the WebSocket ticket store to v's revocations,
 // so a ticket minted with a token dies with it.
 func (a *Auth) SetOpaqueVerifier(v *TokenVerifier) {
-	a.opaqueVerifier = v
+	a.verifier = v
 	v.OnInvalidate(a.wsTickets.ForgetToken)
 	v.OnInvalidateUser(a.wsTickets.ForgetUser)
-}
-
-// CreateToken generates a new bearer token, valid for LegacyTokenTTL,
-// and registers it.
-func (a *Auth) CreateToken() string {
-	token := generateRandomHex(32)
-	now := a.now()
-	a.mu.Lock()
-	for t, exp := range a.tokens {
-		if !now.Before(exp) {
-			delete(a.tokens, t)
-		}
-	}
-	a.tokens[token] = now.Add(LegacyTokenTTL)
-	a.mu.Unlock()
-	return token
-}
-
-// ValidateToken checks if a token is a live legacy token. It does not
-// know whether a user exists yet; requests go through validateLegacy.
-func (a *Auth) ValidateToken(token string) bool {
-	a.mu.RLock()
-	exp, ok := a.tokens[token]
-	a.mu.RUnlock()
-	return ok && a.now().Before(exp)
-}
-
-// validateLegacy is ValidateToken that also refuses once a user
-// exists. The user count is only read for a token that is in the map.
-func (a *Auth) validateLegacy(ctx context.Context, token string) bool {
-	return a.ValidateToken(token) && !a.legacyClosed(ctx)
-}
-
-// tokenRequest is the POST body for /api/v1/auth/token.
-type tokenRequest struct {
-	// Secret is the value printed at server startup ("API secret: …").
-	Secret string `json:"secret" binding:"required" example:"the-secret-from-the-data-directory"`
-}
-
-// tokenResponse is the successful response body.
-type tokenResponse struct {
-	Token string `json:"token"`
-}
-
-// TokenEndpoint exchanges the server secret for a Bearer token, valid
-// for an hour. It only answers while no user exists (first run); after
-// that it is refused with 410 Gone: sign in instead.
-//
-// @Summary     Exchange secret for token
-// @Description First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
-// @ID          exchange_token
-// @Tags        auth
-// @Accept      json
-// @Produce     json
-// @Param       body body      tokenRequest   true "Server secret"
-// @Success     200  {object}  tokenResponse
-// @Failure     400  {object} errorJSON
-// @Failure     401  {object} errorJSON
-// @Failure     410  {object} errorJSON
-// @Router      /api/v1/auth/token [post]
-func (a *Auth) TokenEndpoint() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		var req struct {
-			Secret string `json:"secret"`
-		}
-		if err := c.ShouldBindJSON(&req); err != nil {
-			badRequest(c, "invalid request")
-			return
-		}
-		if a.legacyClosed(c.Request.Context()) {
-			writeCode(c, apierror.CodeGone, "the bootstrap secret no longer signs in: sign in with a user account or a personal access token")
-			return
-		}
-		if subtle.ConstantTimeCompare([]byte(req.Secret), []byte(a.secret)) != 1 {
-			writeCode(c, apierror.CodeUnauthenticated, "invalid secret")
-			return
-		}
-		token := a.CreateToken()
-		c.JSON(http.StatusOK, tokenResponse{Token: token})
-	}
 }
 
 // Middleware returns a gin middleware that validates Bearer tokens.
@@ -251,7 +99,7 @@ func (a *Auth) Middleware() gin.HandlerFunc {
 			refuseToken(c, reason)
 			return
 		}
-		if p == nil || admit(c, p) {
+		if admit(c, p) {
 			c.Next()
 		}
 	}

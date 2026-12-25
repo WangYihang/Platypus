@@ -8138,15 +8138,6 @@ export interface TimelineSource {
     source: "changes" | "logins" | "failed_logins" | "commands" | "connections" | "alerts" | "platypus";
 }
 
-export interface TokenRequest {
-    /** Secret is the value printed at server startup ("API secret: …"). */
-    secret: string;
-}
-
-export interface TokenResponse {
-    token: string;
-}
-
 export interface Tool {
     arch?: string;
     /**

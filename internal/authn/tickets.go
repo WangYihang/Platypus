@@ -18,9 +18,7 @@ import (
 // single server (MemoryTickets), in the database with several replicas
 // (dbTickets).
 type Tickets interface {
-	Issue() string
 	IssueFor(p *Principal) string
-	Consume(t string) bool
 	ConsumePrincipal(t string) (*Principal, bool)
 	ForgetToken(tokenID string)
 	ForgetUser(userID string)
@@ -54,8 +52,7 @@ type MemoryTickets struct {
 }
 
 // wsTicket is one issued ticket: when it expires and whom it was
-// issued to (nil for the legacy single-secret token, which names no
-// user). The /notify socket scopes per-project events by it.
+// issued to. The /notify socket scopes per-project events by it.
 type wsTicket struct {
 	exp       time.Time
 	principal *Principal
@@ -66,15 +63,8 @@ func NewMemoryTickets() *MemoryTickets {
 	return &MemoryTickets{tickets: map[string]wsTicket{}}
 }
 
-// Issue mints a new ticket and records its expiry. Expired entries are
-// opportunistically swept on each Issue call, which is cheap enough for the
-// single-operator C2 workload (ticket store rarely exceeds single digits).
-func (s *MemoryTickets) Issue() string {
-	return s.IssueFor(nil)
-}
-
-// IssueFor is Issue for a ticket that carries the principal it was
-// issued to.
+// IssueFor mints a ticket that stands for p and records its expiry. Each call
+// sweeps the expired entries, of which there are few.
 func (s *MemoryTickets) IssueFor(p *Principal) string {
 	t := randomHex(32)
 	s.put(t, wsTicket{principal: p})
@@ -101,20 +91,13 @@ func (s *MemoryTickets) put(key string, tk wsTicket) {
 	}
 }
 
-// Consume validates a ticket, deletes it, and reports whether it was valid
-// and unexpired. Returns false for unknown, empty, expired, or already-used
+// ConsumePrincipal validates a ticket, deletes it, and returns the principal
+// it was issued to. Returns false for unknown, empty, expired, or already-used
 // tickets — i.e. the caller can treat false as "reject with 401" without
 // discriminating further.
-func (s *MemoryTickets) Consume(t string) bool {
-	_, ok := s.ConsumePrincipal(t)
-	return ok
-}
-
-// ConsumePrincipal is Consume that also returns the principal the
-// ticket was issued to (nil for a legacy-token ticket).
 func (s *MemoryTickets) ConsumePrincipal(t string) (*Principal, bool) {
 	tk, ok := s.take(t)
-	return tk.principal, ok
+	return tk.principal, ok && tk.principal != nil
 }
 
 // ConsumeCode implements Codes.
@@ -137,12 +120,12 @@ func (s *MemoryTickets) take(key string) (wsTicket, bool) {
 
 // forget drops every outstanding ticket whose principal match selects,
 // so a ticket minted before a revocation cannot open a socket after
-// it. Legacy-token tickets (nil principal) are never matched.
+// it.
 func (s *MemoryTickets) forget(match func(*Principal) bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k, tk := range s.tickets {
-		if tk.principal != nil && match(tk.principal) {
+		if match(tk.principal) {
 			delete(s.tickets, k)
 		}
 	}
@@ -185,22 +168,18 @@ func ticketHash(t string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func (s *dbTickets) Issue() string { return s.IssueFor(nil) }
-
 func (s *dbTickets) IssueFor(p *Principal) string {
 	t := randomHex(32)
-	var principal string
-	if p != nil {
-		if b, err := json.Marshal(p); err == nil { //nolint:gosec // G117: Secret is the ID of a secret
-			if p.Kind == PrincipalPATKind {
-				// A server that does not know the limits cannot read
-				// this, instead of ignoring them.
-				b = optoken.MarkFor(p.Projects.All, p.Addresses).Put(b)
-			}
-			principal = string(b)
+	b, err := json.Marshal(p) //nolint:gosec // G117: Secret is the ID of a secret
+	if err == nil {
+		if p.Kind == PrincipalPATKind {
+			// A server that does not know the limits cannot read
+			// this, instead of ignoring them.
+			b = optoken.MarkFor(p.Projects.All, p.Addresses).Put(b)
 		}
+		err = s.insert(t, p, string(b))
 	}
-	if err := s.insert(t, p, principal); err != nil {
+	if err != nil {
 		log.L.Error("ws ticket: store", "error", err.Error())
 		return randomHex(32) // a ticket that redeems nowhere
 	}
@@ -224,27 +203,15 @@ func (s *dbTickets) IssueCode(p *Principal, data string) (string, error) {
 }
 
 func (s *dbTickets) insert(key string, p *Principal, content string) error {
-	var tokenID, userID string
-	if p != nil {
-		tokenID, userID = p.TokenID, p.UserID
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return s.db.WSTickets().Insert(ctx, ticketHash(key), tokenID, userID, content, s.now().Add(TicketTTL))
-}
-
-func (s *dbTickets) Consume(t string) bool {
-	_, ok := s.ConsumePrincipal(t)
-	return ok
+	return s.db.WSTickets().Insert(ctx, ticketHash(key), p.TokenID, p.UserID, content, s.now().Add(TicketTTL))
 }
 
 func (s *dbTickets) ConsumePrincipal(t string) (*Principal, bool) {
 	raw, ok := s.take(t)
 	if !ok {
 		return nil, false
-	}
-	if raw == "" {
-		return nil, true
 	}
 	var p Principal
 	if err := json.Unmarshal(optoken.Unmark([]byte(raw)), &p); err != nil {

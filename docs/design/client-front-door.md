@@ -325,8 +325,8 @@ client.api.list_host_containers(client.project_id, host.id)
 This is only a tenth, so it does not make the library small. The 21 calls do. It is still worth it: a page can
 then change without breaking a promise. The 29 get a mark in the API description, `x-web-ui`, which the generators read.
 
-**The mark has to come before v2.0.0.** The API guide promises that nothing in the description is removed or renamed
-within 2.x. Once v2.0.0 is out, the 29 are promised until 3.0.
+**The mark has to come before v2.0.0.** The API guide promised then that nothing in the description is removed or renamed
+within 2.x. Since v2.4.0 a minor version may remove what the changelog names.
 
 ## What stays stable
 

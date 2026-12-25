@@ -7700,15 +7700,6 @@ type TimelineSource struct {
 	Source string `json:"source"`
 }
 
-type TokenRequest struct {
-	// Secret is the value printed at server startup ("API secret: …").
-	Secret string `json:"secret"`
-}
-
-type TokenResponse struct {
-	Token string `json:"token"`
-}
-
 type Tool struct {
 	Arch string `json:"arch,omitzero"`
 	// Default: the plain name of the tool leads here, unless a shell

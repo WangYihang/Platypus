@@ -5,6 +5,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Removed (v2.4.0)
+
+Nothing here needs a step before the upgrade. Hosts stay enrolled and agents of v2.1.0 or later come back by themselves.
+
+- (api) **The promise about the API is shorter.** As long as version 2 is young, a minor version may remove parts of it; this
+  changelog names each under *Removed*. See [What stays stable](docs/api.md#what-stays-stable).
+- (auth) **Signing in with the secret of the first start**, `POST /api/v1/auth/token` (operation `exchange_token`). It worked
+  only while the server had no user. The secret still makes the first administrator: `POST /api/v1/auth/bootstrap`, or the page that
+  the server names when it starts. A program signs in with an [access token](docs/api.md). Whoever calls the API is now always a user.
+
 ### Added (v2.3.0)
 
 - (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a

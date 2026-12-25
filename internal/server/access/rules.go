@@ -37,7 +37,6 @@ nothing
 	POST /api/v1/auth/link/password
 	POST /api/v1/auth/login
 	POST /api/v1/auth/refresh
-	POST /api/v1/auth/token
 	GET /api/v1/display
 	GET /api/v1/install/:token
 	DELETE /api/v1/setup/restore

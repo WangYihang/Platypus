@@ -70,7 +70,7 @@ func TestCodes_AreNoTickets(t *testing.T) {
 			t.Error("a ticket is taken as a code")
 		}
 		code := issueCode(t, s)
-		if s.Consume(code) {
+		if _, ok := s.ConsumePrincipal(code); ok {
 			t.Error("a code is taken as a ticket")
 		}
 		if _, _, ok := s.ConsumeCode(code); !ok {
