@@ -27,6 +27,7 @@
         "activity": "活动",
         "sessions": "会话",
         "events": "事件",
+        "logSearch": "日志",
         "tasks": "任务",
         "recordings": "录像",
         "transfers": "传输",
@@ -91,7 +92,7 @@
         "enroll": "添加主机",
         "terminal": "打开 {{host}} 的终端",
         "goInProject": "查找页面、主机、项目，或执行操作…",
-        "go": "查找页面或项目…",
+        "go": "查找页面、主机或项目…",
         "suggestions": "匹配项"
     },
     "servers": {

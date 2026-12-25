@@ -59,6 +59,7 @@ const ScriptsPage = page(() => import("./pages/scripts/ScriptsPage"), "plugins",
 const ReadyScriptsPage = page(() => import("./pages/scripts/ReadyScriptsPage"), "scripts");
 const ScriptPage = page(() => import("./pages/scripts/ScriptPage"), "hosts", "plugins", "scripts", "tasks");
 const ScriptFormPage = page(() => import("./pages/scripts/ScriptFormPage"), "scripts");
+const LogSearchPage = page(() => import("./pages/logs/LogSearchPage"), "logSearch");
 const TransfersPage = page(() => import("./pages/TransfersPage"), "transfers");
 const EnrollmentPage = page(() => import("./pages/enrollment/EnrollmentPage"));
 const ApprovalsPage = page(() => import("./pages/ApprovalsPage"), "enrollment", "hosts");
@@ -242,6 +243,7 @@ export const routeTree: RouteObject[] = [
                                     { index: true, element: <Redirect to={`${PROJECT}/activity/sessions`} /> },
                                     { path: "sessions", ...SessionsPanel },
                                     { path: "events", ...ActivitiesPage },
+                                    { path: "logs", ...LogSearchPage },
                                     { path: "tasks", ...TasksPage },
                                     { path: "tasks/:taskId", ...TaskPage },
                                     { path: "scripts", ...ScriptsPage },

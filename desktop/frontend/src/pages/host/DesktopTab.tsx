@@ -89,13 +89,16 @@ interface ScreenProps {
     policy: DesktopPolicy;
 }
 
+// The desktop that was chosen on each host, until the page is loaded again.
+const chosenBefore = new Map<string, string>();
+
 function Screen({ projectID, agentID, policy }: ScreenProps) {
     const t = useT();
     const { host } = useHostContext();
     const whole = useRef<HTMLDivElement>(null);
     const picture = useRef<HTMLDivElement>(null);
     const [quality, setQuality] = useState<Quality>("balanced");
-    const [chosen, setChosen] = useState("");
+    const [chosen, setChosen] = useState(chosenBefore.get(agentID) ?? "");
     const { state, viewer, start, stop } = useDesktop(picture, quality);
     // What was used of an ended desktop is gone.
     const choice = useRef<HTMLDivElement>(null);
@@ -115,6 +118,10 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const vnc = protocol === "vnc";
     const pastes = policy.clipboard && vnc;
 
+    function choose(next: string) {
+        chosenBefore.set(agentID, next);
+        setChosen(next);
+    }
     function connect() {
         setRecorded(policy.recorded);
         void start({ projectID, agentID, protocol, port, recorded: policy.recorded });
@@ -153,7 +160,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                                 className="w-auto"
                                 aria-label={t("desktop:open.which")}
                                 value={which}
-                                onChange={setChosen}
+                                onChange={choose}
                                 options={policy.ports.map((value) => ({ value, label: portLabel(t, value) }))}
                             />
                         )}

@@ -8,7 +8,7 @@
   "website/src/i18n/plugins.zh.yaml": "39931f6cc0002178",
   "website/src/i18n/pages.zh.yaml": "23ed40fda5a466cc",
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
-  "docs/zh/install.md": "57f8dadb32550cab",
+  "docs/zh/install.md": "b79dffb872ad1679",
   "docs/zh/quickstart.md": "7fc3b7ce96cf3f9b",
   "website/data/changelog.yaml#zh": "707ce900cb79b4ef",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
@@ -148,7 +148,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/api.md": {
-    "hash": "0d08c2389ce81be8",
+    "hash": "a6edcf0784c42c09",
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
@@ -180,8 +180,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/host-inventory.md": {
-    "hash": "ee25298f0d591a99",
-    "date": "2026-12-24"
+    "hash": "d203181a566b9dc4",
+    "date": "2026-12-25"
   },
   "docs/zh/host-report.md": {
     "hash": "67cd679581613271",
@@ -196,7 +196,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hosts.md": {
-    "hash": "2689fca09a001048",
+    "hash": "9874d9cbd0487983",
     "date": "2026-12-25"
   },
   "docs/zh/inspections.md": {
@@ -224,8 +224,8 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
-    "hash": "d88c73f2c27a7b4c",
-    "date": "2026-12-24"
+    "hash": "81fcc5c22cd05f31",
+    "date": "2026-12-25"
   },
   "docs/zh/keyboard.md": {
     "hash": "5f02584bcdae0c78",
@@ -236,8 +236,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/notifications.md": {
-    "hash": "439e44ce0359b896",
-    "date": "2026-12-24"
+    "hash": "11c8327a4d98f720",
+    "date": "2026-12-25"
   },
   "docs/zh/object-storage.md": {
     "hash": "6c357ea59c5d328b",
@@ -252,7 +252,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/permissions.md": {
-    "hash": "587213160ff1ecc7",
+    "hash": "ee5ed11c56133a05",
     "date": "2026-12-25"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -300,7 +300,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
-    "hash": "67c985448052be87",
+    "hash": "784ad1ab4451c1b8",
     "date": "2026-12-25"
   }
 }

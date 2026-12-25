@@ -44,11 +44,12 @@
 
 - 一次[在多台主机上添加或移除公钥](inventory/access.md#添加和移除公钥)，例如有人离职时。如果移除后没有人能登录某台主机，会先等待你批准；*恢复…*可以还原原来的文件。
 - [向多台主机发送同一个文件](transfers.md#向多台主机发送同一个文件)：每次五台，有一台失败就不再继续。原来的文件会保留在旁边。
+- [在多台主机的日志里搜索](hosts.md#搜索日志)一段文字：系统日志、文件或容器的日志。
 
 ### 帮助和 API
 
 - 用户菜单里的**帮助**包含当前运行版本的使用指南，有中文和英文，可以搜索，没有互联网时也能查看。
-- [API 参考](https://platypus.execve.workers.dev/zh/docs/api-reference/)在帮助和网站里都有：每个接口的参数、响应和所需权限，以及 curl、各语言 SDK 和 `platypus-cli` 的示例。
+- [API 参考](https://platypus.overflow.host/zh/docs/api-reference/)在帮助和网站里都有：每个接口的参数、响应和所需权限，以及 curl、各语言 SDK 和 `platypus-cli` 的示例。
 
 ### 只用键盘操作
 

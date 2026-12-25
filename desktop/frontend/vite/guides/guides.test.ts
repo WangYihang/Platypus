@@ -77,7 +77,7 @@ describe("a small set of guides", () => {
     write("website/data/docs.yaml", "sidebar:\n  - { title: Use, zh: 使用, pages: [a.md, sub/B_C.md] }\n");
     write("docs/a.md", "# A\n\nIntro\n\n## First\n\n```sh\n# no heading [x](y.md)\n```\n\n## Second\n");
     write("docs/zh/a.md", "# 甲\n\n第一行\n第二行，[第二节](#第二)、[乙](sub/B_C.md#top)\n\n## 第一\n\n## 第二\n\n![图](shot.webp) ![只有英文](only.webp)\n");
-    write("docs/sub/B_C.md", "# B\n\n<a id=\"top\"></a>[A](../a.md#second), [title](../a.md#a), [private](../design/x.md#y), [folder](../design), [out](https://example.com/), [route](https://platypus.execve.workers.dev/docs/api-reference/hosts/#list_hosts)\n\n<script>alert(1)</script><img src=x onerror=alert(1)>\n\n[bad](javascript:alert(1))\n");
+    write("docs/sub/B_C.md", "# B\n\n<a id=\"top\"></a>[A](../a.md#second), [title](../a.md#a), [private](../design/x.md#y), [folder](../design), [out](https://example.com/), [route](https://platypus.overflow.host/docs/api-reference/hosts/#list_hosts)\n\n<script>alert(1)</script><img src=x onerror=alert(1)>\n\n[bad](javascript:alert(1))\n");
     write("docs/design/x.md", "");
     write("docs/zh/shot.webp", "");
     write("docs/only.webp", "");

@@ -247,6 +247,8 @@ describe("<PluginTable> of a long list", () => {
             return { units, totalCount: all.length, hasMore: offset + units.length < all.length };
         });
 
+    // names() reads each cell by its role, too slow to ask again and again while
+    // a hundred rows are there.
     it("reads every page, so the browser has every row", async () => {
         host(1500);
         show({ paged: true });
@@ -257,7 +259,8 @@ describe("<PluginTable> of a long list", () => {
         ]);
         expect(screen.queryByRole("status")).toBeNull();
         await userEvent.type(screen.getByRole("searchbox"), "1499");
-        await waitFor(() => expect(names()).toEqual(["unit1499"]), { timeout: 4000 });
+        await screen.findByText("unit1499", undefined, { timeout: 4000 });
+        expect(names()).toEqual(["unit1499"]);
     });
 
     it("stops at a limit, says so, and leaves the search to the host", async () => {
@@ -270,7 +273,8 @@ describe("<PluginTable> of a long list", () => {
         expect(screen.queryByRole("button", { name: "PID" })).toBeNull();
         expect(screen.queryByRole("button", { name: "State" })).toBeNull();
         await userEvent.type(screen.getByRole("searchbox"), "5009");
-        await waitFor(() => expect(names()).toEqual(["unit5009"]), { timeout: 4000 });
+        await screen.findByText("unit5009", undefined, { timeout: 4000 });
+        expect(names()).toEqual(["unit5009"]);
         expect(requests()).toContainEqual({ filter: "5009", offset: 0, limit: 1000 });
         expect(screen.getByRole("status")).toHaveTextContent("The host found 1");
     });

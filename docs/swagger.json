@@ -23566,6 +23566,105 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/logs/search": {
+            "post": {
+                "description": "Looks for a text, upper and lower case alike, in the journal, in a file with its\nrotated files, or in the log of a container by name, on up to 100 Linux hosts and\nover at most 7 days. The logs are read on the hosts now, and nothing of them is\nstored. The answer has a line of JSON with host for each host as it is done; the\nlast line has result, or error and code. A search that fails before the first line\nanswers with a status as usual. Closing the request ends it on the hosts too. A\nhost reads for at most 30 seconds and 256 MiB of files, and all hosts together\ngive at most 5000 entries; stopped says when there is more. Secrets are masked by\nthe inventory policy before the text is compared. The text is kept in the activity\nlog, for those with inventory:history. One search runs per person. Needs files:read.\nRate limited.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/x-ndjson",
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Search the logs of many hosts",
+                "operationId": "search_logs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to look for, and where",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.logSearchBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "one per line",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.logSearchEvent"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "another search of yours is running (already_running)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "too many searches are running (unavailable)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "agent_ids": [
+                        "a81bc81b-dead-4e5d-abff-90865d1e13b1"
+                    ],
+                    "name": "/var/log/nginx/error.log",
+                    "selector": "tag=web",
+                    "since": "2026-01-31T07:00:00Z",
+                    "source": "file",
+                    "text": "A-10023",
+                    "until": "2026-01-31T08:00:00Z"
+                },
+                "x-permissions": [
+                    "files:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/members": {
             "get": {
                 "description": "Needs projects:read.",
@@ -39808,6 +39907,120 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.LogEntry": {
+            "type": "object",
+            "required": [
+                "source",
+                "text"
+            ],
+            "properties": {
+                "cut": {
+                    "description": "Cut: it was longer.",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "Source is the program, the file or the container.",
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "time": {
+                    "description": "Time is by the clock of the host, RFC 3339, or \"\" when it has none.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.LogSearchEnd": {
+            "type": "object",
+            "required": [
+                "entries",
+                "hosts",
+                "masked_values"
+            ],
+            "properties": {
+                "entries": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "masked_values": {
+                    "description": "MaskedValues is how many secrets the inventory policy masked.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.LogSearchHost": {
+            "type": "object",
+            "required": [
+                "agent_id",
+                "entries",
+                "host_id",
+                "hostname",
+                "state"
+            ],
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code is no_journal, no_file, not_a_file, not_readable, no_container,\nno_tool, not_reached (the search ended before its turn), or that of an error.",
+                    "type": "string"
+                },
+                "entries": {
+                    "description": "Entries are the newest first; those without a time come last.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.LogEntry"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "from": {
+                    "description": "From and Until are what was searched of a partial host, where known.",
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "own_only": {
+                    "description": "OwnOnly: the agent may not read the entries of others in the journal.",
+                    "type": "boolean"
+                },
+                "skipped": {
+                    "description": "Skipped: there are files compressed in another way than gzip.",
+                    "type": "boolean"
+                },
+                "state": {
+                    "description": "State is done; partial, when Stopped says why not everything was\nsearched; or failed, when Code says why.",
+                    "type": "string",
+                    "enum": [
+                        "done",
+                        "partial",
+                        "failed"
+                    ]
+                },
+                "stopped": {
+                    "description": "Stopped is entries or bytes (there are more), read (the files are too\nlarge), time or error.",
+                    "type": "string",
+                    "enum": [
+                        "entries",
+                        "bytes",
+                        "read",
+                        "time",
+                        "error"
+                    ]
+                },
+                "until": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.MarkNetworkMachineRequest": {
             "type": "object",
             "required": [
@@ -49073,6 +49286,72 @@
                 },
                 "total": {
                     "type": "integer"
+                }
+            }
+        },
+        "internal_api.logSearchBody": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "since",
+                "source",
+                "text",
+                "until"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "description": "Name is a service of the journal (may be empty), the path of a file, or the\nname of a container.",
+                    "type": "string",
+                    "example": "/var/log/nginx/error.log"
+                },
+                "selector": {
+                    "description": "Selector is how the hosts were chosen, for the activity log only.",
+                    "type": "string",
+                    "example": "tag=web"
+                },
+                "since": {
+                    "type": "string",
+                    "example": "2026-01-31T07:00:00Z"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "journal",
+                        "file",
+                        "container"
+                    ],
+                    "example": "file"
+                },
+                "text": {
+                    "type": "string",
+                    "example": "A-10023"
+                },
+                "until": {
+                    "type": "string",
+                    "example": "2026-01-31T08:00:00Z"
+                }
+            }
+        },
+        "internal_api.logSearchEvent": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "host": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchHost"
+                },
+                "result": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchEnd"
                 }
             }
         },

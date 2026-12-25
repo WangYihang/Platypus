@@ -56,7 +56,7 @@ role lost [reading files](#reading-files), and only Admin has
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
 | `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read), [inspections](inspections.md#permissions) and their results; read the [timeline](host-timeline.md#sources) of a host as far as they may read its sources; make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); the list of transfers | | ✓ | ✓ |
+| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); [search the logs](hosts.md#search-logs) of many hosts; the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log, [long commands shortened](#commands-in-the-activity-log) | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List and play recordings of terminals and [desktops](remote-desktop.md#the-recording), as the screen showed them, and download those of terminals | ✓ | ✓ | ✓ |
@@ -177,6 +177,7 @@ shortened, too. A token needs the scope as well.
 
 - In the API, `full_command` has the complete command if `meta` has it
   shortened. `full_command_hidden` says that there is one you may not see.
+- What somebody [searched for in logs](hosts.md#search-logs) is kept and hidden in the same way.
 - Events from before v2.0.0 have only the short form.
 - The page of a [bulk command](hosts.md#bulk-tasks) and of a
   [script](scripts.md) shows all of it to everyone with `hosts:exec`.

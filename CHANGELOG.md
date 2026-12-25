@@ -52,6 +52,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   7 days after the task ended (`bulk-files/` in the object store; not in a backup). Needs `files:write` and an
   updated agent (`file_upload_exact`). API: `POST files/held` and `files/send` of a project; hosts have `takes_files`. See
   [the guide](docs/transfers.md#one-file-to-many-hosts).
+- (hosts, files) **Search the logs of many hosts** (#652): *Activity → Logs* looks for a text in the journal, a file with
+  its rotated ones, or a container, on up to 100 Linux hosts at once, and shows what is found in one list by time.
+  The server stores no logs. Needs `files:read`. API: `POST logs/search` of a project. See
+  [the guide](docs/hosts.md#search-logs).
+- (inventory) **Secrets in JSON and private keys over several lines are masked** in logs too, and a pattern
+  of the policy without `_` also matches names with `_` or `-`.
 - (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
   and staged.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
@@ -152,7 +158,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   files has *Upload*, *New folder* and *New file*. `/` and `?` can be switched off in the
   preferences. See the
   [guide](docs/keyboard.md) (#664).
-- (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
+- (docs) An [API reference](https://platypus.overflow.host/docs/api-reference/) on the
   website: every route with its parameters, answers, errors, the permission it
   needs, whether a token may call it, and an example with curl, the SDKs and
   `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
@@ -178,6 +184,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.2.0)
 
+- (ui) `Ctrl+K` finds hosts outside of a project too, a host keeps the desktop that was chosen, and *Containers* no
+  longer says that all could be read when Docker refused the agent.
 - (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of
   hosts that nobody had called offline, and never told of a host that died meanwhile. It now stores what it told last, and
   waits 5 minutes before it calls a host offline, as the channels of projects do. See
