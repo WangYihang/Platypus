@@ -263,8 +263,10 @@ host then runs as this user, or not at all.
 - **As the user**: terminals, also in a container; commands; scripts, also on a
   schedule (the user of whoever saved it last); start, stop, restart and logs of
   containers. An update of packages says that it needs root.
-- **Refused**: files, watched files and the space on a disk; services; SSH keys
-  and files to many hosts; saving scripts; plugin methods that do such things.
+- **Files on Linux, as the user**: list, read, download, upload, edit, rename and
+  delete what the user may, also with `platypus cp` and MCP. New files belong to the user.
+- **Refused**: files on macOS and BSD (`sz` and `rz` in a terminal work there);
+  what changed in watched files, and the space on a disk; services; SSH keys and files to many hosts; saving scripts; plugin methods that do such things.
   `sudo systemctl` in a terminal works if the host allows it.
 - **As without it**: port forwarding, VPN mode, remote desktops, reports, the
   inventory and alerts. Global admins too: their own role counts.

@@ -262,7 +262,7 @@ func (pctx *pluginCtx) checkFSWritePath(path string) (string, error) {
 		return "", err
 	}
 	if pctx.fsWriteAllowed(resolved) {
-		return resolved, nil
+		return notOfAgent(resolved)
 	}
 	return "", errors.New("capability_denied: path_not_in_allowlist")
 }

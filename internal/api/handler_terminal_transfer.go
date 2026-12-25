@@ -523,6 +523,8 @@ func (t *terminalTransfer) authorize(op *operations.Op[operations.HostFilesReque
 	t.hostID = files.Host.ID
 	if !t.watched {
 		t.watched = true
+		deps := t.deps.on(files)
+		t.deps = &deps
 		access, _ := files.WatchAccess(t.ctx) // stops with t.ctx
 		context.AfterFunc(access, func() {
 			if operations.AccessEnded(access) {

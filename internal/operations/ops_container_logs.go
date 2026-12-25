@@ -143,11 +143,11 @@ func (s *Service) readProcess(ctx context.Context, c *Call, program string, args
 		return 0, streamCut(ctx, err)
 	}
 	defer func() { _ = stream.Close() }()
-	ack, err := core.ReadProcessOpen(stream)
-	if refused := hostUserRefusal(err); refused != nil {
-		return 0, refused
-	}
-	if err != nil {
+	var ack v2pb.ProcessOpenResponse
+	if err := link.ReadFrame(stream, &ack); err != nil {
+		if refused := hostUserRefusal(err); refused != nil {
+			return 0, refused
+		}
 		return 0, streamCut(ctx, err)
 	}
 	if ack.GetError() != "" {

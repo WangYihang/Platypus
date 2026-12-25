@@ -36,7 +36,7 @@
             "slugNote": "For programs. Lowercase letters, digits and hyphens; it never changes.",
             "hostUser": "User of the hosts",
             "agentUser": "The user of the agent, often root",
-            "hostUserNote": "Terminals, commands and scripts run as this user; where it is missing they are refused, and root is never used instead. Files and services are refused. Remote desktops, port forwarding and reports are not affected."
+            "hostUserNote": "Terminals, commands, scripts and files on Linux work as this user; where it is missing they are refused, and root is never used instead. Services, and files on other systems, are refused. Remote desktops, port forwarding and reports are not affected."
         }
     },
     "users": {

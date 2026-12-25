@@ -202,6 +202,9 @@ func TestAsUser_Refused(t *testing.T) {
 		if typ == v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN || typ == v2pb.StreamType_STREAM_TYPE_RPC {
 			continue
 		}
+		if strings.HasPrefix(label, "STREAM_TYPE_FILE_") {
+			continue // files_as_user_integration_linux_test.go
+		}
 		var rej v2pb.StreamReject
 		if err := link.ReadFrame(openAs(t, s, name, typ, &v2pb.AsUserRequest{User: "root", Type: v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN}), &rej); err != nil || rej.GetCode() != "unsupported_type" {
 			t.Errorf("%s: %v, %v", label, &rej, err)
@@ -219,23 +222,5 @@ func TestAsUser_Refused(t *testing.T) {
 	}
 	if _, err := os.Stat(mark); err == nil {
 		t.Error("a refused command ran")
-	}
-}
-
-// The second barrier: a plugin that works with the agent's rights gets nothing
-// in a call as a user, however the call got there.
-func TestAsUser_HostFunctionsOfTheAgent(t *testing.T) {
-	name, _ := testUser(t)
-	u, err := runas.Lookup(t.Context(), name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	reg := installSysFilesRead(t)
-	req := &v2pb.PluginCallRequest{PluginId: "com.platypus.sys-files-read", Method: "stat", Payload: []byte(`{"path":"/etc/passwd"}`)}
-	if r := reg.Invoke(t.Context(), req); strings.Contains(r.String(), "only as the agent") || r.GetError() != "" {
-		t.Fatalf("as the agent: %v", r)
-	}
-	if r := reg.Invoke(runas.With(t.Context(), u), req); !strings.Contains(r.String()+string(r.GetPayload()), "works only as the agent, not as "+name) {
-		t.Fatalf("as %s: %v", name, r)
 	}
 }

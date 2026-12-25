@@ -118,7 +118,7 @@ const (
 	// the field, so ParseManifest asks every such manifest for this flag.
 	FeatureFixedCommands = "fixed_commands"
 	// FeatureRunAsUser: the agent serves STREAM_TYPE_AS_USER for terminals and
-	// commands (docs/design/run-as-user.md). Not on Windows. That it can
+	// commands, and on Linux for files (docs/design/run-as-user.md). Not on Windows. That it can
 	// become a user, it says only when asked: it has to run as root.
 	FeatureRunAsUser = "run_as_user"
 )

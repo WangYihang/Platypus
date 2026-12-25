@@ -15,6 +15,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -315,8 +316,8 @@ func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, row
 // awaitProcess reads the agent's answer to the open of a process: its error,
 // if the process did not start. If the link broke, st is closed.
 func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
-	ack, err := core.ReadProcessOpen(st)
-	if err != nil {
+	var ack v2pb.ProcessOpenResponse
+	if err := link.ReadFrame(st, &ack); err != nil {
 		_ = st.Close()
 		if _, refused := errors.AsType[*core.HostUserError](err); refused {
 			return nil, "", &shellOpenError{msg: err.Error()} // no other shell helps

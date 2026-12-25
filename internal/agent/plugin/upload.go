@@ -20,6 +20,7 @@ import (
 	"github.com/shirou/gopsutil/v4/disk"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -54,7 +55,7 @@ func uploadErr(code, format string, args ...any) *uploadError {
 // serveFileUpload runs one step of an upload and answers it.
 func (r *Registry) serveFileUpload(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error {
 	defer func() { _ = stream.Close() }()
-	reply, err := r.uploadStep(ctx, stream, metadata)
+	reply, err := r.uploadStepAsUser(ctx, stream, metadata)
 	if err != nil {
 		var ue *uploadError
 		switch {
@@ -68,6 +69,20 @@ func (r *Registry) serveFileUpload(ctx context.Context, stream io.ReadWriteClose
 	}
 	// The answer first: a server that is gone does not hide why.
 	return errors.Join(err, link.WriteFrame(stream, reply))
+}
+
+// uploadStepAsUser runs the step as the user of the host that the call names,
+// if any. Only the journal, which is the agent's, is used as the agent then:
+// see loadUpload, saveUpload and dropUpload.
+func (r *Registry) uploadStepAsUser(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) (reply *v2pb.FileUploadReply, err error) {
+	u := runas.From(ctx)
+	if u == nil {
+		return r.uploadStep(ctx, stream, metadata)
+	}
+	if notRun := u.Do(func() { reply, err = r.uploadStep(ctx, stream, metadata) }); notRun != nil {
+		return nil, uploadErr(runas.CodeCannotSwitch, "%v", notRun)
+	}
+	return reply, err
 }
 
 func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) (*v2pb.FileUploadReply, error) {
@@ -91,7 +106,7 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 
 	switch step := req.GetStep().(type) {
 	case *v2pb.FileUploadRequest_Open:
-		return r.openUpload(id, step.Open)
+		return r.openUpload(ctx, id, step.Open)
 	case *v2pb.FileUploadRequest_Part:
 		return r.writePart(ctx, id, step.Part, stream)
 	case *v2pb.FileUploadRequest_Finish:
@@ -106,7 +121,7 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 		}()
 		return r.finishUpload(ctx, id, step.Finish, stream)
 	case *v2pb.FileUploadRequest_Abort:
-		return r.abortUpload(id)
+		return r.abortUpload(ctx, id)
 	}
 	return nil, uploadErr("invalid", "unknown step")
 }
@@ -143,12 +158,18 @@ func (r *Registry) uploadTarget(path string) (string, allowFunc, error) {
 
 // LinkTo is what an upload to path would write when path itself is a link
 // to something that exists, and "" otherwise.
-func (r *Registry) LinkTo(path string) string {
-	target, _, err := r.uploadTarget(path)
-	if err != nil {
+func (r *Registry) LinkTo(ctx context.Context, path string) (to string) {
+	look := func() {
+		if target, _, err := r.uploadTarget(path); err == nil {
+			to = linkTo(path, target)
+		}
+	}
+	if u := runas.From(ctx); u == nil {
+		look()
+	} else if err := u.Do(look); err != nil {
 		return ""
 	}
-	return linkTo(path, target)
+	return to
 }
 
 // linkTo is target, to which path was resolved, if path itself is a link
@@ -163,7 +184,7 @@ func linkTo(path, target string) string {
 	return target
 }
 
-func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUploadReply, error) {
+func (r *Registry) openUpload(ctx context.Context, id string, req *v2pb.FileUploadOpen) (*v2pb.FileUploadReply, error) {
 	if req.GetSize() < 0 || req.GetPartSize() <= 0 || req.GetPartSize() > uploadMaxPartSize || req.GetKeepSeconds() < 0 {
 		return nil, uploadErr("invalid", "bad size, part size or keep time")
 	}
@@ -172,6 +193,9 @@ func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUp
 		return nil, err
 	}
 	if u, err := r.loadUpload(id); err == nil {
+		if err := u.checkUser(ctx); err != nil {
+			return nil, err
+		}
 		return reopenUpload(u, req, allow)
 	}
 	dir := filepath.Dir(target)
@@ -189,7 +213,7 @@ func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUp
 	}
 
 	u := &upload{
-		ID: id, Path: req.GetPath(), Target: target, Seen: seen,
+		ID: id, User: userName(ctx), Path: req.GetPath(), Target: target, Seen: seen,
 		PartFile: filepath.Join(dir, ".platypus-upload-"+randomHex()+".part"),
 		Size:     req.GetSize(), PartSize: req.GetPartSize(),
 		Mode: req.GetMode() & uint32(fs.ModePerm), KeepSecs: keepSeconds(req.GetKeepSeconds()),
@@ -368,9 +392,12 @@ func (o *openUpload) Close() {
 // path is checked again: a folder may have become a link, or the plugin
 // lost its permission. The caller closes the result, also after an error,
 // unless it is nil.
-func (r *Registry) openForStep(id string) (*openUpload, error) {
+func (r *Registry) openForStep(ctx context.Context, id string) (*openUpload, error) {
 	u, err := r.loadUpload(id)
 	if err != nil {
+		return nil, err
+	}
+	if err := u.checkUser(ctx); err != nil {
 		return nil, err
 	}
 	o := &openUpload{upload: u}
@@ -392,7 +419,7 @@ func (r *Registry) openForStep(id string) (*openUpload, error) {
 }
 
 func (r *Registry) writePart(ctx context.Context, id string, req *v2pb.FileUploadPart, stream io.Reader) (*v2pb.FileUploadReply, error) {
-	u, err := r.openForStep(id)
+	u, err := r.openForStep(ctx, id)
 	if u != nil {
 		defer u.Close()
 	}
@@ -449,7 +476,7 @@ func copyPart(ctx context.Context, f *os.File, off, end int64, stream io.Reader)
 }
 
 func (r *Registry) finishUpload(ctx context.Context, id string, req *v2pb.FileUploadFinish, stream io.Writer) (*v2pb.FileUploadReply, error) {
-	u, err := r.openForStep(id)
+	u, err := r.openForStep(ctx, id)
 	if u != nil {
 		defer u.Close()
 	}
@@ -595,10 +622,15 @@ func (u *upload) dress(d *uploadDir, f *os.File, info, old fs.FileInfo) error {
 	return f.Sync()
 }
 
-func (r *Registry) abortUpload(id string) (*v2pb.FileUploadReply, error) {
+func (r *Registry) abortUpload(ctx context.Context, id string) (*v2pb.FileUploadReply, error) {
 	u, err := r.loadUpload(id)
 	if err != nil {
 		return nil, err
+	}
+	if runas.From(ctx) != nil { // the agent itself may end any
+		if err := u.checkUser(ctx); err != nil {
+			return nil, err
+		}
 	}
 	if u.Done {
 		return nil, uploadErr("finished", "%s is complete", u.Target)
