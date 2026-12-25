@@ -1,0 +1,122 @@
+# How the network changed
+
+**Status: proposal, with pictures of a prototype. Nothing is built.** Hosts connect through
+others ([mesh.md](mesh.md)), and the topology shows only the present way of each. At 3 a.m.
+20 hosts went offline together; in the morning all are back and nobody sees that they were
+all behind gw-01. This keeps the ways of the past and shows them.
+
+## What is kept
+
+**No new table.** The server takes one link per agent, and a host that takes another way
+makes a new link, so `sessions` already has one row for each way that a host ever had, with
+its start and end. What is missing is which way it was. Four columns:
+
+| Column | From | |
+|---|---|---|
+| `via_host_id` | the `Next` of the hello, known today | the host it goes through, `''` = direct |
+| `rtt_ms` | the pings, known today | the last delay, written when the row is closed |
+| `why` | **new on the agent** | why it left the way before: ended, silent, a better one (faster, shorter, less loaded, …) |
+| `quiet_ms` | **new on the agent** | how long the old way had been silent; a duration, so its clock does not matter |
+
+- **Only the next host is kept, never the whole way.** The way at a time is put together
+  from the next hosts at that time. When a host moves to a better way, those behind it
+  follow only at their next look (up to about 2 minutes), so for that long the upper part
+  drawn can be ahead of the true one. Today's topology has the same.
+- **A better way is a change, not an outage**: the link ends and the next begins within
+  milliseconds. It is drawn in white, never as "offline".
+- An agent without the new fields, and every row from before: "原因未知". Online and
+  offline of the last 90 days are there on the first day, the ways are not.
+- A host that is still offline has the delay of its last link; the first ping of a new
+  link is one more small write, so that a running link has one too.
+
+**Size.** Measured with SQLite, 19,000 rows and the five indexes of today: 734 bytes a row
+now, 41 more with the columns. 272 hosts for 30 days, with one reconnect a day each and ten
+bad nights in which every host changes four times, are 19,000 rows: 14 MB, of which **under
+1 MB is new**. PostgreSQL was not measured. Old rows go as today: `sessions.retention_days`,
+90 by default.
+
+## How exact it is
+
+- Agents notice a silent way after 4 to 6 seconds, the server only after up to about 40.
+  Once a host is back, its loss is dated by `quiet_ms`: start of the new link, less the
+  silence. Until then the server's time counts, and the entry says "约".
+- **"gw-01 离线" as a reason is a conclusion of the server**: the host that they went through
+  was lost within the same minute. It is the rule that alerts already use (`lostWith`).
+  Why gw-01 itself was lost is not known and not said; only whether its agent restarted.
+- A server that stops closes all rows with a late time. These rows need a mark, so that a
+  restart is one entry "服务端重启" and not 272 failures.
+
+**Several replicas.** The one that holds the link writes the row, by its own clock. For one
+host the order is `(connected_at, id)`, and a row that overlaps the next ends where that
+begins. Between hosts, clocks may differ by a second or two: changes that close together are
+one entry and no order is claimed.
+
+## Reads
+
+`GET /projects/{pid}/topology/history?from&to`, `hosts:read`: the state at `from`, one row a
+host, and the rows after it. The browser works out any moment from that, so dragging asks
+nothing. Over 5,000 rows it gives counts for 300 steps, and the rows once one zooms in.
+
+**A person limited to some hosts (#612)** gets the rows of these only. A host between that
+they may not see is "另一台主机", as in the topology today, and all such hosts are the same
+one: "仍通过另一台主机连接" does not tell that there are two. That a way changed, when and
+how fast it was is about their own host and is said. Bar and numbers count visible hosts
+only. The tags of now decide, also about the past.
+
+## In the UI
+
+- **Now**: the topology as it is, with a bar below. A host that takes another way glides
+  there and is lit for a moment. Where cards without processor and memory make all hosts
+  fit beside the bar, those are used.
+- **Bar**: up is back or another way, down is offline. 1 minute, 1 hour, 24 hours, 7 days.
+  Nothing happened: "过去 24 小时没有变动。最近一次：…", which leads there.
+- **The past**: a strip "正在查看过去", the time and how long ago, and a white button
+  "回到现在". What comes after the chosen time is dim.
+- **Playing** goes from change to change and says what it skips ("跳过 29 分钟，没有变动").
+- **List**: hosts that did the same together are one entry that opens. One click goes to
+  the time, a click on a host also lights its whole way.
+- **Keys** on the bar: left and right for the change before and after, with Shift a small
+  step, Home, End for now, Space plays, Esc returns. With `prefers-reduced-motion` nothing
+  glides; playing goes in steps.
+
+**A calm picture.** Each host has one place for the whole span shown, behind the host it was
+with first. While it is away the place stays, as an outline with its name; at the other host
+it gets a place at the end. Hosts, not their own way, that jump at each change:
+
+| | the layout of today | places kept |
+|---|---|---|
+| 26 hosts, the outage | 10 on average, 23 at worst | 0 |
+| 272 hosts, a lab run | 196 on average, 266 at worst | 0 |
+
+Room for guests is made once, when the first one comes, and the view then zooms out a little.
+
+**Over 60 hosts**: one box for each network (`relayNets`, /24 or /64), one square for each
+host. Nothing moves, only lines, colours and numbers change. Boxes by the host in between do
+not work: in the lab run about 80 hosts carried others, up to 8 levels deep. **Phone**: only
+hosts that carry others are rows, the rest are squares in them.
+
+## Work
+
+| Step | Lines, without tests |
+|---|---|
+| 1. Hosts glide in the live topology; frontend only, useful alone | 150 |
+| 2. Agent: reason and silence in the hello | 70 |
+| 3. Server: columns, writes, mark of a restart | 200 |
+| 4. Server: the read, limits by tag, OpenAPI, CLI | 250 |
+| 5. Frontend: bar, past, playing, list, large, phone, two languages | 1,000 |
+
+Tests add about as much again for 2 to 4 and half for 5. Steps 2 and 3 should come early:
+**ways are kept only from that day on.**
+
+**Not in it**: load and traffic of the past, comparing two moments, export, new alerts, why a
+host lost its network.
+
+## Questions for the owner
+
+1. Keep the ways as long as closed sessions, 90 days? *Yes: one setting, under 1 MB a month.*
+2. Show the bar in projects where no host goes through another? *Yes: "who went offline
+   together" helps there too.*
+3. Add the two fields to the agent? *Yes: without them the list says when and where, not why.*
+4. May the tags of now decide what a limited person sees of the past? *Yes: anything else
+   would need a history of tags.*
+5. Networks as boxes over 60 hosts? *Yes. The other choice, tags, is not known for every host.*
