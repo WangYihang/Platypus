@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listRecordings } from "@/lib/api";
@@ -16,7 +17,10 @@ import { shellName } from "@/lib/terminalShells";
 import { useT, withTexts } from "@/i18n";
 
 import NewTerminalButton from "./NewTerminalButton";
+import ShellShare from "./ShellShare";
+import ShellStrips from "./ShellStrips";
 import { type ShellEntry, useTerminals } from "./terminals";
+import { useHostActs } from "./useHostActs";
 
 // xterm is large, and comes while the tab shows already.
 const OpenTerminal = lazyPart(withTexts(() => import("./OpenTerminal"), "terminal", "transfers"));
@@ -27,6 +31,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
     const { shells, activeID, open, maximized, focus, activate, closeShell } = useTerminals();
     const [closing, setClosing] = useState<ShellEntry | null>(null);
     const active = shells.find((s) => s.id === activeID);
+    useHostActs();
     return (
         <Tabs
             value={activeID ?? ""}
@@ -56,6 +61,11 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                                         {shellName(s.startedShell)}
                                     </span>
                                 )}
+                                {s.hostUser && (
+                                    <Badge tone="neutral" className="font-mono" title={t("terminal:hostUser", { user: s.hostUser })}>
+                                        {s.hostUser}
+                                    </Badge>
+                                )}
                             </TabsTrigger>
                             <Button
                                 variant="ghost"
@@ -73,6 +83,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                 <span className="ml-auto truncate pr-1 text-xs text-text-secondary max-md:hidden">
                     {active && <RecordingNote key={active.id} shell={active} />}
                 </span>
+                {active?.share && <ShellShare shell={active} share={active.share} />}
                 <DockControls open={open} maximized={maximized} toggle={toggle} />
             </div>
             <div className={cn("relative min-h-0 flex-1 border-t border-border bg-main", !open && "hidden")}>
@@ -84,11 +95,14 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                         // connection and ends what runs in it.
                         forceMount
                         tabIndex={-1}
-                        className="absolute inset-0 px-4 py-3 data-[state=inactive]:hidden md:px-8"
+                        className="absolute inset-0 flex flex-col data-[state=inactive]:hidden"
                     >
-                        <Suspense fallback={<StateView state="loading" what={t("terminal:theTerminal")} />}>
-                            <OpenTerminal shell={s} focus={open && s.id === activeID ? focus : 0} />
-                        </Suspense>
+                        <ShellStrips shell={s} shown={open && s.id === activeID} />
+                        <div className="min-h-0 flex-1 px-4 py-3 md:px-8">
+                            <Suspense fallback={<StateView state="loading" what={t("terminal:theTerminal")} />}>
+                                <OpenTerminal shell={s} focus={open && s.id === activeID ? focus : 0} />
+                            </Suspense>
+                        </div>
                     </TabsContent>
                 ))}
             </div>

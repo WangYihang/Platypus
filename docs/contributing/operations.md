@@ -23,7 +23,7 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 `bulk_task_host`, `bulk_task_cancel`, `bulk_task_retry`), the host control proof
 (`get_control_proof`, `rotate_control_proof`), topology (`topology`,
 `link_history`), the usage of a host over time (`host_metrics`), what uses its disk space
-(`get_host_disk_space`, `search_host_disk_space`) and agent upgrades (`upgrade_agent`,
+(`get_host_disk_space`, `search_host_disk_space`), the logs of many hosts (`search_logs`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
 plugins (`list_plugins`, `plugin_logs`, `plugin_compat`, `plugin_reports`,
 `install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
@@ -234,7 +234,10 @@ only stream is the agent's PTY (`OpenShell`); `Moving` tells the
 handler whether a cut stream was a drain moving the link, and `Closed`
 writes the `shell.close` activity row (the operation writes
 `shell.open`, refused attempts included). The WebSocket bridge, the
-recording and the drain handling stay in the handler. A recording's
+recording and the drain handling stay in the handler.
+Who looks on at it or types into it comes through `look_on_terminal`; its
+`Viewer` checks the access of that person for as long as they are there
+([design](../design/share-terminal.md)). A recording's
 cast is read the same way: `open_recording_cast` returns a handle that
 reads that one object of the store.
 

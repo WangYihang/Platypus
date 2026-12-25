@@ -22,6 +22,7 @@ interface Texts {
     inventory: typeof import("./locales/en-US/inventory.json");
     layout: typeof import("./locales/en-US/layout.json");
     login: typeof import("./locales/en-US/login.json");
+    logSearch: typeof import("./locales/en-US/logSearch.json");
     logs: typeof import("./locales/en-US/logs.json");
     notifications: typeof import("./locales/en-US/notifications.json");
     onboarding: typeof import("./locales/en-US/onboarding.json");
@@ -35,6 +36,7 @@ interface Texts {
     security: typeof import("./locales/en-US/security.json");
     services: typeof import("./locales/en-US/services.json");
     settings: typeof import("./locales/en-US/settings.json");
+    share: typeof import("./locales/en-US/share.json");
     shortcuts: typeof import("./locales/en-US/shortcuts.json");
     system: typeof import("./locales/en-US/system.json");
     tasks: typeof import("./locales/en-US/tasks.json");

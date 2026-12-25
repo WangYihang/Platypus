@@ -49,9 +49,13 @@ settings, is in the [changelog](../CHANGELOG.md).
 - [Invite somebody with a link](permissions.md#links-to-join-and-for-a-new-password): whoever opens
   it chooses their own name and password. A forgotten password is set the same way.
 - [Access that ends by itself](permissions.md#access-that-ends), for somebody who helps for a week.
+- [A role can name a user of the hosts](permissions.md#a-user-of-the-hosts-for-a-role), such as `deploy`: its people then
+  run commands and open files as that user, or not at all.
 
 ### Working together
 
+- [Share a terminal](terminal.md#sharing-a-terminal) or [a desktop](remote-desktop.md#sharing-a-desktop):
+  up to 10 people look on with a link, and one of them types after you allow it.
 - [Who works on a host](hosts.md#who-works-on-a-host): its page shows open terminals, transfers and
   tasks, and a restart or a stop asks first and names the others.
 - [*Take* an alert](alerts.md#who-works-on-an-alert), so that the others need not look, and write what
@@ -64,13 +68,14 @@ settings, is in the [changelog](../CHANGELOG.md).
   *Restore…* brings the old files back.
 - [Send one file to many hosts](transfers.md#one-file-to-many-hosts), five at a time and none after a
   failure. The old file is kept beside it.
+- [Search the logs of many hosts](hosts.md#search-logs) for a text: the journal, a file or a container.
 
 ### Help and the API
 
 - **Help**, in the user menu, has the guides of the
   version that runs, in English and Chinese and with a search. It works without internet
   access.
-- [API reference](https://platypus.execve.workers.dev/docs/api-reference/), in Help and on the
+- [API reference](https://platypus.overflow.host/docs/api-reference/), in Help and on the
   website: every route with its parameters, answers and the permission it needs, and an example
   with curl, the SDKs and `platypus-cli`.
 

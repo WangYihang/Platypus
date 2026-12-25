@@ -394,10 +394,10 @@ func (c *Client) CheckAccessDocument(ctx context.Context, q *CheckAccessDocument
 }
 
 // CheckHostPackageFiles: Compare the host's programs and libraries with their packages now
-// Has the package manager read every installed file, which can take over a
-// minute, and stores which programs and libraries differ, as items of the types
+// Has the package manager read every installed file, which can take
+// minutes, and stores which programs and libraries differ, as items of the types
 // file_check and changed_file. They stay until the next check. A check that
-// fails or takes too long stores nothing. Rate limited.
+// fails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.
 func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid string) (*PackageFileCheck, error) {
 	return call[PackageFileCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/package-audit/check-files"})
 }
@@ -704,6 +704,12 @@ func (c *Client) EndAlertMute(ctx context.Context, pid string, id string) error 
 // Needs a signed-in session.
 func (c *Client) EndOldPATSecret(ctx context.Context, tid string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/account/pat/" + url.PathEscape(tid) + "/old_secret"})
+}
+
+// EndTerminal: End the terminal or desktop of somebody else
+// Who has it open reads your user name. Needs projects:settings.
+func (c *Client) EndTerminal(ctx context.Context, pid string, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/shared/" + url.PathEscape(id)})
 }
 
 // EndTunnel: End a tunnel
@@ -3443,6 +3449,34 @@ func (c *Client) LookAtAccountLink(ctx context.Context, body *LinkRequest) (*Lin
 	return call[LinkPurpose](ctx, c, request{method: "POST", path: "/api/v1/auth/link", body: body})
 }
 
+// LookOnTerminalQuery is what LookOnTerminal can be asked for.
+type LookOnTerminalQuery struct {
+	// Also if it is not shared; the owner sees your name
+	Uninvited *bool `url:"uninvited"`
+}
+
+// LookOnTerminal: Look on at a terminal or desktop that somebody shares
+// A WebSocket for the web UI, with the token as for open_terminal. A binary message
+// from the server is output, first the screen as it is; one to the server is what
+// the guest types, which is dropped unless the owner allowed it. A text message is
+// JSON: the server sends "about" (whose terminal it is), "size" and "state" (who
+// types, and what you may do); the guest sends {"type": "ask"} to ask to type and
+// {"type": "stop"} to give that back, and {"type": "redraw"} for the whole screen
+// again. It closes with code 4010 and the reason
+// "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
+// invited, and the page of the owner is gone), and with 4004 when your access ends.
+// Without a WebSocket it says why you may not look on.
+// Of a desktop, a binary message is one update of the picture: messages of RFB,
+// each after its length in 32 bits (little-endian), as one frame of zstd. What the
+// guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
+// {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+// {"type": "alive"} comes every 5 seconds as long as the agent answers.
+// Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
+// To type needs hosts:exec too, and at a desktop desktops:open instead.
+func (c *Client) LookOnTerminal(ctx context.Context, pid string, id string, q *LookOnTerminalQuery) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/shared/" + url.PathEscape(id) + "/ws", query: query(q)})
+}
+
 // MarkNetworkMachine: Say that a machine is expected
 // Marks a machine as expected, with a note of what it is, or takes the mark away. A
 // marked machine is not deleted by the retention. Needs hosts:annotate.
@@ -3500,8 +3534,10 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 type OpenDesktopQuery struct {
 	// What the user was told about the recording: another value than it is ends the desktop
 	Recorded *bool `url:"recorded"`
-	// With true, a text message comes every 5 seconds as long as the agent answers; those of the desktop are binary
+	// With true, a text message {type: alive} comes every 5 seconds as long as the agent answers; those of the desktop are binary
 	Alive *bool `url:"alive"`
+	// Also send one text message, {id}, with the ID by which the desktop can be shared: see share_terminal
+	TellID *bool `url:"tell_id"`
 	// For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>
 	Certificate string `url:"certificate"`
 }
@@ -4167,6 +4203,22 @@ func (c *Client) SearchHostDiskSpace(ctx context.Context, pid string, hid string
 	return call[DiskSpaceEvent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/disk-space/search", body: body})
 }
 
+// SearchLogs: Search the logs of many hosts
+// Looks for a text, upper and lower case alike, in the journal, in a file with its
+// rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+// over at most 7 days. The logs are read on the hosts now, and nothing of them is
+// stored. The answer has a line of JSON with host for each host as it is done; the
+// last line has result, or error and code. A search that fails before the first line
+// answers with a status as usual. Closing the request ends it on the hosts too. A
+// host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+// give at most 5000 entries; stopped says when there is more. Secrets are masked by
+// the inventory policy before the text is compared. The text is kept in the activity
+// log, for those with inventory:history. One search runs per person. Needs files:read.
+// Rate limited.
+func (c *Client) SearchLogs(ctx context.Context, pid string, body *LogSearchBody) (*LogSearchEvent, error) {
+	return call[LogSearchEvent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/logs/search", body: body})
+}
+
 // SearchMarketplaceQuery is what SearchMarketplace can be asked for.
 type SearchMarketplaceQuery struct {
 	// Text in the name, ID or description
@@ -4295,6 +4347,16 @@ func (c *Client) SetSetting(ctx context.Context, key string, body *SetSettingBod
 // Needs projects:settings.
 func (c *Client) SetTunnelPolicy(ctx context.Context, pid string, body *TunnelPolicyRequest) (*TunnelPolicyResponse, error) {
 	return call[TunnelPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/tunnel_policy", body: body})
+}
+
+// ShareTerminal: Share your terminal or desktop
+// A WebSocket for the page of the web UI that opened the terminal or desktop, with the same
+// sign-in. All messages are JSON. The server sends "state": whether it is shared,
+// who looks on, asks to type and may type. The page sends {"type": "share"},
+// "unshare", "take_back", and "allow" or "refuse" with the "guest". While it is
+// not open, nobody else can type.
+func (c *Client) ShareTerminal(ctx context.Context, id string) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/shared/" + url.PathEscape(id) + "/owner/ws"})
 }
 
 // SSHKeysAdd: Add SSH keys on hosts

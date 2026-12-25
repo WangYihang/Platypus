@@ -97,7 +97,7 @@ minute, for memory up to two. How old the data is depends on how often it is
 | Data | Collected |
 |---|---|
 | Services | every 5 minutes (`inventory.services_interval_minutes`) |
-| Logins, SSH keys, watched files, network security, hardware | every hour (`inventory.access_interval_hours`), and when an agent connects |
+| Logins, SSH keys, watched files, network security, hardware | every hour (`inventory.access_interval_hours`), and when an agent connects after a longer time |
 | Autostart, containers, credential files, updates, Git repositories | once a day (`inventory.schedule_interval_hours`) |
 | Security scan | only when you start one |
 

@@ -379,11 +379,15 @@ done, before it writes Client Info. The server refuses a Client Info that has on
 - **Keys have a pace** (VNC too), at most 100 presses and releases a second, or 50 characters, on their
   way to the desktop. Windows mixed up 120 characters that came at once, and QEMU lost most of
   2,000. With pauses, 2,000 were right at 200 characters a second, on a Windows
-  with its processors at 100% too. The page sends a long text in portions as well, so that it can be cancelled.
+  with its processors at 100% too. A guest has the same pace, and may send only a few messages
+  in one piece, as their turn cannot end before these are through. The page sends a long text in portions as well, so that it can be cancelled.
 - **How it ends** is read from the numbers that Windows sends (`internal/rdp/end.go`). Such an end is no
   failure, neither in the recording nor in the activity log.
 - **A silent line** (VNC too): the server pings the agent every 5 seconds and tells the page that it
-  answered. A page that hears nothing for 12 seconds says so over the picture.
+  answered. A page that hears nothing for 12 seconds says so over the picture, that of a guest too.
+- **One reads the mouse**: noVNC draws the picture of a guest, and catches the mouse of the whole page at a
+  click, also when it only shows. So its canvas takes no mouse unless noVNC sends the input: with
+  RDP `rdpControls.ts` listens around it, and nobody does while the guest looks on.
 
 Left out: the clipboard (a channel that the server would have to read as well), a new size
 while it is open, sound.

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"encoding/binary"
 	"io"
-	"time"
 )
 
 // Messages of the browser.
@@ -39,16 +38,28 @@ func (s *Session) fromBrowser(r *bufio.Reader) error {
 			if err := s.browser.Takes(); err != nil {
 				return err
 			}
-			s.watch.input.Store(time.Now().UnixNano())
 		}
-		if msg[0] == msgKey || msg[0] == msgQEMU {
-			s.typing.Wait()
+		if isKey(msg) {
+			s.ownerTypes.Wait()
 		}
-		s.recordInput(msg)
-		if err := s.send(msg); err != nil {
+		if err := s.passOwner(msg); err != nil {
 			return err
 		}
 	}
+}
+
+func isKey(msg []byte) bool { return msg[0] == msgKey || msg[0] == msgQEMU }
+
+// passOwner sends a message, and records its input. What noVNC says about the
+// clipboard by itself is nothing that its user does.
+func (s *Session) passOwner(msg []byte) error {
+	if msg[0] == msgCutText && cutFlags(msg)&cutNotify != 0 {
+		s.guestCut.Store(nil)
+	}
+	if !isInput(msg[0]) || msg[0] == msgCutText && !carriesText(msg) {
+		return s.send(msg)
+	}
+	return s.turns.Owner(s.act(msg, func() Input { return s.recorder }, s.send))
 }
 
 // readBrowserMessage reads one whole message.

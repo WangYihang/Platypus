@@ -1,8 +1,6 @@
 package api
 
 import (
-	"encoding/json"
-
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -87,24 +85,14 @@ func (h *HostsHandler) SearchHostDiskSpace(c *gin.Context) {
 		return
 	}
 	req.Mountpoint = body.Mountpoint
-	started, lines := false, json.NewEncoder(c.Writer)
-	send := func(e diskSpaceEvent) {
-		if !started {
-			started = true
-			c.Header("Content-Type", "application/x-ndjson; charset=utf-8")
-			c.Header("Cache-Control", "no-store")
-			c.Header("X-Accel-Buffering", "no") // nginx would keep the lines back
-		}
-		_ = lines.Encode(e)
-		c.Writer.Flush()
-	}
-	req.OnProgress = func(p operations.DiskSpaceProgress) { send(diskSpaceEvent{Progress: &p}) }
+	lines := ndjson{c: c}
+	req.OnProgress = func(p operations.DiskSpaceProgress) { lines.send(diskSpaceEvent{Progress: &p}) }
 	res, err := h.ops.SearchHostDiskSpace.Do(c.Request.Context(), caller, req)
 	switch {
 	case err == nil:
-		send(diskSpaceEvent{Result: res})
-	case started:
-		send(diskSpaceEvent{Error: err.Error(), Code: string(operations.KindOf(err))})
+		lines.send(diskSpaceEvent{Result: res})
+	case lines.started:
+		lines.send(diskSpaceEvent{Error: err.Error(), Code: string(operations.KindOf(err))})
 	default:
 		writeError(c, err)
 	}

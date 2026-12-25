@@ -37,6 +37,7 @@
         "noPorts": "This project does not allow any desktop yet. A project admin can add one in the project's settings.",
         "agent": "The agent of this host does not connect to ports: it is too old, or it was started with --no-forwarding. An admin can upgrade it; whoever runs the host decides about --no-forwarding.",
         "settings": "Project settings",
+        "sameAccount": "Windows shows an account to one person at a time: if you sign in with the same one, their desktop ends.",
         "connecting": "Connecting…",
         "recorded": "This is recorded: the screen, and everything you type, paste and click, passwords too.",
         "notRecorded": "This is not recorded: a server administrator has turned recording off. The activity log only has who opened it and for how long.",
@@ -58,6 +59,8 @@
         "ctrlAltDel": "Ctrl+Alt+Del",
         "paste": "Paste",
         "pasteFailed": "The browser did not give the clipboard: allow it for this page.",
+        "pasteTooLong": "This text is too long to paste: at most 1 MiB at once. Upload it as a file under Files instead.",
+        "pasteLatin": "The VNC server of this host takes only Latin characters from the clipboard, so this text was not pasted. Try the box for typing text.",
         "type": "Type text",
         "typeHint": "For input methods: type here, Enter sends it",
         "typeLayout": "Text from this box may arrive only as far as the desktop's keyboard layout has the characters. With Caps Lock on, some desktops swap small and capital letters.",
@@ -70,6 +73,7 @@
         "recorded": "Recorded, with all that you type",
         "notRecorded": "Not recorded",
         "typing": "Typing…",
+        "silentGuest": "Nothing arrives from the host any more, so the picture may be old. This goes away when the connection is back.",
         "silent": "Nothing arrives from the host any more. What you type may not get there. This goes away when the connection is back; you can also disconnect and connect again."
     },
     "end": {
@@ -87,7 +91,8 @@
         "cut": "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open.",
         "desktop_unrecorded": "The desktop does not open, as it cannot be recorded: {{text}}",
         "recording_changed": "Recording was turned on or off on this server just now. Read the notice again, then connect.",
-        "unreachableRdp": "No desktop answers at this port of the host: {{text}}. Is Remote Desktop turned on in Windows? Settings → System → Remote Desktop."
+        "unreachableRdp": "No desktop answers at this port of the host: {{text}}. Is Remote Desktop turned on in Windows? Settings → System → Remote Desktop.",
+        "ended_by": "{{name}} ended this desktop."
     },
     "certificate": {
         "title": "Is this the right host?",

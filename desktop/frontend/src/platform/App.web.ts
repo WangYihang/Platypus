@@ -644,6 +644,8 @@ export async function UploadBrowserFile(
 //   '2' JSON about an rz or sz (terminal/transfer.ts)
 //   '3' data of such a transfer
 //   '4' the shell that started, once, before any output
+//   '6' after it, the user of the host that it runs as, if the role names one
+//   '7' JSON for sharing the terminal: its ID, and the question what it shows
 //
 // ?shell= picks the shell, else the server does. If it does not start, the socket closes
 // with "shell_failed: …".
@@ -657,6 +659,8 @@ const OP_TRANSFER = 0x32; // '2'
 const OP_FILE_DATA = 0x33; // '3'
 const OP_SHELL = 0x34; // '4'
 const OP_RECORDING = 0x35; // '5'
+const OP_HOST_USER = 0x36; // '6'
+const OP_SHARE = 0x37; // '7'
 
 interface Term {
     ws: WebSocket;
@@ -721,6 +725,12 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
             case OP_RECORDING:
                 emitEvent(`terminal:recording:${termID}`, new TextDecoder().decode(payload));
                 break;
+            case OP_SHARE:
+                emitEvent(`terminal:share:${termID}`, JSON.parse(new TextDecoder().decode(payload)));
+                break;
+            case OP_HOST_USER:
+                emitEvent(`terminal:hostUser:${termID}`, new TextDecoder().decode(payload));
+                break;
             case OP_TRANSFER:
                 emitEvent(`terminal:transfer:${termID}`, JSON.parse(new TextDecoder().decode(payload)), sendTransfer);
                 break;
@@ -767,6 +777,13 @@ export async function SendTerminalInput(termID: string, data: number[]): Promise
     const t = terminals.get(termID);
     if (!t || t.closed) return;
     sendFrame(t, OP_INPUT, data);
+}
+
+// SendTerminalScreen answers the question of that number: what the terminal shows, for a guest.
+export async function SendTerminalScreen(termID: string, screen: number, data: string): Promise<void> {
+    const t = terminals.get(termID);
+    if (!t || t.closed) return;
+    sendFrame(t, OP_SHARE, new TextEncoder().encode(JSON.stringify({ screen, data })));
 }
 
 export async function ResizeTerminal(termID: string, cols: number, rows: number): Promise<void> {

@@ -94,7 +94,7 @@ func v2FileUpload(ops *operations.Service, audit *operations.TransferAudit) gin.
 		if err != nil {
 			failure = endReason(c.Request.Context(), err)
 		}
-		audit.By(caller).Access(files.Host, "upload.file", path, failure, map[string]any{"bytes_transferred": sent, "append": appendMode})
+		audit.By(caller).On(files).Access(files.Host, "upload.file", path, failure, map[string]any{"bytes_transferred": sent, "append": appendMode})
 		if err != nil {
 			writeCutError(c, err)
 			return

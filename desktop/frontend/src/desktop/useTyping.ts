@@ -19,12 +19,20 @@ export function useTyping(viewer: RefObject<Viewer | null>) {
         setProgress(undefined);
     }
     useEffect(() => () => clearTimeout(timer.current), []);
+    // The desktop, which took no keys meanwhile, has the keyboard again.
+    const busy = progress !== undefined;
+    useEffect(() => {
+        if (!busy) viewer.current?.focus();
+    }, [busy, viewer]);
 
     function type(text: string) {
         const chars = Array.from(text);
         const desktop = viewer.current;
         if (!desktop) return;
-        if (chars.length <= SHORT) return void desktop.type(text);
+        if (chars.length <= SHORT) {
+            desktop.type(text);
+            return desktop.focus();
+        }
         const next = (at: number) => {
             if (at >= chars.length || viewer.current !== desktop) return cancel();
             setProgress(at / chars.length);
@@ -33,5 +41,5 @@ export function useTyping(viewer: RefObject<Viewer | null>) {
         };
         next(0);
     }
-    return { progress, type, cancel };
+    return { progress, busy, type, cancel };
 }

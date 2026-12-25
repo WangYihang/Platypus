@@ -57,7 +57,9 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 - **`masked`**：采集，但对所有人脱敏机密信息。变量名符合策略里的模式（不区分大小写；留空则使用内置列表：
   `*TOKEN*`、`*SECRET*`、`*PASSWORD*`、`*_KEY` 等），或者值看起来像机密信息，就算机密信息：
   私钥，AWS、GitHub、GitLab、Slack 和 Platypus 的令牌，JWT，URL 里的密码。
-  命令里的 `NAME=value`、`--flag=value` 和 `--flag value` 按同样的规则脱敏。
+  命令里的 `NAME=value`、`--flag=value` 和 `--flag value` 按同样的规则脱敏，日志里 JSON 形式的 `"name": "value"` 也一样。
+  不含 `_` 的模式也匹配带有 `_` 或 `-` 的名称：`*APIKEY*` 可以匹配 `api_key` 和 `apiKey`。
+  内置列表不包括 `author`、`authority`，也不包括值为数字的计数（比如 `max_tokens`），以及值不超过 4 位数字的 `pass`。
 - **`disabled`**：不采集，*立即采集* 也不行，也不记录[用量](hosts.md#用量)。已经保存的数据仍然可以查看。
 
 读取时才脱敏，所以修改策略对已经保存的数据也有效。
@@ -86,6 +88,7 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 
 - 各台主机的采集时间在间隔内分散开。离线的主机会跳过。
 - 失败后 5 分钟重试，之后每次等得更久，最长等于采集间隔。
+- 主机重新连接时，只采集已经超过间隔（设为 `0` 时按默认间隔）的数据。主机重启过、上次采集失败，或者采集用的插件更新过时，会马上采集。
 - 很多主机同时连接时，采集会排队：1,000 台主机需要一到四分钟（[性能](performance.md)）。
 - 出现[多次失败后登录成功](alerts.md#提前采集)时，会立刻采集这台主机的自启动项、容器和命令历史，之后每小时一次，最多持续一天。
 
@@ -170,6 +173,6 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 
 ## API 和 AI 客户端
 
-<a id="per-host-api"></a>视图和列表都有 [API](api.md) 路由，说明见 [API 参考](https://platypus.execve.workers.dev/docs/api-reference/inventory/)（英文）。
+<a id="per-host-api"></a>视图和列表都有 [API](api.md) 路由，说明见 [API 参考](https://platypus.overflow.host/docs/api-reference/inventory/)（英文）。
 <a id="ai-agents-mcp"></a>AI 客户端用 [MCP 工具](mcp.md#工具)读取同样的数据。除非服务端允许，它们得不到机密的值
 （[详细说明](mcp.md#环境变量的值和机密信息)）。

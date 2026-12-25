@@ -163,6 +163,7 @@ func (s *Service) archiveHost(ctx context.Context, c *Call, req *HostDecisionReq
 		c.setMeta("reason", req.Reason)
 		return &Done{}, nil
 	}
+	s.tellWorkers(ctx, c, ActArchiveHost, "")
 	if err := s.decide(ctx, c, req, "archive", s.db.Hosts().Archive); err != nil {
 		return nil, err
 	}

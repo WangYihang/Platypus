@@ -51,11 +51,10 @@ func TestEnds(t *testing.T) {
 // Keys that come all at once reach the desktop one after the other, and a message
 // with many is refused.
 func TestManyKeys(t *testing.T) {
-	s := NewSession(nil, nil, nil)
 	many := append([]byte{0, 35, 16}, make([]byte, 32)...)
 	f, err := readFrame(bufReader(many), browserSide)
 	must(t, err)
-	if err := s.input(f); err == nil {
+	if _, err := readInput(f); err == nil {
 		t.Error("16 events in one message passed")
 	}
 }

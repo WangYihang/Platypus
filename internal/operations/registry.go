@@ -87,7 +87,8 @@ const (
 	// the caller cannot say what to run or open: inventory, reports, and a
 	// connection that any user of the host could make.
 	HostUserReport
-	// HostUserRuns is for what runs programs on a host: they run as that user.
+	// HostUserRuns is for what runs programs or uses files on a host: as that
+	// user.
 	// The operation passes Call.hostAs to every call to an agent, and the agent
 	// refuses what it cannot do as a user.
 	HostUserRuns

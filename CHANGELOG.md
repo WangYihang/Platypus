@@ -7,11 +7,29 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.2.0)
 
+- (terminal) **Share a running terminal** (#619): *Share* in the bar of the terminals makes a
+  link. Who signs in and has `hosts:read` and `recordings:read` looks on, up to 10 people. They
+  type only after the owner allows it, one at a time, with `hosts:exec` of their own; the owner
+  can take it back at any time. A role with a user of the hosts types only into a terminal that
+  runs as that user. With `projects:settings` one can look on at a terminal that is not shared,
+  and end it; its owner sees the name. The recording has who typed, and the activity log
+  `shell.share`, `shell.unshare`, `shell.join`, `shell.leave`, `shell.typing_begin`,
+  `shell.typing_end` and `shell.end_by_other`. Routes `/api/v1/projects/{pid}/shared/{id}` and
+  `/ws` below it, and `/api/v1/shared/{id}/owner/ws`. Upgrade all servers before you share.
+- (desktop) **Share an open desktop** (#619), with VNC and Windows, as a terminal: who opens the link
+  sees the whole screen. They use the keyboard and mouse only after the owner allows it, with
+  `desktops:open` of their own; the owner's keys and clicks come first. What is copied on the host
+  goes only to the owner. The recording has who acted, and the activity log has `desktop.share`,
+  `desktop.unshare`, `desktop.join`, `desktop.leave`, `desktop.typing_begin`,
+  `desktop.typing_end` and `desktop.end_by_other`.
+- (terminal, desktop) Who has a terminal or a desktop open is told above it when somebody else restarts or stops a
+  service, a container or the host, installs updates, or upgrades, stops or removes the agent
+  (#619).
 - (roles) **Run as a chosen user of the host** (#618): a role for projects can name a user of the
-  hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions and package updates of
-  its people then run as that user, or not at all: a host without the user, or with an
-  older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files, starting and stopping services, disk space, SSH keys on many hosts
-  and generic calls of plugins that do such things are refused with such a role, and *manage plugins* does not count. Port
+  hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions, package updates and files of
+  its people then work as that user, or not at all: a host without the user, or with an
+  older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files on macOS and BSD, starting and stopping services, disk space, SSH keys and files to many
+  hosts, the search in logs and generic calls of plugins that do such things are refused with such a role, and *manage plugins* does not count. Port
   forwarding, desktops and reports work as before. Nothing changes for roles without a user, and global admins are not affected.
   Upgrade all servers before a role names a user. For Linux; macOS and BSD are built, not tried; Windows refuses. Migration 000137.
 - (users) **Invite somebody with a link** (#657): *New user* makes a link, and
@@ -41,6 +59,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   7 days after the task ended (`bulk-files/` in the object store; not in a backup). Needs `files:write` and an
   updated agent (`file_upload_exact`). API: `POST files/held` and `files/send` of a project; hosts have `takes_files`. See
   [the guide](docs/transfers.md#one-file-to-many-hosts).
+- (hosts, files) **Search the logs of many hosts** (#652): *Activity → Logs* looks for a text in the journal, a file with
+  its rotated ones, or a container, on up to 100 Linux hosts at once, and shows what is found in one list by time.
+  The server stores no logs. Needs `files:read`. API: `POST logs/search` of a project. See
+  [the guide](docs/hosts.md#search-logs).
+- (inventory) **Secrets in JSON and private keys over several lines are masked** in logs too, and a pattern
+  of the policy without `_` also matches names with `_` or `-`.
 - (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
   and staged.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
@@ -72,6 +96,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   containers takes them in turn, and names each one that the time did not reach.
   A runtime that takes too long is named, and what it had said before is kept. Needs
   `sys-containers-linux` 1.0.2, which still has to be signed and staged.
+- (inventory) **Check files has 4 minutes** instead of 80 seconds, which a desktop with many packages needs, and goes on
+  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1, which still has to be signed and staged.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -141,7 +167,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   files has *Upload*, *New folder* and *New file*. `/` and `?` can be switched off in the
   preferences. See the
   [guide](docs/keyboard.md) (#664).
-- (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
+- (docs) An [API reference](https://platypus.overflow.host/docs/api-reference/) on the
   website: every route with its parameters, answers, errors, the permission it
   needs, whether a token may call it, and an example with curl, the SDKs and
   `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
@@ -167,10 +193,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.2.0)
 
+- (ui) `Ctrl+K` finds hosts outside of a project too, a host keeps the desktop that was chosen, and *Containers* no
+  longer says that all could be read when Docker refused the agent.
+- (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of
+  hosts that nobody had called offline, and never told of a host that died meanwhile. It now stores what it told last, and
+  waits 5 minutes before it calls a host offline, as the channels of projects do. See
+  [the guide](docs/notifications.md). Migration 000140.
 - (server) A browser or proxy that refuses compression as `gzip;Q=0` or `gzip;q=0.` gets an answer without
   it. Thanks to @basil-k-aji-dev (#671).
 - (files) An upload of several parts could fail when the agent confirmed a part very early.
   The old file stayed as it was.
+- (agents) **In a network with many hosts, [hosts behind other hosts](docs/hosts-behind-hosts.md)
+  kept long ways, or stayed offline although there was a short one**: with more than 16 neighbours a
+  gateway was seldom asked, and on fast lines a way with 3 or more hosts between was never taken for a longer one.
+  Needs updated agents.
+- (inventory) A host that only connects again, such as by another way, is no longer collected from anew. It is
+  when the data is older than its interval, after a restart of the host, a failure, or an update of the plugin.
 
 ### Removed (v2.2.0)
 

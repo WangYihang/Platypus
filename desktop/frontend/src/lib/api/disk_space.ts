@@ -1,5 +1,6 @@
 import { ApiError } from "../apiError";
 import { authFetch, authJSON } from "../auth";
+import { readLines } from "./ndjson";
 import type * as api from "./schema.gen";
 
 // What uses the space of a host's file systems (#582), as in
@@ -46,18 +47,14 @@ export async function searchDiskSpace(
         body: JSON.stringify({ mountpoint }),
         signal,
     });
-    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
     // One line of JSON a second; the last one has the result or the error.
-    for (let rest = ""; ; ) {
-        const { done, value } = await reader.read();
-        if (done) return undefined;
-        const lines = (rest + value).split("\n");
-        rest = lines.pop()!;
-        for (const line of lines) {
-            const got = JSON.parse(line) as api.DiskSpaceEvent & { error?: string };
-            if (got.result) return got.result;
-            if (got.error) throw new ApiError(502, line);
-            if (got.progress) onProgress(got.progress);
-        }
-    }
+    let result: DiskSpaceResult | undefined;
+    await readLines(response, (line) => {
+        const got = JSON.parse(line) as api.DiskSpaceEvent & { error?: string };
+        if (got.error) throw new ApiError(502, line);
+        if (got.progress) onProgress(got.progress);
+        result = got.result;
+        return !!result;
+    });
+    return result;
 }

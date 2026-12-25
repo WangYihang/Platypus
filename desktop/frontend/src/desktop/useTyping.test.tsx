@@ -8,7 +8,7 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
 const sent: string[] = [];
-const desktop = { type: (text: string) => (sent.push(text), 2 * text.length) } as Viewer;
+const desktop = { type: (text: string) => (sent.push(text), 2 * text.length), focus: () => {} } as Viewer;
 const viewer: { current: Viewer | null } = { current: desktop };
 const long = "0123456789".repeat(20);
 const page = () => {

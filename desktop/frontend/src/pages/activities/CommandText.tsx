@@ -13,15 +13,22 @@ function shortCommand({ meta }: ActivityItem): string | undefined {
 export default function CommandText({ item }: { item: ActivityItem }) {
     const t = useT();
     const command = item.full_command ?? shortCommand(item);
-    if (!command) return null;
+    if (!command && !item.full_command_hidden) return null;
+    // What was searched for in logs is kept as commands are, and never shortened.
+    const search = item.action === "logs.search";
+    const label = t(search ? "activities:detail.searched" : "activities:detail.command");
     return (
-        <section aria-label={t("activities:detail.command")} className="grid gap-2 text-sm">
-            <h3 className="text-text-secondary">{t("activities:detail.command")}</h3>
-            <div className="max-h-96 overflow-auto">
-                <CopyBlock text={command} />
-            </div>
+        <section aria-label={label} className="grid gap-2 text-sm">
+            <h3 className="text-text-secondary">{label}</h3>
+            {command && (
+                <div className="max-h-96 overflow-auto">
+                    <CopyBlock text={command} />
+                </div>
+            )}
             {item.full_command_hidden && (
-                <p className="text-text-secondary">{t("activities:detail.commandShortened", { permission: "inventory:history" })}</p>
+                <p className="text-text-secondary">
+                    {t(search ? "activities:detail.searchedHidden" : "activities:detail.commandShortened", { permission: "inventory:history" })}
+                </p>
             )}
         </section>
     );

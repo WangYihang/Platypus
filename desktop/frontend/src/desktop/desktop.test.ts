@@ -8,6 +8,7 @@ it.each([
     ["desktop_failed: this is not a VNC server", "The desktop cannot be shown: this is not a VNC server"],
     ["desktop_refused: locked", "This account is locked after too many wrong passwords. Try again later, or have it unlocked on the host."],
     ["desktop_refused: 0xc0000001", "The desktop did not let you in: 0xc0000001"],
+    ["ended_by:zhao: min", "zhao: min ended this desktop."],
     // The browser says nothing when a connection breaks.
     ["", "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open."],
     ["constructor", "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open."],

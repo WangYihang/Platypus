@@ -70,16 +70,21 @@ func (h *host) lieTo(in net.Conn, how string) {
 	case "stall":
 		time.AfterFunc(5*time.Second, func() { h.w.set(func() { h.cut["0"] = true }) })
 	case "slow":
-		out = lateConn{out}
+		out = lateConn{out, 2 * time.Second}
+	case "slower": // but not so much that it is a lie
+		out = lateConn{out, 100 * time.Millisecond}
 	}
 	join(in, out)
 }
 
-type lateConn struct{ net.Conn }
+type lateConn struct {
+	net.Conn
+	by time.Duration
+}
 
 func (c lateConn) Read(b []byte) (int, error) {
 	n, err := c.Conn.Read(b)
-	time.Sleep(2 * time.Second)
+	time.Sleep(c.by)
 	return n, err
 }
 
@@ -97,6 +102,24 @@ func TestSlowFromTheStart(t *testing.T) {
 		time.Sleep(10 * time.Second)
 		if got := w.path("a1"); !slices.Equal(got, []string{"g1"}) {
 			t.Errorf("goes through %q", got)
+		}
+	})
+}
+
+// Who says that nobody is between, and is slower than the way a host has, does
+// not draw it: the number of hosts is only a word, the time is measured.
+func TestShorterButSlower(t *testing.T) {
+	in(t, func(t *testing.T, w *world) {
+		w.add("g1", "0", "a").start()
+		w.add("a1", "a", "b").start()
+		w.add("b1", "b").start()
+		w.settle(time.Minute)
+		w.add("bad", "0", "b").lie("slower")
+		w.hosts["b1"].relay.Learn(w.list())
+		ups := w.allUps()
+		time.Sleep(time.Hour)
+		if n := w.allUps() - ups; n != 0 {
+			t.Errorf("%d changes of way, now through %q", n, w.path("b1"))
 		}
 	})
 }
@@ -483,7 +506,7 @@ func (w *world) offersOfRaw(response string) []offer {
 		_, _ = io.WriteString(in, response)
 	}()
 	defer func() { _ = bad.listen.Close() }()
-	return a.relay.offers(context.Background())
+	return a.relay.offers(context.Background(), moreOffers)
 }
 
 // A load that large would end the program where it is doubled.

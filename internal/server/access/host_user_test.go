@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"maps"
 	"net/http"
@@ -95,11 +96,16 @@ var openWithHostUser = lines(`
 `)
 
 // testedElsewhere are routes that find nothing to do in this test.
-// TestRunsAsTheUserOfTheRole in internal/operations has them.
+// TestRunsAsTheUserOfTheRole in internal/operations and
+// TestFilesInStepsAsTheHostUser have them.
 var testedElsewhere = lines(`
 	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
 	POST /api/v1/projects/:pid/dispatch
 	POST /api/v1/projects/:pid/package_updates/install
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/preview-token
+	GET /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id/finish
 `)
 
 func lines(list string) map[string]bool {
@@ -352,7 +358,15 @@ var arriveAs = map[string]string{
 	"GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws":        "PROCESS_OPEN",
 	"GET /api/v1/projects/:pid/hosts/:hid/containers/:cid/logs":     "PROCESS_OPEN",
 	"POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/restart": "RPC exec",
-	"exec": "RPC exec",
+	"GET /api/v1/projects/:pid/agents/:agent_id/fs/list":            "RPC list_dir",
+	"GET /api/v1/projects/:pid/agents/:agent_id/fs/read":            "FILE_READ",
+	"PUT /api/v1/projects/:pid/agents/:agent_id/fs/write":           "FILE_WRITE",
+	"POST /api/v1/projects/:pid/agents/:agent_id/fs/archive":        "FILE_ARCHIVE",
+	"DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove":       "RPC delete",
+	"POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads":        "FILE_UPLOAD",
+	"exec":    "RPC exec",
+	"fs_list": "RPC list_dir",
+	"fs_read": "FILE_READ",
 }
 
 // Whoever has a role that names a user of the hosts gets nothing done there with
@@ -385,6 +399,98 @@ func TestNothingArrivesWithoutTheHostUser(t *testing.T) {
 			t.Errorf("%s by an administrator: %v arrived, want %q: %s", name, all[name].arrived, want, all[name].answer)
 		}
 	}
+}
+
+// What takes several calls stays with the user of the host: the parts of an
+// upload, and a preview link, which has no session.
+func TestFilesInStepsAsTheHostUser(t *testing.T) {
+	s := newAgentServer(t)
+	li := s.hostUserSession(t)
+	a := &arrivals{seen: map[string]bool{}}
+	sess := s.connect(t, s.here)
+	must(t, s.db.Hosts().SetAgentSupport(t.Context(), s.here.host.AgentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeatureRunAsUser, "file_upload_parts"}}))
+	go serve(sess, a.receive)
+	a.quiet(t)
+	files := "/api/v1/projects/" + s.here.id + "/agents/" + s.here.host.AgentID + "/fs/"
+	call := func(method, path, token, body string) (int, map[string]any) {
+		t.Helper()
+		w := s.do(method, path, token, body)
+		out := map[string]any{}
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out
+	}
+	only := func(what string, want ...string) {
+		t.Helper()
+		if got := a.take(); !slices.Equal(got, want) {
+			t.Errorf("%s: %v arrived, want %q", what, got, want)
+		}
+	}
+
+	code, up := call(http.MethodPost, files+"uploads", li, `{"path":"/srv/f","size":3}`)
+	id, _ := up["transfer_id"].(string)
+	if code != http.StatusCreated || id == "" {
+		t.Fatalf("start: %d %v", code, up)
+	}
+	only("start", "as deploy: FILE_UPLOAD")
+	if code, up = call(http.MethodGet, files+"uploads/"+id, li, ""); code != http.StatusOK {
+		t.Errorf("status: %d %v", code, up)
+	}
+	for _, what := range a.take() {
+		if what != "as deploy: FILE_UPLOAD" {
+			t.Errorf("status: %q arrived", what)
+		}
+	}
+	code, up = call(http.MethodPut, files+"uploads/"+id+"?offset=0&chain="+strings.Repeat("00", 32), li, "abc")
+	if code != http.StatusOK {
+		t.Errorf("part: %d %v", code, up)
+	}
+	only("part", "as deploy: FILE_UPLOAD")
+	code, up = call(http.MethodPost, files+"uploads/"+id+"/finish", li, "{}")
+	for wait := time.Now(); up["status"] != "done"; code, up = call(http.MethodGet, files+"uploads/"+id, li, "") {
+		if code >= 300 || time.Since(wait) > 10*time.Second {
+			t.Fatalf("finish: %d %v", code, up)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	only("finish", "as deploy: FILE_UPLOAD")
+
+	code, link := call(http.MethodPost, files+"preview-token", li, `{"path":"/srv/f"}`)
+	address, _ := link["url"].(string)
+	if code != http.StatusOK || !strings.Contains(address, "&as=deploy&") && !strings.Contains(address, "?as=deploy&") {
+		t.Fatalf("preview link: %d %v", code, link)
+	}
+	call(http.MethodGet, address, "", "")
+	only("preview", "as deploy: FILE_READ", "as deploy: RPC stat")
+	for _, other := range []string{"", "as=&", "as=root&"} {
+		if code, _ := call(http.MethodGet, strings.Replace(address, "as=deploy&", other, 1), "", ""); code != http.StatusUnauthorized {
+			t.Errorf("preview with %q instead of the user: %d", other, code)
+		}
+		if got := a.take(); len(got) != 0 {
+			t.Errorf("preview with %q: %v arrived", other, got)
+		}
+	}
+}
+
+// receive is answer for an agent that takes uploads.
+func (a *arrivals) receive(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+	var as v2pb.AsUserRequest
+	if hdr.GetType() != v2pb.StreamType_STREAM_TYPE_AS_USER || proto.Unmarshal(hdr.GetMetadata(), &as) != nil || as.GetType() != v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD {
+		a.answer(hdr, stream)
+		return
+	}
+	a.add("as " + as.GetUser() + ": FILE_UPLOAD")
+	reply := &v2pb.FileUploadReply{Target: &v2pb.FileUploadTarget{}}
+	var req v2pb.FileUploadRequest
+	_ = proto.Unmarshal(as.GetMetadata(), &req)
+	switch {
+	case req.GetPart() != nil:
+		for ch := new(v2pb.FileChunk); !ch.GetEof() && link.ReadFrame(stream, ch) == nil; {
+			reply.ReceivedBytes += int64(len(ch.GetData()))
+		}
+	case req.GetFinish() != nil:
+		reply.Done = true
+	}
+	_ = link.WriteFrame(stream, reply)
 }
 
 func (s *agentServer) checkHostUser(t *testing.T, name, need string, r result) {

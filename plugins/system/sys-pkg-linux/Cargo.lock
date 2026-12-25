@@ -348,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "sys-pkg-linux"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "collector",
  "extism-pdk",

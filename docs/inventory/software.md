@@ -114,8 +114,9 @@ many programs use for everything.
 
 **A log can hold passwords and keys**, and everyone with `files:read` sees them. With a
 [policy](../host-inventory.md#policy) that masks values, what looks like a secret in a line
-is masked, such as `password=…`. Others stay: a secret without a name before it, one that goes
-over several lines, or one the policy does not know. Masking is no reason to log secrets.
+is masked, such as `password=…`, and a private key in all its lines. Others stay: a secret without
+a name before it, another one over several lines, the rest of a private key whose first line is not
+among the lines read or that has a forged last line within it, or one the policy does not know. Masking is no reason to log secrets.
 
 A line is cut at 8 KiB, and all together have 2 MiB at most; older ones are then left
 out, and the page says so. It says so too when a busy container writes over 1000 lines
@@ -267,7 +268,9 @@ definitions of the antivirus.
 
 **Check files** compares each installed file with the checksums of the package
 manager. It runs only when you ask, as it reads all these files: 26 seconds on
-a host with 838 packages. After 80 seconds it stops and stores nothing.
+a host with 838 packages, 83 on a desktop. After 4 minutes it stops and stores
+nothing. A proxy in front of the server may end the request sooner;
+the check goes on, and its result is there when you open the page again.
 
 - Only the **content** of files in `bin`, `sbin`, `lib*`, `opt` and `boot`
   counts, not configuration, permissions, times or missing files.

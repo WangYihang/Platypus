@@ -59,12 +59,12 @@ describe("<UserMenu>", () => {
 
         const links = screen.getAllByRole("link").filter((a) => a.getAttribute("target") === "_blank");
         expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("rel")])).toEqual([
-            ["官网", "https://platypus.execve.workers.dev/zh/", "noreferrer"],
+            ["官网", "https://platypus.overflow.host/zh/", "noreferrer"],
             ["GitHub", "https://github.com/WangYihang/Platypus", "noreferrer"],
             ["反馈问题", "https://github.com/WangYihang/Platypus/issues/new/choose", "noreferrer"],
         ]);
         await setLanguage("en-US");
-        expect(await screen.findByRole("link", { name: "Website" })).toHaveAttribute("href", "https://platypus.execve.workers.dev/");
+        expect(await screen.findByRole("link", { name: "Website" })).toHaveAttribute("href", "https://platypus.overflow.host/");
     });
 
     it.each([

@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
 
 import { pointerAt } from "./PointerMark";
+import { updateOf } from "./picture";
 import { DesktopRecording, type Range, inputOf } from "./recording";
 
 it("reads the pointer and the keys, and leaves out a line that was cut off", () => {
-    const { pointer, keys } = inputOf(
+    const [{ pointer, keys }] = inputOf(
         [
             '[1,0,"move",1,2]', '[5,0,"buttons",3,4,1]', '[6,0,"move",5,6]', '[7,0,"buttons",5,6,0]', '[8,0,"down",120,"x"]', '[9,0,"up",120]',
             '[10,0,"paste","hi"]', '[11,0,"paste",{"bytes":70000,"sha256":"00"}]', '[12,0,"mo',
@@ -14,6 +15,21 @@ it("reads the pointer and the keys, and leaves out a line that was cut off", () 
     expect(keys.map((k) => (k.kind === "paste" ? k.text : k.kind))).toEqual(["down", "up", "hi", "70000 bytes"]);
     expect(pointerAt(pointer, 0)).toBeNull();
     expect(pointerAt(pointer, 6)).toEqual({ x: 5, y: 6, down: true, clicked: { x: 3, y: 4, ago: 1 } });
+});
+
+it("keeps apart what the owner and each guest did", () => {
+    const people = inputOf(
+        [
+            '[1,0,"buttons",3,4,1]', '[2,1,"begin","lina"]', '[3,1,"move",5,6]', '[4,1,"down",120,"x"]', '[5,0,"down",121,"y"]', '[6,1,"end"]', '[7,1,"begin","bo"]',
+        ].join("\n"),
+    );
+    expect(people.map(({ name, from, until, pointer, keys }) => [name, from, until, pointer.map((p) => p.buttons), keys.length])).toEqual([
+        [undefined, 0, Infinity, [1], 1], ["lina", 2, 6, [0], 1], ["bo", 7, Infinity, [], 0],
+    ]);
+});
+
+it("cuts an update into its messages", () => {
+    expect(updateOf(new Uint8Array([2, 0, 0, 0, 7, 8, 0, 0, 0, 0, 1, 0, 0, 0, 9])).map((m) => [...m])).toEqual([[7, 8], [], [9]]);
 });
 
 it("shows no click for the wheel", () => {

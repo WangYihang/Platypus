@@ -1,9 +1,39 @@
+import type RFBType from "@novnc/novnc";
+
 import { typeText } from "./keysym";
-import { type Desktop, type Events, QUALITIES, type Quality, type Viewer, socketFor } from "./viewer";
+import { type Desktop, type Events, type Keys, QUALITIES, type Quality, type Viewer, socketFor } from "./viewer";
 
 const CONTROL = 0xffe3;
 const LETTER_V = 0x76;
 const CAPS_LOCK = 0xffe5;
+const TEXT = 1;
+const NOTIFY = 1 << 27;
+
+export function pressPaste(rfb: RFBType) {
+    rfb.sendKey(CONTROL, "ControlLeft", true);
+    rfb.sendKey(LETTER_V, "KeyV");
+    rfb.sendKey(CONTROL, "ControlLeft", false);
+}
+
+/** What a browser cannot type into rfb by itself. */
+export const vncKeys = (rfb: RFBType): Keys => ({
+    ctrlAltDel: () => rfb.sendCtrlAltDel(),
+    type: (text) => {
+        // QEMU leaves it to the browser that Caps Lock turns letters round. It
+        // stays off: noVNC sets it as on the user's keyboard at the next key.
+        if (rfb._remoteCapsLock) {
+            rfb.sendKey(CAPS_LOCK, "CapsLock");
+            rfb._remoteCapsLock = null;
+        }
+        return typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down));
+    },
+    paste: (text) => {
+        rfb.clipboardPasteFrom(text);
+        pressPaste(rfb);
+    },
+    // As in clipboardPasteFrom.
+    latinOnly: () => !(rfb._clipboardServerCapabilitiesFormats[TEXT] && rfb._clipboardServerCapabilitiesActions[NOTIFY]),
+});
 
 /** Shows a desktop in an element. */
 export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Quality, on: Events): Promise<Viewer> {
@@ -37,22 +67,7 @@ export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Qualit
             closed = true;
         },
         focus: () => rfb.focus(),
-        ctrlAltDel: () => rfb.sendCtrlAltDel(),
-        type: (text) => {
-            // QEMU leaves it to the browser that Caps Lock turns letters round. It
-            // stays off: noVNC sets it as on the user's keyboard at the next key.
-            if (rfb._remoteCapsLock) {
-                rfb.sendKey(CAPS_LOCK, "CapsLock");
-                rfb._remoteCapsLock = null;
-            }
-            return typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down));
-        },
-        paste: (text) => {
-            rfb.clipboardPasteFrom(text);
-            rfb.sendKey(CONTROL, "ControlLeft", true);
-            rfb.sendKey(LETTER_V, "KeyV");
-            rfb.sendKey(CONTROL, "ControlLeft", false);
-        },
         setQuality,
+        ...vncKeys(rfb),
     };
 }

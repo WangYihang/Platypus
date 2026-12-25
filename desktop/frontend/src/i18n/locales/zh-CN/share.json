@@ -1,0 +1,142 @@
+{
+    "button": {
+        "share": "共享",
+        "shared": "共享中",
+        "sharedWith_other": "共享中 · {{count}} 人"
+    },
+    "popover": {
+        "title": {
+            "terminal": "共享这个终端",
+            "desktop": "共享这个桌面"
+        },
+        "what": {
+            "terminal": "打开链接的人会看到当前屏幕和之后的全部输出，看不到更早的内容。对方需要登录，并有权查看这台主机和录像。",
+            "desktop": "打开链接的人会看到整个屏幕，包括共享期间出现的所有窗口、通知和程序。对方需要登录，并有权查看这台主机和录像。"
+        },
+        "typing": {
+            "terminal": "输入需要你同意。角色指定了主机用户的人，只能在以该用户身份运行的终端中输入。",
+            "desktop": "使用键盘和鼠标需要你同意，对方还需要有打开远程桌面的权限。"
+        },
+        "link": "共享链接",
+        "start": "开始共享",
+        "stop": "停止共享"
+    },
+    "owner": {
+        "asks": {
+            "terminal": "<name/> 请求在这个终端中输入",
+            "desktop": "<name/> 请求使用键盘和鼠标"
+        },
+        "types": {
+            "terminal": "<name/> 可以在这个终端中输入",
+            "desktop": "<name/> 可以用当前登录的账户操作键盘和鼠标。你的按键和点击优先。"
+        },
+        "allow": {
+            "terminal": "允许输入",
+            "desktop": "允许操作"
+        },
+        "takeBack": {
+            "terminal": "收回输入权限",
+            "desktop": "收回操作权限"
+        },
+        "looksOn": "{{names}} 正在查看",
+        "refuse": "拒绝",
+        "asksHidden": "{{name}} 请求在 {{terminal}} 的终端中输入",
+        "show": "查看"
+    },
+    "act": {
+        "restart_service": "<name/> 正在重启服务 <target/>（{{time}}）",
+        "stop_service": "<name/> 正在停止服务 <target/>（{{time}}）",
+        "restart_container": "<name/> 正在重启容器 <target/>（{{time}}）",
+        "stop_container": "<name/> 正在停止容器 <target/>（{{time}}）",
+        "delete_container": "<name/> 正在删除容器 <target/>（{{time}}）",
+        "install_updates": "<name/> 正在安装更新（{{time}}）",
+        "restart_host": "<name/> 正在重启这台主机（{{time}}）",
+        "upgrade_agent": "<name/> 正在升级 agent，连接可能会断开（{{time}}）",
+        "stop_agent": "<name/> 正在停止 agent，连接会断开（{{time}}）",
+        "remove_host": "<name/> 正在移除这台主机，连接会断开（{{time}}）",
+        "archive_host": "<name/> 正在归档这台主机，连接会断开（{{time}}）"
+    },
+    "actClose": "关闭这条提示",
+    "actHidden": "有人正在操作 {{host}}",
+    "guest": {
+        "title": {
+            "terminal": "{{owner}} 在 <host/> 上的终端",
+            "desktop": "{{owner}} 在 <host/> 上的远程桌面"
+        },
+        "barred": {
+            "terminal": "你正在查看；你的角色指定了主机用户，而这个终端以其他用户身份运行，因此不能输入",
+            "desktop": "你正在查看；你的角色指定了主机用户，因此不能操作"
+        },
+        "asks": {
+            "terminal": "已请求输入，等待 {{owner}} 同意",
+            "desktop": "已请求操作，等待 {{owner}} 同意"
+        },
+        "types": {
+            "terminal": "你可以输入",
+            "desktop": "你可以使用键盘和鼠标，{{owner}} 的操作优先"
+        },
+        "otherTypes": {
+            "terminal": "{{name}} 正在输入",
+            "desktop": "{{name}} 正在操作"
+        },
+        "ask": {
+            "terminal": "请求输入",
+            "desktop": "请求操作"
+        },
+        "stop": {
+            "terminal": "停止输入",
+            "desktop": "停止操作"
+        },
+        "last": {
+            "terminal": {
+                "refused": "{{owner}} 拒绝了你的输入请求",
+                "taken_back": "{{owner}} 收回了你的输入权限",
+                "replaced": "{{owner}} 改为允许其他人输入",
+                "no_access": "你无权在这台主机上输入",
+                "owner_away": "{{owner}} 的页面已断开，暂时不能输入"
+            },
+            "desktop": {
+                "refused": "{{owner}} 拒绝了你的操作请求",
+                "taken_back": "{{owner}} 收回了你的操作权限",
+                "replaced": "{{owner}} 改为允许其他人操作",
+                "no_access": "你无权操作这台主机的桌面",
+                "owner_away": "{{owner}} 的页面已断开，暂时不能操作"
+            }
+        },
+        "recorded": {
+            "terminal": "会话有录像；获准输入后，你输入的所有内容也会记录。",
+            "desktop": "桌面有录像；获准操作后，你输入和点击的所有内容也会记录。"
+        },
+        "notRecorded": {
+            "terminal": "会话没有录像。",
+            "desktop": "桌面没有录像。"
+        },
+        "containerTitle": "{{owner}} 在 <host/> 的容器 {{container}} 中的终端",
+        "untitled": "共享的会话",
+        "connecting": "正在连接…",
+        "looks": "你正在查看",
+        "askLater": "被拒绝后 30 秒可以再次请求",
+        "withdraw": "撤回请求",
+        "leave": "离开",
+        "size": "终端大小由 {{owner}} 的窗口决定（{{columns}} × {{rows}}）。"
+    },
+    "over": {
+        "ended": {
+            "terminal": "终端已结束",
+            "desktop": "桌面已结束"
+        },
+        "no_access": {
+            "terminal": "你不再有权查看这个终端",
+            "desktop": "你不再有权查看这个桌面"
+        },
+        "unshared": "{{owner}} 停止了共享",
+        "unseen": "{{owner}} 的页面已断开，无法显示谁在查看",
+        "accessWhy": "你已退出登录，或你的权限已更改。",
+        "none": "这里没有打开的终端或桌面，或者没有共享",
+        "noneWhy": "可能已经结束，或者已停止共享。请向对方确认。",
+        "refused": "现在无法查看",
+        "full": "已有 10 人正在查看。",
+        "fullOrUnseen": "已有 10 人正在查看，或者不是在网页中打开的，无法显示谁在查看。",
+        "hosts": "查看主机"
+    }
+}

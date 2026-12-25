@@ -8,6 +8,7 @@ import DataList, { type DataListItem } from "@/components/DataList";
 import DataTable, { type ServerColumn } from "@/components/DataTable";
 import Disclosure from "@/components/Disclosure";
 import InlineError from "@/components/InlineError";
+import Mono from "@/components/Mono";
 import PageShell from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
@@ -146,6 +147,11 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
                     parts={{ time: <RelativeTime value={new Date(task.created_at_ms)} /> }}
                 />
             </span>
+            {task.host_user && (
+                <span>
+                    <Trans k="common:asHostUser" values={{ user: task.host_user }} parts={{ user: <Mono /> }} />
+                </span>
+            )}
             {!!task.finished_at_ms && (
                 <span>{t("tasks:took", { time: formatSeconds(Math.max(1, (task.finished_at_ms - task.created_at_ms) / 1000)) })}</span>
             )}

@@ -7,7 +7,7 @@ it("keeps the keys of the desktop from the shortcuts of the page", () => {
     document.body.append(canvas);
     const [page, sent] = [vi.fn(), vi.fn()];
     window.addEventListener("keydown", page);
-    new Controls(canvas).to = sent;
+    new Controls(canvas).control(sent);
     canvas.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyK", key: "k", ctrlKey: true, bubbles: true, cancelable: true }));
     expect(sent).toHaveBeenCalledOnce();
     expect(page).not.toHaveBeenCalled();

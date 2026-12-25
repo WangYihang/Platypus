@@ -429,12 +429,27 @@ export const NotifyEvent = {
     // An inspection changed, or a run of one began or ended; data is
     // ProjectPayload.
     InspectionsChanged: "inspections_changed",
+    // Somebody is about to do something to a host where others have a terminal
+    // open; data is HostActPayload.
+    HostAct: "host.act",
 } as const;
 
 export interface BulkTaskUpdatedPayload {
     project_id: string;
     task_id: string;
     kind: string;
+}
+
+/** internal/operations/tell_workers.go */
+export interface HostActPayload {
+    project_id: string;
+    host_id: string;
+    user_id: string;
+    username: string;
+    action: string;
+    /** The service or container. */
+    target?: string;
+    at: number;
 }
 
 /** Says only that something of a project changed: ask the server what. */

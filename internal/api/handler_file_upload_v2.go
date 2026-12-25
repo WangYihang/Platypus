@@ -67,6 +67,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			return
 		}
 		defer done()
+		deps = deps.on(files)
 		dstPath := c.Query("path")
 		if dstPath == "" {
 			badRequest(c, "path query param required")

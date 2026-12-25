@@ -7019,7 +7019,9 @@ definitions:
       kind:
         enum:
         - terminal
+        - shared_terminal
         - desktop
+        - shared_desktop
         - download
         - upload
         - command
@@ -7920,6 +7922,98 @@ definitions:
       ttl_seconds:
         example: 86400
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.LogEntry:
+    properties:
+      cut:
+        description: 'Cut: it was longer.'
+        type: boolean
+      source:
+        description: Source is the program, the file or the container.
+        type: string
+      text:
+        type: string
+      time:
+        description: Time is by the clock of the host, RFC 3339, or "" when it has
+          none.
+        type: string
+    required:
+    - source
+    - text
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.LogSearchEnd:
+    properties:
+      entries:
+        type: integer
+      hosts:
+        type: integer
+      masked_values:
+        description: MaskedValues is how many secrets the inventory policy masked.
+        type: integer
+    required:
+    - entries
+    - hosts
+    - masked_values
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.LogSearchHost:
+    properties:
+      agent_id:
+        type: string
+      code:
+        description: |-
+          Code is no_journal, no_file, not_a_file, not_readable, no_container,
+          no_tool, not_reached (the search ended before its turn), or that of an error.
+        type: string
+      entries:
+        description: Entries are the newest first; those without a time come last.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogEntry'
+        type: array
+      error:
+        type: string
+      from:
+        description: From and Until are what was searched of a partial host, where
+          known.
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+      own_only:
+        description: 'OwnOnly: the agent may not read the entries of others in the
+          journal.'
+        type: boolean
+      skipped:
+        description: 'Skipped: there are files compressed in another way than gzip.'
+        type: boolean
+      state:
+        description: |-
+          State is done; partial, when Stopped says why not everything was
+          searched; or failed, when Code says why.
+        enum:
+        - done
+        - partial
+        - failed
+        type: string
+      stopped:
+        description: |-
+          Stopped is entries or bytes (there are more), read (the files are too
+          large), time or error.
+        enum:
+        - entries
+        - bytes
+        - read
+        - time
+        - error
+        type: string
+      until:
+        type: string
+    required:
+    - agent_id
+    - entries
+    - host_id
+    - hostname
+    - state
     type: object
   github_com_WangYihang_Platypus_internal_operations.MarkNetworkMachineRequest:
     properties:
@@ -14985,6 +15079,56 @@ definitions:
     - entries
     - paged
     type: object
+  internal_api.logSearchBody:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      name:
+        description: |-
+          Name is a service of the journal (may be empty), the path of a file, or the
+          name of a container.
+        example: /var/log/nginx/error.log
+        type: string
+      selector:
+        description: Selector is how the hosts were chosen, for the activity log only.
+        example: tag=web
+        type: string
+      since:
+        example: "2026-01-31T07:00:00Z"
+        type: string
+      source:
+        enum:
+        - journal
+        - file
+        - container
+        example: file
+        type: string
+      text:
+        example: A-10023
+        type: string
+      until:
+        example: "2026-01-31T08:00:00Z"
+        type: string
+    required:
+    - agent_ids
+    - since
+    - source
+    - text
+    - until
+    type: object
+  internal_api.logSearchEvent:
+    properties:
+      code:
+        type: string
+      error:
+        type: string
+      host:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchHost'
+      result:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.LogSearchEnd'
+    type: object
   internal_api.loginRequest:
     properties:
       code:
@@ -20435,10 +20579,15 @@ paths:
         in: query
         name: recorded
         type: boolean
-      - description: With true, a text message comes every 5 seconds as long as the
-          agent answers; those of the desktop are binary
+      - description: 'With true, a text message {type: alive} comes every 5 seconds
+          as long as the agent answers; those of the desktop are binary'
         in: query
         name: alive
+        type: boolean
+      - description: 'Also send one text message, {id}, with the ID by which the desktop
+          can be shared: see share_terminal'
+        in: query
+        name: tell_id
         type: boolean
       - description: 'For RDP: the SHA-256 in hex of the certificate that the user
           accepts. One that nobody accepted ends the desktop with desktop_certificate:
@@ -22561,7 +22710,8 @@ paths:
         To the server: "1" is the size as {"columns": 80, "rows": 24}, which has to come
         first and again when it changes; "0" is what the user types.
         From the server: "4" is the shell that started, once; "0" is output. Ignore
-        other kinds: "2" and "3" are file transfers of the web UI.
+        other kinds: "2" and "3" are file transfers of the web UI, "6" is for sharing the
+        terminal there.
         When the shell exits, the WebSocket closes with code 1000 and the reason
         "exit:" and the exit code, such as "exit:7"; -1 is a shell that a signal ended.
         Other ends: 1012 the server restarts, 4001 the shell did not start, 4002 the
@@ -29538,10 +29688,10 @@ paths:
   /api/v1/projects/{pid}/hosts/{hid}/package-audit/check-files:
     post:
       description: |-
-        Has the package manager read every installed file, which can take over a
-        minute, and stores which programs and libraries differ, as items of the types
+        Has the package manager read every installed file, which can take
+        minutes, and stores which programs and libraries differ, as items of the types
         file_check and changed_file. They stay until the next check. A check that
-        fails or takes too long stores nothing. Rate limited.
+        fails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.
       operationId: check_host_package_files
       parameters:
       - description: Project ID
@@ -29572,8 +29722,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: nothing collected yet, plugin missing or too old, or collection
-            disabled by policy
+          description: nothing collected yet, plugin missing or too old, a check is
+            running, or collection disabled by policy
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":
@@ -33852,6 +34002,84 @@ paths:
       - inventory
       x-permissions:
       - inventory:read
+  /api/v1/projects/{pid}/logs/search:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Looks for a text, upper and lower case alike, in the journal, in a file with its
+        rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+        over at most 7 days. The logs are read on the hosts now, and nothing of them is
+        stored. The answer has a line of JSON with host for each host as it is done; the
+        last line has result, or error and code. A search that fails before the first line
+        answers with a status as usual. Closing the request ends it on the hosts too. A
+        host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+        give at most 5000 entries; stopped says when there is more. Secrets are masked by
+        the inventory policy before the text is compared. The text is kept in the activity
+        log, for those with inventory:history. One search runs per person. Needs files:read.
+        Rate limited.
+      operationId: search_logs
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: What to look for, and where
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.logSearchBody'
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: one per line
+          schema:
+            $ref: '#/definitions/internal_api.logSearchEvent'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: another search of yours is running (already_running)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: too many searches are running (unavailable)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Search the logs of many hosts
+      tags:
+      - files
+      x-example:
+        agent_ids:
+        - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        name: /var/log/nginx/error.log
+        selector: tag=web
+        since: "2026-01-31T07:00:00Z"
+        source: file
+        text: A-10023
+        until: "2026-01-31T08:00:00Z"
+      x-permissions:
+      - files:read
   /api/v1/projects/{pid}/members:
     get:
       description: Needs projects:read.
@@ -36431,6 +36659,107 @@ paths:
       x-permissions:
       - hosts:read
       x-web-ui: true
+  /api/v1/projects/{pid}/shared/{id}:
+    delete:
+      description: Who has it open reads your user name. Needs projects:settings.
+      operationId: end_terminal
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the terminal or desktop, from list_host_work
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: it is not open
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End the terminal or desktop of somebody else
+      tags:
+      - agents
+      x-permissions:
+      - projects:settings
+  /api/v1/projects/{pid}/shared/{id}/ws:
+    get:
+      description: |-
+        A WebSocket for the web UI, with the token as for open_terminal. A binary message
+        from the server is output, first the screen as it is; one to the server is what
+        the guest types, which is dropped unless the owner allowed it. A text message is
+        JSON: the server sends "about" (whose terminal it is), "size" and "state" (who
+        types, and what you may do); the guest sends {"type": "ask"} to ask to type and
+        {"type": "stop"} to give that back, and {"type": "redraw"} for the whole screen
+        again. It closes with code 4010 and the reason
+        "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
+        invited, and the page of the owner is gone), and with 4004 when your access ends.
+        Without a WebSocket it says why you may not look on.
+        Of a desktop, a binary message is one update of the picture: messages of RFB,
+        each after its length in 32 bits (little-endian), as one frame of zstd. What the
+        guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
+        {"type": "pointer"} is where the owner's pointer is, or that of the guest "name", and
+        {"type": "alive"} comes every 5 seconds as long as the agent answers.
+        Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
+        To type needs hosts:exec too, and at a desktop desktops:open instead.
+      operationId: look_on_terminal
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the terminal or desktop, from list_host_work
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: Also if it is not shared; the owner sees your name
+        in: query
+        name: uninvited
+        type: boolean
+      responses:
+        "200":
+          description: 'never: it answers 101 and becomes the WebSocket'
+        "400":
+          description: not a WebSocket
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:read or recordings:read, or with uninvited projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: it is not open, or not shared
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: 10 people look on already, or the owner's page cannot show
+            who looks on, as in the CLI
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Look on at a terminal or desktop that somebody shares
+      tags:
+      - agents
+      x-permissions:
+      - hosts:read
+      - recordings:read
   /api/v1/projects/{pid}/ssh_keys/add:
     post:
       consumes:
@@ -37312,6 +37641,38 @@ paths:
       tags:
       - auth
       x-web-ui: true
+  /api/v1/shared/{id}/owner/ws:
+    get:
+      description: |-
+        A WebSocket for the page of the web UI that opened the terminal or desktop, with the same
+        sign-in. All messages are JSON. The server sends "state": whether it is shared,
+        who looks on, asks to type and may type. The page sends {"type": "share"},
+        "unshare", "take_back", and "allow" or "refuse" with the "guest". While it is
+        not open, nobody else can type.
+      operationId: share_terminal
+      parameters:
+      - description: ID of the terminal or desktop
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      responses:
+        "200":
+          description: 'never: it answers 101 and becomes the WebSocket'
+        "400":
+          description: not a WebSocket
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: you have not opened it
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Share your terminal or desktop
+      tags:
+      - agents
   /api/v1/system-plugins:
     get:
       operationId: list_system_plugins

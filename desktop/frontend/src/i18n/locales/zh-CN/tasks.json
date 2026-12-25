@@ -77,7 +77,12 @@
         "host_rejected": "没有开始：主机已被拒绝。",
         "plugin_not_installed": "这台主机没有安装该插件。",
         "stopped": "没有开始，因为其他主机失败了。",
-        "needs_agent_upgrade": "这台主机的 agent 版本太旧，请先升级。"
+        "needs_agent_upgrade": "这台主机的 agent 版本太旧，请先升级。",
+        "no_such_user": "没有开始：这台主机上找不到角色指定的用户，或者用户目录没有响应。",
+        "user_is_root": "没有开始：在这台主机上，角色指定的用户其实是换了名称的 root。",
+        "cannot_switch_user": "没有开始：这台主机的 agent 不能切换用户。它必须在 Linux、macOS 或 BSD 上以 root 运行。",
+        "bad_user_name": "没有开始：角色指定的用户名无效。",
+        "user_lookup_failed": "没有开始：主机查询角色指定的用户时出错。"
     },
     "offline": "agent 没有连接，什么都没有发出。",
     "installedVersion": "已安装 {{version}}，agent 会重启并使用新版本。",
@@ -230,7 +235,7 @@
         "code": {
             "unsupported": "这里只能更新使用 apt 或 dnf 的 Linux 主机。",
             "busy": "主机上有另一个程序正在安装软件包，稍后再试。",
-            "not_root": "agent 不是以 root 运行，不能安装软件包。",
+            "not_root": "只有 root 能安装软件包。agent 不是以 root 运行，或者你的角色以其他用户的身份工作。",
             "no_security_list": "这台主机的软件源没有说明哪些是安全更新，请对它选择全部更新。",
             "interrupted": "安装到一半就结束了，比如主机重启了。重试时会先修复。",
             "not_back": "更新已装好，但主机重启后 10 分钟内没有回来。"

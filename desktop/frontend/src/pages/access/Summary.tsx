@@ -36,7 +36,7 @@ export default function Summary({ doc, levels, held, describe, projectNames, fro
 
 function where(t: T, doc: AccessDocument, names: ReadonlyMap<string, string>): string[] {
     if (doc.kind === "role") {
-        return [doc.is_global && t("access:summary.global"), doc.is_project && t("access:summary.project")].filter((s) => s !== false && s !== undefined);
+        return [doc.is_global && t("access:summary.global"), doc.is_project && t("access:summary.project"), !!doc.host_user && t("access:hostUser", { user: doc.host_user })].filter((s) => s !== false && s !== undefined);
     }
     if (doc.projects === "all") return [t("access:summary.everywhere")];
     if (!doc.projects?.length) return [t("access:summary.nowhere")];

@@ -80,7 +80,7 @@
 | 数据 | 多久采集一次 |
 |---|---|
 | 服务 | 每 5 分钟（`inventory.services_interval_minutes`） |
-| 登录、SSH 密钥、受监控的文件、网络安全、硬件 | 每小时（`inventory.access_interval_hours`），以及 agent 连接时 |
+| 登录、SSH 密钥、受监控的文件、网络安全、硬件 | 每小时（`inventory.access_interval_hours`），以及 agent 隔了更久再连接时 |
 | 自启动项、容器、凭据文件、更新、Git 仓库 | 每天（`inventory.schedule_interval_hours`） |
 | 安全扫描 | 只在你启动时 |
 

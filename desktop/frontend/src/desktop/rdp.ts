@@ -1,7 +1,6 @@
 import init, { Client, type Pointer } from "./rdp/client";
 import wasm from "./rdp/client_bg.wasm?url";
-import { Controls } from "./rdpControls";
-import { typed } from "./rdpInput";
+import { Controls, rdpKeys } from "./rdpControls";
 import { type Credentials, type Desktop, type Events, type Viewer, socketFor } from "./viewer";
 
 const CERTIFICATE = "desktop_certificate: ";
@@ -34,13 +33,7 @@ export async function openRDP(at: HTMLElement, desktop: Desktop, on: Events): Pr
             shown?.close();
         },
         focus: () => canvas.focus(),
-        // i18n-ignore: codes of a KeyboardEvent
-        ctrlAltDel: () => input.press("ControlLeft", "AltLeft", "Delete"),
-        type: (text) => {
-            const events = typed(text);
-            input.send(events);
-            return events.length;
-        },
+        ...rdpKeys(input),
     };
 }
 
@@ -85,7 +78,7 @@ class Shown {
 
     close() {
         this.ended = true;
-        this.input.to = undefined;
+        this.input.control();
         this.socket.close();
     }
 
@@ -127,7 +120,7 @@ class Shown {
         if (pointer) this.canvas.style.cursor = cursor(pointer);
         if (this.open) return;
         this.open = true;
-        this.input.to = (message) => this.socket.send(message);
+        this.input.control((message) => this.socket.send(message));
         this.onOpen();
     }
 }

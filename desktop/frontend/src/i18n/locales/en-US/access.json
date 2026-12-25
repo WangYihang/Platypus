@@ -83,14 +83,17 @@
         "\"all\" or a list of slugs": "\"all\" or a list of slugs",
         "\"role\" or \"token\"": "\"role\" or \"token\"",
         "text": "text",
-        "a list": "a list"
+        "a list": "a list",
+        "the name of a user, not a number": "the name of a user, not a number"
     },
     "refused": {
         "role with this slug already exists": "A role with this slug already exists.",
         "without projects:settings in this role a project would have no admin: give one of its members another role that has it first": "Without projects:settings in this role a project would have no admin. Give one of its members another role that has it first.",
         "admin role cannot have its admin:* permissions removed": "The admin role cannot lose its admin:* permissions.",
         "builtin role name cannot be changed": "The name of a built-in role cannot be changed.",
-        "builtin role slot affinity cannot be changed": "Where a built-in role can be given cannot be changed."
+        "builtin role slot affinity cannot be changed": "Where a built-in role can be given cannot be changed.",
+        "a role with a user of the hosts can be given in projects only": "A role with a user of the hosts can be given in projects only, not on the whole server.",
+        "a builtin role cannot have a user of the hosts: make a role of your own": "A built-in role cannot have a user of the hosts. Make a role of your own."
     },
     "didYouMean": "{{what}} Did you mean {{name}}?",
     "writtenOut_one": "{{pattern}} is saved as the {{count}} permission there is now: {{list}}. An upgrade adds nothing to it.",
@@ -140,5 +143,8 @@
         "unexpected end of JSON input": "the end is missing.",
         "it must begin with {": "it must begin with {.",
         "it is not UTF-8": "it is not UTF-8."
-    }
+    },
+    "hostUser": "Works on hosts as the user {{user}}",
+    "agentUser": "Works on hosts as the user of the agent, often root",
+    "checkSudo": "Check the sudo rules and the groups of {{user}}. Who may run any command with sudo, or is in the group docker, can still become root."
 }
