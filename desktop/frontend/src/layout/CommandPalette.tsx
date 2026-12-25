@@ -8,7 +8,7 @@ import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { onCloseAutoFocus } from "@/lib/returnFocus";
 import { keyLabel } from "@/lib/shortcuts";
-import { useHostSuggestions } from "@/lib/queries/hosts";
+import { useHostSuggestions, useHostsOfProjects } from "@/lib/queries/hosts";
 import type { Access } from "@/lib/permissions";
 import { readPreference } from "@/lib/preferences";
 import { severalServers } from "@/lib/servers";
@@ -74,6 +74,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
     const query = useDeferredValue(typed);
     const guides = useGuideCommands(query, go);
     const { hosts, more } = useHostSuggestions(project?.id, typed);
+    const elsewhere = useHostsOfProjects(projects, typed, !project);
 
     const { pathname } = useLocation();
 
@@ -108,6 +109,10 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
                     run: () => project && openShell({ projectID: project.id, host: h }),
                 })),
             ...hostCommands,
+            ...elsewhere.flatMap((h) => {
+                const of = projects.find((p) => p.id === h.project_id);
+                return of ? [hostCommand(h, of.name, go(hostHref(of.slug, h.id)))] : [];
+            }),
             ...projects
                 .filter((p) => p.id !== project?.id)
                 .map((p) => ({
@@ -157,7 +162,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
         ];
         // The callbacks only change with the shell around them.
         // oxlint-disable-next-line react/exhaustive-deps
-    }, [t, project, projects, access, hosts, hostID, servers, activeServer, query, pathname]);
+    }, [t, project, projects, access, hosts, elsewhere, hostID, servers, activeServer, query, pathname]);
 
     return (
         <CommandMenu

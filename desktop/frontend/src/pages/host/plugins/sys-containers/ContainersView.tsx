@@ -109,7 +109,7 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                     <Section title={t("system:shared.coverage")}>
                         <div className="grid gap-3">
                             <p className="text-text-secondary">{t("collected:containers.coverage")}</p>
-                            <Unread warnings={audit.warnings} of="container" />
+                            <Unread audit={audit} of="container" />
                         </div>
                     </Section>
                 </>

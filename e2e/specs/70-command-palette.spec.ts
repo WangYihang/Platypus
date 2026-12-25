@@ -28,6 +28,8 @@ test("goes to pages, hosts, views and projects", async ({ page }) => {
         ["server status", "Server status", "/admin/server"],
         ["staging", "Staging", "/projects/staging/overview"],
     ]) {
+        // A project opens at the section of the page that is shown.
+        if (label === "Staging") await expect(page.getByRole("heading", { level: 1, name: "Server status" })).toBeVisible();
         await search(page, query);
         await expect(selected(page)).toContainText(label);
         await expect(selected(page)).toBeInViewport({ ratio: 1 });
@@ -35,6 +37,13 @@ test("goes to pages, hosts, views and projects", async ({ page }) => {
         await expect(page).toHaveURL(url);
         await expect(page.getByRole("dialog")).toHaveCount(0);
     }
+    // Outside of a project too.
+    await page.goto("/projects");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await search(page, "web-fra");
+    await expect(selected(page)).toContainText("web-fra-01");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${H}/host-web/info`);
 });
 
 test("a longer list scrolls back to the best match as one types", async ({ page }) => {

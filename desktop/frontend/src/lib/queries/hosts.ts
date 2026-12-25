@@ -5,6 +5,7 @@ import { useLocation, useMatch } from "react-router-dom";
 import type { FilterLook, FilterValues } from "@/components/DataTable";
 
 import {
+    type Host,
     type HostQuery,
     getHost,
     listHostFilters,
@@ -140,6 +141,23 @@ export function useHostSuggestions(projectID: string | undefined, text = "", ena
     }, [first.data, more, found]);
     return { hosts, more };
 }
+
+const MAX_PROJECTS = 10;
+
+/** Hosts that match a typed text, of the first projects, for a page outside of any. */
+export function useHostsOfProjects(projects: readonly { id: string }[], text: string, enabled: boolean) {
+    const q = useDebouncedValue(text, 200).trim().toLowerCase();
+    return useQueries({
+        queries: projects.slice(0, MAX_PROJECTS).map(({ id }) => ({
+            queryKey: qk.hostSuggestions(id, q),
+            queryFn: () => listHostPage(id, { q, sort: "hostname" }),
+            enabled: enabled && q !== "",
+        })),
+        combine: hostsOf,
+    });
+}
+
+const hostsOf = (results: { data?: { items: Host[] } }[]) => results.flatMap((r) => r.data?.items ?? []);
 
 /** What the host list can be filtered by, with counts. */
 export function useHostFilters(projectID: string, refetchInterval?: number) {
