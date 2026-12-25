@@ -24,6 +24,8 @@ const (
 	maxScreen = 256 << 10
 	// noScreen is what the guest sees when there was no answer.
 	noScreen = "\x1b[2m[the screen so far could not be read]\x1b[0m\r\n"
+	// clearTerminal resets the guest's: they may have an older screen.
+	clearTerminal = "\x1bc"
 )
 
 type shareMessage struct {
@@ -96,7 +98,8 @@ func (s *sharedTerminal) Begin(g *share.Guest) {
 	screen := noScreen
 	if err == nil {
 		select {
-		case screen = <-answer:
+		case drawn := <-answer:
+			screen = clearTerminal + drawn
 		case <-time.After(screenWait):
 		case <-s.ctx.Done():
 		}

@@ -22,6 +22,7 @@ type Guest struct {
 
 	// Under mu of the share.
 	from  bool // gets the output
+	draws bool // Begin runs, or will
 	asks  bool
 	again time.Time // no question before that
 	last  string    // what became of their right to type
@@ -161,7 +162,7 @@ func (s *Share) Join(p Person, uninvited bool) (*Guest, error) {
 		return nil, err
 	}
 	s.lastID++
-	g := &Guest{queue: newQueue(), share: s, person: p, id: s.lastID, uninvited: !s.shared}
+	g := &Guest{queue: newQueue(), share: s, person: p, id: s.lastID, uninvited: !s.shared, draws: true}
 	s.guests = append(s.guests, g)
 	g.push(text(s.About))
 	s.tell()
@@ -251,7 +252,24 @@ func (g *Guest) From() {
 }
 
 // Start gives g the screen at the point of From.
-func (g *Guest) Start(screen []byte) { g.release(Message{Data: screen}) }
+func (g *Guest) Start(screen []byte) {
+	g.share.mu.Lock()
+	g.draws = false
+	g.share.mu.Unlock()
+	g.release(Message{Data: screen})
+}
+
+// Redraw gives g the screen again: the owner's window grew, and shows lines from
+// before g came.
+func (g *Guest) Redraw() {
+	g.share.mu.Lock()
+	defer g.share.mu.Unlock()
+	if g.draws {
+		return
+	}
+	g.draws = true
+	time.AfterFunc(redrawPause, func() { g.share.Begin(g) })
+}
 
 func (s *Share) guest(id int) *Guest {
 	if i := slices.IndexFunc(s.guests, func(g *Guest) bool { return g.id == id }); i >= 0 {

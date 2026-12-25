@@ -16,6 +16,8 @@ const (
 	maxGuests = 10
 	// askAgainAfter is how long a guest waits after a no.
 	askAgainAfter = 30 * time.Second
+	// redrawPause is how long a wish for the screen collects others like it.
+	redrawPause = 300 * time.Millisecond
 )
 
 // Why a guest does not get in.
@@ -46,8 +48,8 @@ const (
 
 // Stream is what is shared.
 type Stream interface {
-	// Begin gives a new guest what they need to see what is there now: it calls
-	// From at one point of the output and then Start.
+	// Begin gives a guest what they need to see what is there now, in place of
+	// anything before: it calls From at one point of the output and then Start.
 	Begin(g *Guest)
 	// Input is what a guest typed.
 	Input(name string, p []byte) error

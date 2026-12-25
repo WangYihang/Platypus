@@ -272,6 +272,31 @@ func TestTheScreenComesBeforeWhatFollows(t *testing.T) {
 	})
 }
 
+// However often it is wanted, the screen comes once, in place in the output.
+func TestRedraw(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _, _ := open(t)
+		g := join(t, s, &person{})
+		read(g.queue)
+		for range 5 {
+			g.Redraw()
+		}
+		s.Output([]byte("before "))
+		time.Sleep(redrawPause)
+		synctest.Wait()
+		s.Output([]byte(" after"))
+		if out, _, _ := read(g.queue); out != "before screen after" {
+			t.Errorf("got %q", out)
+		}
+		g.Redraw()
+		time.Sleep(redrawPause)
+		synctest.Wait()
+		if out, _, _ := read(g.queue); out != "screen" {
+			t.Errorf("the next time got %q", out)
+		}
+	})
+}
+
 func TestASlowGuestIsCutAndHoldsNobodyBack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, _, _ := open(t)

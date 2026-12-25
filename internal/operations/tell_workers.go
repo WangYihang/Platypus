@@ -82,6 +82,19 @@ func tellWorkers(ctx context.Context, db *storage.DB, tell func(HostAct), act Ho
 	}
 }
 
+// containerAct is what an action does to a container, or "".
+func containerAct(verb string, deletes bool) string {
+	switch {
+	case verb == "restart":
+		return ActRestartContainer
+	case verb == "stop" && deletes:
+		return ActDeleteContainer
+	case verb == "stop":
+		return ActStopContainer
+	}
+	return ""
+}
+
 // serviceAct is what a call of a plugin does to a service, or "".
 func serviceAct(req *BulkPluginCallRequest) (action, name string) {
 	if req.Method != "unit_action" || systemPluginRules[req.PluginID] == nil {

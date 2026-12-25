@@ -77,7 +77,8 @@ func sharedRequest(c *gin.Context) *operations.SharedRequest {
 // @Description the guest types, which is dropped unless the owner allowed it. A text message is
 // @Description JSON: the server sends "about" (whose terminal it is), "size" and "state" (who
 // @Description types, and what you may do); the guest sends {"type": "ask"} to ask to type and
-// @Description {"type": "stop"} to give that back. It closes with code 4010 and the reason
+// @Description {"type": "stop"} to give that back, and {"type": "redraw"} for the whole screen
+// @Description again. It closes with code 4010 and the reason
 // @Description "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
 // @Description invited, and the page of the owner is gone), and with 4004 when your access ends.
 // @Description Without a WebSocket it says why you may not look on.
@@ -144,6 +145,8 @@ func (h *shareHandler) lookOn(c *gin.Context) {
 			g.Ask()
 		case "stop":
 			g.Stop()
+		case "redraw":
+			g.Redraw()
 		}
 		return nil
 	})
@@ -281,17 +284,20 @@ func servePage(ctx context.Context, ws *websocket.Conn, next func(context.Contex
 			}
 			return
 		}
-		typ := websocket.MessageBinary
-		if m.Text {
-			typ = websocket.MessageText
-		}
-		once, done := context.WithTimeout(ctx, guestReads)
-		err := ws.Write(once, typ, m.Data)
-		done()
-		if err != nil {
+		if writePage(ctx, ws, m) != nil {
 			return
 		}
 	}
+}
+
+func writePage(ctx context.Context, ws *websocket.Conn, m share.Message) error {
+	ctx, cancel := context.WithTimeout(ctx, guestReads)
+	defer cancel()
+	typ := websocket.MessageBinary
+	if m.Text {
+		typ = websocket.MessageText
+	}
+	return ws.Write(ctx, typ, m.Data)
 }
 
 type fromPage struct {

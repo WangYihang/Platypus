@@ -2313,7 +2313,8 @@ export class Operations {
      * the guest types, which is dropped unless the owner allowed it. A text message is
      * JSON: the server sends "about" (whose terminal it is), "size" and "state" (who
      * types, and what you may do); the guest sends {"type": "ask"} to ask to type and
-     * {"type": "stop"} to give that back. It closes with code 4010 and the reason
+     * {"type": "stop"} to give that back, and {"type": "redraw"} for the whole screen
+     * again. It closes with code 4010 and the reason
      * "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
      * invited, and the page of the owner is gone), and with 4004 when your access ends.
      * Without a WebSocket it says why you may not look on.
