@@ -42,7 +42,7 @@ type fileHosts struct {
 
 	mu    sync.Mutex
 	parts map[string][]byte
-	paths map[string]string
+	opens map[string]*v2pb.FileUploadOpen
 	// before is run before a step (open, part, finish, abort) or a call of the
 	// script; an error is the agent's answer.
 	before func(agent, step string) string
@@ -57,7 +57,7 @@ func newFileHosts(t *testing.T) *fileHosts {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fileHosts{fixture: newFixtureOn(t, storagetest.OpenDB(t)), dir: dir, parts: map[string][]byte{}, paths: map[string]string{}, before: func(string, string) string { return "" }}
+	f := &fileHosts{fixture: newFixtureOn(t, storagetest.OpenDB(t)), dir: dir, parts: map[string][]byte{}, opens: map[string]*v2pb.FileUploadOpen{}, before: func(string, string) string { return "" }}
 	f.hosts = threeHosts(t, f.fixture)
 	ctx := t.Context()
 	if err := f.db.Hosts().Approve(ctx, f.hosts[2].ID, "u-a-admin", "", time.Now()); err != nil {
@@ -65,7 +65,7 @@ func newFileHosts(t *testing.T) *fileHosts {
 	}
 	links := core.NewAgentLinkService()
 	for _, h := range f.hosts {
-		f.support(t, h, plugincompat.FeatureFileUploadParts)
+		f.support(t, h, plugincompat.FeatureFileUploadExact)
 		if err := os.Mkdir(filepath.Join(dir, h.AgentID), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -119,8 +119,8 @@ func (f *fileHosts) upload(agent string, meta []byte, stream io.ReadWriteCloser)
 	switch step := req.GetStep().(type) {
 	case *v2pb.FileUploadRequest_Open:
 		if r = answer("open"); r.GetError() == "" {
-			f.paths[id], f.parts[id] = step.Open.GetPath(), []byte{}
-			if _, err := os.Lstat(f.paths[id]); err == nil && !step.Open.GetReplace() {
+			f.opens[id], f.parts[id] = step.Open, []byte{}
+			if _, err := os.Lstat(step.Open.GetPath()); err == nil && !step.Open.GetReplace() {
 				r.Error = "target_exists"
 			}
 		}
@@ -149,11 +149,15 @@ func (f *fileHosts) upload(agent string, meta []byte, stream io.ReadWriteCloser)
 
 // rename gives an upload its name, in the way of the agent: a new file.
 func (f *fileHosts) rename(id string) string {
-	mode, tmp := os.FileMode(0o644), f.paths[id]+".part"
-	if st, err := os.Stat(f.paths[id]); err == nil {
+	open := f.opens[id]
+	mode, tmp := os.FileMode(0o644), open.GetPath()+".part"
+	if st, err := os.Stat(open.GetPath()); err == nil {
 		mode = st.Mode()
 	}
-	if os.WriteFile(tmp, f.parts[id], mode) != nil || os.Rename(tmp, f.paths[id]) != nil {
+	if open.SetMode != nil {
+		mode = os.FileMode(open.GetSetMode())
+	}
+	if os.WriteFile(tmp, f.parts[id], 0o600) != nil || os.Chmod(tmp, mode) != nil || os.Rename(tmp, open.GetPath()) != nil {
 		return "io"
 	}
 	return ""
@@ -306,6 +310,95 @@ func TestSendFileFailures(t *testing.T) {
 	}
 }
 
+// Another user of a host who took the place of the copies stops that host only.
+func TestSendFileCopiesBlocked(t *testing.T) {
+	f := newFileHosts(t)
+	for i, h := range f.hosts {
+		f.write(t, h.AgentID, "f", "old")
+		if i == 2 {
+			continue
+		}
+		if err := os.Symlink(f.on(f.hosts[2].AgentID, ""), f.on(h.AgentID, ".platypus")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	task, hosts := f.send(t, f.hold(t, "operator", "new"), "f", f.hosts...)
+	if hosts[0].Code != "copies_blocked" || hosts[1].Code != "copies_blocked" || task.Counts["succeeded"] != 1 {
+		t.Errorf("%+v %+v", task.Counts, hosts)
+	}
+	f.want(t, f.on(f.hosts[0].AgentID, "f"), "old")
+}
+
+// What is known of the old file when the server stops around the rename.
+func TestSendFileServerStops(t *testing.T) {
+	f := newFileHosts(t)
+	ctx, h := t.Context(), f.hosts[0]
+	f.write(t, h.AgentID, "f", "old")
+	var saved []string
+	f.before = func(_, step string) string {
+		if step == "finish" {
+			var result string
+			if err := f.db.QueryRowContext(ctx, `SELECT result FROM bulk_task_hosts WHERE state = 'running'`).Scan(&result); err != nil {
+				t.Error(err)
+			}
+			saved = append(saved, result)
+		}
+		return ""
+	}
+	task, hosts := f.send(t, f.hold(t, "operator", "new"), "f", h)
+	if len(saved) != 1 || !strings.Contains(saved[0], hosts[0].File.Copy) || hosts[0].File.Copy == "" {
+		t.Fatalf("before the rename: %q; after: %+v", saved, hosts[0])
+	}
+	// It stopped before the rename: there is nothing to undo.
+	f.write(t, h.AgentID, "f", "old")
+	v, err := f.svc.RestoreBulkTask.Do(ctx, f.callers["operator"], &RestoreBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}})
+	if _, hosts = f.done(t, v, err); hosts[0].State != storage.BulkSucceeded {
+		t.Errorf("restore: %+v", hosts[0])
+	}
+}
+
+// The agent sets owner and mode, before the file has its name.
+func TestSendFileAsksForOwnerAndMode(t *testing.T) {
+	f := newFileHosts(t)
+	h, held := f.hosts[0], f.hold(t, "operator", "new")
+	s := &hostSend{
+		b: f.svc.bulk, task: &sentFile{Size: held.Size, SHA256: held.SHA256, Mode: "0600"}, key: heldKey("A", held.ID),
+		host: h, files: uploadsTo(f.svc.bulk.links, h), id: "u", at: fileThere{path: f.on(h.AgentID, "f")}, owner: &v2pb.FileUploadOwner{Uid: 5, Gid: 12},
+	}
+	if _, err := s.upload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if open := f.opens["u"]; !open.GetExact() || open.SetMode == nil || *open.SetMode != 0o600 || open.GetOwner().GetUid() != 5 || open.GetOwner().GetGid() != 12 {
+		t.Errorf("asked for %+v", open)
+	}
+}
+
+// The folder becomes a link before the old file is kept.
+func TestSendFileFolderSwapped(t *testing.T) {
+	f := newFileHosts(t)
+	h := f.hosts[0]
+	for _, d := range []string{"d", "other"} {
+		if err := os.Mkdir(f.on(h.AgentID, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		f.write(t, h.AgentID, d+"/f", "old")
+	}
+	f.before = func(_, step string) string {
+		if step == "keep" {
+			if err := errors.Join(os.Rename(f.on(h.AgentID, "d"), f.on(h.AgentID, "d2")), os.Symlink("other", f.on(h.AgentID, "d"))); err != nil {
+				t.Error(err)
+			}
+		}
+		return ""
+	}
+	if _, hosts := f.send(t, f.hold(t, "operator", "new"), "d/f", h); hosts[0].Code != "target_changed" {
+		t.Errorf("%+v", hosts[0])
+	}
+	if left, _ := os.ReadDir(f.on(h.AgentID, "other")); len(left) != 1 {
+		t.Errorf("the other folder has %v", left)
+	}
+}
+
 func TestSendFileRefuses(t *testing.T) {
 	f := newFileHosts(t)
 	ctx := t.Context()
@@ -331,6 +424,16 @@ func TestSendFileRefuses(t *testing.T) {
 		})
 		if KindOf(err) != c.want {
 			t.Errorf("%s: %v, want %s", name, err, c.want)
+		}
+	}
+	// 16 of the largest fit, and those that are on their way count.
+	for i := range 17 {
+		stored, err := f.svc.bulk.reserveHeld(ctx, "A", MaxHeldFile-(8<<10))
+		if i < 16 && err != nil || i == 16 && KindOf(err) != apierror.CodeConflict {
+			t.Errorf("file %d: %v", i, err)
+		}
+		if err == nil {
+			defer stored()
 		}
 	}
 	if _, err := f.svc.HoldFile.Do(ctx, f.callers["viewer"], &HoldFileRequest{Project: "A", Body: bytesBody{strings.NewReader("x")}}); KindOf(err) != apierror.CodeForbidden {

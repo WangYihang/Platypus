@@ -81,6 +81,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureFileReadStops,
 		// STREAM_TYPE_FILE_UPLOAD (internal/agent/plugin/upload.go).
 		plugincompat.FeatureFileUploadParts,
+		// FileUploadOpen.exact, owner and set_mode.
+		plugincompat.FeatureFileUploadExact,
 		// STREAM_TYPE_DISK_SPACE (internal/agent/diskspace).
 		plugincompat.FeatureDiskSpace,
 		// STREAM_TYPE_AGENT_END (internal/agent/ending).

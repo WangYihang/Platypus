@@ -18,7 +18,7 @@ describe("what is said of a host", () => {
         [host({ file: change({ copy }) }), "Replaced · Old file: .platypus/nginx.conf.20261225-0110~"],
         [host({ file: change({ state: "same" }) }), "Already the same, not changed"],
         [host({ state: "failed", code: "no_folder" }), "The folder does not exist. Nothing was changed."],
-        [host({ state: "failed", code: "owner_not_set", file: change({ copy }) }), "The file was sent, but its owner and mode may not be set. · Old file: .platypus/nginx.conf.20261225-0110~"],
+        [host({ state: "failed", code: "target_changed" }), "The file or its path was changed meanwhile, so it was left as it is."],
         [host({ state: "failed", code: "exit_nonzero", error: "mv: failed" }), "mv: failed"],
         [host({ state: "cancelled", code: "cancelled" }), "Cancelled before it started."],
     ])("%#", (h, want) => {

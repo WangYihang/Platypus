@@ -94,7 +94,7 @@ func (s *Service) sendFile(ctx context.Context, c *Call, req *SendFileRequest) (
 	for _, h := range hosts {
 		i := slices.IndexFunc(c.Hosts, func(v *storage.Host) bool { return v.ID == h.HostID })
 		if h.State == "" && !takesParts(c.Hosts[i]) {
-			h.State, h.Code, h.Error = storage.BulkFailed, bulkCodeNeedsUpgrade, uploadNeedsUpgrade().Error()
+			h.State, h.Code, h.Error = storage.BulkFailed, bulkCodeNeedsUpgrade, sendNeedsUpgrade
 		}
 		if h.State != "" {
 			unfit++
@@ -116,8 +116,10 @@ func (s *Service) sendFile(ctx context.Context, c *Call, req *SendFileRequest) (
 // TakesFiles reports whether SendFile can write to h.
 func TakesFiles(h *storage.Host) bool { return h.OS == "linux" && takesParts(h) }
 
+const sendNeedsUpgrade = plugincompat.NeedsUpgradePrefix + "missing feature " + plugincompat.FeatureFileUploadExact
+
 func takesParts(h *storage.Host) bool {
-	return plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureFileUploadParts)
+	return plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureFileUploadExact)
 }
 
 // measureHeld finds the file to send and fills its size and checksum in.

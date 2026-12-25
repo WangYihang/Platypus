@@ -58,7 +58,7 @@ func registerV1SendFileRoutes(engine *gin.Engine, ops *operations.Service, rbac 
 // @Router      /api/v1/projects/{pid}/files/held [post]
 func holdFile(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		res, err := ops.HoldFile.Do(c.Request.Context(), restCaller(c), &operations.HoldFileRequest{Project: c.Param("pid"), Body: newUploadBody(c)})
+		res, err := ops.HoldFile.Do(c.Request.Context(), restCaller(c), &operations.HoldFileRequest{Project: c.Param("pid"), Body: newUploadBody(c), Size: c.Request.ContentLength})
 		if err != nil {
 			writeCutError(c, err)
 			return

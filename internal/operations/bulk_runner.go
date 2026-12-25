@@ -158,6 +158,8 @@ type BulkTasks struct {
 	// notices are the tasks Notify was called for in the last
 	// bulkNotifyEvery; true once they changed again since.
 	notices map[string]bool
+	// arriving is how many bytes are being kept now, by project.
+	arriving map[string]int64
 	// probe, in tests, is called at each point the server could stop
 	// at; an error at bulkPointClaimed is a commit in doubt.
 	probe func(point string) error
@@ -177,7 +179,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 	b := &BulkTasks{
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
 		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links},
-		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
+		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, arriving: map[string]int64{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
 		probe: func(string) error { return nil },
 	}
 	b.hosts.bulk = b

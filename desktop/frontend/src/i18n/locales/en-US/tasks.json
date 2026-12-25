@@ -430,9 +430,9 @@
             "open_folder": "Owner and mode cannot be set in a folder that others than root can write. Nothing was changed.",
             "not_root": "The agent does not run as root, so it cannot set the owner. Nothing was changed.",
             "no_copy": "The old file could not be kept, so it was not replaced.",
-            "target_changed": "The file was changed meanwhile, so it was left as it is.",
+            "copies_blocked": "The old file goes to the folder .platypus, but that is a link or belongs to another user. Nothing was changed, and the other hosts go on.",
+            "target_changed": "The file or its path was changed meanwhile, so it was left as it is.",
             "copy_lost": "The old file is gone or was changed, so it was not restored.",
-            "owner_not_set": "The file was sent, but its owner and mode may not be set.",
             "no_space": "The disk has no room for the file. Nothing was changed.",
             "denied": "The agent may not write files there. Check the plugin for writing files. Nothing was changed.",
             "file_gone": "The server no longer keeps the file. Nothing was changed."

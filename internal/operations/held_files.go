@@ -59,6 +59,8 @@ type heldHead struct {
 type HoldFileRequest struct {
 	Project string
 	Body    UploadBody
+	// Size is how long Body is, when that is known.
+	Size int64
 }
 
 func (r *HoldFileRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -86,14 +88,17 @@ func (s *Service) holdFile(ctx context.Context, c *Call, req *HoldFileRequest) (
 			limit = min(limit, most)
 		}
 	}
-	kept, err := s.bulk.heldBytes(ctx, c.Resource.ProjectID)
-	switch {
-	case err != nil:
-		return nil, &Error{Kind: apierror.CodeUnavailable, Msg: "the kept files cannot be read now", Err: err}
-	case kept >= maxHeldBytes:
-		return nil, Errorf(apierror.CodeConflict, "the files kept for tasks of this project take %d MiB already; the first go %d days after their task ended",
-			kept>>20, int(heldAfterTask.Hours()/24))
+	if req.Size > 0 {
+		if req.Size > limit {
+			return nil, Errorf(apierror.CodeTooLarge, "the file is larger than %d bytes", limit)
+		}
+		limit = req.Size
 	}
+	stored, err := s.bulk.reserveHeld(ctx, c.Resource.ProjectID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer stored()
 	f := &HeldFile{ID: uuid.NewString(), ExpiresAtMs: time.Now().Add(heldUnused - heldMargin).UnixMilli()}
 	body := &countedBody{r: req.Body, left: limit, limit: limit, h: sha256.New()}
 	if err := s.bulk.hold(ctx, heldKey(c.Resource.ProjectID, f.ID), c.Caller.UserID, body, req.Body.Stop); err != nil {
@@ -232,6 +237,35 @@ func decryptHeld(obj io.Reader, key string) (io.Reader, string, error) {
 		return nil, "", fmt.Errorf("%w: it is damaged", errHeldGone)
 	}
 	return plain, head.By, nil
+}
+
+// reserveHeld makes room for size bytes until stored is called; from then on
+// they count as kept.
+func (b *BulkTasks) reserveHeld(ctx context.Context, projectID string, size int64) (stored func(), err error) {
+	add := func(n int64) int64 {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if b.arriving[projectID] += n; b.arriving[projectID] == 0 {
+			delete(b.arriving, projectID)
+		}
+		return b.arriving[projectID]
+	}
+	// Before the look at what is kept: a file counts twice for a moment, and
+	// never not at all.
+	arriving := add(size)
+	stored = func() { add(-size) }
+	kept, err := b.heldBytes(ctx, projectID)
+	switch {
+	case err != nil:
+		err = &Error{Kind: apierror.CodeUnavailable, Msg: "the kept files cannot be read now", Err: err}
+	case kept+arriving > maxHeldBytes:
+		err = Errorf(apierror.CodeConflict, "a project keeps at most %d MiB of files, and has %d MiB, with those on their way. A file goes %d days after its task ended, or after %d hour if no task took it",
+			maxHeldBytes>>20, (kept+arriving-size)>>20, int(heldAfterTask.Hours()/24), int(heldUnused.Hours()))
+	default:
+		return stored, nil
+	}
+	stored()
+	return nil, err
 }
 
 // heldBytes is how much is kept for a project.

@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -39,9 +41,9 @@ const (
 	bulkCodeNoOwner       = "no_owner"
 	bulkCodeOpenFolder    = "open_folder"
 	bulkCodeNoCopy        = "no_copy"
+	bulkCodeCopiesBlocked = storage.BulkCodeCopiesBlocked
 	bulkCodeTargetChanged = "target_changed"
 	bulkCodeCopyLost      = "copy_lost"
-	bulkCodeNotDressed    = "owner_not_set"
 )
 
 const (
@@ -114,8 +116,8 @@ func (b *BulkTasks) fileKind() bulkKind {
 			}
 			return &bulkWork{
 				timeout: sendFileLimit + 2*sendUndoLimit,
-				run: func(ctx context.Context, h *storage.Host, _ authz.HostUser, _ func(string)) bulkOutcome {
-					return b.sendTo(ctx, &hostSend{b: b, task: &task, key: t.BuildKey, host: h, id: uuid.NewString()})
+				run: func(ctx context.Context, h *storage.Host, _ authz.HostUser, progress func(string)) bulkOutcome {
+					return b.sendTo(ctx, &hostSend{b: b, task: &task, key: t.BuildKey, host: h, id: uuid.NewString(), progress: progress})
 				},
 			}, nil
 		},
@@ -158,6 +160,7 @@ var sendFailures = map[int32]bulkOutcome{
 	43: {code: bulkCodeOpenFolder, err: "owner and mode are not set in a folder that others than root can write"},
 	44: {code: bulkCodeNoCopy, err: "the old file could not be kept"},
 	45: {code: bulkCodeTargetChanged, err: "the file was changed"},
+	47: {code: bulkCodeCopiesBlocked, err: "the folder for the old files cannot be used"},
 	46: {code: bulkCodeCopyLost, err: "the copy is gone or was changed"},
 	69: {code: bulkCodeUnsupported, err: "a tool is missing on the host"},
 	77: {code: bulkCodeNotRoot, err: "the agent does not run as root, so it cannot set the owner"},
@@ -197,6 +200,9 @@ type hostSend struct {
 	id string
 	// at is what is there.
 	at fileThere
+	// owner is the one to set, nil for that of the old file.
+	owner    *v2pb.FileUploadOwner
+	progress func(result string)
 }
 
 // fileThere is what the script found: the file itself, the owner to set, and
@@ -209,7 +215,7 @@ func (b *BulkTasks) sendTo(ctx context.Context, s *hostSend) bulkOutcome {
 		return callFailed(s.host.AgentID, &core.ErrAgentNotConnected{AgentID: s.host.AgentID})
 	}
 	if !takesParts(s.host) {
-		return updateFailed(bulkCodeNeedsUpgrade, uploadNeedsUpgrade().Error())
+		return updateFailed(bulkCodeNeedsUpgrade, sendNeedsUpgrade)
 	}
 	sending, cancel := context.WithTimeout(ctx, sendFileLimit)
 	defer cancel()
@@ -233,11 +239,13 @@ func (b *BulkTasks) sendTo(ctx context.Context, s *hostSend) bulkOutcome {
 			return *out
 		}
 		done.State, done.OldSHA256 = "replaced", s.at.sum
+		// Should the server stop now, the way back is known.
+		s.progress(bulkOutcome{}.with(done).result)
 	}
 	if out := s.finish(ctx, sending, chain, done); out != nil {
 		return *out
 	}
-	return s.dress(sending, done)
+	return bulkOutcome{state: storage.BulkSucceeded}.with(done)
 }
 
 func (s *hostSend) look(ctx context.Context) *bulkOutcome {
@@ -254,6 +262,18 @@ func (s *hostSend) look(ctx context.Context) *bulkOutcome {
 	}
 	s.at = fileThere{path: f[1], owner: f[2], sum: f[3]}
 	s.at.ownerNow, s.at.modeNow, _ = strings.Cut(f[4], " ")
+	if s.at.owner == "" {
+		return nil
+	}
+	uid, gid, _ := strings.Cut(s.at.owner, ":")
+	u, err1 := strconv.ParseUint(uid, 10, 32)
+	g, err2 := strconv.ParseUint(gid, 10, 32)
+	// The highest number means "leave it" to the system.
+	if err1 != nil || err2 != nil || max(u, g) == math.MaxUint32 {
+		out := updateFailed(bulkCodeNoOwner, "there is no owner "+s.at.owner)
+		return &out
+	}
+	s.owner = &v2pb.FileUploadOwner{Uid: uint32(u), Gid: uint32(g)}
 	return nil
 }
 
@@ -284,9 +304,14 @@ func (s *hostSend) upload(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = file.Close() }()
-	mode, _ := strconv.ParseUint(s.task.Mode, 8, 32)
+	var mode *uint32
+	if s.task.Mode != "" {
+		m, _ := strconv.ParseUint(s.task.Mode, 8, 32) // SendFileRequest.check
+		mode = proto.Uint32(uint32(m))
+	}
 	if _, err := uploadStep(ctx, s.files, &v2pb.FileUploadRequest{UploadId: s.id, Step: &v2pb.FileUploadRequest_Open{Open: &v2pb.FileUploadOpen{
-		Path: s.at.path, Size: s.task.Size, PartSize: UploadPartSize, Mode: uint32(mode), Replace: s.at.sum != "", KeepSeconds: sendKeepSeconds,
+		Path: s.at.path, Size: s.task.Size, PartSize: UploadPartSize, Replace: s.at.sum != "", KeepSeconds: sendKeepSeconds,
+		Exact: true, Owner: s.owner, SetMode: mode,
 	}}}); err != nil {
 		return nil, err
 	}
@@ -342,23 +367,6 @@ func (s *hostSend) finish(ctx, sending context.Context, chain []byte, done *File
 	return &out
 }
 
-func (s *hostSend) dress(ctx context.Context, done *FileChange) bulkOutcome {
-	if s.at.owner == "" && s.task.Mode == "" {
-		return bulkOutcome{state: storage.BulkSucceeded}.with(done)
-	}
-	_, failed, err := s.b.sendScript(ctx, s.host, "dress", s.at.path, s.task.SHA256, s.at.owner, s.task.Mode)
-	why := ""
-	switch {
-	case failed != nil:
-		why = failed.err
-	case err != nil:
-		why = err.Error()
-	default:
-		return bulkOutcome{state: storage.BulkSucceeded}.with(done)
-	}
-	return updateFailed(bulkCodeNotDressed, "the file is there, but its owner and mode may not be set: "+why).with(done)
-}
-
 // undo leaves nothing of an upload that did not finish.
 func (s *hostSend) undo(ctx context.Context, copied string) {
 	ctx, cancel := context.WithTimeout(ctx, sendUndoLimit)
@@ -377,7 +385,7 @@ func (s *hostSend) notChanged(err error) bulkOutcome {
 	switch code := replyCode(err); code {
 	case "":
 	case "unsupported_type":
-		return updateFailed(bulkCodeNeedsUpgrade, uploadNeedsUpgrade().Error())
+		return updateFailed(bulkCodeNeedsUpgrade, sendNeedsUpgrade)
 	case "target_exists": // made since look
 		return updateFailed(bulkCodeTargetChanged, err.Error())
 	case "target_unsupported", "broken_link":

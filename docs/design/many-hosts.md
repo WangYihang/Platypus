@@ -53,7 +53,7 @@ New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_s
 2. Compare the target. Same content, owner and mode: "already the same", nothing changes.
 3. Send the parts.
 4. Keep the old file under a second name, in `.platypus` beside it, with a hard link. It has the same owner, mode, label and time, and no bytes are copied. If that fails, nothing changes.
-5. Finish: an atomic rename. A target that somebody changed meanwhile answers `target_changed` and stays.
+5. Store the name of that copy, so that *Restore* is there also when the server stops now. Then finish: an atomic rename. A target that somebody changed meanwhile answers `target_changed` and stays.
 
 | Case | Answer |
 | --- | --- |
@@ -63,16 +63,18 @@ New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_s
 | Folder missing | Fails: a typing mistake should not make folders |
 | Host offline | `offline`, nothing sent; *Retry* while the server holds the file |
 
-**Owner and mode.** Both optional. Empty keeps those of the old file; a new file is `root`, 0644. They are set right after the rename, so for a moment the file has the old ones. Setting them is refused, before anything is sent, in a folder that others than root can write.
+**Owner and mode.** Both optional. Empty keeps those of the old file; a new file is `root`, 0644. The agent sets them on the part before the rename, so the new content never has the old ones. Setting them is refused, before anything is sent, in a folder that others than root can write.
+
+**Links of users.** The link of an ordinary user is followed only to a folder of that user. The script says where the path leads; from there on the upload is `exact`: the agent goes from folder to folder without following a link, in each step, and ends with `target_changed` if there is one. The script does the same before it keeps, drops or restores a copy. So a folder that a user swaps for a link meanwhile leads nowhere.
 
 **The copy.** `.platypus/nginx.conf.YYYYMMDD-HHMMSS~`, in a folder of its own beside the target: owned by root, 0700. *Restore* works as for keys.
 
 - Tools that read a folder of settings read its files, not its subfolders. So this needs no list of special folders. As a hidden file beside the target, logrotate would read the copy, whatever its name ends in.
 - It is on the same file system as the target, so the hard link always works. A folder in `/var/lib` can be on another one: then all bytes are copied, and that can fail on a full disk.
 - One exception: Apache told to `Include` a whole folder, without a pattern, reads subfolders too, as it would read any copy in there. The dialog says where the copy goes.
-- If `.platypus` exists and is a link, or is not root's, nothing changes on that host. In a folder that others than root can write, no copy can be protected; *Restore* checks the SHA256 of the copy before it uses it.
+- If `.platypus` exists and is a link, or is not root's, nothing changes on that host (`copies_blocked`). A user can make that so, so it does not stop the other hosts. In a folder that others than root can write, no copy can be protected; *Restore* checks the SHA256 of the copy before it uses it.
 
-**Size and storage.** At most 64 MiB. The server holds the file once, sealed with the server's key, in the object store, and deletes it 7 days after the task ended, or an hour after it came if no task took it. Each file has a key of its own, sealed at its start, so it is encrypted from the first byte on. A project keeps 1 GiB at most. Only who gave a file can send it; a retry takes it from the task.
+**Size and storage.** At most 64 MiB. The server holds the file once, sealed with the server's key, in the object store, and deletes it 7 days after the task ended, or an hour after it came if no task took it. Each file has a key of its own, sealed at its start, so it is encrypted from the first byte on. A project keeps 1 GiB at most, with the files on their way. Only who gave a file can send it; a retry takes it from the task.
 
 **Order.** 5 hosts at a time, stop after the first failure, as for package updates. A wrong file reaches few hosts. Hosts already started still finish.
 
@@ -91,7 +93,7 @@ The runner checks the creator's right again before each host (`admit`). It also 
 
 ## 5. Plugins and older agents
 
-No agent changes. One plugin does, so **v2.3.0 needs a signature by the owner**: `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does, so that audit, search and removal agree on what a key is. Until it is signed, hosts keep 1.0.3, and removing works all the same. Keys work with any agent that runs commands. Files need `sys-files-write` and an agent with uploads in parts (`file_upload_parts`); on an older one the result is `needs_agent_upgrade`. Every failed host counts for the stop, so the dialog names such hosts and leaves them out before the task starts.
+Files need a new agent; keys do not. One plugin changes, so **v2.3.0 needs a signature by the owner**: `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does, so that audit, search and removal agree on what a key is. Until it is signed, hosts keep 1.0.3, and removing works all the same. Keys work with any agent that runs commands. Files need `sys-files-write` and an agent with `file_upload_exact`; on an older one the result is `needs_agent_upgrade`. Every failed host counts for the stop, so the dialog names such hosts and leaves them out before the task starts.
 
 ## 6. Not in the first version
 
@@ -108,7 +110,6 @@ Made with the real components and sample data.
 | Result, one host asks | ![](many-hosts/3-removed-1440.webp) | ![](many-hosts/3-removed-390.webp) |
 | Add a key | ![](many-hosts/4-add-1440.webp) | ![](many-hosts/4-add-390.webp) |
 | Send a file | ![](many-hosts/5-send-1440.webp) | ![](many-hosts/5-send-390.webp) |
-| Result, stopped (drawing; the copy is now in `.platypus`) | ![](many-hosts/6-sent-1440.webp) | ![](many-hosts/6-sent-390.webp) |
 | The task while it runs | ![](many-hosts/7-running-1440.webp) | |
 | Restore the old file | ![](many-hosts/8-restore-1440.webp) | |
 
@@ -125,6 +126,12 @@ The script of the keys ran on Rocky 9 (SELinux enforcing, in a virtual machine),
 For the copy of a file, tried on Rocky 9 and Ubuntu 24.04, each time with a visible file as the control: logrotate, sudo, cron, `run-parts`, sshd, nginx and Apache with a pattern (`conf.d/*.conf`) all skip `.platypus`; Apache with a whole folder reads it.
 
 The upload together with the hard link was tried first when files were built, with the agent's own code: ext4, overlayfs on nine systems from Ubuntu 16.04 and Alpine 3.8 on (also a file of a lower layer), and Rocky 9 with SELinux enforcing. Label, ACL, owner, mode and time stay, on the copy and after *Restore*. A target that is written to, replaced or made while the parts arrive stays as it is; so does one on a full disk, where the upload is refused before it begins. The old `mv` of BusyBox has no `-T`, so the script asks for it first.
+
+A user against root, on Debian 12, Ubuntu 24.04, Alpine 3.8 and 3.21 and Rocky 9 (SELinux enforcing), with a program that swaps a folder and a link to a folder of root every 0 to 30 ms:
+
+- About 1,700 sends of new files and replacements: none reached the folder of root, and no `.platypus` was made there. A part that is left behind when the swap comes in between goes with the clean-up of the agent.
+- 325 times a file with 0644 was replaced by one with 0600 while the user tried to read it without a pause: not one read of the new content. With 0644 the same program read it at once.
+- 270 times keys were added or removed on hosts whose `.ssh` was swapped in this way (Debian 12, Ubuntu 24.04, Alpine 3.21): the key file of root stayed the same.
 
 ## Questions for the owner
 

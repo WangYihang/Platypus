@@ -6,7 +6,6 @@
 #                              is in numbers; nothing changes
 #   keep PATH SUM STAMP        a second name for the file that is replaced
 #   drop PATH COPY             takes that name away: it was not replaced
-#   dress PATH SUM OWNER MODE  sets them on the new file
 #   restore PATH SUM COPY OLD  puts COPY, whose sum is OLD, back while PATH
 #                              still has SUM
 #
@@ -18,7 +17,7 @@ umask 077
 cd /
 
 NO_TOOL=69 NOT_ROOT=77
-NO_FOLDER=40 NOT_FILE=41 NO_OWNER=42 OPEN_FOLDER=43 NO_COPY=44 CHANGED=45 COPY_LOST=46
+NO_FOLDER=40 NOT_FILE=41 NO_OWNER=42 OPEN_FOLDER=43 NO_COPY=44 CHANGED=45 COPY_LOST=46 COPIES_BLOCKED=47
 KEPT=.platypus
 TAB=$(printf '\t')
 NL='
@@ -68,17 +67,19 @@ walk() {
 }
 
 # into PATH: goes to its folder; what follows is seen from there, wherever the
-# folder is moved. $name is the file.
+# folder is moved. $name is the file. No link is on the way, or it is a new one.
 into() {
     dir=${1%/*} name=${1##*/}
     cd -P "${dir:-/}" 2>/dev/null || die $NO_FOLDER
+    [ "$(pwd -P)" = "${dir:-/}" ] || die $CHANGED "a link is on the way to $1"
 }
 
 # into_kept: goes to the folder of copies, which nobody else may write.
 into_kept() {
-    [ ! -L $KEPT ] && cd -P $KEPT 2>/dev/null || die $NO_COPY "there is no folder $KEPT that can be used"
+    [ ! -L $KEPT ] && cd -P $KEPT 2>/dev/null && [ "$(pwd -P)" = "$dir/$KEPT" ] ||
+        die $COPIES_BLOCKED "$dir/$KEPT is no folder"
     set -- $(stat -c '%u %a' .)
-    [ "$1" = "$me" ] && [ $((0$2 & 022)) = 0 ] || die $NO_COPY "the folder $KEPT belongs to somebody else"
+    [ "$1" = "$me" ] && [ $((0$2 & 022)) = 0 ] || die $COPIES_BLOCKED "$dir/$KEPT belongs to somebody else"
 }
 
 look() {
@@ -107,7 +108,7 @@ look() {
         esac
         ids=$user:${group:-0}
     fi
-    # Root sets them by name, so nobody else may put another file there.
+    # Nobody else may put a file of theirs in place of the one that gets them.
     [ -z "$owner$mode" ] || closed "$(readlink -f -- "${real%/*}/")" || die $OPEN_FOLDER
     if [ ! -e "$real" ] && [ ! -L "$real" ]; then
         printf 'new\t%s\t%s\n' "$real" "$ids"
@@ -154,25 +155,16 @@ drop() {
     rm -f -- "$copy"
 }
 
-dress() {
-    closed "$(readlink -f -- "${1%/*}/")" || die $OPEN_FOLDER
-    into "$1"
-    plain "$name" && [ "$(sum "$name")" = "$2" ] || die $CHANGED
-    [ -z "$3" ] || chown -h -- "$3" "$name" || exit 1
-    [ -z "$4" ] || chmod -- "$4" "$name" || exit 1
-}
-
 restore() {
     into "$1"
     copy_of "$3"
     plain "$name" || die $CHANGED
     now=$(sum "$name")
-    into_kept
-    if ! plain "$copy"; then
-        [ "$now" != "$4" ] || { echo there; return; }
-        die $COPY_LOST
-    fi
+    # Also where the server stopped before the new file had its name.
+    [ "$now" != "$4" ] || { echo there; return; }
     [ "$now" = "$2" ] || die $CHANGED
+    into_kept
+    plain "$copy" || die $COPY_LOST
     [ "$(sum "$copy")" = "$4" ] || die $COPY_LOST "the copy was changed"
     # An old BusyBox has no -T, which never moves into a folder.
     over=-f
@@ -182,5 +174,5 @@ restore() {
     echo restored
 }
 
-for tool in awk chown readlink sha256sum stat; do command -v $tool >/dev/null 2>&1 || die $NO_TOOL "$tool is missing"; done
+for tool in awk readlink sha256sum stat; do command -v $tool >/dev/null 2>&1 || die $NO_TOOL "$tool is missing"; done
 "$@"
