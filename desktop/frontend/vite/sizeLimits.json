@@ -17,7 +17,7 @@
         "src/pages/host/SSHToolsTab.tsx": 170,
         "src/pages/host/UsageTab.tsx": 292,
         "src/pages/host/diskspace/DiskSpaceView.tsx": 172,
-        "src/pages/host/files/FileEditor.tsx": 354,
+        "src/pages/host/files/FileEditor.tsx": 372,
         "src/pages/host/files/FileViewerPaged.tsx": 354,
         "src/pages/host/files/ImageViewer.tsx": 218,
         "src/pages/host/files/MarkdownViewer.tsx": 262,
