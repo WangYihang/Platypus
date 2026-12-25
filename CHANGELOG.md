@@ -29,12 +29,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   terminal on Windows, macOS. Up to 1,000 files at once. Needs `files:write`; guests of a shared terminal or desktop cannot drop.
   `upload.file` in the activity log has `host_user` and `origin`. API: `POST /api/v1/projects/{pid}/shared/{id}/drop`, and `folder`, `name`,
   `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade all servers, then the agents: with an older agent the page asks for
-  the folder. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
+  the folder. If a typed folder does not exist, the page says so before the upload creates it. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
 
 ### Changed (v2.5.0)
 
 - (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
 - (agent) An agent looks for its public address once it is connected, no longer while it enrolls (#679).
+
+### Fixed (v2.5.0)
+
+- (hosts) *Hardware ID* no longer says that a newer agent is needed when the firmware only gives a value that counts for nothing, such as
+  `Default string` or the serial number of a virtual machine. It says that there is none, once the agent has connected again.
 
 ## v2.4.0 (Unreleased)
 

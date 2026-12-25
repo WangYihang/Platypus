@@ -138,7 +138,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "7d13f0a180df3e33",
+    "hash": "8bb0c93a94a22e0b",
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
@@ -302,7 +302,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/transfers.md": {
-    "hash": "0f8937f5e33fda04",
+    "hash": "7d0bf1388e105e24",
     "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {

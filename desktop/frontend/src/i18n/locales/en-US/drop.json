@@ -17,6 +17,9 @@
     "owner": "The files will belong to {{user}}.",
     "upload_one": "Upload {{count}} file",
     "upload_other": "Upload {{count}} files",
+    "newFolder": "There is no folder <path>{{folder}}</path> on {{host}}. The upload will create it.",
+    "maybeNewFolder": "Platypus could not check whether this folder exists. If it does not, the upload will create it.",
+    "createAndUpload": "Create folder and upload",
     "why": {
         "program": "{{program}} is running in the terminal, so Platypus cannot be sure of the folder. The files go to {{host}}, not to a host or container that it is connected to.",
         "unknown": "Platypus cannot be sure which folder this is. The files go to {{host}}.",
