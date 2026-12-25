@@ -19,7 +19,6 @@ platypus-server restore platypus.tar.gz.age
 * [Restore](#restore)
 * [PostgreSQL and S3](#postgresql-and-s3)
 * [Open a backup without Platypus](#open-a-backup-without-platypus)
-* [Versions without the command](#versions-without-the-command)
 
 ## What is in it
 

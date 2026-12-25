@@ -17,7 +17,6 @@ platypus-server restore platypus.tar.gz.age
 * [恢复](#恢复)
 * [PostgreSQL 和 S3](#postgresql-和-s3)
 * [不用 Platypus 打开备份](#不用-platypus-打开备份)
-* [没有这条命令的版本](#没有这条命令的版本)
 
 ## 里面有什么
 
