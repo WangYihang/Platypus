@@ -7,8 +7,8 @@ description: >-
 type: application
 # Set from the release tag by scripts/release.sh (helm package --version
 # / --app-version); the committed values name the current release.
-version: 2.1.0
-appVersion: v2.1.0
+version: 2.2.0
+appVersion: v2.2.0
 kubeVersion: ">=1.27.0-0"
 home: https://github.com/WangYihang/Platypus
 sources:

@@ -21,10 +21,17 @@ settings, is in the [changelog](../CHANGELOG.md).
   switches servers. The desktop app takes `Ctrl` as well.
 - **JSON webhooks have new values**: an alert's `event` can also be `taken` or `released`. A program
   that takes everything but `opened` for the end of an alert has to change.
+- **A command that the host could not run is an error in the API**: `POST …/exec` answers 409, `not_run`, and
+  no longer 200 with a field `error`. A command that ends with an exit code is still a 200. See
+  [errors](api.md#errors).
+- **With several replicas, upgrade all of them first**, before you share a terminal, limit a member to some hosts,
+  give an access an end or name a user of the hosts in a role. [Older ones](upgrading.md#from-v210-to-v220) do not
+  know these limits.
 - **No desktop app to download yet.** Use the web UI, or
   [build the app](../desktop/README.md#build) from the source.
 - **Most of this page works with the agents you have.** [A file to many
-  hosts](transfers.md#one-file-to-many-hosts) and roles that name a user of the hosts need new ones. A terminal in a container from the
+  hosts](transfers.md#one-file-to-many-hosts) and roles that name a user of the hosts need new ones, and so does what is marked
+  **(updated agent)** below. A terminal in a container from the
   command line needs the new `platypus-cli`.
 
 ## What is new since v2.1.0
@@ -88,10 +95,19 @@ settings, is in the [changelog](../CHANGELOG.md).
 - The first page needs less code. On SQLite, a search in a large shell history is about three
   times as fast.
 
+### Hosts and their information
+
+- A new host can be used in its first seconds: a terminal waits until its plugins are there, and no longer says
+  that the agent is too old.
+- [*Check files*](inventory/software.md#changed-programs-and-libraries) has 4 minutes instead of 80 seconds, which
+  a desktop with many packages needs.
+- In a network with many hosts, [hosts behind other hosts](hosts-behind-hosts.md) find the short way (updated agent).
+
 ### Containers
 
 - [A terminal in a container](inventory/software.md#container-terminal) of Docker or Podman, in
   the web UI and with `platypus-cli`. It is recorded like a terminal on the host.
+- A slow Docker no longer hides the containers of Podman and containerd.
 
 ### Scripts
 
@@ -106,6 +122,8 @@ settings, is in the [changelog](../CHANGELOG.md).
   The channels you have stay English.
 - [A weekly summary](alerts.md#weekly-summary) to a channel: disks that are nearly full, updates that
   are missing, the alerts of the week and hosts that are gone. A mail has the whole lists as a PDF.
+- The [bot for the whole server](notifications.md) no longer says "host online" after a restart of the server, and
+  tells of a host that went away meanwhile.
 
 ## If you know version 1
 

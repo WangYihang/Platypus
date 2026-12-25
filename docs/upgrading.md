@@ -197,14 +197,20 @@ server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` mak
 [takes it or gives it back](alerts.md#who-works-on-an-alert). Change a program that takes everything but
 `opened` for the end of an alert.
 
+**A command that the host could not run** is an error in the API: `POST …/exec` answers 409 with the code
+[`not_run`](api.md#errors), or `plugin_not_installed`. Before it was a 200 with the field `error`, which is gone. Change a
+program that reads this field. A command that ends with an exit code is a 200 as before.
+
 **Viewers see who works on a host**, on its page, because they may read the activity log. To hide it, use a role without
 [`activity:read`](permissions.md).
 
 **With several replicas**, set no [end of access](permissions.md#access-that-ends) and send no
 [link to join](permissions.md#links-to-join-and-for-a-new-password) until all of them are upgraded: an older one ignores the
 end without saying so, and does not know the link. Nor does it know the limit to
-[some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. The same holds after
-going back to an older release, so remove those members before.
+[some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. A user of the hosts
+[in a role](permissions.md#a-user-of-the-hosts-for-a-role) it ignores as well, so that its people work as the user of the agent,
+and it does not know the link to a shared terminal. The same holds after
+going back to an older release, so remove those members, and take such roles from their people, before.
 
 **The database**: migrations 000127 to 000140 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel

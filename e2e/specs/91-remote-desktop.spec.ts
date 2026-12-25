@@ -107,6 +107,18 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await page.getByRole("textbox", { name: "Type text" }).press("Enter");
     await expect.poll(() => vnc.keys).toEqual([0x68, 0x69, 0x01004f60, 0xffe1, 0x41]);
 
+    // A long text goes in portions, and then the desktop has the keyboard again.
+    vnc.keys.length = 0;
+    const long = "0123456789".repeat(6);
+    await page.getByRole("textbox", { name: "Type text" }).fill(long);
+    await page.getByRole("textbox", { name: "Type text" }).press("Enter");
+    await expect(page.getByRole("progressbar", { name: "Typing" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+    await expect(page.getByRole("textbox", { name: "Type text" })).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect.poll(() => vnc.keys).toEqual([...Array.from(long, (c) => c.charCodeAt(0)), 0xffe3, 0x6b]);
+    await expect(page.getByRole("dialog")).toBeHidden();
+
     await desktop.click({ position: { x: 5, y: 5 } }); // beside the picture, which is not wide
     const box = (await desktop.locator("canvas").boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -123,14 +135,15 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(desktop).toBeVisible();
     await expect(page.getByText("Not recorded", { exact: true })).toBeVisible();
+    const share = page.getByRole("button", { name: "Share", exact: true });
+    await expect(share).toBeVisible(); // the page has its second connection
 
     await page.evaluate(() => (window as WithDesktop).desktop!.close()); // as a lost connection, without a reason
     await expect(page.getByText("The connection to the server was lost. What was open on the host is still there")).toBeVisible();
     await page.getByRole("button", { name: "Connect", exact: true }).click();
     await page.getByLabel("Password").fill("anything");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(desktop).toBeVisible();
-    await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible(); // its own connection is there
+    await expect(share).toBeVisible();
     await serverSwitch(false);
     await expect(page.getByText("The desktop ended: remote desktop was turned off")).toBeVisible();
     await expect(desktop).toBeHidden();
@@ -150,8 +163,9 @@ test("a Windows desktop shows its certificate first, and says why it lets nobody
         await page.getByRole("combobox", { name: "Desktop" }).click();
         await page.getByRole("option", { name: /^RDP/ }).click();
         await page.getByRole("button", { name: "Connect", exact: true }).click();
-        await page.getByLabel("User name").fill("CORP\\ann");
         await page.getByLabel("Password").fill("anything");
+        await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+        await page.getByLabel("User name").fill("CORP\\ann");
         await page.getByRole("button", { name: "Sign in", exact: true }).click();
     };
     const locked = page.getByText("This account is locked after too many wrong passwords");
