@@ -92,6 +92,7 @@ type Relay struct {
 	now        *Way                 // nil while the link is down
 	doubt      bool                 // the link is silent: offer nothing
 	news       chan struct{}        // closed when a way can be offered again
+	needed     chan struct{}        // who has no way asked, and this one is too long for them
 	chosen     *Way                 // proven, for the next Dial
 	directDown time.Time            // when the server was last not reached directly
 	peers      map[string]*peer     // by address
@@ -117,7 +118,7 @@ func New(cfg Config) *Relay {
 	}
 	r := &Relay{
 		cfg: cfg, log: cfg.Log, dial: cfg.Dial,
-		news: make(chan struct{}), peers: map[string]*peer{}, strikes: map[string]*mark{},
+		news: make(chan struct{}), needed: make(chan struct{}, 1), peers: map[string]*peer{}, strikes: map[string]*mark{},
 		pipes: map[io.Closer]pipe{}, load: map[string]int{}, waiting: map[string]int{},
 	}
 	if r.log == nil {
