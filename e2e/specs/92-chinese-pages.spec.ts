@@ -31,7 +31,7 @@ const TERMS = `
     pacman apk apt pip Snap Flatpak containerd crictl ping mtr rc ntfy smartctl inode nginx Apache HAProxy ci
     srv usr bin local opt www var etc env ssl pki letsencrypt kubernetes
     Node js Shell Goroutine MiB GiB IPv Ctrl Cmd Alt alt Backspace
-    host port vnc db internal cli stable beta dev pending auto_approve true enabled http pat Authorization mcp
+    host port vnc rdp db internal cli stable beta dev pending auto_approve true enabled http pat Authorization mcp
     KiB MiB GiB TiB Web Model Context Protocol Copilot Grok Build Anthropic React Flow attribution Ubuntu debian Debian Alpine git
     default staging operator viewer vm node home data platypus keys password permission denied Example Internal Rocky clean oncall runner plt backup postgres
     osv vulnerabilities storage googleapis com security metadata canonical raid sql gz
