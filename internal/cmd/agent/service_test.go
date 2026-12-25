@@ -32,6 +32,21 @@ func TestRetry(t *testing.T) {
 	}
 }
 
+func TestWithOldService(t *testing.T) {
+	failed := errors.New("no service was installed")
+	for want, servers := range map[string][]string{
+		"no service was installed. The service that was there was started again":                                   nil,
+		"no service was installed. The service that was there was started again and uses the address old.test:443": {"old.test:443", "older.test:443"},
+	} {
+		if err := withOldService(failed, servers); err.Error() != want || !errors.Is(err, failed) {
+			t.Errorf("got %q, want %q", err, want)
+		}
+	}
+	if got := withOldService(errors.New("The target machine actively refused it."), nil).Error(); strings.Contains(got, "..") || !strings.Contains(got, "it. The service") { //nolint:staticcheck // ST1005: as Windows says it
+		t.Error(got)
+	}
+}
+
 // A host that refuses still does after another install command and a reboot.
 func TestRefusalsStay(t *testing.T) {
 	const forwarding, relay = "--no-forwarding", "--no-relay"

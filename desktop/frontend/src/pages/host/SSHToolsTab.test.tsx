@@ -98,6 +98,25 @@ it("lists what was done, and says of a shell alone whether it was recorded", asy
     expect(api.listProjectActivities).toHaveBeenCalledWith("p1", expect.objectContaining({ targetId: "a1" }));
 });
 
+it("says that a connection was refused, and why", async () => {
+    api.listProjectActivities.mockResolvedValue({
+        items: [
+            event(4, "ssh.open", { outcome: "denied", error: "ssh is turned off", meta: { refused: "conflict" } }),
+            event(3, "ssh.open", { outcome: "denied", error: "forbidden" }),
+            event(2, "ssh.open", { outcome: "error", error: "agent a1 not connected", meta: { refused: "offline" } }),
+            event(1, "ssh.open"),
+        ],
+    });
+    page();
+    await screen.findByText(en.recent.why.off);
+    const rows = screen.getAllByRole("row").slice(1).map((row) => row.textContent);
+    expect(rows[0]).toContain(en.recent.refused + en.recent.why.off);
+    expect(rows[1]).toContain(en.recent.refused + en.recent.why.denied);
+    expect(rows[2]).toContain(en.recent.notOpen + "agent a1 not connected");
+    expect(rows[3]).toContain(en.recent.open);
+    expect(rows.join()).not.toContain("ssh is turned off");
+});
+
 const settings = () => renderWithQueryClient(<MemoryRouter><SSHToolsSettings /></MemoryRouter>);
 
 it("is turned off after a question", async () => {

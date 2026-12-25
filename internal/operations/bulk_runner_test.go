@@ -187,12 +187,9 @@ func (s *bulkServer) submitKind(t *testing.T, f *fixture, kind string, concurren
 		build, _ := testBuild(new(atomic.Int32))(ctx)
 		build.Requirements = plugincompat.Requirements{}
 		plan := &pushPlan{build: build, pub: vettedPublisher{KeyID: bulkTestPublisher.id, Status: PublisherTrusted}}
+		s.svc.bulk.installs = concurrency // before the task is there: a running server starts it at once
 		task, err := s.svc.createPluginTask(ctx, c, &bulkPush{kind: kind, source: "inline"}, plan, taskHosts(hosts))
 		if err != nil {
-			t.Fatal(err)
-		}
-		// Installs always run BulkInstallConcurrency at a time.
-		if _, err := f.db.ExecContext(ctx, `UPDATE bulk_tasks SET max_concurrency = ? WHERE id = ?`, concurrency, task.ID); err != nil {
 			t.Fatal(err)
 		}
 		s.svc.bulk.start(ctx, task.ID, nil)

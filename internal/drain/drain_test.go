@@ -140,6 +140,61 @@ func TestEndedHasTimeLeft(t *testing.T) {
 	})
 }
 
+// slowToClose is a listener whose connections close when free does, as those of
+// a server without processor time do so late.
+type slowToClose struct {
+	net.Listener
+	free chan struct{}
+}
+
+func (l slowToClose) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	return slowConn{c, l.free}, err
+}
+
+type slowConn struct {
+	net.Conn
+	free chan struct{}
+}
+
+func (c slowConn) Close() error {
+	<-c.free
+	return c.Conn.Close()
+}
+
+// http.Server closes its idle connections one after the other, and does not look
+// at the context between them. No fake clock: they wait for its mutex.
+func TestConnectionsThatAreSlowToClose(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := slowToClose{ln, make(chan struct{})}
+	defer close(l.free)
+	srv := &http.Server{Handler: http.NotFoundHandler(), ReadHeaderTimeout: time.Second}
+	go func() { _ = srv.Serve(l) }()
+	res, err := http.Get("http://" + ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, res.Body)
+	_ = res.Body.Close() // the connection stays, idle
+
+	const grace = 200 * time.Millisecond
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	start, ended := time.Now(), make(chan time.Duration, 1)
+	go New().Shutdown(ctx, Plan{Grace: grace, HTTP: srv, Ended: func(context.Context) { ended <- time.Since(start) }})
+	select {
+	case took := <-ended:
+		if took < grace+closeWait {
+			t.Errorf("the connection closed after %s", took)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the drain waits for a connection to close")
+	}
+}
+
 func TestNilStateNeverDrains(t *testing.T) {
 	var s *State
 	s.Begin()

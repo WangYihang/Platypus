@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 )
@@ -118,6 +119,63 @@ func (r *ActivityRepo) RecordWithin(ctx context.Context, e *Activity, window tim
 	return r.recordCoalesced(ctx, e, window)
 }
 
+// RecordAll is Record for several rows, in their order: all are stored or none.
+// Rows without a count or a message to channels go in one statement each run, as
+// each round trip is slow on a busy machine and holds up all other writers. When
+// it is refused, Record tells which row it is for.
+func (r *ActivityRepo) RecordAll(ctx context.Context, es []*Activity) error {
+	if len(es) == 1 {
+		return r.Record(ctx, es[0])
+	}
+	for _, e := range es {
+		if err := normalizeActivity(e); err != nil {
+			return err
+		}
+	}
+	if !slices.ContainsFunc(es, notPlain) {
+		return insertActivities(ctx, r.db, es)
+	}
+	return inTx(ctx, r.db, func(tx *sql.Tx) error { return recordMixed(ctx, tx, es) })
+}
+
+func recordMixed(ctx context.Context, tx *sql.Tx, es []*Activity) error {
+	for len(es) > 0 {
+		n := slices.IndexFunc(es, notPlain)
+		if n < 0 {
+			n = len(es)
+		}
+		if n > 0 {
+			if err := insertActivities(ctx, tx, es[:n]); err != nil {
+				return err
+			}
+			es = es[n:]
+			continue
+		}
+		if err := recordOther(ctx, tx, es[0]); err != nil {
+			return err
+		}
+		es = es[1:]
+	}
+	return nil
+}
+
+// notPlain reports whether e takes more than its row.
+func notPlain(e *Activity) bool {
+	event, _, _ := activityEvent(e)
+	return event != "" || coalescible(e)
+}
+
+func recordOther(ctx context.Context, tx *sql.Tx, e *Activity) error {
+	if coalescible(e) {
+		_, err := coalesce(ctx, tx, e, DefaultCoalesceWindow)
+		return err
+	}
+	if err := insertActivity(ctx, tx, e, ""); err != nil {
+		return err
+	}
+	return noteActivityEvent(ctx, tx, e)
+}
+
 // recordWithEvent inserts e and, in the same transaction, tells channels of
 // the event it stands for. While the database is busy or away neither happens,
 // for the caller to try again. If only the channels can never be told, the row
@@ -210,10 +268,21 @@ type queryRower interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// insertActivity writes e as a new row. coalesceKey is "" for rows that
+const (
+	activityInsert = `
+		INSERT INTO activities (
+			at, project_id, actor_type, actor_user, actor_ip, actor_ua,
+			actor_token_id, category, action, target_type, target_id,
+			target_label, outcome, error, duration_ms, request_id,
+			session_id, meta, full_command, coalesce_key
+		) VALUES `
+	activityRow = `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+)
+
+// activityValues are the values of activityRow. coalesceKey is "" for rows that
 // never coalesce (stored as NULL, so they stay out of the partial
 // coalescing index).
-func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey string) error {
+func activityValues(e *Activity, coalesceKey string) []any {
 	var projectID any
 	if e.ProjectID != nil && *e.ProjectID != "" {
 		projectID = *e.ProjectID
@@ -222,17 +291,7 @@ func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey 
 	if e.DurationMs != nil {
 		duration = *e.DurationMs
 	}
-
-	// RETURNING (SQLite 3.35+, PostgreSQL) rather than LastInsertId,
-	// which the pgx driver does not support.
-	err := x.QueryRowContext(ctx, `
-		INSERT INTO activities (
-			at, project_id, actor_type, actor_user, actor_ip, actor_ua,
-			actor_token_id, category, action, target_type, target_id,
-			target_label, outcome, error, duration_ms, request_id,
-			session_id, meta, full_command, coalesce_key
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		RETURNING id`,
+	return []any{
 		e.At.UTC(),
 		projectID,
 		e.ActorType,
@@ -253,14 +312,33 @@ func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey 
 		nullableString(e.Meta),
 		nullableString(e.FullCommand),
 		nullableString(coalesceKey),
-	).Scan(&e.ID)
-	if err != nil {
+	}
+}
+
+// insertActivity writes e as a new row and sets its id.
+func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey string) error {
+	// RETURNING (SQLite 3.35+, PostgreSQL) rather than LastInsertId,
+	// which the pgx driver does not support.
+	if err := x.QueryRowContext(ctx, activityInsert+activityRow+` RETURNING id`, activityValues(e, coalesceKey)...).Scan(&e.ID); err != nil {
 		return err
 	}
 	if e.Count == 0 {
 		e.Count = 1
 	}
 	return nil
+}
+
+// insertActivities writes es as new rows with ids in their order, which it does
+// not set.
+func insertActivities(ctx context.Context, x interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}, es []*Activity) error {
+	var args []any
+	for _, e := range es {
+		args = append(args, activityValues(e, "")...)
+	}
+	_, err := x.ExecContext(ctx, activityInsert+strings.Repeat(`, `+activityRow, len(es))[2:], args...)
+	return err
 }
 
 // Complete writes the outcome, the meta and the duration of a row whose event went on

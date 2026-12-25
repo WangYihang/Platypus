@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,6 +32,8 @@ var (
 	vncCut     = "\x03\x00\x00\x00\x00\x00\x00\x06secret" // the clipboard, from the desktop
 )
 
+var desktopScenes atomic.Int32
+
 // desktopScene is a host with a desktop that rings all the time.
 type desktopScene struct {
 	*agentServer
@@ -45,7 +48,8 @@ type desktopScene struct {
 
 func newDesktopScene(t *testing.T) *desktopScene {
 	t.Helper()
-	a := newAgentServer(t)
+	// A name of its own: the end of a desktop of an earlier test may be logged late, here.
+	a := newAccessServerWith(t, fmt.Sprintf("desktops%d", desktopScenes.Add(1))).listen(t)
 	desktop, err := net.Listen("tcp", "127.0.0.1:0")
 	must(t, err)
 	t.Cleanup(func() { _ = desktop.Close() })
@@ -288,12 +292,8 @@ func TestDesktopWithoutRecording(t *testing.T) {
 	}
 	go func() { _ = ws.Close(websocket.StatusNormalClosure, "") }()
 	within(t, "the desktop", closed)
-	for strings.Count(s.logged(t), "desktop.close") < 2 {
-		time.Sleep(20 * time.Millisecond)
-	}
-	logged, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"desktop.open", "desktop.close"}, Limit: 50})
-	must(t, err)
-	for _, row := range logged {
+	s.ended(t, 2)
+	for _, row := range s.rows(t, "desktop.open", "desktop.close") {
 		if !strings.Contains(row.Meta, `"recorded":false`) {
 			t.Errorf("%s says %s", row.Action, row.Meta)
 		}
@@ -305,14 +305,32 @@ func TestDesktopWithoutRecording(t *testing.T) {
 	}
 }
 
+// rows are those of the scene's own project, the newest first.
+func (s *desktopScene) rows(t *testing.T, actions ...string) []*storage.Activity {
+	t.Helper()
+	rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{ProjectID: &s.here.id, Actions: actions, Limit: 50})
+	must(t, err)
+	return rows
+}
+
+// ended waits until the ends of n desktops are logged.
+func (s *desktopScene) ended(t *testing.T, n int) {
+	t.Helper()
+	got := 0
+	for end := time.Now().Add(patience); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if got = len(s.rows(t, "desktop.close")); got >= n {
+			return
+		}
+	}
+	t.Fatalf("the ends of %d desktops were logged, want %d", got, n)
+}
+
 // logged waits for the row of the end, which is written after it, and is all
-// that the activity log has of desktops, the newest first. A test that does not
-// wait would write into the log of the next.
+// that the activity log has of desktops, the newest first.
 func (s *desktopScene) logged(t *testing.T) string {
 	t.Helper()
 	for end := time.Now().Add(patience); time.Now().Before(end); {
-		rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"desktop.open", "desktop.close"}, Limit: 50})
-		must(t, err)
+		rows := s.rows(t, "desktop.open", "desktop.close")
 		if len(rows) > 0 && rows[0].Action == "desktop.close" {
 			var got []string
 			for _, r := range rows {

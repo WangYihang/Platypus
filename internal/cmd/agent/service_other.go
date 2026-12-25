@@ -15,6 +15,8 @@ func manageService(*options.Options) error {
 
 func runAsService(*options.Options) bool { return false }
 
+func warnWindowOnly(*options.Options) {}
+
 func isServiceProgram(string) bool { return false }
 
 // closeLogs is for Windows: elsewhere an open file can be deleted.

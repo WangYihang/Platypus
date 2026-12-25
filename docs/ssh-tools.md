@@ -36,6 +36,8 @@ The page of a host has both commands under **SSH tools**.
 - **It leaves out** hosts whose name you use already in your SSH configuration,
   that two hosts have, or that SSH cannot take, and says so. `--prefix shop-` puts
   something before every name: `ssh shop-web-01`.
+- **A name with capitals** works in small letters too: `ssh win-01` for `WIN-01`, unless another
+  host has that name.
 - **For another project** run it once more with `--project NAME`.
 - `platypus-cli ssh setup --remove` takes everything out again.
 
@@ -73,7 +75,20 @@ the page *Files* do not apply to them.
 takes paths as `win-01:C:/logs/app.log`; within `sftp` write `/C:/logs`. There is no `rsync`, unless
 you install one. A role that names a user of the hosts is refused, as for terminals.
 
-VS Code works too. It looks on Windows for a process with the name `sshd`, so the agent runs a
+Without a terminal, Windows PowerShell writes in the old code page of Windows, so letters such as `ä` or `你` can arrive
+broken. For UTF-8, put one line before the command:
+
+```console
+$ ssh win-01 '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output "你好 äöü"'
+你好 äöü
+```
+
+Leave it out for a command that gives back text from its input, which arrives right without it. Files are copied
+as they are. After an error, as from `Write-Error`, PowerShell may show lines that you did not write, such as
+`$platypus_ok = $?`: Platypus puts them after the command, for the exit code.
+
+VS Code opened a folder on Windows Server 2022. It waits only a few seconds for its server on the host to start.
+Our test machine was very slow and took longer, so it worked only after we raised that limit. VS Code looks on Windows for a process with the name `sshd`, so the agent runs a
 connection as `ssh\sshd.exe` in its data directory. That is a copy of the agent, made at the first
 connection and deleted with the agent. It listens on no port. Security software may ask about it.
 

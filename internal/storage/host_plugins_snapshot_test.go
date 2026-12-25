@@ -2,6 +2,7 @@ package storage_test
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -85,6 +86,26 @@ func TestHostPlugins_ReplaceReported(t *testing.T) {
 	}
 	if got, _ := repo.ReportedByHost(ctx, h.ID); len(got) != 1 || got[0].Version != "1.2.0" || got[0].Enabled {
 		t.Fatalf("after record: %+v", got)
+	}
+}
+
+// An agent may name a plugin twice, or many of them.
+func TestHostPlugins_ReplaceReportedAtOnce(t *testing.T) {
+	db := newTestDB(t)
+	p := seedProject(t, db, "p1", "Project 1", seedUser(t, db, "admin", user.RoleAdmin))
+	h := seedHost(t, db, p.ID, "m1")
+	plugins := []storage.ReportedPlugin{{PluginID: "twice", Version: "1"}}
+	for i := range 2500 {
+		plugins = append(plugins, storage.ReportedPlugin{PluginID: fmt.Sprint("p", i), Version: "1"})
+	}
+	plugins = append(plugins, storage.ReportedPlugin{PluginID: "twice", Version: "2"})
+	if err := db.HostPlugins().ReplaceReported(t.Context(), h.ID, plugins, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var rows, second int
+	if err := db.QueryRowContext(t.Context(), `SELECT COUNT(*), COUNT(CASE WHEN plugin_id = 'twice' AND version = '2' THEN 1 END)
+		FROM host_plugins WHERE host_id = ? AND state = 'installed'`, h.ID).Scan(&rows, &second); err != nil || rows != 2501 || second != 1 {
+		t.Errorf("%d rows, %d of the last version, %v", rows, second, err)
 	}
 }
 

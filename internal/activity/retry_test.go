@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -30,20 +31,25 @@ type store struct {
 	rows         []string
 }
 
-func (s *store) write(_ context.Context, ev *storage.Activity) error {
+func (s *store) write(_ context.Context, evs []*storage.Activity) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tries++
+	var rows []string
+	for _, ev := range evs {
+		if ev.Action == "bad" {
+			return fmt.Errorf("%w: bad", storage.ErrRefused)
+		}
+		rows = append(rows, ev.Action)
+	}
 	switch {
-	case ev.Action == "bad":
-		return fmt.Errorf("%w: bad", storage.ErrRefused)
 	case s.down.Load():
 		return errors.New("connection refused")
 	case s.fails > 0:
 		s.fails--
 		return context.DeadlineExceeded
 	}
-	s.rows = append(s.rows, ev.Action)
+	s.rows = append(s.rows, rows...)
 	return nil
 }
 
@@ -137,9 +143,126 @@ func TestARefusedRowHoldsNobodyBack(t *testing.T) {
 		record(r, "a", "bad", "b")
 		r.Close()
 		s.want(t, "a b")
-		if s.tries != 3 || time.Since(began) != 0 {
-			t.Errorf("%d tries in %s", s.tries, time.Since(began))
+		if time.Since(began) != 0 {
+			t.Errorf("it took %s", time.Since(began))
 		}
+	})
+}
+
+// With hundreds of hosts at work a turn at the database takes long. What waits
+// goes with one, or a stop has no time for all.
+func TestWhatWaitsIsWrittenTogether(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &store{}
+		r := start(func(ctx context.Context, evs []*storage.Activity) error {
+			time.Sleep(time.Duration(len(evs)) * 40 * time.Millisecond) // two round trips for a row
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return s.write(ctx, evs)
+		}, activityQueueCap, tryFor)
+		want := make([]string, 2*atOnce+1)
+		for i := range want {
+			want[i] = fmt.Sprint(i)
+		}
+		record(r, want[0])
+		synctest.Wait() // the writer has it
+		record(r, want[1:]...)
+		r.Close()
+		s.want(t, strings.Join(want, " "))
+		if s.tries != 3 {
+			t.Errorf("%d turns for %d rows", s.tries, len(want))
+		}
+	})
+}
+
+// slowRow lets every write with a row "slow" run into its limit.
+func slowRow(s *store) func(context.Context, []*storage.Activity) error {
+	return func(ctx context.Context, evs []*storage.Activity) error {
+		for _, ev := range evs {
+			if ev.Action == "slow" {
+				<-ctx.Done()
+				return ctx.Err()
+			}
+		}
+		return s.write(ctx, evs)
+	}
+}
+
+func TestASlowRowHoldsNobodyBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &store{}
+		r := start(slowRow(s), activityQueueCap, tryFor)
+		record(r, "a", "slow", "b")
+		time.Sleep(15 * time.Second)
+		s.want(t, "a b")
+		record(r, "c") // while it is tried again
+		time.Sleep(15 * time.Second)
+		s.want(t, "a b c")
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		r.CloseWithin(ctx)
+	})
+}
+
+// A stop has 35 s.
+func TestASlowRowAmongManyInAStop(t *testing.T) {
+	for _, at := range []int{0, 1, 100, atOnce - 1} {
+		synctest.Test(t, func(t *testing.T) {
+			s := &store{}
+			r := start(slowRow(s), activityQueueCap, tryFor)
+			evs := make([]string, atOnce)
+			for i := range evs {
+				evs[i] = fmt.Sprint(i)
+			}
+			evs[at] = "slow"
+			for _, a := range evs {
+				r.queue <- &storage.Activity{Action: a}
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
+			defer cancel()
+			r.CloseWithin(ctx)
+			s.want(t, strings.Join(slices.Delete(evs, at, at+1), " "))
+		})
+	}
+}
+
+// While the database is away one row at a time asks for it.
+func TestManyRowsWaitForTheDatabase(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &store{}
+		s.down.Store(true)
+		r := start(s.write, activityQueueCap, tryFor)
+		want := make([]string, atOnce)
+		for i := range want {
+			want[i] = fmt.Sprint(i)
+		}
+		record(r, want...)
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if s.tries > 18 { // 6 in the first 6 s, then one each 5 s
+			t.Errorf("%d tries in a minute", s.tries)
+		}
+		s.down.Store(false)
+		r.Close()
+		s.want(t, strings.Join(want, " "))
+	})
+}
+
+func TestFlushWaitsForTheRows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &store{fails: 3}
+		r := start(s.write, 10, tryFor)
+		record(r, "a", "bad", "b")
+		began := time.Now()
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		defer cancel()
+		if r.Flush(ctx); time.Since(began) != 200*time.Millisecond {
+			t.Errorf("without the rows it took %s", time.Since(began))
+		}
+		r.Flush(t.Context())
+		s.want(t, "a b")
+		r.Close()
 	})
 }
 
@@ -198,9 +321,9 @@ func TestARealLock(t *testing.T) {
 	must(err)
 
 	var tries []error
-	r := start(func(ctx context.Context, ev *storage.Activity) error {
+	r := start(func(ctx context.Context, evs []*storage.Activity) error {
 		context.AfterFunc(ctx, func() { _ = other.Rollback() })
-		err := dbs[1].Activities().Record(ctx, ev)
+		err := dbs[1].Activities().RecordAll(ctx, evs)
 		tries = append(tries, err)
 		return err
 	}, 10, 100*time.Millisecond)
@@ -208,7 +331,7 @@ func TestARealLock(t *testing.T) {
 	record(r, "after")
 	r.Close()
 
-	if len(tries) < 3 || tries[0] == nil || storage.IsRefused(tries[0]) {
+	if len(tries) < 2 || tries[0] == nil || storage.IsRefused(tries[0]) {
 		t.Errorf("tries: %v", tries)
 	}
 	rows, _, err := dbs[0].Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{})

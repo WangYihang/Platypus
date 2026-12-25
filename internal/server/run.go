@@ -32,10 +32,6 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// shutdownSlack is added to --shutdown-grace for the steps after the
-// drain (recording summaries, leaving the cluster) before giving up.
-const shutdownSlack = 10 * time.Second
-
 // Run runs the server until it is told to stop. cfg was checked. What
 // keeps the server from starting ends the process.
 func Run(cfg *config.Options) {
@@ -69,12 +65,15 @@ func Run(cfg *config.Options) {
 	// ops listener serving /readyz), ends only once the drain is done.
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	through := func() bool { return true } // that of forceStop; called behind the defers below
+	defer func() { through() }()
 	ctx, stopRun := context.WithCancel(context.Background())
 	defer stopRun()
 
 	// Tracing (OTEL_*) and the Pyroscope push; both off by default.
 	stopTelemetry := startTelemetry(ctx, cfg)
-	defer stopTelemetry()
+	var flushBy time.Time // zero while nobody waits for the end
+	defer func() { stopTelemetry(flushBy) }()
 
 	// 0o700 when it is created: it has the database, the recordings and with
 	// --dev the ca.kek, which decrypts the CA's key. An existing one keeps its
@@ -227,6 +226,11 @@ func Run(cfg *config.Options) {
 	recordRestored(restores)
 
 	reason := waitForEnd(sigCtx, restores)
+	stopAt := time.Now()
+	flushBy = stopAt.Add(cfg.ShutdownGrace + stopRest + stopFlushed)
+	if sigCtx.Err() != nil { // nobody waits for the end before a restore
+		through = forceStop(stopAt, cfg.ShutdownGrace)
+	}
 	log.L.Info("shutdown_draining", "grace", cfg.ShutdownGrace.String(),
 		"hint", "/readyz answers 503; in-flight requests and streams get the grace to finish")
 
@@ -239,21 +243,18 @@ func Run(cfg *config.Options) {
 	// links handed over (to the other replicas with --cluster), and
 	// in-flight requests, terminals and transfers get --shutdown-grace
 	// before what is left is closed with a "connection moved" reason.
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownGrace+drainSpread+shutdownSlack)
-	defer cancel()
-	cl.shutdown(shutdownCtx, httpSrv, cfg.ShutdownGrace)
-
-	// Summaries and uploads of recordings that are under way. They leave
-	// some of the time for the writes below.
-	end, _ := shutdownCtx.Deadline()
-	recCtx, cancelRec := context.WithDeadline(shutdownCtx, end.Add(-shutdownSlack/2))
-	defer cancelRec()
-	recMgr.Wait(recCtx)
-	if err := db.PermissionUses().Flush(shutdownCtx); err != nil {
-		log.L.Warn("permission_uses.write_failed", "error", err.Error())
-	}
-	cl.Close(shutdownCtx)
-	activity.GetRecorder().CloseWithin(shutdownCtx) // writes server.stop and what else is waiting
+	cl.dr.Begin()
+	stopping{
+		grace: cfg.ShutdownGrace,
+		flush: activity.GetRecorder().Flush,
+		drain: func(ctx context.Context) { cl.shutdown(ctx, httpSrv, cfg.ShutdownGrace) },
+		steps: []func(context.Context){
+			recMgr.Wait, // summaries and uploads that are under way
+			func(ctx context.Context) { flushPermissionUses(ctx, db) },
+			cl.Close,
+		},
+		log: activity.GetRecorder().CloseWithin, // server.stop and what else is waiting
+	}.run(stopAt)
 	stopRun()
 	log.Success("Server stopped cleanly")
 	finishRestore(sigCtx, db, restores, env)
@@ -351,4 +352,10 @@ func openSettings(ctx context.Context, db *storage.DB, cfg *config.Options) *set
 		log.L.Warn("external_addr_not_stored", "external_addr", cfg.ExternalAddr, "error", err.Error())
 	}
 	return reg
+}
+
+func flushPermissionUses(ctx context.Context, db *storage.DB) {
+	if err := db.PermissionUses().Flush(ctx); err != nil {
+		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+	}
 }

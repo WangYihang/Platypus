@@ -84,7 +84,7 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 	if !sshName.MatchString(project) { // it comes from the server, and goes into the file
 		return fmt.Errorf("the server gave the project the ID %q, which an SSH configuration cannot have", project)
 	}
-	hosts, err := listHosts(rc, client, project, &api.ListHostsQuery{Status: []string{"online", "offline"}})
+	hosts, err := listHosts(rc, client, project, sshHosts())
 	if err != nil {
 		return err
 	}
@@ -108,9 +108,10 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 		}
 	}
 	names, left := chooseNames(hosts, string(c.Prefix), taken)
+	small := smallNames(hosts, string(c.Prefix), names, taken)
 	text := sshFileHead + strings.Join(others, "")
 	if len(names) > 0 {
-		text += "\n" + sshSection + project + " at " + a.profile + "\nHost " + strings.Join(names, " ") + "\n" +
+		text += "\n" + sshSection + project + " at " + a.profile + "\nHost " + strings.Join(append(slices.Clip(names), small...), " ") + "\n" +
 			"  User " + sshRoleUser + "\n" +
 			"  ProxyCommand " + proxyCommand(program, a.profile, project, string(c.Prefix)) + "\n" +
 			"  StrictHostKeyChecking no\n  UserKnownHostsFile " + os.DevNull + "\n  LogLevel ERROR\n  ServerAliveInterval 30\n"
@@ -179,6 +180,34 @@ func chooseNames(hosts []api.HostResponse, prefix string, taken map[string]strin
 	slices.Sort(names)
 	slices.Sort(left)
 	return names, slices.Compact(left)
+}
+
+// smallNames are the names that have capitals once more in small letters, as
+// Windows names its hosts in capitals and people type small ones: ssh knows
+// the difference. One that could mean another host is left out.
+func smallNames(hosts []api.HostResponse, prefix string, names []string, taken map[string]string) (small []string) {
+	for _, h := range hosts {
+		name := strings.ToLower(hostName(&h))
+		if name != hostName(&h) && slices.Contains(names, prefix+hostName(&h)) && taken[prefix+name] == "" && hostInSmall(hosts, name) != nil {
+			small = append(small, prefix+name)
+		}
+	}
+	slices.Sort(small)
+	return small
+}
+
+// hostInSmall is the only host that name, in small letters, can mean, or nil.
+func hostInSmall(hosts []api.HostResponse, name string) (found *api.HostResponse) {
+	for i, h := range hosts {
+		if strings.ToLower(h.Hostname) != name && strings.ToLower(h.PrimaryAlias) != name {
+			continue
+		}
+		if found != nil || strings.ToLower(hostName(&h)) != name {
+			return nil
+		}
+		found = &hosts[i]
+	}
+	return found
 }
 
 // proxyCommand is the line that ssh runs, on Unix with a shell.

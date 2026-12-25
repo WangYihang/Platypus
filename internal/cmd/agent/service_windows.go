@@ -94,7 +94,9 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 		defer func() {
 			if err != nil { // as it was
 				lock.release()
-				startInstalled(m)
+				if startInstalled(m) {
+					err = withOldService(err, readServers(data))
+				}
 			}
 		}()
 	}
@@ -179,16 +181,18 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 	return nil
 }
 
-// startInstalled starts the service, if there is one.
-func startInstalled(m *mgr.Mgr) {
+// startInstalled starts the service, if there is one, and reports whether it did.
+func startInstalled(m *mgr.Mgr) bool {
 	s, err := m.OpenService(serviceName)
 	if err != nil {
-		return
+		return false
 	}
 	defer func() { _ = s.Close() }()
 	if err := startService(s); err != nil {
 		fmt.Printf("platypus-agent: the service %s does not start again: %v\n", serviceName, err)
+		return false
 	}
+	return true
 }
 
 // stopInstalled stops the service, if there is one.
@@ -375,6 +379,16 @@ func removeService(m *mgr.Mgr, program, data string) error {
 	_ = os.Remove(filepath.Dir(data)) // unless something else is there
 	fmt.Printf("platypus-agent: the service %s and its data are gone. Delete %s, and the host in the web UI\n", serviceName, program)
 	return nil
+}
+
+// warnWindowOnly tells who runs the install command without administrator
+// rights that the agent, which starts now, ends with the window.
+func warnWindowOnly(opts *options.Options) {
+	if opts.Token == "" || inService() || windows.GetCurrentProcessToken().IsElevated() {
+		return
+	}
+	fmt.Fprintln(os.Stderr, "platypus-agent: not started as administrator: the agent runs in this window only and will not start again after a reboot; "+
+		"to install it as a service, run a new install command in a PowerShell that was started with \"Run as administrator\"")
 }
 
 // inService reports whether Windows started this process as a service.

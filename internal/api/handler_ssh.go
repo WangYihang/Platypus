@@ -39,7 +39,7 @@ type sshHandler struct{ ops *operations.Service }
 // @Description reason "turned_off" if a project admin turned ssh off.
 // @Description The activity log has the connection, each command, and that a shell, files or a port
 // @Description were opened. What has a terminal is recorded if the server records terminals; if
-// @Description the recording cannot begin, it does not start. Needs hosts:exec.
+// @Description the recording cannot begin, it starts all the same, and the activity log has "shell.unrecorded". Needs hosts:exec.
 // @ID          open_ssh
 // @Tags        ssh
 // @Param       pid path string true "Project ID"
@@ -53,14 +53,15 @@ type sshHandler struct{ ops *operations.Service }
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/ssh/ws [get]
 func (h *sshHandler) open(c *gin.Context) {
-	conn, err := h.ops.OpenSSH.Do(c.Request.Context(), restCaller(c), &operations.SSHRequest{HostTarget: restAgentTarget(c)})
-	if err != nil {
-		writeError(c, err)
+	req := &operations.SSHRequest{HostTarget: restAgentTarget(c), User: c.Query("user")}
+	if !strings.EqualFold(c.GetHeader("Upgrade"), "websocket") {
+		writeUnparsed(c, h.ops.OpenSSH.Check(c.Request.Context(), restCaller(c), req), "this is a WebSocket")
 		return
 	}
-	if !strings.EqualFold(c.GetHeader("Upgrade"), "websocket") {
-		badRequest(c, "this is a WebSocket")
-		conn.Closed("", errNoWebSocket)
+	// Before the WebSocket, so that ssh can show why it does not work.
+	conn, err := h.ops.OpenSSH.Do(c.Request.Context(), restCaller(c), req)
+	if err != nil {
+		writeError(c, err)
 		return
 	}
 	// Only the stream of the agent ends with the access: ending a read of the
@@ -69,12 +70,6 @@ func (h *sshHandler) open(c *gin.Context) {
 	defer cancel()
 	watched, stop := conn.WatchAccess(ctx)
 	defer stop()
-	// Before the WebSocket, so that ssh can show why it does not work.
-	if err := conn.Connect(watched, c.Query("user")); err != nil {
-		conn.Closed("", err)
-		writeError(c, err)
-		return
-	}
 	ws, err := websocket.Accept(c.Writer, c.Request, wsAcceptOptions("ssh"))
 	if err != nil {
 		log.Warn("ssh: ws upgrade: %v", err)

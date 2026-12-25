@@ -857,10 +857,10 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 	lines = append(lines, ps1ChecksumLines(platforms)...)
 	lines = append(lines,
 		// As administrator the agent becomes a service: it copies itself
-		// and goes on without this console.
+		// and goes on without this console. For anybody else it says that it
+		// ends with the window, if it starts at all.
 		"$Service = @()",
 		"if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $Service = '--service', 'install' }",
-		"else { Write-Warning 'platypus: not started as administrator: the agent runs in this window only and will not start again after a reboot; to install it as a service, run a new install command in a PowerShell started with \"Run as administrator\"' }",
 		// Single --server flag carries host:port, token stays positional.
 		// The key with "=", as it may start with "-"; in quotes, as PowerShell
 		// does not expand every bare word that starts with "-".

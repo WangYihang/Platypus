@@ -1,13 +1,17 @@
 package api
 
 import (
+	"bufio"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -84,5 +88,86 @@ func TestUploadBody_SlowHostIsNoSilence(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("http2 %v: %s", http2, msg)
 		}
+	}
+}
+
+// A read that was broken off ends the context of its connection, so the next
+// request must not come on it: it would be canceled from the start.
+func TestUploadBody_BrokenReadIsTheLastOfItsConnection(t *testing.T) {
+	const route = "/api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id" // streamed, see bodyRules
+	for name, c := range map[string]struct {
+		first string // of ten bytes; the rest comes after the read has failed
+		idle  time.Duration
+		read  func(b *uploadBody, r io.Reader, p []byte) (int, error)
+	}{
+		"stopped as the last byte was read": {"0123456789", time.Minute, func(b *uploadBody, r io.Reader, p []byte) (int, error) {
+			n, err := r.Read(p)
+			if err == io.EOF {
+				b.Stop()
+			}
+			return n, err
+		}},
+		"stopped before the last byte came": {"01234", time.Minute, func(b *uploadBody, r io.Reader, p []byte) (int, error) {
+			if len(p) == 5 {
+				b.Stop()
+			}
+			return r.Read(p)
+		}},
+		"silence": {"01234", 20 * time.Millisecond, func(_ *uploadBody, r io.Reader, p []byte) (int, error) { return r.Read(p) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setUploadIdle(t, c.idle)
+			failed := make(chan struct{})
+			e := gin.New()
+			e.Use(limitBodies(time.Minute))
+			e.PUT(route, func(g *gin.Context) {
+				b := newUploadBody(g)
+				r := b.r
+				b.r = readerFunc(func(p []byte) (int, error) { return c.read(b, r, p) })
+				_, _ = io.ReadFull(b, make([]byte, 10))
+				<-g.Request.Context().Done()
+				close(failed)
+				g.Status(http.StatusGone)
+			})
+			e.GET("/next", func(g *gin.Context) {
+				if g.Request.Context().Err() != nil {
+					g.Status(http.StatusInternalServerError)
+				}
+			})
+			srv := httptest.NewServer(e)
+			defer srv.Close()
+
+			var conn net.Conn
+			var answers *bufio.Reader
+			dial := func() {
+				var err error
+				if conn, err = net.Dial("tcp", srv.Listener.Addr().String()); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = conn.Close() })
+				answers = bufio.NewReader(conn)
+			}
+			answer := func(want int) *http.Response {
+				t.Helper()
+				resp, err := http.ReadResponse(answers, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = resp.Body.Close()
+				if resp.StatusCode != want {
+					t.Errorf("%d, want %d", resp.StatusCode, want)
+				}
+				return resp
+			}
+			dial()
+			_, _ = fmt.Fprintf(conn, "PUT /api/v1/projects/p/agents/a/fs/uploads/u HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\n%s", c.first)
+			<-failed
+			_, _ = io.WriteString(conn, "0123456789"[len(c.first):])
+			if answer(http.StatusGone).Close {
+				dial() // as every client does
+			}
+			_, _ = io.WriteString(conn, "GET /next HTTP/1.1\r\nHost: x\r\n\r\n")
+			answer(http.StatusOK)
+		})
 	}
 }

@@ -21,7 +21,7 @@ import (
 // linkSessionID is only for logs: the server sets it after Register and every
 // StreamHeader carries it. It stays empty on the agent.
 type Session struct {
-	sess *yamux.Session
+	sess *Mux
 	// client marks a Session made by Dial: closing it reports
 	// StateDisconnected to the client observer.
 	client bool
@@ -94,7 +94,7 @@ func (s *Session) openTracked() (net.Conn, error) {
 		s.active.Add(-1)
 		return nil, err
 	}
-	return s.budgeted(&trackedStream{Stream: st, s: s}), nil
+	return s.budgeted(&trackedStream{Conn: st, s: s}), nil
 }
 
 // budgeted makes the writes of a stream keep to the budget, if there is one.
@@ -108,14 +108,14 @@ func (s *Session) budgeted(st net.Conn) net.Conn {
 // trackedStream is a yamux stream (deadlines included) whose Close
 // leaves the session's active count once.
 type trackedStream struct {
-	*yamux.Stream
+	net.Conn
 	s    *Session
 	once sync.Once
 }
 
 func (t *trackedStream) Close() error {
 	t.once.Do(func() { t.s.active.Add(-1) })
-	return t.Stream.Close()
+	return t.Conn.Close()
 }
 
 // StreamOpener opens a raw stream to an agent whose link lives
@@ -202,7 +202,7 @@ func newSession(conn net.Conn, mux func(io.ReadWriteCloser, *yamux.Config) (*yam
 		cfg.MaxStreamWindowSize = sharedWindow
 		s.arrivals = &arrivals{budget: newBudget(), open: s.openArrivals}
 	}
-	sess, err := mux(s.counted, cfg)
+	sess, err := NewMux(s.counted, cfg, mux)
 	if err != nil {
 		return nil, fmt.Errorf("link: yamux: %w", err)
 	}
@@ -248,20 +248,8 @@ func (s *Session) Close() error {
 	if s.client {
 		notifyState(StateDisconnected)
 	}
-	// yamux tells the streams first, and until it has closed the connection and
-	// noticed that, each Read that waits runs in circles. With many links that
-	// takes the processor from what is to end it.
-	_ = s.counted.Close()
-	select {
-	case <-s.sess.CloseChan():
-	case <-time.After(closeNotice):
-	}
 	return s.sess.Close()
 }
-
-// closeNotice is how long a session may take to notice that its connection is
-// closed.
-const closeNotice = time.Second
 
 // Open starts a stream and writes its StreamHeader. metadata is the marshalled
 // request of the type of stream, see marshalMeta.
@@ -397,14 +385,14 @@ func (s *Session) AcceptRaw() (net.Conn, error) {
 	if s.opener != nil {
 		return nil, errors.New("link: Accept on a remote session")
 	}
-	stream, err := s.sess.AcceptStream()
+	st, err := s.sess.AcceptStream()
 	if err != nil {
 		if errors.Is(err, yamux.ErrSessionShutdown) {
 			return nil, io.EOF
 		}
 		return nil, fmt.Errorf("link: accept stream: %w", err)
 	}
-	return stream, nil
+	return st, nil
 }
 
 // Begin reads the StreamHeader of a stream from AcceptRaw, and returns the

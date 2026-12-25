@@ -152,6 +152,26 @@ func TestSSHSetup(t *testing.T) {
 	}
 }
 
+// ssh knows small letters from capitals, and people do not.
+func TestSSHSetupInSmallLetters(t *testing.T) {
+	dir := sshHome(t, sshServer(t, nil, [][2]string{
+		{"WIN-01", ""}, {"DESKTOP-7", "Till"}, {"MINE", ""}, {"WEB", ""}, {"web", ""}, {"Two", ""}, {"TWO", ""}, {"x1", "Db"}, {"db", "y"},
+	}...))
+	write(t, filepath.Join(dir, "config"), "Host mine\n")
+	if r := cli(t, "", "ssh", "setup"); r.code != 0 || !strings.Contains(r.errOut, "has 9 hosts of the project now. Try: ssh Db") {
+		t.Fatalf("%+v", r)
+	}
+	if got := hostLines(t, dir); got != "Db MINE TWO Till Two WEB WIN-01 web y till win-01" {
+		t.Errorf("names: %s", got)
+	}
+	if r := cli(t, "", "ssh", "setup", "--prefix", "Shop-"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	if got := hostLines(t, dir); !strings.HasSuffix(got, " Shop-mine Shop-till Shop-win-01") {
+		t.Errorf("names: %s", got)
+	}
+}
+
 // The configuration can be a link into a repository, which stays one.
 func TestSSHSetupKeepsALink(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -271,7 +291,11 @@ func TestSSHProxy(t *testing.T) {
 		}, exitFailed, "upgrade the agent"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			sshHome(t, sshServer(t, c.open, [2]string{"web-01"}))
+			typed, server := "web-01", "web-01"
+			if name == "ended" {
+				server = "WEB-01"
+			}
+			sshHome(t, sshServer(t, c.open, [2]string{server}))
 			in, ssh := io.Pipe()
 			go func() { _, _ = io.WriteString(ssh, "SSH-2.0-x") }()
 			var out, errOut strings.Builder
@@ -282,7 +306,7 @@ func TestSSHProxy(t *testing.T) {
 				return out.Write(p)
 			})
 			code := run(&runContext{Context: t.Context(), in: in, out: seen, errOut: &errOut},
-				[]string{"ssh", "proxy", "--prefix=shop-", "--user=platypus", "shop-web-01"})
+				[]string{"ssh", "proxy", "--prefix=shop-", "--user=platypus", "shop-" + typed})
 			if code != c.exit || !strings.Contains(errOut.String(), c.text) || c.text == "" && errOut.Len() > 0 {
 				t.Errorf("%d %s, want %d %s", code, errOut.String(), c.exit, c.text)
 			}

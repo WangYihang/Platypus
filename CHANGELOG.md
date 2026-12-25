@@ -40,6 +40,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (hosts) *Hardware ID* no longer says that a newer agent is needed when the firmware only gives a value that counts for nothing, such as
   `Default string` or the serial number of a virtual machine. It says that there is none, once the agent has connected again.
+- (agent) On Windows, the install command without administrator rights no longer says that the agent runs in the window when it refuses
+  to start. If a new address does not work, the command says that the service was started again and which address it uses.
+- (server) With several replicas, a connection between two of them that ends **takes no processor time while it closes**, as
+  the links of agents since v2.4.0.
+- (server) A host whose preparation ended while the database was busy is **no longer shown as interrupted** until it connects
+  again, and its log has the entry: the end is written again for about a minute.
 
 ## v2.4.0 (Unreleased)
 
@@ -89,6 +95,20 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   while the server noticed them. The message waits while more hosts are silent, for up to 90 seconds. A host that goes alone is told as
   soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
 - (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
+
+### Fixed (v2.4.0)
+
+- (server) **A stop always ends in time**: within `PLATYPUS_SHUTDOWN_GRACE` and 17 seconds, before Docker Compose and Kubernetes kill the
+  server, even if the database or a connection hangs. On a very busy machine it could take over 100 s, and all sessions stayed open.
+  The reads and writes on a link that ended ran in circles until its connection had closed, and took all processor time.
+  Each step has its share of the time now. What a server that was killed left open, the next start closes, and it writes the ends
+  of these sessions to the activity log, where they were missing.
+- (server) **The activity log keeps up with hundreds of new hosts.** It fell behind by hundreds of rows, for which a stop had no time.
+  Rows that wait are written together now, as are the plugins of a host, which held up all other writes to PostgreSQL. A host that
+  connects during the stop is sent away at once.
+- (files) **After an upload that the host refused, or a client that was silent for a minute, the next request could fail** with 500
+  "context canceled", if it came on the same HTTP/1.1 connection. A proxy could pass that connection on to other users. The server
+  closes it now after the answer.
 
 ## v2.3.0 (Unreleased)
 
