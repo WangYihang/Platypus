@@ -210,7 +210,8 @@ People who were [deleted](permissions.md#delete-a-user) appear in the list of us
 
 ## From v2.5.0 to v2.6.0
 
-The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. Nothing changes until you turn something on.
+The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. One thing changes by itself: an install command
+on a host that already has an agent, also with another data directory, adds no second host.
 
 **[Join keys](join-key.md) are off.** To use them, turn them on in the project under *Settings → General → Join keys*. For new hosts to find the others in
 their network, [hosts behind other hosts](hosts-behind-hosts.md#turn-it-on) has to be on too, for the server and the project.

@@ -115,3 +115,24 @@ func TestTakeNewServer(t *testing.T) {
 		}
 	}
 }
+
+// What an agent has already is no reason to end its link.
+func TestNewServerNews(t *testing.T) {
+	for name, c := range map[string]struct {
+		s    newServer
+		want bool
+	}{
+		"nothing":            {newServer{}, false},
+		"the address in use": {newServer{Address: "now.test:443"}, false},
+		"another address":    {newServer{Address: "new.test:443"}, true},
+		"a new CA":           {newServer{Address: "now.test:443", newCA: true}, true},
+		"a key":              {newServer{JoinKey: "k"}, true},
+	} {
+		if got := c.s.news("now.test:443"); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if dir := enrolledDir(t, "key"); newTLSCA(dir, nil) || !newTLSCA(dir, []byte("ca")) {
+		t.Error("a CA is not told from none")
+	}
+}
