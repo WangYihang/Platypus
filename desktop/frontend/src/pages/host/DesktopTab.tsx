@@ -70,6 +70,19 @@ function portLabel(t: ReturnType<typeof useT>, value: string): string {
     return t(protocol === "rdp" ? "desktop:open.portRdp" : "desktop:open.port", { port });
 }
 
+/** What somebody must know before they connect. */
+function Notice({ vnc, recorded }: { vnc: boolean; recorded: boolean }) {
+    const t = useT();
+    return (
+        <>
+            <p className="max-w-180 text-sm text-text-secondary">{t(vnc ? "desktop:open.what" : "desktop:open.whatRdp")}</p>
+            <Alert tone="warning" icon={recorded ? <CircleDot className="text-danger" /> : <CircleOff className="text-warning" />}>
+                {t(recorded ? "desktop:open.recorded" : "desktop:open.notRecorded")}
+            </Alert>
+        </>
+    );
+}
+
 interface ScreenProps {
     projectID: string;
     agentID: string;
@@ -131,10 +144,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
         <div className="grid gap-3">
             {state.at === "idle" && (
                 <>
-                    <p className="max-w-180 text-sm text-text-secondary">{t(vnc ? "desktop:open.what" : "desktop:open.whatRdp")}</p>
-                    <Alert tone="warning" icon={policy.recorded ? <CircleDot className="text-danger" /> : <CircleOff className="text-warning" />}>
-                        {t(policy.recorded ? "desktop:open.recorded" : "desktop:open.notRecorded")}
-                    </Alert>
+                    <Notice vnc={vnc} recorded={policy.recorded} />
                     {state.message && <Alert tone="warning">{state.message}</Alert>}
                     <div ref={choice} className="flex flex-wrap items-center gap-2">
                         {policy.ports.length > 1 && (

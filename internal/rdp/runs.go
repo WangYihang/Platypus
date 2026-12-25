@@ -53,102 +53,113 @@ func moreRun(r *reader, kind, least int) int {
 	return r.u8() + least
 }
 
-// unrun fills out, rows of width pixels, from the runs in data.
-func unrun(data []byte, out []uint16, width int) error {
-	r := reader{p: data}
-	at := 0
-	foreground := uint16(0xffff)
+// runSize is how many pixels an order fills.
+func runSize(kind, n int) int {
+	switch kind {
+	case runTwoColors:
+		return 2 * n
+	case runBits3, runBits5:
+		return 8
+	case runWhite, runBlack:
+		return 1
+	}
+	return n
+}
+
+// picture is one that is being filled from runs.
+type picture struct {
+	reader
+	out        []uint16
+	at, width  int
+	foreground uint16
 	// An order that begins in the first row has nothing above it, also where it
 	// goes on into the second.
-	firstRow := true
-	above := func(i int) uint16 {
-		if firstRow {
-			return 0
+	firstRow        bool
+	afterBackground bool
+}
+
+// unrun fills out, rows of width pixels, from the runs in data.
+func unrun(data []byte, out []uint16, width int) error {
+	p := picture{reader: reader{p: data}, out: out, width: width, foreground: 0xffff, firstRow: true}
+	for len(p.p) > 0 {
+		if p.firstRow && p.at >= width {
+			p.firstRow, p.afterBackground = false, false
 		}
-		return out[i-width]
-	}
-	mask := func(bits, n int) {
-		for i := range n {
-			c := above(at)
-			if bits>>i&1 == 1 {
-				c ^= foreground
-			}
-			out[at] = c
-			at++
-		}
-	}
-	afterBackground := false
-	for len(r.p) > 0 {
-		if firstRow && at >= width {
-			firstRow, afterBackground = false, false
-		}
-		kind, n := runOrder(&r)
-		size := n
-		switch kind {
-		case runTwoColors:
-			size = 2 * n
-		case runBits3, runBits5:
-			size = 8
-		case runWhite, runBlack:
-			size = 1
-		}
-		if size > len(out)-at {
+		kind, n := runOrder(&p.reader)
+		size := runSize(kind, n)
+		if size > len(out)-p.at {
 			return errRuns
 		}
-		if kind == runSetForeground || kind == runSetMask {
-			foreground = uint16(r.u16()) //nolint:gosec // G115: 16 bits
-		}
-		switch kind {
-		case runBackground:
-			for i := range n {
-				c := above(at)
-				if i == 0 && afterBackground {
-					c ^= foreground
-				}
-				out[at] = c
-				at++
-			}
-		case runForeground, runSetForeground:
-			for range n {
-				out[at] = above(at) ^ foreground
-				at++
-			}
-		case runMask, runSetMask:
-			for left := n; left > 0; left -= 8 {
-				mask(r.u8(), min(left, 8))
-			}
-		case runBits3:
-			mask(3, 8)
-		case runBits5:
-			mask(5, 8)
-		case runColor, runTwoColors, runWhite, runBlack:
-			c := [2]uint16{0xffff, 0xffff}
-			switch kind {
-			case runBlack:
-				c = [2]uint16{}
-			case runColor:
-				one := uint16(r.u16()) //nolint:gosec // G115: 16 bits
-				c = [2]uint16{one, one}
-			case runTwoColors:
-				c = [2]uint16{uint16(r.u16()), uint16(r.u16())} //nolint:gosec // G115: 16 bits
-			}
-			for i := range size {
-				out[at] = c[i&1]
-				at++
-			}
-		case runPixels:
-			for range n {
-				out[at] = uint16(r.u16()) //nolint:gosec // G115: 16 bits
-				at++
-			}
-		default:
+		if !p.fill(kind, size) || p.short {
 			return errRuns
 		}
-		if r.short {
-			return errRuns
-		}
-		afterBackground = kind == runBackground
+		p.afterBackground = kind == runBackground
 	}
-	clear(out[at:])
+	clear(out[p.at:])
 	return nil
+}
+
+// fill carries out an order for size pixels, and says whether it knows it.
+func (p *picture) fill(kind, size int) bool {
+	if kind == runSetForeground || kind == runSetMask {
+		p.foreground = p.color()
+	}
+	switch kind {
+	case runBackground:
+		inverted := p.afterBackground // the first pixel after another background
+		p.put(size, func(i int) uint16 { return p.above(inverted && i == 0) })
+	case runForeground, runSetForeground:
+		p.put(size, func(int) uint16 { return p.above(true) })
+	case runMask, runSetMask:
+		for left := size; left > 0; left -= 8 {
+			p.mask(p.u8(), min(left, 8))
+		}
+	case runBits3:
+		p.mask(3, size)
+	case runBits5:
+		p.mask(5, size)
+	case runPixels:
+		p.put(size, func(int) uint16 { return p.color() })
+	case runColor:
+		c := p.color()
+		p.put(size, func(int) uint16 { return c })
+	case runTwoColors:
+		c := [2]uint16{p.color(), p.color()}
+		p.put(size, func(i int) uint16 { return c[i&1] })
+	case runWhite:
+		p.put(size, func(int) uint16 { return 0xffff })
+	case runBlack:
+		p.put(size, func(int) uint16 { return 0 })
+	default:
+		return false
+	}
+	return true
+}
+
+func (p *picture) color() uint16 {
+	return uint16(p.u16()) //nolint:gosec // G115: 16 bits
+}
+
+func (p *picture) put(n int, pixel func(i int) uint16) {
+	for i := range n {
+		p.out[p.at] = pixel(i)
+		p.at++
+	}
+}
+
+// mask fills n pixels: foreground where a bit is set.
+func (p *picture) mask(bits, n int) {
+	p.put(n, func(i int) uint16 { return p.above(bits>>i&1 == 1) })
+}
+
+// above is the pixel over the next one, with the foreground or without.
+func (p *picture) above(foreground bool) uint16 {
+	var c uint16
+	if !p.firstRow {
+		c = p.out[p.at-p.width]
+	}
+	if foreground {
+		c ^= p.foreground
+	}
+	return c
 }

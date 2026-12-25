@@ -207,6 +207,22 @@ func readSignIn(r io.Reader, who string) (m signInMessage, raw []byte, err error
 	return m, raw, nil
 }
 
+// carryAnswer carries one message of the sign-in from the desktop.
+func (s *Session) carryAnswer() error {
+	m, raw, err := readSignIn(s.fromD, desktopSide)
+	if errors.Is(err, io.EOF) { // older ones give no reason
+		return &Refusal{RefusedWrong}
+	}
+	if err != nil {
+		return err
+	}
+	if m.Error != 0 {
+		return refusal(uint32(m.Error)) //nolint:gosec // G115: 32 bits, whatever the sign
+	}
+	_, err = s.browser.Write(raw)
+	return err
+}
+
 // carrySignIn carries the messages of NLA, one of the browser and one of the
 // desktop in turn, until the browser has sent the password.
 func (s *Session) carrySignIn(protocol int) error {
@@ -221,17 +237,7 @@ func (s *Session) carrySignIn(protocol int) error {
 		if len(m.Password) > 0 {
 			break
 		}
-		m, raw, err = readSignIn(s.fromD, desktopSide)
-		if errors.Is(err, io.EOF) { // older ones give no reason
-			return &Refusal{RefusedWrong}
-		}
-		if err != nil {
-			return err
-		}
-		if m.Error != 0 {
-			return refusal(uint32(m.Error)) //nolint:gosec // G115: 32 bits, whatever the sign
-		}
-		if _, err := s.browser.Write(raw); err != nil {
+		if err := s.carryAnswer(); err != nil {
 			return err
 		}
 	}

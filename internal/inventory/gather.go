@@ -64,6 +64,14 @@ type gatherPage struct {
 	Truncated  bool              `json:"truncated"`
 }
 
+func (g *gathered) read(raw json.RawMessage) (*gatherPage, error) {
+	pg := &gatherPage{}
+	if err := json.Unmarshal(raw, pg); err != nil {
+		return nil, err
+	}
+	return pg, g.addPage(pg)
+}
+
 func (g *gathered) addPage(pg *gatherPage) error {
 	if pg.Truncated {
 		g.dropped["the collector left out "+g.what+" that do not fit a page, see the warnings"] = 0
@@ -161,11 +169,7 @@ func (g *gathered) gather(
 		if err := callPluginJSON(ctx, svc, agentID, pluginID, method, pageTimeoutMS(pluginID), req, &raw); err != nil {
 			return "", false, oldPlugin(pluginID, err)
 		}
-		var pg gatherPage
-		err := json.Unmarshal(raw, &pg)
-		if err == nil {
-			err = g.addPage(&pg)
-		}
+		pg, err := g.read(raw)
 		if err != nil {
 			return "", false, fmt.Errorf("decode %s: %w", method, err)
 		}

@@ -88,17 +88,19 @@ func (k *keyboard) sym(place int) uint32 {
 		return extendedKeys[place]
 	}
 	for first, row := range rows {
-		at := place - first
-		if at < 0 || at >= len(row[0]) {
-			continue
+		if at := place - first; at >= 0 && at < len(row[0]) {
+			return uint32(k.typed(row[0][at], row[1][at]))
 		}
-		c := row[0][at]
-		if letter := c >= 'a' && c <= 'z'; (k.shift[0] || k.shift[1]) != (letter && k.capsLock) {
-			c = row[1][at]
-		}
-		return uint32(c)
 	}
 	return plainKeys[place]
+}
+
+func (k *keyboard) typed(plain, shifted byte) byte {
+	letter := plain >= 'a' && plain <= 'z'
+	if (k.shift[0] || k.shift[1]) != (letter && k.capsLock) {
+		return shifted
+	}
+	return plain
 }
 
 // character is a key that was sent as its text, in UTF-16. Of one with two halves

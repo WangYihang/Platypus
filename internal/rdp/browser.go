@@ -35,12 +35,7 @@ func (s *Session) fromBrowser() error {
 			return err
 		}
 		if f.fast {
-			if s.recorder != nil {
-				err = s.browser.Takes()
-			}
-			if err == nil {
-				err = s.input(f)
-			}
+			err = s.fastInput(f)
 		} else {
 			err = check.message(f.body)
 		}
@@ -51,6 +46,15 @@ func (s *Session) fromBrowser() error {
 			return err
 		}
 	}
+}
+
+func (s *Session) fastInput(f frame) error {
+	if s.recorder != nil {
+		if err := s.browser.Takes(); err != nil {
+			return err
+		}
+	}
+	return s.input(f)
 }
 
 func (c *browserCheck) message(body []byte) error {
