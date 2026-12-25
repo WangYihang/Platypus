@@ -90,8 +90,10 @@ func stopWithManyLinks(t *testing.T, db *storage.DB, tracer *sdktrace.TracerProv
 		return n
 	}
 	// Until each link has stored all that it does at its start: that is not to count.
+	// A link whose session took too long to store tries again with its heartbeat.
 	settled := func() bool {
-		return count(`SELECT COUNT(*) FROM hosts WHERE latency_ms IS NOT NULL`) >= many &&
+		return count(`SELECT COUNT(*) FROM sessions WHERE disconnected_at IS NULL`) > many &&
+			count(`SELECT COUNT(*) FROM hosts WHERE latency_ms IS NOT NULL`) >= many &&
 			count(`SELECT COUNT(*) FROM host_relay`) >= many
 	}
 	for limit := time.Now().Add(time.Minute); !settled(); time.Sleep(20 * time.Millisecond) {
