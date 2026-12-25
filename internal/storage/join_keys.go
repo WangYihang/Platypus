@@ -44,7 +44,7 @@ type JoinToken struct {
 // JoinDoor recognises who has a join key.
 type JoinDoor struct {
 	Door      []byte
-	ExpiresAt time.Time
+	ExpiresAt *time.Time // nil: no end
 }
 
 // ConsumedToken is a token that somebody used, or tried to.
@@ -60,7 +60,8 @@ type ConsumedToken struct {
 var ErrTooManyJoinKeys = errors.New("storage: too many join keys")
 
 // goodJoinKeys is the condition for tokens t, with project and time.
-const goodJoinKeys = `t.project_id = ? AND t.revoked = 0 AND t.expires_at > ? AND t.uses < t.max_uses`
+const goodJoinKeys = `t.project_id = ? AND t.revoked = 0
+	AND (t.expires_at IS NULL OR t.expires_at > ?) AND (t.max_uses IS NULL OR t.uses < t.max_uses)`
 
 // CreateJoinKey stores a token that is a join key.
 func (r *EnrollmentTokenRepo) CreateJoinKey(ctx context.Context, t *JoinToken) error {

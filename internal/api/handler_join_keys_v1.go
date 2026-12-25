@@ -24,8 +24,8 @@ type joinKey struct {
 	Description   string     `json:"description,omitempty"`
 	CreatedByUser string     `json:"created_by_user"` // user id
 	CreatedAt     time.Time  `json:"created_at"`
-	ExpiresAt     time.Time  `json:"expires_at"`
-	MaxUses       int        `json:"max_uses"`
+	ExpiresAt     *time.Time `json:"expires_at,omitempty"` // none: no end
+	MaxUses       *int       `json:"max_uses,omitempty"`   // none: no limit
 	Uses          int        `json:"uses"`
 	Status        string     `json:"status" enums:"pending,consumed,expired,revoked"` // pending: it can be used
 	RevokedAt     *time.Time `json:"revoked_at,omitempty"`
@@ -46,15 +46,9 @@ type createdJoinKey struct {
 func toJoinKey(t *storage.JoinToken, now time.Time) joinKey {
 	k := joinKey{
 		KeyID: t.TokenID, Description: t.Description, CreatedByUser: t.IssuedByUser, CreatedAt: t.IssuedAt,
-		Uses: t.Uses, Status: string(t.Status(now)), RevokedAt: t.RevokedAt,
+		ExpiresAt: t.ExpiresAt, MaxUses: t.MaxUses, Uses: t.Uses, Status: string(t.Status(now)), RevokedAt: t.RevokedAt,
 		ServerEndpoint: t.ServerEndpoint, IncludesServer: t.InKey,
 		Hosts: append([]string{}, t.Addrs...), Networks: append([]string{}, t.Networks...), Tags: []operations.JoinKeyTag{},
-	}
-	if t.ExpiresAt != nil {
-		k.ExpiresAt = *t.ExpiresAt
-	}
-	if t.MaxUses != nil {
-		k.MaxUses = *t.MaxUses
 	}
 	for _, tag := range t.Tags {
 		k.Tags = append(k.Tags, operations.JoinKeyTag{Key: tag[0], Value: tag[1]})

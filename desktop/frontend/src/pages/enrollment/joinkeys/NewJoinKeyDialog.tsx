@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type Control, useForm } from "react-hook-form";
+import { type Control, useForm, useWatch } from "react-hook-form";
 
+import CheckboxLabel from "@/components/CheckboxLabel";
 import Disclosure from "@/components/Disclosure";
 import FormDialog from "@/components/FormDialog";
 import NumberInput from "@/components/NumberInput";
@@ -19,13 +20,18 @@ import { usualEndpoint } from "../usualEndpoint";
 import { tagOf, words } from "./words";
 
 const DAY = 24 * 60 * 60;
+// What the server takes; for more there are "no end" and "no limit".
+const MOST_DAYS = 18_250;
+const MOST_USES = 1_000_000_000;
 
 const schema = z.object({
     description: z.string(),
     server: z.string().trim().min(1, { error: () => t("enrollment:form.required") }),
     include: z.boolean(),
-    days: z.number().int().min(1).max(365).optional(),
-    uses: z.number().int().min(1).max(10_000).optional(),
+    days: z.number().int().min(1).max(MOST_DAYS).optional(),
+    noEnd: z.boolean(),
+    uses: z.number().int().min(1).max(MOST_USES).optional(),
+    noLimit: z.boolean(),
     hosts: z.string(),
     networks: z.string(),
     tags: z.string(),
@@ -46,21 +52,22 @@ export default function NewJoinKeyDialog({ projectID, search, onClose, onMade }:
     const form = useForm<Values>({
         resolver: zodResolver(schema),
         mode: "onBlur",
-        defaultValues: { description: "", server: "", include: true, hosts: "", networks: "", tags: "" },
+        defaultValues: { description: "", server: "", include: true, noEnd: false, noLimit: false, hosts: "", networks: "", tags: "" },
     });
     useEffect(() => {
         void usualEndpoint().then((at) => {
             if (!form.getValues("server")) form.setValue("server", at);
         });
     }, [form]);
+    const [noEnd, noLimit] = useWatch({ control: form.control, name: ["noEnd", "noLimit"] });
 
     async function create(v: Values) {
         const made = await createJoinKey(projectID, {
             description: v.description.trim(),
             server_endpoint: v.server,
             include_server: v.include || !search,
-            ttl_seconds: v.days && v.days * DAY,
-            max_uses: v.uses,
+            ...(v.noEnd ? { no_end: true } : { ttl_seconds: v.days && v.days * DAY }),
+            ...(v.noLimit ? { no_limit: true } : { max_uses: v.uses }),
             hosts: words(v.hosts),
             networks: words(v.networks),
             tags: words(v.tags).map(tagOf),
@@ -84,13 +91,20 @@ export default function NewJoinKeyDialog({ projectID, search, onClose, onMade }:
                     {(field) => <Input autoFocus maxLength={NAME_MAX} placeholder={t("enrollment:joinKey.noteExample")} {...field} />}
                 </FormRow>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <FormRow control={form.control} name="uses" label={t("enrollment:joinKey.hosts")} description={t("enrollment:joinKey.hostsHint")}>
-                        {(field) => <NumberInput min={1} max={10_000} placeholder="10" {...field} />}
-                    </FormRow>
-                    <FormRow control={form.control} name="days" label={t("enrollment:joinKey.days")} description={t("enrollment:joinKey.daysHint")}>
-                        {(field) => <NumberInput min={1} max={365} placeholder="7" {...field} />}
-                    </FormRow>
+                    <div className="grid content-start gap-2">
+                        <FormRow control={form.control} name="uses" label={t("enrollment:joinKey.hosts")} description={!noLimit && t("enrollment:joinKey.hostsHint")}>
+                            {(field) => <NumberInput min={1} max={MOST_USES} placeholder={noLimit ? undefined : "100"} {...field} value={noLimit ? undefined : field.value} disabled={noLimit} />}
+                        </FormRow>
+                        <CheckboxLabel checked={noLimit} onChange={(on) => form.setValue("noLimit", on)}>{t("enrollment:joinKey.noLimit")}</CheckboxLabel>
+                    </div>
+                    <div className="grid content-start gap-2">
+                        <FormRow control={form.control} name="days" label={t("enrollment:joinKey.days")} description={!noEnd && t("enrollment:joinKey.daysHint")}>
+                            {(field) => <NumberInput min={1} max={MOST_DAYS} placeholder={noEnd ? undefined : "30"} {...field} value={noEnd ? undefined : field.value} disabled={noEnd} />}
+                        </FormRow>
+                        <CheckboxLabel checked={noEnd} onChange={(on) => form.setValue("noEnd", on)}>{t("enrollment:joinKey.noEnd")}</CheckboxLabel>
+                    </div>
                 </div>
+                {(noEnd || noLimit) && <Alert tone="warning">{t("enrollment:joinKey.endless")}</Alert>}
                 <FormRow control={form.control} name="server" label={t("enrollment:form.dial")} description={t("enrollment:joinKey.serverHint")}>
                     {(field) => <Input placeholder="platypus.example.com:443" {...field} />}
                 </FormRow>

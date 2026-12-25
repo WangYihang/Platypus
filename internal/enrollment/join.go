@@ -14,8 +14,8 @@ type MintJoinKeyInput struct {
 	ProjectID    string
 	IssuedByUser string
 	Description  string
-	TTL          time.Duration
-	MaxUses      int
+	TTL          time.Duration // 0: no end
+	MaxUses      int           // 0: no limit
 	// ServerKey goes into the key, and so does the endpoint of Join with InKey.
 	ServerKey string
 	Join      storage.JoinKey // without the door
@@ -33,13 +33,19 @@ func (s *Service) MintJoinKey(ctx context.Context, in MintJoinKeyInput) (text st
 		key.Server = in.Join.ServerEndpoint
 	}
 	now := time.Now().UTC()
-	expires := now.Add(in.TTL)
 	t = &storage.JoinToken{
 		EnrollmentToken: &storage.EnrollmentToken{
 			TokenID: id, SecretHash: hash, ProjectID: in.ProjectID, IssuedByUser: in.IssuedByUser, IssuedAt: now,
-			ExpiresAt: &expires, MaxUses: &in.MaxUses, Description: in.Description, AutoApprove: true,
+			Description: in.Description, AutoApprove: true,
 		},
 		JoinKey: in.Join,
+	}
+	if in.TTL > 0 {
+		end := now.Add(in.TTL)
+		t.ExpiresAt = &end
+	}
+	if in.MaxUses > 0 {
+		t.MaxUses = &in.MaxUses
 	}
 	t.Door = key.Door()
 	text = key.Text()

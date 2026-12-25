@@ -45,6 +45,31 @@ const open = async () => {
     return dialog;
 };
 
+it("makes a key without an end and a limit only when both are chosen, with a warning", async () => {
+    show();
+    const dialog = await open();
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "No limit" }));
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "No end date" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(/until you revoke it/);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create key" }));
+    await waitFor(() => expect(api.createJoinKey).toHaveBeenCalled());
+    const [, asked] = api.createJoinKey.mock.calls[0]!;
+    expect(asked).toMatchObject({ no_end: true, no_limit: true });
+    expect(asked).not.toHaveProperty("ttl_seconds");
+    expect(asked).not.toHaveProperty("max_uses");
+});
+
+it("warns of keys that will soon stop working", async () => {
+    api.listJoinKeys.mockResolvedValue({ items: [{ ...key, uses: 19 }, { ...key, key_id: "plt_two", description: "Endless", expires_at: undefined, max_uses: undefined }] });
+    show();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Web image");
+    expect(alert).not.toHaveTextContent("Endless");
+    expect(screen.getByText("plt_two").closest("tr")).toHaveTextContent("3/∞");
+    expect(screen.getByText("Never")).toBeInTheDocument();
+});
+
 it("makes a key with its limits, and shows it until it is saved", async () => {
     show();
     const dialog = await open();

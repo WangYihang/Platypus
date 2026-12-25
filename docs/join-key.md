@@ -18,8 +18,8 @@ approve it. This is for images, and for many hosts at once. For a single host an
 
 | | |
 |---|---|
-| Hosts | How many can join with it: 10 if you say nothing, 10,000 at most |
-| Valid for | 7 days if you say nothing, 365 at most |
+| Hosts | How many can join with it: 100 if you change nothing. *No limit* allows any number |
+| Valid for | 30 days if you change nothing. With *No end date*, only revoking ends it |
 | Address in the key | Hosts that reach the server then join directly |
 | Allowed networks | Compared with the address that the server sees. For a host that came through another one, that is the address of the other one |
 | Tags | Every host that joins gets them. A tag that decides [who sees a host](permissions.md) needs `projects:settings` |
@@ -27,6 +27,9 @@ approve it. This is for images, and for many hosts at once. For a single host an
 
 **Whoever has the key can add machines to the project** until it ends. Keep it like a password. Revoke it on the
 same page when you do not need it any more: hosts that have joined stay.
+
+When a key ends or is used up, new machines from an image with it no longer join. The page warns shortly before that:
+make a new key then, and replace it in the image.
 
 ## On a host
 

@@ -24718,6 +24718,8 @@
                     "networks": [
                         "10.0.0.0/8"
                     ],
+                    "no_end": false,
+                    "no_limit": false,
                     "server_endpoint": "platypus.example.com:9443",
                     "tags": [
                         {
@@ -24725,7 +24727,7 @@
                             "value": "prod"
                         }
                     ],
-                    "ttl_seconds": 604800
+                    "ttl_seconds": 2592000
                 },
                 "x-permissions": [
                     "hosts:enroll"
@@ -37620,9 +37622,9 @@
                     "example": true
                 },
                 "max_uses": {
-                    "description": "For how many hosts; 0 is 10.",
+                    "description": "For how many hosts; 0 is 100.",
                     "type": "integer",
-                    "maximum": 10000,
+                    "maximum": 1000000000,
                     "example": 20
                 },
                 "networks": {
@@ -37634,6 +37636,16 @@
                     "example": [
                         "10.0.0.0/8"
                     ]
+                },
+                "no_end": {
+                    "description": "It has no end: only revoking ends it. Not with ttl_seconds.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "no_limit": {
+                    "description": "For any number of hosts. Not with max_uses.",
+                    "type": "boolean",
+                    "example": false
                 },
                 "server_endpoint": {
                     "description": "Where hosts reach the server.",
@@ -37648,10 +37660,10 @@
                     }
                 },
                 "ttl_seconds": {
-                    "description": "How long it can be used; 0 is 7 days.",
+                    "description": "How long it can be used; 0 is 30 days.",
                     "type": "integer",
-                    "maximum": 31536000,
-                    "example": 604800
+                    "maximum": 1576800000,
+                    "example": 2592000
                 }
             }
         },
@@ -51805,11 +51817,9 @@
             "required": [
                 "created_at",
                 "created_by_user",
-                "expires_at",
                 "hosts",
                 "includes_server",
                 "key_id",
-                "max_uses",
                 "networks",
                 "server_endpoint",
                 "status",
@@ -51828,6 +51838,7 @@
                     "type": "string"
                 },
                 "expires_at": {
+                    "description": "none: no end",
                     "type": "string"
                 },
                 "hosts": {
@@ -51844,6 +51855,7 @@
                     "example": "plt_abcdefghij2345672345"
                 },
                 "max_uses": {
+                    "description": "none: no limit",
                     "type": "integer"
                 },
                 "networks": {

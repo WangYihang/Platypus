@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -24,6 +24,7 @@ import { FIXED_TABLE } from "@/lib/useTableState";
 
 import StatusBadge from "../StatusBadge";
 import JoinKeyDialog from "./JoinKeyDialog";
+import { ending } from "./ending";
 import NewJoinKeyDialog from "./NewJoinKeyDialog";
 import { tagText } from "./words";
 
@@ -39,6 +40,7 @@ export default function JoinKeysPanel() {
 
     const { data: policy } = useQuery({ queryKey: qk.joinPolicy(projectID), queryFn: () => getJoinPolicy(projectID) });
     const page = usePagedList(qk.joinKeys(projectID, filter), (cursor) => listJoinKeys(projectID, filter === "all", cursor));
+    const soon = (page.items ?? []).filter((k) => Object.values(ending(k)).some(Boolean));
     const refresh = () => void queryClient.invalidateQueries({ queryKey: qk.joinKeys(projectID) });
     const columns = useMemo(() => columnsOf(t, setRevoking), [t]);
 
@@ -52,6 +54,11 @@ export default function JoinKeysPanel() {
     return (
         <>
             {policy && !policy.enabled && <SwitchedOff projectID={projectID} slug={slug} />}
+            {soon.length > 0 && (
+                <Alert tone="warning" className="mb-3" title={t("enrollment:joinKey.soon")}>
+                    {t("enrollment:joinKey.soonHint", { keys: soon.map((k) => k.description || k.key_id).join(", ") })}
+                </Alert>
+            )}
             <Toolbar
                 actions={
                     !isForbidden(page.error) && (
@@ -135,13 +142,16 @@ function Limits({ of }: { of: JoinKey }) {
     return all.length === 0 ? "—" : <Mono>{all.join(" ")}</Mono>;
 }
 
+// Soon marks what is nearly over.
+const Soon = ({ if: soon, children }: { if: boolean; children: ReactNode }) => <span className={soon ? "text-warning" : undefined}>{children}</span>;
+
 const columnsOf = (t: T, revoke: (k: JoinKey) => void): ServerColumn<JoinKey>[] => [
     { id: "id", header: t("enrollment:joinKey.id"), primary: true, cell: (k) => <Mono>{k.key_id}</Mono> },
     { id: "description", header: t("enrollment:form.note"), phone: "below", className: `whitespace-normal ${secondary}`, cell: (k) => k.description || "—" },
     { id: "status", header: t("common:status.label"), phone: "beside", cell: (k) => <StatusBadge status={k.status === "pending" ? "active" : k.status} /> },
-    { id: "uses", header: t("enrollment:joinKey.joined"), phone: "left", className: secondary, cell: (k) => `${k.uses}/${k.max_uses}` },
+    { id: "uses", header: t("enrollment:joinKey.joined"), phone: "left", className: secondary, cell: (k) => <Soon if={ending(k).uses}>{`${k.uses}/${k.max_uses ?? "∞"}`}</Soon> },
     { id: "limits", header: t("enrollment:joinKey.limits"), phone: "below", className: `whitespace-normal ${secondary}`, cell: (k) => <Limits of={k} /> },
-    { id: "expires", header: t("enrollment:list.expires"), phone: "right", className: secondary, cell: (k) => <RelativeTime value={k.expires_at} /> },
+    { id: "expires", header: t("enrollment:list.expires"), phone: "right", className: secondary, cell: (k) => <Soon if={ending(k).time}>{k.expires_at ? <RelativeTime value={k.expires_at} /> : t("enrollment:joinKey.never")}</Soon> },
     {
         id: "actions",
         header: t("enrollment:list.actions"),

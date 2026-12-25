@@ -77,8 +77,8 @@ join key nobody reaches the sign-in page or the API through a host. This is less
 | Who | Only while its own link is up, only for doors that the server told it, only in its own networks (UDP) |
 | Without a door | 256 connections, 32 of one address, 10 s, as before |
 
-**What it learns:** the address of the new host, when, and that it has a key of *this* project. This is the one place where the
-issue is not followed by the letter ("neither the key nor the project"). Every host of the server could answer instead, and would then not
+**What it learns:** the address of the new host, when, and that it has a key of *this* project. The issue says "neither the
+key nor the project"; **that sentence is corrected here, and the owner accepted it:** not the key, but that it is one of its own project. Every host of the server could answer instead, and would then not
 know the project. But then a host of one project would work for another, and whoever knows S could use every host. Hosts of
 other projects, and strangers, learn nothing.
 
@@ -86,8 +86,8 @@ other projects, and strangers, learn nothing.
 
 | | | Why |
 |---|---|---|
-| End | 7 days if nothing is said, 365 at most | A key in an image is copied. One without an end is forgotten |
-| Hosts | 10 if nothing is said, 10,000 at most | The same |
+| End | 30 days if nothing is said. Longer, or none if that is chosen explicitly | A key in an image is copied, and one without an end is forgotten. But an image can also be in use for years: so it is a choice, with a warning |
+| Hosts | 100 if nothing is said. More, or any number if that is chosen explicitly | The same |
 | Networks | Optional, up to 16. Compared with the address that the **server** sees: that of the new host, or of the host it came through | What a new host says of its own address is only its word. Behind a proxy the server must [know it](../configuration.md), else it sees that one |
 | Tags | Up to 16, set at once | A tag can decide [which hosts a member sees](access-by-tag.md). A key with such a tag needs `projects:settings`. If a tag gets this meaning later, a key made without that permission does not set it any more |
 | Approval | None: the key is the approval | The goal of the issue. End, number and networks hold instead |
@@ -98,7 +98,8 @@ question is tried with each door.
 
 **The switch** `join_enabled` of the project is off by default and needs `projects:settings`. Off: no key is made, none is
 taken, hosts get no doors. The search also needs *Hosts behind hosts*, for the server and the project, as the hosts answer on its port and the
-new host may need them afterwards. Without it a key must have the server's address, or making it is refused with the reason.
+new host may need them afterwards. Without it a key must have the server's address: making one without is refused with the reason, and the dialog always puts it in and says so,
+as such a key would never work.
 
 **Shown once.** The server keeps the hash of the secret and the door. With a copy of the database one can knock at hosts, but not
 enroll.
@@ -133,6 +134,9 @@ up, wrong network, switched off) is said in words. It is tried again all the sam
 - Somebody in the network can flood hosts or new hosts so that joining takes longer, and can see that and when it happens. A recorded
   question that is sent again, with many false addresses, uses up the answers of a host for that second. The fixed addresses in a key do not need any.
 - The firewall of a new host has to let the answer in: it comes from the address of the host, not from the multicast address.
+- **A key that ends stops an image silently:** the machines say so only in their own logs. The page of the keys warns in the last week (or the last
+  quarter of a shorter time) and from 90 % of the hosts on. It sends no message.
+- If *Hosts behind hosts* is switched off later, keys without the server's address find nobody until it is on again.
 - **An expired certificate** is renewed with the key only when the agent starts the next time.
 - **Whoever has the key can add machines of their own** until it ends: such a host has a certificate, is told the addresses of up to 256 hosts,
   and can offer to carry others. It cannot read their connections. Keep a key like a password.

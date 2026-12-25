@@ -2303,15 +2303,19 @@ type CreateJoinKeyRequest struct {
 	Hosts []string `json:"hosts,omitzero"`
 	// Put the address into the key, so that a host that reaches the server needs no other host.
 	IncludeServer *bool `json:"include_server,omitzero"`
-	// For how many hosts; 0 is 10.
+	// For how many hosts; 0 is 100.
 	MaxUses *int64 `json:"max_uses,omitzero"`
 	// Networks that new hosts may be in, as the server sees them; all if empty.
 	Networks []string `json:"networks,omitzero"`
+	// It has no end: only revoking ends it. Not with ttl_seconds.
+	NoEnd *bool `json:"no_end,omitzero"`
+	// For any number of hosts. Not with max_uses.
+	NoLimit *bool `json:"no_limit,omitzero"`
 	// Where hosts reach the server.
 	ServerEndpoint string `json:"server_endpoint"`
 	// Tags that new hosts get.
 	Tags []JoinKeyTag `json:"tags,omitzero"`
-	// How long it can be used; 0 is 7 days.
+	// How long it can be used; 0 is 30 days.
 	TTLSeconds *int64 `json:"ttl_seconds,omitzero"`
 }
 
@@ -4854,15 +4858,17 @@ type IssuedCertItem struct {
 type JoinKey struct {
 	CreatedAt string `json:"created_at"`
 	// user id
-	CreatedByUser  string   `json:"created_by_user"`
-	Description    string   `json:"description,omitzero"`
-	ExpiresAt      string   `json:"expires_at"`
+	CreatedByUser string `json:"created_by_user"`
+	Description   string `json:"description,omitzero"`
+	// none: no end
+	ExpiresAt      string   `json:"expires_at,omitzero"`
 	Hosts          []string `json:"hosts"`
 	IncludesServer bool     `json:"includes_server"`
 	KeyID          string   `json:"key_id"`
-	MaxUses        int64    `json:"max_uses"`
-	Networks       []string `json:"networks"`
-	RevokedAt      string   `json:"revoked_at,omitzero"`
+	// none: no limit
+	MaxUses   int64    `json:"max_uses,omitzero"`
+	Networks  []string `json:"networks"`
+	RevokedAt string   `json:"revoked_at,omitzero"`
 	// Where new hosts connect to. IncludesServer: the key has it too.
 	ServerEndpoint string `json:"server_endpoint"`
 	// pending: it can be used

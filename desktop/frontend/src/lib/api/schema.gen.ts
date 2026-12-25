@@ -2468,15 +2468,19 @@ export interface CreateJoinKeyRequest {
     hosts?: string[];
     /** Put the address into the key, so that a host that reaches the server needs no other host. */
     include_server?: boolean;
-    /** For how many hosts; 0 is 10. */
+    /** For how many hosts; 0 is 100. */
     max_uses?: number;
     /** Networks that new hosts may be in, as the server sees them; all if empty. */
     networks?: string[];
+    /** It has no end: only revoking ends it. Not with ttl_seconds. */
+    no_end?: boolean;
+    /** For any number of hosts. Not with max_uses. */
+    no_limit?: boolean;
     /** Where hosts reach the server. */
     server_endpoint: string;
     /** Tags that new hosts get. */
     tags?: JoinKeyTag[];
-    /** How long it can be used; 0 is 7 days. */
+    /** How long it can be used; 0 is 30 days. */
     ttl_seconds?: number;
 }
 
@@ -5150,11 +5154,13 @@ export interface JoinKey {
     /** user id */
     created_by_user: string;
     description?: string;
-    expires_at: string;
+    /** none: no end */
+    expires_at?: string;
     hosts: string[];
     includes_server: boolean;
     key_id: string;
-    max_uses: number;
+    /** none: no limit */
+    max_uses?: number;
     networks: string[];
     revoked_at?: string;
     /** Where new hosts connect to. IncludesServer: the key has it too. */

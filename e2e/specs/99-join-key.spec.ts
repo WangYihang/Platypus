@@ -31,6 +31,7 @@ test("a host joins with a key that was made here, until the key is revoked", asy
     const dialog = page.getByTestId("new-join-key");
     await dialog.getByLabel("Description").fill("Web image");
     await dialog.getByLabel("Hosts", { exact: true }).fill("2");
+    await dialog.getByRole("checkbox", { name: "No end date" }).click();
     await dialog.getByRole("button", { name: "Networks and tags" }).click();
     await dialog.getByLabel("Tags").fill("role=web");
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0); // that of the switch
@@ -44,6 +45,7 @@ test("a host joins with a key that was made here, until the key is revoked", asy
     await expect(command).toHaveCount(0);
     const row = page.getByRole("row").filter({ hasText: "Web image" });
     await expect(row).toContainText("0/2");
+    await expect(row).toContainText("Never");
     await expect(page.getByText(args[1]!)).toHaveCount(0);
 
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-join-"));

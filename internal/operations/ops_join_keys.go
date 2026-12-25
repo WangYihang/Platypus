@@ -21,13 +21,14 @@ import (
 )
 
 // Limits of a join key (#680). It approves by itself, so it has an end and a
-// number of hosts always.
+// number of hosts unless the request says that it has none. The two largest
+// values only keep the numbers in range.
 const (
-	joinDefaultTTL  = 7 * 24 * time.Hour
-	joinMaxTTL      = 365 * 24 * time.Hour
+	joinDefaultTTL  = 30 * 24 * time.Hour
+	joinMaxTTL      = 50 * 365 * 24 * time.Hour
 	joinMinTTL      = time.Minute
-	joinDefaultUses = 10
-	joinMaxUses     = 10_000
+	joinDefaultUses = 100
+	joinMaxUses     = 1_000_000_000
 	joinMaxNetworks = 16
 	joinMaxTags     = 16
 )
@@ -58,10 +59,14 @@ type JoinKeyTag struct {
 type CreateJoinKeyRequest struct {
 	Project     string `json:"-"`
 	Description string `json:"description,omitempty" example:"Image of the web servers"`
-	// How long it can be used; 0 is 7 days.
-	TTLSeconds int `json:"ttl_seconds,omitempty" example:"604800" maximum:"31536000"`
-	// For how many hosts; 0 is 10.
-	MaxUses int `json:"max_uses,omitempty" example:"20" maximum:"10000"`
+	// How long it can be used; 0 is 30 days.
+	TTLSeconds int `json:"ttl_seconds,omitempty" example:"2592000" maximum:"1576800000"`
+	// It has no end: only revoking ends it. Not with ttl_seconds.
+	NoEnd bool `json:"no_end,omitempty" example:"false"`
+	// For how many hosts; 0 is 100.
+	MaxUses int `json:"max_uses,omitempty" example:"20" maximum:"1000000000"`
+	// For any number of hosts. Not with max_uses.
+	NoLimit bool `json:"no_limit,omitempty" example:"false"`
 	// Where hosts reach the server.
 	ServerEndpoint string `json:"server_endpoint" example:"platypus.example.com:9443"`
 	// Put the address into the key, so that a host that reaches the server needs no other host.
@@ -195,6 +200,18 @@ func (s *Service) joinKeyInput(req *CreateJoinKeyRequest) (*enrollment.MintJoinK
 	in := &enrollment.MintJoinKeyInput{
 		Description: strings.TrimSpace(req.Description), TTL: joinDefaultTTL, MaxUses: joinDefaultUses,
 		Join: storage.JoinKey{ServerEndpoint: strings.TrimSpace(req.ServerEndpoint), InKey: req.IncludeServer},
+	}
+	if req.NoEnd {
+		if req.TTLSeconds != 0 {
+			return nil, Errorf(apierror.CodeInvalidArgument, "ttl_seconds and no_end exclude each other")
+		}
+		in.TTL = 0
+	}
+	if req.NoLimit {
+		if req.MaxUses != 0 {
+			return nil, Errorf(apierror.CodeInvalidArgument, "max_uses and no_limit exclude each other")
+		}
+		in.MaxUses = 0
 	}
 	if req.TTLSeconds != 0 {
 		if req.TTLSeconds < int(joinMinTTL/time.Second) || req.TTLSeconds > int(joinMaxTTL/time.Second) {
@@ -383,8 +400,12 @@ func setJoinTags(ctx context.Context, db *storage.DB, red *enrollment.RedeemResu
 // joinDoorsFor is what a host that carries others is told of join keys.
 func joinDoorsFor(p *storage.RelayProject) (out []*v2pb.RelayDoor) {
 	for _, d := range p.Doors {
-		if left := time.Until(d.ExpiresAt); left > 0 {
-			out = append(out, &v2pb.RelayDoor{Door: d.Door, SecondsLeft: uint32(left / time.Second)}) //nolint:gosec // G115: a year at most
+		left := joinMaxTTL // without an end
+		if d.ExpiresAt != nil {
+			left = time.Until(*d.ExpiresAt)
+		}
+		if left > 0 {
+			out = append(out, &v2pb.RelayDoor{Door: d.Door, SecondsLeft: uint32(left / time.Second)}) //nolint:gosec // G115: joinMaxTTL at most
 		}
 	}
 	return out

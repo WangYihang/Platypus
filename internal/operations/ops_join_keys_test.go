@@ -67,9 +67,11 @@ func TestJoinKeys(t *testing.T) {
 	for name, change := range map[string]func(*CreateJoinKeyRequest){
 		"no server":         func(r *CreateJoinKeyRequest) { r.ServerEndpoint = "" },
 		"another server":    func(r *CreateJoinKeyRequest) { r.ServerEndpoint = "other.example:9443" },
-		"too long":          func(r *CreateJoinKeyRequest) { r.TTLSeconds = 366 * 24 * 3600 },
+		"too long":          func(r *CreateJoinKeyRequest) { r.TTLSeconds = int(joinMaxTTL/time.Second) + 1 },
 		"too short":         func(r *CreateJoinKeyRequest) { r.TTLSeconds = 5 },
 		"too many hosts":    func(r *CreateJoinKeyRequest) { r.MaxUses = joinMaxUses + 1 },
+		"an end and none":   func(r *CreateJoinKeyRequest) { r.TTLSeconds, r.NoEnd = 3600, true },
+		"a limit and none":  func(r *CreateJoinKeyRequest) { r.MaxUses, r.NoLimit = 5, true },
 		"a negative number": func(r *CreateJoinKeyRequest) { r.MaxUses = -1 },
 		"no network":        func(r *CreateJoinKeyRequest) { r.Networks = []string{"office"} },
 		"no address":        func(r *CreateJoinKeyRequest) { r.Hosts = []string{"10.0.0.1:x"} },
@@ -101,7 +103,7 @@ func TestJoinKeys(t *testing.T) {
 	if k.Server != "p.example:9443" || !slices.Equal(k.Addrs, []string{"10.0.0.5:7420"}) || string(k.Door()) != string(made.Key.Door) {
 		t.Errorf("in the key: %+v", k)
 	}
-	if !slices.Equal(made.Key.Networks, []string{"10.0.0.0/8", "192.0.2.7/32"}) || *made.Key.MaxUses != joinDefaultUses || time.Until(*made.Key.ExpiresAt) > joinDefaultTTL {
+	if !slices.Equal(made.Key.Networks, []string{"10.0.0.0/8", "192.0.2.7/32"}) || *made.Key.MaxUses != joinDefaultUses || time.Until(*made.Key.ExpiresAt).Round(time.Hour) != joinDefaultTTL {
 		t.Errorf("made: %+v %+v", made.Key.EnrollmentToken, made.Key.JoinKey)
 	}
 
@@ -117,10 +119,18 @@ func TestJoinKeys(t *testing.T) {
 	awaitList(t, web, "of the key", func(h *v2pb.RelayHosts) bool {
 		return len(h.GetDoors()) == 1 && string(h.GetDoors()[0].GetDoor()) == string(made.Key.Door) && h.GetDoors()[0].GetSecondsLeft() > 0
 	})
-	if _, err := create("admin", noServer); err != nil {
-		t.Errorf("a key to search with: %v", err)
+	endless, err := create("admin", func(r *CreateJoinKeyRequest) { r.IncludeServer, r.NoEnd, r.NoLimit = false, true, true })
+	if err != nil {
+		t.Fatalf("a key to search with: %v", err)
 	}
-	awaitList(t, web, "of the second key", func(h *v2pb.RelayHosts) bool { return len(h.GetDoors()) == 2 })
+	if endless.Key.ExpiresAt != nil || endless.Key.MaxUses != nil {
+		t.Errorf("without end and limit: %+v", endless.Key.EnrollmentToken)
+	}
+	awaitList(t, web, "of the key without an end", func(h *v2pb.RelayHosts) bool {
+		return slices.ContainsFunc(h.GetDoors(), func(d *v2pb.RelayDoor) bool {
+			return string(d.GetDoor()) == string(endless.Key.Door) && d.GetSecondsLeft() > 365*24*3600
+		})
+	})
 	revoke := func(who, project string) error {
 		_, err := rest.RevokeJoinKey.Do(ctx, f.callers[who], &JoinKeyRequest{Project: project, KeyID: made.Key.TokenID})
 		return err

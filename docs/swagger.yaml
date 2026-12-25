@@ -5089,9 +5089,9 @@ definitions:
         example: true
         type: boolean
       max_uses:
-        description: For how many hosts; 0 is 10.
+        description: For how many hosts; 0 is 100.
         example: 20
-        maximum: 10000
+        maximum: 1000000000
         type: integer
       networks:
         description: Networks that new hosts may be in, as the server sees them; all
@@ -5101,6 +5101,14 @@ definitions:
         items:
           type: string
         type: array
+      no_end:
+        description: 'It has no end: only revoking ends it. Not with ttl_seconds.'
+        example: false
+        type: boolean
+      no_limit:
+        description: For any number of hosts. Not with max_uses.
+        example: false
+        type: boolean
       server_endpoint:
         description: Where hosts reach the server.
         example: platypus.example.com:9443
@@ -5111,9 +5119,9 @@ definitions:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.JoinKeyTag'
         type: array
       ttl_seconds:
-        description: How long it can be used; 0 is 7 days.
-        example: 604800
-        maximum: 31536000
+        description: How long it can be used; 0 is 30 days.
+        example: 2592000
+        maximum: 1576800000
         type: integer
     required:
     - server_endpoint
@@ -15873,6 +15881,7 @@ definitions:
       description:
         type: string
       expires_at:
+        description: 'none: no end'
         type: string
       hosts:
         items:
@@ -15884,6 +15893,7 @@ definitions:
         example: plt_abcdefghij2345672345
         type: string
       max_uses:
+        description: 'none: no limit'
         type: integer
       networks:
         items:
@@ -15911,11 +15921,9 @@ definitions:
     required:
     - created_at
     - created_by_user
-    - expires_at
     - hosts
     - includes_server
     - key_id
-    - max_uses
     - networks
     - server_endpoint
     - status
@@ -35879,11 +35887,13 @@ paths:
         max_uses: 20
         networks:
         - 10.0.0.0/8
+        no_end: false
+        no_limit: false
         server_endpoint: platypus.example.com:9443
         tags:
         - key: env
           value: prod
-        ttl_seconds: 604800
+        ttl_seconds: 2592000
       x-permissions:
       - hosts:enroll
   /api/v1/projects/{pid}/join-keys/{kid}:

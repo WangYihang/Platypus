@@ -136,6 +136,18 @@ func TestJoinKeys(t *testing.T) {
 	if page, _, err := tokens.JoinKeys(ctx, other.ID, storage.PageOpts{}); err != nil || len(page) != 0 {
 		t.Errorf("another project has %+v, %v", page, err)
 	}
+
+	// Without an end and a limit it is good until it is revoked.
+	hash := sha256.Sum256([]byte("secret"))
+	if err := tokens.CreateJoinKey(ctx, &storage.JoinToken{JoinKey: storage.JoinKey{Door: []byte("c")}, EnrollmentToken: &storage.EnrollmentToken{
+		TokenID: "plt_c", SecretHash: hash[:], ProjectID: proj.ID, IssuedByUser: admin.ID, IssuedAt: now, AutoApprove: true,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	expect("plt_c", "", "k1", now.AddDate(20, 0, 0), storage.EnrollmentOutcomeSuccess)
+	if doors() != 1 {
+		t.Error("hosts are not told of a key without an end")
+	}
 }
 
 func TestJoinKeys_Limit(t *testing.T) {

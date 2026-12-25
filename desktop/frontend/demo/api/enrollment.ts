@@ -42,8 +42,8 @@ const keysIn = perProject(({ id }) => newest(id).slice(0, 1).map((h): api.JoinKe
 function newKey(project: string, asked: api.CreateJoinKeyRequest): api.CreatedJoinKey {
     const keys = keysIn(project);
     const key: api.JoinKey = {
-        key_id: `plt_demo${keys.length + 1}`, description: asked.description, created_by_user: USER.id, created_at: iso(now()), expires_at: iso(now() + (asked.ttl_seconds || 7 * DAY)),
-        max_uses: asked.max_uses || 10, uses: 0, status: "pending", server_endpoint: asked.server_endpoint, includes_server: !!asked.include_server,
+        key_id: `plt_demo${keys.length + 1}`, description: asked.description, created_by_user: USER.id, created_at: iso(now()), expires_at: asked.no_end ? undefined : iso(now() + (asked.ttl_seconds || 30 * DAY)),
+        max_uses: asked.no_limit ? undefined : asked.max_uses || 100, uses: 0, status: "pending", server_endpoint: asked.server_endpoint, includes_server: !!asked.include_server,
         hosts: asked.hosts ?? [], networks: asked.networks ?? [], tags: asked.tags ?? [],
     };
     keys.unshift(key);

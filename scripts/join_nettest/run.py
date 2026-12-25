@@ -163,8 +163,8 @@ def saw(name):
 
 
 def one(p):
-    """By hand, with nothing but the key."""
-    text, key = p.key()
+    """By hand, with nothing but the key, which has no end and no limit."""
+    text, key = p.key(uses=0, no_end=True, no_limit=True)
     docker("run", "-d", "--name", "pjoin-hand", "--hostname", "hand", "--network", INNER, "-v", f"{BUILD}:/build:ro", BASE,
            "/build/platypus-agent", "join", text, "--data-dir", "/agent")
     probe = f"import socket; socket.create_connection(('{ip('server', FRONT)}', 9443), 2)"
