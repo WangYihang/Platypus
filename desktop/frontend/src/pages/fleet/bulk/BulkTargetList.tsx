@@ -62,7 +62,7 @@ export default function BulkTargetList({
                         <li
                             key={h.id}
                             data-testid={`bulk-target-${h.id}`}
-                            className="flex items-center gap-2 border-b border-border px-2 py-1.5 text-sm last:border-b-0"
+                            className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1.5 text-sm last:border-b-0"
                         >
                             <Checkbox
                                 checked={pickable && selected.has(h.id)}
