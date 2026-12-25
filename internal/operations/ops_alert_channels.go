@@ -434,19 +434,23 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 		if !slices.Contains(storage.ChannelEvents, event) {
 			return Errorf(apierror.CodeInvalidArgument, "events: no such event; there are %s", strings.Join(storage.ChannelEvents, ", "))
 		}
-		needs := authz.ActivityRead
-		switch event {
-		case storage.EventEnrollmentTokenCreated:
-			needs = authz.HostsEnroll
-		case storage.EventInspectionEnded: // it counts the results of every check
-			needs = authz.InventoryRead
-		}
-		if err := s.mayTell(ctx, c, needs, "the event "+event); err != nil {
+		if err := s.mayTell(ctx, c, eventNeeds(event), "the event "+event); err != nil {
 			return err
 		}
 	}
 	w.Events = chosen
 	return nil
+}
+
+// eventNeeds is the permission to read where an event comes from.
+func eventNeeds(event string) authz.Action {
+	switch event {
+	case storage.EventEnrollmentTokenCreated:
+		return authz.HostsEnroll
+	case storage.EventInspectionEnded: // it counts the results of every check
+		return authz.InventoryRead
+	}
+	return authz.ActivityRead
 }
 
 // mayTellWeek refuses a caller who may not read what a weekly summary says.
@@ -493,6 +497,61 @@ func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields,
 		return err
 	}
 	return s.applySummary(ctx, c, f, w)
+}
+
+// deliveryChanged reports whether an update changes where or how a channel
+// delivers — its address or credentials — as opposed to only what it tells
+// (host_details, weekly_report, both checked as they go on), its name, its
+// on/off state, its language or its events.
+func deliveryChanged(settings map[string]string) bool {
+	for name := range settings {
+		if name != alerts.SettingHostDetails && name != alerts.SettingWeeklyReport {
+			return true
+		}
+	}
+	return false
+}
+
+// stillMayTell refuses to change where an existing channel sends when the
+// caller may not read something it is still told of: the switches are
+// checked only as they go on, so a new address for what others switched on
+// would otherwise send it what the caller cannot read. w holds the state
+// after the change; f has the settings of this update.
+func (s *Service) stillMayTell(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	on := func(name string) bool {
+		if v, set := f.Settings[name]; set {
+			return v != ""
+		}
+		return slices.Contains(w.Settings, name)
+	}
+	need := func(needs authz.Action, what string) error {
+		_, err := s.authz.Authorize(ctx, &c.Caller.Principal, needs, c.Resource)
+		if _, ok := errors.AsType[*authz.Denied](err); err != nil && !ok {
+			return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
+		}
+		if err != nil {
+			return Errorf(apierror.CodeForbidden, "the address cannot be changed: it would still send %s, which needs %s", what, needs)
+		}
+		return nil
+	}
+	if on(alerts.SettingHostDetails) {
+		if err := need(authz.HostsRead, alerts.SettingHostDetails); err != nil {
+			return err
+		}
+	}
+	for _, event := range w.Events {
+		if err := need(eventNeeds(event), "the event "+event); err != nil {
+			return err
+		}
+	}
+	if on(alerts.SettingWeeklyReport) || w.Summary.Every != "" {
+		for _, needs := range []authz.Action{authz.HostsRead, authz.InventoryRead} {
+			if err := need(needs, "weekly_summary"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func channelStoreError(err error, msg string) error {
@@ -545,6 +604,11 @@ func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAl
 	}
 	if err := s.applyTold(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
+	}
+	if deliveryChanged(req.Settings) {
+		if err := s.stillMayTell(ctx, c, &req.AlertChannelFields, w); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.db.Alerts().UpdateChannel(ctx, w, req.Settings, c.Caller.UserID, s.now()); err != nil {
 		return nil, channelStoreError(err, "update channel")
