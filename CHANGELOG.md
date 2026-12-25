@@ -66,6 +66,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a remote desktop and *Show more*. The preview of a recording is a dialog now.
 - (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
   containers takes them in turn, and names each one that the time did not reach.
+  A runtime that takes too long is named, and what it had said before is kept. Needs
+  `sys-containers-linux` 1.0.2, which still has to be signed and staged.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -163,9 +165,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (server) A browser or proxy that refuses compression as `gzip;Q=0` or `gzip;q=0.` gets an answer without
   it. Thanks to @basil-k-aji-dev (#671).
-- (containers) **A slow Docker no longer hides Podman**, or the other way round: a page of the collector
-  `sys-containers-linux` 1.0.2 has three commands at most, and a runtime that takes too long is named,
-  with what it had said before kept. The plugin still has to be signed and staged.
 - (files) An upload of several parts could fail when the agent confirmed a part very early.
   The old file stayed as it was.
 
