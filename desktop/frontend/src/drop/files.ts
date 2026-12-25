@@ -23,18 +23,21 @@ function limited(files: DroppedFile[]): DroppedFile[] {
 /** The files of a drop, also those in folders. Call it in the event: the browser
  *  forgets the drop afterwards. Folders without a file are left out. */
 export function droppedFiles(data: DataTransfer): Promise<DroppedFile[]> {
-    const entries = Array.from(data.items ?? [], (item) => (item.kind === "file" ? item.webkitGetAsEntry?.() : null)).filter((e) => e != null);
+    // What another program hands over, such as an attachment of a mail, has no entry.
+    const dropped = Array.from(data.items ?? [], (item) => (item.kind === "file" ? (item.webkitGetAsEntry?.() ?? item.getAsFile()) : null)).filter((d) => d !== null);
     const plain = Array.from(data.files ?? []);
-    return entries.length ? walk(entries) : Promise.resolve().then(() => chosenFiles(plain));
+    return walk(dropped.length ? dropped : plain);
 }
 
-async function walk(entries: FileSystemEntry[]): Promise<DroppedFile[]> {
+async function walk(dropped: (FileSystemEntry | File)[]): Promise<DroppedFile[]> {
     const found: DroppedFile[] = [];
-    const left = entries.map((entry) => ({ entry, name: entry.name })).reverse();
+    const left = dropped.map((entry) => ({ entry, name: entry.name })).reverse();
     for (let next = left.pop(); next; next = left.pop()) {
         const { entry, name } = next;
         try {
-            if (entry.isDirectory) {
+            if (entry instanceof File) {
+                found.push({ name, file: entry });
+            } else if (entry.isDirectory) {
                 const inside = await listed(entry as FileSystemDirectoryEntry);
                 left.push(...inside.map((e) => ({ entry: e, name: `${name}/${e.name}` })).reverse());
             } else {

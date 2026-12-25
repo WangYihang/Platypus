@@ -95,7 +95,7 @@ On Linux the terminal knows which program is in front (`TIOCGPGRP`), and `/proc`
 | 4 | Folders, also in *Files*, if wanted; guide in both languages | 250 |
 
 **Main risk:** a file in the wrong place, or written as root into a folder that somebody else controls. Hence: sure or ask, and as the user.
-**To be tried before step 3:** the name with our own RDP client; an agent that runs as a service; xrdp, Wayland and macOS.
+**Tried since:** Windows Server 2022 with the agent as a service and the desktop open in our page. Not tried: xrdp, Wayland and macOS.
 
 ## Decisions
 

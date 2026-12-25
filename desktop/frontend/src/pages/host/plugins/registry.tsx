@@ -37,7 +37,7 @@ import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
 const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport", "plugins"));
-const DesktopTab = lazyPart(withTexts(() => import("../DesktopTab"), "desktop", "share", "tasks", "work"));
+const DesktopTab = lazyPart(withTexts(() => import("../DesktopTab"), "desktop", "drop", "share", "tasks", "work"));
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));

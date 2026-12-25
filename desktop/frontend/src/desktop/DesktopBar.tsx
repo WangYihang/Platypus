@@ -1,4 +1,4 @@
-import { CircleDot, CircleOff, Maximize, Unplug } from "lucide-react";
+import { CircleDot, CircleOff, Maximize, Unplug, Upload } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import OptionSelect from "@/components/OptionSelect";
@@ -16,12 +16,13 @@ interface Props extends ComponentProps<typeof DesktopKeys> {
     onQuality?: (quality: Quality) => void;
     /** The button to share it. */
     share?: ReactNode;
+    onUpload: () => void;
     onFullScreen: () => void;
     onDisconnect: () => void;
 }
 
 // DesktopBar is above an open desktop.
-export default function DesktopBar({ recorded, quality, onQuality, share, onFullScreen, onDisconnect, ...keys }: Props) {
+export default function DesktopBar({ recorded, quality, onQuality, share, onUpload, onFullScreen, onDisconnect, ...keys }: Props) {
     const t = useT();
     return (
         <div className="flex flex-wrap items-center gap-2 bg-background">
@@ -33,6 +34,9 @@ export default function DesktopBar({ recorded, quality, onQuality, share, onFull
             </Button>
             <Button size="sm" variant="outline" onClick={onFullScreen}>
                 <Maximize /> {t("desktop:bar.fullScreen")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={onUpload}>
+                <Upload /> {t("drop:button")}
             </Button>
             {onQuality && (
                 <OptionSelect

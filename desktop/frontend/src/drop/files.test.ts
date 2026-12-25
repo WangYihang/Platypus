@@ -25,6 +25,13 @@ describe("droppedFiles", () => {
         expect(await found[2]!.file.text()).toBe("c");
     });
 
+    it("keeps what another program hands over, which has no entry", async () => {
+        const mail = { kind: "file", webkitGetAsEntry: () => null, getAsFile: () => new File(["m"], "mail.pdf") };
+        const text = { kind: "string", webkitGetAsEntry: () => null, getAsFile: () => null };
+        const data = { items: [mail, text, { kind: "file", webkitGetAsEntry: () => entry("a", "a") }], files: [] } as unknown as DataTransfer;
+        expect((await droppedFiles(data)).map((f) => f.name)).toEqual(["mail.pdf", "a"]);
+    });
+
     it("takes up to the limit, from several lists", async () => {
         expect(await droppedFiles(drop({ many: many(MAX_FILES) }))).toHaveLength(MAX_FILES);
         await expect(droppedFiles(drop({ many: many(MAX_FILES), one: "" }))).rejects.toThrow("At most 1000");
