@@ -3,7 +3,7 @@
 export const GITHUB_URL = "https://github.com/WangYihang/Platypus";
 export const NEW_ISSUE_URL = `${GITHUB_URL}/issues/new/choose`;
 // The same address as SITE in website/site.config.ts.
-const WEBSITE = "https://platypus.execve.workers.dev";
+const WEBSITE = "https://platypus.overflow.host";
 
 /** The guides the UI links to: the page on the website, and a section by its English heading. */
 export const GUIDES = {

@@ -430,7 +430,7 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
   旧 agent 会拒绝不认识的流类型（包括收尾通知），服务端随后改用旧的做法；这样的 agent 会在连接关闭后，
   按自己的重试间隔重新连接。请先升级服务端，再升级 agent。
   比 v2.0.0-rc.1 新的 agent 连接 v2.0.0-rc.1 的服务端时收不到插件，因为那个版本的插件用的是旧的签名方式，
-  所以在上面不能使用终端、文件和命令。哪些版本一起测试过，见[兼容性](https://platypus.execve.workers.dev/zh/platforms/)。
+  所以在上面不能使用终端、文件和命令。哪些版本一起测试过，见[兼容性](https://platypus.overflow.host/zh/platforms/)。
 
 ## 升级 agent
 

@@ -5,7 +5,7 @@
 #   docker compose down --volumes   remove containers, networks and all data
 #
 # Then open https://localhost:9443. What it does and what it cannot protect
-# you from: https://platypus.execve.workers.dev/try/
+# you from: https://platypus.overflow.host/try/
 name: platypus-demo
 
 # Every container gets these limits.

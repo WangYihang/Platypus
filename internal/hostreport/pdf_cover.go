@@ -11,7 +11,7 @@ import (
 // website is what the QR code on the cover leads to: never the server, whose
 // address a file that is passed on should not tell. website/site.config.ts
 // has the same.
-const website = "https://platypus.execve.workers.dev"
+const website = "https://platypus.overflow.host"
 
 // waveColour is that of the lines behind the title, which run out into white.
 var waveColour = colour{120, 152, 190}

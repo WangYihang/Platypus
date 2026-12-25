@@ -158,10 +158,10 @@ One small loss remains: rows that the new version wrote in a new format in that 
 
 | | GitHub's API | A file on our website |
 |---|---|---|
-| Address | Stays, also when the repository is renamed | `workers.dev` for now; an installed server keeps the old one for ever |
+| Address | Stays, also when the repository is renamed | Has changed once, from `workers.dev`; an installed server keeps the old one for ever |
 | Truth | The release itself | A second place to publish |
 | Limit | 60 requests an hour for each address; we need 1 or 2 a day | None |
-| Reached from China | Often | `workers.dev` often not (known, not measured) |
+| Reached from China | Often | `workers.dev` often not (known, not measured); the new address is not tried |
 
 **GitHub.** The server already gets agents and geo data there, and `install.sh` uses the same address: `api.github.com/repos/WangYihang/Platypus/releases?per_page=10`, 71 KB compressed. `releases/latest` does not work: today it says v1.5.0. If we want another address later, a new version brings it.
 

@@ -178,7 +178,7 @@ Ingress、自己的证书、多副本和监控见 [Kubernetes 部署](deploy-kub
 
 [deploy/compose/demo/compose.yaml](../../deploy/compose/demo/compose.yaml) 会用容器启动服务端和三台演示主机，
 只能从你自己的电脑访问。需要 Docker 28 或更新版本。演示主机里放了一些编造的配置错误，供 Platypus 检查。可以看什么、
-这些容器能做什么、哪些数据会离开你的电脑，见[单独的说明](https://platypus.execve.workers.dev/zh/try/)。
+这些容器能做什么、哪些数据会离开你的电脑，见[单独的说明](https://platypus.overflow.host/zh/try/)。
 
 在一个空目录里运行（在 Windows PowerShell 里，请把 `curl` 写成 `curl.exe`）：
 

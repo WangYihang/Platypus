@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { guideURL } from "./docsLinks";
 
-const SITE = "https://platypus.execve.workers.dev";
+const SITE = "https://platypus.overflow.host";
 
 it.each([
     ["v2.1.0", "/docs/v2.1/backup/"],

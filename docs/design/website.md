@@ -1,6 +1,6 @@
 # The website
 
-The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.execve.workers.dev.
+The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Cloudflare builds and publishes it from main, at https://platypus.overflow.host.
 
 This is the website of a product. For every element, ask whether a new visitor needs it to decide or to start. What is still being built, what is missing and how the project works inside belong in the docs, the changelog or the issues. A limit that a user has to know stands where the choice is made: the test version beside the commands and on the download page, a system without a recorded test beside that system in the quick start and on the Compatibility page.
 
@@ -281,7 +281,11 @@ The build is a folder of static files, so every option works and moving later is
 
 **Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy` and the build variable `NODE_VERSION` 26. GitHub Pages would need `SITE_URL=https://wangyihang.github.io/Platypus`, or styles and pictures are looked for in the wrong place. Everything else is in `website/wrangler.jsonc`.
 
-**The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. `website/worker.ts` asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
+**The address** is https://platypus.overflow.host, a custom domain of the Worker. The one before, `platypus.execve.workers.dev`, stays for ever, because released programs link to it. `website/worker.ts` answers there with a 301 to the same path at the new address; previews, whose names are `<version>-platypus.execve.workers.dev`, are not redirected.
+
+`run_worker_first` in `wrangler.jsonc` sends only pages, whose addresses end in a slash, to the worker first. Files are served without it, at the old address too. The price: when the worker fails, or after 100,000 requests in a day (UTC) to all Workers of the account, the limit of the [free plan](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), pages answer with an error at both addresses until it is repaired or the day ends; files still work.
+
+**The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. The worker asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
 
 | Name | Where | Value | Without it |
 | --- | --- | --- | --- |
@@ -299,7 +303,7 @@ Made by the owner on 2026-12-22.
 | Question | Decision |
 | --- | --- |
 | Hosting | GitHub Pages |
-| Domain | One the owner controls, not named yet. No server is told to use the index before that: the address ends up in servers' settings |
+| Domain | `platypus.overflow.host`, the owner's (2026-12-25). Servers do not know it yet: `Address` in `internal/website` is empty, so they offer no index |
 | Languages | English and Chinese for all pages of the site, chosen by the languages of the browser (2026-12-23). The guides one by one |
 | What the first page says | What a new visitor needs. No test matrix, no list of what is missing (2026-12-23) |
 | Official index on by default | No. The operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which is the operator's choice |
@@ -315,16 +319,16 @@ Made by the owner on 2026-12-22.
 2. In an empty folder, write `vercel.json`:
 
    ```json
-   { "redirects": [{ "source": "/(.*)", "destination": "https://platypus.execve.workers.dev/v1/", "permanent": false }] }
+   { "redirects": [{ "source": "/(.*)", "destination": "https://platypus.overflow.host/v1/", "permanent": false }] }
    ```
 
 3. In that folder run `npx vercel link`, choose the existing project, then `npx vercel deploy --prod`.
-4. Open an old address, such as `/getting-started/`: it must end at the new `/v1/` page. When the domain is chosen, change the address and deploy again; `"permanent": true` can wait until then.
+4. Open an old address, such as `/getting-started/`: it must end at the new `/v1/` page. Then `"permanent": true` is possible.
 
 ## Build order
 
 1. Done: decisions, the CI job, Dependabot, the workflow for GitHub Pages.
-2. Publish, when the owner has seen the pages. Then the domain.
+2. Done: published, and the domain.
 3. Matrix results from real machines, with #489.
 4. The signed manifest (#568), and the index signature in the server.
 5. Done: the registry and its check. Open: the first outside plugins, after 4. Then reconsider the default.
