@@ -1,21 +1,11 @@
-import { type FormEvent, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { type ComponentProps, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
+import FormDialog from "@/components/FormDialog";
 import { ScopeLines } from "@/components/CapabilityConfirmDialog";
-import GatedButton from "@/components/GatedButton";
-import InlineError from "@/components/InlineError";
-import SchemaForm, { type JSONSchema } from "@/components/SchemaForm";
+import SchemaForm from "@/components/SchemaForm";
 import SecretPicker from "@/components/SecretPicker";
 import StateView from "@/components/StateView";
 import { type InstalledPlugin, type PluginSettings, getPluginSettings, savePluginSettings } from "@/lib/api/agents/plugins";
@@ -37,9 +27,8 @@ interface Props {
 
 // PluginSettingsDialog edits the settings of a plugin on one host. A setting that takes a
 // secret gets one of the project, by name.
-export default function PluginSettingsDialog({ open, ...of }: Props) {
+export default function PluginSettingsDialog({ open, projectID, agentID, plugin, mayNotSave, mayNotChoose, onClose, onSaved }: Props) {
     const t = useT();
-    const { projectID, agentID, plugin, onClose } = of;
     const settings = useQuery({
         queryKey: ["plugin-settings", projectID, agentID, plugin.id],
         queryFn: () => getPluginSettings(projectID, agentID, plugin.id),
@@ -49,69 +38,52 @@ export default function PluginSettingsDialog({ open, ...of }: Props) {
         refetchOnReconnect: false,
         retry: false,
     });
+    const [edited, setEdited] = useState<Record<string, unknown>>();
+    const saved = settings.data;
+    const value = edited ?? saved?.settings ?? {};
+    const why = mayNotSave || (JSON.stringify(value).includes('"$secret"') ? mayNotChoose : "");
+
+    async function save({ version }: PluginSettings) {
+        const now = await savePluginSettings(projectID, agentID, plugin.id, { version, settings: filled(value) });
+        if (now.not_sent) toast.warning(t("plugins:settings.notSent", { why: now.not_sent }));
+        else toast.success(t("plugins:settings.saved", { plugin: pluginName(plugin) }));
+        onSaved();
+        onClose();
+    }
+
     return (
-        <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-xl">
-                <DialogHeader>
-                    <DialogTitle>{t("plugins:settings.title", { plugin: pluginName(plugin) })}</DialogTitle>
-                    <DialogDescription>{t("plugins:settings.description")}</DialogDescription>
-                </DialogHeader>
-                {!settings.data ? (
-                    <StateView state="loading" what={t("plugins:settings.what")} error={settings.error} onRetry={settings.refetch} />
-                ) : !settings.data.schema ? (
-                    <StateView state="empty" title={t("plugins:settings.none")} description={t("plugins:settings.noneWhy")} />
-                ) : (
-                    <SettingsForm {...of} saved={settings.data} schema={settings.data.schema} />
-                )}
-            </DialogContent>
-        </Dialog>
+        <FormDialog
+            open={open}
+            onOpenChange={(o) => !o && onClose()}
+            title={t("plugins:settings.title", { plugin: pluginName(plugin) })}
+            description={t("plugins:settings.description")}
+            submitDisabled={why !== ""}
+            onSubmit={saved?.schema && (() => save(saved))}
+        >
+            {!saved ? (
+                <StateView state="loading" what={t("plugins:settings.what")} error={settings.error} onRetry={settings.refetch} />
+            ) : (
+                <SettingsFields saved={saved} plugin={plugin} value={value} onChange={setEdited}
+                    secretInput={(field) => <SecretPicker {...field} projectID={projectID} whyNot={mayNotChoose} />} />
+            )}
+            {mayNotSave && <p className="text-xs text-text-muted">{mayNotSave}</p>}
+        </FormDialog>
     );
 }
 
-function SettingsForm({ projectID, agentID, plugin, mayNotSave, mayNotChoose, saved, schema, onClose, onSaved }: Omit<Props, "open"> & { saved: PluginSettings; schema: JSONSchema }) {
+function SettingsFields({ saved, plugin, ...form }: { saved: PluginSettings; plugin: InstalledPlugin } & Pick<ComponentProps<typeof SchemaForm>, "value" | "onChange" | "secretInput">) {
     const t = useT();
-    const [value, setValue] = useState(saved.settings);
-    const takesSecrets = saved.secret_fields.length > 0;
-    const save = useMutation({
-        mutationFn: () => savePluginSettings(projectID, agentID, plugin.id, { version: saved.version, settings: filled(value) }),
-        onSuccess: (now) => {
-            if (now.not_sent) toast.warning(t("plugins:settings.notSent", { why: now.not_sent }));
-            else toast.success(t("plugins:settings.saved", { plugin: pluginName(plugin) }));
-            onSaved();
-            onClose();
-        },
-    });
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
-        save.mutate();
-    };
+    if (!saved.schema) return <StateView state="empty" title={t("plugins:settings.none")} description={t("plugins:settings.noneWhy")} />;
     return (
-        <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
-            <div className="-mx-1 grid min-h-0 gap-4 overflow-y-auto px-1">
-                {saved.need && (
-                    <Alert tone="warning" title={t("host:plugins.withoutSettings")}>
-                        {t(`host:plugins.settingsNeed.${saved.need}`)}
-                    </Alert>
-                )}
-                <SchemaForm
-                    schema={schema}
-                    value={value}
-                    onChange={setValue}
-                    secretFields={saved.secret_fields}
-                    secretInput={(field) => <SecretPicker {...field} projectID={projectID} whyNot={mayNotChoose} />}
-                />
-                {takesSecrets && <WhoReads plugin={plugin} />}
-                <InlineError error={save.error} />
-            </div>
-            <DialogFooter>
-                <Button type="button" variant="outline" onClick={onClose}>
-                    {t("common:actions.cancel")}
-                </Button>
-                <GatedButton type="submit" why={mayNotSave || (JSON.stringify(value).includes('"$secret"') ? mayNotChoose : "")} loading={save.isPending}>
-                    {t("common:actions.save")}
-                </GatedButton>
-            </DialogFooter>
-        </form>
+        <>
+            {saved.need && (
+                <Alert tone="warning" title={t("host:plugins.withoutSettings")}>
+                    {t(`host:plugins.settingsNeed.${saved.need}`)}
+                </Alert>
+            )}
+            <SchemaForm schema={saved.schema} secretFields={saved.secret_fields} {...form} />
+            {saved.secret_fields.length > 0 && <WhoReads plugin={plugin} />}
+        </>
     );
 }
 

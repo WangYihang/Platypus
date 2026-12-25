@@ -135,16 +135,18 @@ export default function InstallFromFilesDialog({
                 </DialogContent>
             </Dialog>
 
-            <CapabilityConfirmDialog
-                open={confirming && !!info}
-                onOpenChange={(next) => !next && setConfirming(false)}
-                pluginID={info?.plugin_id ?? ""}
-                pluginVersion={info?.version ?? ""}
-                pluginName={info?.name ?? ""}
-                declared={info?.capabilities ?? []}
-                takesSecrets={!!info?.secret_fields?.length}
-                onApprove={(granted) => install.mutate({ granted })}
-            />
+            {info && (
+                <CapabilityConfirmDialog
+                    open={confirming}
+                    onOpenChange={(next) => !next && setConfirming(false)}
+                    pluginID={info.plugin_id}
+                    pluginVersion={info.version}
+                    pluginName={info.name}
+                    declared={info.capabilities}
+                    secretFields={info.secret_fields}
+                    onApprove={(granted) => install.mutate({ granted })}
+                />
+            )}
         </>
     );
 }

@@ -52,8 +52,8 @@ export interface CapabilityConfirmDialogProps {
     pluginName: string;
     // Undefined until it is read: nothing can be approved unseen.
     declared: DeclaredCapability[] | undefined;
-    // Its settings can have secrets of the project.
-    takesSecrets?: boolean;
+    // Its settings that can have secrets of the project.
+    secretFields?: readonly string[];
     // Why it could not be read.
     error?: unknown;
     onRetry?: () => unknown;
@@ -79,7 +79,7 @@ export default function CapabilityConfirmDialog({
     pluginVersion,
     pluginName,
     declared: read,
-    takesSecrets = false,
+    secretFields,
     error,
     onRetry,
     ticked,
@@ -215,11 +215,7 @@ export default function CapabilityConfirmDialog({
                     </ScrollArea>
                 )}
 
-                {read && takesSecrets && (
-                    <Alert tone="warning" title={t("plugins:grant.secrets")}>
-                        {t("plugins:grant.secretsWhy")}
-                    </Alert>
-                )}
+                <SecretsNote fields={secretFields} />
                 <Separator />
                 <div className="text-xs text-muted-foreground px-1">
                     {t("plugins:grant.granted", { n: granted.size, of: sorted.length })}
@@ -247,6 +243,17 @@ export default function CapabilityConfirmDialog({
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+    );
+}
+
+// SecretsNote says what a plugin that can be given secrets could do with them.
+function SecretsNote({ fields }: { fields?: readonly string[] }) {
+    const t = useT();
+    if (!fields?.length) return null;
+    return (
+        <Alert tone="warning" title={t("plugins:grant.secrets")}>
+            {t("plugins:grant.secretsWhy")}
+        </Alert>
     );
 }
 
