@@ -138,8 +138,10 @@ cuts, whatever the computer does. Terminals stay on the
 server, so recordings do not change. Port forwarding needs the server's word for each connection: later, if at all.
 
 **What an attacker gains.** Each side learns the other's public address. The private ones are passed on only if both
-sides name one public address, which a computer can also claim falsely. So a user who may copy a file can make its host send small
-packets for up to 5 s to at most 16 addresses that they name, never to loopback or a port below 1024; the packets are signed and do nothing there.
+sides name one public address. That spares useless tries and protects nothing, because a computer can always claim the address of the host. So a user who may copy a file can make its host send small
+packets for up to 5 s to at most 16 addresses that they name, private ones too. Three things bound that:
+the cap; the filter, which allows no loopback, no link-local address (so no cloud metadata) and no port below 1024, also for addresses that show up only
+during the search; and that nobody is told whether an address answered. The packets are signed and mean nothing to other programs.
 The server answers only signed questions, never with more bytes than it got, so it amplifies nothing. All this is off by default,
 with a switch for the server and the project, and `--no-direct` on the host. More in the [threat model](threat-model.md).
 

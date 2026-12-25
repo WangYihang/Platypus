@@ -77,6 +77,9 @@ func (e *End) punch(ctx context.Context, side Side, m Meeting) (*way, error) {
 			}
 			n++
 		case p := <-e.in:
+			if !usable(p.from) { // as for the addresses that the server names
+				continue
+			}
 			switch opened(p.b, side, m.Secret) {
 			case ping:
 				send(pong, p.from)

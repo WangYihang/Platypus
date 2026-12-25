@@ -60,7 +60,8 @@ var carrier = netip.MustParsePrefix("100.64.0.0/10")
 func inside(ip netip.Addr) bool { return ip.IsPrivate() || carrier.Contains(ip) }
 
 // For is what the server says about a to the side b. Addresses inside a network
-// stay there: b gets them only if both are seen as one address. from is where
+// stay there: b gets them only if both name one address that they are seen as.
+// That spares useless tries and protects nothing, as b can name any. from is where
 // the server sees a itself come from; it may be inside, as that of a server in
 // the same network.
 func (a Addresses) For(b Addresses, from netip.Addr) Addresses {
