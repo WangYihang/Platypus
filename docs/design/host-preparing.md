@@ -59,7 +59,7 @@ work all the time.
 **Colours** are those of task results, only on the sign and the word of a state, never without
 the word: green check for done, blue turning ring for running (still with reduced motion), red
 warning sign for failed, amber for tried again, grey for waiting and downloaded. The lowest
-contrast in the log is 6.0:1. The UI has only a dark theme.
+contrast in the log is 6.0:1.
 
 ## 2. What the agent reports
 
@@ -116,13 +116,19 @@ The panel gets two fixed parts, 终端 and 日志, at the left of its one row. W
 follows in the same row: the sessions as tabs, or at the right which log, and copy. So a
 terminal loses no height. Collapsed, both names show. Ctrl+` still leads to the terminal.
 
-- **Lines**: time to a tenth of a second, state, plugin, version, size, duration; at a failure
-  the reason and the technical text. The end is followed until one scrolls up; "跳到最新" follows
-  again. Copied as plain text, with the IDs.
-- **Which log**: a list of host and round, the hosts in preparation first. It needs `GET
-  .../preparations`, read when the list opens.
+- **Lines**: time and state at the left; plugin with version, and its group of the bar, share
+  the space between; size and duration at the right edge. At a failure the reason and the
+  technical text from the plugin's column to the edge. The row under the pointer gets a ground.
+  The end is followed until one scrolls up; "跳到最新" follows again. Copied as plain text, with the
+  IDs.
+- **Full width at every size.** The first drawing ended at 57 %: its grid had `minmax(0, 24rem)`
+  for the name and no column that grows. The two middle columns have to be `minmax(0, 1fr)`; no
+  `max-w` on rows or text. Under 1024 px the group goes, on a phone a row has two lines.
+- **Which log**: two lists, host and channel (section 6). Hosts: those in preparation, that of
+  the page, those with a terminal or a kept round. It needs `GET .../preparations`, read when
+  the list opens. The choice stays when one goes to another page.
 - **Opened only by a person**: "查看日志" at the bar, beside "Retry", or in the timeline's entry,
-  which opens its own round.
+  which goes to its own round.
 - **Add-host dialog**: it covers the panel, so "查看日志" closes it and goes to the page of the host
   with the log open. One place for logs, and a small dialog.
 - **Phone**: the same panel, at once at full height; half of it is 6 entries.
@@ -130,18 +136,57 @@ terminal loses no height. Collapsed, both names show. Ctrl+` still leads to the 
 
 Later, bulk tasks, plugin updates and transfers could write here too; not now.
 
-## 6. Failure
+## 6. A channel for each plugin
+
+Today a plugin's lines are in a drawer, and those of the agent and all plugins on the page 日志.
+Both read `host_logs`: the newest 1000 lines (512 KB) of a host, in the server's memory, from
+the project's level on (warnings by default). They become channels of the tab: 准备主机 (all kept
+rounds, by time), agent, and each plugin.
+
+- **The list**: plugins that wrote something first, with the number of lines; the others below
+  in grey, because their installation can still be read. For the numbers `host_logs` has to
+  count per plugin.
+- **A plugin's channel** puts its lines of the rounds and its own lines together by time, with a
+  heading for each day. Own lines: time, level (错误 red, 警告 amber, 信息 and 调试 grey), text to the
+  edge.
+- **Empty**: only 8 of 58 plugins write lines at all, and only warnings. So:
+  "这个插件没有写日志。插件通常只在遇到问题时才写。" It never says that all is well. If forwarding is off, the agent
+  cannot forward, or the server has started since, the text says that instead.
+- **Current**: read every 5 s, as today, only while the tab is open and the window visible.
+  Offline, the last lines stay, with the words the page has for that.
+- **Rights**: 准备主机 needs `plugins:read`; agent and plugins need `hosts:logs`, and are not in the
+  list without it. The limit to hosts by tag (#612, not built) then counts here like for every
+  operation on a host; the list of `preparations` has to respect it too.
+- **A gap today**: `plugin_logs` gives the same lines, of every level, for `plugins:read` alone.
+  The UI does not use it. It should ask for `hosts:logs`.
+- **What goes**: the drawer, and "agent" on the page 日志, which keeps the log of the system.
+  "查看日志" at a plugin, and at a failed one, opens its channel.
+- **Known limits, unchanged**: the lines are lost when the server restarts; one plugin that
+  writes much pushes out the others; with several replicas an offline host's lines are only on
+  the one that had it.
+
+A filter by level and a search are for later: by default there are only warnings, and the search
+of the browser finds what is shown.
+
+**Two steps.** Lines of code, roughly guessed, without tests:
+
+| Step | Server | Agent | UI |
+|---|---|---|---|
+| 1. Preparation: rounds, bar, tab 日志 with 准备主机 | 600 | 0 | 700 |
+| 2. Channels: numbers per plugin, a plugin's lines of the rounds, `hosts:logs` | 80 | 0 | 250, and 260 removed |
+
+## 7. Failure
 
 The others go on. A failed plugin is tried once more at the end of the round. If it fails again,
 the page names it with the reason in plain words and "Retry", which installs only what is
 missing.
 
-## 7. Timeline, rights, cost
+## 8. Timeline, rights, cost
 
 - **Entries**: one per preparation ("31 plugins in 9.2 s", or "30 of 31"), one per plugin that
   finally failed, one per upgrade round; a retry is an entry of the person.
 - **Rights**: `hosts:read` shows bar, milestones and numbers; `plugins:read` the current step,
-  the log and what failed; `plugins:manage` "Retry".
+  the preparation's log and what failed; `plugins:manage` "Retry".
 - **272 hosts at once**: 8 at a time, the last done after some 50 s (calculated). At most some
   20 small writes a second, one list query per browser every 3 s.
 
