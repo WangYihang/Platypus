@@ -144,10 +144,11 @@ func ServeArrivals(st net.Conn) {
 // openArrivals opens the stream for the questions, beside the count of open
 // streams: it does not hold up a hand-over (WaitIdle).
 func (s *Session) openArrivals() (net.Conn, error) {
-	st, err := s.sess.OpenStream()
+	opened, err := s.sess.OpenStream()
 	if err != nil {
 		return nil, err
 	}
+	st := s.stream(opened)
 	if err := WriteFrame(st, &v2pb.StreamHeader{
 		Type: v2pb.StreamType_STREAM_TYPE_LINK_ARRIVALS, LinkSessionId: s.LinkSessionID(),
 	}); err != nil {

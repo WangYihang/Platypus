@@ -92,6 +92,17 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
 - (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
 
+### Fixed (v2.4.0)
+
+- (server) **A stop always ends in time**: within `PLATYPUS_SHUTDOWN_GRACE` and 17 seconds, before Docker Compose and Kubernetes kill the
+  server, even if the database or a connection hangs. On a very busy machine it could take over 100 s, and all sessions stayed open.
+  The reads and writes on a link that ended ran in circles until its connection had closed, and took all processor time.
+  Each step has its share of the time now. What a server that was killed left open, the next start closes, and it writes the ends
+  of these sessions to the activity log, where they were missing.
+- (server) **The activity log keeps up with hundreds of new hosts.** It fell behind by hundreds of rows, for which a stop had no time.
+  Rows that wait are written together now, as are the plugins of a host, which held up all other writes to PostgreSQL. A host that
+  connects during the stop is sent away at once.
+
 ## v2.3.0 (Unreleased)
 
 ### Upgrading (v2.3.0)

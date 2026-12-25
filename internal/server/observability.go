@@ -14,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -108,7 +109,7 @@ const telemetryShutdownTimeout = 5 * time.Second
 // Pyroscope push (when --pyroscope-url is set) and returns the
 // function that flushes and stops both. Invalid OTEL_* settings or a
 // push that cannot start stop the server: the operator asked for it.
-func startTelemetry(ctx context.Context, cfg *config.Options) func() {
+func startTelemetry(ctx context.Context, cfg *config.Options) (stop func(by time.Time)) {
 	tracing, err := telemetry.SetupTracing(ctx, telemetry.ServiceServer, version.Version)
 	if err != nil {
 		log.Error("tracing: %v", err)
@@ -120,12 +121,18 @@ func startTelemetry(ctx context.Context, cfg *config.Options) func() {
 		os.Exit(1)
 	}
 	logExport := startLogExport(ctx)
-	return func() {
-		if err := stopProfiling(); err != nil {
-			log.L.Warn("profiling_stop_failed", "error", err.Error())
-		}
+	return func(by time.Time) {
 		flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), telemetryShutdownTimeout)
 		defer cancel()
+		if !by.IsZero() {
+			flushCtx, cancel = context.WithDeadline(flushCtx, by)
+			defer cancel()
+		}
+		drain.Within(flushCtx, func(context.Context) {
+			if err := stopProfiling(); err != nil {
+				log.L.Warn("profiling_stop_failed", "error", err.Error())
+			}
+		})
 		if err := tracing.Shutdown(flushCtx); err != nil {
 			log.L.Warn("tracing_shutdown_failed", "error", err.Error())
 		}

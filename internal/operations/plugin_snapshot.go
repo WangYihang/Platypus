@@ -32,7 +32,8 @@ func reportedPlugin(p *v2pb.PluginInfo) storage.ReportedPlugin {
 	return r
 }
 
-// snapshotPlugins replaces hostID's snapshot with list.
+// snapshotPlugins replaces hostID's snapshot with list. If ctx ends, the next
+// connect does it.
 func snapshotPlugins(ctx context.Context, db *storage.DB, hostID string, list []*v2pb.PluginInfo) {
 	if db == nil || hostID == "" {
 		return
@@ -41,7 +42,7 @@ func snapshotPlugins(ctx context.Context, db *storage.DB, hostID string, list []
 	for _, p := range list {
 		rows = append(rows, reportedPlugin(p))
 	}
-	if err := db.HostPlugins().ReplaceReported(context.WithoutCancel(ctx), hostID, rows, time.Now()); err != nil {
+	if err := db.HostPlugins().ReplaceReported(ctx, hostID, rows, time.Now()); err != nil {
 		log.Warn("plugin snapshot: host %s: %v", hostID, err)
 	}
 }

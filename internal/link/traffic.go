@@ -13,11 +13,13 @@ type countedConn struct {
 	net.Conn
 	in, out atomic.Int64
 	closed  atomic.Bool
+	onClose func()
 }
 
 // Close makes the errors that follow from it a plain end of the session.
 func (c *countedConn) Close() error {
 	c.closed.Store(true)
+	c.onClose()
 	return c.Conn.Close()
 }
 

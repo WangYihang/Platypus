@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,6 +24,12 @@ const (
 	queueWait = 3 * time.Second
 	// tryFor is how long one try to write a row may take.
 	tryFor = 2 * time.Second
+	// moreFor is what each further row adds: some take several statements, and
+	// the database may be far away.
+	moreFor = 50 * time.Millisecond
+	// atOnce is how many waiting rows are written together. While all want the
+	// database, a turn at it takes long, and one row for each is too slow.
+	atOnce = 200
 	// The pause between two tries doubles. While the server ends it stays short.
 	firstPause   = 100 * time.Millisecond
 	longestPause = 5 * time.Second
@@ -57,13 +64,14 @@ type Input struct {
 	At time.Time
 }
 
-// Recorder writes rows beside its callers, one after the other. It tries a row
-// again until it is written, the database refuses it, or the server ends. A row
+// Recorder writes rows beside its callers, in their order, those that wait
+// together. It tries a row again until it is written, the database refuses it, or the server ends. A row
 // that is lost is named in the server's log and counted.
 type Recorder struct {
-	write     func(context.Context, *storage.Activity) error // nil without a database
+	write     func(context.Context, []*storage.Activity) error // all or none; nil without a database
 	tryFor    time.Duration
 	queue     chan *storage.Activity
+	left      atomic.Int64  // rows that are neither written nor lost
 	closing   chan struct{} // closed by Close: write what is queued, and end
 	closeOnce sync.Once
 	ctx       context.Context // ends when there is no more time to write
@@ -76,10 +84,10 @@ func New(db *storage.DB) *Recorder {
 	if db == nil {
 		return start(nil, activityQueueCap, tryFor)
 	}
-	return start(db.Activities().Record, activityQueueCap, tryFor)
+	return start(db.Activities().RecordAll, activityQueueCap, tryFor)
 }
 
-func start(write func(context.Context, *storage.Activity) error, cap int, tryFor time.Duration) *Recorder {
+func start(write func(context.Context, []*storage.Activity) error, cap int, tryFor time.Duration) *Recorder {
 	r := &Recorder{write: write, tryFor: tryFor, queue: make(chan *storage.Activity, cap), closing: make(chan struct{})}
 	r.ctx, r.giveUp = context.WithCancel(context.Background())
 	if write != nil {
@@ -102,6 +110,7 @@ func (r *Recorder) RecordWithContext(ctx context.Context, in Input) {
 		lost(ev, metrics.ActivityServerEnded, nil)
 		return
 	}
+	r.left.Add(1)
 	select {
 	case r.queue <- ev:
 		return
@@ -112,10 +121,13 @@ func (r *Recorder) RecordWithContext(ctx context.Context, in Input) {
 	select {
 	case r.queue <- ev:
 	case <-full.C:
+		r.left.Add(-1)
 		lost(ev, metrics.ActivityQueueFull, nil)
 	case <-ctx.Done():
+		r.left.Add(-1)
 		lost(ev, metrics.ActivityQueueFull, ctx.Err())
 	case <-r.closing:
+		r.left.Add(-1)
 		lost(ev, metrics.ActivityServerEnded, nil)
 	}
 }
@@ -163,6 +175,22 @@ func (r *Recorder) Time(in Input, fn func() error) error {
 	return err
 }
 
+// Flush waits until no row is left to write, or ctx ends.
+func (r *Recorder) Flush(ctx context.Context) {
+	if r == nil {
+		return
+	}
+	t := time.NewTicker(25 * time.Millisecond)
+	defer t.Stop()
+	for r.left.Load() > 0 {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
 // Close writes what is queued and ends the writer. It may be called again.
 func (r *Recorder) Close() { r.CloseWithin(context.Background()) }
 
@@ -194,12 +222,12 @@ func (r *Recorder) writer() {
 	for {
 		select {
 		case ev := <-r.queue:
-			r.persist(ev)
+			r.persist(r.waiting(ev))
 		case <-r.closing:
 			for {
 				select {
 				case ev := <-r.queue:
-					r.persist(ev)
+					r.persist(r.waiting(ev))
 				default:
 					return
 				}
@@ -208,37 +236,102 @@ func (r *Recorder) writer() {
 	}
 }
 
-// persist writes ev, however often it has to try.
-func (r *Recorder) persist(ev *storage.Activity) {
-	for pause := firstPause; ; pause = min(2*pause, longestPause) {
+// waiting is evs with the rows that wait behind them.
+func (r *Recorder) waiting(evs ...*storage.Activity) []*storage.Activity {
+	for len(evs) < atOnce {
+		select {
+		case ev := <-r.queue:
+			evs = append(evs, ev)
+		default:
+			return evs
+		}
+	}
+	return evs
+}
+
+// persist writes evs, however often it has to try: fewer after a failure, more
+// once those that failed are past. So one row does not keep the others, and
+// while nothing can be saved one row at a time is tried. A row is there twice if
+// the answer to its commit was lost.
+func (r *Recorder) persist(evs []*storage.Activity) {
+	var late []*storage.Activity // took too long, while the row behind did not
+	failed := 0                  // how many of the next rows were in the last failure
+	size, first, slow, pause := len(evs), 0, 0, firstPause
+	for len(evs)+len(late) > 0 {
 		if r.ctx.Err() != nil {
-			lost(ev, metrics.ActivityServerEnded, nil)
+			lostAll(append(late, evs...))
 			return
 		}
-		err := r.try(ev)
+		if len(evs) == 0 {
+			evs, late, size = late, nil, 1
+		}
+		n := min(size, len(evs)-first)
+		timeUp, err := r.try(evs[first : first+n])
 		if err == nil {
-			return
+			r.left.Add(-int64(n))
+			late = append(late, evs[:first]...)
+			evs = evs[first+n:]
+			if failed -= first + n; failed <= 0 {
+				size = min(2*size, atOnce)
+			}
+			first, slow, pause = 0, 0, firstPause
+			continue
 		}
+		size, failed = max(1, n/4), n
 		if storage.IsRefused(err) {
-			lost(ev, metrics.ActivityRefused, err)
-			return
+			evs, first = r.refused(evs, first, n, err)
+			continue
 		}
 		if pause == firstPause {
-			log.L.Warn("activity.not_written_yet", "action", ev.Action, "waiting", len(r.queue), "error", err.Error())
+			log.L.Warn("activity.not_written_yet", "action", evs[first].Action, "waiting", len(late)+len(evs)+len(r.queue), "error", err.Error())
 		}
+		evs, first, slow = r.next(evs, slow, first == 0 && n == 1 && timeUp)
 		r.rest(pause)
+		pause = min(2*pause, longestPause)
 	}
 }
 
-func (r *Recorder) try(ev *storage.Activity) (err error) {
-	ctx, cancel := context.WithTimeout(r.ctx, r.tryFor)
+// lostAll names the rows for which the server had no more time.
+func lostAll(evs []*storage.Activity) {
+	for _, ev := range evs {
+		lost(ev, metrics.ActivityServerEnded, nil)
+	}
+}
+
+// refused drops the row that the database refuses, if it was tried alone.
+func (r *Recorder) refused(evs []*storage.Activity, first, n int, err error) ([]*storage.Activity, int) {
+	if n > 1 {
+		return evs, first
+	}
+	r.left.Add(-1)
+	lost(evs[first], metrics.ActivityRefused, err)
+	return slices.Delete(evs, first, first+1), 0
+}
+
+// next is which row to try after a failure. When the first one alone took too
+// long twice, it is the one behind: is it the row, or the database?
+func (r *Recorder) next(evs []*storage.Activity, slow int, tooLong bool) ([]*storage.Activity, int, int) {
+	if !tooLong {
+		return evs, 0, slow
+	}
+	if slow++; slow == 1 {
+		return evs, 0, slow
+	}
+	evs = r.waiting(evs...)
+	return evs, min(1, len(evs)-1), slow
+}
+
+// try reports also whether the time was up.
+func (r *Recorder) try(evs []*storage.Activity) (timeUp bool, err error) {
+	ctx, cancel := context.WithTimeout(r.ctx, r.tryFor+time.Duration(len(evs)-1)*moreFor)
 	defer cancel()
 	defer func() {
 		if p := recover(); p != nil {
 			err = fmt.Errorf("%w: panic: %v", storage.ErrRefused, p)
 		}
 	}()
-	return r.write(ctx, ev)
+	err = r.write(ctx, evs)
+	return ctx.Err() != nil, err
 }
 
 // rest waits for the next try, which comes at once when the server begins to end.

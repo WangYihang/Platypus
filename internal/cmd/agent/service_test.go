@@ -42,6 +42,9 @@ func TestWithOldService(t *testing.T) {
 			t.Errorf("got %q, want %q", err, want)
 		}
 	}
+	if got := withOldService(errors.New("The target machine actively refused it."), nil).Error(); strings.Contains(got, "..") || !strings.Contains(got, "it. The service") { //nolint:staticcheck // ST1005: as Windows says it
+		t.Error(got)
+	}
 }
 
 // A host that refuses still does after another install command and a reboot.
