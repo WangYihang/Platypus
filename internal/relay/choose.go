@@ -101,8 +101,11 @@ func (r *Relay) waitFor(ctx context.Context, addr string) bool {
 // late is when a round trip that was promised to take rtt is a lie.
 func late(rtt time.Duration) time.Duration { return 3*rtt + 200*time.Millisecond }
 
-func (o offer) cost() time.Duration {
-	return o.RTT + o.took/3 + time.Duration(len(o.Path))*hopCost
+func (o offer) cost() time.Duration { return cost(o.RTT+o.took/3, o.Path) }
+
+// cost is what ways are compared by, also the present one.
+func cost(rtt time.Duration, path []string) time.Duration {
+	return rtt + time.Duration(len(path))*hopCost
 }
 
 func (r *Relay) usable(o offer) bool {

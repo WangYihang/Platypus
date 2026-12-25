@@ -169,7 +169,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   The old file stayed as it was.
 - (agents) **In a network with many hosts, [hosts behind other hosts](docs/hosts-behind-hosts.md)
   kept long ways, or stayed offline although there was a short one**: with more than 16 neighbours a
-  gateway was seldom asked. It is now found within minutes. Needs updated agents.
+  gateway was seldom asked, and on fast lines a way with 3 or more hosts between was never taken for a longer one.
+  Needs updated agents.
 - (inventory) A host that only connects again, such as by another way, is no longer collected from anew. It is
   when the data is older than its interval, after a restart of the host, a failure, or an update of the plugin.
 

@@ -38,8 +38,11 @@ the link stays silent does it end the link; else it waits up to 10 s. So a serve
 is away, or a cable that is out for a moment, ends no terminal.
 
 **Better ways.** About every 2 minutes a host with a hop between tries the server
-directly and asks for ways that take at most 0.7 of its time. It moves only after two
-such looks, and only while no terminal or transfer is open, as the server accepts one
+directly and asks for other ways. Each way, also the present one, costs its time and 5 ms
+for each host between. A host wants one that costs at most 0.7 as much, or one with fewer
+hosts between that takes about as long, whatever that carries. So among lines of like speed all
+have the shortest way in the end, and no host is offline because another keeps a long one.
+A shorter way that is much slower is left alone. A host moves only after two such looks, and only while no terminal or transfer is open, as the server accepts one
 link for each agent and ends the old one.
 
 **Whom it asks.** 16 hosts at a time, of up to 256 known: 8 that had the shortest ways when
