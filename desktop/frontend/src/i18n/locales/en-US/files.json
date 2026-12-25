@@ -67,7 +67,6 @@
         "noneHint": "The agent reported none. A path can still be typed in above."
     },
     "failed": {
-        "uploadOne": "upload {{name}}: {{error}}",
         "upload": "upload: {{error}}",
         "download": "download: {{error}}",
         "archive": "archive: {{error}}",
@@ -80,7 +79,6 @@
         "move": "move: {{error}}"
     },
     "done": {
-        "uploads": "Upload finished",
         "uploaded": "Uploaded {{name}}",
         "downloaded": "Downloaded {{name}}",
         "archived_one": "Downloaded {{count}} item as {{format}}",
@@ -96,7 +94,6 @@
         "notCopied": "Not copied: the name has characters that cannot be typed.",
         "copiedName": "Copied name"
     },
-    "uploading": "Uploading {{name}} ({{n}}/{{total}})",
     "trashing": "Moving to Trash {{n}} of {{total}}…",
     "deleting": "Deleting {{n}} of {{total}}…",
     "pick": {

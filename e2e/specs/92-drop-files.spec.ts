@@ -50,4 +50,14 @@ test("files dropped on a terminal go to its folder, or the page asks for one", a
     await panel.getByRole("button", { name: "Upload 1 file" }).click();
     await expect(panel).toContainText("Uploaded to");
     expect(readFileSync(join(there, "new", "a.txt"), "utf8")).toBe("new");
+
+    // Files takes folders too, and shows them.
+    await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/files?file=${join(there, "new", "a.txt")}`);
+    await page.getByRole("button", { name: "Clear filter" }).or(page.getByRole("button", { name: "Clear" })).first().click();
+    const list = page.locator("table");
+    await expect(list).toContainText("a.txt");
+    await (await dragOver(list, [files[1]!])).drop();
+    await expect(page.getByRole("dialog", { name: "Upload files" })).toContainText("Uploaded to");
+    await expect(list).toContainText("photos");
+    expect(readFileSync(join(there, "new", "photos", "trip", ".cat"), "utf8")).toBe("cat");
 });

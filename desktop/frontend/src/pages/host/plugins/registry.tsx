@@ -42,7 +42,7 @@ const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));
 // Large views that not every visit opens: not part of every page of a host.
-export const loadFiles = withTexts(() => import("../FilesTab"), "files", "host", "transfers");
+export const loadFiles = withTexts(() => import("../FilesTab"), "drop", "files", "host", "transfers");
 const FilesTab = lazyPart(loadFiles);
 const PluginsTab = lazyPart(withTexts(() => import("../PluginsTab"), "host", "logs", "plugins"));
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));

@@ -107,6 +107,11 @@ hides them. Each look at the input, played or downloaded, is in the activity log
 In the API, `GET .../recordings/{id}/cast` is the screen, for everybody, and
 `GET .../recordings/{id}/cast_with_input` the complete file.
 
+## Dropping files
+
+Drag files or folders onto a terminal: they go to the folder that its shell is in. See
+[Drag files in](transfers.md#drag-files-in).
+
 ## Sending files with rz and sz
 
 In the web UI a terminal can move files with `sz` and `rz`, from the

@@ -6,7 +6,6 @@ import { toast } from "sonner";
 
 import { humanizeError } from "../../../lib/humanizeError";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
 import { useDragSensors } from "../../../lib/dnd";
 import { only } from "../../../lib/list";
 import { useOnValueChange } from "../../../lib/useOnValueChange";
@@ -57,6 +56,7 @@ import {
     NewFolderDialog,
     RenameDialog,
 } from "./dialogs";
+import DirectoryDrop from "./DirectoryDrop";
 import DriveList from "./DriveList";
 import { DRIVES, isAbsolute, isRoot, joinPath, parentPath, splitCrumbs } from "./paths";
 import { useFileShortcuts } from "./useFileShortcuts";
@@ -64,7 +64,6 @@ import { useNextRow } from "./useNextRow";
 import { useAskedFile } from "./useAskedFile";
 import { useDensity } from "./useDensity";
 import { useDirectory } from "./useDirectory";
-import { useDragDrop } from "./useDragDrop";
 import { usePreviewPane } from "./usePreviewPane";
 
 import FilePreview, { SMALL_FILE_LIMIT } from "./FilePreview";
@@ -283,24 +282,6 @@ export default function FileBrowser({
         preview.setOpen(true);
         setEditMode(true);
     }
-
-    const { dragOver, dropHandlers } = useDragDrop({
-        projectID,
-        sessionHash,
-        currentPath: dir.path,
-        enabled: canWrite,
-        onStart: () => setTransfersDrawerOpen(true),
-        onFinished: () => {
-            dir.reload();
-            toast.success(t("files:done.uploads"));
-        },
-        onError: (e) => toast.error(e),
-        onProgress: (p) => {
-            if (p.filename && p.total > 1) {
-                toast.message(t("files:uploading", { name: p.filename, n: p.done + 1, total: p.total }));
-            }
-        },
-    });
 
     const goUp = useCallback(() => {
         if (isRoot(dir.path)) return;
@@ -603,13 +584,9 @@ export default function FileBrowser({
         >
             <div
                 ref={listingRef}
-                className={cn(
-                    "h-full w-full overflow-auto rounded-md border",
-                    dragOver && "bg-accent/40 outline outline-2 outline-primary",
-                )}
+                className="h-full w-full overflow-auto rounded-md border"
                 onContextMenu={onListingContextMenu}
                 onPointerDown={onListingTouch}
-                {...dropHandlers}
             >
                 {dir.error ? (
                     <DirectoryError dir={dir} root={root} />
@@ -703,7 +680,9 @@ export default function FileBrowser({
                                 className="flex-1"
                                 collapsed={!previewExpanded}
                             >
-                                {listing}
+                                <DirectoryDrop projectID={projectID} agentID={sessionHash} host={host} folder={dir.path} canWrite={canWrite} onUploaded={dir.reload}>
+                                    {listing}
+                                </DirectoryDrop>
                                 {previewExpanded && (
                                     <FilePreview
                                         entry={previewEntry}

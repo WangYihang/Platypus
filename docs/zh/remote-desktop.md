@@ -63,6 +63,8 @@ Platypus 不会启动或安装它。agent 在主机本机上连接桌面，所�
 - **粘贴**：如果项目开启了传送剪贴板，可以用按钮或 Ctrl+V（Cmd+V），每次最多 1 MiB。
   QEMU 只有在启用了 `qemu-vdagent`、并且虚拟机里运行 `spice-vdagent` 时才共享剪贴板。
 
+- **文件**：把文件拖到画面上，就会传到登录该桌面的用户的下载文件夹。详见[拖入文件](transfers.md#拖入文件)。
+
 如果要整天使用，更适合用你自己的 VNC 程序：用[端口转发](port-forwarding.md)打开隧道。
 
 ### Windows

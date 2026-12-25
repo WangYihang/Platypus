@@ -29,7 +29,7 @@ export default function CornerPanel({ label, step, asks = true, onCancel, onLeav
         const active = document.activeElement;
         const lost = active === document.body;
         if (asks) {
-            if (lost || el?.parentElement?.contains(active)) el?.focus();
+            if (lost || el?.parentElement?.parentElement?.contains(active)) el?.focus();
         } else if (lost) leave.current();
         // A new step may have taken the button with the focus away.
         // oxlint-disable-next-line react/exhaustive-effect-dependencies
@@ -52,15 +52,18 @@ export default function CornerPanel({ label, step, asks = true, onCancel, onLeav
     };
 
     return (
-        <div
-            ref={panel}
-            role="dialog"
-            aria-label={label}
-            tabIndex={-1}
-            onKeyDown={onKeyDown}
-            className="absolute top-2 right-2 z-10 flex w-80 max-w-[calc(100%-1rem)] flex-col gap-3 rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-md outline-none focus-visible:border-ring"
-        >
-            {children}
+        // At the top, but where it is higher than what it is over, it grows up from the bottom.
+        <div className="pointer-events-none absolute right-2 bottom-2 z-10 min-h-[calc(100%-1rem)] w-80 max-w-[calc(100%-1rem)]">
+            <div
+                ref={panel}
+                role="dialog"
+                aria-label={label}
+                tabIndex={-1}
+                onKeyDown={onKeyDown}
+                className="pointer-events-auto flex max-h-[80vh] flex-col gap-3 overflow-y-auto rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-md outline-none focus-visible:border-ring"
+            >
+                {children}
+            </div>
         </div>
     );
 }

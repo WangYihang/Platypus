@@ -1,6 +1,7 @@
 import type { NotifyEvent } from "@/lib/notify";
 import type * as closing from "@/lib/terminalClose";
 
+import { opened } from "../api/drop";
 import { shellOpened } from "../api/activities";
 import { record } from "../api/recordings";
 import { SERVER } from "../api/server";
@@ -36,7 +37,7 @@ function news(send: (data: string) => void): End {
 }
 
 // The first byte of a message; App.web.ts has the protocol.
-const [INPUT, SIZE, SHELL] = [0x30, 0x31, 0x34];
+const [INPUT, SIZE, SHELL, SHARE] = [0x30, 0x31, 0x34, 0x37];
 
 function terminal(host: Host, send: (data: ArrayBuffer) => void, end: () => void): End {
     let session: Session | undefined;
@@ -47,6 +48,7 @@ function terminal(host: Host, send: (data: ArrayBuffer) => void, end: () => void
         frame(SHELL, host.kind.shell);
         const [recording, closed] = [record(host, columns, rows), shellOpened(host, world.visitor, now())];
         ended = () => {
+            place.closed();
             recording.end();
             closed(now());
             ended = undefined;
@@ -56,6 +58,8 @@ function terminal(host: Host, send: (data: ArrayBuffer) => void, end: () => void
             frame(INPUT, text);
         };
         session = new Session(host, columns, show, end);
+        const place = opened(host, session);
+        frame(SHARE, JSON.stringify({ id: place.id }));
     };
     return {
         message(data) {
@@ -98,14 +102,21 @@ export class DemoSocket extends EventTarget {
     private open() {
         if (this.readyState !== DemoSocket.CONNECTING) return;
         const { origin, pathname, searchParams } = new URL(this.url);
+        // Nobody else is there to look on, so it says nothing.
+        const owner = /\/shared\/[^/]+\/owner\/ws$/.test(pathname);
         const host = hostByID(/\/agents\/([^/]+)\/terminal\/ws$/.exec(pathname)?.[1]);
         const send = (data: ArrayBuffer | string) => this.readyState === DemoSocket.OPEN && this.dispatchEvent(new MessageEvent("message", { data }));
-        if (origin !== SERVER.replace("http", "ws") || (pathname !== "/notify" && !host?.online)) {
+        if (origin !== SERVER.replace("http", "ws") || (pathname !== "/notify" && !owner && !host?.online)) {
             this.dispatchEvent(new Event("error"));
             this.close(1006);
             return;
         }
         this.readyState = DemoSocket.OPEN;
+        if (owner) {
+            this.end = { close: () => {} };
+            this.dispatchEvent(new Event("open"));
+            return;
+        }
         if (searchParams.has("container")) {
             // The hosts have containers, but nothing to run in them.
             this.end = { close: () => {} };

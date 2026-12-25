@@ -5,6 +5,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.5.0)
+
+- (terminal, desktop, files) **Drag files and folders onto a terminal, a remote desktop or *Files*** (#674), or use *Upload files*
+  above the first two. They go to the folder of the shell, or to the downloads folder of who is signed in at the desktop, and
+  belong to that user; the page shows both before you let go. Where the place is not sure, it asks: another program than a shell, a container, a
+  terminal on Windows, macOS. Up to 1,000 files at once. Needs `files:write`; guests of a shared terminal or desktop cannot drop.
+  `upload.file` in the activity log has `host_user` and `origin`. API: `POST /api/v1/projects/{pid}/shared/{id}/drop`, and `folder`, `name`,
+  `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade all servers, then the agents: with an older agent the page asks for
+  the folder. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
+
 ### Added (v2.2.0)
 
 - (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some

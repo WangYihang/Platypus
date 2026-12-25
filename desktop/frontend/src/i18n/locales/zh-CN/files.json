@@ -66,7 +66,6 @@
         "noneHint": "agent 没有报告任何磁盘。仍可在上方输入路径。"
     },
     "failed": {
-        "uploadOne": "上传 {{name}} 失败：{{error}}",
         "upload": "上传失败：{{error}}",
         "download": "下载失败：{{error}}",
         "archive": "打包下载失败：{{error}}",
@@ -79,7 +78,6 @@
         "move": "移动失败：{{error}}"
     },
     "done": {
-        "uploads": "上传完成",
         "uploaded": "已上传 {{name}}",
         "downloaded": "已下载 {{name}}",
         "archived_other": "已把 {{count}} 项下载为 {{format}}",
@@ -92,7 +90,6 @@
         "notCopied": "没有复制：名称含有无法输入的字符。",
         "copiedName": "已复制名称"
     },
-    "uploading": "正在上传 {{name}}（{{n}}/{{total}}）",
     "trashing": "正在移到回收站：{{n}}/{{total}}…",
     "deleting": "正在删除：{{n}}/{{total}}…",
     "pick": {
