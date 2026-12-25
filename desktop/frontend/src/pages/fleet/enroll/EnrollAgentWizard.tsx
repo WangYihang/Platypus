@@ -98,7 +98,7 @@ function buildArchsByOS(platforms: InstallPlatformsState): Map<string, string[]>
 
 function presetFields(p: EnrollmentPreset, liveServerEndpoint: string): PresetFields {
     return {
-        serverEndpoint: p.server_endpoint || liveServerEndpoint || "",
+        serverEndpoint: liveServerEndpoint || p.server_endpoint || "",
         targetOS: p.target_os || "",
         targetArch: p.target_arch || "",
         ttlSeconds: p.ttl_seconds,
@@ -676,10 +676,8 @@ export default function EnrollAgentWizard() {
     }
 
     // applyPreset snaps every wizard field to the preset's saved
-    // values and jumps the operator straight to Review. Server
-    // endpoint falls back to the live server when the preset doesn't
-    // carry one (older presets, or a deliberate "use whatever the
-    // server is right now" choice).
+    // values and jumps the operator straight to Review. The address is
+    // the current one of the server: a saved one may lead nowhere.
     function applyPreset(p: EnrollmentPreset) {
         snapToPreset(p);
         setEditingPresetID(null);
