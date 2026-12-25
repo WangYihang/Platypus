@@ -38,7 +38,7 @@ func small(used []string) []string {
 	return used
 }
 
-var canFlag = regexp.MustCompile(`"(can_(delete|edit|mark)|assignable)":(true|false)|_unix":\d+`)
+var canFlag = regexp.MustCompile(`"(can_(delete|edit|mark)|assignable)":(true|false)|(_unix|"since|"until)":\d+`)
 
 // The page of a token advises to take off what it never used. So whatever a
 // token does, it can do the same with only the permissions noted for it.
