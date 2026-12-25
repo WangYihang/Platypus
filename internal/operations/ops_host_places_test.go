@@ -186,8 +186,8 @@ func TestHostPlacesAlertsAndWays(t *testing.T) {
 		}
 	}
 	// The viewer reads no logins, and nobody has a script's alert at a host.
-	places("viewer", "CN|江苏省|苏州市 3 high, JP|| 0 , no address 12, through 2")
-	places("operator", "CN|江苏省|苏州市 3 high, JP|| 1 critical, no address 14, through 2")
+	places("viewer", "CN|江苏省|苏州市 3 high, JP|| 0 , no address 13, through 2")
+	places("operator", "CN|江苏省|苏州市 3 high, JP|| 1 critical, no address 15, through 2")
 
 	// Whoever sees only some of the hosts gets nothing of the others: neither
 	// their alerts nor that one of them is connected through a visible host.
