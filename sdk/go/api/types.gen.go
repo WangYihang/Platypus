@@ -2577,7 +2577,7 @@ type DisplayLinkJSON struct {
 	MadeByID     string `json:"made_by_id"`
 	Name         string `json:"name"`
 	Names        bool   `json:"names"`
-	// Refused: who made it may not change the project any more, so it does not work.
+	// Refused: who made it may not have it any more, so it does not work.
 	Refused bool `json:"refused,omitzero"`
 }
 
@@ -6534,8 +6534,10 @@ type RoleChoice struct {
 	// Assignable says whether the caller may give the role.
 	Assignable  bool   `json:"assignable"`
 	Description string `json:"description"`
-	Name        string `json:"name"`
-	Slug        string `json:"slug"`
+	// Displays says whether a member with the role may have links for displays.
+	Displays bool   `json:"displays"`
+	Name     string `json:"name"`
+	Slug     string `json:"slug"`
 }
 
 type RoleDTO struct {

@@ -56,10 +56,6 @@ var setupRateConfig = rpcRateConfig{burst: 60, rate: 10 * time.Second, maxKey: 4
 // times what one display needs.
 var displayRateConfig = rpcRateConfig{burst: 30, rate: 2 * time.Second, maxKey: 4096}
 
-// wrongDisplayRateConfig limits wrong links of displays from one address: 60 at
-// once, then one in 10 seconds.
-var wrongDisplayRateConfig = rpcRateConfig{burst: 60, rate: 10 * time.Second, maxKey: 4096}
-
 // addressThrottle is a throttle by address (addressBlock).
 type addressThrottle struct{ t *rpcThrottle }
 

@@ -13919,8 +13919,8 @@ definitions:
       names:
         type: boolean
       refused:
-        description: 'Refused: who made it may not change the project any more, so
-          it does not work.'
+        description: 'Refused: who made it may not have it any more, so it does not
+          work.'
         type: boolean
     required:
     - addresses
@@ -16242,6 +16242,10 @@ definitions:
         type: boolean
       description:
         type: string
+      displays:
+        description: Displays says whether a member with the role may have links for
+          displays.
+        type: boolean
       name:
         type: string
       slug:
@@ -16249,6 +16253,7 @@ definitions:
     required:
     - assignable
     - description
+    - displays
     - name
     - slug
     type: object
@@ -25788,8 +25793,9 @@ paths:
       - application/json
       description: |-
         Whoever has the link sees the big screen of the project, and nothing else. It works
-        while the caller may change the project, and ends after 90 days without use. A
-        project can have 20. Needs projects:settings and a signed-in session.
+        while the caller may change the project, and ends for good after that or after
+        90 days without use. A project can have 20.
+        Needs projects:settings, hosts:read and a signed-in session.
       operationId: create_display
       parameters:
       - description: Project ID
@@ -25816,7 +25822,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: session_required, or missing projects:settings
+          description: session_required, or missing projects:settings or hosts:read
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":

@@ -439,8 +439,9 @@ export class Operations {
     /**
      * Make a link for a display on a wall
      * Whoever has the link sees the big screen of the project, and nothing else. It works
-     * while the caller may change the project, and ends after 90 days without use. A
-     * project can have 20. Needs projects:settings and a signed-in session.
+     * while the caller may change the project, and ends for good after that or after
+     * 90 days without use. A project can have 20.
+     * Needs projects:settings, hosts:read and a signed-in session.
      */
     createDisplay(pid: string, body: t.CreateDisplayRequest): Promise<t.NewDisplayJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/displays`, { body });

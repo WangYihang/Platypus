@@ -190,40 +190,71 @@ func fieldsOf(at string, v any) []string {
 	return out
 }
 
+// A link has ended for good, also when its maker may have it again.
 func TestDisplayEnds(t *testing.T) {
-	exec := func(s *displayScene, q string, args ...any) {
-		_, err := s.db.ExecContext(t.Context(), q, args...)
+	old := time.Now().Add(-storage.DisplayUnused - time.Minute).UnixMilli()
+	member := func(role, more string) func(*testing.T, *displayScene, string) {
+		return func(t *testing.T, s *displayScene, _ string) { s.setMaker(t, role, more) }
+	}
+	passed := func(t *testing.T, s *displayScene) {
+		_, err := s.db.ExecContext(t.Context(), `UPDATE project_members SET ends_at = ? WHERE user_id = 'u-maker'`, time.Now().Add(-time.Second).UnixMilli())
 		must(t, err)
 	}
-	old := time.Now().Add(-storage.DisplayUnused - time.Minute).UnixMilli()
-	for name, end := range map[string]func(s *displayScene, id string){
-		"it is withdrawn": func(s *displayScene, id string) {
-			if w := s.do(http.MethodDelete, "/api/v1/projects/"+s.here.id+"/displays/"+id, s.maker, ""); w.Code != http.StatusNoContent {
-				t.Errorf("withdraw: %d %s", w.Code, w.Body)
-			}
+	roleLoses := func(perm string) func(*testing.T, *displayScene, string) {
+		return func(t *testing.T, s *displayScene, _ string) {
+			s.role(t, "decorator", "projects:settings", "hosts:read")
+			// The other role gives as much: the link stays.
+			s.setMaker(t, "decorator", "")
+			must(t, s.db.Roles().Edit(t.Context(), storage.RoleEdit{Slug: "decorator", AdminPerm: "none", Change: func(r *storage.Role) error {
+				r.Permissions = slices.DeleteFunc(slices.Clone(r.Permissions), func(p string) bool { return p == perm })
+				return nil
+			}}))
+		}
+	}
+	for name, end := range map[string]func(t *testing.T, s *displayScene, id string){
+		"it is withdrawn": func(t *testing.T, s *displayScene, id string) {
+			s.set(t, http.MethodDelete, "/displays/"+id, s.maker, "")
 		},
-		"its project is deleted": func(s *displayScene, _ string) {
+		"its project is deleted": func(t *testing.T, s *displayScene, _ string) {
 			_, err := s.db.Projects().Delete(t.Context(), s.here.id)
 			must(t, err)
 		},
-		"its maker leaves the project": func(s *displayScene, _ string) { exec(s, `DELETE FROM project_members WHERE user_id = 'u-maker'`) },
-		"its maker gets a lesser role": func(s *displayScene, _ string) {
-			exec(s, `UPDATE project_members SET role = 'operator' WHERE user_id = 'u-maker'`)
+		"its maker leaves the project": func(t *testing.T, s *displayScene, _ string) {
+			s.set(t, http.MethodDelete, "/members/u-maker", s.sessionOf(t, s.root.ID), "")
 		},
-		"the access of its maker ends": func(s *displayScene, _ string) {
-			exec(s, `UPDATE project_members SET ends_at = ? WHERE user_id = 'u-maker'`, time.Now().Add(-time.Second).UnixMilli())
+		"its maker gets a lesser role":       member("operator", ""),
+		"its maker sees some hosts only":     member("admin", `,"host_tags":["role=web"]`),
+		"the role of its maker gets less":    roleLoses("projects:settings"),
+		"the role of its maker has no hosts": roleLoses("hosts:read"),
+		"the access of its maker ends":       func(t *testing.T, s *displayScene, _ string) { passed(t, s) },
+		"the end of its maker is cleared": func(t *testing.T, s *displayScene, _ string) {
+			passed(t, s)
+			ended, err := s.db.Projects().DeleteEnded(t.Context())
+			must(t, err)
+			if len(ended) != 1 {
+				t.Errorf("ended: %v", ended)
+			}
 		},
-		"its maker sees some hosts only": func(s *displayScene, _ string) {
-			exec(s, `UPDATE project_members SET host_tags = '["role=web"]' WHERE user_id = 'u-maker'`)
+		"its maker is no global admin any more": func(t *testing.T, s *displayScene, _ string) {
+			users, before := s.db.Users(), s.links(t)
+			must(t, users.UpdateRole(t.Context(), "u-maker", user.RoleAdmin, nil))
+			s.set(t, http.MethodDelete, "/members/u-maker", s.sessionOf(t, s.root.ID), "")
+			if n := s.links(t); n != before {
+				t.Errorf("%d of %d links are left to a global admin outside of the project", n, before)
+			}
+			must(t, users.UpdateRole(t.Context(), "u-maker", user.RoleViewer, nil))
 		},
-		"its maker is deleted": func(s *displayScene, _ string) { must(t, s.db.Users().Delete(t.Context(), "u-maker")) },
-		"its maker gets a new password": func(s *displayScene, _ string) {
+		"its maker is deleted": func(t *testing.T, s *displayScene, _ string) {
+			must(t, s.db.Users().Delete(t.Context(), "u-maker"))
+		},
+		"its maker gets a new password": func(t *testing.T, s *displayScene, _ string) {
 			if w := s.do(http.MethodPatch, "/api/v1/users/u-maker", s.sessionOf(t, s.root.ID), `{"password":"a new long password"}`); w.Code >= 300 {
 				t.Errorf("new password: %d %s", w.Code, w.Body)
 			}
 		},
-		"nobody used it": func(s *displayScene, id string) {
-			exec(s, `UPDATE displays SET created_at = ?, last_used_at = ? WHERE id = ?`, old, old, id)
+		"nobody used it": func(t *testing.T, s *displayScene, id string) {
+			_, err := s.db.ExecContext(t.Context(), `UPDATE displays SET created_at = ?, last_used_at = ? WHERE id = ?`, old, old, id)
+			must(t, err)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -232,12 +263,39 @@ func TestDisplayEnds(t *testing.T) {
 			if w := s.read(secret); w.Code != http.StatusOK {
 				t.Fatalf("before: %d %s", w.Code, w.Body)
 			}
-			end(s, id)
+			end(t, s, id)
 			if got := s.ended(secret); got != "display_ended" {
 				t.Errorf("then: %s", got)
 			}
+			if name == "its project is deleted" || name == "its maker is deleted" {
+				return
+			}
+			s.setMaker(t, "admin", `,"all_hosts":true`)
+			if got := s.ended(secret); got != "display_ended" {
+				t.Errorf("with the access again: %s", got)
+			}
 		})
 	}
+}
+
+// set changes something of the project.
+func (s *displayScene) set(t *testing.T, method, path, as, body string) {
+	t.Helper()
+	if w := s.do(method, "/api/v1/projects/"+s.here.id+path, as, body); w.Code >= 300 {
+		t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body)
+	}
+}
+
+// setMaker makes the maker of the links a member, without an end.
+func (s *displayScene) setMaker(t *testing.T, role, more string) {
+	t.Helper()
+	s.set(t, http.MethodPost, "/members", s.sessionOf(t, s.root.ID), `{"user_id":"u-maker","role":"`+role+`","no_end":true`+more+`}`)
+}
+
+func (s *displayScene) links(t *testing.T) (n int) {
+	t.Helper()
+	must(t, s.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM displays`).Scan(&n))
+	return n
 }
 
 // One used lately stays, however old it is.
@@ -270,6 +328,8 @@ func TestWhoMakesDisplays(t *testing.T) {
 	s := newDisplayScene(t)
 	path := "/api/v1/projects/" + s.here.id + "/displays"
 	token := s.token(t, "u-maker", "projects:settings", "hosts:read")
+	s.role(t, "blind", "projects:settings")
+	blind := s.session(t, "blind", string(user.RoleViewer), s.here.id, "blind")
 	operator := s.session(t, "op", string(user.RoleViewer), s.here.id, "operator")
 	for name, c := range map[string]struct {
 		as, body string
@@ -277,6 +337,7 @@ func TestWhoMakesDisplays(t *testing.T) {
 	}{
 		"an access token": {token, `{"name":"Hall"}`, http.StatusForbidden},
 		"an operator":     {operator, `{"name":"Hall"}`, http.StatusForbidden},
+		"without hosts":   {blind, `{"name":"Hall"}`, http.StatusForbidden},
 		"without a name":  {s.maker, `{"name":" "}`, http.StatusBadRequest},
 		"a wrong address": {s.maker, `{"name":"Hall","addresses":["203.0.113.7/24"]}`, http.StatusBadRequest},
 	} {
@@ -295,24 +356,28 @@ func TestWhoMakesDisplays(t *testing.T) {
 	}
 }
 
-// Each link has its own requests, and wrong ones take none of them.
+// Each link has its own requests, and wrong ones neither take any nor wait: a
+// link that ends behind the same address is told so.
 func TestDisplayRequestsAreLimited(t *testing.T) {
 	s := newDisplayScene(t)
 	_, busy := s.make(t, "")
-	_, other := s.make(t, "")
+	id, other := s.make(t, "")
 	refused := 0
 	for range 40 {
 		if w := s.read(busy); w.Code == http.StatusTooManyRequests && w.Header().Get("Retry-After") != "" {
 			refused++
 		}
 	}
-	guesses := 0
 	for range 70 {
-		if s.read("pdl_wrong").Code == http.StatusTooManyRequests {
-			guesses++
+		if got := s.ended("pdl_wrong"); got != "display_ended" {
+			t.Fatalf("a wrong link: %s", got)
 		}
 	}
-	if w := s.read(other); refused < 5 || guesses < 5 || w.Code != http.StatusOK {
-		t.Errorf("refused %d, guesses %d, other %d", refused, guesses, w.Code)
+	if w := s.read(other); refused < 5 || w.Code != http.StatusOK {
+		t.Errorf("refused %d, other %d", refused, w.Code)
+	}
+	s.set(t, http.MethodDelete, "/displays/"+id, s.maker, "")
+	if got := s.ended(other); got != "display_ended" {
+		t.Errorf("withdrawn: %s", got)
 	}
 }

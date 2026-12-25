@@ -17,7 +17,6 @@ type DisplayHandler struct{ ops *operations.Service }
 func NewDisplayHandler(rbac *RBAC) *DisplayHandler {
 	deps := rbac.deps(nil)
 	deps.DisplayLimiter = newThrottle(displayRateConfig)
-	deps.WrongDisplayLimiter = addressThrottle{newThrottle(wrongDisplayRateConfig)}
 	return &DisplayHandler{ops: operations.New(deps)}
 }
 
@@ -105,7 +104,7 @@ type displayLinkJSON struct {
 	LastUsedFrom string     `json:"last_used_from,omitempty"`
 	// EndsAt is when the link ends if nobody uses it.
 	EndsAt time.Time `json:"ends_at"`
-	// Refused: who made it may not change the project any more, so it does not work.
+	// Refused: who made it may not have it any more, so it does not work.
 	Refused bool `json:"refused,omitempty"`
 }
 
@@ -154,8 +153,9 @@ func (h *DisplayHandler) List(c *gin.Context) {
 //
 // @Summary     Make a link for a display on a wall
 // @Description Whoever has the link sees the big screen of the project, and nothing else. It works
-// @Description while the caller may change the project, and ends after 90 days without use. A
-// @Description project can have 20. Needs projects:settings and a signed-in session.
+// @Description while the caller may change the project, and ends for good after that or after
+// @Description 90 days without use. A project can have 20.
+// @Description Needs projects:settings, hosts:read and a signed-in session.
 // @ID          create_display
 // @Tags        projects
 // @Accept      json
@@ -164,7 +164,7 @@ func (h *DisplayHandler) List(c *gin.Context) {
 // @Param       body body createDisplayRequest true "Where it is, and what it shows"
 // @Success     201 {object} newDisplayJSON
 // @Failure     400 {object} errorJSON
-// @Failure     403 {object} deniedJSON "session_required, or missing projects:settings"
+// @Failure     403 {object} deniedJSON "session_required, or missing projects:settings or hosts:read"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "the project has 20"
 // @Security    BearerAuth

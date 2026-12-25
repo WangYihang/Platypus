@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 const (
@@ -45,6 +47,31 @@ func (l *DisplayLink) EndsAt() time.Time {
 		return l.LastUsedAt.Add(DisplayUnused)
 	}
 	return l.CreatedAt.Add(DisplayUnused)
+}
+
+// displayNeeds are the permissions of who has displays: one makes them, and
+// the other reads what they show.
+var displayNeeds = []string{"projects:settings", "hosts:read"}
+
+// GivesDisplays reports whether a member with the role, and without a limit to
+// chosen hosts, may have displays.
+func (r *Role) GivesDisplays() bool {
+	return len(without(displayNeeds, r.Permissions)) == 0
+}
+
+// endDisplays deletes the links whose makers may not have them any more. Each
+// change of a member or a role calls it in its transaction, so that a link has
+// ended for good, also if its maker gets the access back.
+func endDisplays(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `
+		DELETE FROM displays
+		 WHERE made_by NOT IN (SELECT id FROM users WHERE role = ?)
+		   AND NOT EXISTS (
+		    SELECT 1 FROM project_members m
+		     WHERE m.project_id = displays.project_id AND m.user_id = displays.made_by AND m.host_tags = '' AND `+stillMember+`
+		       AND (SELECT COUNT(*) FROM role_permissions rp WHERE rp.role_slug = m.role AND rp.perm_slug IN (?, ?)) = 2)`,
+		string(user.RoleAdmin), endsNow(), displayNeeds[0], displayNeeds[1])
+	return err
 }
 
 // DisplayRepo stores the links of displays.

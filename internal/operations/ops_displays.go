@@ -16,7 +16,7 @@ import (
 
 // Links with which a display on a wall shows a project
 // (docs/design/wall-display.md). They are made by people who may change the
-// project, and each works only while its maker may.
+// project, and each ends when its maker may not any more (storage.endDisplays).
 
 // maxDisplayAddresses is how many addresses and ranges a link can have.
 const maxDisplayAddresses = 20
@@ -52,7 +52,7 @@ type DisplayLinks struct{ Links []*DisplayLinkView }
 type DisplayLinkView struct {
 	*storage.DisplayLink
 	Maker string
-	// Refused: its maker may not change the project any more, so it does not work.
+	// Refused: its maker may not have it any more, so it does not work.
 	Refused bool
 }
 
@@ -77,6 +77,10 @@ func (s *Service) registerDisplays() {
 }
 
 func (s *Service) createDisplay(ctx context.Context, c *Call, req *CreateDisplayRequest) (*NewDisplay, error) {
+	// The display reads for its maker.
+	if err := s.ProjectDisplay.Check(ctx, c.Caller, &ProjectRequest{Project: req.Project}); err != nil {
+		return nil, err
+	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "say where the display is")
@@ -165,13 +169,16 @@ func (s *Service) deleteDisplay(ctx context.Context, c *Call, req *DisplayLinkRe
 var errDisplayEnded = Errorf(apierror.CodeDisplayEnded, "this display has no access, or not any more")
 
 // displayMaker is who made l, as they are now. errDisplayEnded when they may
-// not change the project any more; the caller is given then too.
+// not change the project or read its hosts; the caller is given then too.
 func (s *Service) displayMaker(ctx context.Context, l *storage.DisplayLink) (*Caller, error) {
 	maker, err := storedCaller(ctx, s.db, l.MadeBy, "", OriginREST)
 	if err != nil {
 		return &Caller{}, &Error{Kind: apierror.CodeInternal, Msg: "lookup maker of display", Err: err}
 	}
-	return maker, endedIfRefused(s.CreateDisplay.Check(ctx, maker, &CreateDisplayRequest{Project: l.ProjectID}))
+	if err := s.CreateDisplay.Check(ctx, maker, &CreateDisplayRequest{Project: l.ProjectID}); err != nil {
+		return maker, endedIfRefused(err)
+	}
+	return maker, endedIfRefused(s.ProjectDisplay.Check(ctx, maker, &ProjectRequest{Project: l.ProjectID}))
 }
 
 func endedIfRefused(err error) error {
@@ -183,13 +190,12 @@ func endedIfRefused(err error) error {
 
 func (s *Service) readDisplay(ctx context.Context, c *Call, req *ReadDisplayRequest) (*Display, error) {
 	l, err := s.displayLink(ctx, c, req.Secret)
-	if errors.Is(err, errDisplayEnded) {
-		return nil, s.refuseDisplay(c)
-	}
 	if err != nil {
 		return nil, err
 	}
-	// Only now, so that nobody else can use up the requests of a display.
+	// Only now, so that nobody else can use up the requests of a display. A
+	// wrong secret has no limit: it is too long to guess, and a display whose
+	// link has ended must hear that at once.
 	if s.displayLimiter != nil && !s.displayLimiter.Allow(l.ID) {
 		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many requests from this display", RetryAfter: s.displayLimiter.RetryAfter(l.ID)}
 	}
@@ -227,13 +233,4 @@ func (s *Service) displayLink(ctx context.Context, c *Call, secret string) (*sto
 		return nil, errDisplayEnded
 	}
 	return l, nil
-}
-
-// refuseDisplay answers a wrong secret. The right one is random and long, and
-// never has to wait: other displays may have the same address.
-func (s *Service) refuseDisplay(c *Call) error {
-	if ip := c.Caller.IP; s.wrongDisplayLimiter != nil && !s.wrongDisplayLimiter.Allow(ip) {
-		return &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong links — wait a moment and try again", RetryAfter: s.wrongDisplayLimiter.RetryAfter(ip)}
-	}
-	return errDisplayEnded
 }

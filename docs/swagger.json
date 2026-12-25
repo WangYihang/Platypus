@@ -11388,7 +11388,7 @@
                 ]
             },
             "post": {
-                "description": "Whoever has the link sees the big screen of the project, and nothing else. It works\nwhile the caller may change the project, and ends after 90 days without use. A\nproject can have 20. Needs projects:settings and a signed-in session.",
+                "description": "Whoever has the link sees the big screen of the project, and nothing else. It works\nwhile the caller may change the project, and ends for good after that or after\n90 days without use. A project can have 20.\nNeeds projects:settings, hosts:read and a signed-in session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11433,7 +11433,7 @@
                         }
                     },
                     "403": {
-                        "description": "session_required, or missing projects:settings",
+                        "description": "session_required, or missing projects:settings or hosts:read",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -48037,7 +48037,7 @@
                     "type": "boolean"
                 },
                 "refused": {
-                    "description": "Refused: who made it may not change the project any more, so it does not work.",
+                    "description": "Refused: who made it may not have it any more, so it does not work.",
                     "type": "boolean"
                 }
             }
@@ -51087,6 +51087,7 @@
             "required": [
                 "assignable",
                 "description",
+                "displays",
                 "name",
                 "slug"
             ],
@@ -51097,6 +51098,10 @@
                 },
                 "description": {
                     "type": "string"
+                },
+                "displays": {
+                    "description": "Displays says whether a member with the role may have links for displays.",
+                    "type": "boolean"
                 },
                 "name": {
                     "type": "string"

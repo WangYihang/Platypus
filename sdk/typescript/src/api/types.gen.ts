@@ -2725,7 +2725,7 @@ export interface DisplayLinkJSON {
     made_by_id: string;
     name: string;
     names: boolean;
-    /** Refused: who made it may not change the project any more, so it does not work. */
+    /** Refused: who made it may not have it any more, so it does not work. */
     refused?: boolean;
 }
 
@@ -6864,6 +6864,8 @@ export interface RoleChoice {
     /** Assignable says whether the caller may give the role. */
     assignable: boolean;
     description: string;
+    /** Displays says whether a member with the role may have links for displays. */
+    displays: boolean;
     name: string;
     slug: string;
 }

@@ -55,15 +55,15 @@ the MCP server and the live events refuses that kind. A test calls every route w
 
 - The page asks every 15 seconds. There is no WebSocket, so each request checks the link again, and a withdrawn one ends within 15 seconds.
 - A replica keeps the numbers of a project for 10 seconds, never the check. Ten displays then cost about as much as one.
-- 30 requests a minute for each link, then `429`. Wrong secrets have a limit of their own by address, 60 and then one each 10 seconds: not the one of failed sign-ins, or a display with an old link would lock its office out.
+- 30 requests a minute for each link, then `429`. A wrong secret has none and always gets `display_ended`: it is too long to guess (100 random bits), and a display whose link has ended must hear that and clear its screen, whatever else asks from the same address.
 
 ## When something ends
 
 | What happens | The display |
 |---|---|
 | The link is withdrawn, or the project deleted (its links go with it) | clears all numbers and the secret, and says "This display no longer has access. An administrator can make a new link." Not why, and not for which project |
-| The maker loses the right, or is deleted | the same. The server loads the maker as they are now, as for schedules and invitations |
-| The maker's password is reset | their links are deleted, as with invitations |
+| The maker loses the right, or is deleted | the same. Their links are deleted with the change: a removal, another role, a role that gives less, a limit by tag, an end that has passed. So a link stays ended if they get the access back. Each request loads the maker as they are now, too |
+| The maker's password is reset, or they change it and revoke their access tokens too | their links are deleted, as with invitations |
 | A backup is restored | all links are deleted: one withdrawn since then would work again |
 | The server does not answer | after 45 seconds: a bar over the whole width, "No connection since 14:26", and the old numbers grey. It goes on asking, at growing intervals up to a minute |
 | Agents report nothing, but the server answers | hosts are offline, as everywhere |
@@ -103,6 +103,6 @@ looks healthy without a connection; a loop of reloads.
 ## Decisions
 
 1. **Names of hosts** are chosen for each link, and off at first. A visitor who reads `fin-db-01` and "disk full" learns something; a team that has to act needs the name.
-2. **The link ends with its maker**, as invitations and schedules do. Whoever removes a member is told before which displays go dark. Otherwise somebody who left could still
+2. **The link ends with its maker**, as invitations and schedules do. Whoever removes a member, lowers their role or limits them to some hosts is told before which displays go dark. Otherwise somebody who left could still
    have the link. A new one takes a minute, though somebody must go to the display.
 3. **No fixed end, but one after 90 days without use.** A forgotten display ends, and one in use does not go dark on a day that nobody expects.
