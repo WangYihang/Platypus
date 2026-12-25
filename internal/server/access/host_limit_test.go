@@ -378,7 +378,7 @@ func TestNothingOfAHiddenHost(t *testing.T) {
 // refusedReads are what a limit takes away of a project, as it is about all hosts.
 var refusedReads = strings.Fields(`
 	alert_channels alert_channels/:id/deliveries alert_rules
-	ca certs crl enrollment-presets enrollment-presets/:rid install-artifacts install-artifacts/:did pat-tokens pat-tokens/:tid
+	ca certs crl displays enrollment-presets enrollment-presets/:rid install-artifacts install-artifacts/:did pat-tokens pat-tokens/:tid
 	inventory/policy secrets
 	`)
 
