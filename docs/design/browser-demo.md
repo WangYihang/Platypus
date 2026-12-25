@@ -1,6 +1,6 @@
 # The demo in the browser: its world
 
-The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** both worlds are built, the shop and the [Chinese one](#the-chinese-world). It shows v2.1.0; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
+The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** both worlds are built, the shop and the [Chinese one](#the-chinese-world). It shows v2.1.0. The [website](website.md#the-demo-in-the-browser) has it at `/demo/`. How the demo is built is in `desktop/frontend/demo/README.md`.
 
 One rule: everything follows from the hosts, people and events below. A deployment is in the command history, the changed files, the timeline, the logins and the recording, because all of them read the same event.
 

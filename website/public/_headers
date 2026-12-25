@@ -1,3 +1,0 @@
-# Cloudflare reads this file. The names of these files change with their content.
-/demo/assets/*
-  Cache-Control: public, max-age=31536000, immutable
