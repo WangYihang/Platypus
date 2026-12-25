@@ -15,7 +15,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   one entry for each round and one for each failure. The rounds that upgrade plugins after an
   upgrade of the server are shown too. Routes `GET .../hosts/{id}/preparation` and
   `GET .../preparations`; the last 5 rounds of a host are kept. See
-  [the guide](docs/hosts.md#a-new-host). Migration 000151.
+  [the guide](docs/hosts.md#a-new-host). Migration 000146.
 - (hosts) **The log of a host is in the panel at the bottom** (#677), next to the terminals: how
   its plugins were installed, and what the agent and each plugin wrote. It replaces *Agent and
   plugins* on the page *Logs* and the drawer of a plugin. `GET .../hosts/{id}/logs` also has
