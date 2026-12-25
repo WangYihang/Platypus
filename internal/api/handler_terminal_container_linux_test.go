@@ -157,9 +157,11 @@ func TestTerminalContainer_Leaving(t *testing.T) {
 		t.Fatalf("first frame %q, %v", first, err)
 	}
 	// The terminal ends for a reader only when nobody has it open any more.
-	typeInto(t, ws, "0nohup sleep 300 & echo kept=$!; (trap : HUP; while :; do sleep 1; done) & echo rea''dy; sleep 302\r")
+	// Both jobs write their line themselves, when the hangup cannot end them any more.
+	typeInto(t, ws, "0nohup sh -c 'echo kept=$$ >/dev/tty; exec sleep 300' & (trap : HUP; echo rea''dy; while :; do sleep 1; done) & sleep 302\r")
+	keptPID := regexp.MustCompile(`kept=(\d+)\r`)
 	var out string
-	for !strings.Contains(out, "ready") {
+	for !strings.Contains(out, "ready") || !keptPID.MatchString(out) {
 		_, data, err := ws.Read(ctx)
 		if err != nil {
 			t.Fatalf("%v after %q", err, out)
@@ -175,11 +177,7 @@ func TestTerminalContainer_Leaving(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("something still runs in the container")
 	}
-	kept := regexp.MustCompile(`kept=(\d+)`).FindStringSubmatch(out)
-	if kept == nil {
-		t.Fatalf("no process ID in %q", out)
-	}
-	if pid, _ := strconv.Atoi(kept[1]); syscall.Kill(pid, syscall.SIGKILL) != nil {
+	if pid, _ := strconv.Atoi(keptPID.FindStringSubmatch(out)[1]); syscall.Kill(pid, syscall.SIGKILL) != nil {
 		t.Error("the job with nohup ended too")
 	}
 	var title string
