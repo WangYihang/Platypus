@@ -51,22 +51,29 @@ func (r *HostAuditsRepo) Get(ctx context.Context, hostID string) (*HostSnapshot,
 	return r.store().get(ctx, hostID)
 }
 
+// ItemOfHost is an item and when the host was looked at.
+type ItemOfHost struct {
+	Item        json.RawMessage
+	CollectedAt time.Time
+}
+
 // OneOfEach returns the item of typ, of which a host has one, of each host of
-// a project whose collection is from since or later, as JSON by host id.
-func (r *HostAuditsRepo) OneOfEach(ctx context.Context, projectID, typ string, since time.Time) (map[string]json.RawMessage, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT i.host_id, i.details FROM host_audits a JOIN host_audit_items i ON i.host_id = a.host_id AND i.kind = a.kind
+// a project whose collection is from since or later, by host id.
+func (r *HostAuditsRepo) OneOfEach(ctx context.Context, projectID, typ string, since time.Time) (map[string]ItemOfHost, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT i.host_id, i.details, a.collected_at_unix FROM host_audits a JOIN host_audit_items i ON i.host_id = a.host_id AND i.kind = a.kind
 		WHERE a.project_id = ? AND a.kind = ? AND i.type = ? AND a.collected_at_unix >= ?`, projectID, r.kind, typ, since.Unix())
 	if err != nil {
 		return nil, fmt.Errorf("host_audit_items: of each host: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := map[string]json.RawMessage{}
+	out := map[string]ItemOfHost{}
 	for rows.Next() {
 		var id, raw string
-		if err := rows.Scan(&id, &raw); err != nil {
+		var at int64
+		if err := rows.Scan(&id, &raw, &at); err != nil {
 			return nil, err
 		}
-		out[id] = json.RawMessage(raw)
+		out[id] = ItemOfHost{Item: json.RawMessage(raw), CollectedAt: time.Unix(at, 0)}
 	}
 	return out, rows.Err()
 }

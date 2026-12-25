@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="{{.Language}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{.Subject}}</title>
+<style>
+@media (max-width:480px){
+  .pad{padding:24px 20px!important}
+}
+@media (prefers-color-scheme:dark){
+  .ground{background-color:#0a0a0a!important}
+  .line{border-color:#2e2e2e!important}
+  .ink{color:#fafafa!important}
+  .soft{color:#a1a1a1!important}
+  .link{color:#7ab7ff!important}
+  .red{color:#ff8b8b!important;border-color:#6b3838!important}
+  .amber{color:#f5a623!important;border-color:#66491a!important}
+  .grey{color:#a1a1a1!important;border-color:#525252!important}
+  .button{background-color:#fafafa!important}
+  .button a{color:#0a0a0a!important}
+}
+</style>
+{{mso "<style>td,div,a,span{font-family:'Segoe UI','Microsoft YaHei',Arial,sans-serif!important}</style>"}}
+</head>
+<body class="ground" style="margin:0;padding:0;background-color:#ffffff">
+<table role="presentation" class="ground" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background-color:#ffffff"><tr><td align="center" style="padding:40px 12px">
+{{mso "<table role=\"presentation\" width=\"560\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td>"}}
+<table role="presentation" class="ground line" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:560px;background-color:#ffffff;border:1px solid #eaeaea;border-radius:8px;font-family:{{template "sans"}};text-align:left"><tr><td class="pad" style="padding:32px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td><img src="cid:mark" width="28" height="28" alt="" style="display:block;border:0"></td></tr>
+<tr><td style="padding-top:24px">
+<div class="ink" style="font-size:24px;line-height:32px;font-weight:600;letter-spacing:-0.4px;color:#171717">{{.Heading}}</div>
+<div class="ink" style="padding-top:8px;font-size:14px;line-height:24px;color:#171717;word-break:break-word">{{.Project}}</div>
+{{- with .Period}}
+<div class="soft" style="font-size:14px;line-height:24px;color:#666666">{{.}}</div>
+{{- end}}
+</td></tr>
+{{- with .Late}}
+<tr><td class="soft" style="padding-top:16px;font-size:14px;line-height:24px;color:#666666">{{.}}</td></tr>
+{{- end}}
+{{- if .Figures}}
+<tr><td style="padding-top:24px">{{template "figures" .}}</td></tr>
+{{- end}}
+{{- if .Rows}}
+<tr><td style="padding-top:{{if .Figures}}32px{{else}}24px{{end}}">
+{{- with .RowsTitle}}<div class="ink" style="padding-bottom:12px;font-size:14px;line-height:20px;font-weight:600;color:#171717">{{.}}</div>{{end}}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{{- range .Rows}}
+<tr><td class="ink line" style="padding:12px 0;border-top:1px solid #eaeaea;font-size:14px;line-height:24px;color:#171717;word-break:break-word">
+<div{{if .Lines}} style="font-weight:600"{{end}}>{{.Text}}</div>
+{{- if or .Tag .Host}}
+<div class="soft" style="font-size:12px;line-height:24px;color:#666666">
+{{- if .Tag}}<span class="{{.Tone.Class}}" style="padding:1px 6px;border:1px solid {{.Tone.Border}};border-radius:4px;color:{{.Tone.Colour}}">{{.Tag}}</span>&nbsp; {{end -}}
+<span style="font-family:{{template "mono"}}">{{.Host}}</span></div>
+{{- end}}
+{{- range .Lines}}
+<div class="soft" style="color:#666666">{{.}}</div>
+{{- end}}
+{{- with .Href}}
+<div><a class="link" href="{{.}}" style="color:#0068d6;text-decoration:none">{{$.More}}</a></div>
+{{- end}}</td></tr>
+{{- end}}
+</table></td></tr>
+{{- end}}
+{{- range .Notes}}
+<tr><td class="ink" style="padding-top:16px;font-size:14px;line-height:24px;color:#171717">{{.}}</td></tr>
+{{- end}}
+{{- if .File}}
+<tr><td style="padding-top:20px"><table role="presentation" class="line" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #eaeaea;border-radius:6px"><tr>
+<td class="soft" width="28" style="padding:12px 0 12px 16px;font-family:{{template "mono"}};font-size:12px;line-height:20px;color:#666666">PDF</td>
+<td style="padding:12px 16px"><div class="ink" style="font-size:14px;line-height:20px;color:#171717;word-break:break-word">{{.File}}</div>
+<div class="soft" style="font-size:12px;line-height:20px;color:#666666">{{.FileNote}}</div></td>
+</tr></table></td></tr>
+{{- end}}
+<tr><td style="padding-top:24px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="button" bgcolor="#171717" style="background-color:#171717;border-radius:6px;mso-padding-alt:10px 20px"><a href="{{.Href}}" style="display:inline-block;padding:10px 20px;font-size:14px;line-height:20px;font-weight:500;color:#ffffff;text-decoration:none">{{.Button}}</a></td>
+</tr></table>
+<div class="soft" style="padding-top:16px;font-size:12px;line-height:20px;color:#666666;word-break:break-word">{{.OrOpen}}<a class="link" href="{{.Href}}" style="color:#0068d6;text-decoration:none">{{.Href}}</a></div></td></tr>
+<tr><td style="padding-top:24px"><div class="soft line" style="padding-top:20px;border-top:1px solid #eaeaea;font-size:12px;line-height:20px;color:#666666;word-break:break-word">{{.Why}}</div></td></tr>
+</table></td></tr></table>
+{{mso "</td></tr></table>"}}
+</td></tr></table>
+</body>
+</html>
+{{define "sans"}}Geist,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',Roboto,Arial,sans-serif{{end}}
+{{define "mono"}}'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace{{end}}
+{{define "figures"}}<table role="presentation" class="line" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #eaeaea;border-radius:8px">
+{{- range $i, $f := .Figures}}
+<tr><td class="ink{{if $i}} line{{end}}" valign="top" style="padding:12px 0 12px 16px{{if $i}};border-top:1px solid #eaeaea{{end}};font-size:14px;line-height:24px;color:#171717">{{.Label}}
+{{- if .Urgent}} <span style="font-size:8px;line-height:12px;color:#ee0000">&#9679;</span>{{end}}
+{{- with .Note}}<div class="soft" style="font-size:12px;line-height:20px;color:#666666">{{.}}</div>{{end}}</td>
+<td class="ink{{if $i}} line{{end}}" width="64" align="right" valign="top" style="padding:12px 16px 12px 0{{if $i}};border-top:1px solid #eaeaea{{end}};font-size:20px;line-height:24px;font-weight:600;letter-spacing:-0.4px;font-variant-numeric:tabular-nums;color:#171717">{{.Value}}</td></tr>
+{{- end}}
+</table>{{end}}

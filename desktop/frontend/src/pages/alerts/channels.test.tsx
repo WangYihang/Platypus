@@ -10,7 +10,7 @@ import { nth } from "@/lib/list";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import AlertChannelDialog from "./AlertChannelDialog";
-import { CHANNEL_KINDS } from "./kinds";
+import { CHANNEL_KINDS, WEEKLY_REPORT } from "./kinds";
 
 vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), authJSON: vi.fn() }));
 const send = vi.mocked(authJSON);
@@ -156,12 +156,23 @@ describe("<AlertChannelDialog>", () => {
         expect(sentBody()).toMatchObject({ settings: { recipients: "b@example.com" } });
     });
 
+    it("suggests a PDF with the weekly summary of a mail", async () => {
+        const mail = { ...stored, kind: "email" as const, target: "a@example.com", settings: ["recipients"] };
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={mail} onClose={vi.fn()} onSaved={vi.fn()} />);
+        expect(screen.queryByRole("checkbox", { name: "Attach a PDF report" })).toBeNull();
+        await userEvent.click(screen.getByRole("checkbox", { name: "Send a weekly summary" }));
+        expect(screen.getByRole("checkbox", { name: "Attach a PDF report" })).toBeChecked();
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(send).toHaveBeenCalled());
+        expect(sentBody()).toMatchObject({ settings: { weekly_report: "true" }, weekly_summary: { every: "week" } });
+    });
+
     it("has the fields of every kind", async () => {
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={null} onClose={vi.fn()} onSaved={vi.fn()} />);
         for (const { label, settings } of Object.values(CHANNEL_KINDS)) {
             await userEvent.click(screen.getByRole("combobox", { name: "Kind" }));
             await userEvent.click(await screen.findByRole("option", { name: label }));
-            for (const s of settings) expect(screen.getByLabelText(new RegExp(`^${s.label}`))).toBeVisible();
+            for (const s of settings.filter((s) => s.name !== WEEKLY_REPORT)) expect(screen.getByLabelText(new RegExp(`^${s.label}`))).toBeVisible();
         }
     });
 

@@ -98,7 +98,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - [Messages in Chinese](alerts.md#channels): each channel has a language, English or Chinese.
   The channels you have stay English.
 - [A weekly summary](alerts.md#weekly-summary) to a channel: disks that are nearly full, updates that
-  are missing, the alerts of the week and hosts that are gone.
+  are missing, the alerts of the week and hosts that are gone. A mail has the whole lists as a PDF.
 
 ## If you know version 1
 

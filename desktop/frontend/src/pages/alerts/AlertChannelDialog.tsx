@@ -11,7 +11,7 @@ import { type AlertChannel, type AlertChannelFields, type AlertChannels, type Ch
 
 import MessageExample from "./MessageExample";
 import WeeklySummary from "./WeeklySummary";
-import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, eventLabel } from "./kinds";
+import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, eventLabel } from "./kinds";
 import { scheduleComplete } from "@/lib/schedule";
 import { LANGUAGE_OPTIONS, type Language, language, t, useT } from "@/i18n";
 
@@ -143,8 +143,14 @@ export default function AlertChannelDialog({
             )}
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
             <OtherEvents chosen={events} onChange={setEvents} />
-            <WeeklySummary schedule={weekly} onChange={setWeekly} />
-            {settings.filter((s) => s.onOff).map((s) => (
+            <WeeklySummary
+                schedule={weekly}
+                onChange={setWeekly}
+                report={!!values[WEEKLY_REPORT]}
+                onReport={(on) => set(WEEKLY_REPORT, on ? "true" : null)}
+                canReport={settings.some((s) => s.name === WEEKLY_REPORT)}
+            />
+            {settings.filter((s) => s.onOff && s.name !== WEEKLY_REPORT).map((s) => (
                 <Switchable key={s.name} label={s.label} hint={t(s.hint)} checked={!!values[s.name]} onChange={(on) => set(s.name, on ? "true" : null)} />
             ))}
             {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} weekly={!!weekly} details={!!values[HOST_DETAILS]} />}

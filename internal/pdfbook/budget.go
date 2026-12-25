@@ -1,4 +1,4 @@
-package hostreport
+package pdfbook
 
 // A host can send texts that take 20,000 pages and 3 GB of memory. So a
 // section has room for so many pages and so much drawing; the PDF says what
@@ -23,7 +23,7 @@ func (p *paper) full() bool {
 }
 
 // limited draws a section and says where it was cut.
-func (p *paper) limited(h *part) {
+func (p *paper) limited(h *Part) {
 	p.fromPage, p.fromDrawn = p.pdf.PageNo(), p.drawn
 	p.blocks(h.Blocks)
 	if !p.full() {
@@ -33,5 +33,5 @@ func (p *paper) limited(h *part) {
 	p.gap(6)
 	p.need(40)
 	p.cuts[h.ID] = p.pdf.PageNo()
-	p.boxed(styled(p.language.t("Cut here: the section is too long for the PDF. The HTML and JSON files have all of it."), strong), white, &ink)
+	p.boxed(Styled(p.cutHere, Strong), white, &ink)
 }

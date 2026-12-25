@@ -1,4 +1,4 @@
-package hostreport
+package pdfbook
 
 import "fmt"
 
@@ -7,19 +7,19 @@ import "fmt"
 type entry struct {
 	page   int
 	y      float64
-	part   *part
+	part   *Part
 	indent float64
-	style  style
+	style  Style
 }
 
 // contents makes room for the chapters and sections.
-func (p *paper) contents(b *book) {
+func (p *paper) contents(b *Book) {
 	p.running = b.ContentsTitle
 	p.newPage()
 	p.gap(26)
-	p.write(styled(b.ContentsTitle, strong), 24)
+	p.write(Styled(b.ContentsTitle, Strong), 24)
 	p.gap(24)
-	add := func(h *part, indent, before float64, st style) {
+	add := func(h *Part, indent, before float64, st Style) {
 		p.gap(before)
 		p.need(20)
 		p.entries = append(p.entries, entry{p.pdf.PageNo(), p.y, h, indent, st})
@@ -27,9 +27,9 @@ func (p *paper) contents(b *book) {
 	}
 	for i := range b.Chapters {
 		c := &b.Chapters[i]
-		add(&c.part, 0, 7, strong)
+		add(&c.Part, 0, 7, Strong)
 		for j := range c.Parts {
-			add(&c.Parts[j], 20, 0, plain)
+			add(&c.Parts[j], 20, 0, Plain)
 		}
 	}
 }
@@ -38,15 +38,15 @@ func (p *paper) writeContents() {
 	const size, right = bodySize, pageWidth - marginX
 	for _, e := range p.entries {
 		p.goTo(e.page)
-		name := line{{Text: e.part.heading(), Style: e.style}}
+		name := Line{{Text: e.part.Heading(), Style: e.style}}
 		if at := p.cuts[e.part.ID]; at > 0 {
-			name = append(name, span{Text: "  " + p.language.t("cut on page %d", at), Style: soft})
+			name = append(name, Span{Text: "  " + cutOnPage.In(p.language, at), Style: Soft})
 		}
 		gs := p.short(name, size, textWidth-60, 1)[0]
 		p.draw(marginX+e.indent, e.y, gs, size)
-		number := p.glyphs(styled(fmt.Sprint(p.pages[e.part.ID]), e.style), size)
+		number := p.glyphs(Styled(fmt.Sprint(p.pages[e.part.ID]), e.style), size)
 		p.draw(right-widthOf(number), e.y, number, size)
-		dot := p.glyphs(styled(" .", soft), size)
+		dot := p.glyphs(Styled(" .", Soft), size)
 		step, from := widthOf(dot), marginX+e.indent+widthOf(gs)+4
 		for x := right - 30 - step; x > from; x -= step {
 			p.draw(x, e.y, dot, size)
@@ -56,6 +56,6 @@ func (p *paper) writeContents() {
 	if n := len(p.cuts); n > 0 {
 		p.goTo(1)
 		p.y = p.cutNote
-		p.write(styled(p.language.t("Sections that were cut in this PDF: %d. See the table of contents.", n), strong), 10)
+		p.write(Styled(cutSections.In(p.language, n), Strong), 10)
 	}
 }

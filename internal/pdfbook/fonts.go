@@ -1,4 +1,4 @@
-package hostreport
+package pdfbook
 
 import (
 	"bytes"

@@ -32751,7 +32751,7 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -44878,7 +44878,7 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"

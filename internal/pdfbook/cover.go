@@ -1,4 +1,4 @@
-package hostreport
+package pdfbook
 
 import (
 	"fmt"
@@ -16,14 +16,14 @@ const website = "https://platypus.execve.workers.dev"
 // waveColour is that of the lines behind the title, which run out into white.
 var waveColour = colour{120, 152, 190}
 
-func (p *paper) cover(b *book) error {
+func (p *paper) cover(b *Book) error {
 	p.pdf.AddPage()
 	p.waves()
 
 	p.y = 400
-	p.lines(styled(b.Kind, strong), 42, 1, 1.35)
+	p.lines(Styled(b.Kind, Strong), 42, 1, 1.35)
 	p.gap(4)
-	p.lines(styled(b.Title, plain), 20, 2, 1.4)
+	p.lines(Styled(b.Title, Plain), 20, 2, 1.4)
 	p.y = max(p.y+26, 540)
 	const names, size = 104.0, 10.0
 	for _, f := range b.Cover {
@@ -37,14 +37,14 @@ func (p *paper) cover(b *book) error {
 
 	const square, foot = 44.0, pageHeight - 96
 	p.logo(marginX, foot+12, 20)
-	p.set(marginX+29, foot+12, p.glyphs(styled("Platypus", strong), 12), 12)
-	p.setRight(foot+8, styled(b.About, soft), 8, square+14)
-	p.setRight(foot+23, styled(website, softCode), 7.5, square+14)
+	p.set(marginX+29, foot+12, p.glyphs(Styled("Platypus", Strong), 12), 12)
+	p.setRight(foot+8, Styled(b.About, Soft), 8, square+14)
+	p.setRight(foot+23, Styled(website, SoftCode), 7.5, square+14)
 	return p.qrCode(pageWidth-marginX-square, foot, square)
 }
 
 // lines writes at most n lines.
-func (p *paper) lines(l line, size float64, n int, height float64) {
+func (p *paper) lines(l Line, size float64, n int, height float64) {
 	for _, gs := range p.short(l, size, textWidth, n) {
 		p.set(marginX, p.y, gs, size)
 		p.gap(size * height)
@@ -96,12 +96,12 @@ func fade(c colour, share float64) colour {
 }
 
 // short is text in at most n lines. A host can send names of any length.
-func (p *paper) short(l line, size, width float64, n int) [][]glyph {
+func (p *paper) short(l Line, size, width float64, n int) [][]glyph {
 	lines := p.wrap(l, size, width, false)
 	if len(lines) > n {
 		lines = lines[:n]
 		last := lines[n-1]
-		lines[n-1] = append(last[:max(0, len(last)-2):max(0, len(last)-2)], p.glyphs(styled("…", last[0].of.Style), size)...)
+		lines[n-1] = append(last[:max(0, len(last)-2):max(0, len(last)-2)], p.glyphs(Styled("…", last[0].of.Style), size)...)
 	}
 	return lines
 }

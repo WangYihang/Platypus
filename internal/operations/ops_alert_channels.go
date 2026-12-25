@@ -163,8 +163,10 @@ type AlertChannelFields struct {
 	// messages with the addresses, tags and system of their hosts, which also
 	// needs hosts:read. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
-	// bark device_key, and email recipients, separated by commas. In a
-	// change "" removes one, and those that are absent stay.
+	// bark device_key, and email recipients, separated by commas. email may
+	// have weekly_report, "true" for a weekly summary with a PDF that names
+	// all hosts concerned; it needs what weekly_summary needs. In a change ""
+	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitempty"`
 }
 
@@ -392,8 +394,10 @@ func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChann
 	c.setMeta("events", w.Events)
 	c.setMeta("weekly_summary", w.Summary.Every != "")
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
-	if v, ok := f.Settings[alerts.SettingHostDetails]; ok {
-		c.setMeta(alerts.SettingHostDetails, v != "")
+	for _, name := range []string{alerts.SettingHostDetails, alerts.SettingWeeklyReport} {
+		if v, ok := f.Settings[name]; ok {
+			c.setMeta(name, v != "")
+		}
 	}
 }
 
@@ -445,17 +449,30 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 	return nil
 }
 
+// mayTellWeek refuses a caller who may not read what a weekly summary says.
+func (s *Service) mayTellWeek(ctx context.Context, c *Call, what string) error {
+	for _, needs := range []authz.Action{authz.HostsRead, authz.InventoryRead} {
+		if err := s.mayTell(ctx, c, needs, what); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // applySummary sets when w is told the weekly summary, and the next time.
 func (s *Service) applySummary(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	if f.Settings[alerts.SettingWeeklyReport] != "" && !slices.Contains(w.Settings, alerts.SettingWeeklyReport) {
+		if err := s.mayTellWeek(ctx, c, alerts.SettingWeeklyReport); err != nil {
+			return err
+		}
+	}
 	if wanted := f.WeeklySummary; wanted != nil {
 		if wanted.Every == storage.EveryDay {
 			return Errorf(apierror.CodeInvalidArgument, "weekly_summary: every has to be week")
 		}
 		if w.Summary == (storage.Schedule{}) && *wanted != w.Summary {
-			for _, needs := range []authz.Action{authz.HostsRead, authz.InventoryRead} {
-				if err := s.mayTell(ctx, c, needs, "weekly_summary"); err != nil {
-					return err
-				}
+			if err := s.mayTellWeek(ctx, c, "weekly_summary"); err != nil {
+				return err
 			}
 		}
 		w.Summary = *wanted

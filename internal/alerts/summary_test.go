@@ -148,7 +148,7 @@ func TestWeeklySummaryMarkup(t *testing.T) {
 	if got := m.discord(); !strings.Contains(got, `\<b\>`) || strings.Contains(got, "```") || !strings.Contains(got, link) {
 		t.Errorf("Discord:\n%s", got)
 	}
-	if got := m.emailHTML(); !strings.Contains(got, `<a href="https://p.example/projects/p/security">`) || strings.Contains(got, "<b>@") {
+	if got, err := m.emailHTML(); err != nil || !strings.Contains(got, `href="https://p.example/projects/p/security"`) || strings.Contains(got, "<b>@") {
 		t.Errorf("mail:\n%s", got)
 	}
 	if got := m.text(300, plain); strings.Contains(got, "https://") || strings.Count(got, "\n") != 4 {
