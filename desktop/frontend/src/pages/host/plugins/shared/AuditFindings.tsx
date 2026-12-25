@@ -11,6 +11,7 @@ import { fromNow } from "@/lib/time";
 
 import FindingText from "../../FindingText";
 import { type TextKey, findingTexts, useT, word } from "@/i18n";
+import { reasonText } from "@/lib/detailText";
 
 
 // AuditFindings lists what the rules found in a stored inventory.
@@ -66,7 +67,7 @@ export function NotCovered({ notes }: { notes: readonly string[] }) {
         <Alert tone="warning" title={t("system:shared.notAllRead")}>
             <ul className="list-disc pl-4 text-xs">
                 {notes.map((n, i) => (
-                    <li key={i}>{n}</li>
+                    <li key={i}>{reasonText(n)}</li>
                 ))}
             </ul>
         </Alert>
@@ -86,7 +87,7 @@ export function Unread({ warnings, of }: { warnings: readonly InventoryWarning[]
                 {warnings.map((w, i) => (
                     <li key={i} className="wrap-anywhere">
                         {w.path && <span className="font-mono">{w.line ? `${w.path}:${w.line}` : w.path}: </span>}
-                        {findingTexts("findings:warning", w.code)?.text ?? w.message}
+                        {findingTexts("findings:warning", w.code)?.text ?? reasonText(w.message)}
                     </li>
                 ))}
             </ul>

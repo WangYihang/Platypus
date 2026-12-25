@@ -1,15 +1,17 @@
-import { CommandDialog } from "cmdk";
 import { Monitor, Plus, Server, Settings2, TerminalSquare } from "lucide-react";
+import { Dialog } from "radix-ui";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { switchServer } from "@/lib/auth";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
+import { onCloseAutoFocus } from "@/lib/returnFocus";
 import { keyLabel } from "@/lib/shortcuts";
 import { useHostSuggestions } from "@/lib/queries/hosts";
 import type { Access } from "@/lib/permissions";
 import { readPreference } from "@/lib/preferences";
+import { severalServers } from "@/lib/servers";
 import { useAccess } from "@/lib/useAccess";
 import { hostViews } from "@/pages/host/views";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
@@ -38,16 +40,20 @@ interface Props {
 export default function CommandPalette({ open, onOpenChange, ...props }: Props) {
     const t = useT();
     return (
-        <CommandDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            label={t("layout:palette.title")}
-            shouldFilter={false}
-            contentClassName="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-border-strong bg-popover shadow-2xl"
-            overlayClassName="fixed inset-0 z-50 bg-overlay"
-        >
-            {open && <PaletteContent {...props} close={() => onOpenChange(false)} />}
-        </CommandDialog>
+        <Dialog.Root open={open} onOpenChange={onOpenChange}>
+            <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-50 bg-overlay" />
+                <Dialog.Content
+                    aria-label={t("layout:palette.title")}
+                    aria-describedby={undefined}
+                    onCloseAutoFocus={onCloseAutoFocus}
+                    className="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-border-strong bg-popover shadow-2xl"
+                >
+                    <Dialog.Title className="sr-only">{t("layout:palette.title")}</Dialog.Title>
+                    <PaletteContent {...props} close={() => onOpenChange(false)} />
+                </Dialog.Content>
+            </Dialog.Portal>
+        </Dialog.Root>
     );
 }
 
@@ -128,13 +134,17 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
                     icon: <Server className="size-4 text-text-secondary" />,
                     run: () => void switchServer(s.id),
                 })),
-            {
-                id: "server-add",
-                group: server,
-                label: t("layout:servers.add"),
-                icon: <Plus className="size-4 text-text-secondary" />,
-                run: onAddServer,
-            },
+            ...(severalServers()
+                ? [
+                      {
+                          id: "server-add",
+                          group: server,
+                          label: t("layout:servers.add"),
+                          icon: <Plus className="size-4 text-text-secondary" />,
+                          run: onAddServer,
+                      },
+                  ]
+                : []),
             {
                 id: "server-manage",
                 group: server,

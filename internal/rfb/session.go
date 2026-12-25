@@ -16,7 +16,7 @@ var signInWait = 3 * time.Minute
 
 // Session is one browser at one desktop. Call Handshake, then Run.
 type Session struct {
-	browser io.ReadWriter
+	browser *Viewer
 	desktop io.ReadWriteCloser
 	screen  Screen // written by the side of the desktop only
 
@@ -26,11 +26,12 @@ type Session struct {
 
 	toDesktop sync.Mutex
 	recorder  Recorder // may be nil
+	watch     watch
 }
 
 // NewSession is a session that carries the clipboard if it may.
 func NewSession(browser io.ReadWriter, desktop io.ReadWriteCloser, clipboard bool) *Session {
-	s := &Session{browser: browser, desktop: desktop}
+	s := &Session{browser: NewViewer(browser), desktop: desktop}
 	s.clipboard.Store(clipboard)
 	return s
 }
@@ -42,7 +43,14 @@ func (s *Session) StopClipboard() { s.clipboard.Store(false) }
 // went away, an *Error if it sent what it must not. Close both sides then; the
 // other direction ends with them.
 func (s *Session) Run() error {
+	size := s.screen
+	s.watch.size.Store(&size)
 	done := make(chan error, 2)
+	if s.recorder != nil {
+		over := make(chan struct{})
+		defer close(over)
+		go s.keepAsking(over)
+	}
 	go func() { done <- s.fromBrowser(bufio.NewReader(s.browser)) }()
 	go func() { done <- s.fromDesktop(s.desktop) }()
 	return <-done

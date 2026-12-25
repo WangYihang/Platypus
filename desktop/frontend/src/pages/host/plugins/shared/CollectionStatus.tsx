@@ -26,6 +26,7 @@ import { agentPlatform } from "../../useLatestAgent";
 import AgentUpgradeNotice from "./AgentUpgradeNotice";
 import { t, type TextKey, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
+import { reasonText } from "@/lib/detailText";
 
 const COLLECTED: Record<string, TextKey> = {
     connect: "system:shared.status.collectedOnConnect",
@@ -125,7 +126,7 @@ export default function CollectionStatus({
                     {t(st.consecutive_failures > 1 ? "system:shared.status.failedInARow" : "system:shared.status.failed", {
                         when: unixFromNow(st.last_attempt_unix),
                         n: st.consecutive_failures,
-                        error: st.last_error,
+                        error: reasonText(st.last_error),
                     })}
                 </span>
             )}

@@ -25,6 +25,7 @@ import ChannelMessages from "./ChannelMessages";
 import { eventLabel } from "./kinds";
 import { type T, useT, word } from "@/i18n";
 import Trans from "@/i18n/Trans";
+import { reasonText } from "@/lib/detailText";
 
 // What is open over the page; a channel of null is a new one.
 type Dialog = { do: "edit"; channel: AlertChannel | null } | { do: "turn off" | "delete"; channel: AlertChannel };
@@ -229,7 +230,7 @@ function LastMessage({ channel: w }: { channel: AlertChannel }) {
             <span className="text-danger">
                 <Trans
                     k="alerts:channels.failed"
-                    values={{ error: w.last_error }}
+                    values={{ error: reasonText(w.last_error) }}
                     parts={{ time: <RelativeTime value={new Date(w.last_error_at_ms)} /> }}
                 />
             </span>

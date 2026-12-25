@@ -1,0 +1,63 @@
+import { t } from "@/i18n";
+import { getSession } from "@/lib/auth";
+
+// What the page knows of a desktop, whichever protocol it speaks.
+
+export interface Desktop {
+    projectID: string;
+    agentID: string;
+    protocol: string;
+    port: string;
+    /** What the page said about it. */
+    recorded: boolean;
+}
+
+export interface Credentials {
+    username: string;
+    password: string;
+}
+
+export interface Events {
+    /** The desktop wants these: "username", "password". */
+    onSignIn: (needs: string[], answer: (credentials: Credentials) => void) => void;
+    /** Nobody accepted the certificate of the desktop so far, or it is another one now. */
+    onCertificate: (certificate: Certificate, accept: () => void) => void;
+    onOpen: () => void;
+    /** Text that was copied on the host. */
+    onCopied: (text: string) => void;
+    /** reason is that of the WebSocket. Not called after close. */
+    onEnd: (reason: string) => void;
+}
+
+export interface Certificate {
+    changed: boolean;
+    sha256: string;
+}
+
+export interface Viewer {
+    close: () => void;
+    focus: () => void;
+    ctrlAltDel: () => void;
+    type: (text: string) => void;
+    /** Puts text into the clipboard of the host and presses Ctrl+V there. */
+    paste?: (text: string) => void;
+    setQuality?: (quality: Quality) => void;
+}
+
+/** Picture quality, from noVNC's 0 to 9, and how hard the host packs it. */
+export const QUALITIES = {
+    sharp: { quality: 9, compression: 2 },
+    balanced: { quality: 6, compression: 2 },
+    slow: { quality: 2, compression: 6 },
+} as const;
+export type Quality = keyof typeof QUALITIES;
+
+/** certificate is the SHA-256 of one that the user accepts. */
+export function socketFor({ projectID, agentID, protocol, port, recorded }: Desktop, certificate?: string): WebSocket {
+    const session = getSession();
+    if (!session) throw new Error(t("common:error.notConnected"));
+    const query = new URLSearchParams({ protocol, port, recorded: String(recorded), ...(certificate && { certificate }) });
+    const path = `/api/v1/projects/${encodeURIComponent(projectID)}/agents/${encodeURIComponent(agentID)}/desktop/ws?${query}`;
+    // A browser cannot send the token in a header here: see App.web.ts.
+    return new WebSocket(session.serverURL.replace(/^http/, "ws") + path, ["desktop", "Bearer." + session.sessionToken]);
+}

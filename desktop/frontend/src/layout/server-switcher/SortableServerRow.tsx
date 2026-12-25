@@ -12,6 +12,7 @@ import {
     ServerProfile,
     avatarFor,
     renameServer,
+    severalServers,
 } from "../../lib/servers";
 import { ConnectionState } from "../../lib/notify";
 import { forgetAndRemoveServer, forgetServer } from "../../lib/auth";
@@ -62,7 +63,7 @@ export default function SortableServerRow({
         setRenameOpen(false);
     };
 
-    const shortcut = index < 9 && keyLabel("general.server").replace("1–9", String(index + 1));
+    const shortcut = index < 9 && severalServers() && keyLabel("general.server").replace("1–9", String(index + 1));
 
     const rowStyle: CSSProperties = {
         transform: DndCSS.Transform.toString(transform),

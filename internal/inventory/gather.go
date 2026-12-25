@@ -45,6 +45,8 @@ type gathered struct {
 	// last one kept, for a collection that stops early.
 	add  func(item string, raw json.RawMessage) error
 	last string
+	// turn, if not nil, says which page comes after one, in place of the plugin.
+	turn func(next string, done bool) (string, bool)
 	// seen are the items so far: what changes between two pages may come
 	// again.
 	seen         map[string]bool
@@ -60,6 +62,14 @@ type gatherPage struct {
 	NextCursor string            `json:"next_cursor"`
 	Done       bool              `json:"done"`
 	Truncated  bool              `json:"truncated"`
+}
+
+func (g *gathered) read(raw json.RawMessage) (*gatherPage, error) {
+	pg := &gatherPage{}
+	if err := json.Unmarshal(raw, pg); err != nil {
+		return nil, err
+	}
+	return pg, g.addPage(pg)
 }
 
 func (g *gathered) addPage(pg *gatherPage) error {
@@ -133,10 +143,14 @@ func keep[T any](g *gathered, raw json.RawMessage, to *[]*T, limit int, what str
 }
 
 // pageTimeoutMS is the time for one page. Windows can need more to go through
-// what it knows about updates, and answers in a single one.
+// what it knows about updates, and answers in a single one. A page of containers
+// takes up to five commands, each of 10 seconds at most.
 func pageTimeoutMS(pluginID string) uint32 {
-	if pluginID == PackageAuditWindowsPluginID {
+	switch pluginID {
+	case PackageAuditWindowsPluginID:
 		return 90_000
+	case ContainersPluginID:
+		return 40_000
 	}
 	return pluginCallTimeoutMS
 }
@@ -155,11 +169,7 @@ func (g *gathered) gather(
 		if err := callPluginJSON(ctx, svc, agentID, pluginID, method, pageTimeoutMS(pluginID), req, &raw); err != nil {
 			return "", false, oldPlugin(pluginID, err)
 		}
-		var pg gatherPage
-		err := json.Unmarshal(raw, &pg)
-		if err == nil {
-			err = g.addPage(&pg)
-		}
+		pg, err := g.read(raw)
 		if err != nil {
 			return "", false, fmt.Errorf("decode %s: %w", method, err)
 		}
@@ -171,6 +181,10 @@ func (g *gathered) gather(
 		if g.seenBytes > 2*g.limits.bytes && !pg.Done {
 			tooMuch = fmt.Sprintf("stopped at more than %d MiB", 2*g.limits.bytes>>20)
 			return "", true, nil
+		}
+		if g.turn != nil {
+			next, done := g.turn(pg.NextCursor, pg.Done)
+			return next, done, nil
 		}
 		return pg.NextCursor, pg.Done, nil
 	})

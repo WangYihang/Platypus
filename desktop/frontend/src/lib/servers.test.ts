@@ -19,6 +19,7 @@ import {
     renameServer,
     reorderServers,
     setActiveServerId,
+    severalServers,
     useServersStore,
 } from "./servers";
 
@@ -233,5 +234,14 @@ describe("servers — notifications", () => {
         spy.mockRestore();
 
         expect(sane).toHaveBeenCalled();
+    });
+});
+
+describe("severalServers", () => {
+    it("is false where a server serves the page, but for the desktop app", () => {
+        addServer({ url: "http://elsewhere.example:7331" });
+        expect(severalServers()).toBe(true);
+        addServer({ url: window.location.origin });
+        expect(severalServers()).toBe(false);
     });
 });

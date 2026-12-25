@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"io"
+	"time"
 )
 
 // Messages of the browser.
@@ -33,6 +34,12 @@ func (s *Session) fromBrowser(r *bufio.Reader) error {
 		}
 		if msg == nil {
 			continue
+		}
+		if s.recorder != nil && isInput(msg[0]) {
+			if err := s.browser.Takes(); err != nil {
+				return err
+			}
+			s.watch.input.Store(time.Now().UnixNano())
 		}
 		s.recordInput(msg)
 		if err := s.send(msg); err != nil {
@@ -105,6 +112,8 @@ func (s *Session) checkBrowser(msg []byte) ([]byte, error) {
 		if [16]byte(msg[4:]) != pixelFormat {
 			return nil, broken("the browser asked for other pixels than it may")
 		}
+	case msgRequest, msgContinuous:
+		s.widen(msg)
 	case msgEncodings:
 		return s.keepOffered(msg), nil
 	case msgPointer:

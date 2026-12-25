@@ -1,4 +1,5 @@
 import { type TextKey, t } from "@/i18n";
+import { reasonText } from "@/lib/detailText";
 
 // The reasons that the server closes a desktop with (internal/operations/desktops.go).
 // A text of the desktop may follow after ": ".
@@ -17,10 +18,21 @@ const ENDS: Record<string, TextKey> = {
     desktop_refused: "desktop:end.desktop_refused",
 };
 
-/** What to tell about a desktop whose WebSocket closed with this reason. */
-export function endText(reason: string): string {
+// Why Windows did not let the user in (internal/rdp/handshake.go).
+const REFUSALS: Record<string, TextKey> = {
+    wrong_password: "desktop:refused.wrong_password",
+    locked: "desktop:refused.locked",
+    password_must_change: "desktop:refused.password_must_change",
+    disabled: "desktop:refused.disabled",
+    not_allowed: "desktop:refused.not_allowed",
+};
+
+/** What to tell about a desktop whose WebSocket closed with this reason, after it was open or before. */
+export function endText(reason: string, wasOpen: boolean): string {
     const at = reason.indexOf(": ");
     const kind = at < 0 ? reason : reason.slice(0, at);
-    if (!Object.hasOwn(ENDS, kind)) return t("desktop:end.cut");
-    return t(ENDS[kind]!, { text: at < 0 ? "" : reason.slice(at + 2) });
+    if (!Object.hasOwn(ENDS, kind)) return t(wasOpen ? "desktop:end.lost" : "desktop:end.cut");
+    const text = at < 0 ? "" : reason.slice(at + 2);
+    if (kind === "desktop_refused" && Object.hasOwn(REFUSALS, text)) return t(REFUSALS[text]!);
+    return t(ENDS[kind]!, { text: reasonText(text) });
 }

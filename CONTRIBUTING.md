@@ -221,8 +221,9 @@ In `internal`, besides `agent`:
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`, `hostuser` (names of users of a host), `llm`, `shellquote`,
-  `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops), `rfb` (the protocol of VNC), `zmodem`, `website` (its address)
+- the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`, `hostuser` (names of users of a host),
+  `llm`, `shellquote`, `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops),
+  `rfb` and `rdp` (the protocols of VNC and RDP), `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
 imports `internal/agent`; the server does so in tests, to run a real one.

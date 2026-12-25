@@ -22,7 +22,6 @@ interface Props {
 //   - the cast is given as text; a blob URL caused range requests
 //   - no terminal size, which is in the cast; another one makes it thrash
 //   - no fit, theme or idleTimeLimit, which came with a busy loop
-//   - no Radix dialog around it, whose focus trap fights its keyboard handler
 export default function RecordingPlayer({ projectId, recordingId, autoPlay = false }: Props) {
     const t = useT();
     const containerRef = useRef<HTMLDivElement | null>(null);
