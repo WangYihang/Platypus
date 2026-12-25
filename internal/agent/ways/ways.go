@@ -63,6 +63,8 @@ type Ways struct {
 	link *linked      // nil without a link
 	way  relay.Way
 	soon bool // the link ended for a better way
+	// left is about the last link: why it ended, and when the server was heard last.
+	left relay.Left
 	// reached: the way was there, but there is no link since. hurried: the last
 	// wait was cut short, and there is no link since.
 	reached, hurried bool
@@ -93,7 +95,7 @@ func New(o Options) (*Ways, error) {
 	if o.OffAfter == 0 {
 		o.OffAfter = offAfter
 	}
-	w := &Ways{o: o}
+	w := &Ways{o: o, left: relay.Left{Why: link.LeftStarted}}
 	if o.Through != "" {
 		var err error
 		if w.join, err = relay.ParseProxyURL(o.Through); err != nil {
@@ -187,6 +189,9 @@ func (w *Ways) Hello() *link.HelloRelay {
 	if len(w.way.Path) > 0 {
 		h.Next = w.way.Path[0]
 	}
+	if h.Why = w.left.Why; !w.left.Alive.IsZero() {
+		h.QuietMS = time.Since(w.left.Alive).Milliseconds()
+	}
 	return h
 }
 
@@ -198,6 +203,7 @@ func (w *Ways) Linked(ctx context.Context, sess *link.Session, open *atomic.Int6
 	defer w.mu.Unlock()
 	l := &linked{ctx, sess, open}
 	w.link, w.soon, w.reached, w.hurried = l, false, false, false
+	w.left = relay.Left{}
 	w.watch()
 	return func() {
 		cancel()
@@ -205,6 +211,9 @@ func (w *Ways) Linked(ctx context.Context, sess *link.Session, open *atomic.Int6
 		defer w.mu.Unlock()
 		if w.link == l {
 			w.link = nil
+			if w.left.Why == "" {
+				w.left = relay.Left{Why: link.LeftEnded, Alive: time.Now()}
+			}
 		}
 	}
 }
@@ -222,6 +231,10 @@ func (w *Ways) watch() {
 		}
 		w.mu.Lock()
 		w.soon = errors.Is(err, relay.ErrBetter)
+		var why *relay.Left
+		if errors.As(err, &why) && w.link == l {
+			w.left = *why
+		}
 		w.mu.Unlock()
 		_ = l.sess.Close()
 	}()

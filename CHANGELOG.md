@@ -36,6 +36,54 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
 - (agent) An agent looks for its public address once it is connected, no longer while it enrolls (#679).
 
+## v2.4.0 (Unreleased)
+
+### Removed (v2.4.0)
+
+Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agents of v2.1.0 or later come back by themselves.
+
+- (api) **The promise about the API is shorter.** As long as version 2 is young, a minor version may remove parts of it; this
+  changelog names each under *Removed*. See [What stays stable](docs/api.md#what-stays-stable).
+- (auth) **Signing in with the secret of the first start**, `POST /api/v1/auth/token` (operation `exchange_token`). It worked
+  only while the server had no user. The secret still makes the first administrator: `POST /api/v1/auth/bootstrap`, or the page that
+  the server names when it starts. A program signs in with an [access token](docs/api.md). Whoever calls the API is now always a user.
+- (tokens) **Tokens that can do more than they say.** The permissions of a few tokens made before v2.0.0 counted only over MCP: in the REST API they
+  could do all that their owner can, and one without permissions could do so everywhere. Now a token can do what it says, on every
+  surface; one without permissions reads only what every signed-in user may, and gets no new end. **If you still use such a token, add the
+  permissions it needs under *Account → Tokens*; if not, revoke it.** Up to v2.3.0 that page calls it an older token. With several replicas,
+  such tokens keep their old rights until the last replica of v2.3.0 has stopped. In the API the field `scopes_enforced` of a token and the warning `scopes_bind` are gone.
+- (plugins) **Plugins whose signature does not cover `plugin.yaml`** do not run any more on an agent of v2.4.0. They could not be installed since
+  v2.0.0; only what an agent of v2.0.0-rc.1 had installed went on running. The server sends the plugins that belong to it again by itself, within the
+  first minutes after the upgrade of the agent. A plugin of somebody else has to be signed again by its author, and installed again;
+  the log of the agent names it.
+- (settings) **The settings *Access token TTL* and *Refresh token TTL*** (`auth.access_token_ttl`, `auth.refresh_token_ttl`) had no
+  effect since v2.0.0: a sign-in ends after 24 hours without use, and after 30 days at the latest. A stored value is deleted at the first start, with one
+  line in the log of the server.
+- (docs) **The guides for v2.0.0 and its release candidates**: the ways from them, backing up v2.0.0 by hand, and agents of v2.0.0-rc.1, with
+  the note about these in the upgrade dialogs. From such a version, upgrade to v2.2.0 first, with
+  [the guide of that version](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/upgrading.md).
+
+### Added (v2.4.0)
+
+- (hosts) **How the network changed** (#678): under *Hosts → Topology* a bar shows when hosts went offline, came
+  back or took another way. Drag it to see the network at that time, play it, or read the changes in words, with their
+  reason. In the topology of now, a host that takes another way moves there and is lit for a moment, and an offline host stays
+  behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
+  known from the upgrade of the server on, and why they changed from that of their agents on. After a stop of the
+  server the topology says *Reconnecting* and not offline, until a minute after the first host is back. See
+  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`. Migration 000147.
+- (hosts, alerts) **When a disk will be full** (#670): *Usage* and *Disk space* of a host say it for a disk that has grown
+  steadily for 17 days and will be full within 14. The new built-in rule *Disk filling up* (`disk_filling`) is **on** in all projects: it
+  looks once a day and alerts 7 days before (`within_days`, 1 to 14). After the upgrade such disks can alert at once; no channel gets it until you choose one in the rule.
+  The weekly summary, its mail and its PDF have the disks and the dates. API: `disk_forecasts` in the usage of a host, `forecast` of a file system in its
+  disk space, `disks_filling` and `full_on` in the webhook of the summary. No migration. See [the guide](docs/hosts.md#when-a-disk-will-be-full).
+
+### Changed (v2.4.0)
+
+- (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
+
+## v2.3.0 (Unreleased)
+
 ### Upgrading (v2.3.0)
 
 - **Not a rolling upgrade**: migrations 000142 and 000144 are contract migrations. With several replicas, stop those of v2.2.0 first. To go back, restore the
@@ -1923,7 +1971,7 @@ What to do before you upgrade, and what is new, in short:
   none.
 - (web, docs) **Agents of `v2.0.0-rc.1` need one command on their host**
   within 30 days of their enrolment; most cannot upgrade themselves. The
-  upgrade dialogs and [upgrading](docs/upgrading.md#agents-of-v200-rc1) name
+  upgrade dialogs and [upgrading](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/upgrading.md#agents-of-v200-rc1) name
   it.
 - (server) An enrollment that failed on the server used up the install
   token, so that the host could not try again. The token stays valid now,

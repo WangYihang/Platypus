@@ -102,7 +102,7 @@ func TestTokensFromBeforeProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, reason, err := db.AuthTokens().Verify(ctx, "pat_old", []byte("s"), optoken.KindPAT, time.Now())
-	if err != nil || v == nil || !v.AllProjects || v.ScopesEnforced {
+	if err != nil || v == nil || !v.AllProjects {
 		t.Errorf("%+v, %s, %v", v, reason, err)
 	}
 }

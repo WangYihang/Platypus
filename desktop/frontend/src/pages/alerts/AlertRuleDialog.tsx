@@ -126,6 +126,7 @@ const NUMBERS = [
     { key: "offline_min", min: 2, max: 43_200 },
     { key: "limit_percent", min: 5, max: 100 },
     { key: "high_min", min: 1, max: 1440 },
+    { key: "within_days", min: 1, max: 14 },
 ] as const;
 
 

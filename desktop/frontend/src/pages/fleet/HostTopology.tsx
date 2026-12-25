@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import InlineError from "@/components/InlineError";
 import StateView from "@/components/StateView";
 import HostGraph from "@/components/topology/HostGraph";
+import { useFollow } from "@/components/topology/useFollow";
 import { endsOf, hostTree } from "@/components/topology/hostTree";
 import LinkDetailPanel from "@/components/topology/LinkDetailPanel";
 import MachineDetailPanel from "@/components/topology/MachineDetailPanel";
@@ -17,18 +18,20 @@ interface Props {
     /** The graph is part of a page that scrolls: the wheel zooms it only with
      *  ctrl or cmd, and one finger scrolls past it. */
     pageScrolls?: boolean;
+    /** By host, behind whom each was last: where one that is offline is shown. */
+    was?: ReadonlyMap<string, string>;
 }
 
 // HostTopology is the hosts as a graph, with how each is connected to the
 // server, as large as what it is in. A host or a link opens its details.
-export default function HostTopology({ project, pageScrolls = false }: Props) {
+export default function HostTopology({ project, pageScrolls = false, was }: Props) {
     const t = useT();
     const { data: snapshot, error, refetch } = useTopology(project.id);
     if (!snapshot) return <StateView state="loading" what={t("topology:graph.what")} error={error} onRetry={refetch} />;
     return (
         <div className="flex size-full flex-col">
             <InlineError error={error} className="m-3" />
-            <Graph project={project} pageScrolls={pageScrolls} snapshot={snapshot} />
+            <Graph project={project} pageScrolls={pageScrolls} was={was} snapshot={snapshot} />
         </div>
     );
 }
@@ -40,11 +43,12 @@ function trafficByHost({ mesh_nodes }: TopologySnapshot, traffic: TopologyTraffi
     return new Map((traffic?.links ?? []).map((l) => [hosts.get(l.node_id) ?? "", l]));
 }
 
-function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot: TopologySnapshot }) {
+function Graph({ project, pageScrolls, was, snapshot }: Props & { pageScrolls: boolean } & { snapshot: TopologySnapshot }) {
     const t = useT();
     const [openHost, setOpenHost] = useState<string | null>(null);
     const [openLink, setOpenLink] = useState<string | null>(null);
     const tree = useMemo(() => hostTree(snapshot), [snapshot]);
+    const calm = useFollow(tree, was);
     const { data: links } = useTopologyTraffic(project.id);
     const traffic = useMemo(() => trafficByHost(snapshot, links), [snapshot, links]);
     const showLink = useCallback((link: TopologyLink) => {
@@ -67,7 +71,9 @@ function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot:
                         hosts: counted(t, "host", tree.hosts.length),
                         links: t("topology:graph.links", { count: snapshot.links.length }),
                     })}
-                    tree={tree}
+                    tree={calm.tree}
+                    places={calm.places}
+                    news={calm.news}
                     traffic={traffic}
                     slug={project.slug}
                     pageScrolls={pageScrolls}

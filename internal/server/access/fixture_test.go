@@ -367,7 +367,7 @@ func (s *accessServer) tokenFor(t *testing.T, userID string, projects storage.To
 	must(t, err)
 	now := time.Now().UTC()
 	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true, Projects: projects,
+		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, Projects: projects,
 		CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 	}))
 	return token

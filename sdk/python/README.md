@@ -109,8 +109,10 @@ findings](https://github.com/WangYihang/Platypus/blob/main/sdk/python/examples/f
 
 ## Versions
 
-The client has the version of the server it was made from. It works with every
-later server of the same major version; for new operations, take a newer client.
+The client has the version of the server it was made from. It works with later
+servers of the same major version, except for operations that the
+[changelog](https://github.com/WangYihang/Platypus/blob/main/CHANGELOG.md) names as
+removed; for new operations, take a newer client.
 
 The calls above stay as they are within version 2. The operations of `api` keep their names as the API does, but
 **the names of their types may change in a minor version**: they come from the server's code.

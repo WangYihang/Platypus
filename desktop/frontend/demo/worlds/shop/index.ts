@@ -23,6 +23,7 @@ export const shop: World = {
     people: PEOPLE, visitor: ADA, roles: ROLES,
     projects: [{
         id: "office", name: "Office", people: PEOPLE, hosts: HOSTS, visits: VISITS,
+        relayed: { through: "files-01", instead: "db-02", lost: office.at(0, "03:12:07"), back: office.at(0, "03:41:26"), hosts: ["mail-01", "win-office", "mac-design"], only: ["mail-01"] },
         network: { dns: "192.0.2.53", office: "198.51.100.0/24", servers: "192.0.2.0/24" },
         watched: [{ path: "/etc/nginx/conf.d", severity: "medium" }, { path: "/etc/haproxy", severity: "medium" }],
         former: { "web-01:/etc/nginx/conf.d/shop.conf": () => nginxConf(SHOP, false) },

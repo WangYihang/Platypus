@@ -58,7 +58,7 @@ func seedSessionRow(t *testing.T, db *storage.DB, project *storage.Project, sess
 	}
 	_ = db.Sessions().Insert(ctx, sess)
 	if disconnect {
-		_ = db.Sessions().MarkDisconnected(ctx, sessionID)
+		_ = db.Sessions().End(ctx, sessionID, storage.EndedByPeer, nil)
 	}
 	return host, sess
 }
@@ -77,7 +77,7 @@ func TestSessionsV2_ListForHost_IncludesHistorical(t *testing.T) {
 		ID: "s-dead", ProjectID: proj.ID, IngressAddr: testIngressAddr, HostID: host.ID,
 		ConnectedAt: time.Now().UTC(),
 	})
-	_ = db.Sessions().MarkDisconnected(ctx, "s-dead")
+	_ = db.Sessions().End(ctx, "s-dead", storage.EndedByPeer, nil)
 
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
 	w := probeReqWithPath(r, "GET",
@@ -125,7 +125,7 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 		ID: "old-closed", ProjectID: proj.ID, IngressAddr: testIngressAddr, HostID: host.ID,
 		ConnectedAt: time.Now().UTC().Add(-48 * time.Hour),
 	})
-	_ = db.Sessions().MarkDisconnected(ctx, "old-closed")
+	_ = db.Sessions().End(ctx, "old-closed", storage.EndedByPeer, nil)
 
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
 

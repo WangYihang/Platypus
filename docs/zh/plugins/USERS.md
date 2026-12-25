@@ -453,7 +453,7 @@ GET /api/v1/projects/:pid/agents/:agent_id/plugins/com.acme.disk-monitor/logs?ta
 | 安装或升级时 `scope_change_needs_approval`（409） | 新版本能做的事比已安装的多：先看 `scope_change`，再用它的 `digest` 确认 |
 | 安装时 `signature_mismatch` | agent 上的发布者公钥与 .minisig 不匹配：重新分发 .pub 文件 |
 | 安装时 `manifest_changed`，“the signature is for another plugin.yaml” | 作者签名以后，`plugin.yaml` 又被改过：找到原来的文件，或请作者重新签名 |
-| 安装时 `manifest_not_signed` | 插件是为 v2.0.0-rc.1 或更早的版本签名的，只签了 wasm：请作者重新签名 |
+| 安装时 `manifest_not_signed` | 签名只包含 wasm，不包含 `plugin.yaml`：请作者重新签名 |
 | 安装时 `capability_overgrant` | `granted_capabilities` 里有清单没有请求的权限：去掉多余的 |
 | 安装时 `manifest_id_mismatch` | `plugin.yaml` 里的 ID 与安装请求的 `plugin_id` 字段不一致 |
 | 调用时 `plugin_not_installed` | 这个 agent 上没有这个插件：先安装 |

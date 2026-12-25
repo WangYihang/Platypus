@@ -9,9 +9,12 @@ export interface Size {
     height: number;
 }
 /** What is put behind another: id behind parent. */
-interface Item {
+export interface Item {
     id: string;
     parent: string;
+    /** It has no card, only the room for one: the host has left it, or may
+     *  come (places.ts). */
+    room?: { left: string } | "kept";
 }
 
 /** A line from a card to the one behind it. */
@@ -28,6 +31,10 @@ export interface Arranged extends Size {
     cards: ({ id: string } & Point)[];
     lines: Line[];
     card: Size;
+    /** Where a host was before, by its id. */
+    left: ({ id: string } & Point)[];
+    /** The height of the columns, in cards. */
+    rows: number;
 }
 
 /** A card, and a narrower one where there is little room, as on a phone. */
@@ -52,32 +59,65 @@ const SPINE = 12;
  *  zoom buttons. */
 const SERVER_GAP = 52;
 const SMALL_GAP = 66;
+/** How much smaller the picture may be for nothing to move. */
+const NEARLY = 0.85;
+
+/** The cards in a room. usage: they have room for what a host uses. */
+export const cardIn = (room: Size, usage: boolean): Size => ({ width: room.width < NARROW ? SMALL_WIDTH : usage ? USAGE_WIDTH : WIDTH, height: usage ? HIGH : LOW });
+/** In the past nothing is known of the usage, and the list is beside it. */
+export const PAST_CARD: Size = { width: 160, height: 44 };
 
 /**
  * arrange puts the server at the top and the hosts below it in columns from
  * top to bottom, in the order of items. Those behind another host are below
  * and to the right of it. Of all heights of the columns it takes the one
- * that makes the picture largest in the room there is. usage: the cards have
- * room for what a host uses.
+ * that makes the picture largest in the room there is, or the one of last if
+ * that is nearly as good: every other height moves nearly every card.
  */
-export function arrange(items: readonly Item[], room: Size, usage: boolean): Arranged {
-    const card = { width: room.width < NARROW ? SMALL_WIDTH : usage ? USAGE_WIDTH : WIDTH, height: usage ? HIGH : LOW };
+export function arrange(items: readonly Item[], room: Size, card: Size, last?: Pick<Arranged, "rows" | "card">): Arranged {
+    const behind = behindOf(items);
+    const pictureOf = (rows: number) => arrangeIn(items, rows, card, behind);
+    let best: Arranged | undefined;
+    for (let rows = 1; rows <= Math.max(1, items.length); rows++) {
+        const next = pictureOf(rows);
+        // The fewest rows that are as good.
+        if (!best || scaleOf(next, room) > scaleOf(best, room) + 0.001) best = next;
+        // From here on it only grows taller.
+        else if (next.height > next.width && next.height > best.height * 2) break;
+    }
+    if (last && last.rows !== best!.rows && last.card.width === card.width && last.card.height === card.height) {
+        const same = pictureOf(last.rows);
+        if (scaleOf(same, room) >= scaleOf(best!, room) * NEARLY) return same;
+    }
+    return best!;
+}
+
+function behindOf(items: readonly Item[]): Map<string, string[]> {
     const behind = new Map<string, string[]>();
     for (const { id, parent } of items) {
         const known = behind.get(parent);
         if (known) known.push(id);
         else behind.set(parent, [id]);
     }
-    let best: Arranged | undefined;
-    for (let rows = 1; rows <= Math.max(1, items.length); rows++) {
-        const next = withRows(behind, rows, card);
-        // The fewest rows that are as good.
-        if (!best || scaleOf(next, room) > scaleOf(best, room) + 0.001) best = next;
-        // From here on it only grows taller.
-        else if (next.height > next.width && next.height > best.height * 2) break;
-    }
-    return best!;
+    return behind;
 }
+
+/** arrange in columns of a given height. */
+export const arrangeIn = (items: readonly Item[], rows: number, card: Size, behind: ReadonlyMap<string, string[]> = behindOf(items)): Arranged =>
+    withoutRooms(withRows(behind, rows, card), items, rows);
+
+/** The rooms without a card are no cards, and no line goes there. */
+function withoutRooms(all: Drawn, items: readonly Item[], rows: number): Arranged {
+    const rooms = new Map(items.flatMap(({ id, room }) => (room ? [[id, room] as const] : [])));
+    if (rooms.size === 0) return { ...all, rows, left: [] };
+    const left = all.cards.flatMap(({ id, x, y }) => {
+        const room = rooms.get(id);
+        return typeof room === "object" ? [{ id: room.left, x, y }] : [];
+    });
+    return { ...all, rows, left, cards: all.cards.filter((c) => !rooms.has(c.id)), lines: all.lines.filter((l) => !rooms.has(l.to)) };
+}
+
+type Drawn = Omit<Arranged, "left" | "rows">;
 
 const stubOf = (card: Size) => (card.width === SMALL_WIDTH ? SMALL_STUB : STUB);
 
@@ -90,7 +130,7 @@ interface Block extends Size {
     lines: Line[];
 }
 
-function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Size): Arranged {
+function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Size): Drawn {
     const columns = inColumns(blocksOf(behind, SERVER, rows, card), rows, card);
     const gap = card.width === SMALL_WIDTH ? SMALL_GAP : SERVER_GAP;
     const top = LOW + gap;

@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/WangYihang/Platypus/internal/activity"
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -55,8 +54,8 @@ func commandReaders(f *fixture) map[*Caller]bool {
 	admin := f.callers["admin"]
 	return map[*Caller]bool{
 		f.callers["viewer"]: false, f.callers["operator"]: true, admin: true,
-		patCaller(admin, authz.ScopesEverywhere, OriginREST, "activity:read", "activity:export", "hosts:read"):                      false,
-		patCaller(admin, authz.ScopesEverywhere, OriginREST, "activity:read", "activity:export", "hosts:read", "inventory:history"): true,
+		patCaller(admin, OriginREST, "activity:read", "activity:export", "hosts:read"):                      false,
+		patCaller(admin, OriginREST, "activity:read", "activity:export", "hosts:read", "inventory:history"): true,
 	}
 }
 
@@ -163,7 +162,7 @@ func TestCompleteCommandsNeedHistory(t *testing.T) {
 
 	// The log of the server: a global admin, and a token of theirs.
 	global := f.callers["global-admin"]
-	for c, sees := range map[*Caller]bool{global: true, patCaller(global, authz.ScopesEverywhere, OriginREST, "activity:read", "activity:export"): false} {
+	for c, sees := range map[*Caller]bool{global: true, patCaller(global, OriginREST, "activity:read", "activity:export"): false} {
 		filter := storage.ActivityFilter{Search: hiddenWord}
 		page, err := f.svc.ListAllActivities.Do(ctx, c, &ListAllActivitiesRequest{Filter: filter})
 		if err != nil || (len(page.Items) > 0) != sees {

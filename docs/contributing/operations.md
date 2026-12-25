@@ -99,11 +99,8 @@ whose `authz.Principal` is one of:
 
 A personal access token's effective permissions in a project are its
 scopes intersected with its owner's role in that project (for a server
-permission, the owner's global role), on every surface. Two kinds of
-token are exempt, so nobody's existing use breaks: a token stored
-without scopes has its owner's access, and a token issued before scopes
-bound on REST has them bind over MCP only (`authz.ScopeMode`; the
-authorize interceptor binds them per call with `BindScopes`).
+permission, the owner's global role), on every surface. A token
+without scopes may do nothing.
 
 A resumable job schedule fires through `start_resumable_job` too
 (`Service.ScheduledStart`, origin `schedule`), as the schedule's

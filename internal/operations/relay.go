@@ -123,7 +123,7 @@ func (s *Service) lookAtRelays(ctx context.Context, projectID string) (*storage.
 func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session, seen string) {
 	var said storage.RelayReport
 	if l.relay != nil {
-		said.Addrs, said.Next = relayReported(l.relay, seen)
+		said.Addrs, said.Next = l.reported(seen)
 		said.Refuses = l.relay.Refuses
 	}
 	if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, said, time.Now()); err != nil && ctx.Err() == nil {
@@ -234,6 +234,16 @@ func (s *Service) enrollThrough(ctx context.Context, projectID, downloadID strin
 		return nil, err
 	}
 	return t, nil
+}
+
+// reported is relayReported of what this agent said. That it is behind itself
+// counts as not said.
+func (l *AgentLink) reported(seen string) (addrs []string, next string) {
+	said := *l.relay
+	if said.Next == l.agent.AgentID {
+		said.Next = ""
+	}
+	return relayReported(&said, seen)
 }
 
 // relayReported returns what is to be believed of an agent's word, as others

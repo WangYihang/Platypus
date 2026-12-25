@@ -120,6 +120,22 @@ On Linux you also see what was short:
 
 If a host shows no usage at all, [upgrade its agent](#upgrade-agents).
 
+### When a disk will be full
+
+When a disk has grown steadily, *Usage* and *Disk space* of the host say when it will be full: "At the rate of the last 17 days,
+`/var/lib/pgsql` will be full in about 6 days (around December 31)." The rule [Disk filling up](alerts.md#rules) alerts 7 days before, and the
+[weekly summary](alerts.md#weekly-summary) has all disks that will be full within 14 days.
+
+There is no estimate rather than a wrong one. Nothing is shown when
+
+- the disk will not be full within 14 days,
+- its growth differs much from week to week, or it was cleaned up or enlarged in the last 17 days,
+- the host has fewer than 17 days of data, or more than a few of these days are missing,
+- `metrics.hours_retention_days` is set to less than 18.
+
+An estimate goes on as before: new logs that are deleted after 30 days look like a disk that fills up, until the first ones are deleted.
+Read-only images, such as those of snap, and network file systems get none. The [design](design/disk-forecast.md) has the rule and how often it is wrong.
+
 ### Disk space
 
 *Disk space* of a host finds what fills a disk. Choose a file system and start the search. It
@@ -281,6 +297,37 @@ and memory, amber from 80 %. With several replicas of the server, how much goes 
 
 To zoom the map or topology in the overview, use the buttons, Ctrl or Cmd with the wheel, or two fingers.
 
+### The network in the past
+
+From v2.4.0, a bar under *Hosts → Topology* shows when hosts went offline (down), came back or
+took another way (up); on a phone it is above the picture. Click or drag on it to see the network at that time, and *Back to now*
+to return. ▷ plays what happened and skips the time in which nothing did. *Changes* lists it in
+words, such as "gw-01 went offline, and with it 20 hosts connected through it". Click an
+entry to go to its time, or open it and click a host to see its way, too.
+
+With the bar chosen, ← and → go to the change before and after, with Shift a small step;
+Home and End go to the start and to now, Space plays, Esc goes back to now.
+
+- The bar covers from 1 minute to 90 days. The past is kept as long as closed sessions:
+  `sessions.retention_days`, 90 by default.
+- When hosts were online is known for the time before the upgrade, too. **Through whom** they
+  were connected is known only from the upgrade of the server on, and **why** a host took
+  another way only once its agent is upgraded.
+- "gw-01 went offline" as the reason means that the host between was lost at about the same time. Why
+  that one was lost is not known.
+- Times are those of the server. The agent says how long it had heard nothing, which
+  corrects when a host was lost once it is back. Until then the time has "about" and can be 40 seconds late.
+- A stop of the server, as for an upgrade, is a grey line on the bar and one entry with how long the
+  hosts were without a connection. They are not shown as offline but as *Reconnecting*, and as offline only if they are not back
+  a minute after the first one. The topology of now does the same. Stops from before the upgrade to v2.4.0 look as if all hosts had gone offline.
+- With more than 60 hosts there is one box for each network, and one square for each host.
+- Who may see only [some hosts](permissions.md#only-some-hosts-of-a-project) sees the
+  changes of these. Any other host between is "another host". The tags of now decide.
+- Of a host that connects again and again, the newest 200 connections in the time shown are listed, and the
+  list says so; what was before them is not shown for that host. Not more than 10,000 are kept for each host.
+- With more than 5,000 changes in the time shown there is no list. Click a time on the bar to
+  see a shorter time around it.
+
 ## Windows hosts
 
 *Files* opens on the drives. Network drives that a user has mapped are not there, because
@@ -441,8 +488,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 
 ### Upgrade agents
 
-Upgrades the chosen agents to the latest version, four at a time. Agents of v2.0.0-rc.1
-[need another way](upgrading.md#agents-of-v200-rc1), and some others
+Upgrades the chosen agents to the latest version, four at a time. Some
 [cannot be upgraded](agent-link.md#reboot-persistence-and-self-upgrade).
 
 Each downloads about 11 MB, or 25 MB when many do it at once. The

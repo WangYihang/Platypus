@@ -1,7 +1,7 @@
 import { memo, type MouseEvent, type ReactNode } from "react";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { Link } from "react-router-dom";
-import { Layers, Server } from "lucide-react";
+import { ArrowRight, Layers, Server } from "lucide-react";
 
 import { OsIcon } from "@/components/OsName";
 import StatusDot from "@/components/StatusDot";
@@ -11,15 +11,18 @@ import { hostHref, projectHref } from "@/layout/nav";
 import { cn } from "@/lib/cn";
 import { written } from "@/lib/nouns";
 import { osName } from "@/lib/os";
-import { fromNowPrecise, hostState } from "@/lib/time";
+import { fromNowPrecise } from "@/lib/time";
 import { isHighUsage } from "@/lib/usage";
 
 import { LOW, SMALL_WIDTH } from "./arrange";
+import type { News } from "./follow";
 import type { TreeHost } from "./hostTree";
+import { presenceOf } from "./presence";
 import { isSlow, rttText, type Traffic, trafficText } from "./quality";
 
-export type HostNode = Node<{ host: TreeHost; through?: string; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
-export type ServerNode = Node<{ hosts: number; online: number }, "server">;
+export type HostNode = Node<{ host: TreeHost; through?: string; news?: News; faint?: boolean; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
+export type ServerNode = Node<{ hosts: number; online: number; waiting: number }, "server">;
+export type LeftNode = Node<{ name: string; faint?: boolean }, "left">;
 export type MoreNode = Node<{ hosts: number; online: number; high: number; slug: string }, "more">;
 
 const LOOK =
@@ -44,7 +47,7 @@ function Name({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     );
 }
 
-interface ConnectionProps extends ReturnType<typeof hostState> {
+interface ConnectionProps extends ReturnType<typeof presenceOf> {
     /** The latency, or since when it is offline. */
     more?: string;
     slow: boolean;
@@ -104,24 +107,33 @@ function Usage({ used, narrow }: { used: Used[]; narrow: boolean }) {
     );
 }
 
+const throughWords = (t: T, { link }: TreeHost, name: string | undefined) => {
+    const host = link?.through_another ? t("topology:graph.another") : name;
+    return host && t("topology:graph.through", { host });
+};
+
+/** Something has just happened to the host. */
+const Lit = ({ news }: { news: News }) => (
+    <span aria-hidden className={cn(!news.stays && "just-now", "pointer-events-none absolute inset-0 rounded-lg border-2", news.kind === "lost" ? "border-danger" : "border-text-primary")} />
+);
+
 /** Not one that opens a link elsewhere. */
 const isPlain = (e: MouseEvent) => e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
 
 /** A host. It is a link to it; a plain click shows its details beside the
  *  graph instead. */
-export const HostCard = memo(function HostCard({ data: { host, through, traffic, slug, onOpen }, width, height = LOW }: NodeProps<HostNode>) {
+export const HostCard = memo(function HostCard({ data: { host, through, news, faint, traffic, slug, onOpen }, width, height = LOW }: NodeProps<HostNode>) {
     const t = useT();
     const { id, name, state, machine, link } = host;
     const os = { ...machine.sys_info, os: machine.os };
-    const { tone, label } = hostState(machine);
-    const by = link?.through_another ? t("topology:graph.another") : through;
+    const { tone, label } = presenceOf(t, host);
     const rtt = state === "online" ? link?.rtt_ns : undefined;
-    const more = state === "offline" ? fromNowPrecise(machine.last_seen_at) : rttText(rtt);
+    const offline = state === "offline";
+    const more = offline ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);
     const rate = trafficText(traffic);
     const roomy = height > LOW;
     const usage = roomy ? usageOf(t, host) : [];
-    const used = usage.map((u) => `${u.label} ${u.text}`);
-    const spoken = [name, osName(os), label, more, rate, ...used, by && t("topology:graph.through", { host: by })];
+    const spoken = [name, osName(os), label, more, rate, ...usage.map((u) => `${u.label} ${u.text}`), !offline && throughWords(t, host, through)];
     return (
         <>
             {ENDS}
@@ -131,7 +143,7 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
                 title={`${name} · ${osName(os)}`}
                 aria-label={spoken.filter(Boolean).join(", ")}
                 aria-haspopup="dialog"
-                className={cn(LOOK, PRESSED, state === "offline" && "border-dashed bg-main")}
+                className={cn(LOOK, PRESSED, offline && "border-dashed bg-main", faint && "opacity-40")}
                 onClick={(e) => {
                     if (!isPlain(e)) return;
                     e.preventDefault();
@@ -139,24 +151,40 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
                 }}
             >
                 <Name icon={<OsIcon host={os} className="text-text-secondary" />}>
-                    <span className={cn(state === "offline" && "text-text-secondary")}>{name}</span>
+                    <span className={cn(offline && "text-text-secondary")}>{name}</span>
                 </Name>
                 <Connection tone={tone} label={label} more={more} slow={isSlow(rtt)} rate={rate} />
                 {roomy && <Usage used={usage} narrow={width === SMALL_WIDTH} />}
             </Link>
+            {/* Its key: once for each. */}
+            {news && <Lit key={news.at} news={news} />}
         </>
     );
 });
 
+/** Where a host was, and may come back to. */
+export const LeftCard = memo(function LeftCard({ data: { name, faint } }: NodeProps<LeftNode>) {
+    return (
+        <div aria-hidden className={cn("flex size-full items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 text-xs text-text-muted", faint && "opacity-40")}>
+            <span className="truncate">{name}</span>
+            <ArrowRight className="size-3 shrink-0" />
+        </div>
+    );
+});
+
+/** How many are online, or wait for the server. */
+export const onlineText = (t: T, online: number, waiting: number, all: number) =>
+    waiting > 0 ? t("topology:past.waiting", { count: waiting, n: written(waiting) }) : t("topology:places.online", { online: written(online), all: written(all) });
+
 /** The server, which is not a host and cannot be opened. */
-export const ServerCard = memo(function ServerCard({ data: { hosts, online } }: NodeProps<ServerNode>) {
+export const ServerCard = memo(function ServerCard({ data: { hosts, online, waiting } }: NodeProps<ServerNode>) {
     const t = useT();
     return (
         <>
             {ENDS}
             <div className={cn(LOOK, "border-border-strong")}>
                 <Name icon={<Server aria-hidden className="size-3.5 shrink-0 text-info" />}>{t("topology:graph.server")}</Name>
-                <span className="truncate pl-5.5">{t("topology:places.online", { online: written(online), all: written(hosts) })}</span>
+                <span className="truncate pl-5.5">{onlineText(t, online, waiting, hosts)}</span>
             </div>
         </>
     );

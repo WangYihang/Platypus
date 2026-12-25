@@ -195,6 +195,37 @@ it("brings hosts with high usage forward, but moves no card by itself", async ()
     expect(first()).toHaveAccessibleName(/^web-253,/);
 });
 
+it("lights a host that takes another way, or is gone, for a moment", async () => {
+    let time = 0;
+    const answer = (dbOnline: boolean, ...links: TopologyLink[]) =>
+        vi.mocked(fetchTopologySnapshot).mockResolvedValue({
+            generated_at: String(time++),
+            machines: [machine("gw-01"), machine("gw-02"), machine("web"), machine("db", { online: dbOnline })],
+            mesh_nodes: [{ node_id: "s", kind: "self" }, ...["gw-01", "gw-02", "web", "db"].map((id) => ({ node_id: id, kind: "agent", host_id: `id-${id}` }))],
+            links: [link("s", "gw-01", 6), link("s", "gw-02", 6), ...links],
+        } as unknown as TopologySnapshot);
+    let client!: QueryClient;
+    const Client = () => {
+        client = useQueryClient();
+        return null;
+    };
+    answer(true, link("gw-01", "web", 1), link("gw-01", "db", 1));
+    renderWithQueryClient(
+        <MemoryRouter>
+            <Client />
+            <HostTopology project={{ id: "p1", slug: "shop" }} />
+        </MemoryRouter>,
+    );
+    await card(/^web, .*connected through gw-01$/);
+    const lit = () => [...document.querySelectorAll(".just-now")].map((e) => e.closest("[data-id]")!.getAttribute("data-id")).sort((a, b) => String(a).localeCompare(String(b)));
+    expect(lit()).toEqual([]);
+
+    answer(false, link("gw-02", "web", 1));
+    await act(() => client.refetchQueries());
+    await card(/^web, .*connected through gw-02$/);
+    expect(lit()).toEqual(["id-db", "id-web"]);
+});
+
 it("says that there are no hosts, though the server is always there", async () => {
     show([]);
     expect(await screen.findByText("No hosts in the topology yet")).toBeVisible();

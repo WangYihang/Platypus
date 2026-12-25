@@ -179,6 +179,13 @@ func (l *lab) next(name string) (string, bool) {
 	return h.hello.Relay.Next, err == nil
 }
 
+// said is what a host said of its way.
+func (l *lab) said(name string) link.HelloRelay {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return *l.hosts[name].hello.Relay
+}
+
 type host struct {
 	*Ways
 	root string
@@ -316,6 +323,9 @@ func TestWays(t *testing.T) {
 	a.stop()
 	l.startIn(a.root, "a", portA, lineOfA, "")
 	until(t, "a goes through g", func() bool { by, ok := l.next("a"); return ok && by == "g" })
+	if said := l.said("a"); said.Why != link.LeftStarted || said.QuietMS != 0 {
+		t.Errorf("a has just started, but says %+v", said)
+	}
 
 	// A new host enrolls through a, so over two hosts, and stays connected.
 	ticket := &v2pb.RelayTicket{Hash: relay.TicketHash("t"), SecondsLeft: 3600}
@@ -355,6 +365,9 @@ func TestWays(t *testing.T) {
 	// On again brings a back, and with a line of its own it forgets all too.
 	l.tell(list)
 	until(t, "a is back through g", func() bool { by, ok := l.next("a"); return ok && by == "g" })
+	if said := l.said("a"); said.Why != link.LeftEnded || said.QuietMS == 0 {
+		t.Errorf("the link of a ended a while ago, but it says %+v", said)
+	}
 	l.tell(&v2pb.RelayHosts{})
 	until(t, "a is cut off again", func() bool { _, ok := l.next("a"); return !ok })
 	lineOfA.Store(true)

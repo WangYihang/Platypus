@@ -65,6 +65,8 @@ type AgentLink struct {
 	relay *link.HelloRelay
 	// seen is AgentLinkPeer.Seen.
 	seen string
+	// endedBy is who said that the link ended, once it did.
+	endedBy string
 }
 
 // AgentLinkPeer is the connection an agent link arrived on.
@@ -184,20 +186,41 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	}()
 	// Keep hosts.last_seen_at and the latency fresh for the whole of a
 	// quiet link.
-	sessionID := l.startLiveSession(ctx, peer)
+	live := &liveSession{id: l.startLiveSession(ctx, peer)}
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		sessionID = l.heartbeat(workCtx, sess, peer, sessionID)
+		l.heartbeat(workCtx, sess, peer, live)
 	}()
 	return func() {
 		endWork()
 		// A ping that waits for its answer ends with the session.
 		_ = sess.Close()
 		<-stopped
-		if sessionID != "" {
-			l.endLiveSession(ctx, sessionID)
+		if live.id != "" {
+			l.endLiveSession(ctx, live)
 		}
+	}
+}
+
+// liveSession is the row of a link in the sessions.
+type liveSession struct {
+	id   string // "" until it could be stored
+	rtt  *int64 // the last round trip in milliseconds
+	told bool   // that there is one
+}
+
+// measured notes a round trip. The first is stored at once, the last at the end.
+func (l *AgentLink) measured(ctx context.Context, live *liveSession, ms *int64) {
+	if ms != nil {
+		live.rtt = ms
+	}
+	if live.told || live.id == "" || live.rtt == nil {
+		return
+	}
+	live.told = true
+	if err := l.s.db.Sessions().SetRTT(ctx, live.id, *live.rtt); err != nil {
+		log.Debug("agent link: round trip of session %s: %v", live.id, err)
 	}
 }
 
@@ -307,6 +330,7 @@ func (l *AgentLink) acceptStreams(ctx context.Context, sess *link.Session, linkS
 			}
 		}
 		if err != nil {
+			l.endedBy = endedBy(ctx, err)
 			l.logLinkEnd(ctx, linkSessionID, start, err)
 			return
 		}
@@ -346,6 +370,17 @@ func (l *AgentLink) serveStream(ctx context.Context, sess *link.Session, stream 
 	l.dispatchStream(ctx, hdr, budgeted)
 }
 
+func endedBy(ctx context.Context, err error) string {
+	switch {
+	case ctx.Err() != nil || drain.FromContext(ctx).Draining():
+		return storage.EndedByServer
+	case errors.Is(err, io.EOF):
+		return storage.EndedByPeer
+	default:
+		return storage.EndedByNotice
+	}
+}
+
 func (l *AgentLink) logLinkEnd(ctx context.Context, linkSessionID string, start time.Time, err error) {
 	fields := []any{
 		"agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID,
@@ -376,6 +411,22 @@ func (l *AgentLink) recordAgentEvent(ctx context.Context, in activity.Input) {
 	activity.RecordWithContext(ctx, in)
 }
 
+// mostQuiet is far more than an agent goes without a link, and no overflow.
+const mostQuiet = 365 * 24 * time.Hour
+
+// way is what the agent said about how it got here.
+func (l *AgentLink) way() (w storage.SessionWay) {
+	if l.relay == nil {
+		return w
+	}
+	_, w.Through = l.reported("")
+	if slices.Contains(link.Lefts, l.relay.Why) {
+		w.Why = l.relay.Why
+	}
+	w.Quiet = time.Duration(min(max(l.relay.QuietMS, 0), mostQuiet.Milliseconds())) * time.Millisecond
+	return w
+}
+
 // recentPings are the last round trips measured on a link, the newest
 // last, at most latencyPings of them.
 type recentPings []time.Duration
@@ -397,7 +448,7 @@ func (p *recentPings) add(rtt time.Duration) int64 {
 // hosts.last_seen_at, at once and then every hostHeartbeatInterval until
 // ctx ends (the link drops). It also records the link's session where
 // that has not worked yet, and returns the session id.
-func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer AgentLinkPeer, sessionID string) string {
+func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer AgentLinkPeer, live *liveSession) {
 	// All agents connect within seconds after a restart of the server; the
 	// second beat comes at a random time, or they would write together ever after.
 	t := time.NewTimer(rand.N(hostHeartbeatInterval)) //nolint:gosec // G404: only spreads the writes, nothing secret
@@ -411,8 +462,9 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 			latency = &ms
 		}
 		if ctx.Err() != nil {
-			return sessionID
+			return
 		}
+		l.measured(ctx, live, latency)
 		err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, time.Now(), latency)
 		// Not found: the re-check of live links ends this one.
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
@@ -420,11 +472,11 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 		}
 		select {
 		case <-ctx.Done():
-			return sessionID
+			return
 		case <-t.C:
 			t.Reset(hostHeartbeatInterval)
-			if sessionID == "" {
-				sessionID = l.startLiveSession(ctx, peer)
+			if live.id == "" {
+				live.id = l.startLiveSession(ctx, peer)
 			}
 		}
 	}

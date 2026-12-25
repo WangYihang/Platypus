@@ -85,7 +85,7 @@ func TestFixedCommandsNeedASignedManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, err := VerifyPackage(pk, []byte(commandsManifest), []byte("wasm"), []byte(EncodeSignature(sig)))
-	if m != nil || !errors.Is(err, ErrCommandsNotSigned) || errors.Is(err, ErrManifestNotSigned) || PackageErrorCode(err) != "manifest_not_signed" {
+	if m != nil || !errors.Is(err, ErrManifestNotSigned) || PackageErrorCode(err) != "manifest_not_signed" {
 		t.Fatalf("m = %v, err = %v", m, err)
 	}
 }

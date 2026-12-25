@@ -139,7 +139,6 @@ func (s *Service) principalNow(ctx context.Context, caller *Caller) (*authz.Prin
 		}
 		p = *cur
 	}
-	p.BindScopes(caller.Origin == OriginREST)
 	return &p, nil
 }
 

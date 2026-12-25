@@ -100,8 +100,7 @@ not offer the feature.
   targets and sees and ends any tunnel. So the project's admins decide where its
   operators can forward to. That is no limit on `hosts:exec`: who has a
   shell on the host reaches from there whatever the host reaches.
-- A token needs `tunnels:open` written in its scopes. Older tokens whose
-  scopes are empty or bind only over MCP are refused.
+- A token needs `tunnels:open` in its scopes.
 - **MCP: not offered.** No tool opens, lists or ends tunnels, and a test
   keeps the operations out of the tool list.
 

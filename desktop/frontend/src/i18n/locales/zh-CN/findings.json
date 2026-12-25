@@ -1198,8 +1198,17 @@
         "direct_again": {
             "text": "主机重新直接连接到服务端了。"
         },
+        "disk_filling": {
+            "text": "磁盘 {{disk}} 预计在 {{date}} 前后写满"
+        },
         "disk_full": {
             "text": "磁盘 {{disk}} 已用 {{percent}}%"
+        },
+        "disk_growth": {
+            "text": "已用 {{percent}}%，最近 {{days}} 天平均每天增加 {{points}} 个百分点。"
+        },
+        "disk_not_filling": {
+            "text": "已用 {{percent}}%，预计近期不会写满。"
         },
         "down_to": {
             "text": "降到了 {{percent}}%。"

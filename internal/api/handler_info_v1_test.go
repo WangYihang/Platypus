@@ -28,10 +28,10 @@ func infoSmokeReq(_ *testing.T, r *gin.Engine, method, path, tok string) *httpte
 
 func setupInfoV1Router(t *testing.T) (*gin.Engine, string) {
 	t.Helper()
-	auth := NewAuth()
+	auth, _, token := authWithSession(t)
 	r := gin.New()
 	RegisterV1Routes(r, auth)
-	return r, auth.CreateToken()
+	return r, token
 }
 
 func TestInfoV1_AuthRequired(t *testing.T) {

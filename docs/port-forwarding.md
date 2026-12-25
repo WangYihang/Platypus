@@ -150,8 +150,7 @@ the host and leave out the code:
 platypus-cli forward -L 5432:db.internal:5432 --host app-1
 ```
 
-Scripts use a personal access token. The scope `tunnels:open` has to be written
-in it: a token without scopes is refused.
+Scripts use a personal access token. It needs the scope `tunnels:open`.
 
 ```bash
 export PLATYPUS_SERVER=https://platypus.example.com

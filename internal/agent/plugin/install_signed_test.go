@@ -3,6 +3,7 @@ package plugin
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,25 +99,23 @@ func TestAgentRefusesChangedManifest(t *testing.T) {
 	}
 }
 
-// What an agent before #568 has installed, signed over the wasm only and
-// with a manifest that may name any key, keeps running, and its next
-// version replaces it.
-func TestAgentKeepsPluginsSignedTheOldWay(t *testing.T) {
+// What an agent of v2.0.0-rc.1 installed, signed over the wasm only, does not
+// run any more, and the agent does not name it as installed. So the server
+// sends it again, and the same version, signed with its manifest, takes its
+// place and finds its data.
+func TestAgentRefusesInstalledPluginsSignedTheOldWay(t *testing.T) {
 	ctx := context.Background()
 	paths := NewPaths(t.TempDir())
 	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, otherPK, err := pluginbundle.GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
 	dir := paths.VersionDir(signedID, "1.0.0")
 	for file, data := range map[string][]byte{
-		filepath.Join(dir, "plugin.yaml"):                   scopedManifest(otherPK, "1.0.0"),
+		filepath.Join(dir, "plugin.yaml"):                   scopedManifest(pk, "1.0.0"),
 		filepath.Join(dir, "noop.wasm"):                     edgeNoopWasm,
 		filepath.Join(dir, "noop.wasm.minisig"):             signedOldWay(t, sk),
+		filepath.Join(paths.StateDir(signedID), "mine"):     []byte("kept"),
 		paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)): []byte(pluginbundle.EncodePublicKey(pk, "")),
 	} {
 		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
@@ -130,8 +129,13 @@ func TestAgentKeepsPluginsSignedTheOldWay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cat.Upsert(CatalogEntry{ID: signedID, Version: "1.0.0", Enabled: true, PublisherKeyID: pluginbundle.HumanKeyID(pk)}); err != nil {
+	entry := CatalogEntry{ID: signedID, Version: "1.0.0", Enabled: true, PublisherKeyID: pluginbundle.HumanKeyID(pk)}
+	if err := cat.Upsert(entry); err != nil {
 		t.Fatal(err)
+	}
+	resolve := func(string) (minisign.PublicKey, error) { return pk, nil }
+	if _, err := loadOne(ctx, paths, entry, resolve, LoadOptions{}); !errors.Is(err, pluginbundle.ErrManifestNotSigned) || !strings.Contains(err.Error(), "has to sign the plugin again") {
+		t.Fatalf("err = %v", err)
 	}
 
 	reg, err := New(Options{Paths: paths})
@@ -140,25 +144,34 @@ func TestAgentKeepsPluginsSignedTheOldWay(t *testing.T) {
 	}
 	defer reg.Close(ctx)
 	reg.Load(ctx)
-	l := reg.plugins[signedID]
-	if l == nil || !l.manifestNotSigned {
-		t.Fatalf("loaded = %+v", l)
+	if l := reg.List(); len(l) != 0 {
+		t.Fatalf("installed = %v", l)
+	}
+
+	manifest := scopedManifest(pk, "1.0.0")
+	sig, err := pluginbundle.SignPackage(sk, manifest, edgeNoopWasm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.InstallFromBytes(ctx, packageInstall(pk, "1.0.0", manifest, sig), nil); err != nil {
+		t.Fatal(err)
+	}
+	again, err := New(Options{Paths: paths})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close(ctx)
+	again.Load(ctx)
+	l := again.plugins[signedID]
+	if l == nil {
+		t.Fatal("not loaded after a restart")
 	}
 	inst, err := l.pool.acquire(ctx)
 	if err != nil {
 		t.Fatalf("does not run: %v", err)
 	}
 	l.pool.release(inst, false)
-
-	next := scopedManifest(pk, "1.1.0")
-	sig, err := pluginbundle.SignPackage(sk, next, edgeNoopWasm)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := reg.InstallFromBytes(ctx, packageInstall(pk, "1.1.0", next, sig), nil); err != nil {
-		t.Fatal(err)
-	}
-	if v := reg.List()[0].GetVersion(); v != "1.1.0" {
-		t.Errorf("version = %s", v)
+	if data, err := os.ReadFile(filepath.Join(paths.StateDir(signedID), "mine")); err != nil || string(data) != "kept" {
+		t.Fatalf("its data: %q, %v", data, err)
 	}
 }

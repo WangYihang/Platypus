@@ -2,9 +2,8 @@
 
 本页讲的是第 2 版。不能从第 1 版升级：第 2 版是另一个程序，不会保留第 1 版的任何内容。请把它当作新程序[安装](install.md)。
 
-> **正在从 v2.0.0-rc.1 升级？** 它的 agent 证书只有 30 天有效期，而且不能续期；由安装命令启动的 agent，
-> 点击**升级…** 会失败。请在升级服务端以后，并且在主机注册后 30 天内，
-> [用一条命令换掉它的 agent](#v200-rc1-的-agent)。
+> **正在从 v2.0.0 或它的候选版本升级？** 请先按照[该版本的说明](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/zh/upgrading.md)升级到 v2.2.0。
+> 那里还说明了怎样手动备份，以及怎样处理 v2.0.0-rc.1 的 agent。
 
 升级会中断多久，取决于服务端的运行方式：
 
@@ -16,21 +15,19 @@
 | Kubernetes，多个副本 | 滚动更新，不停机：始终有副本处理请求，agent 会转到仍在运行的副本。[升级到 v2.3.0](#从-v220-升级到-v230) 时要先停止所有副本。 |
 
 前三种会中断，因为只有一个服务端在维持 agent 连接和提供 API。服务端恢复以后，agent 会自己重新连接：重试的间隔是随机的，
-最长 20 秒，旧版 agent 最长一分钟；如果地址没有响应，20 秒后放弃这次尝试。后台任务会从中断的地方继续。只有多副本部署才需要
+最长 20 秒；如果地址没有响应，20 秒后放弃这次尝试。后台任务会从中断的地方继续。只有多副本部署才需要
 PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)）。
 
 不管用哪种方式：
 
 1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，或者较短的[新版本有什么变化](whats-new.md#升级之前)。
-   如果从候选版本升级，还要看那里为你的版本列出的链接。
-2. [备份服务端](backup.md)：一条命令，不用停止服务端。v2.0.0 和更早的版本要[手动备份](#手动备份-v200)。
+2. [备份服务端](backup.md)：一条命令，不用停止服务端。
 3. 如果某个版本的说明要求逐个版本升级，就不要跳过中间的版本（见[分两个版本修改数据库结构](#分两个版本修改数据库结构)）。
 4. 升级完服务端，再[升级 agent](#升级-agent)。
 
-**退回旧版本。** 每次都要先备份，因为数据库迁移不能撤销。从 v2.5.0 [退回 v2.4.0](#从-v240-升级到-v250)时，只要数据没有损坏，就用不到备份。从 v2.3.0 [退回 v2.2.0](#从-v220-升级到-v230)必须使用备份。从 v2.2.0 [退回 v2.1.0](#从-v210-升级到-v220)，从 v2.1.0 [退回 v2.0.0](#从-v200-升级到-v210)，从 v2.0.0 [退回 v2.0.0-rc.3](#从-v200-rc3-升级到-v200)，
-或者从 v2.0.0-rc.3 [退回 v2.0.0-rc.2](#从-v200-rc2-升级到-v200-rc3)时，只要数据没有损坏，就用不到备份：直接用原来的数据库启动旧版本，不会丢失数据。
+**退回旧版本。** 每次都要先备份，因为数据库迁移不能撤销。从 v2.3.0 [退回 v2.2.0](#从-v220-升级到-v230)必须使用备份。从 v2.5.0 [退回 v2.4.0](#从-v240-升级到-v250)，从 v2.4.0 [退回 v2.3.0](#从-v230-升级到-v240)，或者从 v2.2.0 [退回 v2.1.0](#从-v210-升级到-v220)时，只要数据没有损坏，就用不到备份：直接用原来的数据库启动旧版本，不会丢失数据。
 在其他版本之间退回，要恢复备份。启动哪个版本，写在命令里（脚本的 `PLATYPUS_VERSION=`、`docker run` 的镜像、Helm 的 `--version`）；
-使用 Compose 时写在 `.env` 的 `PLATYPUS_VERSION` 里，v2.0.0 的单个 `compose.yaml` 则写在 `image:` 一行。
+使用 Compose 时写在 `.env` 的 `PLATYPUS_VERSION` 里。
 
 ## 用一条命令升级
 
@@ -126,7 +123,7 @@ curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/in
 sudo systemctl start platypus-server
 ```
 
-数据库迁移在启动时执行。服务端恢复响应后，agent 会在 20 秒内重新连接，旧版 agent 在一分钟内。
+数据库迁移在启动时执行。服务端恢复响应后，agent 会在 20 秒内重新连接。
 升级时打开着的终端会关闭，并显示 “connection moved” 消息，重新打开即可。
 
 ## 从 v2.4.0 升级到 v2.5.0
@@ -163,6 +160,27 @@ v2.5.0 之前的 agent 不受这项设置影响，仍会询问网站。
 
 **退回 v2.4.0：** 用原来的数据库启动旧版本，SQLite 和 PostgreSQL 都可以，不会丢失数据。退回之前，请等拖入文件的上传结束，或者取消这些上传，
 否则旧版本会以运行 agent 的用户继续上传。退回后不能再使用 SSH 工具；`platypus-cli ssh setup --remove` 可以删除它写入的 SSH 配置。
+
+## 从 v2.3.0 升级到 v2.4.0
+
+按[通常的步骤](#升级服务端)做就可以，有多个副本时也可以滚动升级。主机不需要重新注册，agent 会自己重新连接。
+**从 v2.2.0 直接升级时**，还要按[升级到 v2.3.0](#从-v220-升级到-v230) 的说明，先停止所有副本。
+
+**旧的访问令牌。** 在 REST API 中，少数在 v2.0.0 之前创建的令牌，实际权限超出它们列出的权限。现在每个令牌只能进行它列出的操作；没有权限的令牌，只能读取每个已登录用户都能读取的内容。
+请在升级之前查看*账户 → 令牌*，v2.3.0 会在那里标出这些旧令牌。为仍在使用的令牌加上所需的权限，或者吊销它。
+
+**API 中移除的内容：** 用首次启动的密钥登录（`POST /api/v1/auth/token`）、令牌的 `scopes_enforced` 字段，以及 `scopes_bind` 警告。这样登录的脚本需要改用[访问令牌](api.md#令牌)。这个密钥仍可用于创建第一个管理员。
+
+**磁盘即将写满时，升级后可能立即出现告警。** 新规则[磁盘即将写满](alerts.md#规则)在所有项目中开启。在渠道里选择这条规则之前，任何渠道都不会发送这种告警。
+*用量过高*只在新建的项目中开启，已有项目的设置不变。
+
+**过去的网络**从升级时开始记录：此后，服务端会保存[每台主机经由哪台主机连接](hosts.md#过去的网络)。主机何时在线，升级之前的也能看到。主机更换路径的原因，要等它的 agent 升级到 v2.4.0 之后才能知道。
+
+**旧插件：** 如果插件的签名不包含 `plugin.yaml`，v2.4.0 的 agent 不再运行它。只有从 v2.0.0-rc.1 升级上来的 agent 才可能有这种插件。服务端自带的插件会自动替换；第三方插件需要重新签名并重新安装。
+
+**数据库：** 迁移 000147 为会话的表增加列。
+
+**退回 v2.3.0**：直接用同一个数据库启动。退回后，旧令牌恢复原来的实际权限。
 
 ## 从 v2.2.0 升级到 v2.3.0
 
@@ -220,192 +238,6 @@ kubectl -n platypus get pods --watch   # until none of the server is left
 也不会在新主机上运行脚本；这期间批准的主机，会在再次升级后运行这些脚本。旧版本不能打开桌面，并且会把桌面的录像列为终端录像，但无法播放。
 如果在旧版本中删除了这样的录像（手动删除，或保留期已到），文件仍会留在存储的 `recordings/<id>/` 中，
 再次升级后也不会清理，需要手动删除。
-
-## 从 v2.0.0 升级到 v2.1.0
-
-按[通常的步骤](#升级服务端)做就可以，不需要修改任何设置。这一次要手动升级：[一条命令的脚本](#用一条命令升级)要求正在运行的已经是 v2.1.0。
-
-**备份也要手动做。** v2.0.0 没有 `backup` 命令，各种安装方式的备份命令见[手动备份 v2.0.0](#手动备份-v200)。
-使用 PostgreSQL 时，请用 `pg_dump` 导出数据库，并保存一份 KEK：`--without-database` 也是 v2.1.0 才有的。
-
-**使用[单个 Compose 文件](install.md#docker-compose)时**，版本写在这个文件里，`.env` 里的 `PLATYPUS_VERSION` 还不起作用，
-所以只运行 `docker compose pull` 得到的仍然是 v2.0.0。备份以后，请下载新的文件：
-
-```bash
-curl -fsSLO https://github.com/WangYihang/Platypus/releases/download/v2.1.0/compose.yaml
-docker compose pull
-docker compose up -d --wait
-```
-
-如果你改过这个文件，就只修改 `image:` 那一行里的版本。换成新文件以后，`PLATYPUS_VERSION` 才起作用。
-
-**检查你的脚本。** [新版本有什么变化](whats-new.md#升级之前)列出了有改动的调用。最重要的有两处：访问令牌不能再创建、修改或删除管理员；
-没有专门的权限，就不能再从录像里得到输入的内容。
-
-**服务端每天向 GitHub 查询一次新版本。** 关闭的方法见[新版本提醒](#新版本提醒)。
-
-**数据库：** 迁移 000114 到 000126 只增加表、列和索引，不改动已有的数据。多个副本可以逐个更新。
-等所有副本都升级后，再使用令牌和登录方面的新功能：旧副本会拒绝有限制的令牌和更换过的旧密钥，而且在那之前谁都不能设置第二步验证。
-
-**v2.0.0 的 agent** 可以继续配合新的服务端工作。升级 agent 之前，不能做这些事：
-
-- 检查主机能否连上某个地址和端口；
-- 经由其他主机连接，或者让别的主机经由它连接；
-- 运行 *Web 服务器*和*数据库*插件，它们随服务端提供，[由你决定安装到哪些主机](plugins/USERS.md#服务端自带的插件)；
-- 以更快的速度下载文件；
-- 上报用来识别机器的硬件信息；
-- 逐字节返回命令的输出（`platypus-cli exec --raw`）。
-
-**退回 v2.0.0：** 如果用了[经由其他主机连接](hosts-behind-hosts.md)，先把它关闭，等主机都收到这个改动。然后用原来的数据库启动旧版本，
-SQLite 和 PostgreSQL 都可以。使用新的 Compose 文件时，在 `.env` 里写 `PLATYPUS_VERSION=v2.0.0`，再运行
-`docker compose up -d --wait`；如果改的是 `image:` 那一行，就把它改回去。不会丢失数据，再次升级后新功能的内容都还在。在这期间，旧版本：
-
-- 只用密码就能登录，设置了第二步验证的用户也一样；
-- 拒绝限制了项目或地址的令牌，其他令牌照常可用；
-- 会让所有能看录像的人看到输入的内容；
-- 不运行定时脚本，静音的告警也会发送消息。
-
-已经升级的 agent 不用动。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
-
-## 从 v2.0.0-rc.3 升级到 v2.0.0
-
-按[通常的步骤](#升级服务端)做就可以：先备份，再更换服务端，然后在一台主机上点击**升级…**，没有问题再升级其他主机。
-不需要修改任何设置。活动日志从此会记录完整的命令，谁能看到见[活动日志里的命令](permissions.md#活动日志里的命令)。
-
-**数据库：** 迁移 000113 给活动日志增加一个保存完整命令的列，以及搜索它的索引。有一百万条活动时也只要一瞬间，SQLite 和 PostgreSQL 都一样。
-多个副本可以逐个更新。升级之前的命令仍然只有缩短后的内容。
-
-**用较早的备份恢复过服务端时：** 新版本会重新接受旧版本拒绝过的主机。作为服务运行的 agent 会自己连回来；
-不是作为服务运行的已经停止，需要重新启动。
-
-**退回 v2.0.0-rc.3：** 直接用原来的数据库启动旧版本，SQLite 和 PostgreSQL 都可以。不会丢失数据，但旧版本只显示缩短后的命令，新的命令也只记录缩短后的内容。
-已经升级的 agent 不用动，它们可以配合旧的服务端工作。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
-
-**从 v2.0.0-rc.2 升级**可以直接升到 v2.0.0，下一节的内容也要看。
-
-## 从 v2.0.0-rc.2 升级到 v2.0.0-rc.3
-
-按[通常的步骤](#升级服务端)做就可以：先备份，再更换服务端，然后在一台主机上点击**升级…**，没有问题再升级其他主机。
-不需要修改 Platypus 的设置。如果你的反向代理只设置了 `X-Real-IP`，请先看[安全加固](hardening.md#tls)。
-也请先检查你的脚本：[当时的更新说明](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.3/docs/zh/whats-new.md#升级之前)列出了脚本可能不能再做的事。
-
-**数据库：** 迁移 000112 给主机表增加一个空的列。主机很多时也只要一瞬间，多个副本可以逐个更新。
-
-**退回 v2.0.0-rc.2：** 直接用原来的数据库启动旧版本，SQLite 和 PostgreSQL 都可以。新的列不影响它，不会丢失数据。
-已经升级的 agent 不用动，它们可以配合旧的服务端工作。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
-
-## 手动备份 v2.0.0
-
-v2.0.0 和更早的版本没有 `backup` 命令。从 v2.1.0 开始，请[用这条命令](backup.md#做一次备份)：只有一个文件，也不用停止服务端。
-
-备份有两部分：
-
-* 数据：数据库、录像、TLS 密钥、agent 连接用的密钥，里面还有密码哈希；
-* 密钥 `ca.kek`（KEK），用来解开服务端 CA 的私钥。
-
-两部分必须放在**不同**的地方：同时拿到两者的人，能解开所有 CA 私钥；丢了密钥，这些私钥就没了：
-服务端仍然能启动，但会拒绝所有已经接入的 agent。请先停止服务端，否则数据库的副本可能是坏的。下面每条检查命令都必须打印出带有
-`platypus.db` 或 `ca.kek` 的一行。放在 PostgreSQL 数据库或存储桶里的数据不在这些文件里：数据库用 `pg_dump` 导出，存储桶在它所在的地方备份。
-
-恢复时，要用同一份备份里的密钥，以及做备份时的那个版本。如果换了新机器，先[安装](install.md)那个版本。
-
-### 备份：系统服务
-
-`/var/lib/platypus` 只是一个链接，直接打包它只会得到这个链接。数据在 `/var/lib/private/platypus` 里：
-
-```bash
-sudo systemctl stop platypus-server
-sudo sh -c 'umask 077 && tar czf /root/platypus-data.tar.gz -C /var/lib/private platypus'
-sudo tar tzf /root/platypus-data.tar.gz | grep platypus.db
-sudo cp /etc/platypus/ca.kek /root/platypus-ca.kek
-```
-
-如果你写过 `/etc/platypus/platypus.env`，也一起备份。然后升级，或者用
-`sudo systemctl start platypus-server` 重新启动服务端。恢复：
-
-```bash
-sudo systemctl stop platypus-server
-sudo mv /var/lib/private/platypus /var/lib/private/platypus.old
-sudo tar xzpf /root/platypus-data.tar.gz -C /var/lib/private
-sudo install -m 600 /root/platypus-ca.kek /etc/platypus/ca.kek
-sudo systemctl start platypus-server
-```
-
-确认一切正常后，删除 `/var/lib/private/platypus.old`。
-
-如果你是自己直接运行 `platypus-server` 的，停止它，再复制 `data` 目录。密钥也在里面，就是 `data/ca.kek`。
-
-### 备份：单个容器
-
-适用于[安装](install.md#docker)里的 `docker run` 命令。密钥在同一个卷里，所以这一个文件就是完整的备份，
-拿到它的人也就同时拿到了两部分：
-
-```bash
-docker stop platypus
-docker run --rm -v platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
-  sh -c 'umask 077 && tar czf /backup/platypus-data.tar.gz -C /data . && tar tzf /backup/platypus-data.tar.gz | grep platypus.db'
-```
-
-这个文件属于 root。然后升级，或者用 `docker start platypus` 重新启动服务端。恢复：
-
-```bash
-docker rm -f platypus
-docker volume rm platypus_data
-docker run --rm -v platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
-  tar xzpf /backup/platypus-data.tar.gz -C /data
-```
-
-然后重新运行“安装”里的 `docker run` 命令。
-
-### 备份：Docker Compose
-
-在 Compose 文件所在的目录里运行：
-
-```bash
-docker compose stop platypus-server
-docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
-  sh -c 'umask 077 && tar czf /backup/platypus-data.tar.gz -C /data . && tar tzf /backup/platypus-data.tar.gz | grep platypus.db'
-```
-
-这些文件属于 root。密钥在哪里，要看你用的是哪种配置：
-
-* [安装](install.md#docker-compose)里的**单个文件 `compose.yaml`** 把它放在单独的卷里：
-
-  ```bash
-  docker run --rm -v platypus_platypus_key:/key:ro -v "$PWD":/backup alpine:3.22 \
-    sh -c 'umask 077 && tar czf /backup/platypus-key.tar.gz -C /key . && tar tzf /backup/platypus-key.tar.gz | grep ca.kek'
-  ```
-
-* **[完整的配置](deploy-compose.md)**：密钥在 `secrets/ca.kek`，复制这个文件即可。
-
-然后升级，或者用 `docker compose up -d --wait` 重新启动服务端。
-
-恢复数据：
-
-```bash
-docker compose down
-docker volume rm platypus_platypus_data
-docker compose up --no-start
-docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
-  tar xzpf /backup/platypus-data.tar.gz -C /data
-```
-
-然后恢复密钥。如果用的是单个文件：
-
-```bash
-docker run --rm -v platypus_platypus_key:/key -v "$PWD":/backup:ro alpine:3.22 \
-  tar xzpf /backup/platypus-key.tar.gz -C /key
-```
-
-如果用的是完整的配置，把它放回 `secrets/ca.kek`，并让用户 65532 能读取。然后启动服务端：
-
-```bash
-docker compose up -d --wait
-```
-
-### 备份：Kubernetes
-
-见 [v2.0.0 的 Helm 说明](https://github.com/WangYihang/Platypus/blob/v2.0.0/docs/zh/deploy-kubernetes.md#备份和恢复)。
 
 ## 耗时较长的迁移
 
@@ -520,45 +352,18 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
   这一点用模拟的旧版副本测试过（`internal/cluster/skew_test.go`）。
 * **访问令牌。** 等所有副本都升级后，再把已有的令牌限制到[指定的项目或地址](api.md#只用于指定项目的令牌)：
   旧副本上已经打开的连接不受这个限制。
-* **网页界面和 REST API。** 在同一个主版本内，JSON 只会增加：只有新字段和新接口。字段不会被删除、重命名或改变含义，
-  所以从新副本加载的页面能配合旧副本使用，反过来也一样。要去掉的字段会先标记为弃用（并写进更新日志），
-  在之后的主版本里才删除。完整的承诺见[使用 REST API](api.md#哪些内容保持不变)。
+* **网页界面和 REST API。** 除更新日志的 *Removed* 一节列出的内容以外，JSON 只会增加：只有新字段和新接口。
+  从新副本加载的页面能配合旧副本使用，反过来也一样。完整的承诺见[使用 REST API](api.md#哪些内容保持不变)。
 * **agent。** 服务端会继续接受上一个协议版本的 agent：`MinSupportedProtocolVersion` 最多比 `ProtocolVersion` 低一，
   并且两者不会在同一个版本里一起提高（`internal/link/version.go`，由测试保证）。新的流类型和消息都是可选的：
   旧 agent 会拒绝不认识的流类型（包括收尾通知），服务端随后改用旧的做法；这样的 agent 会在连接关闭后，
   按自己的重试间隔重新连接。请先升级服务端，再升级 agent。
-  比 v2.0.0-rc.1 新的 agent 连接 v2.0.0-rc.1 的服务端时收不到插件，因为那个版本的插件用的是旧的签名方式，
-  所以在上面不能使用终端、文件和命令。
 
 ## 升级 agent
 
 agent 从服务端下载新版本来升级自己。可以在主机页面升级一个，也可以批量升级多个
 （[批量操作 → 升级](hosts.md#升级-agent)）；只能升级到更新的版本。批量升级不受服务端重启影响，进度在
-*活动 → 任务*里查看（见[批量任务](hosts.md#批量任务)）。有些旧版服务端只在内存里保存批量升级；
-从这样的版本更新多个副本时，期间不要启动批量升级：旧副本看不到新副本上的批次，可能把同一个 agent 升级两次。
-
-### v2.0.0-rc.1 的 agent
-
-**这些 agent 要用另一种方法，而且必须在注册后 30 天内完成。** 它们的证书有效期是 30 天，不能续期。由安装命令启动的
-agent 也不能升级自己，因为它删除了自己的程序文件，所以点击**升级…** 会失败，并显示 `install_failed`。
-在 Linux 和 macOS 上，rc.1 在每台主机上留下了一个文件，它会从服务端下载 agent 并启动。请在主机上，
-以运行 agent 的用户身份，结束旧的 agent 并运行这个文件：
-
-```bash
-pkill platypus-agent; sh ~/.platypus/agent/reboot-command
-```
-
-也可以用[批量操作 → 执行命令](hosts.md#运行命令)，一次处理多台 Linux 主机。这条命令必须在运行它的 agent 结束以后仍能继续：
-
-```bash
-setsid sh -c 'sleep 2; pkill platypus-agent; sleep 1; sh ~/.platypus/agent/reboot-command' >/dev/null 2>&1 &
-```
-
-每台主机会离线几秒，然后以同一台主机的身份重新上线，运行的是新 agent。从这以后，它会自己续期证书，也能自己升级。
-请先在一台主机上试。它下载 agent 的方式和当初的安装命令相同；如果你当时选了不检查证书，这次也不会检查。
-装有 cron 的 Linux 主机会在下次重启时自动这样做。在 Windows 上，请停止 agent，再以管理员身份运行一条新的安装命令，它会安装为[服务](agent-link.md#作为-windows-服务运行)。
-
-证书已经过期的主机，需要[恢复](agent-link.md#恢复证书过期的-agent)。
+*活动 → 任务*里查看（见[批量任务](hosts.md#批量任务)）。
 
 ### 服务端提供哪些 agent
 
@@ -575,8 +380,7 @@ GitHub Release 下载，并验证签名。如果访问不了（`--release-url of
 **添加主机**会说明原因。
 
 前两个来源用于你自己发布的 agent，升级以后仍然保留。如果那里的 agent 所属的版本比服务端旧，
-服务端会使用下一个来源，并在日志里写入 `agent_releases_outdated`，注明位置和两个版本。用 Compose 从 v2.0.0-rc.1
-升级以后，会出现这条警告，这是正常的，因为它的镜像把 agent 放进了数据卷。要消除警告，删除它们：
+服务端会使用下一个来源，并在日志里写入 `agent_releases_outdated`，注明位置和两个版本。要消除警告，请删除它们；使用 Compose 时：
 
 ```bash
 docker run --rm -v platypus_platypus_data:/data alpine:3.22 rm -r /data/releases

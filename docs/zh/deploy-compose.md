@@ -195,7 +195,7 @@ secrets:
    docker compose up -d --wait
    ```
 
-4. [升级 agent](upgrading.md#升级-agent)。v2.0.0-rc.1 的 agent 必须在注册后 30 天内升级。
+4. [升级 agent](upgrading.md#升级-agent)。
 
 升级就是一次重启。Compose 只运行一个服务端，没有别的可以接替，所以新容器启动期间会中断几秒。
 执行 `docker compose up` 时，旧容器收到 SIGTERM，最多用 `PLATYPUS_SHUTDOWN_GRACE`（20 秒）收尾：

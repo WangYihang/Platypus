@@ -66,7 +66,7 @@ func (e *notifyEnv) pat(t *testing.T) (id, token string) {
 	}
 	now := time.Now().UTC()
 	if err := e.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: e.alice.ID, Name: "n", Scopes: []string{"hosts:read"}, ScopesEnforced: true,
+		TokenID: id, SecretHash: hash, UserID: e.alice.ID, Name: "n", Scopes: []string{"hosts:read"},
 		Projects: storage.TokenProjects{All: true}, CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 	}); err != nil {
 		t.Fatal(err)

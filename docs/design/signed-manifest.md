@@ -38,7 +38,7 @@ Tried with the code of `v2.0.0-rc.1`: it accepts such a signature, and refuses i
 
 1. The signature is right for the wasm and the comment.
 2. The comment starts with `platypus-plugin:` and is **exactly** the one computed from this manifest. Any other text after that prefix is refused, also a later format.
-3. The manifest is valid and names this key. The key is not asked of the old way: agents never checked it, and what is installed must keep loading.
+3. The manifest is valid and names this key.
 
 A comment without the prefix is the **old way** and gives its own error, `ErrManifestNotSigned`, so that each caller says what it does with it.
 
@@ -63,7 +63,7 @@ The website's build also verifies in JavaScript; it gets the same comparison, an
 | | Signed the old way | Signed the new way |
 |---|---|---|
 | **rc.1 agent** | As today | Installs and runs; the agent does not compare the hash, the server has done it |
-| **New agent, already installed** | Keeps running, also after a restart; one warning at start in the agent's log with the number and the ids | Compared at every load |
+| **New agent, already installed** | Up to v2.3.0 it keeps running, with a warning at start. From v2.4.0 on it does not run: the agent logs why, and the server sends its own plugins again | Compared at every load |
 | **New agent, install or upgrade** | Refused, `manifest_not_signed` | Compared |
 | **New server, install or upgrade** | Refused, `manifest_not_signed`, before anything is sent | Compared |
 

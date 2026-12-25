@@ -259,6 +259,10 @@
         "usedMost": "用得最多的",
         "lessFull": "使用率较低的："
     },
+    "forecast": {
+        "inDays_other": "按最近 17 天的增长，<mono>{{mount}}</mono> <soon>约 {{count}} 天后写满</soon><date>（{{date}}前后）。</date>",
+        "now": "按最近 17 天的增长，<mono>{{mount}}</mono> <soon>预计一天内写满</soon>。"
+    },
     "info": {
         "cores_other": "{{count}} 个逻辑核",
         "load1": "负载（1 分钟）",

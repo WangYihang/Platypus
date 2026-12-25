@@ -2,7 +2,10 @@ import { expect, it } from "vitest";
 
 import "./open";
 
+import type * as api from "@/lib/api/schema.gen";
+
 import { failedServices } from "../../api/collected";
+import { routes } from "../../api/routes";
 import { latestFindings, scanRoutes } from "../../api/scans";
 import { serve, SERVER } from "../../api/server";
 import { world } from "../../world/current";
@@ -25,6 +28,19 @@ it("has three projects, each with hosts of its own", () => {
     expect(["centre", "plant", "commerce"].map((p) => hostsIn(p).length)).toEqual([6, 6, 6]);
     expect(new Set(fleet.map((h) => h.id)).size).toBe(18);
     expect(fleet.flatMap(failedServices).map((s) => s.name)).toEqual(["backup.service"]);
+});
+
+it("tells the same of the disk that fills up on both pages and in the alert", async () => {
+    const [ask, at] = [serve(routes), `${SERVER}/api/v1/projects/plant`];
+    const get = async <T>(path: string) => (await ask(at + path)).json() as Promise<T>;
+    const { id } = named("mes-01");
+    const { disk_forecasts: found } = await get<api.HostMetrics>(`/hosts/${id}/metrics?since=0&until=3600`);
+    expect(found).toEqual([{ mountpoint: "/var/lib/pgsql", full_on: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), used_percent: expect.any(Number), growth_per_day: expect.any(Number) }]);
+    const { file_systems = [] } = await get<api.HostDiskSpace>(`/hosts/${id}/disk-space`);
+    expect(file_systems.flatMap((fs) => fs.forecast ?? [])).toEqual(found);
+    const preview = await ask(`${at}/alert_rules/preview`, { method: "POST", body: JSON.stringify({ kind: "disk_filling", params: { within_days: 14 } } satisfies api.AlertRulePreviewRequest) });
+    const { examples } = (await preview.json()) as api.Preview;
+    expect(examples).toContainEqual(expect.objectContaining({ hostname: "mes-01", title: `Disk /var/lib/pgsql will be full around ${found[0]!.full_on}` }));
 });
 
 it("frees the disk of the drawings, and the backup works again", async () => {

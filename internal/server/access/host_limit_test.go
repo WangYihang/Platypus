@@ -157,6 +157,12 @@ func (s *limitScene) nameTheOther(t *testing.T) {
 	}
 	exec(`DELETE FROM host_relay WHERE host_id = ?`, s.here.host.ID)
 	exec(`INSERT INTO host_relay (host_id, next_agent_id, since_unix) VALUES (?, ?, 1)`, s.here.host.ID, next)
+	via := other
+	if via == nil {
+		via = next
+	}
+	exec(`INSERT INTO sessions (id, project_id, ingress_addr, host_id, group_dispatch, connected_at, via_host_id) VALUES ('the-way', ?, '', ?, ?, ?, ?)`,
+		s.here.id, s.here.host.ID, false, time.Now().UTC(), via)
 	texts, err := sentence.Store(storage.AlertTexts{Title: sentence.Of("indirect", "Host does not reach the server directly"), Detail: through})
 	must(t, err)
 	exec(`UPDATE alerts SET detail = ?, texts = ? WHERE host_id = ?`, through[:1].String(), texts, s.here.host.ID)
@@ -285,7 +291,7 @@ var cells = map[string]any{
 	"severity": "high", "severity_rank": 3, "payload": []byte(`{"kinds":{},"counts":{}}`), "payload_encoding": "json", "level": "warn", "outcome": "success",
 	"disconnected_at": nil, "finished_at": nil, "ended_by": nil, "dup_of": "", "host_user": "", "replica_id": "", "tag": "",
 	"disks": "{}", "services": "{}", "state": "active", "references_json": "[]", "error": "", "flags": "", "details": "{}", "missing": "[]",
-	"host_ssh_keys.options": "[]", "host_inventory_changes.details": "[]", "inspection_results.findings": "[]", "reason_text": "",
+	"host_ssh_keys.options": "[]", "host_inventory_changes.details": "[]", "inspection_results.findings": "[]", "reason_text": "", "sessions.ended_by": "",
 	"collected": "{}", "granted_capabilities": "[]", "declared_scopes": "[]", "config_resolved": "{}", "host_plugins.version": "1.0.0",
 	"host_plugins.state": "installed", "success": true,
 	"host_preparations.kind": "first", "host_preparations.body": `{"plugins":[{"id":"p","version":"1","started_at":1,"ended_at":1,"code":"other"}]}`,

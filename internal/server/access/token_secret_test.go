@@ -127,7 +127,7 @@ func TestNewSecret(t *testing.T) {
 }
 
 // The limits of a token hold for both of its secrets, also those that come
-// after the new one, and nothing else of an older token changes.
+// after the new one.
 func TestNewSecretKeepsTheLimits(t *testing.T) {
 	s := newSecretScene(t)
 	s.allowFrom(t, s.token, "203.0.113.0/24")
@@ -141,34 +141,6 @@ func TestNewSecretKeepsTheLimits(t *testing.T) {
 				}
 			}
 		}
-	}
-	id := "pat_older"
-	now := time.Now()
-	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{
-		TokenID: id, SecretHash: make([]byte, 32), UserID: s.root.ID, Name: "older", Scopes: []string{"hosts:read"},
-		Projects: storage.TokenProjects{All: true}, CreatedAt: now, ExpiresAt: now.Add(time.Hour),
-	}))
-	if w := s.do(http.MethodPost, "/api/v1/account/pat/"+id+"/secret", s.owner, ""); w.Code != http.StatusOK {
-		t.Fatalf("%d %s", w.Code, w.Body)
-	}
-	if p, err := s.db.AuthTokens().GetPAT(t.Context(), id); err != nil || p.ScopesEnforced {
-		t.Errorf("%+v, %v", p, err)
-	}
-	// It can do more than its scopes say, so it gets no new end until they bind.
-	newEnd := func() int {
-		return s.do(http.MethodPost, "/api/v1/account/pat/"+id+"/secret", s.owner, `{"expires_in_days":30}`).Code
-	}
-	if code := newEnd(); code != http.StatusConflict {
-		t.Errorf("new end of an older token: %d", code)
-	}
-	if p, err := s.db.AuthTokens().GetPAT(t.Context(), id); err != nil || time.Until(p.ExpiresAt) > time.Hour {
-		t.Errorf("%+v, %v", p, err)
-	}
-	if w := s.do(http.MethodPut, "/api/v1/account/pat/"+id, s.owner, `{"version":1,"kind":"token","name":"older","projects":"all","permissions":["hosts:read"]}`); w.Code != http.StatusOK {
-		t.Fatalf("%d %s", w.Code, w.Body)
-	}
-	if code := newEnd(); code != http.StatusOK {
-		t.Errorf("new end after saving: %d", code)
 	}
 }
 

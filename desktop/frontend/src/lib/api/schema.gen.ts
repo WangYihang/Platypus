@@ -134,11 +134,6 @@ export interface AccountPATDetail {
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
-    /**
-     * ScopesEnforced is false for an older token, whose scopes count over
-     * MCP only.
-     */
-    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -168,11 +163,6 @@ export interface AccountPATListItem {
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
-    /**
-     * ScopesEnforced is false for an older token, whose scopes count over
-     * MCP only.
-     */
-    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -649,7 +639,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -684,7 +674,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     params?: Params;
     scope?: AlertScope;
 }
@@ -705,7 +695,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -776,7 +766,7 @@ export interface AlertView {
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed";
     last_seen_at_ms: number;
     /**
      * LastTime is the newest earlier alert of the same rule about the same thing
@@ -2630,6 +2620,14 @@ export interface Disk {
     vendor?: string;
 }
 
+export interface DiskForecast {
+    /** FullOn is a date and no time: the same one for all readers. */
+    full_on: string;
+    growth_per_day: number;
+    mountpoint: string;
+    used_percent: number;
+}
+
 export interface DiskPartition {
     device?: string;
     fstype?: string;
@@ -3176,6 +3174,7 @@ export interface FileState {
 
 export interface FileSystemSpace {
     device: string;
+    forecast?: DiskForecast;
     inodes: number;
     inodes_used: number;
     last_search?: DiskSpaceSearched;
@@ -3863,6 +3862,8 @@ export interface HostMachineView {
 }
 
 export interface HostMetrics {
+    /** DiskForecasts is about now, whatever since and until are. */
+    disk_forecasts: DiskForecast[];
     host_id: string;
     oom_kills: OomKill[];
     points: HostMetricsPoint[];
@@ -5975,6 +5976,8 @@ export interface Params {
     /** OfflineMin is how many minutes a host must be offline. */
     offline_min?: number;
     window_min?: number;
+    /** WithinDays is how many days ahead a disk must be full. */
+    within_days?: number;
 }
 
 export interface Part {
@@ -5997,6 +6000,32 @@ export interface Part {
 export interface Partition {
     name: string;
     size_bytes?: number;
+}
+
+export interface PastLink {
+    end?: string;
+    /**
+     * EndedBy says how End is known: peer, the connection was closed; agent, it
+     * said so later; notice, the server noticed a silence, up to a minute late;
+     * server, the server stopped.
+     */
+    ended_by?: "peer" | "agent" | "notice" | "server";
+    host_id: string;
+    /** RTTMS is a round trip in milliseconds, at the end or soon after the start. */
+    rtt_ms?: number;
+    start: string;
+    via?: string;
+    /**
+     * Way is how the host reached the server: directly, through the host via,
+     * through another one that you do not see or that is gone, or unknown, for
+     * links from before v2.4.0.
+     */
+    way: "direct" | "host" | "another" | "unknown";
+    /**
+     * Why the agent made this link: it had started, the old link had ended or was
+     * silent, or the new way was better. Absent if it did not say.
+     */
+    why?: "started" | "ended" | "silent" | "faster" | "slow" | "shorter" | "lighter" | "follow" | "direct";
 }
 
 export interface Patch {
@@ -6337,7 +6366,7 @@ export interface Preview {
     /**
      * Found counts the alerts a login rule would have opened since
      * FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
-     * the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+     * the limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last
      * two are the baseline: only later ones open alerts.
      */
     found: number;
@@ -8205,15 +8234,6 @@ export interface TimelineSource {
     source: "changes" | "logins" | "failed_logins" | "commands" | "connections" | "alerts" | "platypus";
 }
 
-export interface TokenRequest {
-    /** Secret is the value printed at server startup ("API secret: …"). */
-    secret: string;
-}
-
-export interface TokenResponse {
-    token: string;
-}
-
 export interface Tool {
     arch?: string;
     /**
@@ -8230,6 +8250,28 @@ export interface Tool {
     user: string;
     /** Version is empty when no file says it. */
     version: string;
+}
+
+export interface TopologyHistory {
+    /**
+     * Counts is set if more than 5000 links began: how many in each of 300 equal
+     * parts of the time. Links has only those from before then; ask for less time.
+     */
+    counts?: number[];
+    /**
+     * Cut are the hosts that began more than 200 links in the time. Links has only
+     * the newest 200 of each, and nothing of these hosts from before.
+     */
+    cut?: string[];
+    from: string;
+    /**
+     * Links are the last one that each host had begun before from, and those that
+     * began until to, by host and then by time.
+     */
+    links: PastLink[];
+    /** Networks are those of the hosts now, by host id, as far as known. */
+    networks: Record<string, string>;
+    to: string;
 }
 
 export interface TopologyLink {
@@ -8273,6 +8315,11 @@ export interface TopologyMachine {
      * its usage is not recorded.
      */
     usage?: HostUsageNow;
+    /**
+     * Waiting: it is not online as the server had stopped, and has a minute to
+     * connect again from when the first host was back.
+     */
+    waiting?: boolean;
 }
 
 export interface TopologyNode {

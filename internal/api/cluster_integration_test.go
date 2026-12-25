@@ -380,7 +380,7 @@ func TestMultiReplicaCluster(t *testing.T) {
 		_, ok := b.links.Get(agentID)
 		return ok
 	})
-	ticket := a.auth.IssueWSTicketFor(&Principal{Kind: PrincipalUser, UserID: admin.ID, Username: admin.Username, Role: admin.Role, TokenID: tokenID})
+	ticket := wsTicketFor(t, a.auth, &Principal{Kind: PrincipalUser, UserID: admin.ID, Username: admin.Username, Role: admin.Role, TokenID: tokenID})
 	nc, _, err := websocket.Dial(wctx, wsURL(b.srv, "/notify?ticket="+ticket), nil)
 	if err != nil {
 		t.Fatalf("notify on b with a's ticket: %v", err)

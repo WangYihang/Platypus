@@ -24,7 +24,7 @@ var previewEvents = 200_000
 type Preview struct {
 	// Found counts the alerts a login rule would have opened since
 	// FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
-	// the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+	// the limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last
 	// two are the baseline: only later ones open alerts.
 	Found int `json:"found"`
 	// Hosts is how many hosts these are on, HostsInScope how many the rule
@@ -71,6 +71,19 @@ func (p *Preview) add(found ...storage.AlertRaise) {
 	}
 }
 
+// addAll counts what was found on some hosts. That of a host follows each other.
+func (p *Preview) addAll(found []storage.AlertRaise) error {
+	for len(found) > 0 {
+		n := slices.IndexFunc(found, func(a storage.AlertRaise) bool { return a.HostID != found[0].HostID })
+		if n < 0 {
+			n = len(found)
+		}
+		p.add(found[:n]...)
+		found = found[n:]
+	}
+	return nil
+}
+
 // PreviewRule runs a rule, which need not be stored, on what is stored.
 // Usage is recorded once every usageEvery, 0 for never.
 func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, now time.Time, usageEvery time.Duration) (*Preview, error) {
@@ -105,6 +118,8 @@ func previewKind(ctx context.Context, db *storage.DB, r rule, now time.Time, usa
 		if usageEvery > 0 {
 			err = previewUsage(ctx, usageReader{db: db, now: now, every: usageEvery}, r, out)
 		}
+	case storage.AlertDiskFilling:
+		err = previewFilling(ctx, db, r, now, out)
 	case storage.AlertItemNew:
 		err = previewChanges(ctx, db, r, now, storage.ChangeAdded, r.Items, out)
 	case storage.AlertMachineChanged:
@@ -180,18 +195,7 @@ func previewOffline(ctx context.Context, db *storage.DB, r rule, now time.Time, 
 }
 
 func previewUsage(ctx context.Context, u usageReader, r rule, out *Preview) error {
-	return u.found(ctx, r, time.Time{}, nil, func(raise []storage.AlertRaise) error {
-		// Those of a host follow each other.
-		for len(raise) > 0 {
-			n := slices.IndexFunc(raise, func(a storage.AlertRaise) bool { return a.HostID != raise[0].HostID })
-			if n < 0 {
-				n = len(raise)
-			}
-			out.add(raise[:n]...)
-			raise = raise[n:]
-		}
-		return nil
-	})
+	return u.found(ctx, r, time.Time{}, nil, out.addAll)
 }
 
 func previewLogins(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {

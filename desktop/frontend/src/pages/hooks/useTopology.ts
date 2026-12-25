@@ -5,6 +5,9 @@ import { qk } from "../../lib/queryKeys";
 
 /** What the hosts use is recorded once a minute. */
 const USAGE_MS = 60_000;
+/** While hosts come back after a stop of the server: who does not is offline
+ *  soon, and nothing else says so. */
+const WAITING_MS = 5_000;
 
 /** The hosts, their nodes and the links between them. useLiveHosts reads them
  *  again when the hosts change. */
@@ -12,7 +15,7 @@ export function useTopology(projectId: string) {
     return useQuery({
         queryKey: qk.topology(projectId),
         queryFn: () => fetchTopologySnapshot(projectId),
-        refetchInterval: USAGE_MS,
+        refetchInterval: ({ state: { data } }) => (data?.machines.some((m) => m.waiting) ? WAITING_MS : USAGE_MS),
         refetchOnWindowFocus: false,
     });
 }

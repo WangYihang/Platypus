@@ -112,7 +112,7 @@ func TestVerifyPackage(t *testing.T) {
 			if !errors.Is(err, tc.want) || (tc.want == nil) != (err == nil) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
-			if usable := tc.want == nil || errors.Is(tc.want, ErrManifestNotSigned); (m != nil) != usable {
+			if (m != nil) != (tc.want == nil) {
 				t.Errorf("manifest = %v", m)
 			}
 		})

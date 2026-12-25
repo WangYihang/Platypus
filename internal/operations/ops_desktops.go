@@ -88,9 +88,6 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 	if err != nil {
 		return nil, err
 	}
-	if err := scopeWritten(&c.Caller.Principal, authz.DesktopsOpen); err != nil {
-		return nil, err
-	}
 	protocol, port, err := parseDesktopPort(req.Protocol + ":" + req.Port)
 	if err != nil {
 		return nil, err

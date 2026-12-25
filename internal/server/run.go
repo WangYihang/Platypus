@@ -152,6 +152,7 @@ func Run(cfg *config.Options) {
 	// TTLs and distributor channel / presigned_ttl take effect on the
 	// next hot-path read without a restart.
 	settingsReg := settings.New(db, cfg)
+	removeOldSettings(ctx, settingsReg)
 
 	// Public listener: the server's own TLS by default, plain HTTP
 	// behind a TLS-terminating proxy with --listen-plain. Install
@@ -322,4 +323,16 @@ func ConfigureKEK(cfg *config.Options) error {
 		return errors.New("no key configured; set PLATYPUS_CA_KEK or PLATYPUS_CA_KEK_FILE")
 	}
 	return cryptobox.Check()
+}
+
+// removeOldSettings forgets stored settings that are gone, and says so once. It
+// is no reason not to start.
+func removeOldSettings(ctx context.Context, reg *settings.Registry) {
+	keys, err := reg.RemoveOld(ctx)
+	if len(keys) > 0 {
+		log.L.Warn("old_settings_removed", "settings", keys, "hint", "they had no effect and are gone since v2.4.0")
+	}
+	if err != nil {
+		log.L.Warn("old_settings_remove_failed", "error", err.Error())
+	}
 }

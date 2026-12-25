@@ -124,8 +124,8 @@ func TestGenericPluginCallNeedsTheMethodsPermission(t *testing.T) {
 		without := f.roleCaller(t, "without", slices.DeleteFunc(slices.Clone(all), func(a authz.Action) bool { return a == tc.need })...)
 		with := f.roleCaller(t, "with", authz.RPCInvoke, tc.need)
 		noRPC := f.roleCaller(t, "no-rpc", tc.need)
-		token := patCaller(f.callers["operator"], authz.ScopesEverywhere, OriginREST, string(authz.RPCInvoke))
-		scoped := patCaller(f.callers["operator"], authz.ScopesEverywhere, OriginREST, string(authz.RPCInvoke), string(tc.need))
+		token := patCaller(f.callers["operator"], OriginREST, string(authz.RPCInvoke))
+		scoped := patCaller(f.callers["operator"], OriginREST, string(authz.RPCInvoke), string(tc.need))
 		for name, c := range map[string]*Caller{"without": without, "no-rpc": noRPC, "token": token, "viewer": f.callers["viewer"]} {
 			for via, err := range f.genericCalls(c, tc.plugin, tc.method) {
 				if !Refused(err) || KindOf(err) != apierror.CodeForbidden {
@@ -201,7 +201,7 @@ func TestGenericPluginCallsOfTheHostViews(t *testing.T) {
 		for _, m := range methods {
 			for name, c := range map[string]*Caller{
 				"rpc-only": only, "operator": f.callers["operator"], "admin": f.callers["admin"],
-				"token": patCaller(f.callers["operator"], authz.ScopesEverywhere, OriginREST, string(authz.RPCInvoke)),
+				"token": patCaller(f.callers["operator"], OriginREST, string(authz.RPCInvoke)),
 			} {
 				if err := f.genericCalls(c, plugin, m)["call"]; Refused(err) {
 					t.Errorf("%s/%s by %s: %v", plugin, m, name, err)

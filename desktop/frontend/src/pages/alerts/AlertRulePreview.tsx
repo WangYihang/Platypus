@@ -9,6 +9,7 @@ const COUNTS = {
     host_offline: "offline",
     host_indirect: "indirect",
     usage_high: "usage",
+    disk_filling: "filling",
     finding_new: "findings",
     host_health: "problems",
     service_failed: "problems",

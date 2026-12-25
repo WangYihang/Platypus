@@ -159,9 +159,6 @@ func (s *Service) authorizeScope(ctx context.Context, c *Call) error {
 	if sc.Plugin != nil {
 		describePluginCall(c, sc.Plugin)
 	}
-	// A token's scopes bind on every surface; tokens issued before
-	// #441 keep theirs on MCP only (authz.ScopeMode).
-	p.BindScopes(c.Caller.Origin == OriginREST)
 	if sc.BulkTask != "" {
 		return s.authorizeBulkTask(ctx, c, sc)
 	}

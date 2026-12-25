@@ -31,7 +31,7 @@ func TestHostOnline_OneAnswer(t *testing.T) {
 		return id
 	}
 	closeLink := func(id string) {
-		if err := f.db.Sessions().MarkDisconnected(ctx, id); err != nil {
+		if err := f.db.Sessions().End(ctx, id, storage.EndedByPeer, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

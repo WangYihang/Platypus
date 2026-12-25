@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -17,7 +18,7 @@ const enrollmentPKIMigration = "000061"
 // projects:pki go to exactly the roles that passed the old "project
 // admin" gate (every permission of the builtin admin role), and a
 // personal access token issued before the migration keeps
-// scopes_enforced = 0, the behaviour it was issued under.
+// its scopes.
 func TestMigrationEnrollmentPKI_KeepsRoleGateAndTokens(t *testing.T) {
 	older := fstest.MapFS{}
 	err := fs.WalkDir(migrationsFS, "migrations", func(p string, d fs.DirEntry, err error) error {
@@ -85,11 +86,7 @@ func TestMigrationEnrollmentPKI_KeepsRoleGateAndTokens(t *testing.T) {
 			}
 		}
 	}
-	pat, err := db.AuthTokens().GetPAT(ctx, "old-pat")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if pat.ScopesEnforced {
-		t.Error("a token issued before the migration has its scopes enforced on REST; want the behaviour it was issued under")
+	if pat, err := db.AuthTokens().GetPAT(ctx, "old-pat"); err != nil || !slices.Equal(pat.Scopes, []string{"hosts:read"}) {
+		t.Errorf("a token issued before the migration: %+v, %v", pat, err)
 	}
 }

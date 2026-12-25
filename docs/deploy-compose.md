@@ -227,8 +227,7 @@ says that the Compose file has changed. By hand:
    docker compose up -d --wait
    ```
 
-4. [Upgrade the agents](upgrading.md#upgrading-agents). Those of
-   v2.0.0-rc.1 need it within 30 days of their enrolment.
+4. [Upgrade the agents](upgrading.md#upgrading-agents).
 
 This is a restart: expect a few seconds of downtime while the new
 container starts (Compose runs one server, so there is nothing to fail

@@ -461,7 +461,7 @@ func TestHostListNotifier_LinkClosed(t *testing.T) {
 	}
 	link("s1")
 	tick("baseline", 0)
-	if err := db.Sessions().MarkDisconnected(ctx, "s1"); err != nil {
+	if err := db.Sessions().End(ctx, "s1", storage.EndedByPeer, nil); err != nil {
 		t.Fatal(err)
 	}
 	tick("link closed", 1)

@@ -46,20 +46,6 @@ type descriptorMeta struct {
 
 var allDescriptors = []descriptorMeta{
 	{
-		Key:         KeyAuthAccessTokenTTL,
-		Type:        typeDurationSeconds,
-		Section:     "auth",
-		Label:       "Access token TTL",
-		Description: "Lifetime of an issued access JWT, in seconds.",
-	},
-	{
-		Key:         KeyAuthRefreshTokenTTL,
-		Type:        typeDurationSeconds,
-		Section:     "auth",
-		Label:       "Refresh token TTL",
-		Description: "Lifetime of an issued refresh JWT, in seconds.",
-	},
-	{
 		Key:         KeyAuthPATDefaultTTL,
 		Type:        typeDurationSeconds,
 		Section:     "auth",
@@ -526,10 +512,6 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 	switch m.Key {
 	case KeyPublicAddressSTUNServers:
 		return []string{}
-	case KeyAuthAccessTokenTTL:
-		return int64(DefaultAccessTokenTTL.Seconds())
-	case KeyAuthRefreshTokenTTL:
-		return int64(DefaultRefreshTokenTTL.Seconds())
 	case KeyAuthPATDefaultTTL:
 		return int64(DefaultPATDefaultTTL.Seconds())
 	case KeyAuthRequireSecondFactor:
@@ -605,10 +587,6 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 			return p.STUNServers
 		}
 		return []string{}
-	case KeyAuthAccessTokenTTL:
-		return int64(r.AccessTokenTTL().Seconds())
-	case KeyAuthRefreshTokenTTL:
-		return int64(r.RefreshTokenTTL().Seconds())
 	case KeyAuthPATDefaultTTL:
 		return int64(r.PATDefaultTTL().Seconds())
 	case KeyAuthRequireSecondFactor:

@@ -13,7 +13,7 @@ const P = "/projects/default";
 const PAGES = {
     hosts: { url: `${P}/hosts`, ready: /^Online$/, muted: false },
     "host info": { url: `${P}/hosts/${BASELINE_HOST_ID}/info`, ready: "Kernel", muted: true },
-    "admin settings": { url: "/admin/settings", ready: "Access token TTL", muted: true },
+    "admin settings": { url: "/admin/settings", ready: "PAT default TTL", muted: true },
 };
 
 // audit reads every visible element once; colours go through a canvas,

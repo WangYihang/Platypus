@@ -158,7 +158,6 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	auth.SetOpaqueVerifier(tokenVerifier)
 	api.RequireSecondFactor(tokenVerifier, settingsReg)
 
-	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
 		OnBootstrapped(func() { removeBootstrapSecret(cfg) }).
 		WithRestores(restores).

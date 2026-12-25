@@ -288,8 +288,6 @@
             "allHave": "需要设置的用户都已经设置好了。"
         },
         "label": {
-            "auth.access_token_ttl": "访问令牌有效期",
-            "auth.refresh_token_ttl": "刷新令牌有效期",
             "auth.pat_default_ttl": "个人访问令牌的默认有效期",
             "auth.require_second_factor": "要求第二步验证",
             "distributor.channel": "默认发布渠道",
@@ -341,8 +339,6 @@
             "updates.notice": "有新版本时提醒管理员"
         },
         "description": {
-            "auth.access_token_ttl": "签发的访问 JWT 的有效期，单位是秒。",
-            "auth.refresh_token_ttl": "签发的刷新 JWT 的有效期，单位是秒。",
             "auth.pat_default_ttl": "创建个人访问令牌时没有指定有效期，就用这个值，单位是秒。",
             "auth.require_second_factor": "谁必须使用第二步验证。没有设置的人登录后只能先设置。修改后立即生效。管理员是指全局角色为 admin，或全局角色带有 admin: 权限的用户。",
             "distributor.channel": "agent 安装脚本使用的发布渠道，例如 stable、beta、dev。",

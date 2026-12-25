@@ -117,10 +117,7 @@ type AccountPATDetail struct {
 	Revoked       bool               `json:"revoked"`
 	RevokedAt     string             `json:"revoked_at,omitzero"`
 	Scopes        []string           `json:"scopes"`
-	// ScopesEnforced is false for an older token, whose scopes count over
-	// MCP only.
-	ScopesEnforced bool   `json:"scopes_enforced"`
-	TokenID        string `json:"token_id"`
+	TokenID       string             `json:"token_id"`
 }
 
 type AccountPATListItem struct {
@@ -145,10 +142,7 @@ type AccountPATListItem struct {
 	Revoked   bool           `json:"revoked"`
 	RevokedAt string         `json:"revoked_at,omitzero"`
 	Scopes    []string       `json:"scopes"`
-	// ScopesEnforced is false for an older token, whose scopes count over
-	// MCP only.
-	ScopesEnforced bool   `json:"scopes_enforced"`
-	TokenID        string `json:"token_id"`
+	TokenID   string         `json:"token_id"`
 }
 
 type AcknowledgedAlerts struct {
@@ -562,7 +556,7 @@ type AlertRuleCreateRequest struct {
 	// Enabled turns the rule on, for what happens from now on, or off,
 	// which resolves its active alerts.
 	Enabled *bool `json:"enabled,omitzero"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string  `json:"kind"`
 	Name *string `json:"name,omitzero"`
 	// Params and Scope are replaced as a whole.
@@ -592,7 +586,7 @@ type AlertRuleFields struct {
 }
 
 type AlertRulePreviewRequest struct {
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind   string      `json:"kind"`
 	Params *Params     `json:"params,omitzero"`
 	Scope  *AlertScope `json:"scope,omitzero"`
@@ -612,7 +606,7 @@ type AlertRuleView struct {
 	DefaultName bool   `json:"default_name,omitzero"`
 	Enabled     bool   `json:"enabled"`
 	ID          string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string `json:"kind"`
 	// LastAlertAtMs is when its latest alert was last seen; absent
 	// without one.
@@ -677,7 +671,7 @@ type AlertView struct {
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	ID       string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind         string `json:"kind"`
 	LastSeenAtMs int64  `json:"last_seen_at_ms"`
 	// LastTime is the newest earlier alert of the same rule about the same thing
@@ -2456,6 +2450,14 @@ type Disk struct {
 	Vendor      string      `json:"vendor,omitzero"`
 }
 
+type DiskForecast struct {
+	// FullOn is a date and no time: the same one for all readers.
+	FullOn       string  `json:"full_on"`
+	GrowthPerDay float64 `json:"growth_per_day"`
+	Mountpoint   string  `json:"mountpoint"`
+	UsedPercent  float64 `json:"used_percent"`
+}
+
 type DiskPartition struct {
 	Device string `json:"device,omitzero"`
 	Fstype string `json:"fstype,omitzero"`
@@ -2995,6 +2997,7 @@ type FileState struct {
 
 type FileSystemSpace struct {
 	Device     string             `json:"device"`
+	Forecast   *DiskForecast      `json:"forecast,omitzero"`
 	Inodes     int64              `json:"inodes"`
 	InodesUsed int64              `json:"inodes_used"`
 	LastSearch *DiskSpaceSearched `json:"last_search,omitzero"`
@@ -3656,12 +3659,14 @@ type HostMachineView struct {
 }
 
 type HostMetrics struct {
-	HostID      string             `json:"host_id"`
-	OomKills    []OomKill          `json:"oom_kills"`
-	Points      []HostMetricsPoint `json:"points"`
-	Recording   bool               `json:"recording"`
-	Since       int64              `json:"since"`
-	StepSeconds int64              `json:"step_seconds"`
+	// DiskForecasts is about now, whatever since and until are.
+	DiskForecasts []DiskForecast     `json:"disk_forecasts"`
+	HostID        string             `json:"host_id"`
+	OomKills      []OomKill          `json:"oom_kills"`
+	Points        []HostMetricsPoint `json:"points"`
+	Recording     bool               `json:"recording"`
+	Since         int64              `json:"since"`
+	StepSeconds   int64              `json:"step_seconds"`
 	// Supported: the host's agent can measure. Recording: it is asked to.
 	Supported bool  `json:"supported"`
 	Until     int64 `json:"until"`
@@ -5637,6 +5642,8 @@ type Params struct {
 	// OfflineMin is how many minutes a host must be offline.
 	OfflineMin *int64 `json:"offline_min,omitzero"`
 	WindowMin  *int64 `json:"window_min,omitzero"`
+	// WithinDays is how many days ahead a disk must be full.
+	WithinDays *int64 `json:"within_days,omitzero"`
 }
 
 type Part struct {
@@ -5660,6 +5667,29 @@ type Part struct {
 type Partition struct {
 	Name      string `json:"name"`
 	SizeBytes int64  `json:"size_bytes,omitzero"`
+}
+
+type PastLink struct {
+	End string `json:"end,omitzero"`
+	// EndedBy says how End is known: peer, the connection was closed; agent, it
+	// said so later; notice, the server noticed a silence, up to a minute late;
+	// server, the server stopped.
+	// One of: peer, agent, notice, server
+	EndedBy string `json:"ended_by,omitzero"`
+	HostID  string `json:"host_id"`
+	// RTTMS is a round trip in milliseconds, at the end or soon after the start.
+	RttMs int64  `json:"rtt_ms,omitzero"`
+	Start string `json:"start"`
+	Via   string `json:"via,omitzero"`
+	// Way is how the host reached the server: directly, through the host via,
+	// through another one that you do not see or that is gone, or unknown, for
+	// links from before v2.4.0.
+	// One of: direct, host, another, unknown
+	Way string `json:"way"`
+	// Why the agent made this link: it had started, the old link had ended or was
+	// silent, or the new way was better. Absent if it did not say.
+	// One of: started, ended, silent, faster, slow, shorter, lighter, follow, direct
+	Why string `json:"why,omitzero"`
 }
 
 type Patch struct {
@@ -5983,7 +6013,7 @@ type Preview struct {
 	Examples []PreviewExample `json:"examples"`
 	// Found counts the alerts a login rule would have opened since
 	// FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
-	// the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+	// the limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last
 	// two are the baseline: only later ones open alerts.
 	Found int64 `json:"found"`
 	// FromMs is set for the login kinds and oom_kill.
@@ -7760,15 +7790,6 @@ type TimelineSource struct {
 	Source string `json:"source"`
 }
 
-type TokenRequest struct {
-	// Secret is the value printed at server startup ("API secret: …").
-	Secret string `json:"secret"`
-}
-
-type TokenResponse struct {
-	Token string `json:"token"`
-}
-
 type Tool struct {
 	Arch string `json:"arch,omitzero"`
 	// Default: the plain name of the tool leads here, unless a shell
@@ -7783,6 +7804,22 @@ type Tool struct {
 	User           string `json:"user"`
 	// Version is empty when no file says it.
 	Version string `json:"version"`
+}
+
+type TopologyHistory struct {
+	// Counts is set if more than 5000 links began: how many in each of 300 equal
+	// parts of the time. Links has only those from before then; ask for less time.
+	Counts []int64 `json:"counts,omitzero"`
+	// Cut are the hosts that began more than 200 links in the time. Links has only
+	// the newest 200 of each, and nothing of these hosts from before.
+	Cut  []string `json:"cut,omitzero"`
+	From string   `json:"from"`
+	// Links are the last one that each host had begun before from, and those that
+	// began until to, by host and then by time.
+	Links []PastLink `json:"links"`
+	// Networks are those of the hosts now, by host id, as far as known.
+	Networks map[string]string `json:"networks"`
+	To       string            `json:"to"`
 }
 
 type TopologyLink struct {
@@ -7823,6 +7860,9 @@ type TopologyMachine struct {
 	// Usage is what the host uses now. Absent while it is offline and when
 	// its usage is not recorded.
 	Usage *HostUsageNow `json:"usage,omitzero"`
+	// Waiting: it is not online as the server had stopped, and has a minute to
+	// connect again from when the first host was back.
+	Waiting bool `json:"waiting,omitzero"`
 }
 
 type TopologyNode struct {

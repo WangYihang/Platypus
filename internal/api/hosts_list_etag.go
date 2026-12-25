@@ -149,9 +149,7 @@ type HostListNotifier struct {
 type ProjectReadCheck func(ctx context.Context, p *Principal, scope NotifyScope, action authz.Action) bool
 
 // NotifyVisibility is the production ProjectReadCheck: authz's
-// visibility answer (authz.CanSee), with the
-// principal's token scopes bound as on any REST call. A nil principal,
-// or one bound to another project, sees nothing.
+// visibility answer (authz.CanSee). A nil principal, or one bound to another project, sees nothing.
 func NotifyVisibility(db *storage.DB) ProjectReadCheck {
 	a := authz.New(db)
 	return func(ctx context.Context, p *Principal, scope NotifyScope, action authz.Action) bool {
@@ -159,7 +157,6 @@ func NotifyVisibility(db *storage.DB) ProjectReadCheck {
 			return false
 		}
 		ap := authzPrincipal(p)
-		ap.BindScopes(true)
 		res := authz.Resource{ProjectID: scope.projectID}
 		if scope.hostID != "" {
 			res.Hosts = []authz.Host{{ID: scope.hostID, ProjectID: scope.projectID}}
