@@ -187,6 +187,22 @@ func (c *itCluster) leader() string {
 // naming the agent, a process stream acks, prints a banner and echoes.
 func itAgent(t *testing.T, r *itReplica, agentID string) {
 	t.Helper()
+	srv, agent := itLink(t)
+	go func() {
+		for {
+			hdr, st, err := agent.Accept()
+			if err != nil {
+				return
+			}
+			go serveITStream(hdr.Type, st, agentID)
+		}
+	}()
+	r.links.Register(agentID, srv)
+}
+
+// itLink is both ends of an agent's link.
+func itLink(t *testing.T) (srv, agent *link.Session) {
+	t.Helper()
 	a, b := net.Pipe()
 	srvCh := make(chan *link.Session, 1)
 	go func() {
@@ -200,18 +216,9 @@ func itAgent(t *testing.T, r *itReplica, agentID string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := <-srvCh
+	srv = <-srvCh
 	t.Cleanup(func() { _ = agent.Close(); _ = srv.Close() })
-	go func() {
-		for {
-			hdr, st, err := agent.Accept()
-			if err != nil {
-				return
-			}
-			go serveITStream(hdr.Type, st, agentID)
-		}
-	}()
-	r.links.Register(agentID, srv)
+	return srv, agent
 }
 
 func serveITStream(typ v2pb.StreamType, st io.ReadWriteCloser, agentID string) {
