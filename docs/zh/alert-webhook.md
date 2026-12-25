@@ -387,6 +387,19 @@ webhook 用 `POST` 发送每条消息：
 | `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token` 或 `install_command` |
 | `inspection`（`id`、`run_id`、`name`、`result`、`hosts`、`hosts_failed`、`newly_failed`、`fixed`） | `inspection.ended`。`result` 是 `finished`；如果没等到最后一台主机完成就放弃了，则是 `failed`。`newly_failed` 和 `fixed` 是和上一次运行相比，新失败和已修复的检查数，每台主机上的每个检查项算一个 |
 
+### 每周摘要
+
+[每周摘要](alerts.md#每周摘要)是一条单独的消息，它的 `event` 是 `weekly_summary`，内容在 `weekly_summary` 里：
+
+| 字段 | 内容 |
+|---|---|
+| `from`、`to`、`time_zone` | 摘要涵盖的一周，以及渠道的时区 |
+| `hosts` | 项目的主机数 |
+| `disks_nearly_full`、`security_updates`、`offline`、`without_data` | `count` 是数量，`first` 里最多有三台主机，带有 `id` 和 `name`，并按种类带有 `disk` 和 `percent`、`updates` 或 `last_seen_at` |
+| `alerts` | `opened`、`active`（仍未结束）、`by_severity` 和 `most_frequent`（规则的 `name`、`kind` 和 `count`） |
+
+渠道对话框里的*消息示例*可以显示一条完整的消息。
+
 ### 可以依赖什么
 
 **遇到不认识的字段和事件，请忽略：以后随时可能增加。** 只有删除字段或改变字段含义时，`version` 才会增加。

@@ -42,6 +42,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `taken_by`. In Chinese the open state is now 未确认. API: `POST alerts/take`, `alerts/release` and
   `alerts/{id}/comments`; command line: `alert take`. During a rolling update a server that is not upgraded yet can send such a
   message without its proper text. See [the guide](docs/alerts.md#who-works-on-an-alert). Migration 000136.
+- (alerts) **A weekly summary to a channel** (#654): disks that are nearly full, security updates that are not installed,
+  the alerts of the week and hosts that are gone, at a weekday and time of your choice and in the language of the channel.
+  Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
+  [the guide](docs/alerts.md#weekly-summary). Migration 000138.
 
 ### Added (v2.2.0)
 

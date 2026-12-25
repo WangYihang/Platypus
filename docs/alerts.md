@@ -246,6 +246,23 @@ Under *Tell also when* you can choose more:
 - To choose an event you also need `activity:read`; for `enrollment_token.created` `hosts:enroll`, and
   for `inspection.ended` `inventory:read`.
 
+### Weekly summary
+
+Switch on *Send a weekly summary* in a channel and choose the weekday, the time and the time zone. Once a week one message
+says what the project needs, each with a link:
+
+- **Disks nearly full**: hosts with a disk that is at least 90% full, the fullest first.
+- **Security updates not installed**: from the daily [package check](inventory/software.md#updates-and-package-trust), most first.
+- **Alerts of the week**: how many opened in the last 7 days, how many of them are still active, and the most frequent rule.
+- **Offline for more than a day**: these hosts are in none of the other lists.
+
+It names three hosts of each and counts the rest. What there is nothing to tell of is left out, and when all is well one
+line says so. Hosts whose disks or updates are not known are named, so that nobody takes them for healthy.
+
+- ntfy, Gotify and Bark get only the counts, without a sound where the app can do that.
+- If the server is off at that time, the summary comes later, up to a day. After that it is left out until the next week.
+- It is off at first. To switch it on you also need `hosts:read` and `inventory:read`.
+
 ### Details of hosts
 
 A message has only the id, name and URL of a host. In a channel of the kind *Webhook (JSON)*

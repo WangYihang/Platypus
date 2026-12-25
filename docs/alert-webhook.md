@@ -419,6 +419,20 @@ the lists rather than this field:
 | `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token` or `install_command` |
 | `inspection` (`id`, `run_id`, `name`, `result`, `hosts`, `hosts_failed`, `newly_failed`, `fixed`) | `inspection.ended`. `result` is `finished`, or `failed` when the run was given up before the last host. `newly_failed` and `fixed` count checks on hosts against the run before |
 
+### Weekly summary
+
+A [weekly summary](alerts.md#weekly-summary) is a message of its own with the `event` `weekly_summary`. What it says is in
+`weekly_summary`:
+
+| Field | What it has |
+|---|---|
+| `from`, `to`, `time_zone` | The week it is about, and the time zone of the channel |
+| `hosts` | The number of hosts of the project |
+| `disks_nearly_full`, `security_updates`, `offline`, `without_data` | `count`, and in `first` up to three hosts with `id` and `name`, and with `disk` and `percent`, `updates` or `last_seen_at` |
+| `alerts` | `opened`, `active` (not resolved yet), `by_severity` and `most_frequent` (`name`, `kind` and `count` of a rule) |
+
+*Example of a message* in the dialog of the channel shows a whole one.
+
 ### What to rely on
 
 **Ignore fields and events you do not know: more can be added at any time.**
