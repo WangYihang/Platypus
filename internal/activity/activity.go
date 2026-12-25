@@ -259,9 +259,7 @@ func (r *Recorder) persist(evs []*storage.Activity) {
 	size, first, slow, pause := len(evs), 0, 0, firstPause
 	for len(evs)+len(late) > 0 {
 		if r.ctx.Err() != nil {
-			for _, ev := range append(late, evs...) {
-				lost(ev, metrics.ActivityServerEnded, nil)
-			}
+			lostAll(append(late, evs...))
 			return
 		}
 		if len(evs) == 0 {
@@ -281,25 +279,46 @@ func (r *Recorder) persist(evs []*storage.Activity) {
 		}
 		size, failed = max(1, n/4), n
 		if storage.IsRefused(err) {
-			if n == 1 {
-				r.left.Add(-1)
-				lost(evs[first], metrics.ActivityRefused, err)
-				evs, first = slices.Delete(evs, first, first+1), 0
-			}
+			evs, first = r.refused(evs, first, n, err)
 			continue
 		}
 		if pause == firstPause {
 			log.L.Warn("activity.not_written_yet", "action", evs[first].Action, "waiting", len(late)+len(evs)+len(r.queue), "error", err.Error())
 		}
-		if first == 1 || n > 1 || !timeUp {
-			first = 0
-		} else if slow++; slow > 1 { // is it the row, or the database?
-			evs = r.waiting(evs...)
-			first = min(1, len(evs)-1)
-		}
+		evs, first, slow = r.next(evs, slow, first == 0 && n == 1 && timeUp)
 		r.rest(pause)
 		pause = min(2*pause, longestPause)
 	}
+}
+
+// lostAll names the rows for which the server had no more time.
+func lostAll(evs []*storage.Activity) {
+	for _, ev := range evs {
+		lost(ev, metrics.ActivityServerEnded, nil)
+	}
+}
+
+// refused drops the row that the database refuses, if it was tried alone.
+func (r *Recorder) refused(evs []*storage.Activity, first, n int, err error) ([]*storage.Activity, int) {
+	if n > 1 {
+		return evs, first
+	}
+	r.left.Add(-1)
+	lost(evs[first], metrics.ActivityRefused, err)
+	return slices.Delete(evs, first, first+1), 0
+}
+
+// next is which row to try after a failure. When the first one alone took too
+// long twice, it is the one behind: is it the row, or the database?
+func (r *Recorder) next(evs []*storage.Activity, slow int, tooLong bool) ([]*storage.Activity, int, int) {
+	if !tooLong {
+		return evs, 0, slow
+	}
+	if slow++; slow == 1 {
+		return evs, 0, slow
+	}
+	evs = r.waiting(evs...)
+	return evs, min(1, len(evs)-1), slow
 }
 
 // try reports also whether the time was up.
