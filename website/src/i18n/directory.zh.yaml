@@ -85,7 +85,9 @@ needs:
   systemd: systemd
 records:
   "# % memory": "内存用量 # %"
-  "# commands": "# 条命令"
+  "# B to # MiB read with the same checksum, a range, stat": "读取了 # B 到 # MiB 的文件，校验和一致，还读取了一段内容和文件信息"
+  "# MiB uploaded, same checksum, deleted": "上传了 # MiB，校验和一致，已删除"
+  "# command, with ten times the time limit, as the emulated CPU is slow": "# 条命令，时限放宽到十倍，因为模拟的 CPU 很慢"
   "# connections, # listeners": "# 个连接，# 个监听端口"
   "# containers": "# 个容器"
   "# entries": "# 条"
@@ -94,7 +96,7 @@ records:
   "# file system, with ten times the time limit, as the emulated CPU is slow": "# 个文件系统，时限放宽到十倍，因为模拟的 CPU 很慢"
   "# files, # as their package delivers them": "# 个文件，其中 # 个与软件包提供的一致"
   "# filesystems": "# 个文件系统"
-  "# finding, # of # checks answered, with ten times the time limit, as the emulated CPU is slow": "# 个安全问题，# 个检查项里有 # 个得出结果，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# finding, with ten times the time limit, as the emulated CPU is slow": "# 个安全问题，时限放宽到十倍，因为模拟的 CPU 很慢"
   "# findings": "# 个安全问题"
   "# items": "# 项"
   "# items, with ten times the time limit, as the emulated CPU is slow": "# 项，时限放宽到十倍，因为模拟的 CPU 很慢"
@@ -104,7 +106,7 @@ records:
   "# listeners, with ten times the time limit, as the emulated CPU is slow": "# 个监听端口，时限放宽到十倍，因为模拟的 CPU 很慢"
   "# mount, with ten times the time limit, as the emulated CPU is slow": "# 个挂载点，时限放宽到十倍，因为模拟的 CPU 很慢"
   "# mounts": "# 个挂载点"
-  "# package, with ten times the time limit, as the emulated CPU is slow": "# 个软件包，时限放宽到十倍，因为模拟的 CPU 很慢"
+  "# package, registered for the test, with ten times the time limit, as the emulated CPU is slow": "# 个软件包，为测试而注册，时限放宽到十倍，因为模拟的 CPU 很慢"
   "# packages": "# 个软件包"
   "# process, with ten times the time limit, as the emulated CPU is slow": "# 个进程，时限放宽到十倍，因为模拟的 CPU 很慢"
   "# processes": "# 个进程"
@@ -118,11 +120,9 @@ records:
   "Podman # does not start on the test machine, which has cgroups v#": "Podman # 无法启动，因为测试机器使用 cgroups v#"
   a container runs no systemd: 容器里没有 systemd
   "linked, # plugins installed": "已连接，安装了 # 个插件"
-  "listed and read": "已列出并读取"
   "started #": "启动了 #"
-  "started powershell.exe and cmd.exe": "启动了 powershell.exe 和 cmd.exe"
-  "windows, amd#": "windows，amd#"
-  "written, renamed and deleted": "已写入、重命名和删除"
+  "started powershell.exe": "启动了 powershell.exe"
+  "windows, amd#, with ten times the time limit, as the emulated CPU is slow": "windows，amd#，时限放宽到十倍，因为模拟的 CPU 很慢"
 plugins:
   sys-files-read: { name: 读取文件 }
   sys-files-write: { name: 写入文件 }

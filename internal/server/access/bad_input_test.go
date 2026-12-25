@@ -96,7 +96,7 @@ func TestAnswersCarryNoDatabaseText(t *testing.T) {
 	db, engine, routes := routeServer(t)
 	project, token := signedInAdmin(t, db, engine)
 	// What it takes to sign in and to find the project stays.
-	keep := map[string]bool{"users": true, "projects": true, "project_members": true, "roles": true, "role_permissions": true,
+	keep := map[string]bool{"users": true, "projects": true, "project_members": true, "roles": true, "role_permissions": true, "role_host_user_permissions": true,
 		"permissions": true, "user_sessions": true, "sessions": true, "admin_settings": true, "user_totp": true}
 	rows, err := db.QueryContext(t.Context(), `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
 	if err != nil {

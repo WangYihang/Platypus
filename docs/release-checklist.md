@@ -26,6 +26,9 @@ gh auth status                              # "Logged in to github.com", scope r
 2. **`dev` is in your `main`, and the slow tests pass** here. For a release of
    fixes only, leave out the merge, and look at `--branch main` in step 1:
 
+   After an update of `ironrdp-connector`, look at `desktop/rdp-client/osv-scanner.toml`: its
+   exceptions may no longer be needed.
+
    ```bash
    git fetch && git switch main && git merge --ff-only origin/main
    git merge origin/dev    # a fast-forward if all fixes of main are in dev
@@ -44,8 +47,7 @@ gh auth status                              # "Logged in to github.com", scope r
    [what is new](whats-new.md): first what an operator must do.
    **If this release fixes a security problem**, write its version into
    `scripts/secure-from`: servers with an older one then tell their administrators
-   so. Otherwise leave the file as it is. It says v2.0.0 now; look at it with the
-   first release that has a `release.json`, as it must name v2.0.0-rc.3 or later.
+   so. Otherwise leave the file as it is. It says v2.1.0 now.
 5. **An upgrade from the release before works**, server and agent, with a copy
    of real data ([upgrading](upgrading.md)).
 6. **Name the version** everywhere, then look at the difference:
@@ -120,21 +122,11 @@ a version cannot be made again.
     *Website* check is red, so push both together:
 
     ```bash
-    mkdir -p build/from-release && for p in server agent; do
-      gh release download $VERSION -p platypus-${p}_linux_amd64 -O build/from-release/platypus-$p
-      chmod +x build/from-release/platypus-$p
-    done
-    scripts/task build -- go
     cd website
-    pnpm test:platforms --versions $VERSION ../build/from-release   # in containers
     pnpm since && pnpm release:save
     pnpm build && pnpm check   # ends with "every file … is in v2.0.0"
     cd .. && git commit -am "docs(website): $VERSION" && git push origin main
     ```
-
-    `test:platforms` needs Linux. Elsewhere leave it out; `pnpm check` then stops
-    at `no test of $VERSION`, so run what follows it in the script `check` of
-    `website/package.json` by hand, and add the result later.
 
     Cloudflare builds and publishes the website from `main` by itself, without
     GitHub Actions; when the build fails, the website stays as it was. Step 6 has

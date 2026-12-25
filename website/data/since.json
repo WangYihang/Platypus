@@ -15,6 +15,10 @@
     {
       "tag": "v2.0.0",
       "date": "2026-12-24"
+    },
+    {
+      "tag": "v2.1.0",
+      "date": "2026-12-25"
     }
   ],
   "features": {
@@ -173,6 +177,34 @@
       "suse": "v2.0.0-rc.2",
       "arch": "v2.0.0-rc.2",
       "alpine": "v2.0.0-rc.2"
+    },
+    "databases": {
+      "debian": "v2.1.0",
+      "ubuntu": "v2.1.0",
+      "rhel": "v2.1.0",
+      "fedora": "v2.1.0",
+      "openeuler": "v2.1.0",
+      "anolis8": "v2.1.0",
+      "anolis23": "v2.1.0",
+      "opencloudos8": "v2.1.0",
+      "opencloudos9": "v2.1.0",
+      "suse": "v2.1.0",
+      "arch": "v2.1.0",
+      "alpine": "v2.1.0"
+    },
+    "web-servers": {
+      "debian": "v2.1.0",
+      "ubuntu": "v2.1.0",
+      "rhel": "v2.1.0",
+      "fedora": "v2.1.0",
+      "openeuler": "v2.1.0",
+      "anolis8": "v2.1.0",
+      "anolis23": "v2.1.0",
+      "opencloudos8": "v2.1.0",
+      "opencloudos9": "v2.1.0",
+      "suse": "v2.1.0",
+      "arch": "v2.1.0",
+      "alpine": "v2.1.0"
     },
     "processes": {
       "debian": "v2.0.0-rc.1",

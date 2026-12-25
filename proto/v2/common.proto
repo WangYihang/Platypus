@@ -174,6 +174,28 @@ enum StreamType {
   // answers StreamReject, which decodes as an AgentEndReply carrying error
   // "unsupported_type".
   STREAM_TYPE_AGENT_END = 20;
+
+  // server->agent. Another stream, done as a user of the host (#618,
+  // docs/design/run-as-user.md); metadata: AsUserRequest. The agent becomes
+  // that user or rejects the stream; it never goes on as itself. This is a
+  // type of its own and not a field of the requests, as an older agent and
+  // older plugins skip a field they do not know and would run the command as
+  // root. An older agent answers StreamReject with "unsupported_type". Agents
+  // that have it advertise the "run_as_user" feature.
+  STREAM_TYPE_AS_USER = 21;
+}
+
+// AsUserRequest is the header of a stream that the agent serves as a user of
+// the host. The agent answers StreamReject with one of the codes
+// "no_such_user", "user_is_root" (another name for uid 0),
+// "cannot_switch_user", "bad_user_name", "user_lookup_failed" and
+// "unsupported_type" (it does not do this kind of stream or call as a user).
+message AsUserRequest {
+  string user = 1;
+  // What StreamHeader has for the stream itself. The frames that follow are
+  // those of this type.
+  StreamType type = 2;
+  bytes metadata = 3;
 }
 
 // RelayHosts replaces what the agent knew.

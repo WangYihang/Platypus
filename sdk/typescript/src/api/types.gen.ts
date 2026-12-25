@@ -1728,6 +1728,8 @@ export interface BulkTaskHostResponse {
      * failed shows its stderr, if it wrote any.
      */
     exit_code?: number;
+    /** File is what sending or restoring a file did on the host. */
+    file?: FileChange;
     finished_at_ms?: number;
     host_id: string;
     hostname: string;
@@ -1782,6 +1784,8 @@ export interface BulkTaskHostView {
      * failed shows its stderr, if it wrote any.
      */
     exit_code?: number;
+    /** File is what sending or restoring a file did on the host. */
+    file?: FileChange;
     finished_at_ms?: number;
     host_id: string;
     hostname: string;
@@ -1851,11 +1855,21 @@ export interface BulkTaskView {
     created_at_ms: number;
     created_by: string;
     created_by_name?: string;
+    /**
+     * FileUntilMs is until when the file of a finished task that sent one can
+     * be sent again; then the server deletes it.
+     */
+    file_until_ms?: number;
     finished_at_ms?: number;
+    /**
+     * HostUser is the user of the hosts that it runs as, because of the role of
+     * who started it; absent for that of the agent.
+     */
+    host_user?: string;
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | (string & {});
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | (string & {});
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
     new_hosts?: boolean;
@@ -1872,7 +1886,8 @@ export interface BulkTaskView {
      * confirm_scope_change and scope_digest. For package updates:
      * security_only, and for an install check_id and restart. For SSH keys:
      * fingerprints and names (their comments), to add them user and keys, to
-     * remove them last_way_in, to restore files of (a task) and of_kind.
+     * remove them last_way_in, to restore files of (a task) and of_kind. For a
+     * file: name, path, size, sha256, owner and mode, and to restore of.
      */
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
@@ -2026,7 +2041,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required" | (string & {});
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | (string & {});
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2363,11 +2378,21 @@ export interface CreateResumableScheduleRequest {
 
 export interface CreateRoleRequest {
     description?: string;
+    /**
+     * HostUser is the user of the hosts that people with the role work as,
+     * without it that of the agent; only for a role in projects. It needs
+     * version 1 and kind role: a server before 2.3.0 then refuses it, where it
+     * would leave a field out that it does not know.
+     */
+    host_user?: string;
     is_global?: boolean;
     is_project?: boolean;
+    kind?: string;
     name: string;
     permissions?: string[];
     slug: string;
+    /** Version and Kind make the body a document. */
+    version?: number;
 }
 
 export interface CreateUserRequest {
@@ -2803,6 +2828,21 @@ export interface ExpectProblemRequest {
     problem: string;
 }
 
+export interface FileChange {
+    /** Copy is the old file. */
+    copy?: string;
+    old_sha256?: string;
+    /** Path is the file itself, where the path that was asked for is a link. */
+    path: string;
+    /** SHA256 is of the file that is there now, OldSHA256 of the copy. */
+    sha256: string;
+    /**
+     * State is replaced, new (there was none), same (nothing was changed) or
+     * restored.
+     */
+    state: "replaced" | "new" | "same" | "restored" | (string & {});
+}
+
 export interface FileChanges {
     changes: FileVersionView[];
     /**
@@ -2866,6 +2906,28 @@ export interface FileGroups {
     groups: FileGroup[];
     /** Total may be more than are listed. */
     total: number;
+}
+
+export interface FileSend {
+    agent_ids: string[];
+    /** FileID is the id that the server gave the file (files_hold). */
+    file_id: string;
+    /** Mode is three octal digits. Without it the mode stays; a new file gets 0644. */
+    mode?: string;
+    /** Name is what the file is called where it comes from. It is shown only. */
+    name: string;
+    /**
+     * Owner is a user or user:group. Without it the owner stays; a new file is
+     * that of the agent, root.
+     */
+    owner?: string;
+    /** Path is the full path of the file on the hosts. Its folder must exist. */
+    path: string;
+    /**
+     * Selector is how the hosts were chosen, such as "tag:env=prod". It is
+     * recorded only.
+     */
+    selector?: string;
 }
 
 export interface FileState {
@@ -3078,6 +3140,14 @@ export interface HeldBackPlugin {
     reasons: string[];
     /** The version held back, not the one installed. */
     version: string;
+}
+
+export interface HeldFile {
+    /** ExpiresAtMs is when it is deleted unless a task has taken it. */
+    expires_at_ms: number;
+    id: string;
+    sha256: string;
+    size: number;
 }
 
 export interface HistoryEntry {
@@ -3812,6 +3882,11 @@ export interface HostResponse {
     security_severity_counts?: SeverityCounts;
     /** Tags are the host's tags, ordered by key (list only). */
     tags?: HostTagView[];
+    /**
+     * TakesFiles: a file can be sent to it with others (files_send): it runs
+     * Linux, and the agent is new enough.
+     */
+    takes_files: boolean;
     timezone?: string;
     /**
      * Usage is what the host used in the last minute recorded (#553), as
@@ -3954,6 +4029,8 @@ export interface HostWorkItem {
      */
     automatic: boolean;
     host_id: string;
+    /** HostUser is as whom it is done on the host; absent for the agent's user. */
+    host_user?: string;
     /** ID tells the entries apart. */
     id: string;
     kind: "terminal" | "desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
@@ -3962,7 +4039,7 @@ export interface HostWorkItem {
     /** TaskID is there only for who may open the task. */
     task_id?: string;
     /** TaskKind is what a task does. */
-    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | (string & {});
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | (string & {});
     user_id: string;
     /** Username is empty for a user that was deleted. */
     username: string;
@@ -6066,6 +6143,11 @@ export interface RecordingView {
     host_alias?: string;
     host_hostname?: string;
     host_id: string;
+    /**
+     * HostUser is the user of the host that the shell ran as, because of the
+     * role; absent for that of the agent.
+     */
+    host_user?: string;
     id: string;
     kind: "terminal" | "desktop" | (string & {});
     project_id: string;
@@ -6570,6 +6652,11 @@ export interface RoleChoice {
 export interface RoleDTO {
     created_at: string;
     description?: string;
+    /**
+     * HostUser is the user of the hosts that people with the role work as;
+     * absent for the agent's own, often root.
+     */
+    host_user?: string;
     is_builtin: boolean;
     is_global: boolean;
     is_project: boolean;
@@ -6583,6 +6670,11 @@ export interface RoleDetail {
     created_at: string;
     description?: string;
     document: Record<string, unknown>;
+    /**
+     * HostUser is the user of the hosts that people with the role work as;
+     * absent for the agent's own, often root.
+     */
+    host_user?: string;
     is_builtin: boolean;
     is_global: boolean;
     is_project: boolean;

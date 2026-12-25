@@ -5,8 +5,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
-### Added (v2.3.0)
+### Added (v2.2.0)
 
+- (roles) **Run as a chosen user of the host** (#618): a role for projects can name a user of the
+  hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions and package updates of
+  its people then run as that user, or not at all: a host without the user, or with an
+  older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files, starting and stopping services, disk space, SSH keys on many hosts
+  and generic calls of plugins that do such things are refused with such a role, and *manage plugins* does not count. Port
+  forwarding, desktops and reports work as before. Nothing changes for roles without a user, and global admins are not affected.
+  Upgrade all servers before a role names a user. For Linux; macOS and BSD are built, not tried; Windows refuses. Migration 000137.
 - (users) **Invite somebody with a link** (#657): *New user* makes a link, and
   whoever opens it chooses their user name and password. *Reset password* makes one
   for a forgotten password. A link works once, for 7 days or 24 hours, and gives only
@@ -28,6 +35,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   hosts, and *Restore…* puts them back. For Linux hosts; needs `hosts:exec`. API: `POST ssh_keys/add`,
   `ssh_keys/remove` and `bulk_tasks/{id}/restore` of a project. See
   [the guide](docs/inventory/access.md#adding-and-removing-keys).
+- (hosts, files) **One file to many hosts** (#651): *Hosts → Send file…* writes a file of up to 64 MiB
+  to the same path on many Linux hosts, five at a time and none after a failure. The old file stays beside it, in
+  `.platypus`, and *Restore old file…* puts it back. **The server now keeps such a file**, encrypted, until
+  7 days after the task ended (`bulk-files/` in the object store; not in a backup). Needs `files:write` and an
+  updated agent (`file_upload_exact`). API: `POST files/held` and `files/send` of a project; hosts have `takes_files`. See
+  [the guide](docs/transfers.md#one-file-to-many-hosts).
 - (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
   and staged.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
@@ -50,16 +63,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `weekly_report` of a mail channel.
 - (alerts) **Mails have a designed page** (#654), also in dark mode. Nothing is fetched when a mail is opened, and the plain text
   stays for programs without HTML.
-
-### Fixed (v2.2.0)
-
-- (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of
-  hosts that nobody had called offline, and never told of a host that died meanwhile. It now stores what it told last, and
-  waits 5 minutes before it calls a host offline, as the channels of projects do. See
-  [the guide](docs/notifications.md). Migration 000140.
-
-### Added (v2.2.0)
-
 - (ui) **A browser no longer offers to add a second server**, which its page may not
   connect to. It says to open the address of the other server instead; the desktop app
   still connects to several, and `Alt+1` to `Alt+9` belong to it.
@@ -67,6 +70,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a remote desktop and *Show more*. The preview of a recording is a dialog now.
 - (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
   containers takes them in turn, and names each one that the time did not reach.
+  A runtime that takes too long is named, and what it had said before is kept. Needs
+  `sys-containers-linux` 1.0.2, which still has to be signed and staged.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -157,8 +162,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   commands are in one project: 0.4 to 1 s with 1 million commands instead of 1.5 to 2.6 s.
   See [performance](docs/performance.md#known-limits) (#665).
 - (web) Less code before the first page: 261 kB instead of 279 kB. A page of a host needs
-  about 60 kB less on top of that; the file browser, the plugins, the open terminal and the
-  list of transfers come when they are opened (#664).
+  about 60 kB less on top of that; the plugins and the list of transfers come when they are
+  opened, the file browser and the terminal once the page of a host is there (#664).
+
+### Fixed (v2.2.0)
+
+- (notifications) **The bot for the whole server (`--feishu-webhook`) said "host online" after a restart or an update**, of
+  hosts that nobody had called offline, and never told of a host that died meanwhile. It now stores what it told last, and
+  waits 5 minutes before it calls a host offline, as the channels of projects do. See
+  [the guide](docs/notifications.md). Migration 000140.
+- (server) A browser or proxy that refuses compression as `gzip;Q=0` or `gzip;q=0.` gets an answer without
+  it. Thanks to @basil-k-aji-dev (#671).
+- (files) An upload of several parts could fail when the agent confirmed a part very early.
+  The old file stayed as it was.
 
 ### Removed (v2.2.0)
 
@@ -166,6 +182,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   reference under *Help*, which needs a sign-in; it has a `curl` command for each
   route in place of *Try it out*. `/swagger/doc.json` stays, without a sign-in. The
   server binary is 12.4 MB smaller ([upgrading](docs/upgrading.md#from-v210-to-v220), #663).
+
+## v2.1.0 (2026-12-25)
 
 ### Added (v2.1.0)
 
@@ -456,6 +474,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (install, agents) **The install command works with every server key.** The key of about
+  one server in 64 starts with `-`. There the agent stopped with `expected string value`:
+  on Windows, and with a command that runs an installed `platypus-agent`. The key stays
+  as it is. With v2.0.0, write `--server-key=` with an equals sign in place of the blank;
+  the Windows script has it in the line that starts with `& $Bin`.
 - (enrollment) The step *Plugins* offers two choices that are true, the required plugins
   only or all, instead of six sets that every host got anyway. It fits on a phone.
 - (access) **What gives access or goes on after a request** asks again, with the write

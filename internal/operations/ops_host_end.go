@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -169,7 +170,7 @@ func (s *Service) endAgent(ctx context.Context, h *storage.Host, action v2pb.Age
 		return nil, done, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, agentEndTimeout)
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_END, meta, "agent-end")
+	stream, err := core.Streams(sess, authz.AsAgent()).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_END, meta, "agent-end")
 	if err != nil {
 		cancel()
 		return nil, done, &Error{Kind: apierror.CodeUpstream, Msg: "the agent did not take the request", Err: err}

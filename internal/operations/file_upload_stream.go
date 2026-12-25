@@ -210,7 +210,9 @@ func sendUploadPart(ctx context.Context, files *HostFiles, p uploadPart, body Up
 	go func() {
 		_, err := readUploadReply(stream)
 		answer <- err
-		stopSending()
+		if err != nil {
+			stopSending() // else it has the whole part, and the next one needs body
+		}
 	}()
 	sum, sendErr := pumpUploadPart(stream, p, body)
 	if !unhook() {

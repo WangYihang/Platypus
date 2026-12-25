@@ -233,8 +233,8 @@ once; its tooltip says how old the page is. Your filters, input and terminals st
 
 ## Bulk actions
 
-Tick hosts in the list, then choose **Run command…**, **Check a connection…**, **Install updates…**, **Add SSH keys…**, **Tag…**, **Upgrade…** or **Install
-plugin…**. The box in the header ticks the loaded hosts, and **Select all N hosts** every one that
+Tick hosts in the list, then choose **Run command…**, **Check a connection…**, **Install updates…**, **Add SSH keys…**, **Send file…**, **Tag…**,
+**Upgrade…** or **Install plugin…**. The box in the header ticks the loaded hosts, and **Select all N hosts** every one that
 matches. If you filter by tag, **Bulk actions (N)** does it for all matching hosts without ticking.
 
 The dialog lists the hosts once more, so you can leave some out. A host that matches the filter only later is not included. An offline host is
@@ -246,11 +246,12 @@ reported as offline. **One action takes 500 agents at most.**
 | Check a connection | `hosts:exec` | `connection.check` |
 | [Install updates](inventory/software.md#installing-updates) | `hosts:exec` | `package_updates.check`, `package_updates.install` |
 | [Add SSH keys](inventory/access.md#adding-and-removing-keys) | `hosts:exec` | `ssh_keys.add` |
+| [Send file](transfers.md#one-file-to-many-hosts) | `files:write` | `file.hold`, `file.send` |
 | Tag | `hosts:annotate` | `host.tag.bulk` |
 | Upgrade agents | `hosts:upgrade` | `agent.upgrade.bulk`, and `agent.upgrade` for each |
 | Install plugin | `plugins:manage` | `plugin.install.bulk` |
 
-Operators can run commands, check connections and install updates, admins can do everything, viewers nothing of it.
+Operators can run commands, check connections, install updates, add SSH keys and send files, admins can do everything, viewers nothing of it.
 
 ### Tag hosts
 
@@ -307,7 +308,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 |---|---|
 | `queued`, `running` | Not started yet; started |
 | `succeeded` | The command ended with 0; the connection works; the agent has the new version and restarts; the plugin is installed |
-| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates) or a task for [SSH keys](inventory/access.md#adding-and-removing-keys) |
+| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates) a task for [SSH keys](inventory/access.md#adding-and-removing-keys) or [a file](transfers.md#one-file-to-many-hosts) |
 | `offline` | The agent was not connected. Nothing was sent |
 | `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`) |
 | `unknown` | The server stopped (`server_stopped`), or no answer came (`no_reply`). **The command may have run**, and an upgrade or installation may still finish. Look at the host first |
@@ -322,6 +323,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 | `publisher_not_trusted`, `publisher_key_conflict`, `manifest_not_signed` | See [plugins](plugins/USERS.md). |
 | `not_root`, `unsupported`, `no_security_list`, `interrupted`, `not_back` | See [installing updates](inventory/software.md#installing-updates). |
 | `not_writable`, `changed_since`, `still_there`, `no_user`, `no_key_file` | See [SSH keys](inventory/access.md#adding-and-removing-keys). |
+| `no_folder`, `no_owner`, `target_changed`, `file_gone` and others of a sent file | See [one file to many hosts](transfers.md#one-file-to-many-hosts). |
 | `request_unreadable` | Start a new task. The [KEK](configuration.md#the-ca-key-encryption-key) changed, or the plugin is gone. |
 
 - **Cancel task…** leaves out the hosts that have not started. A command that runs cannot be stopped.

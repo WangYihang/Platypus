@@ -58,7 +58,7 @@ func TestSysAutostartLinux_CollectedByServer(t *testing.T) {
 		}
 	}
 	for _, f := range findings {
-		if strings.Contains(f.Evidence, "hunter2") || strings.Contains(f.Evidence, "4444") {
+		if strings.Contains(f.Evidence, "hunter2") || strings.Contains(f.Evidence, "/dev/tcp/") {
 			t.Errorf("%s: text of a file in the evidence: %s", f.CheckID, f.Evidence)
 		}
 	}

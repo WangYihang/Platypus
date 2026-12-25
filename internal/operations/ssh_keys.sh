@@ -490,7 +490,7 @@ add() {
         *) set -- "$@" "$key" ;;
         esac
     done
-    [ $# -gt 0 ] || return
+    [ $# -gt 0 ] || return 0
     if absent "$file" || ! at "$file" there "$file"; then
         begun=$file
         [ -d "${file%/*}" ] || begun=${file%/*}

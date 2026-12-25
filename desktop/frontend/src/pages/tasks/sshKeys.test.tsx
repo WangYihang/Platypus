@@ -6,17 +6,18 @@ vi.mock("@/lib/api", async (orig) => ({
     ...(await orig<typeof import("@/lib/api")>()),
     listAllBulkTaskHosts: vi.fn(),
     removeSSHKeys: vi.fn(),
-    restoreSSHKeys: vi.fn(),
+    restoreBulkTask: vi.fn(),
 }));
 
-import { type BulkTask, type BulkTaskHost, type SSHKeyChanges, listAllBulkTaskHosts, removeSSHKeys, restoreSSHKeys } from "@/lib/api";
+import { type BulkTask, type BulkTaskHost, type SSHKeyChanges, listAllBulkTaskHosts, removeSSHKeys, restoreBulkTask } from "@/lib/api";
 import { confirmWith } from "@/testing/dialogs";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import LastWayIn from "./LastWayIn";
-import RestoreKeysDialog from "./RestoreKeysDialog";
+import RestoreDialog from "./RestoreDialog";
 import SSHKeyFiles from "./SSHKeyFiles";
-import { canRestore, keyNames } from "./sshKeys";
+import { canRestore } from "./restore";
+import { keyNames } from "./sshKeys";
 import { hostSentence, taskTitle } from "./tasks";
 
 const file = { user: "ada", path: "/home/ada/.ssh/authorized_keys", state: "changed", keys: 2, copy: "/home/ada/.ssh/.copy~" } as const;
@@ -76,11 +77,11 @@ it("removes the last way in only when told so", async () => {
 
 it("restores on the hosts that have a copy", async () => {
     vi.mocked(listAllBulkTaskHosts).mockResolvedValue([host({ files: [file] }), host({}, { hostname: "web-2" })]);
-    vi.mocked(restoreSSHKeys).mockResolvedValue(next);
+    vi.mocked(restoreBulkTask).mockResolvedValue(next);
     const started = vi.fn();
-    renderWithQueryClient(<RestoreKeysDialog projectID="p1" task={task} onClose={vi.fn()} onStarted={started} />);
+    renderWithQueryClient(<RestoreDialog projectID="p1" task={task} onClose={vi.fn()} onStarted={started} />);
     await userEvent.click(await screen.findByRole("button", { name: "Restore on 1 host" }));
     await waitFor(() => expect(started).toHaveBeenCalledWith(next));
     expect(screen.queryByText(/web-2/)).toBeNull();
-    expect(restoreSSHKeys).toHaveBeenCalledWith("p1", "t1");
+    expect(restoreBulkTask).toHaveBeenCalledWith("p1", "t1");
 });

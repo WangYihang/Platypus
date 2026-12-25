@@ -39,7 +39,7 @@ spec:
     # the chart name; chart names it.
     repoURL: ghcr.io/wangyihang/charts
     chart: platypus
-    targetRevision: 2.0.0
+    targetRevision: 2.1.0
     helm:
       releaseName: platypus
       valuesObject:

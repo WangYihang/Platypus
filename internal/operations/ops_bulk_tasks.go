@@ -40,7 +40,7 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore"`
+	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
@@ -66,10 +66,16 @@ type BulkTaskView struct {
 	RetryOf       string `json:"retry_of,omitempty"`
 	CreatedBy     string `json:"created_by"`
 	CreatedByName string `json:"created_by_name,omitempty"`
+	// HostUser is the user of the hosts that it runs as, because of the role of
+	// who started it; absent for that of the agent.
+	HostUser      string `json:"host_user,omitempty"`
 	CreatedAtMs   int64  `json:"created_at_ms"`
 	CancelledAtMs int64  `json:"cancelled_at_ms,omitempty"`
 	CancelledBy   string `json:"cancelled_by,omitempty"`
 	FinishedAtMs  int64  `json:"finished_at_ms,omitempty"`
+	// FileUntilMs is until when the file of a finished task that sent one can
+	// be sent again; then the server deletes it.
+	FileUntilMs int64 `json:"file_until_ms,omitempty"`
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms, interpreter (of a script,
 	// whose text is the command) and env_names (the names
@@ -81,7 +87,8 @@ type BulkTaskView struct {
 	// confirm_scope_change and scope_digest. For package updates:
 	// security_only, and for an install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
-	// remove them last_way_in, to restore files of (a task) and of_kind.
+	// remove them last_way_in, to restore files of (a task) and of_kind. For a
+	// file: name, path, size, sha256, owner and mode, and to restore of.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -162,6 +169,8 @@ type BulkTaskHostView struct {
 	Packages *PackageUpdates `json:"packages,omitempty"`
 	// SSHKeys is what an SSH key task changed on the host.
 	SSHKeys *SSHKeyChanges `json:"ssh_keys,omitempty"`
+	// File is what sending or restoring a file did on the host.
+	File *FileChange `json:"file,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -189,15 +198,16 @@ func (s *Service) registerBulkTasks() {
 	}
 	s.ListBulkTasks = define(s, Spec{Name: "bulk_task_list", Action: authz.HostsRead}, s.listBulkTasks)
 	// The interceptor asks for the permission of the task's kind.
-	s.GetBulkTask = define(s, Spec{Name: "bulk_task_get", Action: authz.HostsRead}, s.getBulkTask)
-	s.ListBulkTaskHosts = define(s, Spec{Name: "bulk_task_hosts", Action: authz.HostsRead}, s.listBulkTaskHosts)
-	s.GetBulkTaskHost = define(s, Spec{Name: "bulk_task_host", Action: authz.HostsRead}, s.getBulkTaskHost)
+	s.GetBulkTask = define(s, Spec{Name: "bulk_task_get", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.getBulkTask)
+	s.ListBulkTaskHosts = define(s, Spec{Name: "bulk_task_hosts", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.listBulkTaskHosts)
+	s.GetBulkTaskHost = define(s, Spec{Name: "bulk_task_host", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.getBulkTaskHost)
 	s.CancelBulkTask = define(s, Spec{
-		Name: "bulk_task_cancel", Action: authz.HostsRead, SideEffect: Additive, Audit: audit("bulk_task.cancel"),
+		Name: "bulk_task_cancel", Action: authz.HostsRead, HostUser: HostUserNoHost, SideEffect: Additive, Audit: audit("bulk_task.cancel"),
 	}, s.cancelBulkTask)
-	// The new task draws on the rate limit through its own operation.
+	// The new task draws on the rate limit through its own operation, which also
+	// decides about a user of the hosts.
 	s.RetryBulkTask = define(s, Spec{
-		Name: "bulk_task_retry", Action: authz.HostsRead, SideEffect: Destructive, Audit: audit("bulk_task.retry"),
+		Name: "bulk_task_retry", Action: authz.HostsRead, HostUser: HostUserNoHost, SideEffect: Destructive, Audit: audit("bulk_task.retry"),
 	}, s.retryBulkTask)
 }
 
@@ -260,7 +270,7 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	v := BulkTaskView{
 		ID: t.ID, ProjectID: t.ProjectID, Kind: t.Kind, Title: t.Title, State: bulkTaskRunning,
 		Hosts: t.Hosts(), Counts: map[string]int{}, Selector: t.Selector, MaxConcurrency: t.MaxConcurrency,
-		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, NewHosts: t.NewHosts, RetryOf: t.RetryOf, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
+		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, NewHosts: t.NewHosts, RetryOf: t.RetryOf, HostUser: t.HostUser, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
 		CancelledAtMs: t.CancelledAt, CancelledBy: t.CancelledBy, FinishedAtMs: t.FinishedAt,
 	}
 	for _, state := range storage.BulkStates {
@@ -271,6 +281,9 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	}
 	if t.FinishedAt != 0 {
 		v.State = bulkTaskFinished
+		if t.Kind == bulkKindFileSend {
+			v.FileUntilMs = heldUntil(t).UnixMilli()
+		}
 	}
 	if t.Request != "" {
 		v.Request = json.RawMessage(t.Request)
@@ -380,6 +393,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		v.Packages = packageUpdatesOf(h)
 	case bulkKindSSHKeyAdd, bulkKindSSHKeyRemove, bulkKindSSHKeyRestore:
 		v.SSHKeys = sshKeyChangesOf(h)
+	case bulkKindFileSend, bulkKindFileRestore:
+		v.File = fileChangeOf(h)
 	}
 	return v
 }
@@ -484,6 +499,8 @@ func (s *Service) retryOnAgents(ctx context.Context, caller *Caller, t *storage.
 		return s.retryPackageTask(ctx, caller, t, agents)
 	case bulkKindSSHKeyAdd, bulkKindSSHKeyRemove, bulkKindSSHKeyRestore:
 		return s.retrySSHKeyTask(ctx, caller, t, agents)
+	case bulkKindFileSend, bulkKindFileRestore:
+		return s.retryFileTask(ctx, caller, t, agents)
 	case bulkKindAgentUpgrade:
 		return s.retryUpgradeBatch(ctx, caller, t, agents)
 	case bulkKindConnect:

@@ -16,6 +16,7 @@ import (
 
 	extism "github.com/extism/go-sdk"
 
+	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -80,7 +81,7 @@ func (pctx *pluginCtx) nextProcessHandleID() uint32 {
 // success; envelope.error otherwise. The spawn is rejected without
 // touching the OS if the manifest's allowlist doesn't include the
 // requested command (mirrors host_exec's check).
-func (pctx *pluginCtx) hostProcessSpawn(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+func (pctx *pluginCtx) hostProcessSpawn(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapProcess] {
 		returnEnvelope(p, stack, denied("process"))
 		return
@@ -115,13 +116,14 @@ func (pctx *pluginCtx) hostProcessSpawn(_ context.Context, p *extism.CurrentPlug
 	if req.Cwd != "" {
 		cmd.Dir = req.Cwd
 	}
-	if len(req.Env) > 0 {
-		cmd.Env = append(os.Environ(), envSliceFromMap(req.Env)...)
+	if err := surround(ctx, cmd, os.Environ(), req.Env); err != nil {
+		returnEnvelope(p, stack, failed("spawn: "+err.Error()))
+		return
 	}
 
 	h := &processHandle{}
 	if req.Pty {
-		sess, perr := startPTY(cmd, ptyDim(req.Cols), ptyDim(req.Rows))
+		sess, perr := startPTY(cmd, runas.From(ctx), ptyDim(req.Cols), ptyDim(req.Rows))
 		if perr != nil {
 			returnEnvelope(p, stack, failed("spawn_pty: "+perr.Error()))
 			return

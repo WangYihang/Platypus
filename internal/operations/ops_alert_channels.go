@@ -408,7 +408,7 @@ func without(list, other []string) []string {
 
 // mayTell refuses a caller who may not read what a channel is to be told.
 func (s *Service) mayTell(ctx context.Context, c *Call, needs authz.Action, what string) error {
-	err := s.authz.Authorize(ctx, &c.Caller.Principal, needs, c.Resource)
+	_, err := s.authz.Authorize(ctx, &c.Caller.Principal, needs, c.Resource)
 	if _, ok := errors.AsType[*authz.Denied](err); err != nil && !ok {
 		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}

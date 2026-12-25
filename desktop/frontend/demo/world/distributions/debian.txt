@@ -1,0 +1,397 @@
+[base]
+adduser 3.134 all
+apparmor 3.0.8-3
+apt 2.6.1 2.6.2
+apt-utils 2.6.1 2.6.2
+base-files 12.4+deb12u15
+base-passwd 3.6.1
+bash 5.2.15-2+b13
+bash-completion 1:2.11-6 all
+bind9-dnsutils 1:9.18.49-1~deb12u1 1:9.18.49-1~deb12u3
+bind9-host 1:9.18.49-1~deb12u1 1:9.18.49-1~deb12u3
+bind9-libs 1:9.18.49-1~deb12u1 1:9.18.49-1~deb12u3
+bsdextrautils 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+bsdutils 1:2.38.1-5+deb12u3 1:2.38.1-5+deb12u4
+bzip2 1.0.8-5+b1
+ca-certificates 20230311+deb12u1 20250419~deb12u2 all
+coreutils 9.1-1
+cpio 2.13+dfsg-7.1
+cron 3.0pl1-162
+cron-daemon-common 3.0pl1-162 all
+curl 7.88.1-10+deb12u15
+dash 0.5.12-2
+debconf 1.5.82 all
+debconf-i18n 1.5.82 all
+debian-archive-keyring 2023.3+deb12u2 all
+debianutils 5.7-0.5~deb12u1
+diffutils 1:3.8-4
+dirmngr 2.2.40-1.1+deb12u2
+distro-info-data 0.58+deb12u7 all
+dmidecode 3.4-1
+dmsetup 2:1.02.185-2
+dnsutils 1:9.18.49-1~deb12u1 1:9.18.49-1~deb12u3 all
+dosfstools 4.2-1
+dpkg 1.21.23
+e2fsprogs 1.47.0-2+b2
+fdisk 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+file 1:5.44-3
+findutils 4.9.0-4
+gawk 1:5.2.1-2
+gcc-12-base 12.2.0-14+deb12u1
+git 1:2.39.5-0+deb12u3
+git-man 1:2.39.5-0+deb12u3 all
+gnupg 2.2.40-1.1+deb12u2 all
+gnupg-l10n 2.2.40-1.1+deb12u2 all
+gnupg-utils 2.2.40-1.1+deb12u2
+gpg 2.2.40-1.1+deb12u2
+gpg-agent 2.2.40-1.1+deb12u2
+gpg-wks-client 2.2.40-1.1+deb12u2
+gpg-wks-server 2.2.40-1.1+deb12u2
+gpgconf 2.2.40-1.1+deb12u2
+gpgsm 2.2.40-1.1+deb12u2
+gpgv 2.2.40-1.1+deb12u2
+grep 3.8-5
+groff-base 1.22.4-10
+gzip 1.12-1
+hostname 3.23+nmu1
+htop 3.2.2-2
+ifupdown 0.8.41
+init 1.65.2+deb12u1
+init-system-helpers 1.65.2+deb12u1 all
+iproute2 6.1.0-3
+iptables 1.8.9-2
+iputils-ping 3:20221126-1+deb12u1
+isc-dhcp-client 4.4.3-P1-2
+isc-dhcp-common 4.4.3-P1-2
+jq 1.6-2.1+deb12u2 1.6-2.1+deb12u3
+kmod 30+20221128-1
+less 590-2.1~deb12u2
+libacl1 2.3.1-3
+libapparmor1 3.0.8-3
+libapt-pkg6.0 2.6.1 2.6.2
+libargon2-1 0~20171227-0.3+deb12u1
+libassuan0 2.5.5-5
+libattr1 1:2.5.1-4
+libaudit-common 1:3.0.9-1 all
+libaudit1 1:3.0.9-1
+libblkid1 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+libbpf1 1:1.1.2-0+deb12u1
+libbrotli1 1.0.9-2+b6 1.0.9-2+deb12u1
+libbsd0 0.11.7-2
+libbz2-1.0 1.0.8-5+b1
+libc-bin 2.36-9+deb12u14 2.36-9+deb12u15
+libc-l10n 2.36-9+deb12u14 2.36-9+deb12u15 all
+libc6 2.36-9+deb12u14 2.36-9+deb12u15
+libcap-ng0 0.8.3-1+b3
+libcap2 1:2.66-4+deb12u3+b1
+libcap2-bin 1:2.66-4+deb12u3+b1
+libcbor0.8 0.8.0-2+b1
+libcom-err2 1.47.0-2+b2
+libcrypt1 1:4.4.33-2
+libcryptsetup12 2:2.6.1-4~deb12u2
+libcurl3-gnutls 7.88.1-10+deb12u15
+libcurl4 7.88.1-10+deb12u15
+libdb5.3 5.3.28+dfsg2-1
+libdbus-1-3 1.14.10-1~deb12u1 1.14.10-1~deb12u2
+libdebconfclient0 0.270
+libdevmapper1.02.1 2:1.02.185-2
+libedit2 3.1-20221030-2
+libelf1 0.188-2.1
+liberror-perl 0.17029-2 all
+libevent-core-2.1-7 2.1.12-stable-8 2.1.12-stable-8+deb12u1
+libexpat1 2.5.0-1+deb12u2 2.5.0-1+deb12u6
+libext2fs2 1.47.0-2+b2
+libfdisk1 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+libffi8 3.4.4-1
+libfido2-1 1.12.0-2+b1
+libfile-find-rule-perl 0.34-4~deb12u1 all
+libfstrm0 0.6.1-1
+libgcc-s1 12.2.0-14+deb12u1
+libgcrypt20 1.10.1-3+deb12u1
+libgdbm-compat4 1.23-3
+libgdbm6 1.23-3
+libglib2.0-0 2.74.6-2+deb12u9
+libgmp10 2:6.2.1+dfsg1-1.1
+libgnutls30 3.7.9-2+deb12u7
+libgpg-error0 1.46-1
+libgssapi-krb5-2 1.20.1-2+deb12u5
+libhogweed6 3.8.1-2
+libicu72 72.1-3+deb12u1
+libidn2-0 2.3.3-1+b1
+libip4tc2 1.8.9-2
+libip6tc2 1.8.9-2
+libjansson4 2.14-2
+libjemalloc2 5.3.0-1
+libjq1 1.6-2.1+deb12u2 1.6-2.1+deb12u3
+libjson-c5 0.16-2
+libk5crypto3 1.20.1-2+deb12u5
+libkeyutils1 1.6.3-2
+libkmod2 30+20221128-1
+libkrb5-3 1.20.1-2+deb12u5
+libkrb5support0 1.20.1-2+deb12u5
+libksba8 1.6.3-2
+libldap-2.5-0 2.5.13+dfsg-5
+liblmdb0 0.9.24-1
+liblocale-gettext-perl 1.07-5
+liblz4-1 1.9.4-1
+liblzma5 5.4.1-1+deb12u1 5.4.1-1+deb12u2
+libmagic-mgc 1:5.44-3
+libmagic1 1:5.44-3
+libmaxminddb0 1.7.1-1
+libmd0 1.0.4-2
+libmnl0 1.0.4-3
+libmount1 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+libmpfr6 4.2.0-1
+libncursesw6 6.4-4
+libnetfilter-conntrack3 1.0.9-3
+libnettle8 3.8.1-2
+libnewt0.52 0.52.23-1+b1
+libnfnetlink0 1.0.2-2
+libnftables1 1.0.6-2+deb12u2
+libnftnl11 1.2.4-2
+libnghttp2-14 1.52.0-1+deb12u3
+libnl-3-200 3.7.0-0.2+b1
+libnl-genl-3-200 3.7.0-0.2+b1
+libnpth0 1.6-3
+libnsl2 1.3.0-2
+libnumber-compare-perl 0.03-3 all
+libonig5 6.9.8-1
+libp11-kit0 0.24.1-2
+libpam-modules 1.5.2-6+deb12u2 1.5.2-6+deb12u3
+libpam-modules-bin 1.5.2-6+deb12u2 1.5.2-6+deb12u3
+libpam-runtime 1.5.2-6+deb12u2 1.5.2-6+deb12u3 all
+libpam0g 1.5.2-6+deb12u2 1.5.2-6+deb12u3
+libparted2 3.5-3 3.5-3+deb12u1
+libpcap0.8 1.10.3-1
+libpci3 1:3.9.0-4
+libpcre2-8-0 10.42-1 10.42-1+deb12u2
+libperl5.36 5.36.0-7+deb12u3 5.36.0-7+deb12u4
+libpipeline1 1.5.7-1
+libpopt0 1.19+dfsg-1
+libproc2-0 2:4.0.2-3
+libprotobuf-c1 1.4.1-1+b1
+libpsl5 0.21.2-1
+libpython3-stdlib 3.11.2-1+b1
+libpython3.11-minimal 3.11.2-6+deb12u8 3.11.2-6+deb12u9
+libpython3.11-stdlib 3.11.2-6+deb12u8 3.11.2-6+deb12u9
+libreadline8 8.2-1.3
+librtmp1 2.4+20151223.gitfa8646d.1-2+b2
+libsasl2-2 2.1.28+dfsg-10 2.1.28+dfsg-10+deb12u1
+libsasl2-modules-db 2.1.28+dfsg-10 2.1.28+dfsg-10+deb12u1
+libseccomp2 2.5.4-1+deb12u1
+libselinux1 3.4-1+b6
+libsemanage-common 3.4-1 all
+libsemanage2 3.4-1+b5
+libsepol2 3.4-2.1
+libsigsegv2 2.14-1
+libslang2 2.3.3-3
+libsmartcols1 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+libsqlite3-0 3.40.1-2+deb12u2
+libss2 1.47.0-2+b2
+libssh2-1 1.10.0-3+b1 1.10.0-3+deb12u1
+libssl3 3.0.20-1~deb12u2 3.0.22-1~deb12u2
+libstdc++6 12.2.0-14+deb12u1
+libsystemd-shared 252.39-1~deb12u2
+libsystemd0 252.39-1~deb12u2
+libtasn1-6 4.19.0-2+deb12u1
+libtext-charwidth-perl 0.04-11
+libtext-glob-perl 0.11-3 all
+libtext-iconv-perl 1.7-8
+libtext-wrapi18n-perl 0.06-10 all
+libtinfo6 6.4-4
+libtirpc-common 1.3.3+ds-1 all
+libtirpc3 1.3.3+ds-1
+libuchardet0 0.0.7-1
+libudev1 252.39-1~deb12u2
+libunistring2 1.0-2
+libusb-1.0-0 2:1.0.26-1
+libutempter0 1.2.1-3
+libuuid1 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+libuv1 1.44.2-1+deb12u1
+libwrap0 7.6.q-32
+libxml2 2.9.14+dfsg-1.3~deb12u6
+libxtables12 1.8.9-2
+libxxhash0 0.8.1-1
+libzstd1 1.5.4+dfsg2-5 1.5.4+dfsg2-5+deb12u1
+locales 2.36-9+deb12u14 2.36-9+deb12u15 all
+login 1:4.13+dfsg1-1+deb12u2 1:4.13.1+dfsg1-0+deb12u1
+logrotate 3.21.0-1
+logsave 1.47.0-2+b2
+lsb-base 11.6 all
+lsb-release 12.0-1 all
+lsof 4.95.0-1
+man-db 2.11.2-2
+mawk 1.3.4.20200120-3.1
+media-types 10.0.0 all
+mount 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+nano 7.2-1+deb12u1
+ncurses-base 6.4-4 all
+ncurses-bin 6.4-4
+netbase 6.4 all
+nftables 1.0.6-2+deb12u2
+openssh-client 1:9.2p1-2+deb12u10
+openssh-server 1:9.2p1-2+deb12u10
+openssh-sftp-server 1:9.2p1-2+deb12u10
+openssl 3.0.20-1~deb12u2 3.0.22-1~deb12u2
+parted 3.5-3 3.5-3+deb12u1
+passwd 1:4.13+dfsg1-1+deb12u2 1:4.13.1+dfsg1-0+deb12u1
+pci.ids 0.0~2023.04.11-1 all
+pciutils 1:3.9.0-4
+perl 5.36.0-7+deb12u3 5.36.0-7+deb12u4
+perl-base 5.36.0-7+deb12u3 5.36.0-7+deb12u4
+perl-modules-5.36 5.36.0-7+deb12u3 5.36.0-7+deb12u4 all
+pinentry-curses 1.2.1-1
+procps 2:4.0.2-3
+python-apt-common 2.6.0 all
+python3 3.11.2-1+b1
+python3-apt 2.6.0
+python3-dbus 1.3.2-4+b1
+python3-distro-info 1.5+deb12u1 all
+python3-minimal 3.11.2-1+b1
+python3.11 3.11.2-6+deb12u8 3.11.2-6+deb12u9
+python3.11-minimal 3.11.2-6+deb12u8 3.11.2-6+deb12u9
+readline-common 8.2-1.3 all
+rsync 3.2.7-1+deb12u6 3.5.0+ds1-0+deb12u1
+runit-helper 2.15.2 all
+sed 4.9-1+deb12u1
+sensible-utils 0.0.17+nmu1 all
+sudo 1.9.13p3-1+deb12u4
+systemd 252.39-1~deb12u2
+systemd-sysv 252.39-1~deb12u2
+systemd-timesyncd 252.39-1~deb12u2
+sysvinit-utils 3.06-4
+tar 1.34+dfsg-1.2+deb12u1
+tasksel 3.73 all
+tasksel-data 3.73 all
+tcpdump 4.99.3-1
+tmux 3.3a-3
+tzdata 2026b-0+deb12u1 2026f-0+deb12u1 all
+ucf 3.0043+nmu1+deb12u1 all
+udev 252.39-1~deb12u2
+unattended-upgrades 2.9.1+nmu3 all
+usbutils 1:014-1+deb12u1
+usrmerge 37~deb12u1 all
+util-linux 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+util-linux-extra 2.38.1-5+deb12u3 2.38.1-5+deb12u4
+vim-common 2:9.0.1378-2+deb12u2 all
+vim-tiny 2:9.0.1378-2+deb12u2
+wget 1.21.3-1+deb12u1
+whiptail 0.52.23-1+b1
+xz-utils 5.4.1-1+deb12u1 5.4.1-1+deb12u2
+zlib1g 1:1.2.13.dfsg-1 1:1.2.13.dfsg-1+deb12u1
+[db]
+libinih1 55-1
+libjson-perl 4.10000-1 all
+libpq5 19.0-1.pgdg12+1 19.0-2.pgdg12+1
+liburcu8 0.13.2-1
+postgresql-17 17.11-1.pgdg12+2 17.12-1.pgdg12+1
+postgresql-client-17 17.11-1.pgdg12+2 17.12-1.pgdg12+1
+postgresql-client-common 295.pgdg12+1 297.pgdg12+1 all
+postgresql-common 295.pgdg12+1 297.pgdg12+1 all
+ssl-cert 1.1.2 all
+xfsprogs 6.1.0-1
+[metal]
+mdadm 4.2-5
+smartmontools 7.3-1+b1
+[files]
+keyutils 1.6.3-2
+libavahi-client3 0.8-10+deb12u1
+libavahi-common-data 0.8-10+deb12u1
+libavahi-common3 0.8-10+deb12u1
+libcups2 2.4.2-3+deb12u9 2.4.2-3+deb12u11
+libinih1 55-1
+libldb2 2:2.6.2+samba4.17.12+dfsg-0+deb12u4
+libncurses6 6.4-4
+libnfsidmap1 1:2.6.2-4+deb12u1
+libpython3.11 3.11.2-6+deb12u8 3.11.2-6+deb12u9
+libtalloc2 2.4.0-f2
+libtdb1 1.4.8-2
+libtevent0 0.14.1-1
+liburcu8 0.13.2-1
+libwbclient0 2:4.17.12+dfsg-0+deb12u4
+nfs-common 1:2.6.2-4+deb12u1
+nfs-kernel-server 1:2.6.2-4+deb12u1
+python3-dnspython 2.3.0-1 2.3.0-1+deb12u1 all
+python3-ldb 2:2.6.2+samba4.17.12+dfsg-0+deb12u4
+python3-samba 2:4.17.12+dfsg-0+deb12u4
+python3-talloc 2.4.0-f2
+python3-tdb 1.4.8-2
+rpcbind 1.2.6-6+b1
+samba 2:4.17.12+dfsg-0+deb12u4
+samba-common 2:4.17.12+dfsg-0+deb12u4 all
+samba-common-bin 2:4.17.12+dfsg-0+deb12u4
+samba-libs 2:4.17.12+dfsg-0+deb12u4
+tdb-tools 1.4.8-2
+xfsprogs 6.1.0-1
+[edge]
+haproxy 2.6.12-1+deb12u3 2.6.12-1+deb12u4
+liblua5.3-0 5.3.6-2
+libopentracing-c-wrapper0 1.1.3-3+b1
+libopentracing1 1.6.0-4
+[pickup]
+bc 1.07.1-3+b1
+cups 2.4.2-3+deb12u9 2.4.2-3+deb12u11
+cups-client 2.4.2-3+deb12u9 2.4.2-3+deb12u11
+cups-common 2.4.2-3+deb12u9 2.4.2-3+deb12u11 all
+cups-core-drivers 2.4.2-3+deb12u9 2.4.2-3+deb12u11
+cups-daemon 2.4.2-3+deb12u9 2.4.2-3+deb12u11
+cups-filters 1.28.17-3+deb12u2
+cups-filters-core-drivers 1.28.17-3+deb12u2
+cups-ipp-utils 2.4.2-3+deb12u9 2.4.2-3+deb12u11
+cups-ppdc 2.4.2-3+deb12u9 2.4.2-3+deb12u11
+cups-server-common 2.4.2-3+deb12u9 2.4.2-3+deb12u11 all
+fontconfig-config 2.14.1-4
+fonts-dejavu-core 2.37-6 all
+fonts-urw-base35 20200910-7 all
+ghostscript 10.0.0~dfsg-11+deb12u8 10.0.0~dfsg-11+deb12u9
+libavahi-client3 0.8-10+deb12u1
+libavahi-common-data 0.8-10+deb12u1
+libavahi-common3 0.8-10+deb12u1
+libcairo2 1.16.0-7
+libcups2 2.4.2-3+deb12u9 2.4.2-3+deb12u11
+libcupsfilters1 1.28.17-3+deb12u2
+libdeflate0 1.14-1
+libexif12 0.6.24-1+deb12u1
+libfontconfig1 2.14.1-4
+libfontembed1 1.28.17-3+deb12u2
+libfontenc1 1:1.1.4-1
+libfreetype6 2.12.1+dfsg-5+deb12u4
+libgs-common 10.0.0~dfsg-11+deb12u8 10.0.0~dfsg-11+deb12u9 all
+libgs10 10.0.0~dfsg-11+deb12u8 10.0.0~dfsg-11+deb12u9
+libgs10-common 10.0.0~dfsg-11+deb12u8 10.0.0~dfsg-11+deb12u9 all
+libice6 2:1.0.10-1
+libidn12 1.41-1
+libijs-0.35 0.35-15
+libjbig0 2.1-6.1
+libjbig2dec0 0.19-3 0.19-3+deb12u1
+libjpeg62-turbo 1:2.1.5-2
+liblcms2-2 2.14-2+deb12u1
+liblerc4 4.0.0+ds-2
+libnspr4 2:4.35-1
+libnss3 2:3.87.1-1+deb12u2 2:3.87.1-1+deb12u4
+libopenjp2-7 2.5.0-2+deb12u3
+libpaper1 1.1.29
+libpixman-1-0 0.42.2-1
+libpng16-16 1.6.39-2+deb12u5 1.6.39-2+deb12u6
+libpoppler-cpp0v5 22.12.0-2+deb12u2 22.12.0-2+deb12u3
+libpoppler126 22.12.0-2+deb12u2 22.12.0-2+deb12u3
+libqpdf29 11.3.0-1+deb12u1
+libsm6 2:1.2.3-1
+libtiff6 4.5.0-6+deb12u4 4.5.0-6+deb12u5
+libwebp7 1.2.4-0.2+deb12u1
+libx11-6 2:1.8.4-2+deb12u2
+libx11-data 2:1.8.4-2+deb12u2 all
+libxau6 1:1.0.9-1
+libxcb-render0 1.15-1
+libxcb-shm0 1.15-1
+libxcb1 1.15-1
+libxdmcp6 1:1.1.2-3
+libxext6 2:1.3.4-1+b1
+libxrender1 1:0.9.10-1.1
+libxt6 1:1.2.1-1.1
+poppler-data 0.4.12-1 all
+poppler-utils 22.12.0-2+deb12u2 22.12.0-2+deb12u3
+ssl-cert 1.1.2 all
+x11-common 1:7.7+23 all
+xfonts-encodings 1:1.0.4-2.2 all
+xfonts-utils 1:7.7+6

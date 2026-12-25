@@ -107,7 +107,7 @@ func (s *Service) fileRPC(ctx context.Context, c *Call, req *v2pb.RpcRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	return s.callAgent(ctx, agentID, req, true)
+	return s.callAgent(ctx, c, agentID, req, true)
 }
 
 // agentFailed turns the error text of a file RPC reply into an error.

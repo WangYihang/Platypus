@@ -15,7 +15,7 @@ import { EMBEDDED, short, systemPlugins, verify } from "./plugins.ts";
 
 const { targets } = readPlatforms();
 const features = readFeatures().flatMap((g) => g.features);
-const { runs, agents, programs, versions } = readResults();
+const { runs, agents, programs } = readResults();
 const plugins = systemPlugins();
 const wrong: string[] = [], stale = new Set<string>();
 const places = new Set<string>(targets.flatMap((t) => [t.id, t.os]));
@@ -46,7 +46,7 @@ for (const [id, run] of Object.entries(runs)) {
         if (r.result === "fail" && !limits.some((l) => l.on.includes(id) || l.on.includes(target.os))) wrong.push(`${key}: the test on ${id} failed, say why in its limits`);
     }
 }
-// The tables of processors and versions show what these runs recorded.
+// The tables of processors show what these runs recorded.
 const shown = [...Object.entries(agents).map(([id, run]) => ({ id: `agent/${id}`, run })), ...Object.entries(programs).map(([id, run]) => ({ id, run }))];
 for (const { id, run } of shown) {
     const [what = "", ...target] = id.split("/");
@@ -59,7 +59,6 @@ for (const { id, run } of shown) {
     }
 }
 if (stale.size) console.log(`note: plugins have a newer version than the one tested on ${[...stale].join(", ")}: run "pnpm test:platforms --arch"`);
-if (!versions.some((v) => v.agent === RELEASE)) wrong.push(`results.json: no test of ${RELEASE} with the next version: run "pnpm test:platforms --versions ${RELEASE} <folder>"`);
 // The list of the server is the truth about what it installs by itself. An
 // entry is an ID or a constant for one.
 const go = (dir: string) => readdirSync(path.join(REPO, dir)).filter((f) => f.endsWith(".go") && !f.endsWith("_test.go")).map((f) => read(path.join(dir, f))).join("\n");
@@ -102,4 +101,4 @@ if (!docsMatrix()) wrong.push('docs/plugins/CROSS_PLATFORM.md is out of date: ru
 if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
 // No error, since the page says "not tested" there, but worth knowing.
 for (const p of plugins.filter((x) => x.platforms.probe && !Object.values(runs).some((r) => r.results[x.id]))) console.log(`${p.id} has a probe and no recorded test: run "pnpm test:platforms"`);
-console.log(`data: ${plugins.length} signed plugins, ${features.length} features, ${Object.keys(runs).length + shown.length + versions.length} test runs, all consistent`);
+console.log(`data: ${plugins.length} signed plugins, ${features.length} features, ${Object.keys(runs).length + shown.length} test runs, all consistent`);

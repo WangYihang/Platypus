@@ -128,7 +128,7 @@ func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRe
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
+	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_SecurityScan{SecurityScan: &v2pb.SecurityScanRequest{
 			CheckIds: req.CheckIDs, Categories: req.Categories, PerCheckTimeoutMs: req.PerCheckTimeoutMs,
 		}},
@@ -257,7 +257,7 @@ func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostReq
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
+	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_ListSecurityChecks{ListSecurityChecks: &v2pb.ListSecurityChecksRequest{}},
 	}, false)
 	if err != nil {

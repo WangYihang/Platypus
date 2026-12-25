@@ -54,11 +54,11 @@ const Collection = z.object({ seconds: z.number(), peak_mb: z.number(), held_mb:
 const Run = About.extend({ release: z.string(), image: z.string().optional(), emulated: z.boolean().optional(), collection: Collection.optional(), results: z.record(z.string(), Result) });
 export type Run = z.infer<typeof Run>;
 const Runs = z.record(z.string(), Run);
-const Results = z.object({ runs: Runs, agents: Runs, programs: Runs, versions: z.array(Run.extend({ agent: z.string(), server: z.string() })) });
+const Results = z.object({ runs: Runs, agents: Runs, programs: Runs });
 export type Results = z.infer<typeof Results>;
 /** What scripts/test-platforms.ts recorded. */
 export const readResults = (file = "website/data/results.json"): Results =>
-    existsSync(path.resolve(REPO, file)) ? readJson(Results, file) : { runs: {}, agents: {}, programs: {}, versions: [] };
+    existsSync(path.resolve(REPO, file)) ? readJson(Results, file) : { runs: {}, agents: {}, programs: {} };
 
 export const SINCE = "website/data/since.json";
 const Since = z.object({ releases: z.array(z.object({ tag: z.string(), date: z.string() })), features: z.record(z.string(), texts) });

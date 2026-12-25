@@ -13,6 +13,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/WangYihang/Platypus/internal/agent/runas"
 )
 
 // errNoConPTY is returned on Windows builds older than 10 1809 /
@@ -36,9 +38,9 @@ type conPTY struct {
 }
 
 // startPTY starts cmd attached to a new pseudo console of the given
-// size. It uses cmd's resolved Path, Args, Dir and Env; cmd itself is
+// size, always as the agent: no call has a user on Windows. It uses cmd's resolved Path, Args, Dir and Env; cmd itself is
 // never started.
-func startPTY(cmd *exec.Cmd, cols, rows uint16) (ptySession, error) {
+func startPTY(cmd *exec.Cmd, _ *runas.User, cols, rows uint16) (ptySession, error) {
 	if cmd.Err != nil {
 		return nil, cmd.Err
 	}

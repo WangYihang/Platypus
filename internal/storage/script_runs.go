@@ -69,12 +69,17 @@ func (r *BulkTasksRepo) KeepScheduled(ctx context.Context, scriptID string, keep
 // failed (BulkTask.StopAfter).
 const BulkCodeStopped = "stopped"
 
+// BulkCodeCopiesBlocked: a user of the host is in the way of the folder for the
+// old files. That says nothing of the other hosts, so it does not stop them.
+const BulkCodeCopiesBlocked = "copies_blocked"
+
 // stopBulkTask cancels what is queued once StopAfter hosts of the task failed,
 // or may have.
 func stopBulkTask(ctx context.Context, tx *sql.Tx, id string, now time.Time) error {
 	_, err := tx.ExecContext(ctx, `UPDATE bulk_task_hosts SET state = '`+BulkCancelled+`', code = '`+BulkCodeStopped+`', error = ?, finished_at = ?
 		WHERE task_id = ? AND state = '`+BulkQueued+`' AND EXISTS (SELECT 1 FROM bulk_tasks t WHERE t.id = ? AND t.stop_after > 0
-			AND t.stop_after <= (SELECT COUNT(*) FROM bulk_task_hosts f WHERE f.task_id = ? AND f.state IN ('`+BulkFailed+`', '`+BulkUnknown+`')))`,
+			AND t.stop_after <= (SELECT COUNT(*) FROM bulk_task_hosts f WHERE f.task_id = ? AND f.state IN ('`+BulkFailed+`', '`+BulkUnknown+`')
+				AND f.code <> '`+BulkCodeCopiesBlocked+`'))`,
 		"not started, because other hosts failed", now.UnixMilli(), id, id, id)
 	return err
 }

@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -61,7 +62,7 @@ func TestContainerShellCommands(t *testing.T) {
 			}
 			got <- &req
 		})
-		term := &Terminal{Host: &storage.Host{}, Shells: []string{"bash", "sh"}, Container: &storage.Container{Runtime: tc.runtime, ID: webID}, sess: sess}
+		term := &Terminal{Host: &storage.Host{}, Shells: []string{"bash", "sh"}, Container: &storage.Container{Runtime: tc.runtime, ID: webID}, sess: sess, as: authz.AsAgent()}
 		if _, err := term.OpenContainerShell(t.Context(), 80, 24); err != nil {
 			t.Fatal(err)
 		}

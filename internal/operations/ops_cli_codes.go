@@ -97,7 +97,7 @@ func (s *Service) exchangeCLICode(ctx context.Context, c *Call, req *ExchangeCLI
 		}
 	}
 	c.Caller.Principal = *owner
-	if err := s.authz.Authorize(ctx, owner, authz.ChangeAccount, authz.Resource{}); err != nil {
+	if _, err := s.authz.Authorize(ctx, owner, authz.ChangeAccount, authz.Resource{}); err != nil {
 		return nil, fromAuthz(err)
 	}
 	c.setMeta("with", "code")

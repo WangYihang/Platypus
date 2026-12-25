@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/telemetry"
@@ -59,7 +60,7 @@ func TestTraceSpansServerAndAgentOverLink(t *testing.T) {
 	r := gin.New()
 	r.Use(TracingMiddleware())
 	r.GET("/hosts/:id/call", func(c *gin.Context) {
-		resp, err := core.CallAgentRPC(c.Request.Context(), svc, c.Param("id"), &v2pb.RpcRequest{
+		resp, err := core.CallAgentRPC(c.Request.Context(), svc, authz.AsAgent(), c.Param("id"), &v2pb.RpcRequest{
 			Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{PluginId: "sys-demo", Method: "ping"}},
 		})
 		if err != nil {

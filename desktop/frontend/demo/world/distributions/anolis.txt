@@ -1,0 +1,159 @@
+[base]
+acl 2.4.0-1.0.1.an8
+anolis-gpg-keys 8.10-2.an8 all
+anolis-release 8.10-2.an8
+anolis-repos 8.10-2.an8
+audit 3.1.2-1.0.1.an8
+basesystem 11-5.0.1.an8 all
+bash 4.4.20-5.0.1.an8
+bash-completion 1:2.7-5.el8 all
+bind-utils 32:9.11.36-16.0.1.an8.16 32:9.11.36-18.0.1.an8!
+bpftool 4.18.0-553.180.1.0.1.an8 4.18.0-553.199.1.0.1.an8!
+bzip2 1.0.6-28.an8
+ca-certificates 2025.2.80_v9.0.304-80.2.0.1.an8 all
+chrony 4.5-2.0.1.an8
+coreutils 8.30-21.0.1.an8
+cracklib 2.9.7-6.an8.05
+cronie 1.5.2-10.an8
+crypto-policies 20230731-1.git3177e06.an8 all
+curl 7.61.1-35.0.2.an8.13
+dbus 1:1.12.8-26.0.1.an8 1:1.12.8-29.0.1.an8
+device-mapper 8:1.02.181-15.0.1.an8.3
+dnf 4.7.0-21.0.1.an8 all
+dracut 049-246.git20260728.0.1.an8
+e2fsprogs 1.46.0-1.0.3.an8
+elfutils-libs 0.189-3.an8
+expat 2.5.0-6.an8 2.5.0-12.an8!
+file 5.33-27.an8
+filesystem 3.8-6.0.1.an8
+findutils 1:4.6.0-24.0.1.an8
+firewalld 0.9.11-10.0.1.an8 0.9.11-13.0.1.an8! all
+gawk 4.2.1-5.0.1.an8
+glibc 2.28-251.0.2.an8.48 2.28-251.0.2.an8.53!
+glibc-common 2.28-251.0.2.an8.48 2.28-251.0.2.an8.53!
+gmp 1:6.2.0-13.0.1.an8
+gnupg2 2.2.20-4.an8
+gnutls 3.6.16-8.0.2.an8.6
+grep 3.1-6.el8
+grub2-common 1:2.02-170.0.1.an8.1 all
+grub2-pc 1:2.02-170.0.1.an8.1
+grub2-tools 1:2.02-170.0.1.an8.1
+gzip 1.9-15.0.1.an8
+iproute 6.2.0-6.0.1.an8
+kernel 4.18.0-553.180.1.0.1.an8 4.18.0-553.199.1.0.1.an8!
+kernel-core 4.18.0-553.180.1.0.1.an8 4.18.0-553.199.1.0.1.an8!
+kernel-modules 4.18.0-553.180.1.0.1.an8 4.18.0-553.199.1.0.1.an8!
+kernel-tools 4.18.0-553.180.1.0.1.an8 4.18.0-553.199.1.0.1.an8!
+kmod 25-20.0.1.an8
+krb5-libs 1.18.2-34.0.1.an8 1.18.2-34.0.1.an8.1!
+less 530-3.0.1.an8
+libacl 2.4.0-1.0.1.an8
+libcap 2.48-6.0.2.an8.1
+libcurl 7.61.1-35.0.2.an8.13
+libdnf 0.63.0-21.0.1.an8
+libffi 3.1-24.0.1.an8
+libgcc 8.5.0-24.0.1.an8 8.5.0-31.0.1.an8!
+libgcrypt 1.8.5-8.0.1.an8
+libselinux 2.9-10.an8
+libsolv 0.7.20-7.0.1.an8
+libssh 0.9.6-17.0.1.an8
+libstdc++ 8.5.0-24.0.1.an8 8.5.0-31.0.1.an8!
+libtirpc 1.3.3-9.0.1.an8
+libxcrypt 4.1.1-6.0.3.an8
+libxml2 2.9.7-21.0.1.an8.10 2.9.7-21.0.1.an8.11
+libzstd 1.5.5-1.0.1.an8 1.5.5-1.0.1.an8.1!
+linux-firmware 20250325-130.git710a336b.an8 all
+logrotate 3.14.0-6.0.2.an8
+lsof 4.93.2-1.0.1.an8
+lua-libs 5.3.4-12.0.2.an8
+lz4-libs 1.9.4-1.an8
+man-db 2.7.6.1-18.0.1.an8
+ncurses 6.1-10.20180224.0.1.an8
+ncurses-libs 6.1-10.20180224.0.1.an8
+net-tools 2.0-0.52.20160912git.an8
+NetworkManager 1:1.40.16-21.0.1.an8
+NetworkManager-libnm 1:1.40.16-21.0.1.an8
+nftables 1:1.0.4-7.an8
+openldap 2.4.46-21.an8
+openssh 8.0p1-33.0.1.an8 8.0p1-35.0.1.an8!
+openssh-clients 8.0p1-33.0.1.an8 8.0p1-35.0.1.an8!
+openssh-server 8.0p1-33.0.1.an8 8.0p1-35.0.1.an8!
+openssl 1:1.1.1k-18.0.1.an8 1:1.1.1k-19.0.1.an8!
+openssl-libs 1:1.1.1k-18.0.1.an8 1:1.1.1k-19.0.1.an8!
+p11-kit 0.23.22-2.an8
+pam 1.3.1-40.an8
+pciutils 3.8.0-1.0.1.an8
+pcre 8.42-6.0.1.an8
+pcre2 10.32-4.0.1.an8
+perl-interpreter 4:5.32.1-475.module+an8.10.0+11470+a35a5331
+platform-python 3.6.8-79.0.1.an8 3.6.8-82.0.1.an8!
+policycoreutils 2.9-26.an8
+polkit 0.115-15.an8.2
+popt 1.18-1.0.1.an8
+procps-ng 3.3.15-14.0.1.an8
+psmisc 23.1-5.0.1.an8
+python3-dnf 4.7.0-21.0.1.an8 all
+python3-libs 3.6.8-79.0.1.an8 3.6.8-82.0.1.an8!
+readline 7.0-10.0.1.an8
+rpm 4.14.3-32.0.2.an8 4.14.3-36.0.1.an8!
+rpm-libs 4.14.3-32.0.2.an8 4.14.3-36.0.1.an8!
+rsync 3.1.3-28.0.1.an8 3.1.3-30.0.1.an8!
+rsyslog 8.2102.0-15.an8.3 8.2102.0-15.an8.7!
+sed 4.5-5.0.1.an8
+selinux-policy 3.14.3-139.0.1.an8.2 all
+selinux-policy-targeted 3.14.3-139.0.1.an8.2 all
+setup 2.12.2-9.0.1.an8 all
+shadow-utils 2:4.6-23.0.1.an8
+sqlite-libs 3.26.0-21.an8 3.26.0-28.an8!
+sudo 1.9.5p2-2.0.1.an8
+systemd 239-82.0.4.an8.5
+systemd-libs 239-82.0.4.an8.5
+systemd-udev 239-82.0.4.an8.5
+tar 2:1.30-13.0.1.an8
+tuned 2.22.1-6.0.1.an8 all
+tzdata 2026b-1.0.1.an8 2026f-1.0.1.an8 all
+unzip 6.0-48.0.1.an8
+util-linux 2.32.1-48.0.1.an8 2.32.1-50.0.1.an8!
+vim-common 2:8.0.1763-32.0.1.an8 2:8.0.1763-34.0.1.an8!
+vim-enhanced 2:8.0.1763-32.0.1.an8 2:8.0.1763-34.0.1.an8!
+vim-minimal 2:8.0.1763-32.0.1.an8 2:8.0.1763-34.0.1.an8!
+wget 1.19.5-16.0.1.an8
+which 2.21-21.0.1.an8
+xfsprogs 5.0.0-12.0.1.an8 5.0.0-13.0.2.an8!
+xz 5.4.4-2.an8
+xz-libs 5.4.4-2.an8
+zip 3.0-23.0.1.an8
+zlib 1.2.11-25.0.1.an8
+[mes]
+nginx 1:1.24.0-3.0.1.module+an8.10.0+11564+54a88c73.9 1:1.24.0-3.0.2.module+an8.10.0+11566+bcf08ba1.9!
+nginx-filesystem 1:1.24.0-3.0.1.module+an8.10.0+11564+54a88c73.9 1:1.24.0-3.0.2.module+an8.10.0+11566+bcf08ba1.9! all
+java-1.8.0-openjdk-headless 1:1.8.0.502.b07-1.1.0.2.an8 1:1.8.0.512.b09-1.2.0.1.an8!
+tzdata-java 2026b-1.0.1.an8 2026f-1.0.1.an8 all
+lksctp-tools 1.0.18-3.el8
+postgresql 15.19-1.0.1.module+an8.10.0+11476+137ddbc1 15.20-1.0.1.module+an8.10.0+11584+b14e2df5!
+postgresql-server 15.19-1.0.1.module+an8.10.0+11476+137ddbc1 15.20-1.0.1.module+an8.10.0+11584+b14e2df5!
+libicu 60.3-2.0.2.an8
+uuid 1.6.2-43.0.1.an8
+[files]
+samba 4.19.4-16.an8
+samba-common 4.19.4-16.an8 all
+samba-common-libs 4.19.4-16.an8
+samba-common-tools 4.19.4-16.an8
+samba-libs 4.19.4-16.an8
+samba-client-libs 4.19.4-16.an8
+samba-dcerpc 4.19.4-16.an8
+libtalloc 2.4.1-0.an8
+libtdb 1.4.9-0.0.1.an8
+libtevent 0.16.0-0.an8
+libldb 2.8.0-1.0.1.an8
+cups-libs 1:2.2.6-68.0.1.an8 1:2.2.6-70.0.1.an8
+avahi-libs 0.7-27.0.1.an8.1
+nfs-utils 1:2.3.3-68.0.1.an8
+rpcbind 1.2.5-11.0.1.an8
+keyutils 1.5.10-9.an8
+libnfsidmap 1:2.3.3-68.0.1.an8
+quota 1:4.09-4.0.1.an8
+quota-nls 1:4.09-4.0.1.an8 all
+gssproxy 0.8.0-21.an8
+lmdb-libs 0.9.24-2.an8
+libverto-libev 0.3.2-2.an8

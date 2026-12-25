@@ -2,10 +2,10 @@
 # change the Chinese too, then run "pnpm zh:done". The commands come from
 # docs/install.md, the facts about the containers from
 # deploy/compose/demo/compose.yaml.
-title: Demo, Platypus
+title: Local demo, Platypus
 description: Start the Platypus server and three demo hosts in Docker containers, look around, and remove everything with one command.
-crumb: Demo
-h1: Demo
+crumb: Local demo
+h1: Local demo
 lead: The server and three demo hosts, all of them in containers. Nothing is installed on your computer, and one command removes it all.
 needs: 'You need Docker 28 or later with Docker Compose, about 230 MB of downloads and 500 MB of free memory. All settings are in <a href="{file}">one file</a> that you can read first.'
 start:
