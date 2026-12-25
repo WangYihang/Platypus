@@ -1,8 +1,10 @@
 package alerts
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -64,6 +66,37 @@ func TestDiskFilling(t *testing.T) {
 	// While nothing comes in, nobody knows.
 	w.look(midnight.Add(4 * day))
 	w.want(w.titles(storage.AlertOpen), dbFull)
+}
+
+// Two servers look at the disks and send at the same moment.
+func TestDiskFilling_TwoServers(t *testing.T) {
+	w, _, _ := growing(t, 1)
+	r := newReceiver(w)
+	r.ch(ChannelJSON, "", w.rule(storage.AlertDiskFilling))
+	both := func(first, second func(context.Context) error) {
+		t.Helper()
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for _, do := range []func(context.Context) error{first, second} {
+			wg.Go(func() {
+				<-start
+				if err := do(t.Context()); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+	}
+	both(w.e.Timer, w.engine().Timer)
+	w.now = w.now.Add(time.Minute)
+	both(r.sender.Send, r.server().Send)
+	if a := w.alerts(); len(a) != 1 || a[0].Title != dbFull || a[0].Count != 1 {
+		t.Fatalf("alerts = %+v", a)
+	}
+	if len(r.got) != 1 || strings.Count(string(r.got[0].raw), dbFull) != 1 {
+		t.Fatalf("%d messages: %+v", len(r.got), r.got)
+	}
 }
 
 func TestDiskFilling_Ends(t *testing.T) {
