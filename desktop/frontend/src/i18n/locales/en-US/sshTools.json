@@ -17,7 +17,7 @@
         "stepSetup": "1. Once on each computer: write the hosts into your SSH configuration",
         "signIn": "platypus-cli has to be <cli>signed in</cli>. Run it again when there are new hosts.",
         "stepConnect": "2. Connect",
-        "also": "In the same way: scp file {{host}}:/tmp/, or {{host}} in the list of VS Code Remote-SSH.",
+        "also": "In the same way: scp file {{host}}:folder/, or {{host}} in the list of VS Code Remote-SSH.",
         "name": "SSH cannot take the name {{host}}, so platypus-cli leaves this host out. An SSH name has letters, digits, dots, - and _ only: give the host such an alias.",
         "recorded": "Recorded, picture and input, by the same rules as terminals here: shells, and commands with a terminal. Not recorded: VS Code, scp, and commands without a terminal. The activity log has those, but not the names of files or what is done in VS Code.",
         "notRecorded": "Not recorded: a server administrator has turned recording off. The activity log has connections, commands and forwarded ports, but not what is typed in a shell, the names of files or what is done in VS Code.",

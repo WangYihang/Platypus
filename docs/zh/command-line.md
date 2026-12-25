@@ -146,7 +146,7 @@ shell 退出时它也结束，退出码相同。如果开启了录制，服务�
 
 `--container shop-web` 会在主机的[容器里](inventory/software.md#container-terminal)打开 shell，可以写容器名称或完整 ID：先尝试 `bash`，没有就用 `sh`。
 
-这里不能使用 `sz` 和 `rz`：请用 `cp`。
+这里不能使用 `sz` 和 `rz`：请用 `cp`。要使用自己的 `ssh`、`scp` 或 VS Code，请运行一次 [`platypus-cli ssh setup`](ssh-tools.md)。
 
 ## 在脚本中使用
 

@@ -1,6 +1,6 @@
 # Your own SSH tools for a host (#669)
 
-**Status: accepted**, for v2.5.0; the answers of the owner are at the end. "Tried" means: throwaway code, a real server and agent on Linux, OpenSSH 9.6 and VS Code 1.151.
+**Status: built**, for v2.5.0, see the [guide](../ssh-tools.md); the answers of the owner are at the end. "Tried" means: a real server and agent on Linux, OpenSSH 9.6 and VS Code 1.151.
 
 **In one sentence: `platypus-cli ssh setup` once, then `ssh web-01`, `scp`, `rsync`, `git` and VS Code work, as the user that your role names, on a host without an SSH server, an open port or a key.**
 
@@ -9,7 +9,7 @@
 ```console
 $ platypus-cli login https://platypus.example.com     # as today
 $ platypus-cli ssh setup
-Added 12 hosts of the project shop to ~/.ssh/config. Try: ssh web-01
+Your SSH configuration has 12 hosts of the project now. Try: ssh web-01
 Left out: db-1 (your SSH configuration has this name already), old-3 (two hosts have this name)
 
 $ ssh web-01
@@ -34,7 +34,7 @@ Host web-01 web-02 cache-01
 
 - **Names are those of Platypus**, written out, so VS Code shows them. After new hosts, run `setup` again.
 - **No host by mistake.** Profile and project are fixed in the entry. For a second project with a `web-01` too, `setup` leaves the name out and proposes `--prefix shop-`, which gives `ssh shop-web-01`.
-- **`User platypus` stands for the user of your role.** `ssh root@web-01` is refused with "your role decides the user: ssh web-01", instead of being somebody else silently.
+- **`User platypus` stands for the user of your role.** `ssh root@web-01` is refused with "on this host you are deploy, as your role decides", instead of being somebody else silently.
 - **No question about a host key.** Platypus knows the host by the agent's certificate, so a key of SSH adds nothing.
 
 ## The choice: an SSH server inside the agent
@@ -69,7 +69,11 @@ would each need a way of their own to the host, and still a new agent.
 | Host hidden from the member by tag; member removed while connected | "not found"; cut after 14 s, no process left |
 | An agent of today | Refused. The real text will be "upgrade the agent" |
 
-**Not tried**: macOS and Windows as the user's computer, macOS and BSD as a host (it compiles), Windows as a host, losing a tag while connected.
+**Windows** (Server 2022 in a virtual machine). As a host: command, exit code, terminal, new window size, Ctrl+C, a recording, `scp`, `sftp`
+and VS Code work, and nothing is left after a cut. VS Code walks up from its script to a process named `sshd` and waits for ever without one: so
+the agent runs a connection there from a copy of itself with that name. As the user's computer: `ssh` and `scp` of Windows work.
+
+**Not tried**: macOS as the user's computer, macOS and BSD as a host (it compiles), VS Code that runs on Windows, losing a tag while connected (the code is that of terminals).
 
 ## Rights and limits
 

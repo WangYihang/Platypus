@@ -66,6 +66,9 @@ $ ssh web-01
 `win-01:C:/logs/app.log`；在 `sftp` 里要写 `/C:/logs`。除非自己安装，否则没有 `rsync`。
 指定了主机用户的角色会被拒绝，与终端相同。
 
+VS Code 也可以使用。它在 Windows 上会查找名为 `sshd` 的进程，所以 agent 用数据目录中的
+`ssh\sshd.exe` 处理连接。这是 agent 自己的副本，第一次连接时创建，删除 agent 时一起删除，不监听任何端口。
+
 ## 哪些会录像，哪些不会
 
 如果服务端[录制终端](terminal.md#录像)，`ssh` 里带终端的内容也会以同样的方式录制：shell，以及用 `ssh -t` 运行的命令，

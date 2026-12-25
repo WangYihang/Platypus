@@ -71,6 +71,10 @@ You need the same permission, `hosts:exec`, and you reach the hosts that you see
 takes paths as `win-01:C:/logs/app.log`; within `sftp` write `/C:/logs`. There is no `rsync`, unless
 you install one. A role that names a user of the hosts is refused, as for terminals.
 
+VS Code works too. It looks on Windows for a process with the name `sshd`, so the agent runs a
+connection as `ssh\sshd.exe` in its data directory. That is a copy of the agent, made at the first
+connection and deleted with the agent. It listens on no port.
+
 ## What is recorded, and what is not
 
 If the server [records terminals](terminal.md#recordings), it records in the same way what has a terminal in

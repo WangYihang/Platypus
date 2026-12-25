@@ -230,7 +230,9 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
 			TCPConnect:   forwarding(opts),
-			SSH:          sshserve.Serve,
+			SSH: func(ctx context.Context, stream io.ReadWriteCloser) error {
+				return sshserve.Serve(ctx, identityDir, stream)
+			},
 			Terminals:    pluginRegistry.HasTerminals,
 			DiskSpace:    disks.Handle,
 			End:          end.Handle,

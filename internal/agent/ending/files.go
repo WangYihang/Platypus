@@ -33,6 +33,7 @@ var made = []string{
 	identity + "/server_keys", identity + "/tls_ca.crt",
 	"bin/platypus-agent", "bin/platypus-agent.bak", "bin/platypus-agent.new", "bin/platypus-agent.[0-9]*.new",
 	"bin/platypus-agent.exe", "bin/platypus-agent.exe.bak", "bin/platypus-agent.exe.new", "bin/platypus-agent.exe.[0-9]*.new",
+	"ssh/sshd.exe", // see sshserve
 	"plugins/catalog.json", "plugins/publishers/*.pub",
 	"plugins/installed/*/*/plugin.yaml", "plugins/installed/*/*/*.wasm", "plugins/installed/*/*/*.wasm.minisig",
 	"plugins/installed/*/state/kv/*", "plugins/quarantine/*/*",

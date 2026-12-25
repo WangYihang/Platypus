@@ -113,7 +113,7 @@ func newHost(t *testing.T, as *runas.User) *host {
 			h.links = append(h.links, server)
 			h.mu.Unlock()
 			h.served.Go(func() {
-				if err := Serve(ctx, agent); err != nil {
+				if err := Serve(ctx, "", agent); err != nil {
 					t.Errorf("Serve: %v", err)
 					_ = agent.Close()
 				}

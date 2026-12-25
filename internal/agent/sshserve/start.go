@@ -8,8 +8,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/runas"
@@ -29,9 +31,10 @@ const maxSaid = 4 << 10
 
 // Serve joins the stream to a new process that speaks SSH, as the user of the
 // call or as the agent. It returns once the process and what that started have
-// ended. An error is why it did not begin; nothing was sent then.
-func Serve(ctx context.Context, stream io.ReadWriteCloser) error {
-	cmd, err := ownProgram(ctx)
+// ended. An error is why it did not begin; nothing was sent then. data is the
+// directory of the agent.
+func Serve(ctx context.Context, data string, stream io.ReadWriteCloser) error {
+	cmd, err := ownProgram(ctx, data)
 	if err != nil {
 		return err
 	}
@@ -95,7 +98,7 @@ func Serve(ctx context.Context, stream io.ReadWriteCloser) error {
 }
 
 // ownProgram is this program, to be started for one connection.
-func ownProgram(ctx context.Context) (*exec.Cmd, error) {
+func ownProgram(ctx context.Context, data string) (*exec.Cmd, error) {
 	self, err := os.Executable()
 	if runtime.GOOS == "linux" {
 		// Also when the file was deleted or replaced by a newer agent.
@@ -103,6 +106,13 @@ func ownProgram(ctx context.Context) (*exec.Cmd, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if runtime.GOOS == "windows" {
+		if sshd, err := asSSHD(self, data); err == nil {
+			self = sshd
+		} else {
+			log.Warn("ssh: VS Code will not connect, as this program has no copy with the name it looks for: %v", err)
+		}
 	}
 	cmd := exec.Command(self, Command) //nolint:gosec // G204: this program
 	cmd.Args[0] = "platypus-agent"
@@ -114,6 +124,50 @@ func ownProgram(ctx context.Context) (*exec.Cmd, error) {
 		cmd.Args = append(cmd.Args, ids...)
 	}
 	return cmd, nil
+}
+
+var copying sync.Mutex
+
+// asSSHD is a copy of the program self with the name sshd.exe. VS Code looks
+// on Windows for the process of this name that started it, to end with it, and
+// waits for ever without one. It is no link: Windows would not delete that
+// while the agent runs, so it would stay when the agent is removed.
+func asSSHD(self, data string) (string, error) {
+	copying.Lock()
+	defer copying.Unlock()
+	own, err := os.Stat(self)
+	if err != nil {
+		return "", err
+	}
+	name := filepath.Join(data, "ssh", "sshd.exe")
+	if have, err := os.Stat(name); err == nil && have.Size() == own.Size() && have.ModTime().Equal(own.ModTime()) {
+		return name, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+		return "", err
+	}
+	from, err := os.Open(self) //nolint:gosec // G304: this program
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = from.Close() }()
+	tmp := name + ".tmp"
+	to, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o700) //nolint:gosec // G304: in the directory of the agent
+	if err != nil {
+		return "", err
+	}
+	_, err = io.Copy(to, from)
+	if err = errors.Join(err, to.Close()); err == nil {
+		err = os.Chtimes(tmp, own.ModTime(), own.ModTime())
+	}
+	if err == nil {
+		err = os.Rename(tmp, name)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	return name, nil
 }
 
 // firstBytes keeps the begin of what is written to it.
