@@ -246,10 +246,10 @@ func (r *directRun) serve(req *v2pb.DirectRequest) {
 	}
 	answer := directAnswerJSON{Key: first.GetKey(), Secret: req.Secret}
 	answer.Seen, answer.Own = theirs.For(mine, hostIP).Strings()
-	r.out.send(answer)
-
+	// Before the answer: a client may leave the server's way as soon as it has it.
 	r.deps.directs.add(r)
 	defer r.deps.directs.remove(r)
+	r.out.send(answer)
 	r.out.send(directAnswerJSON{Ended: r.follow(ctx, laterReports(streamCtx, stream))})
 }
 

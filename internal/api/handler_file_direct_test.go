@@ -226,6 +226,16 @@ func (e *directEnv) download() (id string, leave context.CancelFunc) {
 	return res.Header.Get(transferIDHeader), leave
 }
 
+// handedOver waits until the download runs on its direct connection.
+func (e *directEnv) handedOver(id string) {
+	e.t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); !e.cancels.Runs(id); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			e.t.Fatal("the direct connection did not take the download over")
+		}
+	}
+}
+
 func (e *directEnv) wait(id, status string) *storage.FileTransfer {
 	e.t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
@@ -316,9 +326,7 @@ func TestDirectDownloadBreaks(t *testing.T) {
 			i := e.connect("/fs/read/direct?path=/f&transfer=" + id)
 			leave()
 			i.readFrom(t, 0)
-			for !e.cancels.Runs(id) {
-				time.Sleep(time.Millisecond)
-			}
+			e.handedOver(id)
 			for ft := e.wait(id, storage.TransferStatusRunning); ft.BytesTransferred < int64(len(e.content)); ft = e.wait(id, storage.TransferStatusRunning) {
 				time.Sleep(5 * time.Millisecond) // until the row is the connection's
 			}
@@ -340,9 +348,7 @@ func TestDirectDownloadWhenTheServerStops(t *testing.T) {
 	i := e.connect("/fs/read/direct?path=/f&transfer=" + id)
 	leave()
 	i.readFrom(t, 0)
-	for !e.cancels.Runs(id) {
-		time.Sleep(time.Millisecond)
-	}
+	e.handedOver(id)
 	sess, _, _ := e.links.GetLocal(e.AgentID)
 	sess.BeginMove()
 	_ = sess.Close()
