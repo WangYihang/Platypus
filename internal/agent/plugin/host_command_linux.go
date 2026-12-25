@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"os/user"
 	"strconv"
-	"strings"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -76,100 +75,35 @@ func interpreterOf(program *os.File) (string, []string, error) {
 	return scriptInterpreter(head[:n])
 }
 
-const maxLinks = 40 // as the kernel
-
-// openRootOnly opens an absolute path one component at a time, and checks each
-// directory and link by the handle it goes on with. Only root may be able to
-// change any of them, or the program at the end.
+// openRootOnly opens an absolute path, and checks each directory and link by the
+// handle it goes on with. Only root may be able to change any of them, or the
+// program at the end.
 func openRootOnly(name string) (*os.File, error) {
-	root, _, err := openChecked(unix.AT_FDCWD, "/")
+	w := pathWalk{visit: func(_ int, st *unix.Stat_t) error { return onlyRootWrites(st) }}
+	defer w.close()
+	last, err := w.to(name)
+	if errors.Is(err, unix.ENOTDIR) {
+		err = fmt.Errorf("%w: %s is not a program", errUnsafeProgram, name)
+	}
 	if err != nil {
 		return nil, err
 	}
-	w := rootWalk{dirs: []*os.File{root}, rest: strings.Split(name, "/")}
-	defer func() { w.leave(0) }()
-	for len(w.rest) > 0 && w.links <= maxLinks {
-		program, err := w.step()
-		if program != nil || err != nil {
-			return program, err
-		}
-	}
-	return nil, fmt.Errorf("%w: %s is not a program", errUnsafeProgram, name)
-}
-
-type rootWalk struct {
-	dirs  []*os.File // from / to the current one, for ".." in a link
-	rest  []string
-	links int
-}
-
-// leave closes all directories after the first n.
-func (w *rootWalk) leave(n int) {
-	for _, d := range w.dirs[n:] {
-		_ = d.Close()
-	}
-	w.dirs = w.dirs[:n]
-}
-
-// step goes one component on. It returns the program when it is there.
-func (w *rootWalk) step() (*os.File, error) {
-	part := w.rest[0]
-	w.rest = w.rest[1:]
-	switch part {
-	case "", ".":
-		return nil, nil
-	case "..":
-		w.leave(max(1, len(w.dirs)-1))
-		return nil, nil
-	}
-	f, kind, err := openChecked(int(w.dirs[len(w.dirs)-1].Fd()), part)
+	fd, err := openatRetry(w.dir, last, unix.O_PATH|unix.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil, err
-	}
-	switch {
-	case kind == unix.S_IFDIR:
-		w.dirs = append(w.dirs, f)
-		return nil, nil
-	case kind == unix.S_IFREG && len(w.rest) == 0:
-		return f, nil
-	}
-	defer func() { _ = f.Close() }()
-	if kind != unix.S_IFLNK {
-		return nil, fmt.Errorf("%w: %s is not a program", errUnsafeProgram, part)
-	}
-	return nil, w.follow(f)
-}
-
-func (w *rootWalk) follow(link *os.File) error {
-	target := make([]byte, unix.PathMax)
-	n, err := unix.Readlinkat(int(link.Fd()), "", target)
-	if err != nil {
-		return fmt.Errorf("%w: link %s: %w", errUnsafeProgram, link.Name(), err)
-	}
-	if n > 0 && target[0] == '/' {
-		w.leave(1)
-	}
-	w.links++
-	w.rest = append(strings.Split(string(target[:n]), "/"), w.rest...)
-	return nil
-}
-
-// openChecked opens name in the directory at, without following it, and says
-// what it is.
-func openChecked(at int, name string) (f *os.File, kind uint32, err error) {
-	fd, err := unix.Openat(at, name, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-	if err != nil {
-		return nil, 0, &os.PathError{Op: "open", Path: name, Err: err}
 	}
 	var st unix.Stat_t
 	if err = unix.Fstat(fd, &st); err == nil {
 		err = onlyRootWrites(&st)
 	}
+	if err == nil && st.Mode&unix.S_IFMT != unix.S_IFREG {
+		err = fmt.Errorf("%w: %s is not a program", errUnsafeProgram, name)
+	}
 	if err != nil {
 		_ = unix.Close(fd)
-		return nil, 0, fmt.Errorf("%s: %w", name, err)
+		return nil, err
 	}
-	return os.NewFile(uintptr(fd), name), st.Mode & unix.S_IFMT, nil
+	return os.NewFile(uintptr(fd), name), nil
 }
 
 // onlyRootWrites refuses what somebody else can change, and a program that

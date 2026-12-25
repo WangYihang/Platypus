@@ -13,6 +13,7 @@ user, or not at all.**
 
 - It is only as strong as the user: `sudo` rules or membership in the group `docker` can make that user root.
 - It does not hide what the agent collects: inventory and command history keep [their permissions](../permissions.md).
+  In a home they read the files of that user. A link there is followed [only to what the user has too, or everybody may read](../plugins/SECURITY.md#path-allowlist-semantics-fsread).
 - It does not ask PAM, so it does not see that an account is locked or expired.
 
 ## How the agent switches

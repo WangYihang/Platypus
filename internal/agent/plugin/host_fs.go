@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -539,11 +540,12 @@ func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, st
 
 // openFSRead checks path against the fs.read allowlist and opens it.
 func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
-	clean, err := pctx.checkFSReadPath(path)
+	t, err := pctx.findFSRead(path)
 	if err != nil {
 		return nil, unresolvedAs("open", err)
 	}
-	f, err := openFileChecked(clean, pctx.fsReadAllowed)
+	defer t.close()
+	f, err := t.open(pctx.fsReadAllowed)
 	if err != nil {
 		return nil, fmt.Errorf("open: %w", err)
 	}
@@ -553,37 +555,43 @@ func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
 // openFSDir checks path against the fs.read allowlist and opens it as a
 // directory. It also returns the resolved path.
 func (pctx *pluginCtx) openFSDir(path string) (*fsDir, string, error) {
-	clean, err := pctx.checkFSReadPath(path)
+	t, err := pctx.findFSRead(path)
 	if err != nil {
 		return nil, "", unresolvedAs("readdir", err)
 	}
-	d, err := openDirChecked(clean, pctx.fsReadAllowed)
+	defer t.close()
+	d, err := t.openDir(pctx.fsReadAllowed)
 	if err != nil {
 		return nil, "", fmt.Errorf("readdir: %w", err)
 	}
-	return d, clean, nil
+	return d, t.path, nil
 }
 
 // statFS checks path against the fs.read allowlist and stats what it
 // resolves to. A link that does not resolve is reported itself, when it
 // is in the allowlist: that is what a listing says about it too.
 func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
-	clean, err := pctx.checkFSReadPath(path)
+	t, err := pctx.findFSRead(path)
 	if isUnresolved(err) {
 		if link, lerr := pctx.checkFSReadlinkPath(path); lerr == nil {
-			clean, err = link, nil
+			st, err := lstatChecked(link, pctx.fsReadAllowed)
+			if err != nil {
+				return nil, fmt.Errorf("stat: %w", err)
+			}
+			return st, nil
 		}
 	}
 	if err != nil {
 		return nil, unresolvedAs("stat", err)
 	}
-	st, err := lstatChecked(clean, pctx.fsReadAllowed)
+	defer t.close()
+	st, err := t.lstat(pctx.fsReadAllowed)
 	if err != nil {
 		return nil, fmt.Errorf("stat: %w", err)
 	}
 	if st.Mode()&fs.ModeIrregular != 0 {
 		// EvalSymlinks follows no junctions, opening one does.
-		if f, err := openFileChecked(clean, pctx.fsReadAllowed); err == nil {
+		if f, err := t.open(pctx.fsReadAllowed); err == nil {
 			defer f.Close()
 			if followed, err := f.Stat(); err == nil {
 				return followed, nil
@@ -608,7 +616,7 @@ func (pctx *pluginCtx) statEntry(path string) (fsListEntry, error) {
 	}), nil
 }
 
-// isUnresolved reports whether err is checkFSReadPath's answer for a
+// isUnresolved reports whether err is findFSRead's answer for a
 // path in the allowlist that does not resolve.
 func isUnresolved(err error) bool {
 	var pe *fs.PathError
@@ -669,8 +677,8 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	return okData(fsReadlinkResult{Target: target})
 }
 
-// checkFSReadlinkPath is checkFSReadPath for host_fs_readlink, which reads the
-// link itself. checkFSReadPath would judge the target instead. Here:
+// checkFSReadlinkPath is findFSRead for host_fs_readlink, which reads the
+// link itself. findFSRead would judge the target instead. Here:
 //
 //   - the path must be absolute, and ".." can only climb within the string
 //     ("/allowed/../etc/x" is "/etc/x");
@@ -703,41 +711,52 @@ func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
 	return notOfAgent(link)
 }
 
-// checkFSReadPath resolves path with all its links and returns it if that is
+// findFSRead resolves path with all its links and returns what is there if that is
 // inside the allowlist: a link from /etc/nginx/foo to /etc/shadow is refused
 // although /etc/nginx is allowed.
 //
-// The result is for the *Checked functions in host_fs_at.go, which open it
-// without following links again. For a path that does not resolve, usually
-// because it does not exist, the error says so (isUnresolved) instead of
-// "denied", if the path as given is inside the allowlist.
-func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
+// The caller closes the result. It opens what was found, without following links
+// again, and refuses some of what a user of the host linked to (see fsTarget),
+// except to a plugin that may read everything anyway.
+//
+// For a path that does not resolve, usually because it does not exist, the error
+// says so (isUnresolved) instead of "denied", if the path as given is inside the
+// allowlist.
+func (pctx *pluginCtx) findFSRead(path string) (*fsTarget, error) {
 	if pctx.manifest.Capabilities.FSRead == nil {
-		return "", errors.New("capability_denied: fs.read (no manifest spec)")
+		return nil, errors.New("capability_denied: fs.read (no manifest spec)")
 	}
 	if !filepath.IsAbs(path) {
-		return "", errors.New("path_not_absolute")
+		return nil, errors.New("path_not_absolute")
 	}
 	clean := pctx.procPath(filepath.Clean(path))
-	resolved, err := filepath.EvalSymlinks(clean)
+	t, err := targetOf(clean)
 	if err != nil {
 		if !pctx.fsReadAllowed(clean) {
-			return "", errors.New("capability_denied: path_not_in_allowlist")
+			return nil, errors.New("capability_denied: path_not_in_allowlist")
 		}
 		if resolvesByFinalPath && !errors.Is(err, fs.ErrNotExist) {
-			return clean, nil
+			return &fsTarget{path: clean}, nil
 		}
 		// The error names the component that failed, which can be a
 		// link's target; report the requested path only.
 		if pe, ok := errors.AsType[*fs.PathError](err); ok {
 			err = pe.Err
 		}
-		return "", &fs.PathError{Op: "open", Path: clean, Err: err}
+		return nil, &fs.PathError{Op: "open", Path: clean, Err: err}
 	}
-	if pctx.fsReadAllowed(resolved) {
-		return notOfAgent(resolved)
+	if pctx.fsReadAllowed(t.path) {
+		if _, err := notOfAgent(t.path); err != nil {
+			t.close()
+			return nil, err
+		}
+		if slices.Contains(pctx.manifest.Capabilities.FSRead.Paths, "/") {
+			t.anyOwner()
+		}
+		return t, nil
 	}
-	return "", errors.New("capability_denied: path_not_in_allowlist")
+	t.close()
+	return nil, errors.New("capability_denied: path_not_in_allowlist")
 }
 
 // procPath maps a cleaned /proc path into pctx.procRoot when the test

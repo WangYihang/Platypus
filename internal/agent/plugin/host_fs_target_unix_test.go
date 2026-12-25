@@ -1,0 +1,208 @@
+//go:build !windows
+
+package plugin
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	anna = 4201
+	ben  = 4202
+)
+
+// home is a directory of anna, in one that the agent's user has.
+type home struct {
+	t         *testing.T
+	top, anna string
+	pctx      *pluginCtx
+}
+
+func newHome(t *testing.T) *home {
+	t.Helper()
+	if os.Geteuid() != 0 {
+		t.Skip("needs root, to make files of others")
+	}
+	// Not below t.TempDir, which nobody else may enter.
+	top, err := os.MkdirTemp("/var/tmp", "home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(top) })
+	top = mustEval(t, top)
+	h := &home{t: t, top: top, anna: filepath.Join(top, "anna"), pctx: rwCtx(top)}
+	h.must(os.Chmod(top, 0o755))
+	h.dir("anna", anna, 0o755)
+	return h
+}
+
+func (h *home) must(err error) {
+	h.t.Helper()
+	if err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *home) dir(name string, uid int, mode os.FileMode) string {
+	h.t.Helper()
+	p := filepath.Join(h.top, name)
+	h.must(os.Mkdir(p, 0o700))
+	h.must(os.Chown(p, uid, uid))
+	h.must(os.Chmod(p, mode))
+	return p
+}
+
+func (h *home) file(name string, uid int, mode os.FileMode) string {
+	h.t.Helper()
+	p := seed(h.t, filepath.Join(h.top, name), "text")
+	h.must(os.Chown(p, uid, uid))
+	h.must(os.Chmod(p, mode))
+	return p
+}
+
+func (h *home) link(target, name string, uid int) string {
+	h.t.Helper()
+	p := symlink(h.t, target, filepath.Join(h.top, name))
+	h.must(os.Lchown(p, uid, uid))
+	return p
+}
+
+func (h *home) reads(path string, want bool) {
+	h.t.Helper()
+	f, err := h.pctx.openFSRead(path)
+	if err == nil {
+		_ = f.Close()
+	}
+	if (err == nil) != want || err != nil && !errors.Is(err, errOthersFile) {
+		h.t.Errorf("read %s: %v, want it read %v", path, err, want)
+	}
+	if err != nil && strings.Contains(err.Error(), h.top) {
+		h.t.Errorf("%v says where the link leads", err)
+	}
+}
+
+func TestLinksOfUsers(t *testing.T) {
+	h := newHome(t)
+	h.dir("closed", 0, 0o700)
+	private, shared := h.file("private", 0, 0o600), h.file("shared", 0, 0o644)
+	below, bens := h.file("closed/shared", 0, 0o644), h.file("bens", ben, 0o640)
+	own, conf := h.file("own", anna, 0o600), h.dir("conf", 0, 0o700)
+	h.file("conf/f", 0, 0o644)
+
+	h.reads(h.link(own, "anna/own", anna), true)
+	h.reads(h.link(shared, "anna/shared", anna), true)
+	h.reads(h.link(private, "anna/private", anna), false)
+	h.reads(h.link(below, "anna/below", anna), false)
+	h.reads(h.link(bens, "anna/bens", anna), false)
+	h.reads(h.link("../closed/../private", "anna/up", anna), false)
+	h.reads(filepath.Join(h.link(conf, "anna/.config", anna), "f"), false)
+	// Through a link of root, and one of ben.
+	h.link("../anna/private", "conf/again", 0)
+	h.reads(filepath.Join(conf, "again"), false)
+	h.link(own, "bens-link", ben)
+	h.reads(h.link("../bens-link", "anna/both", anna), false)
+	// Links of root, as /home may be one, and files of root without a link.
+	h.reads(h.link(private, "anna/roots-link", 0), true)
+	h.reads(filepath.Join(h.link("anna", "house", 0), "own"), true)
+	h.reads(h.file("anna/roots-file", 0, 0o600), true)
+
+	if _, err := h.pctx.statFS(filepath.Join(h.anna, "private")); err != nil {
+		t.Errorf("everybody may stat it: %v", err)
+	}
+	if _, err := h.pctx.statFS(filepath.Join(h.anna, "below")); !errors.Is(err, errOthersFile) {
+		t.Errorf("stat below a closed directory: %v", err)
+	}
+	if _, _, err := h.pctx.openFSDir(filepath.Join(h.anna, ".config")); !errors.Is(err, errOthersFile) {
+		t.Errorf("list: %v", err)
+	}
+	if d, _, err := h.pctx.openFSDir(h.link(h.dir("open", 0, 0o755), "anna/open", anna)); err != nil {
+		t.Errorf("list for everybody: %v", err)
+	} else {
+		_ = d.Close()
+	}
+	// The file manager may read everything anyway.
+	h.pctx = rwCtx("/")
+	h.reads(filepath.Join(h.anna, "private"), true)
+}
+
+func TestSecondNamesOfFiles(t *testing.T) {
+	h := newHome(t)
+	private, shared := h.file("private", 0, 0o600), h.file("shared", 0, 0o644)
+	name := func(of, as string) string {
+		p := filepath.Join(h.top, as)
+		h.must(os.Link(of, p))
+		return p
+	}
+	h.reads(name(private, "anna/private"), false)
+	h.reads(name(shared, "anna/shared"), true)
+	own := h.file("anna/own", anna, 0o600)
+	h.reads(name(own, "anna/own2"), true)
+	h.dir("tmp", 0, os.ModeSticky|0o777)
+	h.reads(name(private, "tmp/private"), false)
+	// Only root can have made this one.
+	h.reads(private, true)
+}
+
+// While anna changes a link, a read gets what it may or nothing.
+func TestLinksThatChange(t *testing.T) {
+	h := newHome(t)
+	private, own := h.file("private", 0, 0o600), filepath.Join(h.anna, "own")
+	h.must(os.WriteFile(own, []byte("mine"), 0o600))
+	h.must(os.Chown(own, anna, anna))
+	path := h.link(own, "anna/f", anna)
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		tmp := path + ".new"
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			switch i % 3 {
+			case 0:
+				_ = os.Symlink(private, tmp)
+			case 1:
+				_ = os.Symlink(own, tmp)
+			case 2:
+				_ = os.WriteFile(tmp, []byte("mine"), 0o600)
+				_ = os.Chown(tmp, anna, anna)
+			}
+			_ = os.Lchown(tmp, anna, anna)
+			_ = os.Rename(tmp, path)
+		}
+	}()
+	read := 0
+	for range 20_000 {
+		f, err := h.pctx.openFSRead(path)
+		if err != nil {
+			continue
+		}
+		read++
+		if got := readAll(t, f, nil); got == "text" {
+			t.Error("read the file of root")
+			break
+		}
+	}
+	close(stop)
+	<-done
+	if read == 0 {
+		t.Error("never read anything")
+	}
+}
+
+func TestPathWalk_Loop(t *testing.T) {
+	f := newFSAtFixture(t)
+	symlink(t, "b", filepath.Join(f.allowed, "a"))
+	symlink(t, "a", filepath.Join(f.allowed, "b"))
+	if _, err := f.pctx.openFSRead(filepath.Join(f.allowed, "a")); !errors.Is(err, unix.ELOOP) {
+		t.Errorf("got %v", err)
+	}
+}
