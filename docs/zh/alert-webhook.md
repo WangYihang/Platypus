@@ -440,7 +440,7 @@ webhook 用 `POST` 发送每条消息：
 | `automatic` | `host.approved`，值为 `true` 表示由令牌自动批准 |
 | `task` | `bulk_task.ended`。`result` 是 `succeeded`（全部主机成功）、`partial`（部分成功）、`failed`（全部失败）或 `cancelled`；`hosts` 是各种状态的主机数 |
 | `plugin`（`id`、`version`、`from_version`） | `plugin.*` |
-| `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token` 或 `install_command` |
+| `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token`、`install_command` 或 `join_key` |
 | `inspection`（`id`、`run_id`、`name`、`result`、`hosts`、`hosts_failed`、`newly_failed`、`fixed`） | `inspection.ended`。`result` 是 `finished`；如果没等到最后一台主机完成就放弃了，则是 `failed`。`newly_failed` 和 `fixed` 是和上一次运行相比，新失败和已修复的检查数，每台主机上的每个检查项算一个 |
 
 ### 每周摘要

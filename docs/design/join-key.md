@@ -73,7 +73,7 @@ join key nobody reaches the sign-in page or the API through a host. This is less
 | Size | 64 KiB there, 128 KiB back |
 | Time | 10 s to prove, 30 s in all |
 | At once | 16 of them; they never take the place of a host that is carried |
-| Rate | 120 requests to the server in a minute. Questions: 4 a second from one address, 50 in all, and nothing is answered before the MAC fits. The answer is shorter than the question |
+| Rate | 120 requests to the server in a minute. Questions: 4 a second from one address, 500 a second checked and 50 answered in all, and nothing is answered before the MAC fits. The answer is shorter than the question |
 | Who | Only while its own link is up, only for doors that the server told it, only in its own networks (UDP) |
 | Without a door | 256 connections, 32 of one address, 10 s, as before |
 
@@ -130,7 +130,10 @@ up, wrong network, switched off) is said in words. It is tried again all the sam
 
 - **One network segment only.** The question is a multicast packet for IPv4 that no router passes on. **AWS, Azure and Google
   Cloud do not pass on multicast or not by default**, nor do many wireless networks and overlay networks of containers. There the addresses in the key are needed, with TCP port 7420 open to them.
-- Somebody in the network can flood hosts or new hosts so that joining takes longer, and can see that and when it happens.
+- Somebody in the network can flood hosts or new hosts so that joining takes longer, and can see that and when it happens. A recorded
+  question that is sent again, with many false addresses, uses up the answers of a host for that second. The fixed addresses in a key do not need any.
+- The firewall of a new host has to let the answer in: it comes from the address of the host, not from the multicast address.
+- **An expired certificate** is renewed with the key only when the agent starts the next time.
 - **Whoever has the key can add machines of their own** until it ends: such a host has a certificate, is told the addresses of up to 256 hosts,
   and can offer to carry others. It cannot read their connections. Keep a key like a password.
 - On the command line the key can be seen by other users of the host. Use the file.
@@ -143,9 +146,28 @@ up, wrong network, switched off) is said in words. It is tried again all the sam
 |---|---|
 | `internal/joinkey` | The key as text, the door, the MACs: for both sides |
 | `internal/relay/join.go` | The host: answers questions, takes the request, limits |
-| `internal/agent/join` | The new host: rounds, search, proof, message |
+| `internal/relay/joiner.go` | The new host: the search, the proof, the way for the request |
+| `internal/agent/join` | The new host: rounds, pauses, what it says |
+| `internal/cmd/agent/join_key.go` | Where the key comes from; before anything else at the start |
 | `storage/join_keys.go`, migration 000155 | `join_keys`, `join_uses`, `projects.join_enabled` |
 | `operations/ops_join_keys.go` | Make, list, revoke, the switch |
+
+## Tried
+
+`scripts/join_nettest/run.py`, real programs in containers. The new hosts were in a network from which only one host reaches the server.
+
+| | |
+|---|---|
+| `platypus-agent join <key>` | Online at the first look; again after a restart with the same command |
+| 20 clones of one image, same hostname, at once | All online after 4.6 s, 20 identities, 20 uses. One more is told that the key was used up |
+| A stranger that answers falsely | No connection to it. What it saw is random; beside a real host, the new ones join as fast as without it |
+| The same stranger asks again what others asked | It gets true answers. The next new hosts do not believe them, as their questions are others |
+| A stranger floods a host: 1.4 million packets and 28,000 connections in 60 s | Five hosts join meanwhile, within a second. The host stays online with 51 MB, and answered 112 times |
+| Revoked, expired, switched off, used up, wrong network | Not joined. The first three get no answer, as in an empty network; the others are told why |
+| Killed three times while joining, 12 hosts | All online after the last start |
+| No multicast | It says what to check. With the address of a host in the key it joins |
+
+Not tried: real Windows and macOS machines (compiled and vetted only), real clouds, IPv6 only.
 
 ## Decisions
 
@@ -159,4 +181,5 @@ up, wrong network, switched off) is said in words. It is tried again all the sam
 | Read a key from a fixed path without being told | No | On Windows any user can create such a file |
 | Refusals end the agent | No | The host between could say so falsely |
 | Windows service | Keeps its own copy of the key in its private directory, joins by itself, and deletes the copy | Installing must not fail because nobody answers at that moment |
+| Commands of `platypus-cli` | None | It has none for enrollment. The API and its clients have everything |
 | Plugins of the key | Not in it: the required ones, more on the page of the host | Keeps the key and its dialog small |

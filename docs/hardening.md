@@ -153,6 +153,8 @@ network you trust.
 - [Hosts behind other hosts](hosts-behind-hosts.md) is off. Once it is on for the
   server and a project, every host of the project listens on port 7420: open it
   between the hosts only. An agent started with `--no-relay` never connects others.
+- [Join keys](join-key.md) are off. Once they are on for a project, whoever has a good key can add
+  machines to it without approval. Limit a key to your networks and to few days and hosts, and revoke it afterwards.
 - *Admin → Settings → Recordings* sets whether terminals and
   [desktops](remote-desktop.md#the-recording) are recorded. Changes are in the activity log; it can be downloaded.
 

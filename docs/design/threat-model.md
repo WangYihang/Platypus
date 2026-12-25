@@ -148,6 +148,7 @@ Marking does not stop an AI client from following such text (R-5).
 | LINK-4 | By default a new host does nothing until a person approves it. | `settings/keys.go:144-148`; `operations/ops_agents.go:97-105`. An agent whose host is not recorded waits too, `operations/ops_agents.go:218-244`. Checked again while the link is open, `operations/ops_agent_link.go:540-565` |
 | LINK-5 | Revoking a certificate ends its link, within 2 minutes at the latest. | [Agent link](../agent-link.md) |
 | LINK-6 | Only a replica with the shared secret joins the channel between servers. | `link/replica.go:42-113` |
+| LINK-7 | With a [join key](join-key.md) (#680, off by default, no approval) a new host enrolls only with the server of the key. A stranger in its network learns nothing of the key or project; the host in between learns only that it is a key of its project. | `joinkey/proof.go`, `relay/join.go`, `relay/joiner.go`. Newer than the review: not reviewed yet |
 
 ### Agent (A4, A7)
 

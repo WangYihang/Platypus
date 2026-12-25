@@ -174,7 +174,7 @@ To change
   as of the desktop app.
 - **what happens on a host**: `internal/agent`, or a plugin in
   `plugins/system`.
-- **what both ends share**: `internal/link`, `proto`.
+- **what both ends share**: `internal/link`, `internal/joinkey` (new hosts with a join key), `proto`.
 
 At the top:
 
@@ -206,7 +206,7 @@ In `internal`, besides `agent`:
 - who may do what: `authn`, `authz`, `user`, `optoken`, `secondfactor`,
   `enrollment`, `accessdoc` (a role or a token as JSON)
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `relay` (hosts that carry others), `core`, `cluster`, `drain`,
+- connections: `link`, `relay` (hosts that carry others), `joinkey` (a new host and the hosts of its project recognise each other), `core`, `cluster`, `drain`,
   `share` (who looks on at a terminal and may type), `forward` (port forwarding),
   `vpn` (the network card of `platypus-cli forward --vpn`),
   `ipranges` (address lists for checks)

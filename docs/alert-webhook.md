@@ -473,7 +473,7 @@ the lists rather than this field:
 | `automatic` | `host.approved`, `true` when its token approved it |
 | `task` | `bulk_task.ended`. `result` is `succeeded` (all hosts), `partial`, `failed` (none) or `cancelled`; `hosts` counts them by state |
 | `plugin` (`id`, `version`, `from_version`) | `plugin.*` |
-| `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token` or `install_command` |
+| `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token`, `install_command` or `join_key` |
 | `inspection` (`id`, `run_id`, `name`, `result`, `hosts`, `hosts_failed`, `newly_failed`, `fixed`) | `inspection.ended`. `result` is `finished`, or `failed` when the run was given up before the last host. `newly_failed` and `fixed` count checks on hosts against the run before |
 
 ### Weekly summary

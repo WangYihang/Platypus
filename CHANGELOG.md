@@ -54,6 +54,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   preview about an example or a real host. It has fields, `if` and the usual conditions, nothing that loops or calls. Fields on addresses
   and the note need their switch. In the API `host_template`, and `POST .../alert_channels/preview`. Migration 000143.
 
+### Added (v2.6.0)
+
+- (hosts) **New hosts join by themselves with a join key** (#680): `platypus-agent join <key>`, or `--join-key-file` in an image. No server address and no
+  approval: the new host finds a host of the project in its network and enrolls through it, or uses the server's address if the key has one. A key has an end and
+  a number of hosts, and optionally networks and tags; it is made, listed and revoked under *Hosts → Enrollment → Join keys*, and shown once. Off by default, a switch for each
+  project. Routes `/projects/{pid}/join_policy` and `/projects/{pid}/join-keys`. See [the guide](docs/join-key.md). Migration 000155.
+
 ### Changed (v2.3.0)
 
 - (terminal) The line above a terminal or a desktop that says what a colleague does to the host now says how it ended, and

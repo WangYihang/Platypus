@@ -149,7 +149,10 @@ Go 自己的 GOGC 变量对 agent 也有效。没有设置时，agent 用的是 
 | 命令行参数 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `--install-token` | `PLATYPUS_INSTALL_TOKEN` |  | **机密信息** 第一次运行时使用的安装令牌（PAT）；注册以后忽略。可以在前面带上服务端地址，写成 'host:port@&lt;token&gt;'，也可以是以 'pinst_' 开头的一整段安装信息。同时写了位置参数时，以它为准。 |
-| `<token>`（位置参数） |  |  | **机密信息** --install-token 的旧写法，已弃用；请用 --install-token 或 PLATYPUS_INSTALL_TOKEN。 |
+| `<token>`（位置参数） |  |  | **机密信息** --install-token 的旧写法，已弃用；请用 --install-token 或 PLATYPUS_INSTALL_TOKEN。也可以是 'join'，用其后的密钥加入，或直接是一个加入密钥。 |
+| `<key>`（位置参数） |  |  | **机密信息** 与 'join' 一起使用：加入密钥。 |
+| `--join-key` | `PLATYPUS_JOIN_KEY` |  | **机密信息** 网页界面中创建的加入密钥（pjoin_...）：agent 会在所在网络中查找项目的主机，或直接连接服务端，自行加入，并不断重试直到成功。与 'platypus-agent join KEY' 相同。加入以后忽略。 |
+| `--join-key-file` | `PLATYPUS_JOIN_KEY_FILE` |  | 从这个文件读取加入密钥，例如在镜像中。主机加入后不再需要。不能与 --join-key 同时使用。 |
 | `--install-token-file` | `PLATYPUS_INSTALL_TOKEN_FILE` |  | 从这个文件读取安装令牌（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和位置参数或 PLATYPUS_INSTALL_TOKEN 同时使用。 |
 | `--server` | `PLATYPUS_SERVER` |  | 服务端的地址。没有设置时，使用 --install-token 里带的地址（如果有），或者以前保存的地址。 |
 | `--server-key` | `PLATYPUS_SERVER_KEY` |  | 服务端的连接公钥（base64url），安装命令里会给出。密钥可能以连字符开头，请写作 `--server-key=KEY`。第一次注册时固定下来：不管中间有什么 TLS 代理，agent 只向持有这个密钥的服务端注册，也只和它连接。注册以后不再需要。 |
