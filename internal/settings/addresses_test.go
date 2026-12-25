@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
@@ -96,4 +97,22 @@ func TestQuickTunnelIsForgotten(t *testing.T) {
 	}
 	wantAddresses(t, start(b), c, "lan.test:443")
 	wantAddresses(t, start("fixed.test:443"), "fixed.test:443", "lan.test:443")
+}
+
+// A new quick tunnel is accepted also while a full disk keeps it from being stored.
+func TestQuickTunnelOnFullDisk(t *testing.T) {
+	db := newTestDB(t)
+	seedAdminUser(t, db, storage.SystemUserID)
+	ctx := context.Background()
+	r := settings.New(db, &config.Options{ExternalAddr: "a.trycloudflare.com:443"})
+	if err := r.ExternalAddrGiven(ctx); err != nil {
+		t.Fatal(err)
+	}
+	remember(t, r, "lan.test:443")
+	defer storagetest.BlockWrites(t, db)()
+	r = settings.New(db, &config.Options{ExternalAddr: "b.trycloudflare.com:443"})
+	if err := r.ExternalAddrGiven(ctx); err == nil {
+		t.Fatal("stored")
+	}
+	wantAddresses(t, r, "a.trycloudflare.com:443", "lan.test:443", "b.trycloudflare.com:443")
 }

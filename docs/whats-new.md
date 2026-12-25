@@ -21,7 +21,8 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **With several replicas, stop them all first.** This release cannot run beside v2.2.0.
 - **Scripts that set the weekly summary**: its time zone is now `time_zone` of the channel, and `weekly_summary.time_zone` is refused.
 - **Tokens and roles of your own that read the log of a plugin** need `hosts:logs` in place of `plugins:read`.
-- **The agents you have go on working**, with all that is on this page.
+- **The agents you have go on working**, with all that is on this page but one thing: to take
+  [a new address of the server](agent-link.md#the-server-gets-a-new-address), they need v2.3.0.
 - **No desktop app to download yet.** Use the web UI, or
   [build the app](../desktop/README.md#build) from the source.
 
@@ -66,6 +67,9 @@ No setting of a project has another default, so projects that you have and new o
 
 ### Running the server
 
+- [The server can get a new address](agent-link.md#the-server-gets-a-new-address), such as when the name of a Cloudflare quick tunnel changed. The web UI
+  asks whether to use it, and an install command gives it to the hosts, which keep their records.
+- With [a second address](agent-link.md#the-server-gets-a-new-address), hosts stay connected when one is lost.
 - [The server warns before its own disk is full](database.md#when-the-disk-of-the-server-is-full), and shows what takes the space.
   When it is full, hosts stay online and every page says what to do.
 - A server with hundreds of hosts [stops within its grace period](upgrading.md#what-the-server-does-on-sigterm).

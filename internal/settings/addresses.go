@@ -33,7 +33,7 @@ func (r *Registry) Addresses(ctx context.Context) []string {
 			return slices.Clone(*last)
 		}
 	}
-	if r.cfg != nil && r.cfg.ExternalAddr != "" && !hasAddress(list, r.cfg.ExternalAddr) && (len(list) == 0 || !quickTunnel(r.cfg.ExternalAddr)) {
+	if r.cfg != nil && r.cfg.ExternalAddr != "" && !hasAddress(list, r.cfg.ExternalAddr) && (len(list) == 0 || r.notStored.Load() || !quickTunnel(r.cfg.ExternalAddr)) {
 		list = append(list, r.cfg.ExternalAddr)
 	}
 	if err == nil {
@@ -81,6 +81,12 @@ func (r *Registry) RememberedAddresses(ctx context.Context, addr string) string 
 // the last start: who changes it wants it used, also after a change in the web
 // UI. The one before stays known, but for a quick tunnel.
 func (r *Registry) ExternalAddrGiven(ctx context.Context) error {
+	err := r.storeExternalAddr(ctx)
+	r.notStored.Store(err != nil)
+	return err
+}
+
+func (r *Registry) storeExternalAddr(ctx context.Context) error {
 	now, was := r.cfg.ExternalAddr, ""
 	if _, err := r.db.State(ctx, storage.StateExternalAddr, &was); err != nil || was == now {
 		return err

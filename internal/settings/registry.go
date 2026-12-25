@@ -32,6 +32,8 @@ type Registry struct {
 
 	// addresses is what Addresses last read.
 	addresses atomic.Pointer[[]string]
+	// notStored: --external-addr is new, but could not be stored.
+	notStored atomic.Bool
 	// told is what AddressesForAgents answers.
 	told struct {
 		sync.Mutex

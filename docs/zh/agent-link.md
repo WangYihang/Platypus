@@ -243,7 +243,7 @@ systemctl disable --now platypus-agent 2>/dev/null; pkill -u "$(id -u)" platypus
 
 | agent 的运行方式 | 处理方法 |
 |---|---|
-| 由安装命令启动，在后台运行 | 执行命令 |
+| 由安装命令启动，在后台运行 | 执行命令。macOS 上 v2.2.0 及更早版本的 agent 会提示需要修改的内容 |
 | systemd 服务 | 执行命令。v2.2.0 及更早版本的 agent 会提示需要修改的内容 |
 | Windows 服务 | 以管理员身份执行 Windows 命令 |
 | 在容器中运行 | 把容器的 `PLATYPUS_SERVER` 改为新地址，然后重新创建容器 |
@@ -252,10 +252,10 @@ systemctl disable --now platypus-agent 2>/dev/null; pkill -u "$(id -u)" platypus
 **配置两个地址后**，其中一个失效时无需处理。在*管理 → 服务端设置 → 服务端地址*中每行填写一个地址，
 例如隧道的地址和内网地址。服务端会把这些地址告诉所有已连接的 agent（v2.3.0 或更高版本），
 agent 无法连接其中一个时，会尝试下一个。新的安装命令使用第一个地址。
-**不再由您控制的地址应当移除**，否则主机会继续尝试连接它。
+**不再由你控制的地址应当移除**，否则主机会继续尝试连接它。
 
 **Cloudflare 快速隧道**（`trycloudflare.com`）在每次启动 `cloudflared` 时都会得到新的随机名称。
-这类名称被其他地址取代后，服务端会将其从列表中移除，因为它可能分配给他人；其他地址则会保留，直到您将其移除。
+这类名称被其他地址取代后，服务端会将其从列表中移除，因为它可能分配给他人；其他地址则会保留，直到你将其移除。
 如需固定名称，请使用自己的域名创建命名隧道：先执行 `cloudflared tunnel create`，再执行 `cloudflared tunnel route dns`。
 详见 [Cloudflare 文档](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)（英文）。
 

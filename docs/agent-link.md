@@ -355,7 +355,7 @@ server, nothing is changed.
 
 | The agent runs | What to do |
 |---|---|
-| in the background, from the install command | run the command |
+| in the background, from the install command | run the command. On macOS an agent of v2.2.0 or older says what to change instead |
 | as a systemd service | run the command. An agent of v2.2.0 or older says what to change instead |
 | as the Windows service | run the command for Windows as administrator |
 | in a container | set `PLATYPUS_SERVER` of the container to the new address and create it again |
