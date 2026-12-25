@@ -299,20 +299,27 @@ func TestInput(t *testing.T) {
 	dir := t.TempDir()
 	i, err := createInput(dir, func(string) {})
 	must(t, err)
-	i.pointer(5, 1, 1, 0)
-	i.pointer(20, 2, 2, 0) // too soon
-	i.pointer(30, 3, 3, 0) // but this is where it stays
-	i.key(400, true, 'x', 0, "x")
-	i.key(410, false, 'x', 0, "x")
-	i.key(420, true, 0xffe3, 0, "")
-	i.key(430, true, 0, 0x30, "")
-	i.key(440, false, 'x', 0x30, "x")
-	i.pointer(500, 4, 4, 1)
-	i.pointer(510, 4, 4, 0)
+	i.pointer(5, byOwner, 1, 1, 0)
+	i.pointer(20, byOwner, 2, 2, 0) // too soon
+	i.pointer(30, byOwner, 3, 3, 0) // but this is where it stays
+	i.key(400, byOwner, true, 'x', 0, "x")
+	i.key(410, byOwner, false, 'x', 0, "x")
+	i.key(420, byOwner, true, 0xffe3, 0, "")
+	i.key(430, byOwner, true, 0, 0x30, "")
+	i.key(440, byOwner, false, 'x', 0x30, "x")
+	i.pointer(500, byOwner, 4, 4, 1)
+	i.pointer(510, byOwner, 4, 4, 0)
 	i.flush() // ends a part
-	i.paste(600, []byte("move \"quoted\"\n你"))
-	i.paste(700, bytes.Repeat([]byte("s"), maxPaste+1))
-	i.pointer(800, 5, 5, 0)
+	i.paste(600, byOwner, []byte("move \"quoted\"\n你"))
+	i.paste(700, byOwner, bytes.Repeat([]byte("s"), maxPaste+1))
+	i.pointer(800, byOwner, 5, 5, 0)
+	i.event(810, byGuest, inputBegin, "lina")
+	i.pointer(820, byGuest, 6, 6, 0)
+	i.pointer(830, byGuest, 7, 7, 0) // too soon
+	i.pointer(840, byOwner, 8, 8, 0) // too soon too
+	i.pointer(850, byGuest, 7, 7, 1) // the owner has other buttons
+	i.key(860, byGuest, true, 'y', 0, "y")
+	i.event(870, byGuest, inputEnd)
 	i.close()
 	got, parts := joined(t, dir, InputEnding)
 	if parts < 2 || i.parts.size() != int64(len(got)) {
@@ -323,10 +330,16 @@ func TestInput(t *testing.T) {
 [500,0,"buttons",4,4,1]
 [510,0,"buttons",4,4,0]
 [800,0,"move",5,5]
+[810,1,"begin","lina"]
+[820,1,"move",6,6]
+[830,1,"move",7,7]
+[840,0,"move",8,8]
+[850,1,"buttons",7,7,1]
+[870,1,"end"]
 `
 	keys := []string{
 		`[400,0,"down",120,"x"]`, `[410,0,"up",120]`, `[420,0,"down",65507]`, `[430,0,"down",0,"",48]`, `[440,0,"up",120,48]`, `[600,0,"paste","move \"quoted\"\n你"]`,
-		`[700,0,"paste",{"bytes":65537,"sha256":"`,
+		`[700,0,"paste",{"bytes":65537,"sha256":"`, `[860,1,"down",121,"y"]`,
 	}
 	for _, want := range append(strings.Split(strings.TrimSpace(pointer), "\n"), keys...) {
 		if !strings.Contains(string(got), want) {

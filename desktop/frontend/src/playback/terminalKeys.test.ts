@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { captionsOf } from "./keys";
-import { terminalGaps, terminalKeys } from "./terminalKeys";
+import { terminalKeys, terminalMarks } from "./terminalKeys";
 
 const texts = (...inputs: string[]) => {
     const lines = ['{"version":2,"width":80,"height":24}', '[0.1, "o", "not typed"]', ...inputs.map((data, i) => JSON.stringify([i / 10, "i", data]))];
@@ -28,8 +28,9 @@ it("leaves out what the terminal says by itself", () => {
     expect(texts("\x1b[?1;2c", "\x1b[5;7R", "\x1b[<0;10;5M", "\x1b[M !!", "\x1b[I", "\x1b]11;rgb:0/0/0\x1b\\", "\x1bP1$r0m\x1b\\", "x")).toEqual(["x"]);
 });
 
-it("finds where the server could not write", () => {
-    expect(terminalGaps('{"version":2}\n[0.1, "o", "[9, \\"m\\", "]\n[2.500000, "m", "missing"]\n[3, "o", "x"]')).toEqual([2.5]);
+it("finds where the server could not write, and who types", () => {
+    const cast = '{"version":2}\n[0.1, "o", "[9, \\"m\\", "]\n[1.2, "m", "typing: missing here"]\n[2.500000, "m", "missing here: 1 event"]\n[3, "o", "x"]';
+    expect(terminalMarks(cast)).toEqual({ gaps: [2.5], typists: [{ seconds: 1.2, name: "missing here" }] });
 });
 
 it("is not slowed down by sequences that do not end", () => {

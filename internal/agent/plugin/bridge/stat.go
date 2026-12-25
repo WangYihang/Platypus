@@ -22,7 +22,7 @@ func Stat(reg *plugin.Registry) func(ctx context.Context, req *v2pb.StatRequest)
 		out := &v2pb.StatResponse{Error: jsonResp.Error}
 		if jsonResp.Entry != nil {
 			out.Entry = jsonResp.Entry.proto()
-			out.LinkTo = reg.LinkTo(req.GetPath())
+			out.LinkTo = reg.LinkTo(ctx, req.GetPath())
 		}
 		return out
 	}

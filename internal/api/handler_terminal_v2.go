@@ -15,9 +15,11 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
+	"github.com/WangYihang/Platypus/internal/share"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -38,6 +40,9 @@ const (
 	// termOpcodeRecording is server→browser, once after the shell: "on",
 	// "off" as recording is turned off, or "failed" as it cannot begin.
 	termOpcodeRecording byte = '5'
+	// termOpcodeHostUser is server→browser, once after these two, if the role
+	// of the caller names a user of the host: that user.
+	termOpcodeHostUser byte = '6'
 )
 
 // Close of a terminal whose shell could not start: a private
@@ -103,7 +108,8 @@ type termResize struct {
 // @Description To the server: "1" is the size as {"columns": 80, "rows": 24}, which has to come
 // @Description first and again when it changes; "0" is what the user types.
 // @Description From the server: "4" is the shell that started, once; "0" is output. Ignore
-// @Description other kinds: "2" and "3" are file transfers of the web UI.
+// @Description other kinds: "2" and "3" are file transfers of the web UI, "6" is for sharing the
+// @Description terminal there.
 // @Description When the shell exits, the WebSocket closes with code 1000 and the reason
 // @Description "exit:" and the exit code, such as "exit:7"; -1 is a shell that a signal ended.
 // @Description Other ends: 1012 the server restarts, 4001 the shell did not start, 4002 the
@@ -124,7 +130,7 @@ type termResize struct {
 // @Failure     409 {object} errorJSON "several containers have the name, or Kubernetes runs it"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/terminal/ws [get]
-func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, transfers *FileArchiveDeps) gin.HandlerFunc {
+func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, hub *share.Hub, transfers *FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		caller := restCaller(c)
 		term, err := ops.OpenTerminal.Do(c.Request.Context(), caller, &operations.TerminalRequest{
@@ -167,7 +173,9 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 		// The caller's access is checked again while the terminal is open.
 		// Only the shell's stream ends with it: ending a read of ws drops
 		// the connection without a close frame.
-		shellCtx, stopWatch := term.WatchAccess(ctx)
+		endable, end := context.WithCancelCause(ctx)
+		defer end(nil)
+		shellCtx, stopWatch := term.WatchAccess(endable)
 		defer stopWatch()
 		defer context.AfterFunc(shellCtx, func() {
 			if operations.AccessEnded(shellCtx) {
@@ -182,13 +190,16 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 			HostID:    term.Host.ID,
 			ProjectID: term.Host.ProjectID,
 			UserID:    caller.UserID,
+			Username:  caller.Username,
 			HostUser:  term.HostUser(),
 			Title:     term.RecordingTitle(),
 			// Shell is filled in once runV2Terminal knows which shell
 			// of term.Shells the agent actually started.
 			StartedAt: time.Now().UTC(),
 		}
-		runErr := runV2Terminal(ctx, shellCtx, ws, term, recMgr, recMeta, caller, transfers)
+		runErr := runV2Terminal(ctx, shellCtx, ws, term, recMgr, recMeta, caller, transfers, func(b *terminalBridge, recorded string) *sharedTerminal {
+			return openToGuests(hub, term, caller, b, recorded, end)
+		})
 		runErr = closeIfEnded(shellCtx, ws, runErr)
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
@@ -237,7 +248,7 @@ func openShellWithFallback(chain []string, open func(shell string) (io.ReadWrite
 }
 
 func closeAccessEnded(ws *websocket.Conn, reason string) {
-	_ = ws.Close(websocket.StatusCode(accessEndedCloseCode), reason)
+	_ = ws.Close(websocket.StatusCode(accessEndedCloseCode), truncateCloseReason(reason))
 }
 
 // closeIfShellFailed closes a terminal whose shell did not start with
@@ -312,8 +323,8 @@ func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, row
 // awaitProcess reads the agent's answer to the open of a process: its error,
 // if the process did not start. If the link broke, st is closed.
 func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
-	ack, err := core.ReadProcessOpen(st)
-	if err != nil {
+	var ack v2pb.ProcessOpenResponse
+	if err := link.ReadFrame(st, &ack); err != nil {
 		_ = st.Close()
 		if _, refused := errors.AsType[*core.HostUserError](err); refused {
 			return nil, "", &shellOpenError{msg: err.Error()} // no other shell helps
@@ -353,7 +364,7 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, on overLink) {
 // caller can close it with a reason: cancelling a read drops the connection
 // without a close frame. That reading ends when the caller closes ws or
 // ctx ends. The shell's stream, and a file transfer, end with shellCtx.
-func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps) error {
+func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps, open func(b *terminalBridge, recorded string) *sharedTerminal) error {
 	firstType, firstData, err := ws.Read(ctx)
 	if err != nil {
 		return err
@@ -385,15 +396,26 @@ func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *oper
 	recSess, recorded := beginTerminalRecording(recMgr, recMeta, term)
 	defer recSess.Finish(context.Background(), "") // nil-safe
 
-	// Tell the browser which shell started and whether it is recorded (no pump
-	// runs yet, so these writes need no lock).
-	for _, frame := range []string{string(termOpcodeShell) + shell, string(termOpcodeRecording) + recorded} {
+	// Tell the browser which shell started, whether it is recorded and as whom it
+	// runs (no pump runs yet, so these writes need no lock).
+	frames := []string{string(termOpcodeShell) + shell, string(termOpcodeRecording) + recorded}
+	if user := term.HostUser(); user != "" {
+		frames = append(frames, string(termOpcodeHostUser)+user)
+	}
+	for _, frame := range frames {
 		if err := ws.Write(ctx, websocket.MessageBinary, []byte(frame)); err != nil {
 			return err
 		}
 	}
 
 	bridge := newTerminalBridge(ctx, shellCtx, ws, stream, term, caller, transfers, recSess)
+
+	bridge.shared = open(bridge, recorded)
+	defer bridge.shared.guests.Close()
+	bridge.shared.guests.Resize(cols, rows)
+	if err := bridge.shared.tell(shareMessage{ID: term.WorkID}); err != nil {
+		return err
+	}
 
 	// WS → stream pump. When the browser is gone it stops the main pump,
 	// and with it a transfer; closing the stream ends the agent-side PTY.
@@ -451,7 +473,7 @@ func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, bridge *terminal
 		}
 		switch data[0] {
 		case termOpcodeInput:
-			if err := bridge.input(data[1:]); err != nil {
+			if err := bridge.input(bridge.caller.Username, data[1:]); err != nil {
 				return
 			}
 		case termOpcodeResize:
@@ -460,11 +482,14 @@ func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, bridge *terminal
 				continue
 			}
 			recSess.WriteResize(cols, rows)
+			bridge.shared.guests.Resize(cols, rows)
 			_ = bridge.send(&v2pb.ProcessFrame{
 				Payload: &v2pb.ProcessFrame_Resize{Resize: &v2pb.WindowSize{Cols: cols, Rows: rows}},
 			})
 		case termOpcodeTransfer, termOpcodeFileData:
 			bridge.fromBrowser(data[0], data[1:])
+		case termOpcodeShare:
+			bridge.shared.answer(data[1:])
 		}
 	}
 }
@@ -498,9 +523,9 @@ func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 // only: open_terminal requires hosts:exec and refuses an agent of another
 // project. RequireAuthWS, because a browser cannot set a header on a
 // WebSocket.
-func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager, opts ...TerminalOption) {
+func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager, hub *share.Hub, opts ...TerminalOption) {
 	ops := newRESTOperations(rbac, svc, nil)
 	grp := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 	grp.Use(rbac.RequireAuthWS())
-	grp.GET("/terminal/ws", NewV2TerminalHandler(ops, recMgr, terminalTransfers(ops, opts)))
+	grp.GET("/terminal/ws", NewV2TerminalHandler(ops, recMgr, hub, terminalTransfers(ops, opts)))
 }

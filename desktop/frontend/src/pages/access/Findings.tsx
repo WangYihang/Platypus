@@ -5,7 +5,7 @@ import type { AccessProblem } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { listWords } from "@/lib/listWords";
 
-import { matching, patternsIn } from "./document";
+import { type AccessDocument, matching, patternsIn } from "./document";
 import { isUnfilled } from "./problems";
 import type { CheckedText } from "./useAccessCheck";
 
@@ -18,12 +18,15 @@ interface Props {
     explain: (problem: AccessProblem) => string;
     /** Whether hosts:exec is given that was not there before. */
     exec: boolean;
+    /** Null while the text is nothing the form can show. */
+    doc: AccessDocument | null;
 }
 
 // Findings are the mistakes, the warnings and the notes about a document.
-export default function Findings({ text, check, asText, allPermissions, explain, exec }: Props) {
+export default function Findings({ text, check, asText, allPermissions, explain, exec, doc }: Props) {
     const t = useT();
     const { answer, current } = check;
+    const hostUser = doc?.host_user;
     const patterns = asText ? patternsIn(text) : [];
     return (
         <>
@@ -40,7 +43,7 @@ export default function Findings({ text, check, asText, allPermissions, explain,
                     ))}
                 </div>
             )}
-            {exec && <Alert tone="warning">{t("access:exec")}</Alert>}
+            {hostUser ? <Alert tone="warning">{t("access:checkSudo", { user: hostUser })}</Alert> : exec && <Alert tone="warning">{t("access:exec")}</Alert>}
             {patterns.map((pattern) => {
                 const list = matching(pattern, allPermissions);
                 return (

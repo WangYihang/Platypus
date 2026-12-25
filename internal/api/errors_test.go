@@ -27,6 +27,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
@@ -106,10 +107,11 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1AgentPluginRoutes(r, NewAgentPluginsHandler(links), rbac)
 	RegisterV1PluginPublisherRoutes(r, rbac)
 	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(catalog), rbac)
-	RegisterV2TerminalRoute(r, links, rbac, nil)
+	RegisterV2TerminalRoute(r, links, rbac, nil, share.NewHub())
+	RegisterV1ShareRoutes(r, rbac, share.NewHub(), nil)
 	tunnels := operations.NewTunnels(db, links, settings.New(db, nil))
 	RegisterV1TunnelRoutes(r, rbac, tunnels)
-	RegisterV1DesktopRoutes(r, rbac, operations.NewDesktops(db, links, settings.New(db, nil), tunnels, nil))
+	RegisterV1DesktopRoutes(r, rbac, operations.NewDesktops(db, links, settings.New(db, nil), tunnels, nil), share.NewHub())
 	RegisterV1RelayRoutes(r, rbac, nil)
 	RegisterV1RecordingRoutes(r, NewRecordingsHandler(nil), rbac)
 	RegisterV2FileRoutes(r, links, rbac, nil)

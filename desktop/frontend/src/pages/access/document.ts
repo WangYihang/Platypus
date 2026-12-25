@@ -12,6 +12,8 @@ export interface AccessDocument {
     description?: string;
     is_global?: boolean;
     is_project?: boolean;
+    /** The user of the hosts as whom people with the role work; left out for the agent's. */
+    host_user?: string;
     /** Slugs. Left out until somebody has chosen. */
     projects?: "all" | string[];
     /** Where a token may be used from; left out for anywhere. */
@@ -45,6 +47,7 @@ const FIELDS: Record<keyof AccessDocument, { of?: AccessDocument["kind"]; fits: 
     description: { fits: isText },
     is_global: { of: "role", fits: isFlag },
     is_project: { of: "role", fits: isFlag },
+    host_user: { of: "role", fits: isText },
     projects: { of: "token", fits: (v) => v === "all" || isTexts(v) },
     addresses: { of: "token", fits: isTexts },
     permissions: { fits: isTexts },

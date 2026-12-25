@@ -33,7 +33,10 @@
             "deleteOne": "Delete {{role}}",
             "newSubtitle": "A role is a list of what somebody can do.",
             "where": "Can be given",
-            "slugNote": "For programs. Lowercase letters, digits and hyphens; it never changes."
+            "slugNote": "For programs. Lowercase letters, digits and hyphens; it never changes.",
+            "hostUser": "User of the hosts",
+            "agentUser": "The user of the agent, often root",
+            "hostUserNote": "Terminals, commands, scripts and files on Linux work as this user; where it is missing they are refused, and root is never used instead. Services, and files on other systems, are refused. Remote desktops, port forwarding and reports are not affected."
         }
     },
     "users": {

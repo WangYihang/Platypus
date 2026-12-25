@@ -52,6 +52,12 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload, on
                         ) : (
                             <Mono>{hostLabel}</Mono>
                         )}
+                        {rec.host_user && (
+                            <>
+                                {" · "}
+                                <Trans k="common:asHostUser" values={{ user: rec.host_user }} parts={{ user: <Mono /> }} />
+                            </>
+                        )}
                         {` · ${formatDuration(rec.duration_ms)} · ${formatBytes(rec.size_bytes)}`}
                     </DialogDescription>
                 </DialogHeader>

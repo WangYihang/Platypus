@@ -29,10 +29,12 @@ interface Props {
     scale: number;
     left: number;
     top: number;
+    /** Whose it is, if there are several. */
+    name?: string;
 }
 
 /** PointerMark shows the pointer over the picture, which has none, and a ring at a click. */
-export default function PointerMark({ events, ms, speed, scale, left, top }: Props) {
+export default function PointerMark({ events, ms, speed, scale, left, top, name }: Props) {
     const at = pointerAt(events, ms);
     if (!at) return null;
     const age = at.clicked ? at.clicked.ago / speed / RING : 1;
@@ -55,6 +57,11 @@ export default function PointerMark({ events, ms, speed, scale, left, top }: Pro
                 className={at.down ? "fill-warning stroke-background" : "fill-text-primary stroke-background"}
                 strokeWidth={1.2}
             />
+            {name && (
+                <text x={left + at.x * scale + 14} y={top + at.y * scale + 24} className="fill-text-primary stroke-background text-xs font-medium [paint-order:stroke]" strokeWidth={3}>
+                    {name}
+                </text>
+            )}
         </svg>
     );
 }

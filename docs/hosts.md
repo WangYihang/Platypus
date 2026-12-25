@@ -128,6 +128,7 @@ installing updates, upgrading or stopping the agent, archiving or removing a hos
 informs you. You can still go on.
 
 - It needs `activity:read`. Nobody sees which command, file or port it is.
+- With `projects:settings` you can [look on at a terminal](terminal.md#sharing-a-terminal) or [desktop](remote-desktop.md#sharing-a-desktop), or end it.
 - A task that a schedule or a new host began is an *automatic task*, not a person.
 - An upload in parts counts for 2 minutes after its last part.
 - Work without Platypus is not in it, such as an SSH login. Those are under *Logins*.

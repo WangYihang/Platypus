@@ -94,7 +94,7 @@ func (h *HostFiles) ModTime(ctx context.Context, path string) (int64, error) {
 		Payload: &v2pb.RpcRequest_Stat{Stat: &v2pb.StatRequest{Path: path}},
 	}, "fs-read-stat-"+h.Host.AgentID)
 	if err != nil {
-		return 0, &Error{Kind: apierror.CodeUpstream, Msg: "agent call: " + err.Error(), Err: err}
+		return 0, Upstream("agent call", err)
 	}
 	if msg := cmp.Or(resp.Error, resp.GetStat().GetError()); msg != "" {
 		return 0, AgentError(msg)
@@ -107,6 +107,8 @@ func (h *HostFiles) ModTime(ctx context.Context, path string) (int64, error) {
 // (signing a preview URL).
 type HostGrant struct {
 	Host *storage.Host
+	// As is as whom the caller works on the host.
+	As authz.HostUser
 }
 
 // transferAudit records the refused and failed openings of a
@@ -117,20 +119,20 @@ func transferAudit(action string) *AuditSpec {
 
 func (s *Service) registerFileStreams() {
 	s.FsDownload = define(s, Spec{
-		Name: "fs_download", Action: authz.FilesRead, Audit: transferAudit("download.file"),
+		Name: "fs_download", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("download.file"),
 	}, s.hostFiles)
 	s.FsArchive = define(s, Spec{
-		Name: "fs_archive", Action: authz.FilesRead, Audit: transferAudit("download.archive"),
+		Name: "fs_archive", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("download.archive"),
 	}, s.hostFiles)
 	s.FsScan = define(s, Spec{
-		Name: "fs_scan", Action: authz.FilesRead, Audit: transferAudit("file.scan"),
+		Name: "fs_scan", Action: authz.FilesRead, HostUser: HostUserRuns, Audit: transferAudit("file.scan"),
 	}, s.hostFiles)
 	s.FsUpload = define(s, Spec{
-		Name: "fs_upload", Action: authz.FilesWrite, SideEffect: Destructive,
+		Name: "fs_upload", Action: authz.FilesWrite, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: transferAudit("upload.file"),
 	}, s.uploadFiles)
 	s.FsPreviewToken = define(s, Spec{
-		Name: "fs_preview_token", Action: authz.FilesRead,
+		Name: "fs_preview_token", Action: authz.FilesRead, HostUser: HostUserRuns,
 	}, s.hostGrant)
 }
 
@@ -166,5 +168,5 @@ func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (
 }
 
 func (s *Service) hostGrant(_ context.Context, c *Call, _ *HostFilesRequest) (*HostGrant, error) {
-	return &HostGrant{Host: c.Host}, nil
+	return &HostGrant{Host: c.Host, As: c.hostAs()}, nil
 }

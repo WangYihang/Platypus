@@ -16,6 +16,9 @@ declare module "@novnc/novnc" {
         _display: { pending(): boolean };
         // Not public either: null where the desktop does not tell, and until it does.
         _remoteCapsLock: boolean | null;
+        // Not public: what the desktop knows of the extended clipboard.
+        _clipboardServerCapabilitiesFormats: Record<number, boolean>;
+        _clipboardServerCapabilitiesActions: Record<number, boolean>;
         qualityLevel: number;
         compressionLevel: number;
         focus(): void;

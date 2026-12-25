@@ -58,6 +58,7 @@ nothing
 	GET /v1/manifest/:channel
 	GET /v1/manifest/:channel/signature
 signed in
+	GET /api/v1/shared/:id/owner/ws
 	POST /api/v1/access/check
 	GET /api/v1/access/levels
 	GET /api/v1/access/schema.json
@@ -455,6 +456,8 @@ projects:read
 	GET /api/v1/projects/:pid/tunnels
 projects:read projects:settings
 	DELETE /api/v1/projects/:pid/tunnels/:id
+hosts:read recordings:read
+	GET /api/v1/projects/:pid/shared/:id/ws
 projects:secrets
 	GET /api/v1/projects/:pid/secrets
 	POST /api/v1/projects/:pid/secrets
@@ -463,6 +466,7 @@ projects:settings
 	PATCH /api/v1/projects/:pid
 	POST /api/v1/projects/:pid/members
 	DELETE /api/v1/projects/:pid/members/:uid
+	DELETE /api/v1/projects/:pid/shared/:id
 	PUT /api/v1/projects/:pid/hosts/:hid/relay
 	PUT /api/v1/projects/:pid/relay_policy
 	PUT /api/v1/projects/:pid/desktop_policy

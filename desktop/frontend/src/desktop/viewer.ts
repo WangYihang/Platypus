@@ -23,6 +23,8 @@ export interface Events {
     /** Nobody accepted the certificate of the desktop so far, or it is another one now. */
     onCertificate: (certificate: Certificate, accept: () => void) => void;
     onOpen: () => void;
+    /** The desktop can be shared by this ID. */
+    onShare: (id: string) => void;
     /** Text that was copied on the host. */
     onCopied: (text: string) => void;
     /** reason is that of the WebSocket. Not called after close. */
@@ -34,14 +36,20 @@ export interface Certificate {
     sha256: string;
 }
 
-export interface Viewer {
+export interface Viewer extends Keys {
     close: () => void;
     focus: () => void;
+    setQuality?: (quality: Quality) => void;
+}
+
+/** What a browser cannot type into a desktop by itself. */
+export interface Keys {
     ctrlAltDel: () => void;
     type: (text: string) => void;
     /** Puts text into the clipboard of the host and presses Ctrl+V there. */
-    paste?: (text: string) => void;
-    setQuality?: (quality: Quality) => void;
+    paste?: (text: string) => void | Promise<void>;
+    /** The clipboard of the host takes no other characters. */
+    latinOnly?: () => boolean;
 }
 
 /** Picture quality, from noVNC's 0 to 9, and how hard the host packs it. */
@@ -53,11 +61,18 @@ export const QUALITIES = {
 export type Quality = keyof typeof QUALITIES;
 
 /** certificate is the SHA-256 of one that the user accepts. */
-export function socketFor({ projectID, agentID, protocol, port, recorded }: Desktop, certificate?: string): WebSocket {
+export function socketFor({ projectID, agentID, protocol, port, recorded }: Desktop, onShare: (id: string) => void, certificate?: string): WebSocket {
     const session = getSession();
     if (!session) throw new Error(t("common:error.notConnected"));
-    const query = new URLSearchParams({ protocol, port, recorded: String(recorded), ...(certificate && { certificate }) });
+    const query = new URLSearchParams({ protocol, port, recorded: String(recorded), tell_id: "true", ...(certificate && { certificate }) });
     const path = `/api/v1/projects/${encodeURIComponent(projectID)}/agents/${encodeURIComponent(agentID)}/desktop/ws?${query}`;
     // A browser cannot send the token in a header here: see App.web.ts.
-    return new WebSocket(session.serverURL.replace(/^http/, "ws") + path, ["desktop", "Bearer." + session.sessionToken]);
+    const socket = new WebSocket(session.serverURL.replace(/^http/, "ws") + path, ["desktop", "Bearer." + session.sessionToken]);
+    // The only text is for this page. Whoever reads the desktop, later, does not get it.
+    socket.addEventListener("message", (e: MessageEvent<unknown>) => {
+        if (typeof e.data !== "string") return;
+        e.stopImmediatePropagation();
+        onShare((JSON.parse(e.data) as { id: string }).id);
+    });
+    return socket;
 }

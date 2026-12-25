@@ -11,9 +11,16 @@ import (
 	"unicode/utf8"
 )
 
-// The kinds of an event, a line [ms, who, kind, ...]. who is 0, the user who
-// opened the desktop: a shared one would have more.
+// Who an event is from: who opened the desktop, or a guest of theirs.
 const (
+	byOwner = iota
+	byGuest
+)
+
+// The kinds of an event, a line [ms, who, kind, ...].
+const (
+	inputBegin   = "begin"   // the user name of the guest who may act from now on
+	inputEnd     = "end"     // that is over
 	inputDown    = "down"    // keysym, the text of the key or "", and the scancode if there is one
 	inputUp      = "up"      // keysym, and the scancode if there is one
 	inputMove    = "move"    // x, y
@@ -36,7 +43,12 @@ type input struct {
 	mu      sync.Mutex
 	parts   *parts
 	waiting []byte
-	lost    bool // events could not be written
+	lost    bool    // events could not be written
+	hands   [2]hand // by who
+}
+
+// hand is somebody's pointer.
+type hand struct {
 	buttons int
 	moved   int64 // when a move was written last
 	// at, atMS: the move after that, which is written if it stays the last.
@@ -49,19 +61,19 @@ func createInput(dir string, done func(string)) (*input, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &input{parts: p, moved: -moveEvery}, nil
+	return &input{parts: p, hands: [2]hand{{moved: -moveEvery}, {moved: -moveEvery}}}, nil
 }
 
 // event writes one line, after the move that came before it.
-func (i *input) event(ms int64, kind string, v ...any) {
+func (i *input) event(ms int64, who int, kind string, v ...any) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.rest()
-	i.line(ms, kind, v...)
+	i.line(ms, who, kind, v...)
 }
 
-func (i *input) line(ms int64, kind string, v ...any) {
-	b, err := json.Marshal(append([]any{ms, 0, kind}, v...))
+func (i *input) line(ms int64, who int, kind string, v ...any) {
+	b, err := json.Marshal(append([]any{ms, who, kind}, v...))
 	if err != nil {
 		i.lost = true
 		return
@@ -87,17 +99,24 @@ func (i *input) write() {
 	}
 }
 
-// rest writes where the pointer came to rest.
+// rest writes where each pointer came to rest, the earlier one first.
 func (i *input) rest() {
-	if i.atMS == 0 {
-		return
+	order := []int{byOwner, byGuest}
+	if i.hands[byGuest].atMS < i.hands[byOwner].atMS {
+		order = []int{byGuest, byOwner}
 	}
-	ms := i.atMS
-	i.atMS, i.moved = 0, ms
-	i.line(ms, inputMove, i.at[0], i.at[1])
+	for _, who := range order {
+		h := &i.hands[who]
+		if h.atMS == 0 {
+			continue
+		}
+		ms := h.atMS
+		h.atMS, h.moved = 0, ms
+		i.line(ms, who, inputMove, h.at[0], h.at[1])
+	}
 }
 
-func (i *input) key(ms int64, down bool, keysym, scancode uint32, text string) {
+func (i *input) key(ms int64, who int, down bool, keysym, scancode uint32, text string) {
 	kind, v := inputUp, []any{keysym}
 	if down {
 		kind = inputDown
@@ -108,33 +127,34 @@ func (i *input) key(ms int64, down bool, keysym, scancode uint32, text string) {
 	if scancode != 0 {
 		v = append(v, scancode)
 	}
-	i.event(ms, kind, v...)
+	i.event(ms, who, kind, v...)
 }
 
 // pointer keeps every change of the buttons, and ten moves a second.
-func (i *input) pointer(ms int64, x, y, buttons int) {
+func (i *input) pointer(ms int64, who, x, y, buttons int) {
 	i.mu.Lock()
-	changed := buttons != i.buttons
-	i.buttons = buttons
+	h := &i.hands[who]
+	changed := buttons != h.buttons
+	h.buttons = buttons
 	if !changed {
 		defer i.mu.Unlock()
-		i.at, i.atMS = [2]int{x, y}, max(ms, 1)
-		if ms-i.moved >= moveEvery {
+		h.at, h.atMS = [2]int{x, y}, max(ms, 1)
+		if ms-h.moved >= moveEvery {
 			i.rest()
 		}
 		return
 	}
 	i.mu.Unlock()
-	i.event(ms, inputButtons, x, y, buttons)
+	i.event(ms, who, inputButtons, x, y, buttons)
 }
 
-func (i *input) paste(ms int64, text []byte) {
+func (i *input) paste(ms int64, who int, text []byte) {
 	if len(text) <= maxPaste && utf8.Valid(text) {
-		i.event(ms, inputPaste, string(text))
+		i.event(ms, who, inputPaste, string(text))
 		return
 	}
 	sum := sha256.Sum256(text)
-	i.event(ms, inputPaste, map[string]any{"bytes": len(text), "sha256": hex.EncodeToString(sum[:])})
+	i.event(ms, who, inputPaste, map[string]any{"bytes": len(text), "sha256": hex.EncodeToString(sum[:])})
 }
 
 // flush writes to the disk what is there.
@@ -160,8 +180,8 @@ type pointerOnly struct {
 	rest  []byte
 }
 
-// PointerOnly leaves only the pointer and its buttons in a file of input. What
-// it does not understand is left out.
+// PointerOnly leaves only the pointers with their buttons in a file of input, and
+// whose they are. What it does not understand is left out.
 func PointerOnly(file io.ReadCloser) io.ReadCloser {
 	lines := bufio.NewScanner(file)
 	lines.Buffer(nil, maxLine)
@@ -194,5 +214,5 @@ func isPointer(line []byte) bool {
 	if json.Unmarshal(event[2], &kind) != nil {
 		return false
 	}
-	return kind == inputMove || kind == inputButtons
+	return kind == inputMove || kind == inputButtons || kind == inputBegin || kind == inputEnd
 }

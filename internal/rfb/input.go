@@ -8,32 +8,28 @@ import (
 	"github.com/klauspost/compress/zlib"
 )
 
-// recordInput keeps msg of the browser, which goes to the desktop.
-func (s *Session) recordInput(msg []byte) {
-	if s.recorder == nil {
+// recordInput keeps msg of a browser, which goes to the desktop. r may be nil.
+func recordInput(r Input, msg []byte) {
+	if r == nil {
 		return
 	}
 	switch msg[0] {
 	case msgKey:
-		s.recordKey(msg[1] != 0, msg[4:], 0)
+		recordKey(r, msg[1] != 0, msg[4:], 0)
 	case msgQEMU:
-		s.recordKey(msg[2]|msg[3] != 0, msg[4:], binary.BigEndian.Uint32(msg[8:]))
+		recordKey(r, msg[2]|msg[3] != 0, msg[4:], binary.BigEndian.Uint32(msg[8:]))
 	case msgPointer:
-		buttons := int(msg[1] &^ extendedPointer)
-		if len(msg) > 6 {
-			buttons |= int(msg[6]) << 7
-		}
-		s.recorder.Pointer(int(binary.BigEndian.Uint16(msg[2:])), int(binary.BigEndian.Uint16(msg[4:])), buttons)
+		r.Pointer(int(binary.BigEndian.Uint16(msg[2:])), int(binary.BigEndian.Uint16(msg[4:])), buttonsOf(msg))
 	case msgCutText:
 		if text, ok := pasted(msg); ok {
-			s.recorder.Paste(text)
+			r.Paste(text)
 		}
 	}
 }
 
-func (s *Session) recordKey(down bool, p []byte, scancode uint32) {
+func recordKey(r Input, down bool, p []byte, scancode uint32) {
 	keysym := binary.BigEndian.Uint32(p)
-	s.recorder.Key(down, keysym, scancode, keyText(keysym))
+	r.Key(down, keysym, scancode, keyText(keysym))
 }
 
 // keyText is what a key writes, if its number says so.
@@ -51,20 +47,10 @@ func keyText(keysym uint32) string {
 	return ""
 }
 
-// The extended form of a text for the clipboard.
-const (
-	cutProvide = 1 << 28 // it has the content
-	cutText    = 1
-	cutFormats = 1<<16 - 1
-)
-
 // providesMore says whether msg has another content than text, which would not be
 // in the recording.
 func providesMore(msg []byte) bool {
-	if int32(binary.BigEndian.Uint32(msg[4:])) >= 0 || len(msg) < 12 { //nolint:gosec // G115: signed by the protocol
-		return false
-	}
-	flags := binary.BigEndian.Uint32(msg[8:])
+	flags := cutFlags(msg)
 	return flags&cutProvide != 0 && flags&cutFormats != cutText
 }
 
