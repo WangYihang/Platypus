@@ -119,21 +119,11 @@ a version cannot be made again.
     *Website* check is red, so push both together:
 
     ```bash
-    mkdir -p build/from-release && for p in server agent; do
-      gh release download $VERSION -p platypus-${p}_linux_amd64 -O build/from-release/platypus-$p
-      chmod +x build/from-release/platypus-$p
-    done
-    scripts/task build -- go
     cd website
-    pnpm test:platforms --versions $VERSION ../build/from-release   # in containers
     pnpm since && pnpm release:save
     pnpm build && pnpm check   # ends with "every file … is in v2.0.0"
     cd .. && git commit -am "docs(website): $VERSION" && git push origin main
     ```
-
-    `test:platforms` needs Linux. Elsewhere leave it out; `pnpm check` then stops
-    at `no test of $VERSION`, so run what follows it in the script `check` of
-    `website/package.json` by hand, and add the result later.
 
     Cloudflare builds and publishes the website from `main` by itself, without
     GitHub Actions; when the build fails, the website stays as it was. Step 6 has

@@ -609,9 +609,7 @@ connected. What each side promises:
   agent simply reconnects with its own backoff when its link closes.
   Upgrade the agents after the servers. An agent newer than v2.0.0-rc.1
   gets no plugins from a server of v2.0.0-rc.1, as those are signed in the
-  older way, and so has no terminal, files or commands there. See
-  [Compatibility](https://platypus.execve.workers.dev/platforms/) for the
-  versions that were tested together.
+  older way, and so has no terminal, files or commands there.
 
 ## Upgrading agents
 
