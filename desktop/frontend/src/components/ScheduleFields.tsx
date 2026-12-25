@@ -1,7 +1,6 @@
-import { useId } from "react";
-
 import Field from "@/components/Field";
 import OptionSelect from "@/components/OptionSelect";
+import ZoneField, { ownZone } from "@/components/ZoneField";
 import { Input } from "@/components/ui/input";
 import { type Schedule, WEEKDAYS } from "@/lib/api";
 import { weekdayLabel } from "@/lib/schedule";
@@ -12,8 +11,6 @@ const everyOptions = (t: T) => [
     { value: "day", label: t("common:schedule.everyDay") },
     { value: "week", label: t("common:schedule.everyWeek") },
 ];
-
-export const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 /** ScheduleFields choose when something runs by itself, or that it does not. */
 export default function ScheduleFields({
@@ -65,19 +62,6 @@ export function ScheduleTime<S extends Omit<Schedule, "time_zone">>({ schedule, 
             <Field label={t("common:schedule.at")} required>
                 <Input type="time" required value={schedule.at} onChange={(e) => onChange({ ...schedule, at: e.target.value })} />
             </Field>
-        </>
-    );
-}
-
-export function ZoneField({ value, hint, onChange }: { value: string; hint?: string; onChange: (zone: string) => void }) {
-    const t = useT();
-    const zones = useId();
-    return (
-        <>
-            <Field label={t("common:schedule.zone")} hint={hint} required>
-                <Input list={zones} required value={value} onChange={(e) => onChange(e.target.value)} />
-            </Field>
-            <datalist id={zones}>{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist>
         </>
     );
 }

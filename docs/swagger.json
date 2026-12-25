@@ -30144,11 +30144,23 @@
             "required": [
                 "default",
                 "fields",
-                "text",
                 "title",
                 "top"
             ],
             "properties": {
+                "bad": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "buttons": {
+                    "description": "Buttons are the words of the links below, the first one to the host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "default": {
                     "description": "Default is the built-in template in the language of the channel.",
                     "allOf": [
@@ -30196,6 +30208,16 @@
                         ]
                     }
                 },
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewGroup"
+                    }
+                },
+                "lead": {
+                    "description": "Lead is that the host restarted.",
+                    "type": "string"
+                },
                 "problem": {
                     "description": "Problem is why the template cannot be used; then there is no text.",
                     "allOf": [
@@ -30205,6 +30227,7 @@
                     ]
                 },
                 "text": {
+                    "description": "Text is that of the channel's own template, in place of what stands from Lead to Groups.",
                     "type": "string"
                 },
                 "title": {
@@ -30340,6 +30363,46 @@
                     ]
                 },
                 "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_alerts.PreviewGroup": {
+            "type": "object",
+            "required": [
+                "rows",
+                "title"
+            ],
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewRow"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_alerts.PreviewRow": {
+            "type": "object",
+            "required": [
+                "label"
+            ],
+            "properties": {
+                "high": {
+                    "description": "High is whether the bar is red.",
+                    "type": "boolean"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "percent": {
+                    "description": "Percent is absent for a fact without a bar.",
+                    "type": "integer"
+                },
+                "text": {
                     "type": "string"
                 }
             }

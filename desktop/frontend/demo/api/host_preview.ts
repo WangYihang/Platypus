@@ -40,7 +40,8 @@ export async function previewHostMessage({ at, json }: Call): Promise<api.HostPr
     return {
         title: problem ? "" : filled(title || said.title, values),
         top: project.name,
-        text: problem ? "" : filled(text, values),
+        ...(!problem && (host_template ? { text: filled(text, values) } : said.parts)),
+        buttons: said.buttons,
         problem,
         fields: Object.keys(values).sort() as Field[],
         default: builtIn,

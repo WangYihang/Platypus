@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguage } from "@/i18n";
-import { ownZone } from "@/components/ScheduleFields";
+import { ownZone } from "@/components/ZoneField";
 import AdminChannels from "@/pages/admin/AdminChannels";
 import { ALL_PROJECTS, type AlertChannel } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
@@ -14,13 +14,16 @@ import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import AlertChannelDialog from "./AlertChannelDialog";
 import ChannelTable from "./ChannelTable";
-import { ABOUT_HOSTS, CHANNEL_KINDS, WEEKLY_REPORT } from "./kinds";
+import { CHANNEL_KINDS } from "./kinds";
 
 vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), authJSON: vi.fn() }));
 const send = vi.mocked(authJSON);
 // What was sent to be stored, without what the preview asks.
 const saves = () => send.mock.calls.filter(([url, init]) => init?.method && !url.endsWith("/preview"));
 const sentBody = () => JSON.parse(nth(saves(), 0)[1]!.body as string) as unknown;
+
+const openFold = (name: RegExp) => userEvent.click(screen.getByRole("button", { name }));
+const CONTENT = /^What the messages say/;
 
 const stored: AlertChannel = { id: "w1", project_id: "p1", created_at_ms: 1, updated_at_ms: 1, name: "Pager", kind: "json", target: "pager.example", enabled: true, host_events: true, events: [], language: "en-US", time_zone: "Europe/Berlin", settings: ["signing_key", "url"] };
 
@@ -47,6 +50,7 @@ describe("<AlertChannelDialog>", () => {
     it("keeps the details of hosts on, and turns them off", async () => {
         const channel: AlertChannel = { ...stored, settings: ["host_details", "signing_key", "url"] };
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={channel} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await openFold(CONTENT);
         const details = screen.getByRole("checkbox", { name: "Include details of the host" });
         expect(details).toBeChecked();
         expect(screen.getByRole("checkbox", { name: "Include the note of the host" })).not.toBeChecked();
@@ -63,6 +67,7 @@ describe("<AlertChannelDialog>", () => {
         const example = () => JSON.parse(screen.getByLabelText("Example of a message").textContent) as { event: string; hosts?: { details?: object }[] };
         expect(example().hosts).toHaveLength(1);
         expect(example().hosts?.[0]?.details).toBeUndefined();
+        await openFold(CONTENT);
         await userEvent.click(screen.getByRole("checkbox", { name: "Include details of the host" }));
         expect(example().hosts?.[0]?.details).toMatchObject({ primary_ip: "10.0.5.21" });
         await userEvent.click(screen.getByRole("checkbox", { name: "Tell when a host goes online or offline" }));
@@ -72,10 +77,8 @@ describe("<AlertChannelDialog>", () => {
     it("turns the weekly summary on, and off again", async () => {
         const { unmount } = renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={stored} onClose={vi.fn()} onSaved={vi.fn()} />);
         await userEvent.click(screen.getByRole("checkbox", { name: "Send a weekly summary" }));
-        const zone = screen.getByLabelText(/Time zone/);
-        await userEvent.clear(zone);
-        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-        await userEvent.type(zone, "Asia/Shanghai");
+        await userEvent.click(screen.getByLabelText("Time zone"));
+        await userEvent.type(screen.getByLabelText("Find a time zone"), "shanghai{Enter}");
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(saves()).toHaveLength(1));
         const weekly_summary = { every: "week", weekday: "monday", at: "09:00" } as const;
@@ -92,6 +95,7 @@ describe("<AlertChannelDialog>", () => {
     it("adds and removes other events", async () => {
         const channel: AlertChannel = { ...stored, events: ["host.pending", "host.approved"] };
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={channel} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await userEvent.click(screen.getByRole("button", { name: "Tell also when A host waits for approval, A host is approved" }));
         await userEvent.click(screen.getByRole("checkbox", { name: "A host is approved" }));
         await userEvent.click(screen.getByRole("checkbox", { name: "A terminal is opened" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -179,7 +183,7 @@ describe("<AlertChannelDialog>", () => {
         for (const { label, settings } of Object.values(CHANNEL_KINDS)) {
             await userEvent.click(screen.getByRole("combobox", { name: "Kind" }));
             await userEvent.click(await screen.findByRole("option", { name: label }));
-            for (const s of settings.filter((s) => s.name !== WEEKLY_REPORT && !ABOUT_HOSTS.includes(s))) expect(screen.getByLabelText(new RegExp(`^${s.label}`))).toBeVisible();
+            for (const s of settings.filter((s) => !s.onOff)) expect(screen.getByLabelText(new RegExp(`^${s.label}`))).toBeVisible();
         }
     });
 
@@ -190,9 +194,11 @@ describe("<AlertChannelDialog>", () => {
         expect(add).toBeDisabled();
         expect(screen.queryByLabelText("Signing key")).toBeNull();
         await userEvent.type(screen.getByLabelText(/URL/), "https://hooks.example/x");
-        expect(screen.queryByRole("checkbox", { name: "Include names of people" })).toBeNull();
+        expect(screen.queryByRole("button", { name: CONTENT })).toBeNull();
         await userEvent.click(screen.getByRole("checkbox", { name: "Tell when a host goes online or offline" }));
+        await openFold(CONTENT);
         await userEvent.click(screen.getByRole("checkbox", { name: "Include names of people" }));
+        expect(screen.getByRole("button", { name: CONTENT })).toHaveTextContent("Names of people");
         await userEvent.click(add);
         await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toEqual({ name: "Chat", host_events: true, events: [], time_zone: "Asia/Tokyo", weekly_summary: {}, settings: { url: "https://hooks.example/x", people: "true" }, language: "en-US", kind: "slack" });
@@ -201,11 +207,12 @@ describe("<AlertChannelDialog>", () => {
 
 describe("a template of one's own", () => {
     const slack: AlertChannel = { ...stored, kind: "slack", settings: ["url"] };
-    const answer = { title: "web-01 is offline", top: "Example", text: "Last seen: 13:02", fields: ["Host", "Online"], default: { title: "{{.Host}}", text: "Bad: " } };
+    const answer = { title: "web-01 is offline", top: "Example", bad: ["Disk /var is 96% full"], fields: ["Host", "Online"], default: { title: "{{.Host}}", text: "Bad: " } };
 
     it("starts with the built-in one, takes a field and is saved", async () => {
         send.mockReset().mockResolvedValue(answer);
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={slack} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await openFold(CONTENT);
         expect(await screen.findByTestId("host-message-preview")).toHaveTextContent("web-01 is offline");
         await userEvent.click(screen.getByRole("checkbox", { name: "Use a template of your own" }));
         expect(screen.getByLabelText("Title")).toHaveValue("{{.Host}}");
@@ -220,6 +227,7 @@ describe("a template of one's own", () => {
     it("says what is wrong with it, and is removed", async () => {
         send.mockReset().mockResolvedValue({ ...answer, title: "", text: "", problem: { part: "text", line: 3, reason: "field_off", what: ".Note", setting: "note" } });
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={{ ...slack, host_template: { title: "", text: "{{.Note}}" } }} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await openFold(CONTENT);
         expect(await screen.findByRole("alert")).toHaveTextContent("Text, line 3: the field .Note needs “Include the note of the host”.");
         await userEvent.click(screen.getByRole("checkbox", { name: "Use a template of your own" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -254,6 +262,16 @@ describe("a channel of the server", () => {
         await waitFor(() => expect(saves()).toHaveLength(1));
         expect(nth(saves(), 0)[0]).toBe("/api/v1/admin/alert_channels/w1");
         expect(sentBody()).toEqual({ name: "Pager", least_severity: "", host_events: true, events: [], time_zone: "Europe/Berlin", language: "en-US", settings: {} });
+    });
+
+    it("tells at first only of hosts that go online or offline", async () => {
+        send.mockResolvedValue({});
+        renderWithQueryClient(<AlertChannelDialog projectID={ALL_PROJECTS} channel={null} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await userEvent.type(screen.getByLabelText(/Name/), "Ops");
+        await userEvent.type(screen.getByLabelText(/URL/), "https://hooks.example/x");
+        await userEvent.click(screen.getByRole("button", { name: "Add channel" }));
+        await waitFor(() => expect(saves()).toHaveLength(1));
+        expect(sentBody()).toEqual({ name: "Ops", kind: "slack", least_severity: "", host_events: true, events: [], time_zone: ownZone(), language: "en-US", settings: { url: "https://hooks.example/x" } });
     });
 
     it("tells of others with the same address", async () => {

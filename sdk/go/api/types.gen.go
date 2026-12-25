@@ -3571,14 +3571,21 @@ type HostPlacesResult struct {
 }
 
 type HostPreview struct {
+	Bad []string `json:"bad,omitzero"`
+	// Buttons are the words of the links below, the first one to the host.
+	Buttons []string `json:"buttons,omitzero"`
 	// Default is the built-in template in the language of the channel.
 	Default HostTemplate `json:"default"`
 	// Fields are those that a template may have with these settings.
-	Fields []string `json:"fields"`
+	Fields []string       `json:"fields"`
+	Groups []PreviewGroup `json:"groups,omitzero"`
+	// Lead is that the host restarted.
+	Lead string `json:"lead,omitzero"`
 	// Problem is why the template cannot be used; then there is no text.
 	Problem *TemplateProblem `json:"problem,omitzero"`
-	Text    string           `json:"text"`
-	Title   string           `json:"title"`
+	// Text is that of the channel's own template, in place of what stands from Lead to Groups.
+	Text  string `json:"text,omitzero"`
+	Title string `json:"title"`
 	// Top is the line below the title, with the project.
 	Top string `json:"top"`
 }
@@ -5724,6 +5731,11 @@ type PreviewExample struct {
 	Title string     `json:"title"`
 }
 
+type PreviewGroup struct {
+	Rows  []PreviewRow `json:"rows"`
+	Title string       `json:"title"`
+}
+
 type PreviewHostMessageFields struct {
 	Addresses *bool `json:"addresses,omitzero"`
 	// HostID is absent for an example.
@@ -5737,6 +5749,15 @@ type PreviewHostMessageFields struct {
 	Online   bool   `json:"online"`
 	People   *bool  `json:"people,omitzero"`
 	TimeZone string `json:"time_zone"`
+}
+
+type PreviewRow struct {
+	// High is whether the bar is red.
+	High  bool   `json:"high,omitzero"`
+	Label string `json:"label"`
+	// Percent is absent for a fact without a bar.
+	Percent int64  `json:"percent,omitzero"`
+	Text    string `json:"text,omitzero"`
 }
 
 type PreviewTokenRequestBody struct {

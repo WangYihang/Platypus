@@ -26,6 +26,16 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_alerts.HostPreview:
     properties:
+      bad:
+        items:
+          type: string
+        type: array
+      buttons:
+        description: Buttons are the words of the links below, the first one to the
+          host.
+        items:
+          type: string
+        type: array
       default:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate'
@@ -66,12 +76,21 @@ definitions:
           - UptimeText
           type: string
         type: array
+      groups:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewGroup'
+        type: array
+      lead:
+        description: Lead is that the host restarted.
+        type: string
       problem:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.TemplateProblem'
         description: Problem is why the template cannot be used; then there is no
           text.
       text:
+        description: Text is that of the channel's own template, in place of what
+          stands from Lead to Groups.
         type: string
       title:
         type: string
@@ -81,7 +100,6 @@ definitions:
     required:
     - default
     - fields
-    - text
     - title
     - top
     type: object
@@ -185,6 +203,33 @@ definitions:
     - hostname
     - texts
     - title
+    type: object
+  github_com_WangYihang_Platypus_internal_alerts.PreviewGroup:
+    properties:
+      rows:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewRow'
+        type: array
+      title:
+        type: string
+    required:
+    - rows
+    - title
+    type: object
+  github_com_WangYihang_Platypus_internal_alerts.PreviewRow:
+    properties:
+      high:
+        description: High is whether the bar is red.
+        type: boolean
+      label:
+        type: string
+      percent:
+        description: Percent is absent for a fact without a bar.
+        type: integer
+      text:
+        type: string
+    required:
+    - label
     type: object
   github_com_WangYihang_Platypus_internal_alerts.TemplateProblem:
     properties:

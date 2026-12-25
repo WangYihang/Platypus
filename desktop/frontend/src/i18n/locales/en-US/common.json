@@ -699,7 +699,9 @@
         "scheduleLost": "Its day and time are not kept: to turn it on again, set them again.",
         "on": "On",
         "at": "At",
-        "zone": "Time zone"
+        "zone": "Time zone",
+        "findZone": "Find a time zone",
+        "ownZone": "of the browser"
     },
     "secondFactor": {
         "name": "Second factor",

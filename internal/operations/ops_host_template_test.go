@@ -70,7 +70,7 @@ func TestPreviewHostMessage(t *testing.T) {
 		"the server's host": {admin, "", host, "{{.Host}}", name + " is offline", name},
 	} {
 		got, err := preview(c.caller, c.project, c.id, c.text)
-		if err != nil || got.Title != c.title || !strings.Contains(got.Text, c.said) || got.Default.Text == "" {
+		if err != nil || got.Title != c.title || !strings.Contains(got.Text+strings.Join(got.Bad, "\n"), c.said) || len(got.Buttons) == 0 || got.Default.Text == "" {
 			t.Errorf("%s: %+v %v", what, got, err)
 		}
 	}

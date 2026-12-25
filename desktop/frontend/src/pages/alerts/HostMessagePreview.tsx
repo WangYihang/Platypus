@@ -7,16 +7,17 @@ import OptionSelect from "@/components/OptionSelect";
 import { ALL_PROJECTS, type TemplateProblem, listProjects } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 
+import HostCard from "./HostCard";
 import type { useHostPreview } from "./useHostPreview";
 import { t, useT } from "@/i18n";
 
-// HostMessagePreview is the message in plain text: each service has a look of
-// its own, but says the same.
+// HostMessagePreview has the message as a card and stays in view beside a long
+// template: each service has a look of its own, but says the same.
 export default function HostMessagePreview({ projectID, preview }: { projectID: string; preview: ReturnType<typeof useHostPreview> }) {
     const t = useT();
     const { answer, online, host, setHost } = preview;
     return (
-        <section className="grid min-w-0 content-start gap-3" aria-label={t("alerts:template.preview")}>
+        <section className="grid max-h-[calc(100vh-4rem)] min-w-0 content-start gap-3 self-start sm:sticky sm:top-0 sm:overflow-y-auto" aria-label={t("alerts:template.preview")}>
             <h3 className="text-sm font-medium">{t("alerts:template.preview")}</h3>
             <div className="flex flex-wrap gap-2">
                 <AnyHost projectID={projectID} host={host} onChange={setHost} />
@@ -36,20 +37,7 @@ export default function HostMessagePreview({ projectID, preview }: { projectID: 
                     {problemText(answer.problem)}
                 </p>
             )}
-            {answer && !answer.problem && (
-                <div className="grid gap-3 rounded-md border border-border bg-rail p-3 text-sm [overflow-wrap:anywhere]" data-testid="host-message-preview">
-                    <div>
-                        <p className="font-medium">
-                            <span aria-hidden className={online ? "text-success" : "text-danger"}>
-                                ●{" "}
-                            </span>
-                            {answer.title}
-                        </p>
-                        <p className="text-xs text-text-muted">{answer.top}</p>
-                    </div>
-                    {answer.text && <p className="whitespace-pre-line">{answer.text}</p>}
-                </div>
-            )}
+            {answer && !answer.problem && <HostCard message={answer} online={online} />}
             <p className="text-xs text-text-muted">{t("alerts:template.previewHint")}</p>
         </section>
     );

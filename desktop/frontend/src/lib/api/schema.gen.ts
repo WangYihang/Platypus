@@ -3774,13 +3774,20 @@ export interface HostPlacesResult {
 }
 
 export interface HostPreview {
+    bad?: string[];
+    /** Buttons are the words of the links below, the first one to the host. */
+    buttons?: string[];
     /** Default is the built-in template in the language of the channel. */
     default: HostTemplate;
     /** Fields are those that a template may have with these settings. */
     fields: ("AgentText" | "ArchText" | "AtText" | "Bad" | "Before" | "CPUSummary" | "CPUText" | "Changes" | "DiskSummary" | "Host" | "Hostname" | "ISP" | "KernelVersion" | "LastSeenText" | "Location" | "MemorySummary" | "MemoryText" | "MetricsTimeText" | "Note" | "OSText" | "OfflineFor" | "Online" | "PrimaryIP" | "PrimaryIPText" | "Project" | "PublicAddress" | "PublicAddressText" | "SystemText" | "URL" | "UptimeText")[];
+    groups?: PreviewGroup[];
+    /** Lead is that the host restarted. */
+    lead?: string;
     /** Problem is why the template cannot be used; then there is no text. */
     problem?: TemplateProblem;
-    text: string;
+    /** Text is that of the channel's own template, in place of what stands from Lead to Groups. */
+    text?: string;
     title: string;
     /** Top is the line below the title, with the project. */
     top: string;
@@ -6069,6 +6076,11 @@ export interface PreviewExample {
     title: string;
 }
 
+export interface PreviewGroup {
+    rows: PreviewRow[];
+    title: string;
+}
+
 export interface PreviewHostMessageFields {
     addresses?: boolean;
     /** HostID is absent for an example. */
@@ -6081,6 +6093,15 @@ export interface PreviewHostMessageFields {
     online: boolean;
     people?: boolean;
     time_zone: string;
+}
+
+export interface PreviewRow {
+    /** High is whether the bar is red. */
+    high?: boolean;
+    label: string;
+    /** Percent is absent for a fact without a bar. */
+    percent?: number;
+    text?: string;
 }
 
 export interface PreviewTokenRequestBody {

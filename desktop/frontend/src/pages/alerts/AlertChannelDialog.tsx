@@ -1,27 +1,24 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
 import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
 import OptionSelect from "@/components/OptionSelect";
-import { ZoneField, ownZone } from "@/components/ScheduleFields";
+import ZoneField, { ownZone } from "@/components/ZoneField";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { ALL_PROJECTS, type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, type ChannelSchedule, type HostTemplate, type SameAddress, type Severity, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
-import HostMessage from "./HostMessage";
+import MessageContent, { Switchable, type Values } from "./MessageContent";
 import MessageExample from "./MessageExample";
 import WeeklySummary from "./WeeklySummary";
-import { ABOUT_HOSTS, CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, alertsFrom, eventLabel } from "./kinds";
+import OtherEvents from "./OtherEvents";
+import { CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, alertsFrom } from "./kinds";
 import { severityOptions } from "@/lib/severity";
 import { LANGUAGE_OPTIONS, type Language, language, t, useT } from "@/i18n";
 
-const isAboutHosts = (s: ChannelSetting) => ABOUT_HOSTS.includes(s);
-
 const kindOptions = () => Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
-
-type Values = Record<string, string | null>;
 
 // known are the values that can be edited in place.
 function known(channel: AlertChannel | null): Values {
@@ -92,20 +89,18 @@ export default function AlertChannelDialog({
     const ofServer = projectID === ALL_PROJECTS;
     // JSON is for programs: always English, and without a template.
     const hasLanguage = kind !== "json";
-    const saysOfHosts = hostEvents && hasLanguage;
     const { settings } = CHANNEL_KINDS[kind];
     const set = (setting: string, value: string | null) => setValues((v) => ({ ...v, [setting]: value }));
-    const about = <Switches of={settings.filter(isAboutHosts)} values={values} onChange={set} />;
     const unavailable = (!channel && unavailableKinds?.[kind]) || undefined;
 
-    const complete = [name.trim(), !isMissing(settings, values, !channel), weekly?.at !== "", zone.trim(), !unavailable].every(Boolean);
+    const complete = [name.trim(), !isMissing(settings, values, !channel), weekly?.at !== "", !unavailable].every(Boolean);
 
     async function save() {
         const fields: AlertChannelFields = {
             name: name.trim(),
             host_events: hostEvents,
             events: [...events],
-            time_zone: zone.trim(),
+            time_zone: zone,
             ...ownFields(projectID, severity, weekly),
             settings: given(settings, values),
             ...(hasLanguage && { language: messages, host_template: template ?? builtIn(channel) }),
@@ -124,46 +119,36 @@ export default function AlertChannelDialog({
             description={t("alerts:channel.trust")}
             submitLabel={t(channel ? "common:actions.save" : "alerts:channel.add")}
             submitDisabled={!complete}
-            wide={saysOfHosts}
+            wide
             onSubmit={save}
             data-testid="alert-channel-dialog"
         >
-            {!channel && (
-                <>
+            <div className={PAIR}>
+                {!channel && (
                     <Field label={t("alerts:channel.kind")}>
-                        <OptionSelect
-                            aria-label={t("alerts:channel.kind")}
-                            value={kind}
-                            onChange={(k) => setKind(k as ChannelKind)}
-                            options={kindOptions()}
-                        />
+                        <OptionSelect aria-label={t("alerts:channel.kind")} className="w-full" value={kind} onChange={(k) => setKind(k as ChannelKind)} options={kindOptions()} />
                     </Field>
-                    <KindNotes kind={kind} unavailable={unavailable} />
-                </>
-            )}
-            <Field label={t("alerts:column.name")} required>
-                <Input value={name} maxLength={100} placeholder={t("alerts:channel.nameExample")} onChange={(e) => setName(e.target.value)} />
-            </Field>
+                )}
+                <Field label={t("alerts:column.name")} required>
+                    <Input value={name} maxLength={100} placeholder={t("alerts:channel.nameExample")} onChange={(e) => setName(e.target.value)} />
+                </Field>
+            </div>
+            {!channel && <KindNotes kind={kind} unavailable={unavailable} />}
             {settings.filter((s) => !s.onOff).map((s) => (
                 <Setting key={s.name} setting={s} channel={channel} value={values[s.name]} onChange={(value) => set(s.name, value)} />
             ))}
-            {hasLanguage && (
-                <Field label={t("alerts:channel.language")}>
-                    <OptionSelect
-                        aria-label={t("alerts:channel.language")}
-                        value={messages}
-                        onChange={(l) => setMessages(l as Language)}
-                        options={LANGUAGE_OPTIONS}
-                    />
-                </Field>
-            )}
-            <ZoneField value={zone} hint={t("alerts:channel.zoneHint")} onChange={setZone} />
+            <div className={PAIR}>
+                {hasLanguage && (
+                    <Field label={t("alerts:channel.language")}>
+                        <OptionSelect aria-label={t("alerts:channel.language")} className="w-full" value={messages} onChange={(l) => setMessages(l as Language)} options={LANGUAGE_OPTIONS} />
+                    </Field>
+                )}
+                <ZoneField value={zone} onChange={setZone} />
+            </div>
             {ofServer && <ServerAlerts value={severity} onChange={setSeverity} />}
-            <HostEvents checked={hostEvents} onChange={setHostEvents} />
-            {saysOfHosts && (
-                <HostMessage projectID={projectID} settings={{ language: messages, time_zone: zone.trim(), ...switchedOn(values) }} template={template} onChange={setTemplate}>
-                    {about}
-                </HostMessage>
+            <Switchable label={t("alerts:channel.hostEvents")} hint={t("alerts:channel.hostEventsHint")} checked={hostEvents} onChange={setHostEvents} />
+            {(hostEvents || !hasLanguage) && (
+                <MessageContent projectID={projectID} kind={kind} language={messages} zone={zone} values={values} onChange={set} template={template} onTemplate={setTemplate} />
             )}
             <OtherEvents chosen={events} onChange={setEvents} />
             {!ofServer && (
@@ -175,17 +160,15 @@ export default function AlertChannelDialog({
                     canReport={settings.some((s) => s.name === WEEKLY_REPORT)}
                 />
             )}
-            <Switches of={settings.filter((s) => s.name === HOST_DETAILS)} values={values} onChange={set} />
-            {values[HOST_DETAILS] && about}
             {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} weekly={!!weekly} details={!!values[HOST_DETAILS]} ofServer={ofServer} />}
         </FormDialog>
     );
 }
 
+const PAIR = "grid gap-4 sm:grid-cols-2 sm:*:only:col-span-full";
+
 // builtIn removes the template that a channel had.
 const builtIn = (channel: AlertChannel | null): HostTemplate | undefined => channel?.host_template && { title: "", text: "" };
-
-const switchedOn = (values: Values) => Object.fromEntries(ABOUT_HOSTS.map(({ name }) => [name, !!values[name]]));
 
 const severityChoices = () => [{ value: "", label: t("alerts:serverChannels.noAlerts") }, ...severityOptions().map(({ value }) => ({ value, label: alertsFrom(value) }))];
 
@@ -237,51 +220,6 @@ function KindNotes({ kind, unavailable }: { kind: ChannelKind; unavailable?: str
                 ))}
             </ol>
         </Alert>
-    );
-}
-
-interface Box {
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-}
-
-function Switchable({ label, hint, ...box }: Box & { label: string; hint: ReactNode }) {
-    return (
-        <div className="grid gap-1">
-            <CheckboxLabel {...box}>{label}</CheckboxLabel>
-            <p className="text-xs text-text-muted">{hint}</p>
-        </div>
-    );
-}
-
-function Switches({ of, values, onChange }: { of: readonly ChannelSetting[]; values: Values; onChange: (name: string, value: string | null) => void }) {
-    const t = useT();
-    return of.map((s) => (
-        <Switchable key={s.name} label={s.label} hint={t(s.hint)} checked={!!values[s.name]} onChange={(on) => onChange(s.name, on ? "true" : null)} />
-    ));
-}
-
-function HostEvents(box: Box) {
-    const t = useT();
-    return <Switchable label={t("alerts:channel.hostEvents")} hint={t("alerts:channel.hostEventsHint")} {...box} />;
-}
-
-function OtherEvents({ chosen, onChange }: { chosen: readonly ChannelEvent[]; onChange: (events: readonly ChannelEvent[]) => void }) {
-    const t = useT();
-    return (
-        <fieldset className="grid gap-1">
-            <legend className="mb-1 text-sm font-medium">{t("alerts:channel.otherEvents")}</legend>
-            {CHANNEL_EVENTS.map((event) => (
-                <CheckboxLabel
-                    key={event}
-                    checked={chosen.includes(event)}
-                    onChange={(on) => onChange(on ? [...chosen, event] : chosen.filter((e) => e !== event))}
-                >
-                    {eventLabel(event)}
-                </CheckboxLabel>
-            ))}
-            <p className="text-xs text-text-muted">{t("alerts:channel.otherEventsHint")}</p>
-        </fieldset>
     );
 }
 

@@ -33,7 +33,7 @@ export default function HostMessage({ projectID, settings, template, onChange, c
     const preview = useHostPreview(projectID, { ...settings, host_template: template });
     const builtIn = preview.answer?.default;
     return (
-        <div className="grid gap-6 rounded-md border border-border p-3 sm:grid-cols-2">
+        <div className="grid gap-6 text-sm text-text-primary sm:grid-cols-2">
             <div className="grid min-w-0 content-start gap-4">
                 {children}
                 <div className="grid gap-1">

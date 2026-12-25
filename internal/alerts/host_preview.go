@@ -6,7 +6,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -17,14 +16,37 @@ import (
 type HostPreview struct {
 	Title string `json:"title"`
 	// Top is the line below the title, with the project.
-	Top  string `json:"top"`
-	Text string `json:"text"`
+	Top string `json:"top"`
+	// Text is that of the channel's own template, in place of what stands from Lead to Groups.
+	Text string `json:"text,omitempty"`
+	// Lead is that the host restarted.
+	Lead   string         `json:"lead,omitempty"`
+	Bad    []string       `json:"bad,omitempty"`
+	Groups []PreviewGroup `json:"groups,omitempty"`
+	// Buttons are the words of the links below, the first one to the host.
+	Buttons []string `json:"buttons,omitempty"`
 	// Problem is why the template cannot be used; then there is no text.
 	Problem *TemplateProblem `json:"problem,omitempty"`
 	// Fields are those that a template may have with these settings.
 	Fields []string `json:"fields" enums:"AgentText,ArchText,AtText,Bad,Before,CPUSummary,CPUText,Changes,DiskSummary,Host,Hostname,ISP,KernelVersion,LastSeenText,Location,MemorySummary,MemoryText,MetricsTimeText,Note,OSText,OfflineFor,Online,PrimaryIP,PrimaryIPText,Project,PublicAddress,PublicAddressText,SystemText,URL,UptimeText"`
 	// Default is the built-in template in the language of the channel.
 	Default storage.HostTemplate `json:"default"`
+}
+
+// PreviewGroup is a part of the message with its title.
+type PreviewGroup struct {
+	Title string       `json:"title"`
+	Rows  []PreviewRow `json:"rows"`
+}
+
+// PreviewRow is a fact with its label.
+type PreviewRow struct {
+	Label string `json:"label"`
+	Text  string `json:"text,omitempty"`
+	// Percent is absent for a fact without a bar.
+	Percent *int `json:"percent,omitempty"`
+	// High is whether the bar is red.
+	High bool `json:"high,omitempty"`
 }
 
 // PreviewHost is what ch, which need not be stored, would say of h, or of an example
@@ -51,9 +73,29 @@ func (w *Channels) PreviewHost(ctx context.Context, ch *storage.AlertChannel, se
 	}
 	about := m.about(m.newClock(), f, settings)
 	m.hostsAbout = []hostMessage{about}
-	out.Title, out.Top = about.title, about.top
-	out.Text = strings.TrimPrefix(strings.TrimPrefix(m.text(math.MaxInt, plain), about.top), "\n\n")
+	out.show(about, m)
 	return out, nil
+}
+
+func (p *HostPreview) show(h hostMessage, m message) {
+	p.Title, p.Top, p.Lead, p.Bad = h.title, h.top, h.lead, h.bad
+	p.Text = plainOwn(h.own)
+	for _, g := range h.groups {
+		shown := PreviewGroup{Title: g.title}
+		for _, r := range g.rows {
+			row := PreviewRow{Label: r.label, Text: r.text, High: r.bad()}
+			if r.usage {
+				row.Percent = &r.percent
+			}
+			shown.Rows = append(shown.Rows, row)
+		}
+		p.Groups = append(p.Groups, shown)
+	}
+	_, open := m.link()
+	p.Buttons = []string{open}
+	if h.alertsHref != "" {
+		p.Buttons = append(p.Buttons, openAlerts.In(m.language))
+	}
 }
 
 func fieldsWith(has func(setting string) bool) []string {
