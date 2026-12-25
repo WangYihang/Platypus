@@ -37,6 +37,7 @@ const (
 	AlertBackupProblem    = "backup_problem"
 	AlertHostIndirect     = "host_indirect"
 	AlertVulnerabilityNew = "vulnerability_new"
+	AlertDiskFilling      = "disk_filling"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about

@@ -48,6 +48,8 @@ type Engine struct {
 	// offlineFrom is when hosts may first be called offline.
 	offlineFrom time.Time
 	failed      map[storage.AlertSource]time.Time
+	// looked is the last look at the disks by each disk_filling rule.
+	looked map[string]diskLook
 	// changed are the projects OnChange still has to hear about.
 	changed map[string]bool
 }
@@ -59,7 +61,7 @@ func NewEngine(db *storage.DB, logger *slog.Logger) *Engine {
 	}
 	return &Engine{
 		db: db, logger: logger.With(slog.String("component", "alerts")), now: time.Now,
-		failed: map[storage.AlertSource]time.Time{}, changed: map[string]bool{},
+		failed: map[storage.AlertSource]time.Time{}, changed: map[string]bool{}, looked: map[string]diskLook{},
 	}
 }
 
@@ -359,8 +361,8 @@ func (e *Engine) inScope(ctx context.Context, host *storage.Host, rules []rule) 
 }
 
 // Timer does what no write of a source starts: the built-in rules of new
-// projects, hosts that went offline or came back, usage above a limit,
-// memory that did not run out again, scheduled scripts, and the alerts of
+// projects, hosts that went offline or came back, usage above a limit, disks
+// that fill up, memory that did not run out again, scheduled scripts, and the alerts of
 // archived hosts.
 func (e *Engine) Timer(ctx context.Context) error {
 	repo := e.db.Alerts()
@@ -388,6 +390,8 @@ func (e *Engine) Timer(ctx context.Context) error {
 				err = e.indirect(ctx, r)
 			case storage.AlertUsageHigh:
 				err = e.usage(ctx, r)
+			case storage.AlertDiskFilling:
+				err = e.filling(ctx, r, rules)
 			case storage.AlertOomKill:
 				err = e.oomOver(ctx, r)
 			case storage.AlertScriptFailed:

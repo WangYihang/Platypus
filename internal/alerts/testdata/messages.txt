@@ -82,6 +82,18 @@ Production：1 条新告警，1 条告警已结束
 [已结束] web-01：磁盘 /var 已用 93%。降到了 71%。
 (查看告警)
 
+## alert disk_filling
+
+1 new alert, 1 alert is over in Production
+[medium] web-01: Disk /var/lib/pgsql will be full around 2026-12-31. 87% used, and 2.1 percentage points more each day over the last 17 days.
+[over] web-01: Disk /var/lib/pgsql will be full around 2026-12-31. At 64%, and no longer expected to be full soon.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] web-01：磁盘 /var/lib/pgsql 预计在 2026-12-31 前后写满。已用 87%，最近 17 天平均每天增加 2.1 个百分点。
+[已结束] web-01：磁盘 /var/lib/pgsql 预计在 2026-12-31 前后写满。已用 64%，预计近期不会写满。
+(查看告警)
+
 ## alert host_health
 
 1 new alert, 1 alert is over in Production

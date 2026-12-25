@@ -1,6 +1,7 @@
 package hostmetrics
 
 import (
+	"context"
 	"math"
 	"slices"
 	"time"
@@ -59,6 +60,29 @@ type diskDays struct {
 // ForecastSince is from when ForecastDisks needs the hours of a host.
 func ForecastSince(now time.Time) time.Time {
 	return now.UTC().Truncate(day).Add(-ForecastDays * day)
+}
+
+// forecastBatch is how many hosts' hours are read at once, 408 of each.
+const forecastBatch = 50
+
+// ReadForecasts returns the forecast of each disk of hosts, by host id and
+// mount point. newest, which may be nil, has the last minute of some of them:
+// it tells of a cleanup before the hour is over.
+func ReadForecasts(ctx context.Context, db *storage.DB, hostIDs []string, newest map[string]storage.HostUsage, now time.Time) (map[string]map[string]DiskForecast, error) {
+	out := make(map[string]map[string]DiskForecast, len(hostIDs))
+	for batch := range slices.Chunk(hostIDs, forecastBatch) {
+		hours, err := db.HostUsage().DiskHours(ctx, batch, ForecastSince(now))
+		if err != nil {
+			return nil, err
+		}
+		for id, of := range hours {
+			if last, ok := newest[id]; ok && last.At.After(of[len(of)-1].At) {
+				of = append(of, last)
+			}
+			out[id] = ForecastDisks(of, now)
+		}
+	}
+	return out, nil
 }
 
 // ForecastDisks returns the forecast of each disk in hours, which are those of

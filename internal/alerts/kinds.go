@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -45,6 +46,8 @@ type Params struct {
 	Metric       string `json:"metric,omitempty" enums:"disk,memory,cpu,memory_pressure"`
 	LimitPercent int    `json:"limit_percent,omitempty"`
 	HighMin      int    `json:"high_min,omitempty"`
+	// WithinDays is how many days ahead a disk must be full.
+	WithinDays int `json:"within_days,omitempty"`
 	// Items are the types of what is new, of Items.
 	Items []string `json:"items,omitempty" enums:"entry,container,port,program"`
 }
@@ -93,8 +96,14 @@ var Kinds = []Kind{
 	},
 	{
 		Name: storage.AlertUsageHigh, Reads: authz.HostsRead,
-		Title: "High usage", Severity: storage.SeverityMedium,
+		// It was off before v2.3.0, and stays so in the projects of that time.
+		Title: "High usage", Severity: storage.SeverityMedium, Enabled: true,
 		Params: Params{Metric: MetricDisk, LimitPercent: 90, HighMin: 15},
+	},
+	{
+		Name: storage.AlertDiskFilling, Reads: authz.HostsRead,
+		Title: "Disk filling up", Severity: storage.SeverityMedium, Enabled: true,
+		Params: Params{WithinDays: 7},
 	},
 	{
 		Name: storage.AlertHostHealth, Reads: authz.InventoryRead,
@@ -193,6 +202,7 @@ var (
 	// last minute is online.
 	offlineRange = paramRange{2, 30 * 24 * 60}
 	percentRange = paramRange{5, 100}
+	withinRange  = paramRange{1, hostmetrics.ForecastWithin}
 )
 
 // orDefault is value, or def when it is 0, if the kind has the parameter
@@ -212,7 +222,7 @@ func (r paramRange) orDefault(name string, value, def int) (int, error) {
 // Check returns p for a rule of kind k, with the built-in rule's value
 // for what is not set. The error is for the user.
 func (k *Kind) Check(p Params) (Params, error) {
-	var err [8]error
+	var err [9]error
 	limit, high := k.usageLimit(p.Metric)
 	p.Failures, err[0] = failuresRange.orDefault("failures", p.Failures, k.Params.Failures)
 	p.WindowMin, err[1] = windowRange.orDefault("window_min", p.WindowMin, k.Params.WindowMin)
@@ -221,6 +231,7 @@ func (k *Kind) Check(p Params) (Params, error) {
 	p.HighMin, err[5] = windowRange.orDefault("high_min", p.HighMin, high)
 	p.Metric, err[6] = k.checkMetric(p.Metric)
 	p.Items, err[7] = k.checkItems(p.Items)
+	p.WithinDays, err[8] = withinRange.orDefault("within_days", p.WithinDays, k.Params.WithinDays)
 	switch {
 	case p.MinSeverity == "":
 		p.MinSeverity = k.Params.MinSeverity
