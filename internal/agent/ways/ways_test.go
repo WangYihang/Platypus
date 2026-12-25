@@ -302,7 +302,9 @@ func TestServerAddressIsHeard(t *testing.T) {
 	l.list = &v2pb.RelayHosts{On: true, Carry: true, Hosts: []*v2pb.RelayHost{{AgentId: "g", Addrs: addrs}}}
 	g := l.start("g", portG, yes)
 	a := l.start("a", freePort(t), yes)
-	until(t, "a knows the other host", func() bool { _, err := os.Stat(filepath.Join(a.root, stateFile)); return err == nil })
+	for _, h := range []*host{g, a} { // g too: it cannot begin with the name below
+		until(t, "a host knows the others", func() bool { _, err := os.Stat(filepath.Join(h.root, stateFile)); return err == nil })
+	}
 	a.stop()
 
 	_, port, _ := net.SplitHostPort(l.addr)
