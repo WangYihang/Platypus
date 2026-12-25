@@ -49,7 +49,7 @@
 ### 帮助和 API
 
 - 用户菜单里的**帮助**包含当前运行版本的使用指南，有中文和英文，可以搜索，没有互联网时也能查看。
-- [API 参考](https://platypus.execve.workers.dev/zh/docs/api-reference/)在帮助和网站里都有：每个接口的参数、响应和所需权限，以及 curl、各语言 SDK 和 `platypus-cli` 的示例。
+- [API 参考](https://platypus.overflow.host/zh/docs/api-reference/)在帮助和网站里都有：每个接口的参数、响应和所需权限，以及 curl、各语言 SDK 和 `platypus-cli` 的示例。
 
 ### 只用键盘操作
 

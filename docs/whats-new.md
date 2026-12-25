@@ -71,7 +71,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **Help**, in the user menu, has the guides of the
   version that runs, in English and Chinese and with a search. It works without internet
   access.
-- [API reference](https://platypus.execve.workers.dev/docs/api-reference/), in Help and on the
+- [API reference](https://platypus.overflow.host/docs/api-reference/), in Help and on the
   website: every route with its parameters, answers and the permission it needs, and an example
   with curl, the SDKs and `platypus-cli`.
 

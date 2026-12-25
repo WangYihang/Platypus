@@ -221,7 +221,7 @@ makes two at a time, and a third one waits 10 seconds and then gets `503`.
 ## API and AI clients
 
 <a id="per-host-api"></a>The views and lists have [API](api.md) routes, described
-in the [API reference](https://platypus.execve.workers.dev/docs/api-reference/inventory/). <a id="ai-agents-mcp"></a>AI
+in the [API reference](https://platypus.overflow.host/docs/api-reference/inventory/). <a id="ai-agents-mcp"></a>AI
 clients read the same data with [MCP tools](mcp.md#tools). They get no secret
 values unless the server allows it
 ([details](mcp.md#environment-values-and-secrets)).

@@ -199,7 +199,7 @@ Ingress, your own certificate, several replicas and monitoring are in
 the server and three demo hosts in containers, on your own computer only. It
 needs Docker 28 or later. The hosts hold invented mistakes for Platypus to find.
 [Where to look, what the containers may do and what leaves your
-computer](https://platypus.execve.workers.dev/try/) is on a page of its own.
+computer](https://platypus.overflow.host/try/) is on a page of its own.
 
 In an empty folder (in Windows PowerShell with `curl.exe` in place of `curl`):
 

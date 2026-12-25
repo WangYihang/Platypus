@@ -10,6 +10,6 @@ export function nextStory(): { text: string; to: string } | undefined {
     return story && { text: story.text, to: `/projects/${story.on.project.id}/hosts/${story.on.id}/${story.page}` };
 }
 
-const WEBSITE = "https://platypus.execve.workers.dev";
+const WEBSITE = "https://platypus.overflow.host";
 export const website = (lang: string) => `${WEBSITE}/${lang.startsWith("zh") ? "zh/" : ""}`;
 export const install = (lang: string) => `${website(lang)}docs/install/`;

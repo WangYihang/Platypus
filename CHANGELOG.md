@@ -147,7 +147,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   files has *Upload*, *New folder* and *New file*. `/` and `?` can be switched off in the
   preferences. See the
   [guide](docs/keyboard.md) (#664).
-- (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
+- (docs) An [API reference](https://platypus.overflow.host/docs/api-reference/) on the
   website: every route with its parameters, answers, errors, the permission it
   needs, whether a token may call it, and an example with curl, the SDKs and
   `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
