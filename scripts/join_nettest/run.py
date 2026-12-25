@@ -174,6 +174,7 @@ def one(p):
     time.sleep(2)
     say(f"  restarted with the same command: online after {p.joined('hand'):.1f} s")
     assert p.uses(key) == 1 and not p.pending()
+    drop("hand")  # it would look for a way at the old address of g, where a stranger is later
 
 
 def clones(p, n=20):

@@ -215,29 +215,8 @@ func (s *Service) joinKeyInput(req *CreateJoinKeyRequest) (*enrollment.MintJoinK
 		Description: strings.TrimSpace(req.Description), TTL: joinDefaultTTL, MaxUses: joinDefaultUses,
 		Join: storage.JoinKey{ServerEndpoint: strings.TrimSpace(req.ServerEndpoint), InKey: req.IncludeServer},
 	}
-	if req.NoEnd {
-		if req.TTLSeconds != 0 {
-			return nil, Errorf(apierror.CodeInvalidArgument, "ttl_seconds and no_end exclude each other")
-		}
-		in.TTL = 0
-	}
-	if req.NoLimit {
-		if req.MaxUses != 0 {
-			return nil, Errorf(apierror.CodeInvalidArgument, "max_uses and no_limit exclude each other")
-		}
-		in.MaxUses = 0
-	}
-	if req.TTLSeconds != 0 {
-		if req.TTLSeconds < int(joinMinTTL/time.Second) || req.TTLSeconds > int(joinMaxTTL/time.Second) {
-			return nil, Errorf(apierror.CodeInvalidArgument, "ttl_seconds must be between %d and %d", joinMinTTL/time.Second, joinMaxTTL/time.Second)
-		}
-		in.TTL = time.Duration(req.TTLSeconds) * time.Second
-	}
-	if req.MaxUses != 0 {
-		if req.MaxUses < 0 || req.MaxUses > joinMaxUses {
-			return nil, Errorf(apierror.CodeInvalidArgument, "max_uses must be between 1 and %d", joinMaxUses)
-		}
-		in.MaxUses = req.MaxUses
+	if err := joinLimits(req, in); err != nil {
+		return nil, err
 	}
 	if err := checkServerEndpoint(in.Join.ServerEndpoint); err != nil {
 		return nil, err
@@ -251,6 +230,36 @@ func (s *Service) joinKeyInput(req *CreateJoinKeyRequest) (*enrollment.MintJoinK
 	}
 	in.Join.Tags, err = joinTags(req.Tags)
 	return in, err
+}
+
+// joinLimits sets the end and the number of hosts, if req has other ones than
+// usual.
+func joinLimits(req *CreateJoinKeyRequest, in *enrollment.MintJoinKeyInput) error {
+	if req.NoEnd {
+		if req.TTLSeconds != 0 {
+			return Errorf(apierror.CodeInvalidArgument, "ttl_seconds and no_end exclude each other")
+		}
+		in.TTL = 0
+	}
+	if req.NoLimit {
+		if req.MaxUses != 0 {
+			return Errorf(apierror.CodeInvalidArgument, "max_uses and no_limit exclude each other")
+		}
+		in.MaxUses = 0
+	}
+	if req.TTLSeconds != 0 {
+		if req.TTLSeconds < int(joinMinTTL/time.Second) || req.TTLSeconds > int(joinMaxTTL/time.Second) {
+			return Errorf(apierror.CodeInvalidArgument, "ttl_seconds must be between %d and %d", joinMinTTL/time.Second, joinMaxTTL/time.Second)
+		}
+		in.TTL = time.Duration(req.TTLSeconds) * time.Second
+	}
+	if req.MaxUses != 0 {
+		if req.MaxUses < 0 || req.MaxUses > joinMaxUses {
+			return Errorf(apierror.CodeInvalidArgument, "max_uses must be between 1 and %d", joinMaxUses)
+		}
+		in.MaxUses = req.MaxUses
+	}
+	return nil
 }
 
 func joinHosts(hosts []string) (addrs []string, err error) {

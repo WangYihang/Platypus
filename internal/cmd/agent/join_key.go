@@ -70,15 +70,8 @@ func joinFirst(ctx context.Context, logger *slog.Logger, opts *options.Options, 
 		opts.ServerKey = "" // the identity has that of the join key
 	}
 	if has && !expired {
-		// The key may be gone, or be another one by now.
-		id, loadErr := agent.LoadActiveIdentity(identityDir)
-		switch {
-		case err != nil || key == nil || loadErr != nil:
-		case id.PinsServerKey(key.ServerKey):
-			useServerOf(opts, key)
-		default:
-			logger.Warn("the join key is of another server; this host stays with the one that it joined. To move it, delete its data directory",
-				slog.String("data_dir", identityDir))
+		if err == nil && key != nil { // it may be gone, or be another one by now
+			joinedBefore(logger, opts, identityDir, key)
 		}
 		return forgetJoinKey(identityDir)
 	}
@@ -93,23 +86,41 @@ func joinFirst(ctx context.Context, logger *slog.Logger, opts *options.Options, 
 	bootstrap := bootstrapOptions(opts, identityDir)
 	err = join.Run(ctx, join.Options{
 		Key: key, Enroll: bootstrap, Server: server, Log: logger,
-		Keep: func(server, through string) error {
-			if err := os.MkdirAll(identityDir, 0o700); err != nil {
-				return err
-			}
-			// In place of all that were known: they may be of another server.
-			for _, name := range []string{serversFile, serverAddrFile} {
-				if err := writeFileAtomic0600(filepath.Join(identityDir, name), []byte(server)); err != nil {
-					return err
-				}
-			}
-			return ways.Prepare(identityDir, through)
-		},
+		Keep: func(server, through string) error { return keepWay(identityDir, server, through) },
 	})
 	if err != nil {
 		return err
 	}
 	return forgetJoinKey(identityDir)
+}
+
+// joinedBefore takes the server's address from key, if it is of the server of
+// this host.
+func joinedBefore(logger *slog.Logger, opts *options.Options, identityDir string, key *joinkey.Key) {
+	id, err := agent.LoadActiveIdentity(identityDir)
+	if err != nil {
+		return
+	}
+	if id.PinsServerKey(key.ServerKey) {
+		useServerOf(opts, key)
+		return
+	}
+	logger.Warn("the join key is of another server; this host stays with the one that it joined. To move it, delete its data directory",
+		slog.String("data_dir", identityDir))
+}
+
+// keepWay writes down where the server is and the host that this one came
+// through, in place of all addresses known before: they may be of another server.
+func keepWay(identityDir, server, through string) error {
+	if err := os.MkdirAll(identityDir, 0o700); err != nil {
+		return err
+	}
+	for _, name := range []string{serversFile, serverAddrFile} {
+		if err := writeFileAtomic0600(filepath.Join(identityDir, name), []byte(server)); err != nil {
+			return err
+		}
+	}
+	return ways.Prepare(identityDir, through)
 }
 
 // leaveJoinKey leaves the join key of opts for a service with its data in
@@ -137,4 +148,22 @@ func forgetJoinKey(identityDir string) error {
 		return fmt.Errorf("delete the join key: %w", err)
 	}
 	return nil
+}
+
+// readyIdentity migrates an identity of the first versions, or joins if this
+// host has a join key and no identity. It is false if the agent was stopped
+// meanwhile, and does not return after another error.
+func readyIdentity(ctx context.Context, logger *slog.Logger, opts *options.Options, identityDir string) bool {
+	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
+		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
+	}
+	err := joinFirst(ctx, logger, opts, identityDir)
+	if err != nil && ctx.Err() == nil {
+		printUsage(err)
+		os.Exit(1)
+	}
+	if err != nil {
+		logger.Info("agent stopped")
+	}
+	return err == nil
 }

@@ -117,6 +117,16 @@ func (r *Relay) joinConfig(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 	return r.joins.cert()
 }
 
+// doorOf is the door that the new host proved to know, nil for none.
+func (r *Relay) doorOf(req *http.Request, state *tls.ConnectionState) (key []byte) {
+	for _, k := range r.openDoors() {
+		if joinkey.Proves(req.Header.Get(joinkey.HeaderProof), k, joinkey.NewHost, state) {
+			key = k
+		}
+	}
+	return key
+}
+
 // join answers a new host with a key.
 func (r *Relay) join(in *tls.Conn, leave func()) {
 	state := in.ConnectionState()
@@ -126,12 +136,7 @@ func (r *Relay) join(in *tls.Conn, leave func()) {
 	if err != nil {
 		return
 	}
-	var key []byte
-	for _, k := range r.openDoors() {
-		if joinkey.Proves(req.Header.Get(joinkey.HeaderProof), k, joinkey.NewHost, &state) {
-			key = k
-		}
-	}
+	key := r.doorOf(req, &state)
 	if key == nil || req.Method != http.MethodGet || req.URL.Path != joinkey.Path {
 		refuse(in, http.StatusForbidden)
 		return

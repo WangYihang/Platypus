@@ -7,10 +7,12 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"golang.org/x/net/ipv4"
@@ -40,36 +42,47 @@ func Look(ctx context.Context, door []byte) ([]string, error) {
 	packet, nonce := joinkey.Question(door)
 	end := time.Now().Add(lookFor)
 	found := map[string]bool{}
-	b := make([]byte, 64)
 	for next := time.Now(); ctx.Err() == nil && time.Now().Before(end); {
 		if !time.Now().Before(next) {
-			if len(found) == 0 {
-				askAll(p, packet)
-			}
+			askAll(p, packet)
 			next = time.Now().Add(lookEvery)
 		}
 		_ = c.SetReadDeadline(earliest(next, end))
-		n, from, err := c.ReadFrom(b)
+		addr, err := heardFrom(c, door, nonce)
 		if errors.Is(err, net.ErrClosed) {
 			return nil, err
 		}
-		a, ok := from.(*net.UDPAddr)
-		if err != nil || !ok {
-			continue
-		}
-		if port, mine := joinkey.Answered(door, nonce, b[:n]); mine && len(found) < 64*mostFound {
+		if addr != "" && len(found) < 64*mostFound {
 			if len(found) == 0 {
 				end = earliest(end, time.Now().Add(lookMore))
+				next = end // it asks no more
 			}
-			found[(&net.TCPAddr{IP: a.IP, Port: int(port)}).String()] = true
+			found[addr] = true
 		}
 	}
-	all := make([]string, 0, len(found))
-	for a := range found {
-		all = append(all, a)
-	}
+	return someOf(found), ctx.Err()
+}
+
+func someOf(found map[string]bool) []string {
+	all := slices.Collect(maps.Keys(found))
 	rand.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] }) //nolint:gosec // G404: spreads load
-	return all[:min(len(all), mostFound)], ctx.Err()
+	return all[:min(len(all), mostFound)]
+}
+
+// heardFrom reads one packet, and returns the address of the host if it is a
+// true answer to the question with nonce.
+func heardFrom(c net.PacketConn, door, nonce []byte) (string, error) {
+	b := make([]byte, 64)
+	n, from, err := c.ReadFrom(b)
+	if err != nil {
+		return "", err
+	}
+	a, ok := from.(*net.UDPAddr)
+	port, mine := joinkey.Answered(door, nonce, b[:n])
+	if !ok || !mine {
+		return "", nil
+	}
+	return (&net.TCPAddr{IP: a.IP, Port: int(port)}).String(), nil
 }
 
 func earliest(a, b time.Time) time.Time {

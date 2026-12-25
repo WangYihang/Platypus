@@ -77,18 +77,8 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	prepareInstallToken(logger, opts)
 
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
-	// Migrate any pre-multi-CA flat layout so the active pointer
-	// becomes meaningful before we read it.
-	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
-		logger.Warn("migrate legacy identity", slog.String("error", err.Error()))
-	}
-	if err := joinFirst(ctx, logger, opts, identityDir); err != nil {
-		if ctx.Err() != nil {
-			logger.Info("agent stopped")
-			return &ending.Ender{}
-		}
-		printUsage(err)
-		os.Exit(1)
+	if !readyIdentity(ctx, logger, opts, identityDir) {
+		return &ending.Ender{}
 	}
 	servers := knownServers(logger, opts, identityDir)
 	// Persist (and, for a bootstrap temp binary, install a local copy
