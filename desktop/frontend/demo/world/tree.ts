@@ -1,6 +1,6 @@
 import { changed } from "./changes";
 import { DIR_SIZE, type Dir, FileError, type File, type Node, isWithin, nameOf, newDir, newFile, parentOf, sizeOf, walk } from "./files";
-import { written } from "./rhythm";
+import { grown } from "./rhythm";
 import { now } from "./time";
 
 /** A file system: what is below its mount point, without what is mounted further down. */
@@ -95,7 +95,7 @@ export class Tree {
     /** The use at a time that has passed. */
     usedAt(disk: Disk, at: number, usedNow = this.used(disk)): number {
         const since = disk.changes.filter((c) => c.at > at).reduce((sum, c) => sum + c.bytes, 0);
-        return Math.max(disk.total * OVERHEAD, usedNow - since - disk.dailyGrowth * Math.max(0, written(now()) - written(at)));
+        return Math.max(disk.total * OVERHEAD, usedNow - since - disk.dailyGrowth * Math.max(0, grown(now()) - grown(at)));
     }
 
     private note(path: string, bytes: number) {

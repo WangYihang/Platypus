@@ -395,7 +395,7 @@ webhook 用 `POST` 发送每条消息：
 |---|---|
 | `from`、`to`、`time_zone` | 摘要涵盖的一周，以及渠道的时区 |
 | `hosts` | 项目的主机数 |
-| `disks_nearly_full`、`security_updates`、`offline`、`without_data` | `count` 是数量，`first` 里最多有三台主机，带有 `id` 和 `name`，并按种类带有 `disk` 和 `percent`、`updates` 或 `last_seen_at` |
+| `disks_nearly_full`、`disks_filling`、`security_updates`、`offline`、`without_data` | `count` 是数量，`first` 里最多有三台主机，带有 `id` 和 `name`，并按种类带有 `disk`、`percent` 和 `full_on`，`updates`，或 `last_seen_at`。`full_on` 是磁盘预计写满的日期，例如 `2026-12-31`；将满的磁盘可能没有这一项 |
 | `alerts` | `opened`、`active`（仍未结束）、`by_severity` 和 `most_frequent`（规则的 `name`、`kind` 和 `count`） |
 
 渠道对话框里的*消息示例*可以显示一条完整的消息。

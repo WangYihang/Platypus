@@ -7,7 +7,7 @@ many failed ones, a failing disk. You find them under *Alerts*, and they can be
 
 ## Rules
 
-A rule says what opens an alert. Every project has these sixteen, under *Alerts → Rules*:
+A rule says what opens an alert. Every project has these seventeen, under *Alerts → Rules*:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -17,7 +17,8 @@ A rule says what opens an alert. Every project has these sixteen, under *Alerts 
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | Host connected through another (`host_indirect`) | a host has not reached the server directly for 10 minutes, but [through another host](hosts-behind-hosts.md) | low | no |
-| High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
+| High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | yes, in projects made with v2.3.0 or later |
+| Disk filling up (`disk_filling`) | at the rate of the last 17 days, a disk of a host will be [full within 7 days](hosts.md#when-a-disk-will-be-full) | medium | yes |
 | Host health (`host_health`) | the collection of [hardware](inventory/health.md#hardware) finds a [problem](inventory/health.md#problems) that is high or worse and was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
 | Failed service (`service_failed`) | a [service or timed job](inventory/health.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
 | Backup problem (`backup_problem`) | a [backup check](inventory/health.md#backups) finds that a backup is missing, too old, empty or much smaller than before | high, or medium for a smaller one | yes |
@@ -28,7 +29,7 @@ A rule says what opens an alert. Every project has these sixteen, under *Alerts 
 | Different machine (`machine_changed`) | a host reports [other hardware](agent-link.md#how-a-machine-is-recognised) than before | medium | no |
 | Scheduled script failed (`script_failed`) | a [scheduled run of a script](scripts.md#schedule) fails on a host, or a script fails on a [new host](scripts.md#new-hosts), or it stops running by itself because who saved it last may no longer run commands | medium | yes |
 
-Six are off: four because on many hosts they would alert every day, *Different machine* because VMs that are
+Five are off: three because on many hosts they would alert every day, *Different machine* because VMs that are
 moved or restored can change their hardware on purpose, and *Host connected through another* as that is how it is meant to work.
 
 **Host offline** (`host_offline`) opens one alert for a host that other hosts are connected through and that
@@ -38,6 +39,12 @@ they went offline with. It says how many. If it comes back and they do not, each
 waited for memory. Add a rule for each. The last one tells best whether a host has too little memory;
 10 % for 5 minutes is a good start. An alert opens, one for each disk, when every record of that time is at the limit, and
 ends when usage is more than 2 points below it. It opens none when more than one record in five is missing.
+It is on in new projects. Projects from before v2.3.0 keep what they have: there it is off unless you switched it on.
+
+**Disk filling up** (`disk_filling`) looks once a day, after midnight UTC, and opens one alert for each disk, with the date on
+which it will be full. The days ahead can be set from 1 to 14. It says nothing about a disk that does not grow steadily, such as one that a log fills within hours,
+so keep *High usage* on as well. A disk with an open alert of *High usage* gets none here. The alert ends within an hour or two after the disk was cleaned up or enlarged, or when it no
+longer grows. It stays while the host sends no data.
 
 **Out of memory** (`oom_kill`) opens one alert for each service of a host, or for each program in containers. It
 ends after 24 hours without another. If the agent may not read the log of the kernel, there is
@@ -251,7 +258,8 @@ Under *Tell also when* you can choose more:
 Switch on *Send a weekly summary* in a channel and choose the weekday, the time and the time zone. Once a week one message
 says what the project needs, each with a link:
 
-- **Disks nearly full**: hosts with a disk that is at least 90% full, the fullest first.
+- **Disks nearly full**: hosts with a disk that is at least 90% full, the fullest first, with the date on which it will be full if that can be told.
+- **Disks full within 14 days**: [at the rate of the last 17 days](hosts.md#when-a-disk-will-be-full), the soonest first. A disk of the list above is not in it.
 - **Security updates not installed**: from the daily [package check](inventory/software.md#updates-and-package-trust), most first.
 - **Alerts of the week**: how many opened in the last 7 days, how many of them are still active, and the most frequent rule.
 - **Offline for more than a day**: these hosts are in none of the other lists.

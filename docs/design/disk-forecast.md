@@ -10,8 +10,9 @@ The rule is silent rather than wrong: it speaks only about disks that have grown
 | The alert | ![](disk-forecast/3-alert-1440.webp) | ![](disk-forecast/3-alert-390.webp) |
 | The rule | ![](disk-forecast/4-rule-1440.webp) | ![](disk-forecast/4-rule-390.webp) |
 | Weekly summary | ![](disk-forecast/5-weekly-1440.webp) | ![](disk-forecast/5-weekly-390.webp) |
+| Its PDF, page 4 | ![](disk-forecast/6-weekly-pdf.webp) | |
 
-The pictures come from a prototype with made-up hosts. It is not in this branch.
+The pictures show the browser demo, which has made-up hosts, and a mail as the server makes it.
 
 ## 1. The rule
 

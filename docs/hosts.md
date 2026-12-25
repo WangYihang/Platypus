@@ -101,6 +101,22 @@ On Linux you also see what was short:
 
 If a host shows no usage at all, [upgrade its agent](#upgrade-agents).
 
+### When a disk will be full
+
+When a disk has grown steadily, *Usage* and *Disk space* of the host say when it will be full: "At the rate of the last 17 days,
+`/var/lib/pgsql` will be full in about 6 days (around December 31)." The rule [Disk filling up](alerts.md#rules) alerts 7 days before, and the
+[weekly summary](alerts.md#weekly-summary) has all disks that will be full within 14 days.
+
+There is no estimate rather than a wrong one. Nothing is shown when
+
+- the disk will not be full within 14 days,
+- its growth differs much from week to week, or it was cleaned up or enlarged in the last 17 days,
+- the host has fewer than 17 days of data, or more than a few of these days are missing,
+- `metrics.hours_retention_days` is set to less than 18.
+
+An estimate goes on as before: new logs that are deleted after 30 days look like a disk that fills up, until the first ones are deleted.
+Read-only images, such as those of snap, and network file systems get none. The [design](design/disk-forecast.md) has the rule and how often it is wrong.
+
 ### Disk space
 
 *Disk space* of a host finds what fills a disk. Choose a file system and start the search. It

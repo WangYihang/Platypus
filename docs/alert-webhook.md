@@ -428,7 +428,7 @@ A [weekly summary](alerts.md#weekly-summary) is a message of its own with the `e
 |---|---|
 | `from`, `to`, `time_zone` | The week it is about, and the time zone of the channel |
 | `hosts` | The number of hosts of the project |
-| `disks_nearly_full`, `security_updates`, `offline`, `without_data` | `count`, and in `first` up to three hosts with `id` and `name`, and with `disk` and `percent`, `updates` or `last_seen_at` |
+| `disks_nearly_full`, `disks_filling`, `security_updates`, `offline`, `without_data` | `count`, and in `first` up to three hosts with `id` and `name`, and with `disk`, `percent` and `full_on`, `updates` or `last_seen_at`. `full_on` is the date on which the disk will be full, such as `2026-12-31`; a disk that is nearly full may have none |
 | `alerts` | `opened`, `active` (not resolved yet), `by_severity` and `most_frequent` (`name`, `kind` and `count` of a rule) |
 
 *Example of a message* in the dialog of the channel shows a whole one.

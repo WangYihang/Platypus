@@ -503,7 +503,7 @@ type AlertRuleCreateRequest struct {
 	// Enabled turns the rule on, for what happens from now on, or off,
 	// which resolves its active alerts.
 	Enabled *bool `json:"enabled,omitzero"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string  `json:"kind"`
 	Name *string `json:"name,omitzero"`
 	// Params and Scope are replaced as a whole.
@@ -533,7 +533,7 @@ type AlertRuleFields struct {
 }
 
 type AlertRulePreviewRequest struct {
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind   string      `json:"kind"`
 	Params *Params     `json:"params,omitzero"`
 	Scope  *AlertScope `json:"scope,omitzero"`
@@ -553,7 +553,7 @@ type AlertRuleView struct {
 	DefaultName bool   `json:"default_name,omitzero"`
 	Enabled     bool   `json:"enabled"`
 	ID          string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string `json:"kind"`
 	// LastAlertAtMs is when its latest alert was last seen; absent
 	// without one.
@@ -618,7 +618,7 @@ type AlertView struct {
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	ID       string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind         string `json:"kind"`
 	LastSeenAtMs int64  `json:"last_seen_at_ms"`
 	// LastTime is the newest earlier alert of the same rule about the same thing
@@ -2387,6 +2387,14 @@ type Disk struct {
 	Vendor      string      `json:"vendor,omitzero"`
 }
 
+type DiskForecast struct {
+	// FullOn is a date and no time: the same one for all readers.
+	FullOn       string  `json:"full_on"`
+	GrowthPerDay float64 `json:"growth_per_day"`
+	Mountpoint   string  `json:"mountpoint"`
+	UsedPercent  float64 `json:"used_percent"`
+}
+
 type DiskPartition struct {
 	Device string `json:"device,omitzero"`
 	Fstype string `json:"fstype,omitzero"`
@@ -2813,6 +2821,7 @@ type FileState struct {
 
 type FileSystemSpace struct {
 	Device     string             `json:"device"`
+	Forecast   *DiskForecast      `json:"forecast,omitzero"`
 	Inodes     int64              `json:"inodes"`
 	InodesUsed int64              `json:"inodes_used"`
 	LastSearch *DiskSpaceSearched `json:"last_search,omitzero"`
@@ -3462,12 +3471,14 @@ type HostMachineView struct {
 }
 
 type HostMetrics struct {
-	HostID      string             `json:"host_id"`
-	OomKills    []OomKill          `json:"oom_kills"`
-	Points      []HostMetricsPoint `json:"points"`
-	Recording   bool               `json:"recording"`
-	Since       int64              `json:"since"`
-	StepSeconds int64              `json:"step_seconds"`
+	// DiskForecasts is about now, whatever since and until are.
+	DiskForecasts []DiskForecast     `json:"disk_forecasts"`
+	HostID        string             `json:"host_id"`
+	OomKills      []OomKill          `json:"oom_kills"`
+	Points        []HostMetricsPoint `json:"points"`
+	Recording     bool               `json:"recording"`
+	Since         int64              `json:"since"`
+	StepSeconds   int64              `json:"step_seconds"`
 	// Supported: the host's agent can measure. Recording: it is asked to.
 	Supported bool  `json:"supported"`
 	Until     int64 `json:"until"`
@@ -5348,6 +5359,8 @@ type Params struct {
 	// OfflineMin is how many minutes a host must be offline.
 	OfflineMin *int64 `json:"offline_min,omitzero"`
 	WindowMin  *int64 `json:"window_min,omitzero"`
+	// WithinDays is how many days ahead a disk must be full.
+	WithinDays *int64 `json:"within_days,omitzero"`
 }
 
 type Part struct {
@@ -5640,7 +5653,7 @@ type Preview struct {
 	Examples []PreviewExample `json:"examples"`
 	// Found counts the alerts a login rule would have opened since
 	// FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
-	// the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+	// the limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last
 	// two are the baseline: only later ones open alerts.
 	Found int64 `json:"found"`
 	// FromMs is set for the login kinds and oom_kill.

@@ -20,6 +20,7 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 | Part | What counts | Where from |
 |---|---|---|
 | Disks nearly full | 90% used or more, the value where the built-in rule starts. The fullest first | the newest usage |
+| Disks full within 14 days (#670, later) | at the rate of the last 17 days ([design](disk-forecast.md)), without those of the first part. The soonest first | the hours of the last 17 days |
 | Security updates not installed | hosts with at least one, most first | the daily package check |
 | Alerts of the last 7 days | how many were opened, how many of them are still open, by severity, and the most frequent rule | the alerts |
 | Hosts that are gone | offline for more than a day. Archived hosts do not count, and gone ones are in none of the other parts | the hosts |

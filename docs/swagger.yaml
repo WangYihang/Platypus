@@ -65,6 +65,9 @@ definitions:
         type: integer
       window_min:
         type: integer
+      within_days:
+        description: WithinDays is how many days ahead a disk must be full.
+        type: integer
     type: object
   github_com_WangYihang_Platypus_internal_alerts.Preview:
     properties:
@@ -77,7 +80,7 @@ definitions:
         description: |-
           Found counts the alerts a login rule would have opened since
           FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
-          the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+          the limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last
           two are the baseline: only later ones open alerts.
         type: integer
       from_ms:
@@ -2991,6 +2994,7 @@ definitions:
         - host_offline
         - host_indirect
         - usage_high
+        - disk_filling
         - host_health
         - service_failed
         - backup_problem
@@ -3121,6 +3125,7 @@ definitions:
         - host_offline
         - host_indirect
         - usage_high
+        - disk_filling
         - host_health
         - service_failed
         - backup_problem
@@ -4882,6 +4887,23 @@ definitions:
     required:
     - deleted
     type: object
+  github_com_WangYihang_Platypus_internal_operations.DiskForecast:
+    properties:
+      full_on:
+        description: 'FullOn is a date and no time: the same one for all readers.'
+        type: string
+      growth_per_day:
+        type: number
+      mountpoint:
+        type: string
+      used_percent:
+        type: number
+    required:
+    - full_on
+    - growth_per_day
+    - mountpoint
+    - used_percent
+    type: object
   github_com_WangYihang_Platypus_internal_operations.DiskSpaceDeleted:
     properties:
       bytes:
@@ -5418,6 +5440,8 @@ definitions:
     properties:
       device:
         type: string
+      forecast:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskForecast'
       inodes:
         type: integer
       inodes_used:
@@ -6443,6 +6467,11 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostMetrics:
     properties:
+      disk_forecasts:
+        description: DiskForecasts is about now, whatever since and until are.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskForecast'
+        type: array
       host_id:
         type: string
       oom_kills:
@@ -6466,6 +6495,7 @@ definitions:
       until:
         type: integer
     required:
+    - disk_forecasts
     - host_id
     - oom_kills
     - points
@@ -11931,6 +11961,7 @@ definitions:
         - host_offline
         - host_indirect
         - usage_high
+        - disk_filling
         - host_health
         - service_failed
         - backup_problem
@@ -11974,6 +12005,7 @@ definitions:
         - host_offline
         - host_indirect
         - usage_high
+        - disk_filling
         - host_health
         - service_failed
         - backup_problem
@@ -24179,9 +24211,9 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline, host_indirect, usage_high, host_health,
-          service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed,
-          machine_changed, script_failed'
+          finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling,
+          host_health, service_failed, backup_problem, vulnerability_new, oom_kill,
+          item_new, file_changed, machine_changed, script_failed'
         in: query
         name: kind
         type: string
