@@ -25,6 +25,8 @@ const AccountLink = page(() => import("./pages/AccountLink"), "login");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
 const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
 const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "findings", "hosts", "overview", "plugins", "problems");
+const BigScreen = page(() => import("./pages/bigscreen/BigScreen"), "alerts", "bigScreen", "topology");
+const Display = page(() => import("./pages/bigscreen/Display"), "alerts", "bigScreen", "topology");
 const HostsShell = page(() => import("./pages/HostsShell"), "enrollment", "hosts", "plugins");
 const SecurityPage = page(() => import("./pages/SecurityPage"), "findings", "security");
 const SecurityShell = page(() => import("./pages/SecurityShell"), "security");
@@ -70,6 +72,7 @@ const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
 const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
+const Displays = page(() => import("./pages/settings/Displays"), "settings");
 const RemoteDesktopSettings = page(() => import("./pages/settings/RemoteDesktopSettings"), "desktop");
 const HelpPage = page(() => import("./pages/help/HelpPage"), "help");
 const Preferences = page(() => import("./pages/Preferences"), "notifications", "preferences");
@@ -149,6 +152,11 @@ export const routeTree: RouteObject[] = [
     {
         path: "/link",
         ...AccountLink,
+        errorElement: <RootErrorBoundary />,
+    },
+    {
+        path: "/display",
+        ...Display,
         errorElement: <RootErrorBoundary />,
     },
     {
@@ -288,6 +296,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "collection", ...CollectionSettings },
                                     { path: "port-forwarding", ...PortForwardingSettings },
                                     { path: "remote-desktop", ...RemoteDesktopSettings },
+                                    { path: "displays", ...Displays },
                                 ],
                             },
                             ...Object.entries(MOVED_PAGES).map(([from, to]) => ({
@@ -298,6 +307,8 @@ export const routeTree: RouteObject[] = [
                     },
                 ],
             },
+            // Without the shell: a wall has no use for it.
+            { path: `${PROJECT}/screen`, ...BigScreen },
             // Catch-all → projects landing.
             { path: "*", element: <Goto to="/projects" /> },
         ],

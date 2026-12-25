@@ -145,7 +145,8 @@
         "variable_other": "变量",
         "version_other": "版本",
         "script_other": "脚本",
-        "vulnerability_other": "漏洞"
+        "vulnerability_other": "漏洞",
+        "display_other": "大屏"
     },
     "count": {
         "AI agent_other": "{{n}} 个 AI 客户端",
@@ -216,7 +217,8 @@
         "variable_other": "{{n}} 个变量",
         "version_other": "{{n}} 个版本",
         "script_other": "{{n}} 个脚本",
-        "vulnerability_other": "{{n}} 个漏洞"
+        "vulnerability_other": "{{n}} 个漏洞",
+        "display_other": "{{n}} 块大屏"
     },
     "state": {
         "loading": "正在加载{{what}}…",
@@ -508,7 +510,6 @@
     },
     "deletedUser": "已删除的用户",
     "listComma": "、",
-    "comma": "，",
     "fullStop": "。",
     "approval": {
         "approved": "已批准",

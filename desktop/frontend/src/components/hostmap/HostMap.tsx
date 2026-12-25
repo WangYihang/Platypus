@@ -22,7 +22,8 @@ import { pressed, useOffered } from "@/lib/shortcuts";
  * of the marker that was pressed. With pageScrolls the map is part of a page
  * that scrolls: the wheel zooms it only with ctrl or cmd, and a finger moves
  * it only sideways. With kind the caller chooses between the two and offers
- * the choice itself.
+ * the choice itself. On a wall nobody operates it: it has no buttons, and wall
+ * is by how much the page around it is magnified.
  */
 export default function HostMap({
     places,
@@ -30,12 +31,14 @@ export default function HostMap({
     onOpen,
     pageScrolls = false,
     kind: given,
+    wall,
 }: {
     places: readonly PlacedHosts[];
     selected: readonly string[];
     onOpen: (places: PlacedHosts[]) => void;
     pageScrolls?: boolean;
     kind?: "flat" | "globe";
+    wall?: number;
 }) {
     const t = useT();
     const [preferred, setKind] = usePreference("ui.hosts.map");
@@ -53,24 +56,26 @@ export default function HostMap({
     });
 
     useEffect(() => {
-        const e = new MapEngine(canvas.current!, still, (s) => setScale(clusterScale(s)), drawCities);
+        const e = new MapEngine(canvas.current!, still, (s) => setScale(clusterScale(s)), drawCities, wall);
         const show = ({ width, height }: { width: number; height: number }) => {
             if (width === 0 || height === 0) return;
             const first = e.size.width === 0;
             e.resize({ width, height });
-            if (!first) return;
+            // Nobody is there to bring back what a smaller map cuts off.
+            if (!first && !wall) return;
             e.show(fit(weighted(latest.current.places), e.size, latest.current.globe));
             if (latest.current.globe) e.turn();
         };
         const observer = new ResizeObserver(([entry]) => entry && show(entry.contentRect));
         observer.observe(frame.current!);
-        show(frame.current!.getBoundingClientRect());
+        // The bounding box of a page that is magnified is magnified too; the observer's is not.
+        if (!wall) show(frame.current!.getBoundingClientRect());
         setEngine(e);
         return () => {
             observer.disconnect();
             e.destroy();
         };
-    }, [still]);
+    }, [still, wall]);
     useGestures(frame, engine, pageScrolls);
 
     const open = selected.join("\n");
@@ -145,11 +150,13 @@ export default function HostMap({
                     </ToggleGroupItem>
                 </ToggleGroup>
             )}
-            <ZoomButtons
-                all={t("topology:map.showAll")}
-                onZoom={zoomBy}
-                onAll={() => engine?.flyTo(fit(weighted(places), engine.size, globe))}
-            />
+            {!wall && (
+                <ZoomButtons
+                    all={t("topology:map.showAll")}
+                    onZoom={zoomBy}
+                    onAll={() => engine?.flyTo(fit(weighted(places), engine.size, globe))}
+                />
+            )}
         </div>
     );
 }

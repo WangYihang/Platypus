@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CloudDownload } from "lucide-react";
+import { CloudDownload, MonitorPlay } from "lucide-react";
 import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -52,6 +52,17 @@ export default function ProjectOverview({ project }: { project: Project }) {
             title={project.name}
             actions={
                 <>
+                    {/* A phone is no display for a wall. */}
+                    <Button asChild size="sm" variant="outline" className="max-md:hidden">
+                        <Link
+                            to={projectHref(slug, "screen")}
+                            // Only a click may ask for the full screen; without it the page fills the window.
+                            onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)}
+                        >
+                            <MonitorPlay />
+                            {t("overview:bigScreen")}
+                        </Link>
+                    </Button>
                     {sources.access.can("hosts:enroll") && (
                         <Button asChild size="sm">
                             <Link to={hostsHref(slug, { enroll: "1" })}>

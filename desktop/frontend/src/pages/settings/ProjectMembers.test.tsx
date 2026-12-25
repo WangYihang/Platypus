@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
     listUsers: vi.fn(),
     addProjectMember: vi.fn(),
     removeProjectMember: vi.fn(),
+    listDisplays: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => api);
@@ -59,6 +60,7 @@ describe("<ProjectMembers>", () => {
             { id: "u2", username: "bob", role: "viewer" },
         ]);
         api.addProjectMember.mockResolvedValue(undefined);
+        api.listDisplays.mockResolvedValue([]);
         api.listHostFilters.mockResolvedValue({ tag: [{ value: "role=web", count: 2 }] });
         api.listHostPage.mockResolvedValue({ items: [{ id: "h1", hostname: "web-1" }, { id: "h2", hostname: "web-2" }], total: 2 });
     });
@@ -129,6 +131,16 @@ describe("<ProjectMembers>", () => {
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         expect(api.addProjectMember).toHaveBeenLastCalledWith("p1", { username: "bob" }, "viewer", undefined, undefined);
         expect(api.listUsers).not.toHaveBeenCalled();
+    });
+
+    it("tells before a removal which displays go dark", async () => {
+        api.listDisplays.mockResolvedValue([
+            { id: "d1", name: "Hall", made_by_id: "u1" },
+            { id: "d2", name: "Stairs", made_by_id: "u3" },
+        ]);
+        const user = open();
+        await user.click((await screen.findAllByRole("button", { name: "Remove" }))[0]!);
+        expect(await screen.findByText(/The display Hall goes dark/)).toBeInTheDocument();
     });
 
     it("shows custom roles by name, and fixes one the caller may not take away", async () => {

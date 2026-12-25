@@ -20,6 +20,7 @@ import {
     type ProjectMember,
     type RoleChoice,
     addProjectMember,
+    listDisplays,
     listProjectMembers,
     removeProjectMember,
 } from "@/lib/api";
@@ -144,7 +145,7 @@ export default function ProjectMembers() {
             <RemoveMemberDialog
                 member={pendingRemove}
                 memberCount={members?.length ?? 0}
-                projectSlug={project.slug}
+                project={project}
                 onClose={() => setPendingRemove(null)}
                 onConfirm={confirmRemove}
             />
@@ -256,23 +257,25 @@ function MemberRole({
 function RemoveMemberDialog({
     member,
     memberCount,
-    projectSlug,
+    project,
     onClose,
     onConfirm,
 }: {
     member: ProjectMember | null;
     memberCount: number;
-    projectSlug: string;
+    project: { id: string; slug: string };
     onClose: () => void;
     onConfirm: () => Promise<void>;
 }) {
     const t = useT();
     const warning = member && memberRemovalWarning({ memberCount, isProjectAdmin: member.role === "admin" });
+    const { data: displays } = useQuery({ queryKey: qk.displays(project.id), queryFn: () => listDisplays(project.id), enabled: member !== null });
+    const dark = displays?.filter((d) => d.made_by_id === member?.user_id) ?? [];
     return (
         <ConfirmDialog
             open={member !== null}
             onOpenChange={(o) => !o && onClose()}
-            title={t("settings:members.remove.title", { user: member?.username ?? "", project: projectSlug })}
+            title={t("settings:members.remove.title", { user: member?.username ?? "", project: project.slug })}
             description={t("settings:members.remove.description")}
             confirmLabel={t("common:actions.remove")}
             destructive
@@ -281,6 +284,11 @@ function RemoveMemberDialog({
             {warning && (
                 <Alert tone="warning" data-testid="member-remove-warning">
                     {warning}
+                </Alert>
+            )}
+            {member && dark.length > 0 && (
+                <Alert tone="warning" data-testid="member-remove-displays">
+                    {t("settings:members.remove.displays", { count: dark.length, names: dark.map((d) => d.name).join(t("common:listComma")), user: member.username })}
                 </Alert>
             )}
         </ConfirmDialog>

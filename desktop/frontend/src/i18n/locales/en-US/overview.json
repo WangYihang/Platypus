@@ -172,5 +172,6 @@
         "offline": "Offline",
         "alerts": "Alerts",
         "elsewhere": "Unknown location"
-    }
+    },
+    "bigScreen": "Big screen"
 }

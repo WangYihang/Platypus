@@ -8,6 +8,7 @@ interface Texts {
     admin: typeof import("./locales/en-US/admin.json");
     alerts: typeof import("./locales/en-US/alerts.json");
     backups: typeof import("./locales/en-US/backups.json");
+    bigScreen: typeof import("./locales/en-US/bigScreen.json");
     collected: typeof import("./locales/en-US/collected.json");
     common: typeof import("./locales/en-US/common.json");
     desktop: typeof import("./locales/en-US/desktop.json");

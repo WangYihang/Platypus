@@ -128,6 +128,7 @@ export const PROJECT_NAV = named([
             { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
             { path: "settings/port-forwarding", label: "layout:nav.portForwarding", keywords: "tunnels socks proxy targets" },
             { path: "settings/remote-desktop", label: "layout:nav.remoteDesktop", keywords: "vnc rdp screen clipboard" },
+            { path: "settings/displays", label: "layout:nav.displays", needs: ["projects:settings"], keywords: "wall big screen kiosk tv link" },
         ],
     },
 ]);

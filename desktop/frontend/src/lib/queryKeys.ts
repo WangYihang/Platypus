@@ -247,6 +247,7 @@ export const qk = {
     // --- Admin (server-wide) -------------------------------------
     adminUsers: () => ["adminUsers"] as const,
     accountLinks: () => ["accountLinks"] as const,
+    displays: (projectID: string) => ["displays", projectID] as const,
     linkPurpose: (secret: string) => ["linkPurpose", secret] as const,
     globalRoles: (userId: string | undefined) => ["globalRoles", userId] as const,
     adminRoles: () => ["adminRoles"] as const,

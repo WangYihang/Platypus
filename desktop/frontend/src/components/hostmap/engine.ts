@@ -69,6 +69,8 @@ export class MapEngine {
         private readonly onScale: (scale: number) => void,
         /** Draws names on the land, where no marker or its name is. */
         private readonly drawNames?: (ctx: CanvasRenderingContext2D, view: View, size: Size, colors: Colors, taken: Taken[]) => void,
+        /** By how much the page around the map is magnified. */
+        private readonly magnified = 1,
     ) {
         this.ctx = canvas.getContext("2d");
         document.addEventListener("visibilitychange", this.wake);
@@ -82,7 +84,7 @@ export class MapEngine {
 
     resize(size: Size) {
         this.size = size;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.magnified;
         this.canvas.width = Math.round(size.width * dpr);
         this.canvas.height = Math.round(size.height * dpr);
         this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);

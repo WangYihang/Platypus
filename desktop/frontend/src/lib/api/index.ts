@@ -10,6 +10,7 @@ export * from "./config_audit";
 export * from "./resumable_jobs";
 export * from "./users";
 export * from "./accountLinks";
+export * from "./displays";
 export * from "./secondFactor";
 export * from "./settings";
 export * from "./server";

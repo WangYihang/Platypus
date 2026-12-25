@@ -141,5 +141,6 @@
         "offline": "离线",
         "alerts": "告警",
         "elsewhere": "位置未知"
-    }
+    },
+    "bigScreen": "大屏模式"
 }
