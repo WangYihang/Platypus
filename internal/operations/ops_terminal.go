@@ -80,17 +80,33 @@ func (t *Terminal) Recorded(id string, err error) {
 
 // row is a row of the activity log about this terminal.
 func (t *Terminal) row(action string) activity.Input {
+	return sessionRow(t.Host, &t.caller, action, nil)
+}
+
+func sessionRow(host *storage.Host, caller *Caller, action string, meta map[string]any) activity.Input {
 	in := activity.Input{
-		ProjectID:  &t.Host.ProjectID,
+		ProjectID:  &host.ProjectID,
 		Category:   storage.CategorySession,
 		Action:     action,
 		TargetType: "agent",
-		TargetID:   t.Host.AgentID,
+		TargetID:   host.AgentID,
 		Outcome:    storage.OutcomeSuccess,
 		At:         time.Now().UTC(),
 	}
-	setActor(&in, &t.caller)
+	if meta != nil {
+		in.Meta = meta
+	}
+	setActor(&in, caller)
 	return in
+}
+
+// Shared writes that the owner began to share the terminal, or stopped.
+func (t *Terminal) Shared(on bool) {
+	action := "shell.unshare"
+	if on {
+		action = "shell.share"
+	}
+	activity.Record(sessionRow(t.Host, &t.caller, action, map[string]any{"terminal": t.WorkID}))
 }
 
 // OpenShell opens the agent's process stream (a PTY running req), which

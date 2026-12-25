@@ -6826,6 +6826,7 @@ definitions:
       kind:
         enum:
         - terminal
+        - shared_terminal
         - desktop
         - download
         - upload
@@ -22217,7 +22218,8 @@ paths:
         To the server: "1" is the size as {"columns": 80, "rows": 24}, which has to come
         first and again when it changes; "0" is what the user types.
         From the server: "4" is the shell that started, once; "0" is output. Ignore
-        other kinds: "2" and "3" are file transfers of the web UI.
+        other kinds: "2" and "3" are file transfers of the web UI, "6" is for sharing the
+        terminal there.
         When the shell exits, the WebSocket closes with code 1000 and the reason
         "exit:" and the exit code, such as "exit:7"; -1 is a shell that a signal ended.
         Other ends: 1012 the server restarts, 4001 the shell did not start, 4002 the
@@ -35744,6 +35746,101 @@ paths:
       x-permissions:
       - hosts:read
       x-web-ui: true
+  /api/v1/projects/{pid}/shared/{id}:
+    delete:
+      description: Who has it open reads your user name. Needs projects:settings.
+      operationId: end_terminal
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the terminal, from list_host_work
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such terminal
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End the terminal of somebody else
+      tags:
+      - agents
+      x-permissions:
+      - projects:settings
+  /api/v1/projects/{pid}/shared/{id}/ws:
+    get:
+      description: |-
+        A WebSocket for the web UI, with the token as for open_terminal. A binary message
+        from the server is output, first the screen as it is; one to the server is what
+        the guest types, which is dropped unless the owner allowed it. A text message is
+        JSON: the server sends "about" (whose terminal it is), "size" and "state" (who
+        types, and what you may do); the guest sends {"type": "ask"} to ask to type and
+        {"type": "stop"} to give that back. It closes with code 4010 and the reason
+        "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
+        invited, and the page of the owner is gone), and with 4004 when your access ends.
+        Without a WebSocket it says why you may not look on.
+        Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
+        To type needs hosts:exec too.
+      operationId: look_on_terminal
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the terminal, from list_host_work
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: Also if it is not shared; the owner sees your name
+        in: query
+        name: uninvited
+        type: boolean
+      responses:
+        "200":
+          description: 'never: it answers 101 and becomes the WebSocket'
+        "400":
+          description: not a WebSocket
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:read or recordings:read, or with uninvited projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such terminal, or it is not shared
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: 10 people look on already, or the owner's page cannot show
+            who looks on, as in the CLI
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Look on at a terminal that somebody shares
+      tags:
+      - agents
+      x-permissions:
+      - hosts:read
+      - recordings:read
   /api/v1/projects/{pid}/ssh_keys/add:
     post:
       consumes:
@@ -36625,6 +36722,38 @@ paths:
       tags:
       - auth
       x-web-ui: true
+  /api/v1/shared/{id}/owner/ws:
+    get:
+      description: |-
+        A WebSocket for the page of the web UI that opened the terminal, with the same
+        sign-in. All messages are JSON. The server sends "state": whether it is shared,
+        who looks on, asks to type and may type. The page sends {"type": "share"},
+        "unshare", "take_back", and "allow" or "refuse" with the "guest". While it is
+        not open, nobody else can type.
+      operationId: share_terminal
+      parameters:
+      - description: ID of the terminal
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      responses:
+        "200":
+          description: 'never: it answers 101 and becomes the WebSocket'
+        "400":
+          description: not a WebSocket
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: no such terminal of yours
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Share your terminal
+      tags:
+      - agents
   /api/v1/system-plugins:
     get:
       operationId: list_system_plugins

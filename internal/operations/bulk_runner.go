@@ -71,6 +71,8 @@ type bulkKind struct {
 	action authz.Action
 	// category is the activity category of the task's rows.
 	category string
+	// act, if set, is what others with a terminal on a host are told of.
+	act string
 	// prepare turns a stored task into the work to do on each host. An
 	// error other than errNotNow says that it never will.
 	prepare func(ctx context.Context, t *storage.BulkTask, secrets string) (*bulkWork, error)
@@ -118,6 +120,8 @@ type BulkTasks struct {
 	// Notify tells listeners that a task changed, at most once per
 	// bulkNotifyEvery and task. Nil tells nobody.
 	Notify func(projectID, taskID, kind string)
+	// HostActs is Deps.HostActs.
+	HostActs func(HostAct)
 	// Builds keeps the plugin builds of tasks. Nil keeps none: a task
 	// runs in the process that accepted it only.
 	Builds objstore.Store
@@ -411,6 +415,9 @@ func (b *BulkTasks) execute(ctx context.Context, t *storage.BulkTask, work *bulk
 	}
 	if ctx.Err() != nil || b.probe(bulkPointSend) != nil {
 		return notSent("the server was too slow to send it")
+	}
+	if act := b.kinds[t.Kind].act; act != "" {
+		b.tellWorkers(ctx, t, act, host)
 	}
 	ctx, cancelRun := context.WithTimeout(ctx, work.timeout)
 	defer cancelRun()

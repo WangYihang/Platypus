@@ -493,6 +493,23 @@ func (n *Node) OwnerOf(agentID string) (addr string, ok bool) {
 	return p.ReplicaAddr, true
 }
 
+// AddrOf returns the channel address of another live replica.
+func (n *Node) AddrOf(ctx context.Context, replicaID string) (addr string, ok bool) {
+	if replicaID == n.cfg.ReplicaID {
+		return "", false
+	}
+	live, err := n.liveReplicas(ctx)
+	if err != nil {
+		n.logger.Warn("cluster: replica lookup failed", "error", err.Error())
+	}
+	for _, r := range live {
+		if r.ID == replicaID {
+			return r.Addr, true
+		}
+	}
+	return "", false
+}
+
 // ForwardHTTP proxies r to the replica at addr, which serves it with
 // its own handler (re-authenticating the caller) and never forwards it
 // again. WebSocket upgrades pass through.

@@ -71,8 +71,12 @@ func updateFailed(code, why string) bulkOutcome {
 
 // packageKind is a check, or an install.
 func (b *BulkTasks) packageKind(install bool) bulkKind {
+	act := ""
+	if install {
+		act = ActInstallUpdates
+	}
 	return bulkKind{
-		action: authz.HostsExec, category: storage.CategoryCommand,
+		action: authz.HostsExec, category: storage.CategoryCommand, act: act,
 		prepare: func(ctx context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
 			var req packageTask
 			if err := json.Unmarshal([]byte(t.Request), &req); err != nil {
@@ -85,7 +89,7 @@ func (b *BulkTasks) packageKind(install bool) bulkKind {
 			return &bulkWork{
 				timeout: updateRunLimit + b.updateBack + 5*time.Minute,
 				run: func(ctx context.Context, h *storage.Host, progress func(string)) bulkOutcome {
-					u := &hostUpdate{b: b, host: h, req: req, install: install, progress: progress}
+					u := &hostUpdate{b: b, task: t, host: h, req: req, install: install, progress: progress}
 					u.Run = cmp.Or(unsettled[h.ID], t.ID)
 					out := u.do(ctx)
 					u.Phase = ""
@@ -131,6 +135,7 @@ func packageUpdatesOf(h *storage.BulkTaskHost) *PackageUpdates {
 // outside of the agent, so a call that fails is simply made again.
 type hostUpdate struct {
 	b        *BulkTasks
+	task     *storage.BulkTask
 	host     *storage.Host
 	req      packageTask
 	install  bool
@@ -250,6 +255,7 @@ func (u *hostUpdate) finish(ctx context.Context) *bulkOutcome {
 		return failed
 	}
 	u.in("restarting")
+	u.b.tellWorkers(ctx, u.task, ActRestartHost, u.host)
 	// Not again: the second one could reach the host after its restart.
 	ex, err := u.call(ctx, "restart")
 	if err == nil && ex.ExitCode != 0 {

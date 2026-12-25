@@ -199,6 +199,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	must(t, s.db.Tunnels().Create(ctx, tunnel))
 	_, err = s.db.Tunnels().Connect(ctx, tunnel.ID, "x", now)
 	must(t, err)
+	must(t, s.db.HostWork().Begin(ctx, &storage.HostWork{ID: id("shared/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: member.ID, Kind: storage.WorkTerminal, StartedAtMs: ms}))
 	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
 	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
 	o["inspections/:id"] = inspection.ID

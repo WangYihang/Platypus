@@ -183,6 +183,8 @@ const (
 const (
 	PersonalSession = "session"
 	PersonalPAT     = "pat"
+	// PersonalTerminal is a terminal that is open now.
+	PersonalTerminal = "terminal"
 )
 
 // objectByID looks up the object ref names and returns the project it
@@ -328,6 +330,12 @@ func (s *Service) personalByID(ctx context.Context, ref *ObjectRef) (string, any
 			return "", nil, lookupError(err, ref.Kind, "get pat")
 		}
 		return t.UserID, t, nil
+	case PersonalTerminal:
+		w, err := s.db.HostWork().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get terminal")
+		}
+		return w.UserID, w, nil
 	}
 	return "", nil, Errorf(apierror.CodeInternal, "unknown personal object kind %q", ref.Kind)
 }

@@ -192,6 +192,9 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 		return nil, Errorf(apierror.CodeInvalidArgument, "method is required")
 	}
 	c.setMeta("agents", len(req.Agents))
+	if act, name := serviceAct(req); act != "" {
+		s.tellWorkers(ctx, c, act, name)
+	}
 	res, err := s.fanOut(ctx, &req.BulkRequest, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
 			PluginId: req.PluginID, Method: req.Method, Payload: req.Payload, TimeoutMs: req.TimeoutMs,

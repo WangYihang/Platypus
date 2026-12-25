@@ -8082,7 +8082,7 @@
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/terminal/ws": {
             "get": {
-                "description": "A WebSocket with a new shell on the host, which ends with the connection. A\nprogram sends its token in the Authorization header; a browser cannot, and sends\nit as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"tty\". Every message is binary:\none character for its kind, then the content.\nTo the server: \"1\" is the size as {\"columns\": 80, \"rows\": 24}, which has to come\nfirst and again when it changes; \"0\" is what the user types.\nFrom the server: \"4\" is the shell that started, once; \"0\" is output. Ignore\nother kinds: \"2\" and \"3\" are file transfers of the web UI.\nWhen the shell exits, the WebSocket closes with code 1000 and the reason\n\"exit:\" and the exit code, such as \"exit:7\"; -1 is a shell that a signal ended.\nOther ends: 1012 the server restarts, 4001 the shell did not start, 4002 the\nagent connected again, 4003 the connection to the host was lost, 4004 the\naccess ended.\nTerminals are in the activity log, and recorded if the server does that. Needs\nhosts:exec.",
+                "description": "A WebSocket with a new shell on the host, which ends with the connection. A\nprogram sends its token in the Authorization header; a browser cannot, and sends\nit as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"tty\". Every message is binary:\none character for its kind, then the content.\nTo the server: \"1\" is the size as {\"columns\": 80, \"rows\": 24}, which has to come\nfirst and again when it changes; \"0\" is what the user types.\nFrom the server: \"4\" is the shell that started, once; \"0\" is output. Ignore\nother kinds: \"2\" and \"3\" are file transfers of the web UI, \"6\" is for sharing the\nterminal there.\nWhen the shell exits, the WebSocket closes with code 1000 and the reason\n\"exit:\" and the exit code, such as \"exit:7\"; -1 is a shell that a signal ended.\nOther ends: 1012 the server restarts, 4001 the shell did not start, 4002 the\nagent connected again, 4003 the connection to the host was lost, 4004 the\naccess ended.\nTerminals are in the activity log, and recorded if the server does that. Needs\nhosts:exec.",
                 "tags": [
                     "agents"
                 ],
@@ -26787,6 +26787,131 @@
                 "x-web-ui": true
             }
         },
+        "/api/v1/projects/{pid}/shared/{id}": {
+            "delete": {
+                "description": "Who has it open reads your user name. Needs projects:settings.",
+                "tags": [
+                    "agents"
+                ],
+                "summary": "End the terminal of somebody else",
+                "operationId": "end_terminal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the terminal, from list_host_work",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such terminal",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "projects:settings"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/shared/{id}/ws": {
+            "get": {
+                "description": "A WebSocket for the web UI, with the token as for open_terminal. A binary message\nfrom the server is output, first the screen as it is; one to the server is what\nthe guest types, which is dropped unless the owner allowed it. A text message is\nJSON: the server sends \"about\" (whose terminal it is), \"size\" and \"state\" (who\ntypes, and what you may do); the guest sends {\"type\": \"ask\"} to ask to type and\n{\"type\": \"stop\"} to give that back. It closes with code 4010 and the reason\n\"ended\", \"unshared\", \"behind\" (you read too slowly) or \"unseen\" (you were not\ninvited, and the page of the owner is gone), and with 4004 when your access ends.\nWithout a WebSocket it says why you may not look on.\nNeeds hosts:read and recordings:read, and with uninvited=true projects:settings.\nTo type needs hosts:exec too.",
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Look on at a terminal that somebody shares",
+                "operationId": "look_on_terminal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the terminal, from list_host_work",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also if it is not shared; the owner sees your name",
+                        "name": "uninvited",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read or recordings:read, or with uninvited projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such terminal, or it is not shared",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "10 people look on already, or the owner's page cannot show who looks on, as in the CLI",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read",
+                    "recordings:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/ssh_keys/add": {
             "post": {
                 "description": "Adds public keys to the first authorized keys file of one user on each host. A key that\nis there already stays as it is. Linux hosts whose agent runs as root. The answer is a\nbulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.",
@@ -28046,6 +28171,48 @@
                     }
                 },
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/shared/{id}/owner/ws": {
+            "get": {
+                "description": "A WebSocket for the page of the web UI that opened the terminal, with the same\nsign-in. All messages are JSON. The server sends \"state\": whether it is shared,\nwho looks on, asks to type and may type. The page sends {\"type\": \"share\"},\n\"unshare\", \"take_back\", and \"allow\" or \"refuse\" with the \"guest\". While it is\nnot open, nobody else can type.",
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Share your terminal",
+                "operationId": "share_terminal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the terminal",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such terminal of yours",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
             }
         },
         "/api/v1/system-plugins": {
@@ -37921,6 +38088,7 @@
                     "type": "string",
                     "enum": [
                         "terminal",
+                        "shared_terminal",
                         "desktop",
                         "download",
                         "upload",

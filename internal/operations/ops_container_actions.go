@@ -72,6 +72,14 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 				return nil, Errorf(apierror.CodeWouldDelete, "the container was made with --rm: stopping it deletes it")
 			}
 		}
+		switch {
+		case verb == "restart":
+			s.tellWorkers(ctx, c, ActRestartContainer, ct.Name)
+		case verb == "stop" && req.Delete:
+			s.tellWorkers(ctx, c, ActDeleteContainer, ct.Name)
+		case verb == "stop":
+			s.tellWorkers(ctx, c, ActStopContainer, ct.Name)
+		}
 		_, err = s.runContainer(ctx, c, ct, verb)
 		// Collected also after a failure, which may have changed the state,
 		// and when who asked has left.

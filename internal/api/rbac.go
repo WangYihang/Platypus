@@ -36,6 +36,9 @@ type RBAC struct {
 	// settings and included: see WithServer.
 	settings *settings.Registry
 	included func(pluginID string) string
+	// hostActs is operations.Deps.HostActs. The server sets it before it
+	// registers routes.
+	hostActs func(operations.HostAct)
 }
 
 // NewRBAC wires the middleware: the opaque-token verifier for
@@ -53,13 +56,19 @@ func (r *RBAC) WithServer(reg *settings.Registry, systemBundle fs.FS) *RBAC {
 	return r
 }
 
+// WithNotify is where others learn what somebody does to a host.
+func (r *RBAC) WithNotify(hub NotifyPublisher) *RBAC {
+	r.hostActs = HostActNotifier(hub)
+	return r
+}
+
 // deps is what the operations of a group of routes start from. The one place
 // that sets these fields, as an operation without one of them does less and
 // says nothing.
 func (r *RBAC) deps(links *core.AgentLinkService) operations.Deps {
 	return operations.Deps{
 		DB: r.storage, Links: links, Limiter: r.RPCThrottle(), Settings: r.settings,
-		Marketplace: marketplaceCache(r.storage), Included: r.included,
+		Marketplace: marketplaceCache(r.storage), Included: r.included, HostActs: r.hostActs,
 		Refresh: refreshPrincipal(r.verifier), KeepSignedIn: keepSignedIn(r.verifier), AccessRecheck: r.accessRecheck,
 	}
 }

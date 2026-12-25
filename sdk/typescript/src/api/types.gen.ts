@@ -3876,7 +3876,7 @@ export interface HostWorkItem {
     host_id: string;
     /** ID tells the entries apart. */
     id: string;
-    kind: "terminal" | "desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
+    kind: "terminal" | "shared_terminal" | "desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
     mine: boolean;
     started_at_ms: number;
     /** TaskID is there only for who may open the task. */

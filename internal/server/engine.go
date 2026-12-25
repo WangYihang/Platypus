@@ -37,6 +37,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/translate"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -268,6 +269,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// to see it, and a socket follows its session (closed on logout
 	// or revocation, current role on each event).
 	notifyHub := api.NewNotifyHub(api.NotifyVisibility(db), tokenVerifier.Refresh)
+	rbac.WithNotify(notifyHub)
 	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
 	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
@@ -445,7 +447,9 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		Drain:         cl.dr,
 	}, activityRec)
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
-	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
+	terminals := share.NewHub()
+	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, terminals, api.WithTerminalTransfers(fileTransfers))
+	api.RegisterV1ShareRoutes(rest, rbac, terminals, cl.forwarder())
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
 	api.RegisterV1DesktopRoutes(rest, rbac, operations.NewDesktops(db, agentLinkSvc, settingsReg, tunnels, recMgr))
 	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)

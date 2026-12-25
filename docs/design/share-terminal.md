@@ -1,6 +1,6 @@
 # Sharing a terminal or a remote desktop (#619)
 
-**Status: proposed.** Wanglei works on web-01 and is stuck. They press *Share* and send lina the link. Lina sees the terminal, asks to
+**Status: accepted.** Terminals are built, desktops follow. Wanglei works on web-01 and is stuck. They press *Share* and send lina the link. Lina sees the terminal, asks to
 type, and wanglei allows it. The recording and the activity log say who typed when. A remote desktop (#645) is shared by the same rules:
 what is said of a terminal below holds for it too, and [Remote desktops](#remote-desktops) has what is different. Terminals are built first.
 
@@ -31,7 +31,7 @@ None of this changes: a guest is a second reader, and sometimes a second writer,
 a guest joins the stream, a guest's input goes in, and what they hold is let go.
 
 - **A guest** has one WebSocket: binary messages are the output or the pictures and the guest's input, text messages are JSON (who is there, ask, allowed, taken back, ended).
-- **The owner's page** opens a second WebSocket at the same address for the same JSON. So what the owner's terminal or desktop speaks today stays as it is, which for a desktop is plain RFB or RDP
+- **The owner's page** opens a second WebSocket, `/shared/<id>/owner/ws`, for the same JSON. It takes the sign-in that opened the terminal and no other: a token of the same user cannot agree to typing. So what the owner's terminal or desktop speaks today stays as it is, which for a desktop is plain RFB or RDP
   with no room for other messages. While this second one is not there, nobody can type, as nobody could take it back.
 
 ## The link
@@ -44,9 +44,9 @@ a guest joins the stream, a guest's input goes in, and what they hold is let go.
 | | Needs, on this host | Checked |
 |---|---|---|
 | Share | nothing beyond the open terminal | |
-| Look on | `hosts:read` and `recordings:read` ([question 1](#questions-for-the-owner)) | when joining, then every 15 seconds |
+| Look on | `hosts:read` and `recordings:read` | when joining, then every 15 seconds |
 | Type | also `hosts:exec` (desktop: `desktops:open`), and the owner's yes | when asking, with `mayAct` when the owner agrees, then every 15 seconds |
-| Look on without a share, end the terminal | `projects:settings`, and for looking on also `recordings:read` ([question 2](#questions-for-the-owner)) | as above |
+| Look on without a share, end the terminal | `projects:settings`, and for looking on also `recordings:read` | as above |
 
 **With a host user in the role (#618)** a guest types only if their role names the same user as the owner's, or none. Otherwise somebody limited to `deploy` would type
 into a root shell. The owner's terminal keeps its user.
@@ -56,7 +56,7 @@ into a root shell. The owner's terminal keeps its user.
 - **Another replica.** The guest's request may reach any replica. That one reads the replica's name in `host_work` and passes the WebSocket on with `ForwardHTTP`, as for the log of a host. The
   target signs the guest in again by itself (`TestForwardWebSocket`: messages, subprotocol, token and close code arrive). If the owner's replica stops, the terminal ends for all, as today. If only the guest's stops, their page connects again; the right to type is then gone.
 - **Earlier output: only the screen as it is now.** The server does not know the screen, but the owner's xterm does. The server asks it at one exact
-  point of the output, and the guest gets the answer and all output after that point. The question goes through the terminal's own WebSocket, the only new message there. Tried with xterm 6 and its add-on `serialize` (MIT, 16 KB): text,
+  point of the output, and the guest gets the answer and all output after that point. The question goes through the terminal's own WebSocket (kind `6`, which also says the id), the only new message there. Tried with xterm 6 and its add-on `serialize` (MIT, 16 KB): text,
   colours, cursor and full-screen programs are the same, and the lines above the screen are not in it. A scroll region is lost, so such a program may look wrong until it draws again.
   If the owner's browser does not answer in 3 seconds, the guest begins with an empty screen and a line that says so.
 - **Not chosen:** keeping the last output on the server. It costs memory for every terminal, breaks in the middle of vim, and shows what the owner no longer sees.
@@ -96,7 +96,7 @@ into a root shell. The owner's terminal keeps its user.
   has no second WebSocket and cannot show that, so *look on* answers with that reason, and only *end* works. An administrator who wants to type asks like everybody else.
 - When somebody restarts or stops a service or container, removes a container, installs updates, updates or stops the agent, archives or removes the host, others with a terminal there read it above
   it: "zhaomin is restarting nginx.service (14:32)". The server sends it as a `/notify` event right before it acts, only for hosts where `host_work` has a terminal of
-  somebody else. It needs `activity:read`, as the same row in the log. It delays and stops nothing ([question 3](#questions-for-the-owner)).
+  somebody else. It needs `activity:read`, as the same row in the log. It delays and stops nothing.
 
 ## Remote desktops
 
@@ -159,7 +159,7 @@ may play the recording gets them; the keys still need `recordings:read-input`. T
 
 | | |
 |---|---|
-| New, server | `internal/share/` (guests, queues, who types; knows no HTTP), `internal/api/handler_share.go` (`GET …/shared/{id}/ws`, `DELETE …/shared/{id}`), `internal/operations/shared.go`, `internal/operations/tell_workers.go` |
+| New, server | `internal/share/` (guests, queues, who types; knows no HTTP), `internal/api/handler_share.go` (`GET …/shared/{id}/ws`, `DELETE …/shared/{id}`), `internal/api/terminal_share.go` (the terminal as something shared), `internal/operations/shared.go`, `internal/operations/tell_workers.go` |
 | Changed, server | `handler_terminal_v2.go` and `handler_terminal_transfer.go` (output also to guests, input with a name, the question for the screen), `ops_terminal.go` and `host_work.go` (the id), `recording/cast.go` and `manager.go` (marker), `replica_forward.go`, `cluster.go` (address of a replica), `notify_hub.go`, `access/rules.go`; one line in the operations of the list above |
 | New, UI | `src/share/` (button, bar, the second WebSocket), `src/terminal/snapshot.ts`, `src/pages/Shared.tsx`, texts `share.json` |
 | Changed, UI | `pages/Terminal.tsx`, `DockTabs.tsx`, `terminals.ts`, `platform/App.web.ts`, `HostWork.tsx`, `playback/terminalKeys.ts`, `RecordingPlayer.tsx`, `routes.tsx` |
@@ -178,15 +178,11 @@ a forged or huge snapshot from the owner's browser. Desktops: a key held while i
 Links without an account; sharing from the CLI, SDK or MCP; the CLI as a guest; removing a single guest (*stop sharing* removes all); chat and pointers; several guests typing at once; handing a terminal over when
 the owner leaves; what is copied on the host for a guest; free messages to a colleague.
 
-## Questions for the owner
+## Decided by the owner
 
 Each holds for terminals and desktops.
 
-1. **Does looking on need `recordings:read`, beside `hosts:read`?** A role you made may see hosts but play no recordings. With `hosts:read` alone its people could watch live what they may not play later. **Recommended: both.** The built-in roles all have
-   both. Cost: such a colleague cannot open the link until the role gets the permission.
-2. **Who may look on without being invited, and end a terminal?** The issue says an administrator. **Recommended: `projects:settings`**, which already ends the tunnels of others; the owner of the terminal sees the name. Example: at 3:00 the admin sees a forgotten root
-   shell of wanglei on db-1, looks and ends it. Cost: whoever manages members can also watch terminals and desktops.
-3. **Is a colleague always told of a restart, or does the person restarting choose?** **Recommended: always**, without a checkbox: the question before the restart already names wanglei, and nobody can forget it at night. Cost: a line above
-   the terminal for each such action, which wanglei closes.
-4. **Who comes first when both use a desktop's keyboard and mouse?** **Recommended: the owner**, at once with any key or click, and lina goes on after 2 seconds of rest. Example: lina is about to delete the wrong disk; wanglei presses any key, and what lina
-   does next is dropped. Cost: wanglei cannot type in one window while lina works in another.
+1. **Looking on needs `hosts:read` and `recordings:read`.** With `hosts:read` alone, people could watch live what they may not play later. The built-in roles all have both.
+2. **`projects:settings` may look on without being invited, and end a terminal.** It already ends the tunnels of others. The owner of the terminal sees the name, and looking on is a row in the activity log.
+3. **A colleague is always told of a restart**, without a checkbox: nobody can forget it at night.
+4. **On a desktop the owner comes first**, at once with any key or click. The guest goes on after 2 seconds of rest.
