@@ -105,10 +105,10 @@
 <div class="soft line" style="margin-top:20px;padding:16px 0 4px;border-top:1px solid #eaeaea;font-size:12px;line-height:20px;color:#666666">{{.Title}}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 {{- range .Rows}}
-<tr><td class="soft" width="112" valign="top" style="padding-right:12px;font-size:14px;line-height:24px;color:#666666;word-break:break-word">{{.Label}}</td>
+<tr><td class="soft" width="84" valign="top" style="padding-right:12px;font-size:14px;line-height:24px;color:#666666;word-break:break-word">{{.Label}}</td>
 <td class="ink" valign="top" style="font-size:14px;line-height:24px;color:#171717;word-break:break-word">
 {{- if .Usage}}<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td width="100"><table role="presentation" width="100" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="80"><table role="presentation" width="80" cellpadding="0" cellspacing="0" border="0"><tr>
 {{- if .Fill}}<td class="{{if .Full}}full{{else}}fill{{end}}" width="{{.Fill}}" height="6" bgcolor="{{if .Full}}#e5484d{{else}}#666666{{end}}" style="font-size:0;line-height:6px">&nbsp;</td>{{end}}
 {{- if .Rest}}<td class="track" width="{{.Rest}}" height="6" bgcolor="#eaeaea" style="font-size:0;line-height:6px">&nbsp;</td>{{end}}</tr></table></td>
 <td class="{{if .Full}}red{{else}}ink{{end}}" style="padding-left:10px;font-size:14px;line-height:24px;color:{{if .Full}}#cb2a2f{{else}}#171717{{end}};font-variant-numeric:tabular-nums">{{.Text}}</td></tr></table>

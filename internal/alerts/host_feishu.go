@@ -16,7 +16,7 @@ func (m message) aboutFeishu() notify.FeishuCard {
 		}
 	}
 	const between = "\n\n" // no text of a host has it
-	text := fit(m.hostsAbout, feishuText, func(hosts []hostMessage) string {
+	text := fitText(m.hostsAbout, feishuText, func(hosts []hostMessage) string {
 		var parts []string
 		for _, h := range hosts {
 			if len(hosts) > 1 {

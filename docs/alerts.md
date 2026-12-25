@@ -195,8 +195,12 @@ A project can have 20 channels. **Messages name hosts, accounts, IP addresses an
 key fingerprints.** When messages do not arrive, a red note over the alerts tells everybody.
 
 Each channel has a language, English or Chinese, for all its messages, mails and tests too. A new one starts with the language you use
-the web UI in; one made through the API without a `language` is in English. Names, times in UTC and text of programs on the host
+the web UI in; one made through the API without a `language` is in English. Names and text of programs on the host
 stay as they are. Webhook (JSON) is for programs and always in English.
+
+It also has a time zone, for the times in its messages and for the [weekly summary](#weekly-summary). A new one starts with
+that of the server, which an administrator sets as *Time zone of new channels* in the settings, or with that of your browser if there is none (through the API: UTC). The
+JSON of a webhook always has UTC.
 
 ### What is sent
 
@@ -221,8 +225,35 @@ approved hosts of the project.
 - Offline is told after a minute, online within seconds. If a rule for offline hosts sends to the same
   channel, you are told twice.
 - When a host comes and goes, you get two messages, and then at most one every 10 minutes.
+- To switch it on you also need `hosts:read` and `inventory:read`.
 - A [bot for the whole server](notifications.md) tells of the hosts of all projects. If a channel has the same URL as
   that bot, it cannot have these messages.
+
+A message about one or two hosts says what the server knows:
+
+| | Offline | Back online |
+|---|---|---|
+| Top | last contact | how long it was offline, and whether it was restarted |
+| Bad | a file system, memory or swap that is 90% full; processes ended for lack of memory in the hour before; failed services; open alerts | the same, as far as it is news since the return |
+| Changes | | system, kernel, agent, CPUs, memory |
+| Before | up to three things done through Platypus in the 30 minutes before: terminals, desktops, tasks, upgrades and stops of the agent | the same |
+| Usage | the last one it sent | now |
+| Host | tags, containers, system, hardware, how long it ran | tags, system, hardware, security updates |
+
+- **These are facts, not the cause.** That `/var` was full does not mean that the host went offline because of it.
+- What is not known is left out. So is what cannot be read within two seconds: the message does not wait. Older lists say when they were read.
+- From three hosts on, or together with alerts, there is a line for each state, with what is bad behind the names of the first three.
+- ntfy, Gotify and Bark have what is bad and since when; WeCom has what is bad and six rows. A tap opens the host.
+
+**Everybody in a group chat reads it**, also people without an account here, and the service keeps it. So these are off until you switch them on:
+
+| Switch | What it adds | Needs |
+|---|---|---|
+| *Include IP addresses* | private and public address, and the place of the public one | `hosts:read` |
+| *Include names of people* | who did something or works on an alert, and names of scripts | `activity:read` |
+| *Include the note of the host* | the note, up to 200 characters | `hosts:read` |
+
+Commands, output, file names and usernames on the host are never in it.
 
 ### Other events
 
@@ -248,7 +279,7 @@ Under *Tell also when* you can choose more:
 
 ### Weekly summary
 
-Switch on *Send a weekly summary* in a channel and choose the weekday, the time and the time zone. Once a week one message
+Switch on *Send a weekly summary* in a channel and choose the weekday and the time, in the time zone of the channel. Once a week one message
 says what the project needs, each with a link:
 
 - **Disks nearly full**: hosts with a disk that is at least 90% full, the fullest first.
@@ -279,9 +310,10 @@ A message has only the id, name and URL of a host. In a channel of the kind *Web
 switch on *Include details of the host* to also send its IP addresses, MAC address, tags, operating system,
 hardware and agent version: when it goes online or offline, waits for approval or is approved. So another
 system can take in a new host by itself: [how to set it up](alert-webhook.md#set-it-up),
-[all fields](alert-webhook.md#details-of-a-host).
+[all fields](alert-webhook.md#details-of-a-host). When one or two hosts go online or offline, it also has what other channels
+say about them, as numbers.
 
-It is off at first. To switch it on you also need `hosts:read`.
+It is off at first. To switch it on you also need `hosts:read`. The names of people and the note of the host have switches of their own.
 
 ### Kinds
 

@@ -355,7 +355,47 @@ to alerts if there are any. Without alerts its `event` is `hosts`:
         ],
         "build_version": "2.0.0",
         "first_seen_at": "2026-12-22T05:10:09Z",
-        "last_seen_at": "2026-12-22T05:12:06Z"
+        "last_seen_at": "2026-12-22T05:12:06Z",
+        "offline_from": "2026-12-22T05:06:06Z",
+        "restarted_at": "2026-12-22T05:11:26Z",
+        "usage": {
+          "at": "2026-12-22T05:12:06Z",
+          "cpu_percent": 8.2,
+          "load1": 0.4,
+          "memory_percent": 31.5,
+          "file_systems_percent": {
+            "/": 41,
+            "/var": 96
+          }
+        },
+        "failed_services": [
+          {
+            "name": "nginx.service",
+            "seen_at": "2026-12-22T05:12:06Z"
+          }
+        ],
+        "open_alerts": [
+          {
+            "severity": "high",
+            "count": 1,
+            "taken": true
+          }
+        ],
+        "changes": [
+          {
+            "field": "kernel_version",
+            "before": "6.12.48+deb13-amd64",
+            "now": "6.12.57+deb13-amd64"
+          }
+        ],
+        "done_before": [
+          {
+            "at": "2026-12-22T05:03:06Z",
+            "kind": "task",
+            "task": "package_install"
+          }
+        ],
+        "security_updates": 3
       }
     }
   ]
@@ -387,6 +427,22 @@ The names and values are those of the host in the [API](api.md).
   somebody sets them.
 - They are what the server knows when it sends the message. A change later sends
   nothing. A host that was deleted meanwhile has no `details`.
+When the message is about one or two hosts that went online or offline, it also has these, as far as they are known. The message
+waits two seconds for them at most:
+
+| Field | |
+|---|---|
+| `offline_from`, `restarted_at` | Of a host that is back: the last contact before, and when it booted if that was since |
+| `usage` | `at`, `cpu_percent`, `load1`, `memory_percent`, `swap_percent`, and `file_systems_percent` by path. For a host that is offline the last it sent |
+| `oom_kills` | Processes that were ended for lack of memory, in the hour before or since the return |
+| `failed_services` | `name`, `seen_at`, and `restarting` for one that starts again and again |
+| `open_alerts` | `count` for each `severity`, and `taken` when somebody works on one; `taken_by` needs *Include names of people* |
+| `changes` | `field`, `before` and `now` for what differs from before it went |
+| `done_before` | What was done through Platypus in the 30 minutes before, three at most: `at`, `kind` (`terminal`, `desktop`, `task`, `stop`, `upgrade`), `task`, `automatic`; `user` and `script` need *Include names of people* |
+| `containers` | `running`, and `read_at` |
+| `security_updates` | Those that are not installed |
+| `note` | The note of the host; needs *Include the note of the host* |
+
 - They never have commands, output, environment values or secrets.
 
 ### Other events

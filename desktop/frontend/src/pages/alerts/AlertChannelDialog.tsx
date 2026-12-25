@@ -48,10 +48,11 @@ function isMissing(settings: readonly ChannelSetting[], values: Values, isNew: b
     return settings.some((s) => (isNew || s.shown) && !s.optional && !values[s.name]?.trim());
 }
 
-// firstZone is that of a new channel when the server has none: its maker's.
-const firstZone = (channel: AlertChannel | null, server?: string) => channel?.time_zone ?? (server || ownZone());
+type Start = Pick<AlertChannel, "kind" | "name" | "host_events" | "events" | "language" | "time_zone" | "weekly_summary">;
 
-const NEW: Pick<AlertChannel, "kind" | "name" | "host_events" | "events"> = { kind: "slack", name: "", host_events: false, events: [] };
+// fresh is a new channel: it starts with the language its maker reads, and
+// their time zone when the server has none.
+const fresh = (zone?: string): Start => ({ kind: "slack", name: "", host_events: false, events: [], language: language(), time_zone: zone || ownZone() });
 
 // AlertChannelDialog adds a channel or edits one. The stored settings
 // never come back, so an empty field keeps its one.
@@ -76,21 +77,21 @@ export default function AlertChannelDialog({
     onSaved: () => unknown;
 }) {
     const t = useT();
-    const start = channel ?? NEW;
+    const [start] = useState<Start>(() => channel ?? fresh(serverZone));
     const [kind, setKind] = useState(start.kind);
     const [name, setName] = useState(start.name);
     // By name; null removes a stored one.
     const [values, setValues] = useState<Values>(() => known(channel));
     const [hostEvents, setHostEvents] = useState(start.host_events);
     const [events, setEvents] = useState<readonly ChannelEvent[]>(start.events);
-    const [weekly, setWeekly] = useState(channel?.weekly_summary);
-    // A new channel starts with the language its maker reads.
-    const [messages, setMessages] = useState<Language>(channel?.language ?? language());
-    const [zone, setZone] = useState(() => firstZone(channel, serverZone));
+    const [weekly, setWeekly] = useState(start.weekly_summary);
+    const [messages, setMessages] = useState<Language>(start.language);
+    const [zone, setZone] = useState(start.time_zone);
     // JSON is for programs and always English.
     const hasLanguage = kind !== "json";
     const { settings } = CHANNEL_KINDS[kind];
     const set = (setting: string, value: string | null) => setValues((v) => ({ ...v, [setting]: value }));
+    const about = <Switches of={settings.filter(isAboutHosts)} values={values} onChange={set} />;
     const unavailable = (!channel && unavailableKinds?.[kind]) || undefined;
 
     const complete = [name.trim(), !isMissing(settings, values, !channel), weekly?.at !== "", zone.trim()].every(Boolean);
@@ -153,7 +154,7 @@ export default function AlertChannelDialog({
             )}
             <ZoneField value={zone} hint={t("alerts:channel.zoneHint")} onChange={setZone} />
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
-            {hostEvents && <Switches of={settings.filter(isAboutHosts)} values={values} onChange={set} />}
+            {hostEvents && kind !== "json" && about}
             <OtherEvents chosen={events} onChange={setEvents} />
             <WeeklySummary
                 schedule={weekly}
@@ -163,6 +164,7 @@ export default function AlertChannelDialog({
                 canReport={settings.some((s) => s.name === WEEKLY_REPORT)}
             />
             <Switches of={settings.filter((s) => s.name === HOST_DETAILS)} values={values} onChange={set} />
+            {values[HOST_DETAILS] && about}
             {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} weekly={!!weekly} details={!!values[HOST_DETAILS]} />}
         </FormDialog>
     );

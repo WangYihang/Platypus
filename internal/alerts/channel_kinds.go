@@ -67,7 +67,7 @@ type channelKind struct {
 }
 
 var channelKinds = map[string]channelKind{
-	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false, SettingHostDetails: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
+	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false, SettingHostDetails: false, SettingPeople: false, SettingNote: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
 	ChannelSlack:    {withAbout(map[string]bool{settingURL: true}), 30 * time.Second, checkURL(ChannelSlack), sendSlack},
 	ChannelFeishu:   {withAbout(map[string]bool{settingURL: true, settingSigningKey: false}), 30 * time.Second, checkURL(ChannelFeishu), sendFeishu},
 	ChannelTelegram: {withAbout(map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}), 30 * time.Second, checkTelegram, sendTelegram},
@@ -165,7 +165,7 @@ func sendJSON(ctx context.Context, w *Channels, settings storage.ChannelSettings
 	m.listed, m.hosts = m.listed[:min(len(m.listed), maxListed)], m.hosts[:min(len(m.hosts), maxListed)]
 	if settings[SettingHostDetails] != "" {
 		var err error
-		if m.details, err = w.hostDetails(ctx, m); err != nil {
+		if m.details, err = w.hostDetails(ctx, settings, m); err != nil {
 			return &notify.SendError{Reason: "the details of the hosts could not be read", Retry: true}
 		}
 	}
@@ -210,7 +210,12 @@ func sendSlack(ctx context.Context, w *Channels, settings storage.ChannelSetting
 	if u, err := url.Parse(settings[settingURL]); err == nil {
 		host = u.Hostname()
 	}
-	body, err := json.Marshal(map[string]string{"text": m.slack(host)})
+	said := map[string]any{"text": m.slack(host)}
+	if m.hostsAbout != nil && host == slackHost {
+		// The text is for notifications then.
+		said["text"], said["blocks"] = slackClean(m.title()), m.aboutSlack()
+	}
+	body, err := json.Marshal(said)
 	if err != nil {
 		return errUnwritten
 	}

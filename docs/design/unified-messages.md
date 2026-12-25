@@ -1,20 +1,23 @@
 # One way out for messages (#673)
 
-**Status: proposed for v2.3.0, nothing is built.** The owner agreed to the structure and to the [decisions](#6-decisions), and asked for richer data:
-[section 2](#2-a-message-that-says-enough-about-a-host) is new and waits for an answer. Today a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
+**Status: accepted for v2.3.0.** [Section 2](#2-a-message-that-says-enough-about-a-host) is built, the others follow in the [order](#5-size-and-order)
+below. Before, a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
 same hosts, with separate code. The bot has three things that channels lack: it covers all projects, its card says a lot about a host, and
 its text can be changed. Channels get these three, then the bot goes.
 
 | Picture | 1440 | 390 |
 |---|---|---|
 | Channels for the whole server, under *Admin* | ![](unified-messages/1-server-1440.webp) | ![](unified-messages/1-server-390.webp) |
-| The old card, and the new ones for offline and online in Feishu | ![](unified-messages/2-feishu-1440.webp) | ![](unified-messages/2-feishu-390.webp) |
-| The same in a mail, in Telegram and on a phone | ![](unified-messages/2-others-1440.webp) | ![](unified-messages/2-others-390.webp) |
+| Feishu: offline, back online, and two hosts in one message | ![](unified-messages/2-feishu-1440.webp) | ![](unified-messages/2-feishu-390.webp) |
+| A mail | ![](unified-messages/2-mail-1440.webp) | ![](unified-messages/2-mail-390.webp) |
+| Telegram, phones, a line for many hosts, WeCom | ![](unified-messages/2-others-1440.webp) | ![](unified-messages/2-others-390.webp) |
+| Slack, Discord, DingTalk | ![](unified-messages/2-more-1440.webp) | ![](unified-messages/2-more-390.webp) |
+| The switches in the dialog of a channel | ![](unified-messages/2-dialog-1440.webp) | ![](unified-messages/2-dialog-390.webp) |
 | A template of one's own | ![](unified-messages/3-template-1440.webp) | ![](unified-messages/3-template-390.webp) |
 | What a project sees of them | ![](unified-messages/4-project-1440.webp) | ![](unified-messages/4-project-390.webp) |
 
-The messages are sketches of what each service can show, with every switch on. The pictures of the channel and the template are older: they have
-UTC and the short text.
+The messages are what the server sends, with every switch on. The mail is itself; the others are drawn from their content, as a service shows it
+in its own way. The pictures of the channel and the template are older: they have UTC and the short text.
 
 ## 1. A channel for the whole server
 
@@ -43,7 +46,7 @@ who reads no further. A group without facts is not there, and nothing says "unkn
 | Top | project, last contact and how long ago | how long it was offline, from when to when; whether it restarted | `hosts`, `host_presence` |
 | Bad | a file system, memory or swap at 90% and more; processes ended for lack of memory in the last hour; failed services; open alerts by severity, and who has taken them | the same, as far as it is newer than the return | `host_metrics_minutes`, `host_oom_kills`, `host_problems`, `alerts` |
 | Changes | | kernel, system, agent, addresses, memory, CPUs | **new**, see below |
-| Done before | in the last 30 minutes through Platypus: tasks, upgrades, stopping the agent, terminals and desktops, who is still in one; 3 at most | the same, before it went | `activities`, `host_work` |
+| Done before | in the last 30 minutes through Platypus: tasks, upgrades, stopping the agent, terminals and desktops; 3 at most | the same, before it went | `activities`, `host_work` |
 | Usage | the last minute it sent: CPU with load, memory, swap, the fullest file system by name | now, with latency | `host_metrics_minutes`, `hosts` |
 | Hit | tags, containers running with the time they were read | | `host_tags`, `host_container_items` |
 | Host | system, kernel, hardware or cloud, time running, agent, addresses with place, note | system, hardware, tags; security updates waiting | `hosts`, `host_notes`, `host_audits` |
@@ -55,7 +58,7 @@ who reads no further. A group without facts is not there, and nothing says "unkn
   did it, not from a command typed in a terminal.
 - **Changes need one new column:** connecting overwrites the values of the host, so those of before are kept with `host_presence` when it
   is told offline. One migration.
-- **Not in it:** the region of a cloud, which no agent reads (vendor and model are there, such as *Amazon EC2 t3.large*); people signed in, as logins
+- **Not in it:** the region of a cloud, which no agent reads (vendor and model are there, such as *Amazon EC2 c5.xlarge*); people signed in, as logins
   are read once an hour and would be wrong at that moment; user of the agent, build, BIOS, MAC. All of it is one tap away.
 - **Old values** say their time. Usage older than 15 minutes before the last contact, and lists older than 2 days, are left out.
 - **One or two hosts** have all this. From three on, or together with alerts, there are lines as today: `12 hosts offline: a, b, c and 9 more`,
@@ -77,7 +80,7 @@ Everybody in the chat reads it, also people without an account, and the service 
 
 ### Times
 
-Each channel has a time zone. A new one has that of the server, which becomes a setting (at first UTC, as many servers run in containers). The
+Each channel has a time zone. A new one has that of the server, which becomes a setting (at first none, as many servers run in containers: then the web UI suggests that of the browser, and the API takes UTC). The
 weekly summary uses the same one instead of its own. The zone stands once, behind the first time: `13:02 (UTC+8)`. The date is there only when it is
 not today.
 
@@ -149,5 +152,4 @@ By the owner, or by the coordinator for the owner:
 - A channel for the server begins with hosts going online and offline only, without alerts. The picture shows "high and above" chosen.
 - Templates only for hosts online and offline in v2.3.0.
 - A warning for the old bot, no import.
-
-Open: is section 2 what was meant by richer, and may names, addresses and notes be **off** at first? Recommended: yes.
+- The message as in section 2. Addresses, names of people and the note have a switch each, **off** at first.

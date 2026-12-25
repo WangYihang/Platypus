@@ -103,6 +103,26 @@ func TestHostCannotForgeAMessage(t *testing.T) {
 	if strings.Contains(card, "<at") || strings.Contains(card, "[l]") || strings.Contains(card, "**b") || strings.Contains(card, "://") {
 		t.Errorf("Feishu: %s", card)
 	}
+	markdown := map[string]string{"DingTalk": m.dingtalk(m.hostsAbout)}
+	for _, b := range m.aboutSlack() {
+		if text, ok := b["text"].(map[string]any); ok && text["verbatim"] == true { // then only <…> is a link
+			markdown["Slack"] += strings.ReplaceAll(text["text"].(string), "://", "")
+		}
+	}
+	for _, e := range m.aboutDiscord() {
+		markdown["Discord"] = e.Title + e.Description
+		for _, f := range e.Fields {
+			markdown["Discord"] += f.Name + f.Value
+		}
+	}
+	for service, text := range markdown {
+		if text == "" || strings.Contains(text, "://evil") || strings.Contains(text, "@all") || strings.Contains(text, "**b**") || service != "Discord" && strings.Contains(text, "<at") {
+			t.Errorf("%s: %s", service, text)
+		}
+	}
+	if raw, err := json.Marshal(m.aboutWeCom()); err != nil || strings.Contains(string(raw), "@all") {
+		t.Errorf("WeCom: %v %s", err, raw)
+	}
 	// Telegram makes no links in <pre>.
 	head, rest, _ := strings.Cut(m.aboutTelegram(), "<pre>")
 	bars, tail, _ := strings.Cut(rest, "</pre>")
@@ -146,3 +166,29 @@ func TestTelegramWithoutButtons(t *testing.T) {
 		t.Fatalf("%v, %+v", err, got)
 	}
 }
+
+// A webhook has the same as numbers, with the same switches.
+func TestHostFactsInJSON(t *testing.T) {
+	r, ch, ids := hostWorld(t, 1)
+	r.knownHost(ids[0])
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingHostDetails: "true"}, "u-scale", r.now))
+	got := r.after(2 * time.Minute)
+	if len(got) != 1 || got[0].body.Hosts[0].Details == nil {
+		t.Fatalf("%v", raws(got))
+	}
+	d := got[0].body.Hosts[0].Details
+	if d.HostFacts == nil || d.Usage == nil || d.Usage.Disks["/var"] != 100 || d.OOMKills != 1 || d.Containers == nil || d.Containers.Running != 1 ||
+		len(d.Before) != 1 || d.Before[0].Kind != storage.WorkTerminal || d.Before[0].User != "" || d.Note != "" {
+		t.Fatalf("offline: %s", got[0].raw)
+	}
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, everySwitchOfJSON, "u-scale", r.now))
+	r.exec(`UPDATE hosts SET kernel_version = '6.8.0-51', boot_time_unix = ? WHERE id = ?`, r.now.Unix(), ids[0])
+	got = r.after(3*time.Minute, ids...)
+	d = got[0].body.Hosts[0].Details
+	if d.OfflineFrom == nil || d.RestartedAt == nil || len(d.Changes) != 1 || d.Changes[0] != (JSONChange{"kernel_version", "6.8.0-49", "6.8.0-51"}) ||
+		d.Before[0].User == "" || d.Note != "Ask lina first" {
+		t.Fatalf("online: %s", got[0].raw)
+	}
+}
+
+var everySwitchOfJSON = storage.ChannelSettings{SettingPeople: "true", SettingNote: "true"}

@@ -148,10 +148,13 @@ const discordChars = 2_000
 // sendDiscord uses Discord's own format. The Slack format, which it takes
 // at /slack, cannot turn mentions off or keep names from being markup.
 func sendDiscord(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
-	body, err := json.Marshal(map[string]any{
-		"content": m.discord(), "allowed_mentions": map[string]any{"parse": []string{}},
-		"flags": 1 << 2, // no preview of the link
-	})
+	said := map[string]any{"allowed_mentions": map[string]any{"parse": []string{}}}
+	if m.hostsAbout != nil {
+		said["embeds"] = m.aboutDiscord()
+	} else {
+		said["content"], said["flags"] = m.discord(), 1<<2 // no preview of the link
+	}
+	body, err := json.Marshal(said)
 	if err != nil {
 		return errUnwritten
 	}

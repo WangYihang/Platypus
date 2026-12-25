@@ -12,7 +12,9 @@ type mailGroup struct {
 	Rows  []mailFact
 }
 
-// mailFact has a bar of 100 pixels when it is Usage.
+const mailBar = 80 // pixels, as in mail.html
+
+// mailFact has a bar when it is Usage.
 type mailFact struct {
 	Label, Text string
 	Usage, Full bool
@@ -29,7 +31,8 @@ func (m message) hostsPage(p *mailPage) {
 		for _, g := range h.groups {
 			group := mailGroup{Title: g.title}
 			for _, r := range g.rows {
-				group.Rows = append(group.Rows, mailFact{Label: r.label, Text: r.plain(), Usage: r.usage, Full: r.bad(), Fill: r.percent, Rest: 100 - r.percent})
+				fill := r.percent * mailBar / 100
+				group.Rows = append(group.Rows, mailFact{Label: r.label, Text: r.plain(), Usage: r.usage, Full: r.bad(), Fill: fill, Rest: mailBar - fill})
 			}
 			v.Groups = append(v.Groups, group)
 		}

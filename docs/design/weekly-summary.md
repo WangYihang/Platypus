@@ -10,7 +10,7 @@ updates, 14 alerts last week and 3 of them still open. Nobody has to open Platyp
 
 ## 1. Turning it on
 
-A box in the dialog of a channel, off by default, with weekday, time and time zone (suggested: Monday, 09:00, the zone of the browser).
+A box in the dialog of a channel, off by default, with weekday and time (suggested: Monday, 09:00), in the time zone of the channel.
 Each channel belongs to one project and has its own box, so two channels can get it on different days.
 
 It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `hosts:read`, because the message tells what these protect.

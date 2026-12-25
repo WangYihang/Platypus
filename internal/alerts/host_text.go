@@ -11,7 +11,7 @@ func (m message) aboutText(limit int, clean func(string) string) string {
 	if m.brief {
 		return m.aboutBrief(clean)
 	}
-	return fit(m.hostsAbout, limit, func(hosts []hostMessage) string {
+	return fitText(m.hostsAbout, limit, func(hosts []hostMessage) string {
 		var parts []string
 		for _, h := range hosts {
 			if len(hosts) > 1 {

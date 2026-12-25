@@ -51,6 +51,19 @@ type hostFacts struct {
 
 func (f *hostFacts) at() time.Time { return time.UnixMilli(f.At) }
 
+// restarted: the host has another time of its boot than before. The time is
+// computed from how long it runs, so it moves by some seconds.
+func (f *hostFacts) restarted() bool {
+	return f.before != nil && f.before.BootTimeUnix > 0 && f.host.BootTimeUnix-f.before.BootTimeUnix >= 60
+}
+
+// otherMemory: another kernel leaves some megabytes more or less, which does
+// not count.
+func (f *hostFacts) otherMemory() bool {
+	was, is := float64(f.before.MemTotalBytes), float64(f.host.MemTotalBytes)
+	return was > 0 && is > 0 && math.Abs(is-was) > was/20
+}
+
 // hostUsage is in percent, NaN for what is not known.
 type hostUsage struct {
 	at                          time.Time

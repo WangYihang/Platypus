@@ -100,11 +100,17 @@ func TestHostMessages(t *testing.T) {
 		add("both on a phone, "+string(l), phone)
 	}
 	m := aboutMessage(translate.Chinese, now, everySwitch, offline)
-	card, err := json.MarshalIndent(m.aboutFeishu(), "", "  ")
-	if err != nil {
-		t.Fatal(err)
+	for _, as := range []struct {
+		service string
+		body    any
+	}{{"Feishu", m.aboutFeishu()}, {"Slack", m.aboutSlack()}, {"Discord", m.aboutDiscord()}, {"WeCom", m.aboutWeCom()}, {"DingTalk", m.aboutDingTalk()}} {
+		card, err := json.MarshalIndent(as.body, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(&b, "## %s\n\n%s\n\n", as.service, strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(string(card)))
 	}
-	fmt.Fprintf(&b, "## Feishu\n\n%s\n\n## Telegram\n\n%s\n", strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(string(card)), m.aboutTelegram())
+	fmt.Fprintf(&b, "## Telegram\n\n%s\n", m.aboutTelegram())
 	if *update {
 		if err := os.WriteFile(hostsFile, []byte(b.String()), 0o600); err != nil {
 			t.Fatal(err)

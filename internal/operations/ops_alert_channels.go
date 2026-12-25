@@ -174,10 +174,10 @@ type AlertChannelFields struct {
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. All others may have addresses, people and note, "true"
-	// for messages about a host with its IP addresses, the names of the people who
-	// worked on it, and its note; people needs activity:read, the others
-	// hosts:read. telegram has bot_token, chat_id and
+	// needs hosts:read. All may have people and note, and all but json addresses:
+	// "true" for messages about a host with the names of the people who worked
+	// on it, its note and its IP addresses; people needs activity:read, the
+	// others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. email may
 	// have weekly_report, "true" for a weekly summary with a PDF that names

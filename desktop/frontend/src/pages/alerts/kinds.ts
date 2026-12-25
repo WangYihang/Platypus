@@ -202,14 +202,15 @@ const channel = (kind: ChannelKind, settings: readonly ChannelSetting[], help?: 
     get label() {
         return t(`alerts:channelKind.${kind}`);
     },
-    settings: kind === "json" ? settings : [...settings, ...ABOUT_HOSTS],
+    // The details in JSON always have the addresses.
+    settings: [...settings, ...ABOUT_HOSTS.filter((s) => kind !== "json" || s.name !== "addresses")],
     help,
 });
 
 /** The setting that has messages say more about their hosts. */
 export const HOST_DETAILS = "host_details";
 
-/** What messages about a host say only when it is chosen; HostEvents shows them. */
+/** What messages about a host say only when it is chosen; the dialog shows them below what they add to. */
 export const ABOUT_HOSTS: readonly ChannelSetting[] = [
     setting("addresses", "alerts:setting.addresses", "alerts:hint.addresses", { optional: true, onOff: true }),
     setting("people", "alerts:setting.people", "alerts:hint.people", { optional: true, onOff: true }),

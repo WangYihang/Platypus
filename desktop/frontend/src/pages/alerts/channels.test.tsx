@@ -44,7 +44,9 @@ describe("<AlertChannelDialog>", () => {
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={channel} onClose={vi.fn()} onSaved={vi.fn()} />);
         const details = screen.getByRole("checkbox", { name: "Include details of the host" });
         expect(details).toBeChecked();
+        expect(screen.getByRole("checkbox", { name: "Include the note of the host" })).not.toBeChecked();
         await userEvent.click(details);
+        expect(screen.queryByRole("checkbox", { name: "Include the note of the host" })).toBeNull();
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(send).toHaveBeenCalled());
         expect(sentBody()).toMatchObject({ settings: { host_details: "" } });

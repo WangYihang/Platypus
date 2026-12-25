@@ -78,6 +78,19 @@ const barLength = 10
 // only at 100%.
 func (r factRow) bar() int { return min(max(r.percent*barLength/100, 1), barLength) }
 
+// blocks is the bar as a text of fixed width.
+func (r factRow) blocks() string {
+	return strings.Repeat("█", r.bar()) + strings.Repeat("░", barLength-r.bar())
+}
+
+// about is what stands behind the bar.
+func (r factRow) about() string {
+	if r.text == "" {
+		return r.label
+	}
+	return r.label + dot + r.text
+}
+
 // oneLine is a text of a host without line breaks and other characters that
 // could make it look like more than one text, cut to limit characters.
 func oneLine(s string, limit int) string {
@@ -175,18 +188,22 @@ func (h *hostMessage) add(kind groupKind, title string, rows []factRow) {
 	}
 }
 
-// fit leaves out groups, the least important first, until size, which is of
-// what render makes of all hosts, is at most limit.
-func fit(hosts []hostMessage, limit int, render func([]hostMessage) string) string {
-	out := render(hosts)
-	for kind := groupHost; kind <= groupChanges && len(out) > limit; kind++ {
+// fit leaves out groups, the least important first, until size is at most
+// limit.
+func fit(hosts []hostMessage, limit int, size func([]hostMessage) int) []hostMessage {
+	for kind := groupHost; kind <= groupChanges && size(hosts) > limit; kind++ {
 		less := slices.Clone(hosts)
 		for i := range less {
 			less[i].groups = slices.DeleteFunc(slices.Clone(less[i].groups), func(g factGroup) bool { return g.kind == kind })
 		}
-		hosts, out = less, render(less)
+		hosts = less
 	}
-	return out
+	return hosts
+}
+
+// fitText is what render makes of hosts within limit bytes.
+func fitText(hosts []hostMessage, limit int, render func([]hostMessage) string) string {
+	return render(fit(hosts, limit, func(h []hostMessage) int { return len(render(h)) }))
 }
 
 // dot is between facts on one line.
@@ -213,17 +230,11 @@ func (a *aboutHost) since() string {
 	return onlineAt.In(l, a.at(at))
 }
 
-// restarted: the host has another time of its boot than before. The time is
-// computed from how long it runs, so it moves by some seconds.
 func (a *aboutHost) restarted() string {
-	if a.f.before == nil {
+	if !a.f.restarted() {
 		return ""
 	}
-	was, is := a.f.before.BootTimeUnix, a.f.host.BootTimeUnix
-	if was <= 0 || is-was < 60 {
-		return ""
-	}
-	return hostRestarted.In(a.message.language, a.at(time.Unix(is, 0)))
+	return hostRestarted.In(a.message.language, a.at(time.Unix(a.f.host.BootTimeUnix, 0)))
 }
 
 // maxBad is how many file systems, and services, are named.
@@ -348,8 +359,7 @@ func (a *aboutHost) changes() (rows []factRow, names []string) {
 	if before.NumCPU > 0 && now.NumCPU > 0 {
 		add(labelCPUs.In(l), fmt.Sprint(before.NumCPU), fmt.Sprint(now.NumCPU))
 	}
-	// Another kernel leaves some megabytes more or less.
-	if was, is := float64(before.MemTotalBytes), float64(now.MemTotalBytes); was > 0 && is > 0 && math.Abs(is-was) > was/20 {
+	if a.f.otherMemory() {
 		add(labelMemory.In(l), gib(before.MemTotalBytes)+" GiB", gib(now.MemTotalBytes)+" GiB")
 	}
 	if a.addresses {

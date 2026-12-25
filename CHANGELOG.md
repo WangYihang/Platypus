@@ -5,6 +5,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.3.0)
+
+- (alerts) **A message about a host says what is known of it** (#673): when one or two hosts go offline or come back, the
+  message has what is bad (a full disk, lack of memory, failed services, open alerts), what changed, what was done through Platypus
+  before, the usage, tags, containers, system and hardware. It names facts, not a cause, and does not wait longer than two seconds for them.
+  IP addresses, names of people and the note of a host have a switch each in the channel, off at first. In a webhook the `details` have the same.
+  To switch on *Tell when a host goes online or offline* now also needs `hosts:read` and `inventory:read`.
+- (alerts) **A time zone for each channel** (#673), for the times in its messages and for the weekly summary, whose own time zone is gone: in the API
+  `time_zone` of the channel takes the place of `weekly_summary.time_zone`, which is refused. New channels start with the setting
+  `alerts.time_zone`. Migration 000141.
+
 ### Added (v2.2.0)
 
 - (roles) **Run as a chosen user of the host** (#618): a role for projects can name a user of the

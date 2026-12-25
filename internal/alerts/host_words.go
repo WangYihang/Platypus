@@ -55,6 +55,7 @@ var (
 	titleChanges = translate.Both("Changes", "变化")
 	titleHost    = translate.Both("Host", "主机")
 
+	labelUsage      = translate.Both("Usage", "用量")
 	labelSystem     = translate.Both("System", "系统")
 	labelKernel     = translate.Both("Kernel", "内核")
 	labelHardware   = translate.Both("Hardware", "硬件")

@@ -21,7 +21,7 @@ func telegramBold(s string) string { return "<b>" + telegramClean(s) + "</b>" }
 
 // aboutTelegram is m.hostsAbout in Telegram's HTML, with bars of fixed width.
 func (m message) aboutTelegram() string {
-	return fit(m.hostsAbout, telegramText, func(hosts []hostMessage) string {
+	return fitText(m.hostsAbout, telegramText, func(hosts []hostMessage) string {
 		var parts []string
 		for _, h := range hosts {
 			parts = append(parts, telegramSpot(h)+" "+telegramBold(h.title)+"\n"+telegramClean(h.top))
@@ -42,11 +42,7 @@ func telegramGroup(g factGroup) string {
 	var bars, lines []string
 	for _, r := range g.rows {
 		if r.usage {
-			text := r.label
-			if r.text != "" {
-				text += dot + r.text
-			}
-			bars = append(bars, fmt.Sprintf("%s%s %3d%%  %s", strings.Repeat("█", r.bar()), strings.Repeat("░", barLength-r.bar()), r.percent, html.EscapeString(text)))
+			bars = append(bars, fmt.Sprintf("%s %3d%%  %s", r.blocks(), r.percent, html.EscapeString(r.about())))
 			continue
 		}
 		lines = append(lines, "\n"+telegramClean(r.label+"  "+r.text))

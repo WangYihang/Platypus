@@ -33,7 +33,10 @@ const (
 var noMention = strings.NewReplacer("@", "@\u200b").Replace
 
 func sendWeCom(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
-	return w.sendText(ctx, ChannelWeCom, settings[settingURL], m.wecom(), wecomError)
+	if len(m.hostsAbout) == 1 {
+		return w.sendBot(ctx, ChannelWeCom, settings[settingURL], m.aboutWeCom(), wecomError)
+	}
+	return w.sendBot(ctx, ChannelWeCom, settings[settingURL], textMessage(m.wecom()), wecomError)
 }
 
 func (m message) wecom() string {
@@ -44,9 +47,12 @@ func (m message) wecom() string {
 }
 
 func sendDingTalk(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
+	if m.hostsAbout != nil {
+		return w.sendBot(ctx, ChannelDingTalk, dingtalkURL(settings, m.now), m.aboutDingTalk(), dingtalkError)
+	}
 	href, _ := m.link()
 	text := dingtalkKeyword + ": " + noMention(m.title()) + "\n" + m.text(dingtalkText, noMention) + "\n" + href
-	return w.sendText(ctx, ChannelDingTalk, dingtalkURL(settings, m.now), text, dingtalkError)
+	return w.sendBot(ctx, ChannelDingTalk, dingtalkURL(settings, m.now), textMessage(text), dingtalkError)
 }
 
 // dingtalkURL adds the signature to the URL, where DingTalk wants it.
@@ -66,10 +72,14 @@ func dingtalkURL(settings storage.ChannelSettings, now time.Time) string {
 	return u.String()
 }
 
-// sendText posts text as both bots take it. They refuse a message with
+func textMessage(text string) map[string]any {
+	return map[string]any{"msgtype": "text", "text": map[string]string{"content": text}}
+}
+
+// sendBot posts said, a message as both bots take it. They refuse a message with
 // HTTP 200 and a code, which refusal explains.
-func (w *Channels) sendText(ctx context.Context, kind, url, text string, refusal func(code int64, said string) *notify.SendError) error {
-	body, err := json.Marshal(map[string]any{"msgtype": "text", "text": map[string]string{"content": text}})
+func (w *Channels) sendBot(ctx context.Context, kind, url string, said map[string]any, refusal func(code int64, said string) *notify.SendError) error {
+	body, err := json.Marshal(said)
 	if err != nil {
 		return errUnwritten
 	}
