@@ -72,7 +72,12 @@ would each need a way of their own to the host, and still a new agent.
 **Windows** (Server 2022 in a virtual machine). As a host: command, exit code, terminal, new window size, Ctrl+C, a recording, `scp`, `sftp`
 and VS Code work, and nothing is left after a cut. (VS Code waits a few seconds for its server to start; this slow machine needed a longer limit.) VS Code walks up from its script to a process named `sshd` and waits for ever without one: so
 the agent runs a connection there from a copy of itself with that name. As the user's computer: `ssh` and `scp` of Windows work.
-The programs of a connection share a hidden console with the code page of UTF-8, so no byte of their output is converted. Before a command stands one statement, against the byte-order mark that Windows PowerShell else puts into its pipes to programs. A shell that reads its commands, as that of VS Code, keeps the old code page and gives back the bytes that it got.
+
+**Tried and given up: UTF-8 for every command on Windows.** Without a terminal, Windows PowerShell 5.1 writes in the code page of its
+console, 437 on our machine. We gave the programs of a connection one hidden console with code page 65001. The text was right then, but with that
+code page for input, PowerShell puts a byte-order mark before all that it pipes into a program: `"x" | findstr "^x"` finds nothing, without an error.
+A statement before the command (`[Console]::InputEncoding`, without the mark) repairs that only for this PowerShell, not for one that the command starts, as `powershell -File x.ps1`,
+and it cannot stand before `param`. Broken letters can be seen and a broken pipe cannot, so the code page stays and the guide has the line for UTF-8.
 
 **Not tried**: macOS as the user's computer, macOS and BSD as a host (it compiles), VS Code that runs on Windows, losing a tag while connected (the code is that of terminals).
 

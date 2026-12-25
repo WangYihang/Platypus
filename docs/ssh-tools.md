@@ -75,12 +75,17 @@ the page *Files* do not apply to them.
 takes paths as `win-01:C:/logs/app.log`; within `sftp` write `/C:/logs`. There is no `rsync`, unless
 you install one. A role that names a user of the hosts is refused, as for terminals.
 
-Commands without a terminal read and write UTF-8, and a shell that reads its commands
-(`ssh win-01 powershell < file`) gives text back as it got it. If you start another PowerShell in one, as
-`ssh win-01 'powershell -File x.ps1'`, begin its script with `[Console]::InputEncoding = New-Object Text.UTF8Encoding $false`
-if it pipes text into programs: else Windows PowerShell puts a byte-order mark before it. A program that always writes in another encoding
-is not converted, and files and other bytes arrive as they are. After an error, as from `Write-Error`, PowerShell may show
-lines that you did not write, such as `$platypus_ok = $?`: Platypus puts them around the command, for the encoding and the exit code.
+Without a terminal, Windows PowerShell writes in the old code page of Windows, so letters such as `ä` or `你` can arrive
+broken. For UTF-8, put one line before the command:
+
+```console
+$ ssh win-01 '[Console]::OutputEncoding = [Text.Encoding]::UTF8; Write-Output "你好 äöü"'
+你好 äöü
+```
+
+Leave it out for a command that gives back text from its input, which arrives right without it. Files are copied
+as they are. After an error, as from `Write-Error`, PowerShell may show lines that you did not write, such as
+`$platypus_ok = $?`: Platypus puts them after the command, for the exit code.
 
 VS Code opened a folder on Windows Server 2022. It waits only a few seconds for its server on the host to start.
 Our test machine was very slow and took longer, so it worked only after we raised that limit. VS Code looks on Windows for a process with the name `sshd`, so the agent runs a

@@ -244,10 +244,7 @@ func Main(args []string) int {
 	// agent is gone and nobody reads the output, or Ctrl+C reached both.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	stop := make(chan os.Signal, 1)
-	if len(stopSignals) > 0 { // Notify takes none for all
-		signal.Notify(stop, stopSignals...)
-	}
-	ignoreInterrupt()
+	signal.Notify(stop, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
 	name, home, env := surroundings()
 	if err := os.Chdir(home); err != nil {
 		home = "/"

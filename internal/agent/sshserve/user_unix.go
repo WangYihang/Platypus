@@ -88,15 +88,6 @@ func shellCommand(command string) (*exec.Cmd, error) {
 // detach gives cmd a session and a process group of its own.
 func detach(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
-// hide is for Windows.
-func hide(*exec.Cmd) {}
-
-// ignoreInterrupt is for Windows.
-func ignoreInterrupt() {}
-
-// stopSignals are those that end the connection.
-var stopSignals = []os.Signal{syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM}
-
 func hangUp(p *program) {
 	if p.pty != nil {
 		_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGCONT)
