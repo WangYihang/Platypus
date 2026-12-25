@@ -22,7 +22,7 @@ export default function UsageView({ usage, names }: { usage: Usage; names: boole
             {shown.map((what) => (
                 <section key={what} className="flex min-w-0 flex-col">
                     <h2 className="flex items-baseline justify-between border-b border-border pb-1.5 text-lg font-semibold">
-                        {what === "memory" ? t("hosts:columns.memory") : t(`topology:usage.${what}`)}
+                        {what === "memory" ? t("alerts:metric.memory") : t(`topology:usage.${what}`)}
                         <span className="text-xs font-normal text-text-muted">{what === "disk" ? t("bigScreen:fullest") : t("bigScreen:hour")}</span>
                     </h2>
                     <p className="flex items-baseline gap-2 pt-3 pb-2">
