@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -31,8 +32,23 @@ import (
 // program as it does the agent. proxyCommand is this program as ProxyCommand.
 const proxyCommand = "test-proxy"
 
+// endsFirst in the environment lets the connection end while a program is
+// being started: it runs, and the rest of start waits for the end.
+const endsFirst = "TEST_THE_CONNECTION_ENDS_FIRST"
+
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == Command {
+		if os.Getenv(endsFirst) != "" {
+			over := make(chan struct{})
+			testStep = func(step string) {
+				switch step {
+				case programStarted:
+					<-over
+				case connectionOver:
+					close(over)
+				}
+			}
+		}
 		os.Exit(Main(os.Args[2:]))
 	}
 	if len(os.Args) > 2 && os.Args[1] == proxyCommand {
@@ -479,33 +495,127 @@ func gone(pid string) bool {
 	return exec.Command("kill", "-0", strings.TrimSpace(pid)).Run() != nil
 }
 
+// Programs that do not listen to a hangup: %s gets the ids of their processes.
+const (
+	deaf = `trap "" HUP; sleep 1000 & echo $$ $! >%[1]s.new; mv %[1]s.new %[1]s; while :; do sleep 1000; done`
+	// Only the child, of which nothing shows when the shell has ended.
+	deafChild = `(trap "" HUP; exec sleep 1000) >/dev/null 2>&1 </dev/null & echo $$ $! >%[1]s.new; mv %[1]s.new %[1]s; while :; do sleep 1000; done`
+	// It writes all the time.
+	deafAndLoud = `trap "" HUP PIPE; sleep 1000 & echo $$ $! >%[1]s.new; mv %[1]s.new %[1]s; while :; do echo loud; done 2>/dev/null`
+)
+
+func noneRuns(t *testing.T, pids []byte) {
+	t.Helper()
+	if len(bytes.Fields(pids)) != 2 {
+		t.Fatalf("the program wrote %q", pids)
+	}
+	for pid := range strings.FieldsSeq(string(pids)) {
+		eventually(t, "process "+pid+" ends", func() bool { return gone(pid) })
+	}
+}
+
 // Nothing is left on the host when the connection breaks, not even what does
 // not listen to a hangup.
 func TestNothingIsLeftAfterACut(t *testing.T) {
-	const deaf = `trap "" HUP; sleep 1000 & echo $$ $!; while :; do sleep 1000; done`
-	for name, terminal := range map[string]bool{"command": false, "terminal": true} {
+	for name, line := range map[string]string{"deaf": deaf, "deaf child": deafChild} {
+		for _, args := range [][]string{{"web-01"}, {"-t", "web-01"}} {
+			t.Run(fmt.Sprint(name, args), func(t *testing.T) {
+				t.Parallel()
+				leavesNothing(t, line, args...)
+			})
+		}
+	}
+}
+
+// Also what was being started when the connection ended.
+func TestNothingIsLeftOfAStart(t *testing.T) {
+	t.Setenv(endsFirst, "1")
+	for _, args := range [][]string{{"web-01"}, {"-t", "web-01"}} {
+		t.Run(fmt.Sprint(args), func(t *testing.T) { leavesNothing(t, deaf, args...) })
+	}
+}
+
+func leavesNothing(t *testing.T, line string, args ...string) {
+	t.Helper()
+	h := newHost(t, nil)
+	file := filepath.Join(t.TempDir(), "pids")
+	args = append(args, fmt.Sprintf(line, file))
+	var cmd *exec.Cmd
+	if args[0] == "-t" {
+		cmd, _, _ = h.onTerminal(&pty.Winsize{Cols: 80, Rows: 24}, args...)
+	} else {
+		cmd = h.command("ssh", args...)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	eventually(t, "the command runs", func() bool { _, err := os.Stat(file); return err == nil })
+	pids, _ := os.ReadFile(file)
+	h.cut()
+	h.served.Wait() // Serve returns after everything has ended
+	noneRuns(t, pids)
+	_ = cmd.Wait()
+}
+
+// Nor when the agent itself is gone, or when a signal ends the process.
+func TestNothingIsLeftWithoutTheAgent(t *testing.T) {
+	for name, end := range map[string]func(cmd *exec.Cmd, in, out io.Closer){
+		"nobody reads": func(_ *exec.Cmd, in, out io.Closer) { _ = out.Close(); _ = in.Close() },
+		"Ctrl+C":       func(cmd *exec.Cmd, _, _ io.Closer) { _ = cmd.Process.Signal(os.Interrupt) },
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			h := newHost(t, nil)
-			file := filepath.Join(t.TempDir(), "pids")
-			line := strings.Replace(deaf, "echo $$ $!", "echo $$ $! >"+file+".new; mv "+file+".new "+file, 1)
-			var cmd *exec.Cmd
-			if terminal {
-				cmd, _, _ = h.onTerminal(&pty.Winsize{Cols: 80, Rows: 24}, "-t", "web-01", line)
-			} else {
-				cmd = h.command("ssh", "web-01", line)
-				if err := cmd.Start(); err != nil {
-					t.Fatal(err)
+			self, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(self, Command)
+			in, err := cmd.StdinPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			said, toClient := io.Pipe()
+			conn := &wire{out: in, data: said}
+			go func() {
+				for {
+					var f v2pb.SshFrame
+					if err := link.ReadFrame(out, &f); err != nil {
+						_ = toClient.CloseWithError(err)
+						return
+					}
+					if s := f.GetStart(); s != nil {
+						_ = conn.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Answer{Answer: &v2pb.SshAnswer{Id: s.GetId()}}})
+					}
+					_, _ = toClient.Write(f.GetData())
 				}
+			}()
+			c, channels, requests, err := ssh.NewClientConn(conn, "", &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}) //nolint:gosec // G106: a test
+			if err != nil {
+				t.Fatal(err)
+			}
+			client := ssh.NewClient(c, channels, requests)
+			defer func() { _ = client.Close() }()
+			session, err := client.NewSession()
+			if err != nil {
+				t.Fatal(err)
+			}
+			session.Stdout = io.Discard
+			file := filepath.Join(t.TempDir(), "pids")
+			if err := session.Start(fmt.Sprintf(deafAndLoud, file)); err != nil {
+				t.Fatal(err)
 			}
 			eventually(t, "the command runs", func() bool { _, err := os.Stat(file); return err == nil })
 			pids, _ := os.ReadFile(file)
-			h.cut()
-			h.served.Wait() // Serve returns after everything has ended
-			for pid := range strings.FieldsSeq(string(pids)) {
-				eventually(t, "process "+pid+" ends", func() bool { return gone(pid) })
-			}
+			end(cmd, in, out)
 			_ = cmd.Wait()
+			noneRuns(t, pids)
 		})
 	}
 }
