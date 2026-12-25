@@ -26,6 +26,12 @@ describe("rankCommands", () => {
         expect(labels(all, "web term")).toEqual(["Open terminal on web-fra-01"]);
     });
 
+    it("prefers the page that is named in full", () => {
+        const pages = [cmd("cache-01: SSH tools"), cmd("cache-01: SSH")];
+        expect(labels(pages, "cache ssh")).toEqual(["cache-01: SSH", "cache-01: SSH tools"]);
+        expect(labels(pages, "cache ssh t")).toEqual(["cache-01: SSH tools"]);
+    });
+
     it("finds keywords and hints", () => {
         expect(labels(all, "FLEET")).toEqual(["Hosts"]);
         expect(labels(all, "192.0.2")).toEqual(["web-fra-01"]);

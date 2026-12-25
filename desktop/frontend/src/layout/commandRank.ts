@@ -21,7 +21,8 @@ function score(c: Command, query: string, words: string[]): number {
     if (label === query) return 5;
     if (label.startsWith(query)) return 4;
     if (new RegExp(`(^|[^a-z0-9])${query.replace(/[^\w]/g, "\\$&")}`).test(label)) return 3;
-    if (words.every((w) => label.includes(w))) return 2;
+    // "cache ssh" is the page SSH of that host rather than its SSH tools.
+    if (words.every((w) => label.includes(w))) return label.endsWith(` ${words.at(-1)}`) ? 2.5 : 2;
     const all = `${label} ${c.hint ?? ""} ${c.keywords ?? ""} ${c.group}`.toLowerCase();
     return words.every((w) => all.includes(w)) ? 1 : 0;
 }
