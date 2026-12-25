@@ -102,6 +102,9 @@ func (o *Owner) Allow(guest int) {
 		return
 	}
 	may, stop, err := t.guest.person.BeginTyping()
+	if err == nil {
+		s.beginTurn(t) // before the guest hears of it: what they do then counts
+	}
 	var late bool
 	s.change(func() func() {
 		switch {
@@ -116,11 +119,11 @@ func (o *Owner) Allow(guest int) {
 	})
 	if late {
 		stop()
+		s.endTurn(t)
 		t.guest.person.TypingEnded(0, 0, TakenBack)
 		return
 	}
 	if err == nil {
-		s.beginTurn(t)
 		context.AfterFunc(may, func() { s.end(t, NoAccess) })
 	}
 }

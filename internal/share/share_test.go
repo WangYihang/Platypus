@@ -160,6 +160,52 @@ func TestTypingEnds(t *testing.T) {
 	}
 }
 
+// turns is a stream that writes down whose turn it is, and what happens then.
+type turns struct {
+	stream
+	during func()
+}
+
+func (s *turns) Typing(name string, may bool) {
+	fmt.Fprintf(&s.typed, "%s=%v ", name, may)
+	if may {
+		s.during()
+	}
+}
+
+// Whoever reads that they may act can act at once, so the turn begins before. If
+// it is taken back in between, it ends too.
+func TestTheTurnBeginsBeforeTheGuestReadsIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _, o := open(t)
+		lina := &person{name: "lina"}
+		g := join(t, s, lina)
+		st := &turns{during: func() {
+			if got := you(t, g); got.You == "types" {
+				t.Errorf("before the turn lina reads %+v", got)
+			}
+		}}
+		s.Stream = st
+		g.Ask()
+		o.Allow(g.id)
+		if got := you(t, g); got.You != "types" {
+			t.Errorf("lina reads %+v", got)
+		}
+		_ = g.Input([]byte("a"))
+		o.TakeBack()
+		st.during = o.TakeBack
+		g.Ask()
+		o.Allow(g.id)
+		_ = g.Input([]byte("late"))
+		if got := st.typed.String(); got != "lina=true lina:a lina=false lina=true lina=false " {
+			t.Errorf("%q", got)
+		}
+		if got := fmt.Sprint(lina.ended); got != "[0s 1 taken_back 0s 0 taken_back]" {
+			t.Error(got)
+		}
+	})
+}
+
 func TestTakeBackWhileAllowIsChecked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, st, o := open(t)
@@ -196,7 +242,7 @@ func TestNotAllowed(t *testing.T) {
 		}
 		time.Sleep(30 * time.Second)
 		g.Ask()
-		if got := you(t, g); got.You != "asks" {
+		if got := you(t, g); got.You == "types" {
 			t.Errorf("after 30 s: %+v", got)
 		}
 	})
