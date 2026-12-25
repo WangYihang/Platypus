@@ -136,15 +136,15 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "aff1278cd1d24277",
+    "hash": "1618b92f340e7daf",
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "696167a970a229e9",
+    "hash": "cfaaa2b0e0998ce4",
     "date": "2026-12-25"
   },
   "docs/zh/alerts.md": {
-    "hash": "18b0e58204e49a37",
+    "hash": "fb7d4ed4171d5d06",
     "date": "2026-12-25"
   },
   "docs/zh/api.md": {
@@ -164,7 +164,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/configuration.md": {
-    "hash": "b0ad45a4029542c7",
+    "hash": "754300b1c995abff",
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
@@ -240,7 +240,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/notifications.md": {
-    "hash": "11c8327a4d98f720",
+    "hash": "cbb22c8a1062388e",
     "date": "2026-12-25"
   },
   "docs/zh/object-storage.md": {
@@ -300,7 +300,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {
-    "hash": "371d57ccffbb4236",
+    "hash": "ed1d7712cc932459",
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {

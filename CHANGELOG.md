@@ -12,13 +12,36 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   addresses, no people and no texts of alerts, and names of hosts only if the link says so. The link ends for good when it is removed, when its maker may no
   longer change the project, or after 90 days without use. The display says when the server does not answer any more. API:
   `/projects/{pid}/display`, `/projects/{pid}/displays` and `/display`, the error `display_ended`. Upgrade all servers before you make a
-  link. See [the guide](docs/big-screen.md). Migration 000150.
+  link. See [the guide](docs/big-screen.md). Migration 000145.
 - (ui) **The hosts on the project overview** (#675): the map is of the area where the hosts are, and beside it is each place with its hosts,
   how many are offline and their open alerts, those with a problem first. A click on a place moves the map there and lists its hosts. The first view is
   the flat map, or the topology if all hosts are in one place or more than half of them are connected through others; what is chosen instead stays. With up to
   6 hosts the card is lower. The markers show open alerts and near places apart, and the flat map has names of large cities, on *Hosts → Map* too. API:
   `hosts/places` has `alerts` and `worst_alert` of each place, of the alerts the caller may read, and `through_others`. See
   [the guide](docs/hosts.md#the-project-overview).
+- (alerts) **A message about a host says what is known of it** (#673): when one or two hosts go offline or come back, the
+  message has what is bad (a full disk, lack of memory, failed services, open alerts), what changed, what was done through Platypus
+  before, the usage, tags, containers, system and hardware. It names facts, not a cause, and does not wait longer than two seconds for them.
+  IP addresses, names of people and the note of a host have a switch each in the channel, off at first. In a webhook the `details` have the same.
+  To switch on *Tell when a host goes online or offline* now also needs `hosts:read` and `inventory:read`.
+- (alerts) **A time zone for each channel** (#673), for the times in its messages and for the weekly summary, whose own time zone is gone: in the API
+  `time_zone` of the channel takes the place of `weekly_summary.time_zone`, which is refused. New channels start with the setting
+  `alerts.time_zone`. Migration 000141.
+- (alerts) **Channels for all projects** (#673): with `admin:settings`, *Admin → Server channels* adds channels of every kind that are
+  told of the hosts and events of all projects, and of alerts from a chosen severity on. A message about several projects names the project
+  in each line; in a webhook each alert, host and event has its `project`, in place of the one at the top. Whoever manages the alerts of a project sees
+  which of these channels there are, not where they send to. Saving a channel warns when another one of the server sends to the same address.
+  Migration 000142.
+- (alerts) **A template of one's own in a channel** (#673), for the title and text of messages about one or two hosts that go offline or come back, with a
+  preview about an example or a real host. It has fields, `if` and the usual conditions, nothing that loops or calls. Fields on addresses
+  and the note need their switch. In the API `host_template`, and `POST .../alert_channels/preview`. Migration 000143.
+
+### Removed (v2.3.0)
+
+- (alerts) **The Feishu bot of the whole server** (#673): `--feishu-webhook` and its file and secret, `--notify-language`, `--notify-title-template` and
+  `--notify-body-template` do nothing any more. **If you use it, add a Feishu channel under *Admin → Server channels* after the update; until then nothing is sent to that group.**
+  The log and that page name the old settings that are still there. [The guide](docs/notifications.md) has the steps. `--web-url` stays. In the API
+  `server_bot` is gone from the list of channels. Migration 000144.
 
 ### Added (v2.2.0)
 

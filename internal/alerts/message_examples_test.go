@@ -45,6 +45,9 @@ func exampleMessages() map[string]jsonBody {
 
 	m = base
 	m.hosts, m.hostsAll = []storage.NoticedHost{{ID: host, Name: name, Online: true, At: since}}, storage.HostCounts{Online: 1}
+	details := *base.details[host]
+	details.HostFacts = exampleHostFacts(now.Add(-3 * time.Second))
+	m.details = map[string]*HostDetails{host: &details}
 	out["host_events"] = m.json()
 
 	m = base
@@ -70,6 +73,20 @@ func exampleMessages() map[string]jsonBody {
 		out[event] = m.json()
 	}
 	return out
+}
+
+func exampleHostFacts(back time.Time) *HostFacts {
+	gone, booted := back.Add(-6*time.Minute), back.Add(-40*time.Second)
+	cpu, load, memory := 8.2, 0.4, 31.5
+	return &HostFacts{
+		OfflineFrom: &gone, RestartedAt: &booted,
+		Usage:           &JSONUsage{At: back, CPU: &cpu, Load: &load, Memory: &memory, Disks: map[string]float64{"/": 41, "/var": 96}},
+		Services:        []FailedService{{Name: "nginx.service", SeenAt: back}},
+		OpenAlerts:      []JSONOpen{{Severity: storage.SeverityHigh, Count: 1, Taken: true}},
+		Changes:         []JSONChange{{"kernel_version", "6.12.48+deb13-amd64", "6.12.57+deb13-amd64"}},
+		Before:          []JSONStep{{At: gone.Add(-3 * time.Minute), Kind: storage.WorkTask, Task: "package_install"}},
+		SecurityUpdates: 3,
+	}
 }
 
 func exampleSummary(now time.Time) *storage.WeeklySummary {

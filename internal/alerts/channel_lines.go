@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,25 +24,31 @@ type line struct {
 	text  string
 	tells int
 	host  string // when it is about one
+	// project is its name when the message is about several.
+	project string
 }
 
 // lines tell of everything that was read, in its order, which has the most
 // severe first.
 func (m message) lines() []line {
-	alertHosts := func(a storage.NoticedAlert) (id, name string) { return a.HostID, a.Hostname }
-	out := together(m.listed, alertKind, alertHosts, m.alertsLine, func(a storage.NoticedAlert) string { return m.alertLine(a, m.count() <= 5) })
-	noticed := func(h storage.NoticedHost) (id, name string) { return h.ID, h.Name }
-	state := func(h storage.NoticedHost) string { return fmt.Sprint(h.Online, h.ChangedAt > 0) }
+	m.clock = m.newClock()
+	alertOf := func(a storage.NoticedAlert) place { return place{a.HostID, a.Hostname, m.projectLabel(a.ProjectID)} }
+	out := together(m.listed, alertKind, alertOf, m.alertsLine, func(a storage.NoticedAlert) string { return m.alertLine(a, m.count() <= 5) })
+	noticed := func(h storage.NoticedHost) place { return place{h.ID, h.Name, m.projectLabel(h.ProjectID)} }
+	state := func(h storage.NoticedHost) string { return fmt.Sprint(h.Online, h.ChangedAt > 0, h.ProjectID) }
 	out = append(out, together(m.hosts, state, noticed, m.hostsLine, m.hostLine)...)
 	for _, e := range m.events {
-		out = append(out, line{text: m.eventLine(e), tells: 1})
+		out = append(out, line{text: m.eventLine(e), tells: 1, project: m.projectLabel(e.ProjectID)})
 	}
 	return out
 }
 
+// place is what a line is about: a host, if any, and its project.
+type place struct{ id, name, project string }
+
 // together makes one line of what is of one kind on enough hosts, where the
 // first of them is, and a line each of the rest, as of what is about no host.
-func together[T any](all []T, kind func(T) string, host func(T) (id, name string), many func(same []T, hosts []string) string, one func(T) string) []line {
+func together[T any](all []T, kind func(T) string, at func(T) place, many func(same []T, hosts []string) string, one func(T) string) []line {
 	byKind := map[string][]T{}
 	for _, v := range all {
 		byKind[kind(v)] = append(byKind[kind(v)], v)
@@ -56,18 +63,17 @@ func together[T any](all []T, kind func(T) string, host func(T) (id, name string
 		seen := map[string]bool{}
 		var names []string
 		for _, s := range byKind[k] {
-			if id, name := host(s); id != "" && !seen[id] {
-				seen[id] = true
-				names = append(names, name)
+			if h := at(s); h.id != "" && !seen[h.id] {
+				seen[h.id] = true
+				names = append(names, h.name)
 			}
 		}
 		if len(names) < togetherFrom {
-			_, name := host(v)
-			out = append(out, line{one(v), 1, name})
+			out = append(out, line{one(v), 1, at(v).name, at(v).project})
 			continue
 		}
 		told[k] = true
-		out = append(out, line{text: many(byKind[k], names), tells: len(byKind[k])})
+		out = append(out, line{text: many(byKind[k], names), tells: len(byKind[k]), project: at(v).project})
 	}
 	return out
 }
@@ -82,9 +88,9 @@ func (m message) someNames(names []string) string {
 }
 
 // alertKind is the same for alerts that say the same of their hosts: of one
-// rule, severity and subject, such as a disk or a service.
+// project, rule, severity and subject, such as a disk or a service.
 func alertKind(a storage.NoticedAlert) string {
-	key, _ := json.Marshal([]any{a.Event, a.RuleID, a.Severity, unmeasured(a.Texts.Title, a.Title), overSince(a), a.TakenBy, unmeasured(a.Texts.ResolvedReason, a.ResolvedReason)})
+	key, _ := json.Marshal([]any{a.ProjectID, a.Event, a.RuleID, a.Severity, unmeasured(a.Texts.Title, a.Title), overSince(a), a.TakenBy, unmeasured(a.Texts.ResolvedReason, a.ResolvedReason)})
 	return string(key)
 }
 
@@ -160,11 +166,11 @@ func (m message) label(a storage.NoticedAlert) string {
 }
 
 func (m message) alertTitle(a storage.NoticedAlert) string {
-	return m.language.Sentences(a.Title, a.Texts.Title)
+	return m.clock.local(m.language.Sentences(a.Title, a.Texts.Title))
 }
 
 func (m message) reason(a storage.NoticedAlert) string {
-	return m.language.Sentences(a.ResolvedReason, a.Texts.ResolvedReason)
+	return m.clock.local(m.language.Sentences(a.ResolvedReason, a.Texts.ResolvedReason))
 }
 
 // then is line and another sentence, if there is one.
@@ -202,7 +208,13 @@ func (m message) onOffWord(isOnline bool) string {
 // hostsLine is such as "[offline] 12 hosts: a, b, c and 9 more".
 func (m message) hostsLine(same []storage.NoticedHost, hosts []string) string {
 	h := same[0]
-	out := manyHosts.In(m.language, m.onOffWord(h.Online), len(hosts), m.someNames(hosts))
+	named := slices.Clone(hosts)
+	for i := range named[:min(len(named), maxNamed)] {
+		if bad := m.badOf[same[i].ID]; bad != "" {
+			named[i] = inZone.In(m.language, named[i], bad)
+		}
+	}
+	out := manyHosts.In(m.language, m.onOffWord(h.Online), len(hosts), m.someNames(named))
 	if h.ChangedAt > 0 { // told late
 		out = m.then(out, theyAre.In(m.language, m.onOffWord(!h.Online)))
 	}
@@ -219,11 +231,11 @@ func (m message) alertLine(a storage.NoticedAlert, detail bool) string {
 	case a.Event == storage.AlertEventResolved:
 		line = m.then(line, m.reason(a))
 	case detail && a.Event == storage.AlertEventOpened:
-		line = m.then(line, m.language.Sentences(a.Detail, a.Texts.Detail))
+		line = m.then(line, m.clock.local(m.language.Sentences(a.Detail, a.Texts.Detail)))
 	}
 	line = m.then(line, m.holder(a))
 	if overSince(a) { // told late, after an outage of the receiver
-		line = m.then(line, isOverSince.In(m.language, utc(time.UnixMilli(a.FinishedAt))))
+		line = m.then(line, isOverSince.In(m.language, m.clock.at(time.UnixMilli(a.FinishedAt))))
 	}
 	return line
 }
@@ -233,9 +245,12 @@ func (m message) hostLine(h storage.NoticedHost) string {
 	if h.Online {
 		since = onlineSince
 	}
-	line := since.In(m.language, m.onOffWord(h.Online), h.Name, utc(time.UnixMilli(h.At)))
+	line := since.In(m.language, m.onOffWord(h.Online), h.Name, m.clock.at(time.UnixMilli(h.At)))
+	if bad := m.badOf[h.ID]; bad != "" {
+		line += comma.In(m.language) + bad
+	}
 	if h.ChangedAt > 0 { // told late
-		line = m.then(line, itIsSince.In(m.language, m.onOffWord(!h.Online), utc(time.UnixMilli(h.ChangedAt))))
+		line = m.then(line, itIsSince.In(m.language, m.onOffWord(!h.Online), m.clock.at(time.UnixMilli(h.ChangedAt))))
 	}
 	return line
 }

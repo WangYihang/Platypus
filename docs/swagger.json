@@ -1432,6 +1432,511 @@
                 ]
             }
         },
+        "/api/v1/admin/alert_channels": {
+            "get": {
+                "description": "Needs admin:settings. These channels are told of all projects. The oldest first, without the values\nof the settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List the alert channels of the server",
+                "operationId": "list_server_channels",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            },
+            "post": {
+                "description": "Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but\nrules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.\nWhat it tells needs the permission in all projects. It has no weekly summary. There may be 20.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Create an alert channel of the server",
+                "operationId": "create_server_channel",
+                "parameters": [
+                    {
+                        "description": "The channel",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AlertChannelCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there are as many channels as there may be",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "host_events": true,
+                    "kind": "json",
+                    "least_severity": "high",
+                    "name": "On call",
+                    "settings": {
+                        "url": "https://hooks.example.com/platypus"
+                    }
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/preview": {
+            "post": {
+                "description": "Needs admin:settings, and with host_id the permissions of the preview of a project's\nchannel in all projects.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Preview a message about a host for a channel of the server",
+                "operationId": "preview_server_host_message",
+                "parameters": [
+                    {
+                        "description": "The channel as it is edited",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.HostPreview"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "language": "zh-CN",
+                    "online": true,
+                    "time_zone": "Asia/Shanghai"
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}": {
+            "delete": {
+                "description": "Needs admin:settings. Its messages are deleted too, also those not sent yet.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Delete an alert channel of the server",
+                "operationId": "delete_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            },
+            "patch": {
+                "description": "Needs admin:settings. Absent fields stay.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Change an alert channel of the server",
+                "operationId": "update_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the stored settings cannot be read: send all of them",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "least_severity": "critical"
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}/deliveries": {
+            "get": {
+                "description": "Needs admin:settings. The latest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List the messages to an alert channel of the server",
+                "operationId": "list_server_channel_deliveries",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}/test": {
+            "post": {
+                "description": "Needs admin:settings. It waits for the answer of the receiver.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Send a test message to an alert channel of the server",
+                "operationId": "test_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_deliveries/{id}/retry": {
+            "post": {
+                "description": "Needs admin:settings. The message goes out within seconds, with all its attempts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Send a failed message of the server again",
+                "operationId": "retry_server_delivery",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Delivery ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such delivery",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "it has not failed, or its channel is off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
         "/api/v1/admin/backup": {
             "get": {
                 "description": "When platypus-server backup last wrote an encrypted backup, and whether\nthat is longer ago than the setting backup.warn_days. Needs admin:settings.",
@@ -8462,6 +8967,84 @@
                     "settings": {
                         "url": "https://hooks.example.com/platypus"
                     }
+                },
+                "x-permissions": [
+                    "alerts:manage"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/alert_channels/preview": {
+            "post": {
+                "description": "Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,\nactivity:read. Sends and stores nothing. A template that cannot be used is no error of\nthe request: the answer has the problem with its line. fields are those that a template\nmay have with these settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Preview a message about a host",
+                "operationId": "preview_host_message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The channel as it is edited",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.HostPreview"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "host_template": {
+                        "text": "Last seen: {{.LastSeenText}}",
+                        "title": "{{.Host}} is gone"
+                    },
+                    "language": "en-US",
+                    "online": false,
+                    "time_zone": "UTC"
                 },
                 "x-permissions": [
                     "alerts:manage"
@@ -29846,6 +30429,106 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_alerts.HostPreview": {
+            "type": "object",
+            "required": [
+                "default",
+                "fields",
+                "title",
+                "top"
+            ],
+            "properties": {
+                "bad": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "buttons": {
+                    "description": "Buttons are the words of the links below, the first one to the host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "default": {
+                    "description": "Default is the built-in template in the language of the channel.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
+                },
+                "fields": {
+                    "description": "Fields are those that a template may have with these settings.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "AgentText",
+                            "ArchText",
+                            "AtText",
+                            "Bad",
+                            "Before",
+                            "CPUSummary",
+                            "CPUText",
+                            "Changes",
+                            "DiskSummary",
+                            "Host",
+                            "Hostname",
+                            "ISP",
+                            "KernelVersion",
+                            "LastSeenText",
+                            "Location",
+                            "MemorySummary",
+                            "MemoryText",
+                            "MetricsTimeText",
+                            "Note",
+                            "OSText",
+                            "OfflineFor",
+                            "Online",
+                            "PrimaryIP",
+                            "PrimaryIPText",
+                            "Project",
+                            "PublicAddress",
+                            "PublicAddressText",
+                            "SystemText",
+                            "URL",
+                            "UptimeText"
+                        ]
+                    }
+                },
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewGroup"
+                    }
+                },
+                "lead": {
+                    "description": "Lead is that the host restarted.",
+                    "type": "string"
+                },
+                "problem": {
+                    "description": "Problem is why the template cannot be used; then there is no text.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.TemplateProblem"
+                        }
+                    ]
+                },
+                "text": {
+                    "description": "Text is that of the channel's own template, in place of what stands from Lead to Groups.",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "top": {
+                    "description": "Top is the line below the title, with the project.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_alerts.Params": {
             "type": "object",
             "properties": {
@@ -29970,6 +30653,90 @@
                     ]
                 },
                 "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_alerts.PreviewGroup": {
+            "type": "object",
+            "required": [
+                "rows",
+                "title"
+            ],
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewRow"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_alerts.PreviewRow": {
+            "type": "object",
+            "required": [
+                "label"
+            ],
+            "properties": {
+                "high": {
+                    "description": "High is whether the bar is red.",
+                    "type": "boolean"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "percent": {
+                    "description": "Percent is absent for a fact without a bar.",
+                    "type": "integer"
+                },
+                "text": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_alerts.TemplateProblem": {
+            "type": "object",
+            "required": [
+                "line",
+                "part",
+                "reason",
+                "what"
+            ],
+            "properties": {
+                "line": {
+                    "type": "integer"
+                },
+                "part": {
+                    "type": "string",
+                    "enum": [
+                        "title",
+                        "text"
+                    ]
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "syntax",
+                        "not_allowed",
+                        "unknown_field",
+                        "field_off",
+                        "too_long"
+                    ]
+                },
+                "setting": {
+                    "description": "Setting is the one that field_off needs.",
+                    "type": "string",
+                    "enum": [
+                        "addresses",
+                        "people",
+                        "note"
+                    ]
+                },
+                "what": {
+                    "description": "What is the field, what is not allowed, the most characters, or for syntax\nwhat the parser says, in English.",
                     "type": "string"
                 }
             }
@@ -33310,8 +34077,16 @@
                     }
                 },
                 "host_events": {
-                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "description": "HostEvents has the channel told of hosts that go online or offline, with\nwhat is known of them. To turn it on also needs hosts:read and\ninventory:read.",
                     "type": "boolean"
+                },
+                "host_template": {
+                    "description": "HostTemplate has the words of messages about one or two hosts that went\nonline or offline, in place of the built-in ones; {} for those. Title and\ntext are templates as in Go, with fields, if, and, or, not, eq and ne; the\npreview has the fields. json has none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
                 },
                 "language": {
                     "description": "Language is that of the messages, en-US for a new channel that names\nnone. json has no other: it is for programs.",
@@ -33321,18 +34096,33 @@
                         "zh-CN"
                     ]
                 },
+                "least_severity": {
+                    "description": "LeastSeverity is only for channels of the server, which no rule names:\nthey get all alerts from this severity on, \"\" for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. All may have people and note, and all but json addresses:\n\"true\" for messages about a host with the names of the people who worked\non it, its note and its IP addresses; people needs activity:read, the\nothers hosts:read. In json they add to host_details. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in the messages and of the weekly summary,\na name of the IANA database such as Europe/Berlin. A new channel that\nnames none has that of the server.",
+                    "type": "string"
+                },
                 "weekly_summary": {
-                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and\ninventory:read.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
@@ -33367,9 +34157,9 @@
                 "kind",
                 "language",
                 "name",
-                "project_id",
                 "settings",
                 "target",
+                "time_zone",
                 "updated_at_ms"
             ],
             "properties": {
@@ -33399,6 +34189,14 @@
                 "host_events": {
                     "description": "HostEvents: it is told of hosts that go online or offline.",
                     "type": "boolean"
+                },
+                "host_template": {
+                    "description": "HostTemplate has its words for the message about one host, absent for the\nbuilt-in ones.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
                 },
                 "id": {
                     "type": "string"
@@ -33437,11 +34235,30 @@
                 "last_ok_at_ms": {
                     "type": "integer"
                 },
+                "least_severity": {
+                    "description": "LeastSeverity is from which severity on a channel of the server gets\nalerts, absent for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
                 "project_id": {
+                    "description": "ProjectID is absent for a channel of the server.",
                     "type": "string"
+                },
+                "same_address": {
+                    "description": "SameAddress are channels that send to the same address, in the answer to\na change only: of the server for one of a project, else all others.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SameAddress"
+                    }
                 },
                 "settings": {
                     "description": "Settings are the names of the settings that are stored. Their values\nare never returned.",
@@ -33454,6 +34271,10 @@
                     "description": "Target says where it sends to: the host of a URL, a chat id,\nor the recipients of mails.",
                     "type": "string"
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in its messages and of its weekly\nsummary, a name of the IANA database.",
+                    "type": "string"
+                },
                 "updated_at_ms": {
                     "type": "integer"
                 },
@@ -33464,7 +34285,7 @@
                     "type": "string"
                 },
                 "weekly_summary": {
-                    "description": "WeeklySummary is when it is told what the project needs, absent for\nnever.",
+                    "description": "WeeklySummary is when it is told what the project needs, in the time zone of\nthe channel; absent for never.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
@@ -33477,7 +34298,6 @@
             "type": "object",
             "required": [
                 "channels",
-                "server_bot",
                 "unavailable"
             ],
             "properties": {
@@ -33490,9 +34310,23 @@
                 "next_cursor": {
                     "type": "string"
                 },
-                "server_bot": {
-                    "description": "ServerBot: the server has a bot of its own that is told of the hosts\nof all projects.",
-                    "type": "boolean"
+                "old_bot_settings": {
+                    "description": "OldBotSettings, in the list of the server's: these settings of the Feishu\nbot that v2.3.0 removed are still there. They do nothing.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "server_channels": {
+                    "description": "ServerChannels are those of the server that also tell of the project;\nabsent in the list of the server's.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerChannelView"
+                    }
+                },
+                "time_zone": {
+                    "description": "TimeZone is that of a new channel that names none, absent when nobody\nchose one for the server; then it is UTC.",
+                    "type": "string"
                 },
                 "unavailable": {
                     "description": "Unavailable are the kinds this server cannot send to, with the reason.",
@@ -33609,6 +34443,10 @@
                 "next_attempt_at_ms": {
                     "description": "NextAttemptAtMs is when a pending one is sent, at the earliest.",
                     "type": "integer"
+                },
+                "of_server": {
+                    "description": "OfServer is whether the channel is one of the server. Its error is left\nout, as it may say where it sends to.",
+                    "type": "boolean"
                 },
                 "state": {
                     "type": "string",
@@ -41435,6 +42273,51 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields": {
+            "type": "object",
+            "required": [
+                "language",
+                "online",
+                "time_zone"
+            ],
+            "properties": {
+                "addresses": {
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "description": "HostID is absent for an example.",
+                    "type": "string"
+                },
+                "host_template": {
+                    "description": "HostTemplate is absent for the built-in message.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
+                },
+                "language": {
+                    "type": "string",
+                    "enum": [
+                        "en-US",
+                        "zh-CN"
+                    ]
+                },
+                "note": {
+                    "type": "boolean"
+                },
+                "online": {
+                    "description": "Online is whether the host goes online or offline in the message.",
+                    "type": "boolean"
+                },
+                "people": {
+                    "type": "boolean"
+                },
+                "time_zone": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.Problem": {
             "type": "object",
             "required": [
@@ -43069,6 +43952,21 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SameAddress": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "project": {
+                    "description": "Project is the name of its project, absent for one of the server.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest": {
             "type": "object",
             "required": [
@@ -43435,6 +44333,65 @@
                 "required": {
                     "description": "Required: the server asks for one, so it cannot be turned off.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerChannelView": {
+            "type": "object",
+            "required": [
+                "events",
+                "host_events",
+                "kind",
+                "name"
+            ],
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "host.pending",
+                            "host.approved",
+                            "bulk_task.ended",
+                            "terminal.opened",
+                            "plugin.installed",
+                            "plugin.upgraded",
+                            "enrollment_token.created",
+                            "inspection.ended"
+                        ]
+                    }
+                },
+                "host_events": {
+                    "type": "boolean"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "json",
+                        "slack",
+                        "feishu",
+                        "telegram",
+                        "wecom",
+                        "dingtalk",
+                        "email",
+                        "ntfy",
+                        "gotify",
+                        "bark",
+                        "discord"
+                    ]
+                },
+                "least_severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -45446,6 +46403,21 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_storage.HostTemplate": {
+            "type": "object",
+            "required": [
+                "text",
+                "title"
+            ],
+            "properties": {
+                "text": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_storage.InspectionCheck": {
             "type": "object",
             "required": [
@@ -45792,8 +46764,16 @@
                     }
                 },
                 "host_events": {
-                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "description": "HostEvents has the channel told of hosts that go online or offline, with\nwhat is known of them. To turn it on also needs hosts:read and\ninventory:read.",
                     "type": "boolean"
+                },
+                "host_template": {
+                    "description": "HostTemplate has the words of messages about one or two hosts that went\nonline or offline, in place of the built-in ones; {} for those. Title and\ntext are templates as in Go, with fields, if, and, or, not, eq and ne; the\npreview has the fields. json has none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
                 },
                 "kind": {
                     "type": "string",
@@ -45819,18 +46799,33 @@
                         "zh-CN"
                     ]
                 },
+                "least_severity": {
+                    "description": "LeastSeverity is only for channels of the server, which no rule names:\nthey get all alerts from this severity on, \"\" for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. All may have people and note, and all but json addresses:\n\"true\" for messages about a host with the names of the people who worked\non it, its note and its IP addresses; people needs activity:read, the\nothers hosts:read. In json they add to host_details. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in the messages and of the weekly summary,\na name of the IANA database such as Europe/Berlin. A new channel that\nnames none has that of the server.",
+                    "type": "string"
+                },
                 "weekly_summary": {
-                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and\ninventory:read.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"

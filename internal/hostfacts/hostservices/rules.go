@@ -17,8 +17,9 @@ const RulesVersion = 1
 const Category = "services"
 
 const (
-	failed  = "service_failed"
-	looping = "service_looping"
+	failed = "service_failed"
+	// Looping is the problem of a service that is restarted again and again.
+	Looping = "service_looping"
 )
 
 var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rules: []hostaudit.Rule{
@@ -29,7 +30,7 @@ var ruleset = hostaudit.Ruleset{Prefix: Category + ".", Category: Category, Rule
 		Remediation: "Read its last log lines with `journalctl -u NAME`, remove the cause and start it again. `systemctl reset-failed NAME` clears the state of one that is no longer needed.",
 	},
 	{
-		ID:          looping,
+		ID:          Looping,
 		Title:       "Service keeps restarting",
 		Description: "The service ends again and again and is restarted automatically, 3 or more times within 15 minutes. It never counts as failed, and what it offers comes and goes.",
 		Remediation: "Read its log with `journalctl -u NAME` to see why it ends, and remove the cause.",

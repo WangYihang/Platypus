@@ -1,13 +1,12 @@
 package notify
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // A copy of the table of the web UI, made by the tests of
@@ -23,9 +22,9 @@ var osNames = func() (names map[string]string) {
 	return names
 }()
 
-// osName is the name of a host's system as the web UI writes it, or "".
-func osName(h storage.HostPresence) string {
-	reported := nonEmpty(h.Platform, h.OS)
+// OSName is the name of a host's system as the web UI writes it, or "".
+func OSName(platform, os string) string {
+	reported := cmp.Or(strings.TrimSpace(platform), strings.TrimSpace(os))
 	if name, ok := osNames[strings.ToLower(reported)]; ok {
 		return name
 	}

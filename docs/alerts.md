@@ -177,8 +177,7 @@ When the mute ends:
 
 - To stop a rule for good, switch it off instead. That also ends its alerts.
 - You can end a mute early or move its end. When several are for an alert, it is quiet until the last one ends.
-- Only a mute of all rules holds back [hosts going online and offline](#hosts-online-and-offline), also those that the
-  [bot for the whole server](notifications.md) tells of. Tests and [other events](#other-events) are always sent.
+- Only a mute of all rules holds back [hosts going online and offline](#hosts-online-and-offline). Tests and [other events](#other-events) are always sent.
 - Mutes stay in the list for 90 days after their end. A project can have 100 that are not over.
 
 ## Channels
@@ -195,8 +194,12 @@ A project can have 20 channels. **Messages name hosts, accounts, IP addresses an
 key fingerprints.** When messages do not arrive, a red note over the alerts tells everybody.
 
 Each channel has a language, English or Chinese, for all its messages, mails and tests too. A new one starts with the language you use
-the web UI in; one made through the API without a `language` is in English. Names, times in UTC and text of programs on the host
+the web UI in; one made through the API without a `language` is in English. Names and text of programs on the host
 stay as they are. Webhook (JSON) is for programs and always in English.
+
+It also has a time zone, for the times in its messages and for the [weekly summary](#weekly-summary). A new one starts with
+that of the server, which an administrator sets as *Time zone of new channels* in the settings, or with that of your browser if there is none (through the API: UTC). The
+JSON of a webhook always has UTC.
 
 ### What is sent
 
@@ -221,8 +224,54 @@ approved hosts of the project.
 - Offline is told after a minute, online within seconds. If a rule for offline hosts sends to the same
   channel, you are told twice.
 - When a host comes and goes, you get two messages, and then at most one every 10 minutes.
-- A [bot for the whole server](notifications.md) tells of the hosts of all projects. If a channel has the same URL as
-  that bot, it cannot have these messages.
+- To switch it on you also need `hosts:read` and `inventory:read`.
+- [Channels for all projects](#for-all-projects) tell of the hosts of all projects. They take the place of the [Feishu bot](notifications.md) of earlier versions.
+
+A message about one or two hosts says what the server knows:
+
+| | Offline | Back online |
+|---|---|---|
+| Top | last contact | how long it was offline, and whether it was restarted |
+| Bad | a file system, memory or swap that is 90% full; processes ended for lack of memory in the hour before; failed services; open alerts | the same, as far as it is news since the return |
+| Changes | | system, kernel, agent, CPUs, memory |
+| Before | up to three things done through Platypus in the 30 minutes before: terminals, desktops, tasks, upgrades and stops of the agent | the same |
+| Usage | the last one it sent | now |
+| Host | tags, containers, system, hardware, how long it ran | tags, system, hardware, security updates |
+
+- **These are facts, not the cause.** That `/var` was full does not mean that the host went offline because of it.
+- What is not known is left out. So is what cannot be read within two seconds: the message does not wait. Older lists say when they were read.
+- From three hosts on, or together with alerts, there is a line for each state, with what is bad behind the names of the first three.
+- ntfy, Gotify and Bark have what is bad and since when; WeCom has what is bad and six rows. A tap opens the host.
+
+**Everybody in a group chat reads it**, also people without an account here, and the service keeps it. So these are off until you switch them on:
+
+| Switch | What it adds | Needs |
+|---|---|---|
+| *Include IP addresses* | private and public address, and the place of the public one | `hosts:read` |
+| *Include names of people* | who did something or works on an alert, and names of scripts | `activity:read` |
+| *Include the note of the host* | the note, up to 200 characters | `hosts:read` |
+
+Commands, output, file names and usernames on the host are never in it.
+
+### A template of your own
+
+Tick *Use a template of your own* in the channel to write the title (200 characters) and the text (4,000) of these messages yourself, for instance with a
+link to your runbook. The preview beside it shows an example, or one of your hosts with its data of now.
+
+```
+{{.Host}} ({{.Project}}), {{.LastSeenText}}
+{{if .Bad}}{{.Bad}}
+{{end}}https://wiki.example.com/hosts/{{.Host}}
+```
+
+- **It is for messages about one or two hosts.** When more change together, the built-in summary is sent. JSON channels have no template.
+- It is plain text, so markup is shown as it is. Links that you write work. A name or note that comes from a host never becomes a link, but it can be the last part of yours.
+- The name of the project and the link to the host are always added.
+- Only fields, `if`, `else`, `and`, `or`, `not`, `eq` and `ne` are allowed. *Insert a field* lists the fields. One that is not known is empty, so
+  put it in an `if`.
+- `.PrimaryIP`, `.PrimaryIPText`, `.PublicAddress`, `.PublicAddressText`, `.Location` and `.ISP` need *Include IP addresses*, `.Note` needs *Include the note of the host*.
+  Without *Include names of people*, `.Before` and `.Bad` name nobody.
+- A template has one language, yours. Values such as "3 days" are in the language of the channel.
 
 ### Other events
 
@@ -248,7 +297,7 @@ Under *Tell also when* you can choose more:
 
 ### Weekly summary
 
-Switch on *Send a weekly summary* in a channel and choose the weekday, the time and the time zone. Once a week one message
+Switch on *Send a weekly summary* in a channel and choose the weekday and the time, in the time zone of the channel. Once a week one message
 says what the project needs, each with a link:
 
 - **Disks nearly full**: hosts with a disk that is at least 90% full, the fullest first.
@@ -279,9 +328,26 @@ A message has only the id, name and URL of a host. In a channel of the kind *Web
 switch on *Include details of the host* to also send its IP addresses, MAC address, tags, operating system,
 hardware and agent version: when it goes online or offline, waits for approval or is approved. So another
 system can take in a new host by itself: [how to set it up](alert-webhook.md#set-it-up),
-[all fields](alert-webhook.md#details-of-a-host).
+[all fields](alert-webhook.md#details-of-a-host). When one or two hosts go online or offline, it also has what other channels
+say about them, as numbers.
 
-It is off at first. To switch it on you also need `hosts:read`.
+It is off at first. To switch it on you also need `hosts:read`. The names of people and the note of the host have switches of their own.
+
+### For all projects
+
+An administrator of the server can add channels that are told of all projects, also of those made later, under
+*Admin → Server channels*. They are like the channels of a project, with these differences:
+
+- No rule can name them. *Alerts* says from which severity on they get alerts: none, or for example *high* and *critical*.
+- A message can be about several projects. Each line then has the name of its project, and the button opens the list of projects.
+- What a project has [muted](#mutes) is not sent to them either.
+- They have no weekly summary. The server can have 20.
+- Whoever manages the alerts of a project sees below its own channels which of the server there are and what they are told of,
+  but not where they send to.
+- If a channel of the server and one of a project send to the same address, both are sent. Whoever saves the second one gets a warning.
+
+It needs `admin:settings`, and to have a channel told of anything you need to be able to read that in all projects, as global
+admins do.
 
 ### Kinds
 
@@ -411,6 +477,7 @@ again later and never sends directly. Without a proxy, a host name in that setti
 | `hosts:read` | read alerts and rules | viewer, operator, admin |
 | `alerts:ack` | acknowledge, take and mute alerts, comment on them | operator, admin |
 | `alerts:manage` | change rules and channels, send a test, send a failed message again, delete comments of others | admin |
+| `admin:settings` | the [channels for all projects](#for-all-projects) (server permission) | global admin |
 
 You see only alerts about data that you may read: keys, health, services, backups, vulnerabilities, new things and
 watched files need `inventory:read`, the two login rules `inventory:history`. The activity log has who

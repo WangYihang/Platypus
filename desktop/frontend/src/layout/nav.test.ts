@@ -21,7 +21,7 @@ describe("navigation", () => {
     it("leaves out what the caller may not use", () => {
         const hidden = (role: string | Permission[]) =>
             [...allPages(PROJECT_NAV), ...allPages(GLOBAL_NAV)].filter((p) => !mayOpen(accessAs(role), p)).map((p) => p.label);
-        const admins = ["Admin", "Users", "Access control", "Server settings", "Plugin publishers", "Server status"];
+        const admins = ["Admin", "Users", "Access control", "Server settings", "Server channels", "Plugin publishers", "Server status"];
         const enroll = ["Install commands", "Enrollment tokens"];
         expect(hidden("admin")).toEqual([]);
         expect(hidden("operator")).toEqual([...enroll, "Channels", "Data collection", "Displays", ...admins]);

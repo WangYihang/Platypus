@@ -17,7 +17,7 @@ export default function Disclosure({
     const chevron = <ChevronRight className={`size-3.5 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />;
     const row = "flex min-h-9 w-full flex-wrap items-center gap-2 px-3 py-2 text-left text-sm";
     return (
-        <div className="overflow-hidden rounded-md border border-border">
+        <div className="overflow-clip rounded-md border border-border">
             {children ? (
                 <button
                     type="button"

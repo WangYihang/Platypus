@@ -50,6 +50,7 @@ func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectI
 	deps := rbac.deps(nil)
 	deps.Channels, deps.Hooks.AlertsChanged = channels, changed
 	ops := operations.New(deps)
+	registerServerChannels(engine, rbac, ops)
 	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	g.GET("/alerts", listAlerts(ops))
 	g.GET("/alerts/summary", alertsSummary(ops))
@@ -65,6 +66,7 @@ func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectI
 	g.PATCH("/alert_channels/:id", updateAlertChannel(ops))
 	g.DELETE("/alert_channels/:id", deleteAlertChannel(ops))
 	g.GET("/alert_channels/:id/deliveries", listAlertChannelDeliveries(ops))
+	g.POST("/alert_channels/preview", previewHostMessage(ops))
 	g.POST("/alert_channels/:id/test", testAlertChannel(ops))
 	g.POST("/alert_deliveries/:id/retry", retryAlertDelivery(ops))
 	registerAlertMuteRoutes(g, ops)

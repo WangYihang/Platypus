@@ -45,11 +45,19 @@ func Normalize(s storage.Schedule) (storage.Schedule, error) {
 	if s.TimeZone == "" {
 		s.TimeZone = "UTC"
 	}
-	// Local would be that of whichever server looks.
-	if _, err := time.LoadLocation(s.TimeZone); err != nil || s.TimeZone == "Local" {
-		return s, errors.New("schedule: time_zone has to be a name such as Europe/Berlin")
+	if err := CheckZone(s.TimeZone); err != nil {
+		return s, fmt.Errorf("schedule: %w", err)
 	}
 	return s, nil
+}
+
+// CheckZone refuses what is not the name of a time zone.
+func CheckZone(name string) error {
+	// Local would be that of whichever server looks, as would "".
+	if _, err := time.LoadLocation(name); err != nil || name == "" || name == "Local" {
+		return errors.New("time_zone has to be a name such as Europe/Berlin")
+	}
+	return nil
 }
 
 // Next is the first time after now that s, which is normalized, asks for,

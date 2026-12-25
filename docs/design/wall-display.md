@@ -87,7 +87,7 @@ connection. Otherwise an upgrade would empty every wall.
 
 ## Storage and upgrade
 
-- One table, `displays`: id, project (deleted with it), hash, name, names of hosts on or off, addresses, maker, created, last use and its address. Migration 000150, as other work for v2.3.0 has 000141 to 000149; whoever merges it may give it the next free number.
+- One table, `displays`: id, project (deleted with it), hash, name, names of hosts on or off, addresses, maker, created, last use and its address. Migration 000145.
 - Nothing changes until somebody makes a link. After going back to an older release, links do nothing.
 
 ## Not in the first version

@@ -311,21 +311,40 @@ export interface AlertChannelCreateRequest {
      * hosts:enroll.
      */
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
-    /** HostEvents has the channel told of hosts that go online or offline. */
+    /**
+     * HostEvents has the channel told of hosts that go online or offline, with
+     * what is known of them. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
     host_events?: boolean;
+    /**
+     * HostTemplate has the words of messages about one or two hosts that went
+     * online or offline, in place of the built-in ones; {} for those. Title and
+     * text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+     * preview has the fields. json has none.
+     */
+    host_template?: HostTemplate;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
     /**
      * Language is that of the messages, en-US for a new channel that names
      * none. json has no other: it is for programs.
      */
     language?: "en-US" | "zh-CN" | (string & {});
+    /**
+     * LeastSeverity is only for channels of the server, which no rule names:
+     * they get all alerts from this severity on, "" for none.
+     */
+    least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
      * and the bot's signing secret. json may have host_details, "true" for
      * messages with the addresses, tags and system of their hosts, which also
-     * needs hosts:read. telegram has bot_token, chat_id and
+     * needs hosts:read. All may have people and note, and all but json addresses:
+     * "true" for messages about a host with the names of the people who worked
+     * on it, its note and its IP addresses; people needs activity:read, the
+     * others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. email may
      * have weekly_report, "true" for a weekly summary with a PDF that names
@@ -334,9 +353,15 @@ export interface AlertChannelCreateRequest {
      */
     settings?: Record<string, string>;
     /**
+     * TimeZone is that of the times in the messages and of the weekly summary,
+     * a name of the IANA database such as Europe/Berlin. A new channel that
+     * names none has that of the server.
+     */
+    time_zone?: string;
+    /**
      * WeeklySummary has the channel told once a week of disks that are
      * nearly full, security updates, alerts and hosts that are gone; every is
-     * week, {} for never. To turn it on also needs hosts:read and
+     * week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
      * inventory:read.
      */
     weekly_summary?: Schedule;
@@ -379,20 +404,39 @@ export interface AlertChannelFields {
      * hosts:enroll.
      */
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
-    /** HostEvents has the channel told of hosts that go online or offline. */
+    /**
+     * HostEvents has the channel told of hosts that go online or offline, with
+     * what is known of them. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
     host_events?: boolean;
+    /**
+     * HostTemplate has the words of messages about one or two hosts that went
+     * online or offline, in place of the built-in ones; {} for those. Title and
+     * text are templates as in Go, with fields, if, and, or, not, eq and ne; the
+     * preview has the fields. json has none.
+     */
+    host_template?: HostTemplate;
     /**
      * Language is that of the messages, en-US for a new channel that names
      * none. json has no other: it is for programs.
      */
     language?: "en-US" | "zh-CN" | (string & {});
+    /**
+     * LeastSeverity is only for channels of the server, which no rule names:
+     * they get all alerts from this severity on, "" for none.
+     */
+    least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
      * and the bot's signing secret. json may have host_details, "true" for
      * messages with the addresses, tags and system of their hosts, which also
-     * needs hosts:read. telegram has bot_token, chat_id and
+     * needs hosts:read. All may have people and note, and all but json addresses:
+     * "true" for messages about a host with the names of the people who worked
+     * on it, its note and its IP addresses; people needs activity:read, the
+     * others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. email may
      * have weekly_report, "true" for a weekly summary with a PDF that names
@@ -401,9 +445,15 @@ export interface AlertChannelFields {
      */
     settings?: Record<string, string>;
     /**
+     * TimeZone is that of the times in the messages and of the weekly summary,
+     * a name of the IANA database such as Europe/Berlin. A new channel that
+     * names none has that of the server.
+     */
+    time_zone?: string;
+    /**
      * WeeklySummary has the channel told once a week of disks that are
      * nearly full, security updates, alerts and hosts that are gone; every is
-     * week, {} for never. To turn it on also needs hosts:read and
+     * week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
      * inventory:read.
      */
     weekly_summary?: Schedule;
@@ -422,6 +472,11 @@ export interface AlertChannelView {
     events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
     /** HostEvents: it is told of hosts that go online or offline. */
     host_events: boolean;
+    /**
+     * HostTemplate has its words for the message about one host, absent for the
+     * built-in ones.
+     */
+    host_template?: HostTemplate;
     id: string;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
     /** Language is that of its messages. Those of json are always in English. */
@@ -433,8 +488,19 @@ export interface AlertChannelView {
     last_error?: string;
     last_error_at_ms?: number;
     last_ok_at_ms?: number;
+    /**
+     * LeastSeverity is from which severity on a channel of the server gets
+     * alerts, absent for none.
+     */
+    least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     name: string;
-    project_id: string;
+    /** ProjectID is absent for a channel of the server. */
+    project_id?: string;
+    /**
+     * SameAddress are channels that send to the same address, in the answer to
+     * a change only: of the server for one of a project, else all others.
+     */
+    same_address?: SameAddress[];
     /**
      * Settings are the names of the settings that are stored. Their values
      * are never returned.
@@ -445,12 +511,17 @@ export interface AlertChannelView {
      * or the recipients of mails.
      */
     target: string;
+    /**
+     * TimeZone is that of the times in its messages and of its weekly
+     * summary, a name of the IANA database.
+     */
+    time_zone: string;
     updated_at_ms: number;
     updated_by?: string;
     updated_by_name?: string;
     /**
-     * WeeklySummary is when it is told what the project needs, absent for
-     * never.
+     * WeeklySummary is when it is told what the project needs, in the time zone of
+     * the channel; absent for never.
      */
     weekly_summary?: Schedule;
 }
@@ -459,10 +530,20 @@ export interface AlertChannelsPage {
     channels: AlertChannelView[];
     next_cursor?: string;
     /**
-     * ServerBot: the server has a bot of its own that is told of the hosts
-     * of all projects.
+     * OldBotSettings, in the list of the server's: these settings of the Feishu
+     * bot that v2.3.0 removed are still there. They do nothing.
      */
-    server_bot: boolean;
+    old_bot_settings?: string[];
+    /**
+     * ServerChannels are those of the server that also tell of the project;
+     * absent in the list of the server's.
+     */
+    server_channels?: ServerChannelView[];
+    /**
+     * TimeZone is that of a new channel that names none, absent when nobody
+     * chose one for the server; then it is UTC.
+     */
+    time_zone?: string;
     /** Unavailable are the kinds this server cannot send to, with the reason. */
     unavailable: Record<string, string>;
 }
@@ -493,6 +574,11 @@ export interface AlertDeliveryView {
     id?: string;
     /** NextAttemptAtMs is when a pending one is sent, at the earliest. */
     next_attempt_at_ms?: number;
+    /**
+     * OfServer is whether the channel is one of the server. Its error is left
+     * out, as it may say where it sends to.
+     */
+    of_server?: boolean;
     state: "pending" | "sent" | "failed" | (string & {});
 }
 
@@ -3818,6 +3904,26 @@ export interface HostPlacesResult {
     unknown: HostCount;
 }
 
+export interface HostPreview {
+    bad?: string[];
+    /** Buttons are the words of the links below, the first one to the host. */
+    buttons?: string[];
+    /** Default is the built-in template in the language of the channel. */
+    default: HostTemplate;
+    /** Fields are those that a template may have with these settings. */
+    fields: ("AgentText" | "ArchText" | "AtText" | "Bad" | "Before" | "CPUSummary" | "CPUText" | "Changes" | "DiskSummary" | "Host" | "Hostname" | "ISP" | "KernelVersion" | "LastSeenText" | "Location" | "MemorySummary" | "MemoryText" | "MetricsTimeText" | "Note" | "OSText" | "OfflineFor" | "Online" | "PrimaryIP" | "PrimaryIPText" | "Project" | "PublicAddress" | "PublicAddressText" | "SystemText" | "URL" | "UptimeText" | (string & {}))[];
+    groups?: PreviewGroup[];
+    /** Lead is that the host restarted. */
+    lead?: string;
+    /** Problem is why the template cannot be used; then there is no text. */
+    problem?: TemplateProblem;
+    /** Text is that of the channel's own template, in place of what stands from Lead to Groups. */
+    text?: string;
+    title: string;
+    /** Top is the line below the title, with the project. */
+    top: string;
+}
+
 export interface HostRelayRequest {
     /** Never: the host carries nobody. */
     never: boolean;
@@ -4108,6 +4214,11 @@ export interface HostTagView {
     created_by?: string;
     key: string;
     value?: string;
+}
+
+export interface HostTemplate {
+    text: string;
+    title: string;
 }
 
 export interface HostTimeline {
@@ -6112,6 +6223,34 @@ export interface PreviewExample {
     title: string;
 }
 
+export interface PreviewGroup {
+    rows: PreviewRow[];
+    title: string;
+}
+
+export interface PreviewHostMessageFields {
+    addresses?: boolean;
+    /** HostID is absent for an example. */
+    host_id?: string;
+    /** HostTemplate is absent for the built-in message. */
+    host_template?: HostTemplate;
+    language: "en-US" | "zh-CN" | (string & {});
+    note?: boolean;
+    /** Online is whether the host goes online or offline in the message. */
+    online: boolean;
+    people?: boolean;
+    time_zone: string;
+}
+
+export interface PreviewRow {
+    /** High is whether the bar is red. */
+    high?: boolean;
+    label: string;
+    /** Percent is absent for a fact without a bar. */
+    percent?: number;
+    text?: string;
+}
+
 export interface PreviewTokenRequestBody {
     path: string;
 }
@@ -7055,6 +7194,12 @@ export interface SSHKeysRemove {
     selector?: string;
 }
 
+export interface SameAddress {
+    name: string;
+    /** Project is the name of its project, absent for one of the server. */
+    project?: string;
+}
+
 export interface SaveBackupCheckRequest {
     age_only?: boolean;
     max_age_sec: number;
@@ -7339,6 +7484,14 @@ export interface ServerBackupJSON {
     last_at: string | null;
     overdue: boolean;
     warn_days: number;
+}
+
+export interface ServerChannelView {
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    host_events: boolean;
+    kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
+    least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    name: string;
 }
 
 export interface ServerInfoResponse {
@@ -7829,6 +7982,19 @@ export interface TargetExistsJSON {
     /** Error says what went wrong, for people. It may change. */
     error: string;
     target: UploadTarget;
+}
+
+export interface TemplateProblem {
+    line: number;
+    part: "title" | "text" | (string & {});
+    reason: "syntax" | "not_allowed" | "unknown_field" | "field_off" | "too_long" | (string & {});
+    /** Setting is the one that field_off needs. */
+    setting?: "addresses" | "people" | "note" | (string & {});
+    /**
+     * What is the field, what is not allowed, the most characters, or for syntax
+     * what the parser says, in English.
+     */
+    what: string;
 }
 
 export interface TimelineConnection {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -33,9 +32,9 @@ type Channels struct {
 	OnChange func(projectID string)
 	// Proxies are the proxies to send through. Set it before Run.
 	Proxies notify.Proxies
-	// ServerBot is the URL of the server-wide bot, which is told of the
-	// hosts of all projects, "" without one.
-	ServerBot string
+	// OldBot are the settings of the removed Feishu bot that this server
+	// still has.
+	OldBot []string
 	// TelegramAPI is a Bot API server the operator chose instead of
 	// DefaultTelegramAPI, "" for none.
 	TelegramAPI string
@@ -43,15 +42,20 @@ type Channels struct {
 	SMTP *notify.SMTP
 	// MailsPerHour is how many mails a project may send.
 	MailsPerHour int
+	// DefaultZone is the time zone of a new channel that names none, or "".
+	DefaultZone func() string
 	// AlertDays is how many days alerts that are over are kept, 0 for ever.
 	AlertDays func() int
 
 	db     *storage.DB
 	client *notify.WebhookClient
 	report sync.Mutex // one PDF at a time, for the memory
-	webURL string
-	logger *slog.Logger
-	now    func() time.Time
+	known  factsCache
+	// factsWithin is the constant but in tests.
+	factsWithin time.Duration
+	webURL      string
+	logger      *slog.Logger
+	now         func() time.Time
 }
 
 // NewChannels builds the sender. webURL is the address of the web UI,
@@ -61,32 +65,13 @@ func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, lo
 		logger = slog.Default()
 	}
 	return &Channels{
-		db: db, client: client, MailsPerHour: DefaultMailsPerHour, AlertDays: func() int { return 0 }, webURL: strings.TrimRight(webURL, "/"),
-		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now,
+		db: db, client: client, MailsPerHour: DefaultMailsPerHour, AlertDays: func() int { return 0 }, DefaultZone: func() string { return "" }, webURL: strings.TrimRight(webURL, "/"),
+		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now, factsWithin: factsWithin,
 	}
 }
 
 func (w *Channels) clientFor(kind string) *notify.WebhookClient {
 	return w.client.Through(w.Proxies.For(kind), kind)
-}
-
-// IsServerBot reports whether ch, with the settings in changed, sends to
-// where the server-wide bot does.
-func (w *Channels) IsServerBot(ctx context.Context, ch *storage.AlertChannel, changed storage.ChannelSettings) (bool, error) {
-	if w.ServerBot == "" {
-		return false, nil
-	}
-	to := changed[settingURL]
-	if to == "" && ch.ID != "" {
-		stored, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
-		if err != nil && !errors.Is(err, storage.ErrChannelSettings) {
-			return false, err
-		}
-		to = stored[settingURL]
-	}
-	a, errA := url.Parse(strings.TrimSpace(w.ServerBot))
-	b, errB := url.Parse(to)
-	return errA == nil && errB == nil && strings.EqualFold(a.Host, b.Host) && strings.Trim(a.Path, "/") == strings.Trim(b.Path, "/"), nil
 }
 
 // Run sends until ctx is cancelled.
@@ -176,12 +161,14 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err := repo.FinishAttempt(ctx, channelID, delivery, res, w.now()); err != nil {
 		return err
 	}
-	w.changed(ch.ProjectID)
+	for _, id := range append((message{listed: listed}).projectIDs(), ch.ProjectID) {
+		w.changed(id)
+	}
 	return nil
 }
 
 func (w *Channels) changed(projectID string) {
-	if w.OnChange != nil {
+	if w.OnChange != nil && projectID != "" {
 		w.OnChange(projectID)
 	}
 }
@@ -221,11 +208,21 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 		w.logger.Warn("channel unreadable", slog.String("channel_id", ch.ID), slog.String("error", err.Error()))
 		return &notify.SendError{Reason: "the stored settings cannot be read with this server's key; enter them again"}
 	}
-	m.project, err = w.db.Projects().GetByID(ctx, ch.ProjectID)
-	if err != nil {
+	if err := w.place(ctx, ch, &m); err != nil {
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
-	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug)
-	m.now, m.channel, m.language = w.now(), ch.Name, ch.Language
+	m.now, m.channel, m.language, m.zone = w.now(), ch.Name, ch.Language, zoneOf(ch)
+	if len(m.hosts) > 0 && ch.Kind != ChannelJSON {
+		w.aboutHosts(ctx, ch, settings, &m)
+	}
 	return kind.send(ctx, w, settings, m)
+}
+
+// zoneOf is the time zone of ch, UTC when this server does not know it.
+func zoneOf(ch *storage.AlertChannel) *time.Location {
+	zone, err := time.LoadLocation(ch.TimeZone)
+	if err != nil {
+		return time.UTC
+	}
+	return zone
 }

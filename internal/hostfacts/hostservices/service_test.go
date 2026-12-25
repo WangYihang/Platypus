@@ -145,7 +145,7 @@ func TestLooping(t *testing.T) {
 			h := &host{t: t, at: 1_000_000}
 			for i, st := range steps {
 				s := h.collect(st.after, State{Name: "a.service", Active: "active", Restarts: &st.restarts})
-				if got := s.LoopingSinceUnix != 0; got != st.looping || got != (len(s.Flags) == 1 && s.Flags[0].Flag == looping) {
+				if got := s.LoopingSinceUnix != 0; got != st.looping || got != (len(s.Flags) == 1 && s.Flags[0].Flag == Looping) {
 					t.Fatalf("step %d: %+v", i, s)
 				}
 			}

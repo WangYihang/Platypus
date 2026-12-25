@@ -1,7 +1,6 @@
-import { useId } from "react";
-
 import Field from "@/components/Field";
 import OptionSelect from "@/components/OptionSelect";
+import ZoneField, { ownZone } from "@/components/ZoneField";
 import { Input } from "@/components/ui/input";
 import { type Schedule, WEEKDAYS } from "@/lib/api";
 import { weekdayLabel } from "@/lib/schedule";
@@ -12,8 +11,6 @@ const everyOptions = (t: T) => [
     { value: "day", label: t("common:schedule.everyDay") },
     { value: "week", label: t("common:schedule.everyWeek") },
 ];
-
-export const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 /** ScheduleFields choose when something runs by itself, or that it does not. */
 export default function ScheduleFields({
@@ -37,15 +34,19 @@ export default function ScheduleFields({
             <Field label={t("common:schedule.runIt")} hint={had && !schedule ? t("common:schedule.scheduleLost") : undefined}>
                 <OptionSelect aria-label={t("common:schedule.runIt")} value={schedule?.every ?? ""} onChange={choose} options={everyOptions(t)} />
             </Field>
-            {schedule && <ScheduleTime schedule={schedule} onChange={onChange} />}
+            {schedule && (
+                <>
+                    <ScheduleTime schedule={schedule} onChange={onChange} />
+                    <ZoneField value={schedule.time_zone} onChange={(time_zone) => onChange({ ...schedule, time_zone })} />
+                </>
+            )}
         </div>
     );
 }
 
-/** ScheduleTime has the weekday, the time and the time zone of a schedule. */
-export function ScheduleTime({ schedule, onChange }: { schedule: Schedule; onChange: (s: Schedule) => void }) {
+/** ScheduleTime has the weekday and the time of a schedule. */
+export function ScheduleTime<S extends Omit<Schedule, "time_zone">>({ schedule, onChange }: { schedule: S; onChange: (s: S) => void }) {
     const t = useT();
-    const zones = useId();
     return (
         <>
             {schedule.every === "week" && (
@@ -61,10 +62,6 @@ export function ScheduleTime({ schedule, onChange }: { schedule: Schedule; onCha
             <Field label={t("common:schedule.at")} required>
                 <Input type="time" required value={schedule.at} onChange={(e) => onChange({ ...schedule, at: e.target.value })} />
             </Field>
-            <Field label={t("common:schedule.zone")} required>
-                <Input list={zones} required value={schedule.time_zone} onChange={(e) => onChange({ ...schedule, time_zone: e.target.value })} />
-            </Field>
-            <datalist id={zones}>{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist>
         </>
     );
 }

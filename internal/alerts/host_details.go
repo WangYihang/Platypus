@@ -28,6 +28,7 @@ type HostDetails struct {
 	BuildVersion    string    `json:"build_version,omitempty"` // of the agent
 	FirstSeenAt     time.Time `json:"first_seen_at"`
 	LastSeenAt      time.Time `json:"last_seen_at"`
+	*HostFacts
 }
 
 // HostTag is a tag of a host, without who set it.
@@ -52,7 +53,7 @@ func NewHostDetails(h *storage.Host, tags []storage.HostTag) *HostDetails {
 
 // hostDetails reads the details of the hosts of m as they are now, also for
 // a message that is tried again.
-func (w *Channels) hostDetails(ctx context.Context, m message) (map[string]*HostDetails, error) {
+func (w *Channels) hostDetails(ctx context.Context, settings storage.ChannelSettings, m message) (map[string]*HostDetails, error) {
 	var ids []string
 	for _, h := range m.hosts {
 		ids = append(ids, h.ID)
@@ -74,5 +75,18 @@ func (w *Channels) hostDetails(ctx context.Context, m message) (map[string]*Host
 	for _, h := range hosts {
 		out[h.ID] = NewHostDetails(h, tags[h.ID])
 	}
+	if len(m.hosts) <= maxAbout {
+		w.addFacts(ctx, settings, m.hosts, out)
+	}
 	return out, nil
+}
+
+func (w *Channels) addFacts(ctx context.Context, settings storage.ChannelSettings, hosts []storage.NoticedHost, details map[string]*HostDetails) {
+	for _, h := range hosts {
+		if d := details[h.ID]; d != nil && h.ChangedAt == 0 {
+			if f := w.facts(ctx, h); f != nil {
+				d.HostFacts = f.json(settings)
+			}
+		}
+	}
 }

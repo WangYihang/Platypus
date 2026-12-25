@@ -561,7 +561,9 @@
         "scheduleLost": "原来的日期和时间不会保留，以后要定时运行需要重新设置。",
         "on": "星期",
         "at": "时间",
-        "zone": "时区"
+        "zone": "时区",
+        "findZone": "查找时区",
+        "ownZone": "浏览器的时区"
     },
     "secondFactor": {
         "name": "第二步验证",

@@ -122,7 +122,14 @@ var allDescriptors = []descriptorMeta{
 		Section:     "alerts",
 		Label:       "Finished alert retention (days)",
 		Description: "Delete resolved alerts, and acknowledged ones about something that happened, older than this many days. 0 = keep forever.",
+	}, {
+		Key:         KeyAlertTimeZone,
+		Type:        typeString,
+		Section:     "alerts",
+		Label:       "Time zone of new channels",
+		Description: "The times in messages to a new channel are in this time zone, such as Europe/Berlin, unless whoever adds it chooses another. Empty: UTC.",
 	},
+
 	{
 		Key:         KeyResumableJobRetentionDays,
 		Type:        typeInt,
@@ -512,6 +519,8 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return secondfactor.RequireNobody
 	case KeyDistributorChannel:
 		return DefaultDistributorChannel
+	case KeyAlertTimeZone:
+		return ""
 	case KeyDistributorPresignedTTL:
 		return int64(DefaultPresignedTTL.Seconds())
 	}
@@ -586,6 +595,8 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		}
 	case KeyDistributorChannel:
 		return r.DistributorChannel()
+	case KeyAlertTimeZone:
+		return r.AlertTimeZone()
 	case KeyDistributorPresignedTTL:
 		return int64(r.DistributorPresignedTTL().Seconds())
 	}
