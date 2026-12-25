@@ -192,7 +192,8 @@ function Services({ all = [], by }: { all?: readonly ServiceUsage[]; by: "cpu" |
 }
 
 // Disks draws the fullest file systems, and names the others.
-function Disks({ forecasts, ...time }: { points: readonly HostMetricsPoint[]; since: number; until: number; step: number; forecasts: readonly DiskForecast[] }) {
+// An older server sends no forecasts.
+function Disks({ forecasts = [], ...time }: { points: readonly HostMetricsPoint[]; since: number; until: number; step: number; forecasts?: readonly DiskForecast[] }) {
     const t = useT();
     const last: Record<string, number> = {};
     for (const p of time.points) Object.assign(last, p.disks);

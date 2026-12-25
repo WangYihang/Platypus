@@ -59,6 +59,12 @@ describe("<UsageTab>", () => {
         expect(screen.queryByTestId("disk-forecast")).not.toBeInTheDocument();
     });
 
+    it("shows the disks of an older server, which sends no forecasts", async () => {
+        answer([{ at: 60, disks: { "/b": 90 } }], { disk_forecasts: undefined });
+        show();
+        expect(await screen.findByRole("figure", { name: /^Disks/ })).toBeInTheDocument();
+    });
+
     it("says of each disk that fills up when it will be full", async () => {
         const of = (mountpoint: string) => ({ mountpoint, full_on: "2099-12-31", used_percent: 90, growth_per_day: 1.8 });
         answer([{ at: 60, disks: { "/b": 90 } }], { disk_forecasts: [of("/b"), of("/hidden")] });
