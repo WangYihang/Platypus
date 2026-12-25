@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
@@ -42,6 +43,9 @@ type settingsFixture struct {
 	pub   []byte
 	keyID string
 	admin *Caller
+	// between runs once, after the plugins were listed and before the agent
+	// takes the settings.
+	between atomic.Pointer[func()]
 }
 
 func newSettingsFixture(t *testing.T) *settingsFixture {
@@ -52,6 +56,9 @@ func newSettingsFixture(t *testing.T) *settingsFixture {
 	f.newKey()
 	f.startAgent()
 	f.svc = New(Deps{DB: f.db, Links: fakePluginAgents(t, func(_ string, req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
+		if do := f.between.Load(); do != nil && req.GetConfigure() != nil && f.between.CompareAndSwap(do, nil) {
+			(*do)()
+		}
 		_ = f.reg.Load().HandleMgmt(context.Background(), stream, req)
 	}, f.hostA.AgentID)})
 	f.install("1.0.0", mailerSchema, "a.example")
@@ -186,7 +193,22 @@ func (f *settingsFixture) need(want string) {
 
 func (f *settingsFixture) secret(project, name, value string) string {
 	f.t.Helper()
-	s, err := f.svc.CreateSecret.Do(f.t.Context(), f.callers["global-admin"], &CreateSecretRequest{Project: project, Name: name, Value: value})
+	return f.secretIn(f.t.Context(), project, name, value)
+}
+
+// newSecret is a secret that no plugin has yet. It waits until the server has
+// looked for these, which would else find what the test does next.
+func (f *settingsFixture) newSecret(project, name, value string) string {
+	f.t.Helper()
+	server := drain.New()
+	id := f.secretIn(drain.WithState(f.t.Context(), server), project, name, value)
+	server.Shutdown(f.t.Context(), drain.Plan{})
+	return id
+}
+
+func (f *settingsFixture) secretIn(ctx context.Context, project, name, value string) string {
+	f.t.Helper()
+	s, err := f.svc.CreateSecret.Do(ctx, f.callers["global-admin"], &CreateSecretRequest{Project: project, Name: name, Value: value})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -213,7 +235,7 @@ func TestPluginSettingsFollowTheSecret(t *testing.T) {
 	log.L = slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	defer func() { log.L = before }()
 
-	id := f.secret("A", "mail", "value-one")
+	id := f.newSecret("A", "mail", "value-one")
 	out := f.mustSave(withPassword(id))
 	f.shows("saved", resolvedTo("value-one"))
 	if out.NotSent != "" || out.Need != "" || !strings.Contains(string(out.Settings), id) || strings.Contains(string(out.Settings), "value-one") {
@@ -271,7 +293,7 @@ func TestPluginSettingsFollowTheSecret(t *testing.T) {
 // What cannot be saved, and that the answer never has a value of a secret.
 func TestPluginSettingsRefused(t *testing.T) {
 	f := newSettingsFixture(t)
-	id, elsewhere := f.secret("A", "mail", "value-one"), f.secret("B", "mail", "value-two")
+	id, elsewhere := f.newSecret("A", "mail", "value-one"), f.secret("B", "mail", "value-two")
 	short, revoked := f.secret("A", "short", "12345"), f.secret("A", "old", "value-old")
 	f.revoke(revoked)
 
@@ -337,7 +359,7 @@ func TestPluginSettingsRefused(t *testing.T) {
 // meanwhile gets none, also with the same version.
 func TestPluginSettingsAreForWhatWasShown(t *testing.T) {
 	f := newSettingsFixture(t)
-	id := f.secret("A", "mail", "value-one")
+	id := f.newSecret("A", "mail", "value-one")
 	for _, tc := range []struct {
 		name    string
 		replace func()
@@ -358,4 +380,21 @@ func TestPluginSettingsAreForWhatWasShown(t *testing.T) {
 	}
 	f.mustSave(withPassword(id))
 	f.shows("looked again", resolvedTo("value-one"))
+
+	// On the way to the agent: the server lists the plugin again and finds that
+	// it may do more now.
+	wider := func() { f.install("1.0.1", mailerSchema, "c.example") }
+	f.between.Store(&wider)
+	f.svc.givePluginSettings(t.Context(), f.hostA)
+	if f.between.Load() != nil {
+		t.Fatal("nothing was sent")
+	}
+	f.shows("replaced on the way", "")
+	f.need(settingsPluginChanged)
+	// The same again is no reason to withhold them.
+	f.mustSave(withPassword(id))
+	same := func() { f.install("1.0.2", mailerSchema, "c.example") }
+	f.between.Store(&same)
+	f.svc.givePluginSettings(t.Context(), f.hostA)
+	f.shows("updated on the way", resolvedTo("value-one"))
 }

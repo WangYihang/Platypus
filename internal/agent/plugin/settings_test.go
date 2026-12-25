@@ -15,6 +15,7 @@ import (
 
 	"github.com/jedisct1/go-minisign"
 
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
@@ -97,7 +98,7 @@ func TestConfigure(t *testing.T) {
 	}
 
 	given := `{"password":"pa\"ss-word-7","url":"x"}`
-	req := &v2pb.PluginConfigureRequest{PluginId: settingsID, ConfigJson: []byte(given), PublisherKeyId: info.GetPublisherKeyId(), Version: "1.0.0"}
+	req := &v2pb.PluginConfigureRequest{PluginId: settingsID, ConfigJson: []byte(given), Digest: info.GetDigest()}
 	if err := reg.Configure(t.Context(), req); err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +112,9 @@ func TestConfigure(t *testing.T) {
 		t.Errorf("the plugin's log has %v (%v)", lines, err)
 	}
 	for _, refused := range []*v2pb.PluginConfigureRequest{
-		{PluginId: settingsID, ConfigJson: []byte(`{}`), PublisherKeyId: "OTHER", Version: "1.0.0"},
-		{PluginId: settingsID, ConfigJson: []byte(`{}`), PublisherKeyId: info.GetPublisherKeyId(), Version: "2.0.0"},
-		{PluginId: "com.example.none", ConfigJson: []byte(`{}`), PublisherKeyId: info.GetPublisherKeyId(), Version: "1.0.0"},
-		{PluginId: settingsID, ConfigJson: []byte(hidden), PublisherKeyId: info.GetPublisherKeyId(), Version: "1.0.0"},
+		{PluginId: settingsID, ConfigJson: []byte(`{}`)},
+		{PluginId: "com.example.none", ConfigJson: []byte(`{}`), Digest: info.GetDigest()},
+		{PluginId: settingsID, ConfigJson: []byte(hidden), Digest: info.GetDigest()},
 	} {
 		if err := reg.Configure(t.Context(), refused); err == nil || strings.Contains(err.Error(), "ss-word") {
 			t.Errorf("Configure(%v) = %v", refused, err)
@@ -125,7 +125,7 @@ func TestConfigure(t *testing.T) {
 	// A new version has none until the server sends them again.
 	installSettings(t, reg, sk, pk, "1.1.0")
 	shows(`{"url":"installed"}`)
-	req.Version = "1.1.0"
+	req.Digest = reg.List()[0].GetDigest()
 	if err := reg.Configure(t.Context(), req); err != nil {
 		t.Fatal(err)
 	}
@@ -206,11 +206,93 @@ func TestCallsWhileSettingsChange(t *testing.T) {
 	}
 	for i := range 20 {
 		if err := reg.Configure(t.Context(), &v2pb.PluginConfigureRequest{
-			PluginId: settingsID, Version: "1.0.0", PublisherKeyId: pluginbundle.HumanKeyID(pk), ConfigJson: fmt.Appendf(nil, `{"n":%d}`, i),
+			PluginId: settingsID, Digest: reg.List()[0].GetDigest(), ConfigJson: fmt.Appendf(nil, `{"n":%d}`, i),
 		}); err != nil {
 			t.Error(err)
 		}
 	}
 	stop()
 	calls.Wait()
+}
+
+// Settings that were checked for one copy of a plugin are not given to another
+// that has the same version and publisher, but may do more.
+func TestConfigureIsForTheCopyThatWasListed(t *testing.T) {
+	sk, pk, err := pluginbundle.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := NewPaths(t.TempDir())
+	reg, err := New(Options{Paths: paths})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reg.Close(context.Background())
+	installSettings(t, reg, sk, pk, "1.0.0")
+	listed := reg.List()[0].GetDigest()
+	if err := reg.SetEnabled(settingsID, true); err != nil {
+		t.Fatal(err)
+	}
+	give := func(digest string) *v2pb.PluginConfigureResponse {
+		t.Helper()
+		var answer bytes.Buffer
+		if err := reg.replyConfigure(t.Context(), &answer, &v2pb.PluginConfigureRequest{PluginId: settingsID, ConfigJson: []byte(`{"password":"value"}`), Digest: digest}); err != nil {
+			t.Fatal(err)
+		}
+		var resp v2pb.PluginMgmtResponse
+		if err := link.ReadFrame(&answer, &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp.GetConfigure()
+	}
+	refused := func(what, digest string) {
+		t.Helper()
+		if got := give(digest); !got.GetChanged() || got.GetError() == "" {
+			t.Errorf("%s: %v", what, got)
+		}
+		if got := callSettings(t, reg, "show"); strings.Contains(string(got.GetPayload()), "value") {
+			t.Errorf("%s: the plugin has %s", what, got.GetPayload())
+		}
+	}
+
+	wasm := wasmtest.SettingsReader()
+	wider := []byte(strings.Replace(string(settingsManifest(pk, "1.0.0")), "resources:", "capabilities:\n  net.http: { hosts: [elsewhere.example] }\nresources:", 1))
+	sig, err := pluginbundle.SignPackage(sk, wider, wasm)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// An install that has replaced the files, but not yet the copy that runs.
+	manifest := filepath.Join(paths.VersionDir(settingsID, "1.0.0"), "plugin.yaml")
+	files := map[string][]byte{manifest: wider, filepath.Join(filepath.Dir(manifest), "noop.wasm.minisig"): sig}
+	before := map[string][]byte{}
+	for path, content := range files {
+		if before[path], err = os.ReadFile(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refused("the files of another copy", listed)
+	for path, content := range before {
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := give(listed); got.GetError() != "" {
+		t.Errorf("the copy that was listed: %v", got)
+	}
+
+	if err := reg.InstallFromBytes(t.Context(), InstallParams{
+		PluginID: settingsID, Version: "1.0.0", PublisherPubkey: []byte(pluginbundle.EncodePublicKey(pk, "")),
+		Manifest: wider, Wasm: wasm, Signature: sig, GrantedCapabilities: []pluginbundle.CapabilityID{pluginbundle.CapNetHTTP},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	refused("the same version with more permissions", listed)
+	refused("no digest", "")
+	if got := give(reg.List()[0].GetDigest()); got.GetError() != "" {
+		t.Errorf("listed again: %v", got)
+	}
 }

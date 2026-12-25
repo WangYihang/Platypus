@@ -83,7 +83,8 @@ sends settings to a newer agent. A plugin that cannot work without its settings 
    has others by now: also if the same version was installed again with more. Then it checks the settings, saves them and delivers. Settings have at most 16 KiB.
 3. A delivery reads the settings, unseals the secrets, puts them in, checks the result against the schema, and sends one `PluginConfigureRequest`.
    Afterwards it reads again: if anything changed meanwhile, it sends again. So the last state wins, also with several servers.
-4. The agent checks the publisher, puts a new instance pool in the place of the old one and lets that one end. The plugin reads the settings as before, as `platypus_config`.
+4. The request names the copy of the plugin that was checked, by a digest which the agent gave with the list. If another runs by now, also one of the same
+   version, the agent refuses and the server starts again at the list. Else the agent puts a new instance pool in the place of the old one and lets that one end. The plugin reads the settings as before, as `platypus_config`.
 
 A schema comes from a host, so the server does not trust it: at most 64 KiB, and none with `$ref`, which could name files or addresses or take for ever to check.
 

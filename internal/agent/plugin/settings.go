@@ -16,6 +16,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
+// errPluginChanged refuses settings that were checked for another copy.
+var errPluginChanged = errors.New("plugin_changed: the settings are for another version, publisher or permissions")
+
 // Configure gives a plugin its settings of the server, which may hold the
 // values of secrets (docs/design/plugin-secrets.md). They are in memory only:
 // after a start or another install the plugin has none until the server sends
@@ -39,15 +42,16 @@ func (r *Registry) Configure(ctx context.Context, req *v2pb.PluginConfigureReque
 	r.mu.RLock()
 	old, ok := r.plugins[req.GetPluginId()]
 	var entry CatalogEntry
+	var digest string
 	if ok {
-		entry = old.entry
+		entry, digest = old.entry, old.info().GetDigest()
 	}
 	r.mu.RUnlock()
 	switch {
 	case !ok:
 		return fmt.Errorf("plugin_not_installed: %s", req.GetPluginId())
-	case entry.PublisherKeyID != req.GetPublisherKeyId() || entry.Version != req.GetVersion():
-		return errors.New("plugin_changed: the settings are for another version or publisher")
+	case digest == "" || digest != req.GetDigest():
+		return errPluginChanged
 	case bytes.Equal(old.given, given):
 		return nil
 	}
@@ -58,7 +62,9 @@ func (r *Registry) Configure(ctx context.Context, req *v2pb.PluginConfigureReque
 	}
 	next.logs, next.pctx.logSink = old.logs, old.logs
 	r.mu.Lock()
-	current := r.plugins[entry.ID] == old
+	// The same copy as was compared above, and what was loaded anew is no other:
+	// an install may have replaced the files already.
+	current := r.plugins[entry.ID] == old && next.info().GetDigest() == digest
 	if current {
 		next.entry.Enabled = old.entry.Enabled
 		r.plugins[entry.ID] = next
@@ -66,7 +72,7 @@ func (r *Registry) Configure(ctx context.Context, req *v2pb.PluginConfigureReque
 	r.mu.Unlock()
 	if !current {
 		next.close(ctx)
-		return errors.New("plugin_changed: the plugin was changed at the same time")
+		return errPluginChanged
 	}
 	go old.close(context.WithoutCancel(ctx)) // waits for the calls that run
 	return nil
@@ -75,7 +81,7 @@ func (r *Registry) Configure(ctx context.Context, req *v2pb.PluginConfigureReque
 func (r *Registry) replyConfigure(ctx context.Context, stream io.Writer, req *v2pb.PluginConfigureRequest) error {
 	out := &v2pb.PluginConfigureResponse{}
 	if err := r.Configure(ctx, req); err != nil {
-		out.Error = err.Error()
+		out.Error, out.Changed = err.Error(), errors.Is(err, errPluginChanged)
 		log.L.Warn("plugin.configure.failed", "plugin_id", req.GetPluginId(), "error", out.Error)
 	} else {
 		log.L.Info("plugin.configure.ok", "plugin_id", req.GetPluginId(), "settings", len(req.GetConfigJson()) > 0)

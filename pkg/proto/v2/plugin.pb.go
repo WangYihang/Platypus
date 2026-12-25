@@ -1492,8 +1492,11 @@ type PluginInfo struct {
 	ConfigSchemaJson    []byte   `protobuf:"bytes,12,opt,name=config_schema_json,json=configSchemaJson,proto3" json:"config_schema_json,omitempty"`
 	ConfigSchemaVersion uint32   `protobuf:"varint,13,opt,name=config_schema_version,json=configSchemaVersion,proto3" json:"config_schema_version,omitempty"`
 	ConfigSecretFields  []string `protobuf:"bytes,14,rep,name=config_secret_fields,json=configSecretFields,proto3" json:"config_secret_fields,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Names this copy of the plugin as it is described here, except whether it is
+	// enabled. Only the agent makes and compares it. Empty from older agents.
+	Digest        string `protobuf:"bytes,15,opt,name=digest,proto3" json:"digest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PluginInfo) Reset() {
@@ -1622,6 +1625,13 @@ func (x *PluginInfo) GetConfigSecretFields() []string {
 		return x.ConfigSecretFields
 	}
 	return nil
+}
+
+func (x *PluginInfo) GetDigest() string {
+	if x != nil {
+		return x.Digest
+	}
+	return ""
 }
 
 // PluginCapabilityScope is one capability family a manifest requests
@@ -1806,11 +1816,9 @@ type PluginConfigureRequest struct {
 	PluginId string                 `protobuf:"bytes,1,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
 	// A JSON object. Empty takes away what an earlier request gave.
 	ConfigJson []byte `protobuf:"bytes,2,opt,name=config_json,json=configJson,proto3" json:"config_json,omitempty"`
-	// Whose plugin the settings are for: refused if another publisher signed
-	// what is installed.
-	PublisherKeyId string `protobuf:"bytes,3,opt,name=publisher_key_id,json=publisherKeyId,proto3" json:"publisher_key_id,omitempty"`
-	// The version of the plugin that the settings were checked for.
-	Version       string `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
+	// PluginInfo.digest of what the settings were checked for: refused if the
+	// plugin has another version, publisher or permissions by now.
+	Digest        string `protobuf:"bytes,3,opt,name=digest,proto3" json:"digest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1859,23 +1867,18 @@ func (x *PluginConfigureRequest) GetConfigJson() []byte {
 	return nil
 }
 
-func (x *PluginConfigureRequest) GetPublisherKeyId() string {
+func (x *PluginConfigureRequest) GetDigest() string {
 	if x != nil {
-		return x.PublisherKeyId
-	}
-	return ""
-}
-
-func (x *PluginConfigureRequest) GetVersion() string {
-	if x != nil {
-		return x.Version
+		return x.Digest
 	}
 	return ""
 }
 
 type PluginConfigureResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         string                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error string                 `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
+	// The digest is of another copy: list the plugins and check again.
+	Changed       bool `protobuf:"varint,2,opt,name=changed,proto3" json:"changed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1915,6 +1918,13 @@ func (x *PluginConfigureResponse) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+func (x *PluginConfigureResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
 }
 
 // PluginGetLogsRequest pulls the tail of the per-plugin log buffer
@@ -2379,7 +2389,7 @@ const file_plugin_proto_rawDesc = "" +
 	"\x11PluginListRequest\"]\n" +
 	"\x12PluginListResponse\x121\n" +
 	"\aplugins\x18\x01 \x03(\v2\x17.platypus.v2.PluginInfoR\aplugins\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\x87\x04\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"\x9f\x04\n" +
 	"\n" +
 	"PluginInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -2397,7 +2407,8 @@ const file_plugin_proto_rawDesc = "" +
 	"\amethods\x18\v \x03(\tR\amethods\x12,\n" +
 	"\x12config_schema_json\x18\f \x01(\fR\x10configSchemaJson\x122\n" +
 	"\x15config_schema_version\x18\r \x01(\rR\x13configSchemaVersion\x120\n" +
-	"\x14config_secret_fields\x18\x0e \x03(\tR\x12configSecretFields\"w\n" +
+	"\x14config_secret_fields\x18\x0e \x03(\tR\x12configSecretFields\x12\x16\n" +
+	"\x06digest\x18\x0f \x01(\tR\x06digest\"w\n" +
 	"\x15PluginCapabilityScope\x12\x16\n" +
 	"\x06family\x18\x01 \x01(\tR\x06family\x12\x14\n" +
 	"\x05paths\x18\x02 \x03(\tR\x05paths\x12\x1a\n" +
@@ -2408,15 +2419,15 @@ const file_plugin_proto_rawDesc = "" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x14\n" +
 	"\x05actor\x18\x03 \x01(\tR\x05actor\",\n" +
 	"\x14PluginEnableResponse\x12\x14\n" +
-	"\x05error\x18\x01 \x01(\tR\x05error\"\x9a\x01\n" +
+	"\x05error\x18\x01 \x01(\tR\x05error\"n\n" +
 	"\x16PluginConfigureRequest\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x1f\n" +
 	"\vconfig_json\x18\x02 \x01(\fR\n" +
-	"configJson\x12(\n" +
-	"\x10publisher_key_id\x18\x03 \x01(\tR\x0epublisherKeyId\x12\x18\n" +
-	"\aversion\x18\x04 \x01(\tR\aversion\"/\n" +
+	"configJson\x12\x16\n" +
+	"\x06digest\x18\x03 \x01(\tR\x06digest\"I\n" +
 	"\x17PluginConfigureResponse\x12\x14\n" +
-	"\x05error\x18\x01 \x01(\tR\x05error\"R\n" +
+	"\x05error\x18\x01 \x01(\tR\x05error\x12\x18\n" +
+	"\achanged\x18\x02 \x01(\bR\achanged\"R\n" +
 	"\x14PluginGetLogsRequest\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x1d\n" +
 	"\n" +

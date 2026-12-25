@@ -98,7 +98,12 @@ func (s *Service) livePlugin(ctx context.Context, c *Call, id string) (*v2pb.Plu
 	if _, err := needAgent(c); err != nil {
 		return nil, err
 	}
-	plugins, err := s.livePlugins(ctx, c.Host)
+	return s.listedPlugin(ctx, c.Host, id)
+}
+
+// listedPlugin is one plugin of h, as its agent lists it now.
+func (s *Service) listedPlugin(ctx context.Context, h *storage.Host, id string) (*v2pb.PluginInfo, error) {
+	plugins, err := s.livePlugins(ctx, h)
 	if err != nil {
 		return nil, err
 	}
@@ -437,35 +442,58 @@ func (s *Service) givePluginSettings(ctx context.Context, h *storage.Host) map[s
 
 // sendSettings sends the settings of one plugin, and again if they changed
 // meanwhile: so the last ones win, whoever sends them, also with several
-// servers.
+// servers. It starts anew if the plugin itself was replaced since info.
 func (s *Service) sendSettings(ctx context.Context, h *storage.Host, info *v2pb.PluginInfo) error {
 	var sent []byte
-	for try := range settingsTries {
-		row, err := s.db.HostPluginSettings().Get(ctx, h.ID, info.GetId())
+	delivered := false
+	for range settingsTries {
+		now, err := s.settingsNow(ctx, h, info)
 		if err != nil {
 			return err
 		}
-		var now resolved
-		if row != nil {
-			if now, err = s.resolveSettings(ctx, h.ProjectID, row, info); err != nil {
-				return err
-			}
-		}
-		if try > 0 && bytes.Equal(now.config, sent) {
+		if delivered && bytes.Equal(now.config, sent) {
 			return s.db.ProjectSecrets().Used(ctx, now.used)
 		}
-		resp, err := s.pluginMgmtTo(ctx, h.AgentID, &v2pb.PluginMgmtRequest{Op: &v2pb.PluginMgmtRequest_Configure{Configure: &v2pb.PluginConfigureRequest{
-			PluginId: info.GetId(), ConfigJson: now.config, PublisherKeyId: info.GetPublisherKeyId(), Version: info.GetVersion(),
-		}}}, "plugins-configure")
-		if err != nil {
+		if delivered, err = s.configure(ctx, h, info, now.config); err != nil {
 			return err
 		}
-		if msg := resp.GetConfigure().GetError(); msg != "" {
-			return AgentError(msg)
-		}
 		sent = now.config
+		if delivered {
+			continue
+		}
+		// What the copy that is there now may do decides anew.
+		if info, err = s.listedPlugin(ctx, h, info.GetId()); err != nil {
+			return err
+		}
 	}
-	return fmt.Errorf("they changed %d times while they were sent", settingsTries)
+	return fmt.Errorf("they or the plugin changed %d times while they were sent", settingsTries)
+}
+
+// settingsNow is what the plugin is to have by the database.
+func (s *Service) settingsNow(ctx context.Context, h *storage.Host, info *v2pb.PluginInfo) (resolved, error) {
+	row, err := s.db.HostPluginSettings().Get(ctx, h.ID, info.GetId())
+	if err != nil || row == nil {
+		return resolved{}, err
+	}
+	return s.resolveSettings(ctx, h.ProjectID, row, info)
+}
+
+// configure gives config to the copy of the plugin that info describes. It is
+// not delivered if the agent has another by now.
+func (s *Service) configure(ctx context.Context, h *storage.Host, info *v2pb.PluginInfo, config []byte) (delivered bool, err error) {
+	resp, err := s.pluginMgmtTo(ctx, h.AgentID, &v2pb.PluginMgmtRequest{Op: &v2pb.PluginMgmtRequest_Configure{Configure: &v2pb.PluginConfigureRequest{
+		PluginId: info.GetId(), ConfigJson: config, Digest: info.GetDigest(),
+	}}}, "plugins-configure")
+	if err != nil {
+		return false, err
+	}
+	if resp.GetConfigure().GetChanged() {
+		return false, nil
+	}
+	if msg := resp.GetConfigure().GetError(); msg != "" {
+		return false, AgentError(msg)
+	}
+	return true, nil
 }
 
 // giveAgentSettings is givePluginSettings for the host of an agent that has

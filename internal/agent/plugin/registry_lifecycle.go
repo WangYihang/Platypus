@@ -2,10 +2,14 @@ package plugin
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"sort"
+
+	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -17,24 +21,40 @@ func (r *Registry) List() []*v2pb.PluginInfo {
 	defer r.mu.RUnlock()
 	out := make([]*v2pb.PluginInfo, 0, len(r.plugins))
 	for _, l := range r.plugins {
-		info := &v2pb.PluginInfo{
-			Id:             l.id,
-			Name:           l.manifest.Name,
-			Version:        l.entry.Version,
-			Author:         l.manifest.Author.Name,
-			Enabled:        l.entry.Enabled,
-			Capabilities:   pluginbundle.CapabilityIDsToStrings(l.entry.GrantedCapabilities),
-			InstallUnix:    uint64(l.entry.InstalledAt.Unix()),
-			SourceUrl:      l.entry.SourceURL,
-			PublisherKeyId: l.entry.PublisherKeyID,
-			DeclaredScopes: pluginbundle.ScopesToProto(l.manifest.CapabilityScopes()),
-			Methods:        l.manifest.Methods(),
-		}
-		l.manifest.DescribeSettings(info)
-		out = append(out, info)
+		out = append(out, l.info())
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].GetId() < out[j].GetId() })
 	return out
+}
+
+// info describes the plugin for the server.
+func (l *loaded) info() *v2pb.PluginInfo {
+	info := &v2pb.PluginInfo{
+		Id:             l.id,
+		Name:           l.manifest.Name,
+		Version:        l.entry.Version,
+		Author:         l.manifest.Author.Name,
+		Capabilities:   pluginbundle.CapabilityIDsToStrings(l.entry.GrantedCapabilities),
+		InstallUnix:    uint64(l.entry.InstalledAt.Unix()),
+		SourceUrl:      l.entry.SourceURL,
+		PublisherKeyId: l.entry.PublisherKeyID,
+		DeclaredScopes: pluginbundle.ScopesToProto(l.manifest.CapabilityScopes()),
+		Methods:        l.manifest.Methods(),
+	}
+	l.manifest.DescribeSettings(info)
+	info.Digest = digestOf(info)
+	info.Enabled = l.entry.Enabled
+	return info
+}
+
+// digestOf names what info says of a plugin.
+func digestOf(info *v2pb.PluginInfo) string {
+	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(info)
+	if err != nil {
+		return "" // text that is no UTF-8: the plugin gets no settings
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // HasInstalledVersion reports whether the catalog already contains an

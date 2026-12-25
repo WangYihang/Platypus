@@ -303,6 +303,9 @@ message PluginInfo {
   bytes config_schema_json             = 12;
   uint32 config_schema_version         = 13;
   repeated string config_secret_fields = 14;
+  // Names this copy of the plugin as it is described here, except whether it is
+  // enabled. Only the agent makes and compares it. Empty from older agents.
+  string digest = 15;
 }
 
 // PluginCapabilityScope is one capability family a manifest requests
@@ -331,15 +334,15 @@ message PluginConfigureRequest {
   string plugin_id = 1;
   // A JSON object. Empty takes away what an earlier request gave.
   bytes config_json = 2;
-  // Whose plugin the settings are for: refused if another publisher signed
-  // what is installed.
-  string publisher_key_id = 3;
-  // The version of the plugin that the settings were checked for.
-  string version = 4;
+  // PluginInfo.digest of what the settings were checked for: refused if the
+  // plugin has another version, publisher or permissions by now.
+  string digest = 3;
 }
 
 message PluginConfigureResponse {
   string error = 1;
+  // The digest is of another copy: list the plugins and check again.
+  bool changed = 2;
 }
 
 // PluginGetLogsRequest pulls the tail of the per-plugin log buffer
