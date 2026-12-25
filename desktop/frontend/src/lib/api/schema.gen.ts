@@ -2462,6 +2462,24 @@ export interface CreateInvitationRequest {
     role: string;
 }
 
+export interface CreateJoinKeyRequest {
+    description?: string;
+    /** Hosts of the project to ask where the search finds none. */
+    hosts?: string[];
+    /** Put the address into the key, so that a host that reaches the server needs no other host. */
+    include_server?: boolean;
+    /** For how many hosts; 0 is 10. */
+    max_uses?: number;
+    /** Networks that new hosts may be in, as the server sees them; all if empty. */
+    networks?: string[];
+    /** Where hosts reach the server. */
+    server_endpoint: string;
+    /** Tags that new hosts get. */
+    tags?: JoinKeyTag[];
+    /** How long it can be used; 0 is 7 days. */
+    ttl_seconds?: number;
+}
+
 export interface CreateProjectRequest {
     name: string;
     slug: string;
@@ -2520,6 +2538,12 @@ export interface CreateUserRequest {
     projects?: UserProjectRole[];
     role: string;
     username: string;
+}
+
+export interface CreatedJoinKey {
+    key: JoinKey;
+    /** The key itself, for platypus-agent join. It is not shown again. */
+    text: string;
 }
 
 export interface CredentialfilesFile {
@@ -5119,6 +5143,44 @@ export interface IssuedCertItem {
     revoked_at?: string;
     revoked_reason?: string;
     serial: number;
+}
+
+export interface JoinKey {
+    created_at: string;
+    /** user id */
+    created_by_user: string;
+    description?: string;
+    expires_at: string;
+    hosts: string[];
+    includes_server: boolean;
+    key_id: string;
+    max_uses: number;
+    networks: string[];
+    revoked_at?: string;
+    /** Where new hosts connect to. IncludesServer: the key has it too. */
+    server_endpoint: string;
+    /** pending: it can be used */
+    status: "pending" | "consumed" | "expired" | "revoked";
+    tags: JoinKeyTag[];
+    uses: number;
+}
+
+export interface JoinKeyTag {
+    key: string;
+    value?: string;
+}
+
+export interface JoinPolicy {
+    enabled: boolean;
+    /**
+     * Search: the project's hosts carry others, so a new host finds them in its
+     * network. Without it a key needs the server's address.
+     */
+    search: boolean;
+}
+
+export interface JoinPolicyRequest {
+    enabled: boolean;
 }
 
 export interface JoinedByLink {

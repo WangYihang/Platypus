@@ -182,7 +182,7 @@ func RedeemEnrollmentToken(ctx context.Context, svc *enrollment.Service, token s
 	if err != nil {
 		return authz.Agent{}, nil, err
 	}
-	if redeemed.Outcome != "success" {
+	if redeemed.Outcome != "success" && !redeemed.Repeated() {
 		return authz.Agent{}, redeemed, fmt.Errorf("%w: %s", ErrEnrollmentRejected, redeemed.Outcome)
 	}
 	return authz.Agent{AgentID: redeemed.AgentID, ProjectID: redeemed.ProjectID}, redeemed, nil

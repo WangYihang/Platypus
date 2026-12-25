@@ -11,6 +11,7 @@ import (
 // may be longer: it can be used, and the rest of its role or preset changed.
 func TestLongNames(t *testing.T) {
 	s := newAccessServer(t)
+	knowServerKey(t)
 	root := s.sessionOf(t, s.root.ID)
 	most, tooLong := strings.Repeat("é", 255), strings.Repeat("é", 256)
 	quote := func(name string) string { b, _ := json.Marshal(name); return string(b) }
@@ -23,6 +24,7 @@ func TestLongNames(t *testing.T) {
 		"preset's token":       {"/api/v1/projects/" + s.here.id + "/enrollment-presets", `{"name":"n","pat_description":NAME}`},
 		"install link's token": {"/api/v1/projects/" + s.here.id + "/install-artifacts", `{"server_endpoint":"127.0.0.1:1","pat_description":NAME}`},
 		"enrollment token":     {"/api/v1/projects/" + s.here.id + "/pat-tokens", `{"description":NAME}`},
+		"join key":             {"/api/v1/projects/" + s.here.id + "/join-keys", `{"server_endpoint":"127.0.0.1:1","include_server":true,"description":NAME}`},
 		"token document":       {"/api/v1/account/pat", `{"version":1,"kind":"token","name":NAME,"projects":"all","permissions":["hosts:read"]}`},
 		"role document":        {"/api/v1/admin/roles", `{"version":1,"kind":"role","name":NAME,"slug":"long-too","is_global":false,"is_project":true,"permissions":["hosts:read"]}`},
 		"role slug":            {"/api/v1/admin/roles", `{"name":"n","slug":NAME,"is_project":true,"permissions":["hosts:read"]}`},

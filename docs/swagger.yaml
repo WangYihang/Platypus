@@ -5071,6 +5071,53 @@ definitions:
           inventory:secrets.
         type: boolean
     type: object
+  github_com_WangYihang_Platypus_internal_operations.CreateJoinKeyRequest:
+    properties:
+      description:
+        example: Image of the web servers
+        type: string
+      hosts:
+        description: Hosts of the project to ask where the search finds none.
+        example:
+        - 10.0.0.5
+        items:
+          type: string
+        type: array
+      include_server:
+        description: Put the address into the key, so that a host that reaches the
+          server needs no other host.
+        example: true
+        type: boolean
+      max_uses:
+        description: For how many hosts; 0 is 10.
+        example: 20
+        maximum: 10000
+        type: integer
+      networks:
+        description: Networks that new hosts may be in, as the server sees them; all
+          if empty.
+        example:
+        - 10.0.0.0/8
+        items:
+          type: string
+        type: array
+      server_endpoint:
+        description: Where hosts reach the server.
+        example: platypus.example.com:9443
+        type: string
+      tags:
+        description: Tags that new hosts get.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.JoinKeyTag'
+        type: array
+      ttl_seconds:
+        description: How long it can be used; 0 is 7 days.
+        example: 604800
+        maximum: 31536000
+        type: integer
+    required:
+    - server_endpoint
+    type: object
   github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult:
     properties:
       removed:
@@ -8440,6 +8487,30 @@ definitions:
       ttl_seconds:
         example: 86400
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.JoinKeyTag:
+    properties:
+      key:
+        example: env
+        type: string
+      value:
+        example: prod
+        type: string
+    required:
+    - key
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.JoinPolicy:
+    properties:
+      enabled:
+        type: boolean
+      search:
+        description: |-
+          Search: the project's hosts carry others, so a new host finds them in its
+          network. Without it a key needs the server's address.
+        type: boolean
+    required:
+    - enabled
+    - search
     type: object
   github_com_WangYihang_Platypus_internal_operations.LogEntry:
     properties:
@@ -14390,6 +14461,18 @@ definitions:
     - role
     - username
     type: object
+  internal_api.createdJoinKey:
+    properties:
+      key:
+        $ref: '#/definitions/internal_api.joinKey'
+      text:
+        description: The key itself, for platypus-agent join. It is not shown again.
+        example: pjoin_eyJrIjoi...
+        type: string
+    required:
+    - key
+    - text
+    type: object
   internal_api.deniedJSON:
     properties:
       code:
@@ -15779,6 +15862,72 @@ definitions:
     - project_id
     - pubkey_pem
     - serial
+    type: object
+  internal_api.joinKey:
+    properties:
+      created_at:
+        type: string
+      created_by_user:
+        description: user id
+        type: string
+      description:
+        type: string
+      expires_at:
+        type: string
+      hosts:
+        items:
+          type: string
+        type: array
+      includes_server:
+        type: boolean
+      key_id:
+        example: plt_abcdefghij2345672345
+        type: string
+      max_uses:
+        type: integer
+      networks:
+        items:
+          type: string
+        type: array
+      revoked_at:
+        type: string
+      server_endpoint:
+        description: 'Where new hosts connect to. IncludesServer: the key has it too.'
+        type: string
+      status:
+        description: 'pending: it can be used'
+        enum:
+        - pending
+        - consumed
+        - expired
+        - revoked
+        type: string
+      tags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.JoinKeyTag'
+        type: array
+      uses:
+        type: integer
+    required:
+    - created_at
+    - created_by_user
+    - expires_at
+    - hosts
+    - includes_server
+    - key_id
+    - max_uses
+    - networks
+    - server_endpoint
+    - status
+    - tags
+    - uses
+    type: object
+  internal_api.joinPolicyRequest:
+    properties:
+      enabled:
+        type: boolean
+    required:
+    - enabled
     type: object
   internal_api.joinedByLink:
     properties:
@@ -35617,6 +35766,240 @@ paths:
       - inventory
       x-permissions:
       - inventory:read
+  /api/v1/projects/{pid}/join-keys:
+    get:
+      description: Newest first, without the keys themselves. Needs hosts:enroll.
+      operationId: list_join_keys
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              keys:
+                items:
+                  $ref: '#/definitions/internal_api.joinKey'
+                type: array
+              next_cursor:
+                type: string
+            type: object
+        "400":
+          description: invalid limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:enroll
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List join keys
+      tags:
+      - enrollment
+      x-permissions:
+      - hosts:enroll
+    post:
+      consumes:
+      - application/json
+      description: |-
+        A new host that has it joins the project by itself, approved, with
+        platypus-agent join. The key is in the answer and is shown only this once.
+        Needs hosts:enroll, and projects:settings for a tag that decides which hosts a member sees.
+      operationId: create_join_key
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: What the key allows
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CreateJoinKeyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.createdJoinKey'
+        "400":
+          description: a value is not allowed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:enroll
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: switched off, no host would answer, or too many keys
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Create a join key
+      tags:
+      - enrollment
+      x-example:
+        description: Image of the web servers
+        hosts:
+        - 10.0.0.5
+        include_server: true
+        max_uses: 20
+        networks:
+        - 10.0.0.0/8
+        server_endpoint: platypus.example.com:9443
+        tags:
+        - key: env
+          value: prod
+        ttl_seconds: 604800
+      x-permissions:
+      - hosts:enroll
+  /api/v1/projects/{pid}/join-keys/{kid}:
+    delete:
+      description: No host can join with it any more; those that did stay. Needs hosts:enroll.
+      operationId: revoke_join_key
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Key id
+        in: path
+        name: kid
+        required: true
+        type: string
+        x-example: plt_abcdefghij2345672345
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: missing hosts:enroll
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or key
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Revoke a join key
+      tags:
+      - enrollment
+      x-permissions:
+      - hosts:enroll
+  /api/v1/projects/{pid}/join_policy:
+    get:
+      description: |-
+        Needs projects:read. search says whether the hosts of the project answer new
+        hosts in their network; without it a key needs the server's address.
+      operationId: get_join_policy
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.JoinPolicy'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Whether hosts can join a project with a key
+      tags:
+      - enrollment
+      x-permissions:
+      - projects:read
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Switching it off refuses all join keys; they work again when it is switched on.
+        Needs projects:settings.
+      operationId: set_join_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: The switch
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.joinPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.JoinPolicy'
+        "400":
+          description: no switch in the body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Let hosts join a project with a key
+      tags:
+      - enrollment
+      x-example:
+        enabled: true
+      x-permissions:
+      - projects:settings
   /api/v1/projects/{pid}/logs/search:
     post:
       consumes:

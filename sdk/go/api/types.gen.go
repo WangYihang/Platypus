@@ -2297,6 +2297,24 @@ type CreateInvitationRequest struct {
 	Role      string `json:"role"`
 }
 
+type CreateJoinKeyRequest struct {
+	Description *string `json:"description,omitzero"`
+	// Hosts of the project to ask where the search finds none.
+	Hosts []string `json:"hosts,omitzero"`
+	// Put the address into the key, so that a host that reaches the server needs no other host.
+	IncludeServer *bool `json:"include_server,omitzero"`
+	// For how many hosts; 0 is 10.
+	MaxUses *int64 `json:"max_uses,omitzero"`
+	// Networks that new hosts may be in, as the server sees them; all if empty.
+	Networks []string `json:"networks,omitzero"`
+	// Where hosts reach the server.
+	ServerEndpoint string `json:"server_endpoint"`
+	// Tags that new hosts get.
+	Tags []JoinKeyTag `json:"tags,omitzero"`
+	// How long it can be used; 0 is 7 days.
+	TTLSeconds *int64 `json:"ttl_seconds,omitzero"`
+}
+
 type CreateProjectRequest struct {
 	Name string `json:"name"`
 	Slug string `json:"slug"`
@@ -2350,6 +2368,12 @@ type CreateUserRequest struct {
 	Projects []UserProjectRole `json:"projects,omitzero"`
 	Role     string            `json:"role"`
 	Username string            `json:"username"`
+}
+
+type CreatedJoinKey struct {
+	Key JoinKey `json:"key"`
+	// The key itself, for platypus-agent join. It is not shown again.
+	Text string `json:"text"`
 }
 
 type CredentialfilesFile struct {
@@ -4825,6 +4849,43 @@ type IssuedCertItem struct {
 	RevokedAt     string `json:"revoked_at,omitzero"`
 	RevokedReason string `json:"revoked_reason,omitzero"`
 	Serial        int64  `json:"serial"`
+}
+
+type JoinKey struct {
+	CreatedAt string `json:"created_at"`
+	// user id
+	CreatedByUser  string   `json:"created_by_user"`
+	Description    string   `json:"description,omitzero"`
+	ExpiresAt      string   `json:"expires_at"`
+	Hosts          []string `json:"hosts"`
+	IncludesServer bool     `json:"includes_server"`
+	KeyID          string   `json:"key_id"`
+	MaxUses        int64    `json:"max_uses"`
+	Networks       []string `json:"networks"`
+	RevokedAt      string   `json:"revoked_at,omitzero"`
+	// Where new hosts connect to. IncludesServer: the key has it too.
+	ServerEndpoint string `json:"server_endpoint"`
+	// pending: it can be used
+	// One of: pending, consumed, expired, revoked
+	Status string       `json:"status"`
+	Tags   []JoinKeyTag `json:"tags"`
+	Uses   int64        `json:"uses"`
+}
+
+type JoinKeyTag struct {
+	Key   string  `json:"key"`
+	Value *string `json:"value,omitzero"`
+}
+
+type JoinPolicy struct {
+	Enabled bool `json:"enabled"`
+	// Search: the project's hosts carry others, so a new host finds them in its
+	// network. Without it a key needs the server's address.
+	Search bool `json:"search"`
+}
+
+type JoinPolicyRequest struct {
+	Enabled bool `json:"enabled"`
 }
 
 type JoinedByLink struct {

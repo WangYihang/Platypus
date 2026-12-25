@@ -138,6 +138,8 @@ func activityEvent(a *Activity) (event string, data EventData, agentID string) {
 		return EventEnrollmentTokenCreated, EventData{Token: &EventToken{ID: a.TargetID, Type: "enrollment_token"}}, ""
 	case "install.issue":
 		return EventEnrollmentTokenCreated, EventData{Token: &EventToken{ID: a.TargetID, Type: "install_command"}}, ""
+	case "join_key.create":
+		return EventEnrollmentTokenCreated, EventData{Token: &EventToken{ID: a.TargetID, Type: "join_key"}}, ""
 	}
 	return "", data, ""
 }

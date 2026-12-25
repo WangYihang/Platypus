@@ -31,6 +31,8 @@ var lastingWrites = [][2]string{
 	{"POST /api/v1/projects/p-there/members", `{"username":"NEW-member","role":"viewer"}`},
 	{"POST /api/v1/projects/p-here/secrets", `{"name":"NEW","value":"v"}`},
 	{"POST /api/v1/projects/p-here/pat-tokens", `{"ttl_seconds":600}`},
+	{"POST /api/v1/projects/p-here/join-keys", `{"server_endpoint":"localhost:443","include_server":true}`},
+	{"PUT /api/v1/projects/p-here/join_policy", `{"enabled":true}`},
 	{"POST /api/v1/projects/p-here/install-artifacts", `{"server_endpoint":"localhost:443"}`},
 	{"PUT /api/v1/projects/p-here/tunnel_policy", `{"enabled":true,"targets":[]}`},
 	{"PUT /api/v1/projects/p-here/desktop_policy", `{"enabled":true,"clipboard":true,"ports":["vnc:5901"]}`},
@@ -54,6 +56,7 @@ var lastingWrites = [][2]string{
 // "platypus-server user set-password" does. It reads with it, but nothing that
 // lasts is written.
 func TestNothingLastingFromAnEndedSession(t *testing.T) {
+	knowServerKey(t)
 	s := newAccessServer(t)
 	s.role(t, "spare", "projects:read")
 	var rule string

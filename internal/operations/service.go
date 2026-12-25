@@ -559,6 +559,12 @@ type Service struct {
 	SetRelayPolicy *Op[SetRelayPolicyRequest, RelayPolicy]
 	SetHostRelay   *Op[SetHostRelayRequest, Done]
 
+	GetJoinPolicy *Op[ProjectRequest, JoinPolicy]
+	SetJoinPolicy *Op[SetJoinPolicyRequest, JoinPolicy]
+	CreateJoinKey *Op[CreateJoinKeyRequest, CreatedJoinKey]
+	ListJoinKeys  *Op[ListIssuedRequest, JoinKeys]
+	RevokeJoinKey *Op[JoinKeyRequest, Done]
+
 	ListRecordings              *Op[ListRecordingsRequest, RecordingPage]
 	GetRecording                *Op[RecordingRequest, RecordingView]
 	OpenRecordingCast           *Op[RecordingRequest, RecordingCast]
@@ -807,6 +813,7 @@ func New(d Deps) *Service {
 	s.registerDesktops()
 	s.registerTunnels()
 	s.registerRelay()
+	s.registerJoinKeys()
 	s.registerRecordings()
 
 	s.registerAuth()

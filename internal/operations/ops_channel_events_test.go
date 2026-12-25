@@ -87,7 +87,7 @@ func TestActionsBehindChannelEvents(t *testing.T) {
 			written[spec.Audit.Action] = true
 		}
 	}
-	for _, action := range []string{"shell.open", "plugin.install", "plugin.upgrade", "pat.issue", "install.issue"} {
+	for _, action := range []string{"shell.open", "plugin.install", "plugin.upgrade", "pat.issue", "install.issue", "join_key.create"} {
 		if !written[action] {
 			t.Errorf("no operation writes %s any more: its event is never told", action)
 		}

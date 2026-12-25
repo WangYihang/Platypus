@@ -51,6 +51,13 @@ const (
 	EnrollmentOutcomeRevoked                EnrollmentTokenOutcome = "revoked"
 	EnrollmentOutcomeMaxUsesReached         EnrollmentTokenOutcome = "max_uses_reached"
 	EnrollmentOutcomeBindingMachineMismatch EnrollmentTokenOutcome = "binding_machine_mismatch"
+
+	// Only of a join key.
+	EnrollmentOutcomeJoinOff           EnrollmentTokenOutcome = "join_off"
+	EnrollmentOutcomeNetworkNotAllowed EnrollmentTokenOutcome = "network_not_allowed"
+	// EnrollmentOutcomeRepeated: the same request came a short while ago; no
+	// second use was counted.
+	EnrollmentOutcomeRepeated EnrollmentTokenOutcome = "repeated"
 )
 
 // EnrollmentStatus is a view-only value derived from EnrollmentToken at
@@ -109,10 +116,15 @@ type EnrollmentTokenRepo struct {
 // The plaintext secret is hashed by the caller — we never want it
 // materialised here.
 func (r *EnrollmentTokenRepo) Create(ctx context.Context, p *EnrollmentToken) error {
-	autoApprove := 0
-	if p.AutoApprove {
-		autoApprove = 1
-	}
+	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
+		return insertEnrollmentToken(ctx, tx, p)
+	})
+}
+
+func insertEnrollmentToken(ctx context.Context, tx *sql.Tx, p *EnrollmentToken) error {
 	var expiresAt any
 	if p.ExpiresAt != nil {
 		t := p.ExpiresAt.UTC()
@@ -122,7 +134,7 @@ func (r *EnrollmentTokenRepo) Create(ctx context.Context, p *EnrollmentToken) er
 	if p.MaxUses != nil {
 		maxUses = *p.MaxUses
 	}
-	_, err := checkedExec(ctx, r.db, `
+	_, err := tx.ExecContext(ctx, `
 		INSERT INTO enrollment_tokens (
 			token_id, secret_hash, project_id, issued_by_user,
 			issued_at, expires_at, max_uses, uses,
@@ -135,7 +147,7 @@ func (r *EnrollmentTokenRepo) Create(ctx context.Context, p *EnrollmentToken) er
 		nullableString(p.BindingMachineID),
 		nullableString(p.BindingHostAlias),
 		nullableString(p.Description),
-		autoApprove,
+		boolToInt(p.AutoApprove),
 	)
 	return err
 }
@@ -154,14 +166,15 @@ func (r *EnrollmentTokenRepo) Get(ctx context.Context, tokenID string) (*Enrollm
 // newest first (then by id), and the cursor of the next page ("" on
 // the last). includeInactive=false hides revoked rows (expired and
 // used-up ones stay; callers filter by status in-app). Expired rows
-// are kept, so the list is paged in SQL.
+// are kept, so the list is paged in SQL. Join keys have a list of their own.
 func (r *EnrollmentTokenRepo) ListByProject(ctx context.Context, projectID string, includeInactive bool, page PageOpts) ([]*EnrollmentToken, string, error) {
 	q := `
 		SELECT token_id, secret_hash, project_id, issued_by_user, issued_at,
 		       expires_at, max_uses, uses, binding_machine_id,
 		       binding_host_alias, description, auto_approve, revoked, revoked_at,
 		       revoked_by_user, revoked_reason
-		  FROM enrollment_tokens WHERE project_id = ?`
+		  FROM enrollment_tokens WHERE project_id = ?
+		   AND NOT EXISTS (SELECT 1 FROM join_keys j WHERE j.token_id = enrollment_tokens.token_id)`
 	args := []any{projectID}
 	if !includeInactive {
 		q += ` AND revoked = 0`
@@ -178,12 +191,24 @@ func (r *EnrollmentTokenRepo) ListByProject(ctx context.Context, projectID strin
 		func(t *EnrollmentToken) []string { return []string{timeKey(t.IssuedAt), t.TokenID} })
 }
 
+// TokenUse is an attempt to use a token.
+type TokenUse struct {
+	TokenID   string
+	Secret    []byte
+	MachineID string
+	Now       time.Time
+	// What counts for a join key: where the request came from, and the hash of
+	// the public key that is to get a certificate, for AgentID.
+	IP      string
+	KeyHash string
+	AgentID string
+}
+
 // TryConsume checks a token and counts one use, in one statement, so that two
-// attempts cannot both take the last one. The outcome goes to the logs:
-// "success", "unknown_token", "invalid_secret", "expired", "revoked",
-// "max_uses_reached" or "binding_machine_mismatch". On success the returned
-// token already has the new count.
-func (r *EnrollmentTokenRepo) TryConsume(ctx context.Context, tokenID string, secret []byte, machineID string, now time.Time) (*EnrollmentToken, EnrollmentTokenOutcome, error) {
+// attempts cannot both take the last one. The outcome goes to the logs. On
+// success the returned token already has the new count; Join is set for a join
+// key.
+func (r *EnrollmentTokenRepo) TryConsume(ctx context.Context, u TokenUse) (*ConsumedToken, EnrollmentTokenOutcome, error) {
 	// BEGIN IMMEDIATE grabs a RESERVED lock up-front in SQLite, forcing
 	// concurrent writers to queue. This is how we make the
 	// compare-then-update sequence atomic without FOR UPDATE.
@@ -191,82 +216,94 @@ func (r *EnrollmentTokenRepo) TryConsume(ctx context.Context, tokenID string, se
 	if err != nil {
 		return nil, "", err
 	}
-	rollback := true
-	defer func() {
-		if rollback {
-			_ = tx.Rollback()
-		}
-	}()
+	defer func() { _ = tx.Rollback() }()
 
 	p, err := scanEnrollmentTokenSingle(tx.QueryRowContext(ctx, `
 		SELECT token_id, secret_hash, project_id, issued_by_user, issued_at,
 		       expires_at, max_uses, uses, binding_machine_id,
 		       binding_host_alias, description, auto_approve, revoked, revoked_at,
 		       revoked_by_user, revoked_reason
-		  FROM enrollment_tokens WHERE token_id = ?`, tokenID))
+		  FROM enrollment_tokens WHERE token_id = ?`, u.TokenID))
 	if errors.Is(err, ErrNotFound) {
 		return nil, EnrollmentOutcomeUnknownToken, nil
 	}
 	if err != nil {
 		return nil, "", err
 	}
-
-	// Classify without revealing which specific check failed to anyone but
-	// the audit log — callers should surface a single generic rejection to
-	// the agent. The ordering here matters only for audit clarity, not
-	// security (we continue to use constant-time compare below).
-	secretSum := sha256.Sum256(secret)
-	if subtle.ConstantTimeCompare(secretSum[:], p.SecretHash) != 1 {
-		return p, EnrollmentOutcomeInvalidSecret, nil
-	}
-	if p.Revoked {
-		return p, EnrollmentOutcomeRevoked, nil
-	}
-	if p.Expired(now) {
-		return p, EnrollmentOutcomeExpired, nil
-	}
-	if p.UsesExhausted() {
-		return p, EnrollmentOutcomeMaxUsesReached, nil
-	}
-	if p.BindingMachineID != "" && p.BindingMachineID != machineID {
-		return p, EnrollmentOutcomeBindingMachineMismatch, nil
+	c := &ConsumedToken{EnrollmentToken: p}
+	outcome, err := c.check(ctx, tx, u)
+	if err != nil || outcome != EnrollmentOutcomeSuccess {
+		return c, outcome, err
 	}
 
 	// Conditional UPDATE — double-guard against any lost race. If the row
 	// state changed between our read and this write (impossible under
 	// IMMEDIATE but cheap belt-and-braces), RowsAffected will be 0.
-	res, err := tx.ExecContext(ctx, `
+	n, err := execCount(ctx, tx, `
 		UPDATE enrollment_tokens
 		   SET uses = uses + 1
 		 WHERE token_id = ?
 		   AND revoked = 0
 		   AND (expires_at IS NULL OR expires_at > ?)
 		   AND (max_uses IS NULL OR uses < max_uses)`,
-		tokenID, now.UTC())
-	if err != nil {
-		return nil, "", err
-	}
-	n, err := res.RowsAffected()
+		u.TokenID, u.Now.UTC())
 	if err != nil {
 		return nil, "", err
 	}
 	if n == 0 {
-		return p, EnrollmentOutcomeMaxUsesReached, nil
+		return c, EnrollmentOutcomeMaxUsesReached, nil
+	}
+	if c.Join != nil {
+		if err := addJoinUse(ctx, tx, u); err != nil {
+			return nil, "", err
+		}
 	}
 	p.Uses++
-
-	if err := tx.Commit(); err != nil {
-		return nil, "", err
-	}
-	rollback = false
-	return p, EnrollmentOutcomeSuccess, nil
+	return c, EnrollmentOutcomeSuccess, tx.Commit()
 }
 
-// GiveBack takes back one use that TryConsume counted, for an enrollment
-// that then failed.
-func (r *EnrollmentTokenRepo) GiveBack(ctx context.Context, tokenID string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE enrollment_tokens SET uses = uses - 1 WHERE token_id = ? AND uses > 0`, tokenID)
-	return err
+// check says whether the token can be used, but for its count, which another
+// attempt may change. Callers should give the agent one generic refusal. The
+// order here only matters for the audit log.
+func (c *ConsumedToken) check(ctx context.Context, tx *sql.Tx, u TokenUse) (EnrollmentTokenOutcome, error) {
+	secretSum := sha256.Sum256(u.Secret)
+	if subtle.ConstantTimeCompare(secretSum[:], c.SecretHash) != 1 {
+		return EnrollmentOutcomeInvalidSecret, nil
+	}
+	var err error
+	if c.Join, err = joinKeyOf(ctx, tx, c.TokenID); err != nil && !errors.Is(err, ErrNotFound) {
+		return "", err
+	}
+	if c.Revoked {
+		return EnrollmentOutcomeRevoked, nil
+	}
+	if c.Join != nil {
+		if outcome, err := c.checkJoin(ctx, tx, u); err != nil || outcome != EnrollmentOutcomeSuccess {
+			return outcome, err
+		}
+	}
+	if c.Expired(u.Now) {
+		return EnrollmentOutcomeExpired, nil
+	}
+	if c.UsesExhausted() {
+		return EnrollmentOutcomeMaxUsesReached, nil
+	}
+	if c.BindingMachineID != "" && c.BindingMachineID != u.MachineID {
+		return EnrollmentOutcomeBindingMachineMismatch, nil
+	}
+	return EnrollmentOutcomeSuccess, nil
+}
+
+// GiveBack takes back the use that TryConsume counted for agentID, whose
+// enrollment then failed.
+func (r *EnrollmentTokenRepo) GiveBack(ctx context.Context, tokenID, agentID string) error {
+	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM join_uses WHERE token_id = ? AND agent_id = ?`, tokenID, agentID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE enrollment_tokens SET uses = uses - 1 WHERE token_id = ? AND uses > 0`, tokenID)
+		return err
+	})
 }
 
 // Revoke marks a token revoked. Idempotent — revoking twice is a no-op.

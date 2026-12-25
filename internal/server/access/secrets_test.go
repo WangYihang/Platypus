@@ -14,6 +14,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/WangYihang/Platypus/internal/joinkey"
 	"github.com/WangYihang/Platypus/internal/log"
 )
 
@@ -39,6 +40,7 @@ func (l *lockedBuffer) String() string {
 // Afterwards none is in a log line, a span, the activity log, an answer to
 // somebody else or, readable, in the database.
 func TestSecretsStayWhereTheyBelong(t *testing.T) {
+	knowServerKey(t)
 	var logged lockedBuffer
 	log.SetLevel("debug")
 	log.SetHandler(slog.NewJSONHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
@@ -106,6 +108,9 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 		t.Fatalf("no channel: %v", channel)
 	}
 	keep("enrollment token", "token", call(http.MethodPost, project+"/pat-tokens", root, map[string]any{"description": "d"}))
+	joinKey, err := joinkey.Parse(keep("join key", "text", call(http.MethodPost, project+"/join-keys", root, map[string]any{"server_endpoint": "localhost:443", "include_server": true})))
+	must(t, err)
+	_, secrets["token in the join key"], _ = strings.Cut(joinKey.Token, ".")
 	install := keep("install link", "download_token", call(http.MethodPost, project+"/install-artifacts", root, map[string]any{"server_endpoint": "localhost:443"}))
 	call(http.MethodGet, "/api/v1/install/"+install, "", nil)
 	invitation := keep("invitation", "secret", call(http.MethodPost, "/api/v1/account-links", root, map[string]any{"recipient": "Ann", "role": "viewer"}))
@@ -124,7 +129,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 		fmt.Fprintf(&traced, "%s %v %v %v\n", sp.Name, sp.Attributes, sp.Events, sp.Status)
 	}
 	places["traces"] = traced.String()
-	for _, path := range []string{"/api/v1/activities?limit=200", "/api/v1/users", "/api/v1/account-links", "/api/v1/account/pat", "/api/v1/auth/sessions", "/api/v1/admin/settings", project + "/secrets", project + "/alert_channels", project + "/pat-tokens", project + "/install-artifacts"} {
+	for _, path := range []string{"/api/v1/activities?limit=200", "/api/v1/users", "/api/v1/account-links", "/api/v1/account/pat", "/api/v1/auth/sessions", "/api/v1/admin/settings", project + "/secrets", project + "/alert_channels", project + "/pat-tokens", project + "/join-keys", project + "/install-artifacts"} {
 		w := s.do(http.MethodGet, path, root, "")
 		if w.Code != http.StatusOK {
 			t.Errorf("%s: %d", path, w.Code)

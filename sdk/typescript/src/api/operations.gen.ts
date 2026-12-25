@@ -484,6 +484,16 @@ export class Operations {
     }
 
     /**
+     * Create a join key
+     * A new host that has it joins the project by itself, approved, with
+     * platypus-agent join. The key is in the answer and is shown only this once.
+     * Needs hosts:enroll, and projects:settings for a tag that decides which hosts a member sees.
+     */
+    createJoinKey(pid: string, body: t.CreateJoinKeyRequest): Promise<t.CreatedJoinKey> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/join-keys`, { body });
+    }
+
+    /**
      * Let a user set a new password with a link
      * It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
      * is used; then the user is signed out everywhere and their tokens are revoked. A
@@ -1378,6 +1388,15 @@ export class Operations {
     }
 
     /**
+     * Whether hosts can join a project with a key
+     * Needs projects:read. search says whether the hosts of the project answer new
+     * hosts in their network; without it a key needs the server's address.
+     */
+    getJoinPolicy(pid: string): Promise<t.JoinPolicy> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/join_policy`);
+    }
+
+    /**
      * Get the newer version of the server, if one is out
      * The server asks GitHub once a day, unless the setting updates.notice is off.
      * The version is empty when there is none or it was hidden. security says that this
@@ -2125,6 +2144,14 @@ export class Operations {
      */
     listIssuedCerts(pid: string, query?: ListIssuedCertsQuery): Promise<{ certs?: t.IssuedCertItem[]; next_cursor?: string }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/certs`, { query });
+    }
+
+    /**
+     * List join keys
+     * Newest first, without the keys themselves. Needs hosts:enroll.
+     */
+    listJoinKeys(pid: string, query?: ListJoinKeysQuery): Promise<{ keys?: t.JoinKey[]; next_cursor?: string }> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/join-keys`, { query });
     }
 
     /**
@@ -3068,6 +3095,14 @@ export class Operations {
     }
 
     /**
+     * Revoke a join key
+     * No host can join with it any more; those that did stay. Needs hosts:enroll.
+     */
+    revokeJoinKey(pid: string, kid: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/join-keys/${encodeURIComponent(kid)}`);
+    }
+
+    /**
      * Revoke one of your personal access tokens
      * Also answers 204 when there is no such token. Needs a signed-in session: a
      * token can revoke only itself.
@@ -3319,6 +3354,15 @@ export class Operations {
      */
     setInventoryPolicy(pid: string, body: t.SetInventoryPolicyRequest): Promise<t.InventoryPolicyView> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/policy`, { body });
+    }
+
+    /**
+     * Let hosts join a project with a key
+     * Switching it off refuses all join keys; they work again when it is switched on.
+     * Needs projects:settings.
+     */
+    setJoinPolicy(pid: string, body: t.JoinPolicyRequest): Promise<t.JoinPolicy> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/join_policy`, { body });
     }
 
     /**
@@ -4696,6 +4740,14 @@ export interface ListInventoryChangesQuery {
 export interface ListIssuedCertsQuery {
     /** false: also revoked and expired ones (default true) */
     active?: boolean;
+    /** Page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
+}
+
+/** What listJoinKeys can be asked for. */
+export interface ListJoinKeysQuery {
     /** Page size (default 50, max 200) */
     limit?: number;
     /** next_cursor of the previous page */

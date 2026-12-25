@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -184,15 +185,20 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 	if len(req.CsrPem) == 0 {
 		return nil, enrollFail(http.StatusBadRequest, "enroll: csr_pem required")
 	}
-	if err := pki.CheckCSR(req.CsrPem); err != nil {
+	key, err := pki.CSRKey(req.CsrPem)
+	if err != nil {
 		return nil, enrollFail(http.StatusBadRequest, "enroll: %s", err)
 	}
 	// AgentPubKey stays empty: the certificate is issued from the CSR
 	// (enroll_agent), so the leaf carries the URI SAN bindings and the
 	// CSR signature is verified.
-	rctx := enrollment.RedeemContext{ClientIP: c.ClientIP(), MachineID: cmp.Or(req.TokenMachineId, req.MachineId), Hostname: req.Hostname}
+	rctx := enrollment.RedeemContext{
+		ClientIP: c.ClientIP(), MachineID: cmp.Or(req.TokenMachineId, req.MachineId), Hostname: req.Hostname, KeyHash: storage.JoinKeyHash(key),
+	}
 	agent, redeemed, err := authn.RedeemEnrollmentToken(c.Request.Context(), h.enroll, req.Pat, rctx)
 	switch {
+	case errors.Is(err, authn.ErrEnrollmentRejected) && redeemed.Join != nil:
+		return nil, enrollFail(http.StatusUnauthorized, "%s", joinRefusal(redeemed.Outcome, c.ClientIP()))
 	case errors.Is(err, authn.ErrEnrollmentRejected):
 		return nil, enrollFail(http.StatusUnauthorized, "enroll: PAT rejected: %s", rejection(redeemed.Outcome, rctx.MachineID))
 	case err != nil:
@@ -208,19 +214,46 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 	}
 	out, err := h.ops.EnrollAgent.Do(c.Request.Context(), caller, &operations.EnrollAgentRequest{Redeemed: redeemed, Enroll: req})
 	if err != nil {
+		if redeemed.Repeated() { // nothing was used
+			return nil, enrollFail(operations.HTTPStatus(err), "%s", err.Error())
+		}
 		// Also when the agent has gone meanwhile.
 		if err := h.enroll.GiveBackToken(context.WithoutCancel(c.Request.Context()), redeemed); err != nil {
 			log.Warn("enroll: give back token: agent=%s err=%v", redeemed.AgentID, err)
 		}
 		return nil, enrollFail(operations.HTTPStatus(err), "%s", err.Error())
 	}
-	return &v2pb.EnrollResponse{
+	resp := &v2pb.EnrollResponse{
 		CertPem:         []byte(out.Cert.CertPEM),
 		CaPem:           []byte(out.Cert.CAPem),
 		AgentId:         redeemed.AgentID,
 		ProjectId:       redeemed.ProjectID,
 		CertExpiresUnix: out.Cert.NotAfter.Unix(),
-	}, nil
+	}
+	if redeemed.Join != nil {
+		resp.ServerEndpoint, resp.TlsCaPem = redeemed.Join.ServerEndpoint, core.InstallTLSCA()
+	}
+	return resp, nil
+}
+
+// joinRefusal says why a join key was refused, to a person at the new host.
+func joinRefusal(outcome, ip string) string {
+	switch storage.EnrollmentTokenOutcome(outcome) {
+	case storage.EnrollmentOutcomeRevoked:
+		return "the join key was revoked"
+	case storage.EnrollmentOutcomeExpired:
+		return "the join key has expired"
+	case storage.EnrollmentOutcomeMaxUsesReached:
+		return "the join key was used for as many hosts as it allows"
+	case storage.EnrollmentOutcomeJoinOff:
+		return "joining with a key is switched off in the project"
+	case storage.EnrollmentOutcomeNetworkNotAllowed:
+		return "the join key does not allow hosts from " + ip
+	case storage.EnrollmentOutcomeRepeated:
+		return "this request is too old to be answered again"
+	default:
+		return "the join key is not valid"
+	}
 }
 
 // rejection says why a token was refused. Agents print it as it is.

@@ -212,6 +212,15 @@ message RelayHosts {
   // New hosts, which have no certificate yet, that this host lets through to
   // the server.
   repeated RelayTicket tickets = 6;
+  // Join keys of the project (#680, docs/design/join-key.md): a new host that
+  // proves to have one may enroll through this host.
+  repeated RelayDoor doors = 7;
+}
+
+// RelayDoor follows from the secret of a join key, not the other way round.
+message RelayDoor {
+  bytes door = 1;
+  uint32 seconds_left = 2;
 }
 
 // RelayTicket is in an install command.

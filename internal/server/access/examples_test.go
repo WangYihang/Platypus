@@ -33,6 +33,7 @@ var needsMore = map[string]string{
 	"bulk_task_restore":      "a task of this kind keeps no old files",
 	"accept_file_group":      "nothing to accept",
 	"add_project_member":     "No user was added",
+	"create_join_key":        "is not a hostname this server answers agents on",
 	"inspect_plugin":         "manifest_b64",
 	"install_plugin":         "manifest_b64",
 	"issue_install_artifact": "is not a hostname this server answers agents on",

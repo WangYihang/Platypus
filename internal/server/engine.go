@@ -434,6 +434,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
 	api.RegisterV1DesktopRoutes(rest, rbac, operations.NewDesktops(db, agentLinkSvc, settingsReg, tunnels, recMgr), shared)
 	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
+	api.RegisterV1JoinKeyRoutes(rest, rbac, api.JoinKeyDeps{DB: db, Enrollment: enrollSvc, Settings: settingsReg, AllowedHosts: allowAgentHost})
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,

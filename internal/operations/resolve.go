@@ -190,6 +190,7 @@ const (
 	// ObjectEnrollmentToken is an enrollment token; the routes have
 	// always called them "pat" (the /pat-tokens URL).
 	ObjectEnrollmentToken = "pat"
+	ObjectJoinKey         = "join key"
 	ObjectInstallArtifact = "install artifact"
 	ObjectPreset          = "preset"
 	ObjectAlert           = "alert"
@@ -356,6 +357,15 @@ func (s *Service) enrollmentObjectByID(ctx context.Context, ref *ObjectRef) (str
 		t, err := s.db.EnrollmentTokens().Get(ctx, ref.ID)
 		if err != nil {
 			return "", nil, lookupError(err, ref.Kind, "get pat")
+		}
+		return t.ProjectID, t, nil
+	case ObjectJoinKey:
+		if _, err := s.db.EnrollmentTokens().JoinKeyOf(ctx, ref.ID); err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get join key")
+		}
+		t, err := s.db.EnrollmentTokens().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "get join key")
 		}
 		return t.ProjectID, t, nil
 	case ObjectInstallArtifact:

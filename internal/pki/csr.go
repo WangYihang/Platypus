@@ -41,10 +41,14 @@ func (s *Service) IssueAgentLeafFromCSR(ctx context.Context, in CSRInput) (*Issu
 	})
 }
 
-// CheckCSR reports whether a certificate can be issued for a CSR.
-func CheckCSR(csrPEM []byte) error {
-	_, err := parseCSRAndExtractPubkey(csrPEM)
-	return err
+// CSRKey returns the key of a CSR for which a certificate can be issued, as
+// issued_certs has it.
+func CSRKey(csrPEM []byte) (string, error) {
+	pub, err := parseCSRAndExtractPubkey(csrPEM)
+	if err != nil {
+		return "", err
+	}
+	return PublicKeyPEM(pub)
 }
 
 // parseCSRAndExtractPubkey decodes a PEM CSR, checks the signature,

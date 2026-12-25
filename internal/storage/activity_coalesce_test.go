@@ -137,6 +137,7 @@ var nonCoalescibleActions = []string{
 	"file.chmod", "file.delete", "file.mkdir", "file.read", "file.rename",
 	"host.approve", "host.archive", "host.reject", "host.restore",
 	"install.issue", "install.revoke",
+	"join_key.create", "join_key.revoke",
 	"new_version.hide",
 	"pat.issue", "pat.redeem", "pat.redeem_failed", "pat.revoke",
 	"project.ai_summaries.disable", "project.ai_summaries.enable",
