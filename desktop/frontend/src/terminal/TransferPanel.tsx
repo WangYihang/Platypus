@@ -1,5 +1,6 @@
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 
+import CornerPanel from "@/components/CornerPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatBytes } from "@/lib/format";
@@ -23,47 +24,10 @@ interface Props {
 // progress, over the corner of its terminal.
 export default function TransferPanel({ view, transfer, onLeave }: Props) {
     const t = useT();
-    const panel = useRef<HTMLDivElement | null>(null);
     const picker = useRef<HTMLInputElement | null>(null);
 
-    // The panel takes the keyboard from its terminal, not from another
-    // part of the page, and keeps it when a button goes away. No button
-    // has the focus at first: keys typed ahead must not accept a file.
-    useEffect(() => {
-        const el = panel.current;
-        const active = document.activeElement;
-        if (active === document.body || el?.parentElement?.contains(active)) el?.focus();
-        // A new step may have taken the button with the focus away.
-        // oxlint-disable-next-line react/exhaustive-effect-dependencies
-    }, [view.step]);
-
-    // A layout effect ends while the panel is still in the page.
-    const leave = useRef(onLeave);
-    useLayoutEffect(() => {
-        const el = panel.current;
-        const onEnd = leave.current;
-        return () => {
-            if (el?.contains(document.activeElement)) onEnd();
-        };
-    }, []);
-
-    const onKeyDown = (e: KeyboardEvent) => {
-        const ctrlC = e.ctrlKey && e.key === "c" && !window.getSelection()?.toString();
-        if (e.key !== "Escape" && !ctrlC) return;
-        e.preventDefault();
-        e.stopPropagation();
-        transfer.cancel();
-    };
-
     return (
-        <div
-            ref={panel}
-            role="dialog"
-            aria-label={t("terminal:transfer.title")}
-            tabIndex={-1}
-            onKeyDown={onKeyDown}
-            className="absolute top-2 right-2 z-10 flex w-80 max-w-[calc(100%-1rem)] flex-col gap-3 rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-md outline-none focus-visible:border-ring"
-        >
+        <CornerPanel label={t("terminal:transfer.title")} step={view.step} onCancel={() => transfer.cancel()} onLeave={onLeave}>
             <Content view={view} />
             <div className="flex justify-end gap-2">
                 <Button size="sm" variant="ghost" onClick={() => transfer.cancel()}>
@@ -90,7 +54,7 @@ export default function TransferPanel({ view, transfer, onLeave }: Props) {
                     </>
                 )}
             </div>
-        </div>
+        </CornerPanel>
     );
 }
 

@@ -76,7 +76,7 @@ func (s *Session) handshake(ctx context.Context) error {
 	if s.connect, err = readTPKT(s.fromB, browserSide); err != nil {
 		return err
 	}
-	s.size, err = readConnect(s.connect)
+	s.size, err = readConnect(s.connect, s.client)
 	return err
 }
 

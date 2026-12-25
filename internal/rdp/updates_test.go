@@ -214,7 +214,7 @@ func TestScreenSize(t *testing.T) {
 // A desktop may begin again as often as it likes, but each time costs as much as
 // the picture that it clears, and no new memory.
 func TestBeginAgain(t *testing.T) {
-	s := NewSession(nil, nil, nil)
+	s := NewSession(nil, nil, "", nil)
 	s.Record(&watcher{t: t})
 	s.updates.pace = newPace(t.Context())
 	s.updates.pace.limit.SetLimit(0) // so that nothing comes back with time

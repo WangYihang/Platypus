@@ -15,6 +15,8 @@ import (
 type HostUser struct {
 	decided bool
 	name    string
+	// signedIn: name is signed in at a desktop of Windows.
+	signedIn bool
 }
 
 // AsAgent is the agent's own user, often root: for a global admin, a role that
@@ -24,6 +26,26 @@ func AsAgent() HostUser { return HostUser{decided: true} }
 // AsSigned is the user of the host that a URL signed by the server names, "" for
 // the agent's own.
 func AsSigned(name string) HostUser { return HostUser{decided: true, name: name} }
+
+// AsPlace is the user of the host whom files belong to that somebody dropped on a
+// terminal or a desktop there. The agent said who it is, and h has to allow it:
+// a role that names a user lets nobody work as another one, nor as the agent,
+// which is name "".
+func (h HostUser) AsPlace(name string, signedIn bool) (HostUser, error) {
+	switch {
+	case !h.decided:
+		return h, nil
+	case h.name == "":
+		return HostUser{decided: true, name: name, signedIn: signedIn}, nil
+	case h.name == name && !signedIn:
+		return h, nil
+	}
+	return HostUser{}, OtherHostUser(h)
+}
+
+// SignedIn says that Name is signed in at a desktop of Windows, which is where
+// the agent has their rights from.
+func (h HostUser) SignedIn() bool { return h.signedIn }
 
 // Decided is false for the zero value.
 func (h HostUser) Decided() bool { return h.decided }

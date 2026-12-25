@@ -2521,6 +2521,35 @@ type DocProblem struct {
 	Value      string `json:"value,omitzero"`
 }
 
+type DropPlaceJSON struct {
+	// For fs_upload_start: it writes as this user.
+	DropTicket string `json:"drop_ticket"`
+	// Empty if it is not known: ask for it.
+	Folder string `json:"folder"`
+	// Empty if the files will be of the user of the agent, or of whom the role names.
+	User string `json:"user"`
+}
+
+type DropPlacesJSON struct {
+	AgentID string `json:"agent_id"`
+	// For fs_upload_start: it writes as this user.
+	DropTicket string `json:"drop_ticket"`
+	// Empty if it is not known: ask for it.
+	Folder string `json:"folder"`
+	OS     string `json:"os"`
+	// Who is signed in at a desktop, to choose from.
+	People []DropPlaceJSON `json:"people,omitzero"`
+	// What runs in the terminal instead of a shell.
+	Program string `json:"program,omitzero"`
+	// False: ask the person for the folder.
+	Sure bool `json:"sure"`
+	// Empty if the files will be of the user of the agent, or of whom the role names.
+	User string `json:"user"`
+	// Why it is not sure: program, container, folder, folder_gone, windows,
+	// system, server_of_system, signed_out, old_agent, other_user.
+	Why string `json:"why,omitzero"`
+}
+
 type Effective struct {
 	Settings []EffectiveSetting `json:"settings"`
 	// sshd: printed by sshd -T. derived: worked out from the files, without
@@ -7457,20 +7486,22 @@ type TopologyTraffic struct {
 }
 
 type TransferItem struct {
-	BytesTransferred int64    `json:"bytes_transferred"`
-	Direction        string   `json:"direction"`
-	ErrorMessage     string   `json:"error_message,omitzero"`
-	FinishedAt       string   `json:"finished_at,omitzero"`
-	Format           string   `json:"format"`
-	HostID           string   `json:"host_id"`
-	HostName         string   `json:"host_name,omitzero"`
-	ID               string   `json:"id"`
-	Kind             string   `json:"kind"`
-	Paths            []string `json:"paths"`
-	ProjectID        string   `json:"project_id"`
-	StartedAt        string   `json:"started_at"`
-	Status           string   `json:"status"`
-	TotalBytes       int64    `json:"total_bytes"`
+	BytesTransferred int64  `json:"bytes_transferred"`
+	Direction        string `json:"direction"`
+	ErrorMessage     string `json:"error_message,omitzero"`
+	FinishedAt       string `json:"finished_at,omitzero"`
+	Format           string `json:"format"`
+	HostID           string `json:"host_id"`
+	HostName         string `json:"host_name,omitzero"`
+	ID               string `json:"id"`
+	Kind             string `json:"kind"`
+	// Origin is terminal or desktop for a file that was dropped there.
+	Origin     string   `json:"origin,omitzero"`
+	Paths      []string `json:"paths"`
+	ProjectID  string   `json:"project_id"`
+	StartedAt  string   `json:"started_at"`
+	Status     string   `json:"status"`
+	TotalBytes int64    `json:"total_bytes"`
 	// Upload is set for an upload in parts that has not ended.
 	Upload    *TransferUpload `json:"upload,omitzero"`
 	UserID    string          `json:"user_id"`
@@ -7726,10 +7757,19 @@ type UploadPositionJSON struct {
 }
 
 type UploadStartBody struct {
+	// Instead of path: the transfer ID of your upload that has ended. This one is
+	// for the same path and the same user of the host.
+	Again *string `json:"again,omitzero"`
+	// From drop_place: writes as the user of the host that it is for.
+	DropTicket *string `json:"drop_ticket,omitzero"`
 	// Name of the file on your side, to recognise it when you go on.
 	FileName *string `json:"file_name,omitzero"`
+	// Instead of path: a folder on the host, and the file in it, with / between
+	// folders. The names in it are checked.
+	Folder *string `json:"folder,omitzero"`
 	// Create missing directories.
-	Mkdirs *bool `json:"mkdirs,omitzero"`
+	Mkdirs *bool   `json:"mkdirs,omitzero"`
+	Name   *string `json:"name,omitzero"`
 	// Absolute path on the host.
 	Path string `json:"path"`
 	// Replace the file if there is one.

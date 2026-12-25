@@ -129,7 +129,7 @@ func asUser(as authz.HostUser, typ v2pb.StreamType, metadata []byte) (v2pb.Strea
 	case !slices.Contains(streamsAsUser, typ):
 		return 0, nil, fmt.Errorf("core: %s is not done as a user of the host", typ)
 	}
-	wrapped, err := proto.Marshal(&v2pb.AsUserRequest{User: as.Name(), Type: typ, Metadata: metadata})
+	wrapped, err := proto.Marshal(&v2pb.AsUserRequest{User: as.Name(), Type: typ, Metadata: metadata, SignedIn: as.SignedIn()})
 	return v2pb.StreamType_STREAM_TYPE_AS_USER, wrapped, err
 }
 

@@ -20,6 +20,8 @@ export function useTransfers(focusTerminal: () => void): {
     panel: ReactNode;
     onMessage: (message: Message, send: SendTransfer) => void;
     stop: () => void;
+    /** Gives files to the rz that waits for them, if one does. */
+    choose?: (files: File[]) => void;
 } {
     const [view, setView] = useState<TransferView | null>(null);
     // Announced by screen readers; the terminal shows it too.
@@ -60,5 +62,6 @@ export function useTransfers(focusTerminal: () => void): {
             </span>
         </>
     );
-    return { panel, onMessage, stop };
+    const choose = loaded && view?.step === "pick" ? (files: File[]) => loaded.transfer.choose(view.id, files) : undefined;
+    return { panel, onMessage, stop, choose };
 }

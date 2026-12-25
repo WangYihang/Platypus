@@ -12,6 +12,7 @@ interface Texts {
     common: typeof import("./locales/en-US/common.json");
     desktop: typeof import("./locales/en-US/desktop.json");
     diskSpace: typeof import("./locales/en-US/diskSpace.json");
+    drop: typeof import("./locales/en-US/drop.json");
     enrollment: typeof import("./locales/en-US/enrollment.json");
     files: typeof import("./locales/en-US/files.json");
     hardware: typeof import("./locales/en-US/hardware.json");

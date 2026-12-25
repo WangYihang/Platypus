@@ -69,6 +69,8 @@ func uploadStepError(err error) error {
 		return Errorf(apierror.CodeConflict, "%s", msg)
 	case "unsupported_type":
 		return uploadNeedsUpgrade()
+	case "target_changed": // of a start with exact
+		return Errorf(apierror.CodeConflict, "the folder was replaced, or a link is in the way: %s", msg)
 	case "unknown_upload", "parts_lost", "checksum":
 		return Errorf(apierror.CodeGone, "%s", msg)
 	}

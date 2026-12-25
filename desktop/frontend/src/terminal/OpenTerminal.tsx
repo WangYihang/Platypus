@@ -11,6 +11,7 @@ export default function OpenTerminal({ shell, focus }: { shell: ShellEntry; focu
             shellId={shell.id}
             projectID={shell.projectID}
             sessionHash={shell.host.agent_id ?? ""}
+            host={shell.host.hostname ?? shell.label}
             shell={shell.shell}
             container={shell.container?.id}
             focus={focus}

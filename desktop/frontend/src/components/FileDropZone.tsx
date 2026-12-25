@@ -17,7 +17,11 @@ interface Props {
      * caller doesn't need to know about the DnD API. Empty drops
      * (no files in the transfer) skip the callback.
      */
-    onDrop: (files: File[]) => void;
+    onDrop: (files: File[], data: DataTransfer) => void;
+    /** Fired when files come over the zone. */
+    onEnter?: () => void;
+    /** What stands over it then, if not the usual text. */
+    message?: ReactNode;
     /** When true the overlay never appears and drops are ignored. */
     disabled?: boolean;
 }
@@ -29,7 +33,7 @@ interface Props {
  * Enter and leave are counted, as every child fires its own; a boolean would flicker.
  * dragOver needs preventDefault, or the browser opens the file.
  */
-export default function FileDropZone({ children, onDrop, disabled }: Props) {
+export default function FileDropZone({ children, onDrop, onEnter, message, disabled }: Props) {
     const t = useT();
     const [active, setActive] = useState(false);
     const counter = useRef(0);
@@ -51,8 +55,9 @@ export default function FileDropZone({ children, onDrop, disabled }: Props) {
             ev.preventDefault();
             counter.current += 1;
             setActive(true);
+            if (counter.current === 1) onEnter?.();
         },
-        [disabled, isFileDrag],
+        [disabled, isFileDrag, onEnter],
     );
 
     const handleOver = useCallback(
@@ -95,7 +100,7 @@ export default function FileDropZone({ children, onDrop, disabled }: Props) {
                     if (f) files.push(f);
                 }
             }
-            if (files.length > 0) onDrop(files);
+            if (files.length > 0) onDrop(files, ev.dataTransfer);
         },
         [disabled, isFileDrag, onDrop],
     );
@@ -135,7 +140,7 @@ export default function FileDropZone({ children, onDrop, disabled }: Props) {
                             fontWeight: 500,
                         }}
                     >
-                        {t("common:dropFiles")}
+                        {message ?? t("common:dropFiles")}
                     </div>
                 </div>
             ) : null}

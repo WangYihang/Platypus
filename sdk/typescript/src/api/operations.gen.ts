@@ -655,6 +655,16 @@ export class Operations {
     }
 
     /**
+     * Find where files belong that you drop on your terminal or desktop
+     * The folder of the shell in front of the terminal, or the download folder of who is
+     * signed in at the desktop. Only for the sign-in that opened it: guests cannot. Upload with fs_upload_start, with
+     * folder, name and drop_ticket. Needs files:write.
+     */
+    dropPlace(pid: string, id: string): Promise<t.DropPlacesJSON> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/shared/${encodeURIComponent(id)}/drop`);
+    }
+
+    /**
      * Turn a plugin on or off
      * A plugin that is off stays installed. Needs plugins:manage.
      */

@@ -263,6 +263,7 @@ type Service struct {
 	FsScan         *Op[HostFilesRequest, HostFiles]
 	FsUpload       *Op[HostFilesRequest, HostFiles]
 	FsPreviewToken *Op[HostFilesRequest, HostGrant]
+	DropPlace      *Op[DropRequest, DropPlaces]
 
 	// What uses the space of a file system.
 	GetHostDiskSpace    *Op[HostDiskSpaceRequest, HostDiskSpace]
@@ -720,6 +721,7 @@ func New(d Deps) *Service {
 	s.registerFiles()
 	s.registerFileRPCs()
 	s.registerFileStreams()
+	s.registerDropPlace()
 	s.registerDiskSpace()
 	s.registerLogSearch()
 	s.registerTransfers()

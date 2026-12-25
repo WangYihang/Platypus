@@ -1,0 +1,56 @@
+{
+    "over": {
+        "to": "松开即可上传到 <path>{{folder}}</path>",
+        "downloads": "松开即可上传到 {{user}} 的“下载”文件夹",
+        "owner": "文件将归 {{user}} 所有",
+        "looking": "正在查找文件夹…",
+        "ask": "松开后选择文件夹",
+        "rz": "松开即可把文件交给正在等待的命令"
+    },
+    "button": "上传文件",
+    "folder": "{{host}} 上的文件夹",
+    "title_other": "把 {{count}} 个文件上传到哪个文件夹？",
+    "who": "这是谁的桌面？",
+    "whoText": "Platypus 无法确定是谁登录了这个桌面。文件会存到你选择的人的“下载”文件夹，并归其所有。",
+    "elsewhere": "其他文件夹",
+    "owner": "文件将归 {{user}} 所有。",
+    "upload_other": "上传 {{count}} 个文件",
+    "why": {
+        "program": "终端里正在运行 {{program}}，Platypus 无法确定当前文件夹。文件只能上传到 {{host}}，不会到它所连接的主机或容器里。",
+        "unknown": "Platypus 无法确定当前文件夹。文件会上传到 {{host}}。",
+        "container": "这个终端在容器里。文件会上传到容器所在的主机 {{host}}，不会进入容器。",
+        "folderGone": "终端所在的文件夹已不存在。",
+        "system": "在这个系统上，Platypus 无法读取终端当前的文件夹。",
+        "server": "Platypus 无法确定这是谁的桌面。文件会上传到 {{host}}。",
+        "signedOut": "这个桌面目前没有人登录。",
+        "oldAgent": "{{host}} 上的 agent 版本太旧，无法得知当前文件夹。请升级 agent，或在这里选择文件夹。",
+        "otherUser": "这属于 {{host}} 上的另一个用户。你的角色在主机上以 {{user}} 的身份操作，请选择 {{user}} 可以写入的文件夹。"
+    },
+    "running": "正在上传到 <path>{{folder}}</path>",
+    "done": "已上传到 <path>{{folder}}</path>",
+    "ended": "已结束：{{n}} 个文件中上传了 {{done}} 个",
+    "state": {
+        "waiting": "等待中",
+        "skipped": "已跳过",
+        "canceled": "已取消",
+        "checking": "正在校验"
+    },
+    "progress": "{{done}} / {{size}}",
+    "more_other": "还有 {{count}} 个文件在等待",
+    "uploadedMany_other": "已上传 {{count}} 个文件",
+    "exists": "“{{name}}”已存在",
+    "existsText": "大小 {{size}}，修改时间：<time/>。要替换吗？",
+    "existsPlain": "要替换吗？",
+    "same_other": "对其余 {{count}} 个文件也这样处理",
+    "skip": "跳过",
+    "replace": "替换",
+    "copyPath": "复制路径",
+    "close": "关闭",
+    "error": {
+        "tooMany": "一次最多上传 {{n}} 个文件",
+        "empty": "其中没有文件",
+        "unreadable": "无法读取拖入的内容：{{error}}",
+        "forbidden": "你不能向这台主机上传文件。你的角色需要 files:write 权限。",
+        "notFound": "Platypus 找不到文件夹：{{error}}"
+    }
+}

@@ -55,9 +55,16 @@ func shared(kind, packed byte, p []byte) []byte {
 	return controlled(controlData, make([]byte, 8), []byte{kind, packed, 0, 0}, p)
 }
 
+func utf16le(s string) (out []byte) {
+	for _, r := range s {
+		out = append(out, le16(int(r))...)
+	}
+	return out
+}
+
 // connectMessage asks for a size and channels.
 func connectMessage(width, height, channels int, more ...byte) []byte {
-	core := slices.Concat(le16(blockCore, 12), le32(0x80004), le16(width, height))
+	core := slices.Concat(le16(blockCore, 56), le32(0x80004), le16(width, height), make([]byte, 12), utf16le("the computer 15"), le16(0))
 	blocks := slices.Concat(core, le16(blockChannels, 8+12*channels), le32(channels), make([]byte, 12*channels), more)
 	return tpkt(dataHead, []byte{mcsConnect, 0x65}, []byte("..Duca"), []byte{byte(len(blocks))}, blocks)
 }
@@ -223,7 +230,7 @@ func start(t testing.TB, w windows, x224, connect []byte, check func(context.Con
 	t.Cleanup(func() { _ = errors.Join(near.Close(), page.Close(), browser.Close()) })
 	go w.serve(t, desktop)
 	go signIn(t, page, x224, connect)
-	s := NewSession(browser, near, check)
+	s := NewSession(browser, near, "", check)
 	size, err := s.Handshake()
 	if err == nil {
 		same(t, rfb.Screen{Width: 800, Height: 600}, size)
@@ -287,7 +294,7 @@ func TestSession(t *testing.T) {
 
 func TestInput(t *testing.T) {
 	r := &typist{watcher: &watcher{t: t}}
-	s := NewSession(nil, nil, nil)
+	s := NewSession(nil, nil, "", nil)
 	s.Record(r)
 	fast := func(events int, p ...[]byte) error {
 		body := slices.Concat(p...)
@@ -380,7 +387,7 @@ func TestSilentDesktop(t *testing.T) {
 	browser, page := net.Pipe()
 	defer func() { _ = errors.Join(desktop.Close(), page.Close()) }()
 	go signIn(t, page, goodRequest, nil)
-	_, err := NewSession(browser, near, accept).Handshake()
+	_, err := NewSession(browser, near, "", accept).Handshake()
 	if err == nil || !strings.Contains(err.Error(), "longer than") {
 		t.Fatal(err)
 	}
@@ -398,7 +405,7 @@ func FuzzFromDesktop(f *testing.F) {
 	f.Add(onChannel(mcsFromDesktop, shared(dataUpdate, 0, le16(updateBitmap, 0))))
 	f.Add(windowsBytes(f)[:2000])
 	f.Fuzz(func(t *testing.T, p []byte) {
-		s := NewSession(endless{nil, io.Discard}, nil, nil)
+		s := NewSession(endless{nil, io.Discard}, nil, "", nil)
 		s.Record(&watcher{t: t})
 		s.fromD = bufReader(slices.Concat(demandMessage(100, 70), p))
 		if s.fromDesktop() == nil {
@@ -412,7 +419,7 @@ func FuzzFromBrowser(f *testing.F) {
 	f.Add(slices.Concat(infoMessage(0, 0), confirmMessage, []byte{4, 4, 0, 0x1e}))
 	f.Add(connectMessage(800, 600, 0))
 	f.Fuzz(func(t *testing.T, p []byte) {
-		s := NewSession(endless{bytes.NewReader(p), nil}, nil, nil)
+		s := NewSession(endless{bytes.NewReader(p), nil}, nil, "", nil)
 		near, far := net.Pipe()
 		s.inside = near
 		go func() { _, _ = io.Copy(io.Discard, far) }()
@@ -422,7 +429,7 @@ func FuzzFromBrowser(f *testing.F) {
 			t.Fatal("no end")
 		}
 		if len(p) > 7 {
-			_, _ = readConnect(p)
+			_, _ = readConnect(p, "x")
 			_, _, _ = negotiation(p, x224Request)
 		}
 		_, _, _ = readSignIn(bytes.NewReader(p), "test")
@@ -433,7 +440,7 @@ func FuzzFromBrowser(f *testing.F) {
 func TestInputWaitsForTheBrowser(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		browser, page := net.Pipe()
-		s := NewSession(browser, nil, nil)
+		s := NewSession(browser, nil, "", nil)
 		s.Record(&typist{watcher: &watcher{t: t}})
 		s.fromB = bufReader([]byte{4, 4, 0, 0x1e}) // the key A
 		go func() { _, _ = s.browser.Write([]byte("a picture")) }()
@@ -443,4 +450,23 @@ func TestInputWaitsForTheBrowser(t *testing.T) {
 		}
 		_ = page.Close()
 	})
+}
+
+// The desktop gets the name that this server gives the computer, whatever the
+// browser says.
+func TestClientName(t *testing.T) {
+	for name, want := range map[string]string{"": "the computer 15", "platypus-a1b2c3": "platypus-a1b2c3", "short": "short", "longer than a name is": "longer than a n"} {
+		raw := connectMessage(800, 600, 0)
+		before := len(raw)
+		size, err := readConnect(raw, name)
+		if err != nil || size.Width != 800 || len(raw) != before {
+			t.Fatal(size, err)
+		}
+		if field := append(utf16le(want), make([]byte, 32-2*len(want))...); !bytes.Contains(raw, append(make([]byte, 12), field...)) {
+			t.Errorf("%q: %q", name, raw)
+		}
+	}
+	if _, err := readConnect(tpkt(dataHead, []byte{mcsConnect, 0x65}, []byte("..Duca"), []byte{12}, le16(blockCore, 12), le32(0x80004), le16(800, 600)), "x"); err == nil {
+		t.Error("a message without the name was taken")
+	}
 }

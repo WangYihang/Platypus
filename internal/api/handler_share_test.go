@@ -163,7 +163,7 @@ func openShared(t *testing.T) *shared {
 		c.Next()
 	})
 	RegisterV2TerminalRoute(r, links, f.RBAC, recording.New(f.DB, t.TempDir(), true), hub)
-	RegisterV1ShareRoutes(r, f.RBAC, hub, nil)
+	RegisterV1ShareRoutes(r, f.RBAC, hub, nil, FileArchiveDeps{})
 	s := &shared{agentRouteFixture: f, srv: httptest.NewServer(r)}
 	t.Cleanup(func() {
 		s.srv.Close()
@@ -404,7 +404,7 @@ func (o otherReplica) ForwardHTTP(w http.ResponseWriter, r *http.Request, addr s
 func TestSharedTerminal_OnAnotherReplica(t *testing.T) {
 	s := openShared(t)
 	r := gin.New()
-	RegisterV1ShareRoutes(r, s.RBAC, share.NewHub(), otherReplica{s.srv.Listener.Addr().String()})
+	RegisterV1ShareRoutes(r, s.RBAC, share.NewHub(), otherReplica{s.srv.Listener.Addr().String()}, FileArchiveDeps{})
 	other := httptest.NewServer(r)
 	t.Cleanup(other.Close)
 	lina := s.user(t, "lina", "operator")

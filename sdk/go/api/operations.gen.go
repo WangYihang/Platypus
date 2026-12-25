@@ -681,6 +681,14 @@ func (c *Client) DiffFileChange(ctx context.Context, pid string, hid string, id 
 	return call[FileDiff](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/file-integrity/changes/" + url.PathEscape(id) + "/diff", query: query(q)})
 }
 
+// DropPlace: Find where files belong that you drop on your terminal or desktop
+// The folder of the shell in front of the terminal, or the download folder of who is
+// signed in at the desktop. Only for the sign-in that opened it: guests cannot. Upload with fs_upload_start, with
+// folder, name and drop_ticket. Needs files:write.
+func (c *Client) DropPlace(ctx context.Context, pid string, id string) (*DropPlacesJSON, error) {
+	return call[DropPlacesJSON](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/shared/" + url.PathEscape(id) + "/drop"})
+}
+
 // EnablePluginAnswer is the answer of EnablePlugin.
 type EnablePluginAnswer struct {
 	Enabled  bool   `json:"enabled,omitzero"`

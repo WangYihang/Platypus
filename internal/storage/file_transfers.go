@@ -52,7 +52,29 @@ type FileTransfer struct {
 	// SourceMtimeNS is the date of a file that is downloaded, by which a
 	// later request sees whether it changed. 0: the download cannot go on.
 	SourceMtimeNS int64 `json:"-"`
+	// Dropped is set for an upload that was dropped on a terminal or a desktop.
+	Dropped
 }
+
+// Dropped is what an upload keeps of where it was dropped.
+type Dropped struct {
+	Origin string // OriginTerminal, OriginDesktop, or "" for any other upload
+	// HostUser is the user of the host whom the file belongs to, and
+	// HostUserKind how the agent has their rights.
+	HostUser, HostUserKind string
+	// Exact: no link may be followed on the way to the file.
+	Exact bool
+}
+
+// The values of Dropped.
+const (
+	OriginTerminal = "terminal"
+	OriginDesktop  = "desktop"
+
+	HostUserAgent    = "" // the agent runs as that user
+	HostUserSwitch   = "user"
+	HostUserSignedIn = "signed_in" // at a desktop of Windows
+)
 
 // FileTransferFilter narrows and pages a List query. Zero-value fields
 // are ignored; the page is PageOpts (default 50 rows, at most 200).
@@ -75,13 +97,14 @@ type FileTransfersRepo struct {
 	db *sql.DB
 }
 
-const fileTransferColumns = "id, project_id, host_id, user_id, direction, kind, format, paths_json, status, bytes_transferred, wire_bytes, total_bytes, error_message, started_at, finished_at, source_mtime_ns"
+const fileTransferColumns = "id, project_id, host_id, user_id, direction, kind, format, paths_json, status, bytes_transferred, wire_bytes, total_bytes, error_message, started_at, finished_at, source_mtime_ns, host_user, host_user_kind, origin, exact"
 
 func scanFileTransfer(scanner interface{ Scan(...any) error }) (*FileTransfer, error) {
 	var (
 		ft         FileTransfer
 		totalBytes sql.NullInt64
 		finishedAt sql.NullTime
+		exact      int64
 	)
 	if err := scanner.Scan(
 		&ft.ID,
@@ -100,9 +123,14 @@ func scanFileTransfer(scanner interface{ Scan(...any) error }) (*FileTransfer, e
 		&ft.StartedAt,
 		&finishedAt,
 		&ft.SourceMtimeNS,
+		&ft.HostUser,
+		&ft.HostUserKind,
+		&ft.Origin,
+		&exact,
 	); err != nil {
 		return nil, err
 	}
+	ft.Exact = exact != 0
 	if totalBytes.Valid {
 		ft.TotalBytes = totalBytes.Int64
 	}
@@ -124,16 +152,22 @@ func insertTransfer(ctx context.Context, db execer, ft *FileTransfer) error {
 	if ft.TotalBytes > 0 {
 		totalBytes = ft.TotalBytes
 	}
+	exact := 0
+	if ft.Exact {
+		exact = 1
+	}
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO file_transfers (
 			id, project_id, host_id, user_id, direction, kind, format,
 			paths_json, status, bytes_transferred, wire_bytes, total_bytes,
-			error_message, started_at, finished_at, source_mtime_ns
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+			error_message, started_at, finished_at, source_mtime_ns,
+			host_user, host_user_kind, origin, exact
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
 	`,
 		ft.ID, ft.ProjectID, ft.HostID, ft.UserID,
 		ft.Direction, ft.Kind, ft.Format, ft.PathsJSON, ft.Status,
 		ft.BytesTransferred, ft.WireBytes, totalBytes, ft.ErrorMessage, ft.StartedAt, ft.SourceMtimeNS,
+		ft.HostUser, ft.HostUserKind, ft.Origin, exact,
 	)
 	return err
 }

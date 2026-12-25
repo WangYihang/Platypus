@@ -18,7 +18,7 @@ func TestAGuestLetsGo(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		desktop, inside := net.Pipe()
 		page, _ := net.Pipe()
-		s := NewSession(page, nil, nil)
+		s := NewSession(page, nil, "", nil)
 		s.inside = inside
 		s.Record(&typist{watcher: &watcher{t: t}})
 		guest := &typist{watcher: &watcher{t: t}}
@@ -71,7 +71,7 @@ func TestAGuestLetsGo(t *testing.T) {
 
 // A guest who joins a desktop where nothing moves gets a full picture.
 func TestAskFull(t *testing.T) {
-	s := NewSession(nil, nil, nil)
+	s := NewSession(nil, nil, "", nil)
 	w := &watcher{t: t}
 	s.Record(w)
 	must(t, s.updates.screen.resize(rfb.Screen{Width: 40, Height: 40}))
@@ -88,7 +88,7 @@ func TestAskFull(t *testing.T) {
 func TestAGuestSendsLittleAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		page, _ := net.Pipe()
-		s := NewSession(page, nil, nil)
+		s := NewSession(page, nil, "", nil)
 		s.inside = buffer{}
 		must(t, s.LetGuest(true, &typist{watcher: &watcher{t: t}}))
 		events := []byte{15 << 2, 32}

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 const (
@@ -80,6 +82,10 @@ type Config struct {
 	// About gives what a guest's page is told first, as JSON.
 	About func() any
 	Stream
+	// AgentID and Drop name it to the agent, which finds out where files belong
+	// that the owner drops on it. Drop is nil if the agent cannot.
+	AgentID string
+	Drop    *v2pb.DropPlaceRequest
 	// InPictures: it is shown with Share.Pictures, and Begin only asks for a full
 	// one.
 	InPictures bool

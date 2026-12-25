@@ -48,7 +48,14 @@ export interface UploadContext {
     agentId: string;
     /** Absolute path on the host. */
     path: string;
+    /** Instead of path, which is then only shown: the server puts them together
+     *  and checks the name, which may have folders. */
+    place?: { folder: string; name: string; drop_ticket?: string };
+    /** Instead of path: an upload of this user that has ended, for the same file. */
+    again?: string;
     file: File;
+    /** The transfer, once it has begun, and then how much is on the host. */
+    onProgress?: (transferId: string, received: number) => void;
     /** Whether to replace the file that is there. Without it: yes. */
     confirmReplace?: (q: ReplaceQuestion) => Promise<boolean>;
     /** Stops this page's sending; the upload can go on later. */
@@ -107,7 +114,13 @@ export async function uploadInParts(c: UploadContext): Promise<boolean> {
         call(c, "uploads", {
             method: "POST",
             headers: jsonHeaders,
-            body: JSON.stringify({ path: c.path, size: c.file.size, file_name: c.file.name, mkdirs: true, replace }),
+            body: JSON.stringify({
+                ...(c.again ? { again: c.again } : (c.place ?? { path: c.path })),
+                size: c.file.size,
+                file_name: c.file.name,
+                mkdirs: true,
+                replace,
+            }),
         });
     let st: UploadStatus;
     try {
@@ -221,10 +234,12 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
         return finish(false);
     };
 
+    c.onProgress?.(st.transfer_id, st.received);
     while (st.status === "running") {
         try {
             st = await step();
             failures = 0;
+            c.onProgress?.(st.transfer_id, st.received);
         } catch (e) {
             c.signal?.throwIfAborted();
             failures++;

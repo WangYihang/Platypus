@@ -44,7 +44,7 @@ On Linux the terminal knows which program is in front (`TIOCGPGRP`), and `/proc`
 
 | | How | Result |
 |---|---|---|
-| **RDP to Windows** | Our client gives each connection a random computer name; Windows has it at the session (`WTSClientName`). Tried with FreeRDP, also when coming back to an open session | **sure**, whoever signed in, also with several people |
+| **RDP to Windows** | The server gives each connection a random computer name; Windows has it at the session (`WTSClientName`). Tried with FreeRDP, also when coming back to an open session | **sure**, whoever signed in, also with several people |
 | **VNC started by a user** (TigerVNC, x11vnc) | `/proc/net/tcp` has the user of the port. Tried | **sure** |
 | **VNC started by root** (x11vnc) | The port and the process are root's. Tried | ask: the users with a session on the host |
 | **A forwarded port of a container; a virtual machine** | The port belongs to `docker-proxy` or `qemu`. Tried. The desktop is not one of this host | ask, and say that the file goes to the host |
@@ -69,7 +69,7 @@ On Linux the terminal knows which program is in front (`TIOCGPGRP`), and `/proc`
 | macOS, BSD | as the agent; the page says whose the file is | refused |
 
 - Linux has this already: `runas.Do` and the stream `AS_USER`. New is that the server names the user for one upload without a role that does.
-- All parts of an upload must have the same user, so `file_uploads` gets a column for it: **one migration**. On Windows an upload waits if the person signs out; after 7 days it is deleted, like others.
+- All parts of an upload must have the same user, so `file_transfers` gets a column for it: **one migration**. On Windows an upload waits if the person signs out; after 7 days it is deleted, like others.
 - Without a user in the role, `files:write` can write as root anywhere already. So this gives nobody more than they have.
 
 ## What happens with
