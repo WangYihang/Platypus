@@ -81,6 +81,10 @@ type FileArchiveDeps struct {
 	// in tests.
 	Drain *drain.State
 
+	// moving, once there are files, says whether the link to their host is
+	// being handed over.
+	moving func() bool
+
 	// ops authorizes each request and resolves its host (and so the
 	// file_transfers row's host_id); set by RegisterV2FileArchiveRoutes.
 	ops *operations.Service
@@ -94,8 +98,19 @@ func (d FileArchiveDeps) by(caller *operations.Caller) FileArchiveDeps {
 
 // on returns d for what is done with files.
 func (d FileArchiveDeps) on(files *operations.HostFiles) FileArchiveDeps {
-	d.Activity = d.Activity.On(files)
+	d.Activity, d.moving = d.Activity.On(files), files.Moving
 	return d
+}
+
+// cutReason is err as the error message of a transfer that ctx carried. If a
+// server that stops cut it, that says so, unless the agent gave another reason.
+func (d FileArchiveDeps) cutReason(ctx context.Context, err error) string {
+	said, ok := errors.AsType[*operations.Error](err)
+	byAgent := ok && said.Err == nil
+	if !byAgent && !operations.AccessEnded(ctx) && (d.Drain.Draining() || d.moving != nil && d.moving()) {
+		return drain.MovedMessage
+	}
+	return endReason(ctx, err)
 }
 
 // movedOutcome turns the outcome of a transfer cut by the end of the
@@ -484,7 +499,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			CompressionLevel: body.CompressionLevel,
 		}, "fs-arch-"+transferID)
 		if err != nil {
-			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed), 0, 0, endReason(streamCtx, err), body.Paths)
+			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed), 0, 0, deps.cutReason(streamCtx, err), body.Paths)
 			writeCutError(c, err)
 			return
 		}
@@ -493,7 +508,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		var hdr v2pb.FileArchiveResponse
 		if err := link.ReadFrame(stream, &hdr); err != nil {
 			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
-				0, 0, endReason(streamCtx, err), body.Paths)
+				0, 0, deps.cutReason(streamCtx, err), body.Paths)
 			upstreamError(c, "read header", err)
 			return
 		}
@@ -529,7 +544,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			ch, err := stream.next()
 			if err != nil {
 				finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
-					sourceBytes, wireBytes, endReason(streamCtx, err), body.Paths)
+					sourceBytes, wireBytes, deps.cutReason(streamCtx, err), body.Paths)
 				breakResponse(c)
 				return
 			}

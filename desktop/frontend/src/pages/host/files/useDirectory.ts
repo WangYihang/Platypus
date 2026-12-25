@@ -72,10 +72,10 @@ export interface DirectoryPaging {
 }
 
 function readSavedPath(sessionHash: string, root: string): string {
-    // A host with drives always starts at their list.
-    if (root === DRIVES) return root;
     try {
-        const saved = localStorage.getItem(LAST_DIR_KEY(sessionHash));
+        // A host with drives starts at their list, once: after that this tab of the
+        // browser keeps the folder, also when the page is loaded again.
+        const saved = (root === DRIVES ? sessionStorage : localStorage).getItem(LAST_DIR_KEY(sessionHash));
         if (saved) return saved;
     } catch {
         // localStorage may be unavailable in some embedded WebViews.
@@ -85,6 +85,8 @@ function readSavedPath(sessionHash: string, root: string): string {
 
 function writeSavedPath(sessionHash: string, path: string) {
     try {
+        sessionStorage.setItem(LAST_DIR_KEY(sessionHash), path);
+        if (path === DRIVES) return;
         localStorage.setItem(LAST_DIR_KEY(sessionHash), path);
     } catch {
         // ignore
@@ -234,7 +236,7 @@ export function useDirectory(
     const data = path === DRIVES ? undefined : page;
 
     useEffect(() => {
-        if (data) writeSavedPath(sessionHash, path);
+        if (data || path === DRIVES) writeSavedPath(sessionHash, path);
     }, [data, sessionHash, path]);
 
     // A new directory, view or page size starts at the first page; a

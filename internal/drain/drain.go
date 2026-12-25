@@ -16,13 +16,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/ops"
 )
 
-// Long-lived streams cut at the end of the grace period close with
-// this WebSocket status (1012, "service restart") and reason. The Web
-// UI shows MovedMessage for it.
+// What a stopping server cuts closes with this WebSocket status (1012,
+// "service restart") and reason. A transfer is recorded with MovedMessage.
 const (
 	CloseCode    = 1012
 	CloseReason  = "connection_moved"
-	MovedMessage = "connection moved: the server is restarting for an upgrade; reopen to continue"
+	MovedMessage = "the server stopped before the transfer was complete"
 )
 
 // State is one server's drain state. The zero value is not usable; a
@@ -61,11 +60,19 @@ func (s *State) UntilBegin(ctx context.Context) (until context.Context, end func
 	return until, func() { stop(); cancel() }
 }
 
+// Begun is closed when the drain begins. What never ends by itself ends then,
+// such as a terminal: the grace is for what does.
+func (s *State) Begun() <-chan struct{} {
+	if s == nil {
+		return never
+	}
+	return s.begun.Done()
+}
+
 // Draining reports whether the server is draining.
 func (s *State) Draining() bool { return s != nil && s.begun.Err() != nil }
 
-// Expire ends the grace period: long-lived streams still open close
-// with CloseReason.
+// Expire ends the grace period: what is still open closes with CloseReason.
 func (s *State) Expire() {
 	if s != nil {
 		s.expireOnce.Do(func() { close(s.expired) })
@@ -92,7 +99,7 @@ func (s *State) IsExpired() bool {
 	}
 }
 
-// Track counts a long-lived stream (a terminal, a /notify socket) for
+// Track counts a long-lived stream (a terminal, a tunnel) or a bulk task for
 // as long as it runs; call the returned func when it ends. The drain
 // ends the grace period early once none is left.
 func (s *State) Track() (done func()) {

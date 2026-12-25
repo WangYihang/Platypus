@@ -47,7 +47,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
             aria-label={t("terminal:closeOne", { name: s.label })}
             className="z-1 row-start-1 mr-1 self-center justify-self-end text-text-secondary"
             style={{ gridColumn: i + 1 }}
-            onClick={() => (s.startedShell ? setClosing(s) : closeShell(s.id))}
+            onClick={() => (s.startedShell && !s.over ? setClosing(s) : closeShell(s.id))}
         >
             <X className="size-3.5!" />
         </Button>
@@ -96,10 +96,10 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                 </div>
                 <NewTerminalButton active={active} />
                 <span className="ml-auto truncate pr-1 text-xs text-text-secondary max-md:hidden">
-                    {active && <RecordingNote key={active.id} shell={active} />}
+                    {active && !active.over && <RecordingNote key={active.id} shell={active} />}
                 </span>
                 {active?.share && <ShellShare shell={active} share={active.share} />}
-                {active && <UploadButton id={active.id} />}
+                {active && !active.over && <UploadButton id={active.id} />}
                 <DockControls toggle={toggle} />
             </div>
             <div className={cn("relative min-h-0 flex-1 border-t border-border bg-main", !open && "hidden")}>

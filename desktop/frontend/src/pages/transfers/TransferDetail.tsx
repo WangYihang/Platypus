@@ -1,6 +1,7 @@
 import DataList from "@/components/DataList";
 import Mono from "@/components/Mono";
 import TransferPace from "@/components/TransferPace";
+import { reasonText } from "@/lib/detailText";
 import { TERMINAL_STATUSES, type TransferItem, formatBytesPerSec, transferAverageSpeed } from "@/lib/transfers";
 import { useT, word } from "@/i18n";
 
@@ -14,7 +15,7 @@ export default function TransferDetail({ it }: { it: TransferItem }) {
         <DataList
             items={[
                 ...(it.error_message
-                    ? [{ label: t("common:column.error"), value: <span className="text-danger">{it.error_message}</span> }]
+                    ? [{ label: t("common:column.error"), value: <span className="text-danger">{reasonText(it.error_message)}</span> }]
                     : []),
                 { label: t("transfers:detail.hostID"), value: <Mono>{it.host_id}</Mono> },
                 { label: t("common:column.kind"), value: it.format ? `${kind}${t("common:comma")}${it.format}` : kind },

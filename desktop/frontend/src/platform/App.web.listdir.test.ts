@@ -9,6 +9,8 @@ vi.mock("../lib/auth", () => ({
     getSession: () => null,
 }));
 
+vi.mock("../lib/transfers", () => ({ listTransfers: vi.fn() }));
+
 import { LIST_DIR_AGENT_PAGE_MAX, ListDirAll, ListDirBrowse, ListDirPage } from "./App.web";
 import { nth } from "@/lib/list";
 

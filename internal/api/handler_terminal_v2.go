@@ -164,12 +164,9 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, hu
 
 		ctx, cancel := context.WithCancel(c.Request.Context())
 		defer cancel()
-		// A draining server lets the terminal run until its
-		// grace ends, then closes it with a reason the UI shows as
-		// "connection moved, reopen".
 		dr := drain.FromContext(c.Request.Context())
 		defer dr.Track()()
-		go closeOnDrainExpiry(ctx, ws, dr)
+		go closeOnDrain(ctx, ws, dr)
 		// The caller's access is checked again while the terminal is open.
 		// Only the shell's stream ends with it: ending a read of ws drops
 		// the connection without a close frame.
@@ -339,24 +336,23 @@ func awaitProcess(st io.ReadWriteCloser, started func(pid int64)) (io.ReadWriteC
 	return st, ack.Error, nil
 }
 
-// closeOnDrainExpiry closes a long-lived terminal with the moved
-// reason when the drain grace ends. Closing (rather than cancelling the
-// context, which makes the WebSocket library drop the connection
-// without a close frame) lets the browser see the reason; the read
-// loop then ends and the agent stream with it.
-func closeOnDrainExpiry(ctx context.Context, ws *websocket.Conn, dr *drain.State) {
+// closeOnDrain closes a stream that never ends by itself, such as a terminal,
+// when the server begins to stop: waiting for it would take the whole grace.
+// Closing (rather than cancelling the context, which makes the WebSocket library
+// drop the connection without a close frame) lets the browser see the reason;
+// the read loop then ends and the agent stream with it.
+func closeOnDrain(ctx context.Context, ws *websocket.Conn, dr *drain.State) {
 	select {
-	case <-dr.Expired():
+	case <-dr.Begun():
 		_ = ws.Close(websocket.StatusCode(drain.CloseCode), drain.CloseReason)
 	case <-ctx.Done():
 	}
 }
 
-// closeIfMoved closes what was cut by a drain, here (the grace
-// ended) or on the replica holding the agent's link (it is moving),
-// with the reason the Web UI shows as "connection moved, reopen".
+// closeIfMoved closes what was cut by a drain, here or on the replica holding
+// the agent's link (it is moving), with the reason that the web UI has a text for.
 func closeIfMoved(ws *websocket.Conn, dr *drain.State, on overLink) {
-	if dr.IsExpired() || on.Moving() {
+	if dr.Draining() || on.Moving() {
 		_ = ws.Close(websocket.StatusCode(drain.CloseCode), drain.CloseReason)
 	}
 }

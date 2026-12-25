@@ -340,7 +340,7 @@ cluster:
 副本收到 SIGTERM 后不会立刻退出，而是先收尾：
 
 * `/readyz` 立刻变为失败，不再接受新的 agent 连接，并交出 leader 角色；
-* 把自己的 agent 交给其他副本，每条连接要等上面的终端、文件传输等结束以后才交出；
+* 把自己的 agent 交给其他副本，每条连接要等上面的请求、命令和文件传输结束以后才交出；
 * 正在处理的请求，最多有 `server.shutdownGraceSeconds` 的时间完成。
 
 所以逐个替换副本就能不停机地升级（见[升级服务端](upgrading.md#kubernetes)），但[升级到 v2.3.0](upgrading.md#从-v220-升级到-v230) 除外。

@@ -171,7 +171,7 @@ func (n *Node) awaitAgent(ctx context.Context, agentID, from string, until time.
 // while it is still in transit.
 func (n *Node) tryOpenMoved(ctx context.Context, agentID, from string) (io.ReadWriteCloser, bool, error) {
 	if sess, _, ok := n.links.GetLocal(agentID); ok && !sess.Moving() {
-		st, err := sess.OpenRaw()
+		st, err := sess.OpenRaw(ctx)
 		if errors.Is(err, link.ErrLinkMoving) {
 			return nil, false, nil
 		}

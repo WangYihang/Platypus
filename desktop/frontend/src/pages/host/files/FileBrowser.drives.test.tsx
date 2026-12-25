@@ -43,12 +43,13 @@ const asked = () => ListDirBrowse.mock.calls.map((c) => c[2]);
 
 beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     localStorage.setItem("platypus.pref.ui.files.viewMode", JSON.stringify("list"));
     ListDirBrowse.mockClear();
 });
 
 describe("files of a host with drives", () => {
-    it("starts at the drives, also after a visit, and asks for no directory", () => {
+    it("starts at the drives, also after a visit in another tab, and asks for no directory", () => {
         localStorage.setItem("platypus:lastDir:h1", "C:\\");
         renderBrowser();
         const drives = screen.getAllByRole("listitem");
@@ -72,6 +73,19 @@ describe("files of a host with drives", () => {
         fireEvent.click(screen.getByTitle("Up (Backspace)"));
         expect(screen.getAllByRole("listitem")).toHaveLength(2);
         expect(screen.queryByText("Users")).toBeNull();
+    });
+
+    it("stays in the folder when the page is built again, until one goes back to the drives", async () => {
+        const first = renderBrowser();
+        fireEvent.click(screen.getByRole("button", { name: /C:/ }));
+        await screen.findByText("Users");
+        first.unmount();
+        const second = renderBrowser();
+        await screen.findByText("Users");
+        fireEvent.click(screen.getByTitle("Up (Backspace)"));
+        second.unmount();
+        renderBrowser();
+        expect(screen.getAllByRole("listitem")).toHaveLength(2);
     });
 
     it("goes to a linked file at once", async () => {

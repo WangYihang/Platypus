@@ -94,14 +94,15 @@ Kubernetes 请用 [Helm](#kubernetes)，用 `docker run` 启动的容器请[手�
 1. `/readyz` 立刻返回 503，负载均衡器不再发来新请求。
 2. 拒绝新的 agent 连接（`503 Retry-After: 1`）。有多个副本时，还会交出 leader 角色，后台任务随即转到另一个副本。
    服务端自己为主机做的事也会停下，例如收集主机信息、安装系统插件，主机重新连接后继续。
-3. 交出自己的 agent。每条连接不再接受新的流，等已经打开的流（RPC、终端、文件传输）结束，
+3. 交出自己的 agent。每条连接不再接受新的流，等已经打开的流（RPC、命令、文件传输）结束，
    然后通知 agent 在 3 秒内重新连接，再关闭连接。具体延迟是随机的，避免一个副本的 agent 全部同时重连。
    前面有负载均衡器时，agent 会连到另一个副本。这期间发给该 agent 的请求会等它重新连上，不会失败。
-4. 正在处理的 HTTP 请求和长时间打开的流，最多有 `--shutdown-grace`（`PLATYPUS_SHUTDOWN_GRACE`，默认 20 秒）的时间完成。
-5. 到时间还没结束的，会被关闭，并注明原因：
-   - 终端以 WebSocket 代码 1012 和原因 `connection_moved` 关闭，网页界面显示 “connection moved: the
-     server is restarting for an upgrade. Reopen the terminal to continue.”。重新打开终端就行，不管 agent 已经连到哪里。
-   - 被中断的文件传输标记为失败，并带有 “connection moved” 消息，请重新开始。
+4. 不会自行结束的连接会立刻关闭：终端、远程桌面、SSH 连接和端口转发，包括其他副本为本副本的主机打开的。
+   关闭时使用 WebSocket 代码 1012 和原因 `connection_moved`，录像会正常保存。终端的标签页会保留，说明服务端已重启；
+   服务端和主机都恢复连接后，可以在那里打开新的终端。
+5. 正在处理的 HTTP 请求、命令和文件传输，最多有 `--shutdown-grace`（`PLATYPUS_SHUTDOWN_GRACE`，默认 20 秒）的时间完成，
+   到时间还没结束的会被中断：
+   - 浏览器里的上传和下载会在重启后[继续](transfers.md#断开后继续下载)，文件夹的打包下载会重新开始。
    - [批量任务](hosts.md#批量任务)（运行命令、升级 agent、安装插件）里还在执行的主机，状态变为 `unknown`，
      重试这个任务会再对它们执行一次。还没开始的主机，会由另一个副本执行，或在重启后执行
      （命令只有以 `async` 方式启动时才会这样）。
@@ -125,7 +126,7 @@ sudo systemctl start platypus-server
 ```
 
 数据库迁移在启动时执行。服务端恢复响应后，agent 会在 20 秒内重新连接。
-升级时打开着的终端会关闭，并显示 “connection moved” 消息，重新打开即可。
+升级会结束打开着的终端。它们的标签页会保留，可以在那里打开新的终端。
 
 ## 从 v2.4.0 升级到 v2.5.0
 

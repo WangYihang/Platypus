@@ -19,6 +19,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/datadisk"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/hostuser"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -885,6 +886,9 @@ func refusal(err error) *Error {
 			return AgentError(missing.Message)
 		}
 		return &Error{Kind: apierror.CodeHostPreparing, Msg: missing.Error(), Err: err}
+	}
+	if errors.Is(err, link.ErrLinkMoving) {
+		return &Error{Kind: apierror.CodeUnavailable, Msg: "the server is restarting; try again in a moment", Err: err}
 	}
 	refused, ok := errors.AsType[*core.HostUserError](err)
 	switch {

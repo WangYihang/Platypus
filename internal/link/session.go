@@ -35,11 +35,11 @@ type Session struct {
 	// yamux session. sess is nil then.
 	opener StreamOpener
 
-	// Drain hand-over on a local session: active counts the
-	// streams this side opened that are not closed yet; once moving is
-	// set new ones are refused with ErrLinkMoving.
+	// Drain hand-over on a local session (moving.go): active counts the
+	// streams this side opened that are not closed yet; once moving has
+	// begun new ones are refused with ErrLinkMoving.
 	active atomic.Int64
-	moving atomic.Bool
+	moving moveSignal
 
 	// preparing, see SetPreparing.
 	preparing atomic.Bool
@@ -50,51 +50,6 @@ type Session struct {
 
 	// counted counts the bytes of a local session, see Traffic.
 	counted *countedConn
-}
-
-// ErrLinkMoving is returned when opening a stream on a link the server
-// is handing over (draining): the agent is about to reconnect, to
-// another replica in a cluster.
-var ErrLinkMoving = errors.New("link: agent link is moving to another server")
-
-// BeginMove refuses new streams on this session (ErrLinkMoving); the
-// open ones carry on. See WaitIdle.
-func (s *Session) BeginMove() { s.moving.Store(true) }
-
-// Moving reports whether BeginMove was called.
-func (s *Session) Moving() bool { return s.moving.Load() }
-
-// WaitIdle returns once every stream this side opened is closed, or ctx
-// ends (it then returns ctx's error). Call after BeginMove, so the
-// count can only go down.
-func (s *Session) WaitIdle(ctx context.Context) error {
-	t := time.NewTicker(20 * time.Millisecond)
-	defer t.Stop()
-	for s.active.Load() > 0 {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-t.C:
-		}
-	}
-	return nil
-}
-
-// openTracked opens a yamux stream counted in active, unless the
-// session is moving. The count goes up before the moving check, so a
-// WaitIdle that started after BeginMove never misses it.
-func (s *Session) openTracked() (net.Conn, error) {
-	s.active.Add(1)
-	if s.moving.Load() {
-		s.active.Add(-1)
-		return nil, ErrLinkMoving
-	}
-	st, err := s.sess.OpenStream()
-	if err != nil {
-		s.active.Add(-1)
-		return nil, err
-	}
-	return s.budgeted(&trackedStream{Conn: st, s: s}), nil
 }
 
 // budgeted makes the writes of a stream keep to the budget, if there is one.
@@ -141,20 +96,6 @@ func (s *Session) Preparing() bool { return s.preparing.Load() }
 
 // Remote reports whether the session is held by another replica.
 func (s *Session) Remote() bool { return s.opener != nil }
-
-// OpenRaw opens a yamux stream on a local session without writing a
-// StreamHeader: the replica forwarding the stream writes it, so the
-// agent sees exactly what a local caller would have sent.
-func (s *Session) OpenRaw() (io.ReadWriteCloser, error) {
-	if s.opener != nil {
-		return nil, errors.New("link: OpenRaw on a remote session")
-	}
-	stream, err := s.openTracked()
-	if err != nil {
-		return nil, fmt.Errorf("link: open stream: %w", err)
-	}
-	return stream, nil
-}
 
 // NewClientSession wraps conn in the client role of yamux. The
 // caller retains ownership of conn but Session.Close will close
@@ -272,7 +213,7 @@ func (s *Session) OpenContext(ctx context.Context, t v2pb.StreamType, metadata [
 			s.SetPreparing(p.Preparing())
 		}
 	} else {
-		stream, err = s.openTracked()
+		stream, err = s.openTracked(ctx)
 	}
 	if err != nil {
 		return nil, &NotSentError{Err: fmt.Errorf("link: open stream: %w", err)}

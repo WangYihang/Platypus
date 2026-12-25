@@ -1,0 +1,40 @@
+import { TriangleAlert } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { useActiveServerId, useConnectionState } from "@/layout/server-switcher/hooks";
+import { useHost } from "@/lib/queries/hosts";
+import { useAccess } from "@/lib/useAccess";
+import { Strip } from "@/share/ShareBar";
+import { type TextKey, useT } from "@/i18n";
+
+import { type Over, type ShellEntry, useTerminals, whyNoTerminal } from "./terminals";
+
+const WHY: Record<Over, TextKey> = {
+    restarted: "terminal:over.restarted",
+    lost: "terminal:over.lost",
+    notOpened: "terminal:over.notOpened",
+};
+
+/** Why the terminal below is over, though its tab stays, and the way to another one. */
+export default function OverStrip({ shell, over }: { shell: ShellEntry; over: Over }) {
+    const t = useT();
+    const startAgain = useTerminals((s) => s.startAgain);
+    const { data: host = shell.host } = useHost(shell.projectID, shell.host.id);
+    const access = useAccess(shell.projectID);
+    // What is known of the host is old while the server is away.
+    const away = useConnectionState(useActiveServerId() ?? "") !== "connected";
+    const why = away ? t("terminal:over.serverAway") : whyNoTerminal(host, access);
+    return (
+        <Strip
+            className="bg-warning-soft"
+            icon={<TriangleAlert className="text-warning" />}
+            buttons={() => (
+                <Button size="sm" variant="outline" disabled={!!why} title={why} onClick={() => startAgain(shell.id)}>
+                    {t("terminal:over.again")}
+                </Button>
+            )}
+        >
+            {why ? t("terminal:over.wait", { what: t(WHY[over]) }) : t(WHY[over])}
+        </Strip>
+    );
+}

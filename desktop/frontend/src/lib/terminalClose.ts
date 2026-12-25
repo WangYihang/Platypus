@@ -1,11 +1,13 @@
-// Close reasons of the terminal WebSocket (#438). A server that drains
-// for an upgrade or restart closes open terminals with code 1012 and
-// this reason once its grace period ends, or when the agent's link
-// moves to another server replica. The shell is gone; reopening the
-// terminal reaches the agent wherever it reconnected.
+// Close reasons of the terminal WebSocket (#438). A server that stops
+// closes open terminals with code 1012 and this reason at once, also
+// those of agents linked to it that another replica shows. The shell is
+// gone; a new terminal reaches the agent wherever it reconnected.
 import { t } from "@/i18n";
 
 export const CONNECTION_MOVED = "connection_moved";
+
+// Of this page, not of the server: the connection broke without a word.
+export const CONNECTION_LOST = "connection_lost";
 
 // A shell the agent could not start (#500): an explicitly chosen shell
 // the host lacks, or one its allowlist refuses. The agent's error
@@ -60,6 +62,9 @@ export function terminalClosedMessage(reason?: string): string {
     if (name !== undefined) return line(t("common:terminalClosed.endedBy", { name }));
     if (reason?.includes(CONNECTION_MOVED)) {
         return line(t("common:terminalClosed.moved"));
+    }
+    if (reason === CONNECTION_LOST) {
+        return line(t("common:terminalClosed.lost"));
     }
     const failed = shellFailure(reason);
     if (failed !== null) {

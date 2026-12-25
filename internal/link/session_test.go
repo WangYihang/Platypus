@@ -242,7 +242,7 @@ func TestSession_LimitedClientWaits(t *testing.T) {
 	go func() {
 		defer close(opened)
 		for range waiting + 1 {
-			stream, err := client.OpenRaw()
+			stream, err := client.OpenRaw(context.Background())
 			if err != nil {
 				answered <- err
 				continue

@@ -1,6 +1,7 @@
 package link
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -40,11 +41,11 @@ func TestStreamsEndBeforeTheConnection(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = peer.Close() }()
-			opened, err := s.OpenRaw()
+			opened, err := s.OpenRaw(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
-			theirs, err := peer.OpenRaw()
+			theirs, err := peer.OpenRaw(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}

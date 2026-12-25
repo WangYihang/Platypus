@@ -4,6 +4,7 @@
 // part where the next one starts.
 
 import { authFetchOn } from "./auth";
+import { mayPass } from "./mayPass";
 import { waitFor } from "./retryWait";
 import { type Sender, asSender } from "./upload-senders";
 import { ApiError } from "./apiError";
@@ -178,8 +179,6 @@ export async function chainOf(file: Blob, end: number, partSize: number, signal?
 
 // How often to ask whether the host has checked the file.
 const FINISH_POLL_MS = 1_000;
-// Tries in a row for what may be a passing fault of the server or host.
-const FAULT_TRIES = 6;
 const FINISH_TRIES = 3;
 // How often a paused upload looks whether it was canceled.
 const PAUSED_POLL_MS = 60_000;
@@ -244,7 +243,7 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
             c.signal?.throwIfAborted();
             failures++;
             if (c.file) await checkReadable(c.file);
-            if (!passing(e, failures)) throw e;
+            if (!mayPass(e, failures)) throw e;
             st = await resync(c, sender, status, failures, e);
         }
     }
@@ -267,36 +266,9 @@ async function resync(c: Unsent, sender: Sender, status: () => Promise<UploadSta
         } catch (next) {
             c.signal?.throwIfAborted();
             tries++;
-            if (!passing(next, tries)) throw next;
+            if (!mayPass(next, tries)) throw next;
             e = next;
         }
-    }
-}
-
-/** Whether an error may go away by itself: then the upload waits. */
-function passing(e: unknown, tries: number): boolean {
-    // fetch has no other error for a lost connection.
-    if (e instanceof TypeError) return true;
-    if (!(e instanceof ApiError)) return false;
-    switch (e.code) {
-        case "offline":
-        case "timeout":
-        case "unavailable":
-        case "rate_limited":
-            return true;
-        case "not_found":
-            // An older replica, while the server is being upgraded.
-            return e.body.path !== undefined;
-        case "upload_position":
-        case "gone":
-        case "internal":
-        case "upstream":
-            return tries < FAULT_TRIES;
-        case undefined:
-            // A proxy whose server is away.
-            return e.status >= 502 && e.status <= 504;
-        default:
-            return false;
     }
 }
 

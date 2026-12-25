@@ -195,9 +195,16 @@ func (r *fileRead) openNext() error {
 	if r.pos < r.pieceEnd {
 		return fmt.Errorf("the file ended at %d of %d bytes", r.pos, r.end)
 	}
-	r.stream.close()
+	// The next one first: a server that stops waits for a link with streams.
+	last, ctx := r.stream, r.ctx
+	r.ctx = link.ContinuingStream(ctx)
 	_, err := r.open(min(readPiece, r.end-r.pos))
-	return err
+	r.ctx = ctx
+	if err != nil {
+		return err
+	}
+	last.close()
+	return nil
 }
 
 func (r *fileRead) close() { r.stream.close() }

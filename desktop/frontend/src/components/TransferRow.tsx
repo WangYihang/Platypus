@@ -1,6 +1,7 @@
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 
 import { font, palette, radius, space } from "@/layout/theme";
+import { reasonText } from "@/lib/detailText";
 import {
     TERMINAL_STATUSES,
     formatCompressionRatio,
@@ -141,7 +142,7 @@ export default function TransferRow({ item }: { item: TransferItem }) {
                         wordBreak: "break-word",
                     }}
                 >
-                    {item.error_message}
+                    {reasonText(item.error_message)}
                 </span>
             ) : null}
         </div>

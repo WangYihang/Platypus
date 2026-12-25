@@ -5,6 +5,7 @@ import { useT } from "@/i18n";
 import ActStrips from "@/share/ActStrips";
 import ShareBar from "@/share/ShareBar";
 
+import OverStrip from "./OverStrip";
 import { type ShellEntry, useTerminals } from "./terminals";
 
 /** What stands above the terminal of a tab: who looks on or asks to type, and what others
@@ -24,6 +25,7 @@ export default function ShellStrips({ shell, shown }: { shell: ShellEntry; shown
     }, [shown, asks, shell.id, shell.label, activate, t]);
     return (
         <>
+            {shell.over && <OverStrip shell={shell} over={shell.over} />}
             {shell.share && <ShareBar what="terminal" share={shell.share} onDone={() => activate(shell.id)} />}
             <ActStrips acts={shell.acts} onClose={() => { closeActs(shell.id); activate(shell.id); }} />
         </>

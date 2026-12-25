@@ -461,9 +461,15 @@
         "gone": "容器已经不存在了，请重新采集容器。",
         "noAnswer": "容器在 30 秒内没有启动 shell。"
     },
+    "download": {
+        "goesOn": "与服务端的连接断开。恢复后会继续下载 {{name}}。",
+        "startsAgain": "与服务端的连接断开。恢复后会重新下载 {{name}}。",
+        "canceled": "下载已取消。"
+    },
     "terminalClosed": {
         "endedBy": "{{name}} 结束了这个终端",
-        "moved": "连接已迁移：服务端正在重启升级。重新打开终端即可继续。",
+        "moved": "服务端重启，终端已结束",
+        "lost": "与服务端的连接断开，终端已结束",
         "shellFailed": "shell 无法启动：{{error}}",
         "reconnected": "主机的 agent 重新连接了，这个终端随之结束",
         "linkLost": "与主机的连接已断开",

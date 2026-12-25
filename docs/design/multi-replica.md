@@ -373,13 +373,19 @@ mode; the operator view is in [upgrading](../upgrading.md).
    new leader. A single server resigns its local elector. What the
    server does for its hosts by itself ends too (`drain.State.UntilBegin`):
    the refresh and the collections after a connect, relay news and
-   heartbeats. Each would hold its link until the grace ends.
+   heartbeats. Each would hold its link until the grace ends. So would
+   terminals, desktops, SSH connections and tunnels, which never finish
+   by themselves: they are closed now, with WebSocket code 1012 and
+   reason `connection_moved`.
 3. **Hand-over** (`AgentLinkService.Handover`), alongside the HTTP
    drain. The replica announces the agents it is about to drop
    (`agents.moving` with a deadline), then, staggered over 5 s and
    250 ms after the announcement, each link: `BeginMove` (new streams
    are refused with `ErrLinkMoving`, which the replica channel reports
-   as `not_here`), `WaitIdle` until its open streams end or the grace
+   as `not_here`; only the next part of a download that is already
+   running is let through, marked `continuing`), the end of the streams
+   that another replica opened for a terminal or the like, marked
+   `endless` in its request, `WaitIdle` until its open streams end or the grace
    does, `SendDrain` (a `STREAM_TYPE_LINK_DRAIN` stream carrying
    `LinkDrain{reconnect_within_ms: 3000}`), close. The agent waits a
    random delay below that before reconnecting through the load
@@ -395,13 +401,12 @@ mode; the operator view is in [upgrading](../upgrading.md).
    on its next registration anywhere, a replacement pod of the same
    name included. A replica that starts during a rollout asks the
    others which agents are in transit (`agents.moving.query`).
-5. **Grace.** HTTP requests and tracked long-lived streams (terminals,
-   archive transfers) get `--shutdown-grace`. Then the state expires:
-   terminals are closed with WebSocket code 1012 and reason
-   `connection_moved` (the UI says "connection moved, reopen"), cut
-   transfers are marked failed with that message, `/notify` sockets are
-   closed with the same code (the browser reconnects to another
-   replica), and 2 s later the HTTP server closes what is left.
+5. **Grace.** HTTP requests, commands and transfers get
+   `--shutdown-grace`. Then the state expires: cut transfers are marked
+   failed, `/notify` sockets are closed with code 1012 (the browser
+   reconnects to another replica), and 2 s later the HTTP server closes
+   what is left. The browser goes on with a cut upload or download, and
+   starts a cut archive again.
 6. The rows of the links in `sessions` are closed together, by id, as
    other replicas have rows of their own (`Service.EndSessions`):
    with one statement for each of some hundred links, rows stayed open
@@ -421,13 +426,15 @@ behind a modelled load balancer, twelve agents, continuous API requests
 and resumable jobs; each replica is drained, stopped and replaced in
 turn, the first successor applying an expand migration. No request
 fails, every agent ends online on a new replica, every job completes
-without restarting, and a terminal open past the grace closes with
+without restarting, and an open terminal closes with
 `connection_moved`.
 
 Known limits:
 
 * A live terminal does not migrate: it is closed with the moved reason
-  and the user reopens it.
+  and its tab offers a new one. A replica that is older than the marks
+  of step 3 does not send them, so its terminals hold the link of a newer
+  one until the grace ends, as before.
 * `/notify` sockets are not waited for; they are closed when the grace
   ends and the browser reconnects.
 * A replica that starts after every peer forgot a move (all peers

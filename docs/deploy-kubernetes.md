@@ -408,7 +408,7 @@ The workload stays a StatefulSet:
 
 On SIGTERM a replica drains: `/readyz` fails at once, it stops accepting
 agent links, hands the leader role over, and hands its agents over to
-the others (each link once its open streams finished), while in-flight
+the others (each link once its open requests, commands and transfers finished), while in-flight
 requests get up to `server.shutdownGraceSeconds` to finish. Replacing
 the replicas one at a time is therefore a rolling upgrade with no
 downtime ([upgrading](upgrading.md#kubernetes)), except

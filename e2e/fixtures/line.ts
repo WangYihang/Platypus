@@ -10,6 +10,8 @@ export interface Line {
     down: (bytesPerSecond: number) => void;
     /** Bytes the browser sent over it so far, all connections together. */
     sent: () => number;
+    /** Bytes that came from the server so far. */
+    received: () => number;
     /** Resets every connection, and new ones for as long. */
     cut: (ms: number) => Promise<void>;
     close: () => void;
@@ -18,6 +20,7 @@ export interface Line {
 export async function openLine(bytesPerSecond = Infinity): Promise<Line> {
     const open = new Set<net.Socket>();
     let sent = 0;
+    let received = 0;
     let isCut = false;
     let down = Infinity;
     const server = net.createServer((browser) => {
@@ -34,6 +37,7 @@ export async function openLine(bytesPerSecond = Infinity): Promise<Line> {
             s.on("error", end).on("close", end);
         }
         backend.on("data", (chunk) => {
+            received += chunk.length;
             browser.write(chunk);
             if (down === Infinity) return;
             backend.pause();
@@ -54,6 +58,7 @@ export async function openLine(bytesPerSecond = Infinity): Promise<Line> {
         port,
         down: (rate) => (down = rate),
         sent: () => sent,
+        received: () => received,
         async cut(ms) {
             isCut = true;
             for (const s of open) s.resetAndDestroy();

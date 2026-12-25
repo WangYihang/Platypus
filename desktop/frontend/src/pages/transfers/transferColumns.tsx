@@ -4,6 +4,7 @@ import type { FilterLook, FilterValues, ServerColumn } from "@/components/DataTa
 import RelativeTime from "@/components/RelativeTime";
 import { TransferActions, TransferBadge, TransferNow } from "@/components/TransferControls";
 import { cn } from "@/lib/cn";
+import { reasonText } from "@/lib/detailText";
 import { hostName } from "@/lib/hostName";
 import {
     TERMINAL_STATUSES,
@@ -104,7 +105,7 @@ function Path({ it }: { it: TransferItem }) {
                     {more > 0 && t("transfers:more", { n: more })}
                 </span>
             </span>
-            {it.error_message && <span className="truncate text-xs text-danger">{it.error_message}</span>}
+            {it.error_message && <span className="truncate text-xs text-danger">{reasonText(it.error_message)}</span>}
         </span>
     );
 }

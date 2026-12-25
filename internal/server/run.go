@@ -241,8 +241,8 @@ func Run(cfg *config.Options) {
 
 	// The drain: not ready at once, no new agent links, agent
 	// links handed over (to the other replicas with --cluster), and
-	// in-flight requests, terminals and transfers get --shutdown-grace
-	// before what is left is closed with a "connection moved" reason.
+	// in-flight requests, commands and transfers get --shutdown-grace.
+	// Terminals and the like, which never finish, end at once.
 	cl.dr.Begin()
 	stopping{
 		grace: cfg.ShutdownGrace,

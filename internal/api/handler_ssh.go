@@ -86,7 +86,7 @@ func (h *sshHandler) open(c *gin.Context) {
 func serveSSH(ctx, watched context.Context, ws *websocket.Conn, conn *operations.SSH) (reason string, err error) {
 	dr := drain.FromContext(ctx)
 	defer dr.Track()()
-	go closeOnDrainExpiry(ctx, ws, dr)
+	go closeOnDrain(ctx, ws, dr)
 	client := &desktopSocket{Conn: websocket.NetConn(context.Background(), ws, websocket.MessageBinary)}
 	go keepSocketAlive(ctx, ws, socketPing, socketGone, &client.reading)
 	defer context.AfterFunc(watched, func() {

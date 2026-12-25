@@ -5,6 +5,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Fixed (v2.7.0)
+
+- (server, terminal) **An open terminal no longer holds up a restart of the server.** It took all of `PLATYPUS_SHUTDOWN_GRACE` (20 s), as
+  a terminal never ends by itself. Terminals, remote desktops, SSH connections and tunnels now end at once, also on the other replicas;
+  only requests, commands and transfers use the time. The tab of the terminal **stays and says why it ended**, and opens a new one once
+  the server and the host are back. It closed without a word before.
+- (files) **A download in the browser goes on after a restart of the server** or a broken connection, from the byte it had, and an archive of
+  a folder starts again. It failed before, with an English message about an "agent link", also in Chinese pages.
+- (files) On a host with drives, *Files* returns to the folder that was open in this tab of the browser, also after the page was
+  loaded again. It went back to the list of drives.
+
 ### Added (v2.5.0)
 
 - (hosts) **The public address of a host without asking websites first** (#679): it is the address that the agent

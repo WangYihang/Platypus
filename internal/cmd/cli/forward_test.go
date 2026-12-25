@@ -540,7 +540,7 @@ func TestForward_AFailedWriteKeepsTheReason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { _, _ = sess.OpenRaw() }()
+	go func() { _, _ = sess.OpenRaw(context.Background()) }()
 	_, _ = sess.AcceptRaw()
 	_ = sess.Close()
 	if err := l.end(); worthRetry(err, time.Now()) {

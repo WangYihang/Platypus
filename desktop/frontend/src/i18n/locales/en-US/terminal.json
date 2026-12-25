@@ -77,6 +77,14 @@
         "shell": "{{shell}} could not start on this host",
         "byOther": "Terminal closed: {{name}} ended your terminal on {{host}}"
     },
+    "over": {
+        "restarted": "The server restarted, which ended this terminal.",
+        "lost": "The connection to the server broke, which ended this terminal.",
+        "notOpened": "The terminal did not open.",
+        "wait": "{{what}} You can open a new one once the server and the host are back.",
+        "serverAway": "The server is not connected",
+        "again": "Open a new terminal"
+    },
     "notTyped": "The terminal opened in its usual folder: the name of this folder has characters that cannot be typed into {{shell}}.",
     "hostUser": "Runs as the user {{user}} of the host, as your role says"
 }

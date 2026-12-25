@@ -126,7 +126,7 @@ func serveDesktop(ctx context.Context, ws *websocket.Conn, d *operations.Desktop
 	defer cancel()
 	dr := drain.FromContext(ctx)
 	defer dr.Track()()
-	go closeOnDrainExpiry(ctx, ws, dr)
+	go closeOnDrain(ctx, ws, dr)
 	// As for a terminal, only the connection to the host ends with the access:
 	// ending a read of ws drops the connection without a close frame.
 	endable, end := context.WithCancelCause(ctx)

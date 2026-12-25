@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 import { CONNECTION_MOVED, shellFailure, terminalClosedMessage } from "./terminalClose";
 
 describe("terminalClosedMessage", () => {
-    it("tells the user to reopen when a draining server moved the connection", () => {
+    it("says that the server restarted", () => {
         const msg = terminalClosedMessage(CONNECTION_MOVED);
-        expect(msg).toContain("connection moved");
-        expect(msg).toContain("Reopen the terminal");
+        expect(msg).toContain("the server restarted");
     });
 
     it("recognises the desktop app's close error text", () => {
         const msg = terminalClosedMessage('failed to get reader: received close frame: status = StatusServiceRestart and reason = "connection_moved"');
-        expect(msg).toContain("connection moved");
+        expect(msg).toContain("the server restarted");
     });
 
     it("tells a replaced link from a lost one", () => {

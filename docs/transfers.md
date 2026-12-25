@@ -100,8 +100,9 @@ file and sends it from the beginning, to the same path.
 ## Downloads that go on
 
 A download with the [Go client](https://github.com/WangYihang/Platypus/blob/main/sdk/go/README.md)
-goes on after a broken connection, and stays one entry in the list. A download
-in the browser starts again. A program of your own does it like this:
+or of a file in the browser goes on after a broken connection or a restart of the
+server, and stays one entry in the list. The page says so while it waits. An archive
+of a folder starts again from the beginning. A program of your own does it like this:
 
 1. Keep the header `X-Transfer-Id` of the first answer.
 2. When the connection breaks, ask for the same file again, with that header and

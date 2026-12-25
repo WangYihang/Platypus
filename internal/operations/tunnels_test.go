@@ -679,7 +679,7 @@ func TestTunnel_StreamHeader(t *testing.T) {
 			}
 		}
 	}
-	silent, err := tn.sess.OpenRaw()
+	silent, err := tn.sess.OpenRaw(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -797,7 +797,7 @@ func TestTunnel_StreamsLeftOpen(t *testing.T) {
 		var opened atomic.Int64
 		for range 4 * (maxTunnelStreams + forward.MaxWaiting) {
 			go func() {
-				s, err := tn.sess.OpenRaw()
+				s, err := tn.sess.OpenRaw(context.Background())
 				if err != nil {
 					return
 				}
@@ -851,7 +851,7 @@ func TestTunnel_EndsWithTheServer(t *testing.T) {
 	f := newTunnelFixture(t, storagetest.OpenDB(t))
 	tn := f.open(t, "operator")
 	c := tn.mustDial(t, "10.0.0.1")
-	f.drain.Expire()
+	f.drain.Begin()
 	if why := <-tn.ended; why != drain.CloseReason {
 		t.Errorf("ended because of %q", why)
 	}

@@ -52,7 +52,7 @@ func rejected(t *testing.T, agent *link.Session) io.ReadWriteCloser {
 // link from working.
 func TestAgentStreams_HeaderMissing(t *testing.T) {
 	agent, _ := servedLink(t)
-	if _, err := agent.OpenRaw(); err != nil {
+	if _, err := agent.OpenRaw(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	_ = rejected(t, agent).Close()
@@ -80,7 +80,7 @@ func TestAgentStreams_HeaderTimeout(t *testing.T) {
 		t.Fatal(server.err)
 	}
 	t.Cleanup(func() { _ = agent.Close(); _ = server.s.Close() })
-	late, err := agent.OpenRaw()
+	late, err := agent.OpenRaw(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestAgentStreams_Limit(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 	for range 2 {
-		if _, err := agent.OpenRaw(); err != nil {
+		if _, err := agent.OpenRaw(context.Background()); err != nil {
 			break
 		}
 	}
