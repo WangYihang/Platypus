@@ -66,3 +66,22 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 1. **It is sent also when nothing needs attention.** Without it, silence could mean "all is well" or "the channel is broken".
 2. **"Gone" is one day offline.** A laptop that was off over the weekend is then named on Monday. With 7 days, a server that failed on
    Friday would be missing from Monday's message too.
+
+## The PDF of a mail (proposed)
+
+**Status: a sample, not sent yet.** A mail has only the numbers, and a PDF has the whole lists. Without the PDF (switched off, a quiet
+week, or it could not be made) the mail stays as it is now. The other kinds of channels stay as they are.
+
+[The sample](weekly-summary/sample.pdf) has made-up data of 18 hosts.
+
+| | |
+|---|---|
+| The mail | ![Short mail](weekly-summary/mail-short.webp) |
+| Cover, contents | ![Cover](weekly-summary/pdf-1-cover.webp) ![Contents](weekly-summary/pdf-2-contents.webp) |
+| What a manager reads | ![Overview](weekly-summary/pdf-3-overview.webp) |
+| Alerts | ![Alerts by day and rule](weekly-summary/pdf-5-alerts.webp) ![Open alerts, offline hosts, hosts without data](weekly-summary/pdf-6-open.webp) |
+
+- **What to do first** has six tasks at most: critical alerts, disks from 95%, alerts of severity high, hosts that are offline, other full disks, updates.
+- **Changes** need nothing new in the database: the alerts of the week before and the use of a disk 7 days ago are there already.
+- A chapter without anything is left out; a list has 200 rows at most and says how many there are.
+- Layout: `internal/pdfbook`, shared with the [host report](host-report.md). Content: `internal/weeklyreport`.
