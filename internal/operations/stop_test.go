@@ -158,16 +158,39 @@ func TestALinkThatComesInTheDrainEnds(t *testing.T) {
 	}
 }
 
-// An insert that is cut off may have reached the database.
+// An insert that is cut off may have reached the database, one that is refused
+// has not.
 func TestARowThatWasNotConfirmedIsClosed(t *testing.T) {
 	db := storagetest.OpenDB(t)
 	fleet := storagetest.SeedFleet(t, db, 1, 1)
 	s := New(Deps{DB: db, Links: newLinks()})
 	l := &AgentLink{s: s, agent: authz.Agent{AgentID: fleet.Hosts[0][0].AgentID, ProjectID: "refused"}}
-	if id := l.startLiveSession(t.Context(), AgentLinkPeer{}); id != "" {
-		t.Fatal("stored without a project")
+	connect := func(ctx context.Context) []storage.SessionEnd {
+		t.Helper()
+		if id := l.startLiveSession(ctx, AgentLinkPeer{}); id != "" {
+			t.Fatal("stored")
+		}
+		return s.sessions.take(time.Now())
 	}
-	if ends := s.sessions.take(time.Now()); len(ends) != 1 || ends[0].ID == "" {
-		t.Errorf("to be closed: %v", ends)
+	if ends := connect(t.Context()); len(ends) != 0 {
+		t.Errorf("refused, to be closed: %v", ends)
+	}
+
+	if pgtest.Enabled() {
+		return // it mostly confirms that it cancelled
+	}
+	l.agent.ProjectID = fleet.Projects[0].ID
+	other, err := db.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Rollback() }()
+	if _, err := other.Exec(`DELETE FROM sessions`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	if ends := connect(ctx); len(ends) != 1 || ends[0].ID == "" {
+		t.Errorf("cut off, to be closed: %v", ends)
 	}
 }

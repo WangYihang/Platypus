@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -172,6 +173,79 @@ func TestWhatWaitsIsWrittenTogether(t *testing.T) {
 		if s.tries != 3 {
 			t.Errorf("%d turns for %d rows", s.tries, len(want))
 		}
+	})
+}
+
+// slowRow lets every write with a row "slow" run into its limit.
+func slowRow(s *store) func(context.Context, []*storage.Activity) error {
+	return func(ctx context.Context, evs []*storage.Activity) error {
+		for _, ev := range evs {
+			if ev.Action == "slow" {
+				<-ctx.Done()
+				return ctx.Err()
+			}
+		}
+		return s.write(ctx, evs)
+	}
+}
+
+func TestASlowRowHoldsNobodyBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &store{}
+		r := start(slowRow(s), activityQueueCap, tryFor)
+		record(r, "a", "slow", "b")
+		time.Sleep(15 * time.Second)
+		s.want(t, "a b")
+		record(r, "c") // while it is tried again
+		time.Sleep(15 * time.Second)
+		s.want(t, "a b c")
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		r.CloseWithin(ctx)
+	})
+}
+
+// A stop has 35 s.
+func TestASlowRowAmongManyInAStop(t *testing.T) {
+	for _, at := range []int{0, 1, 100, atOnce - 1} {
+		synctest.Test(t, func(t *testing.T) {
+			s := &store{}
+			r := start(slowRow(s), activityQueueCap, tryFor)
+			evs := make([]string, atOnce)
+			for i := range evs {
+				evs[i] = fmt.Sprint(i)
+			}
+			evs[at] = "slow"
+			for _, a := range evs {
+				r.queue <- &storage.Activity{Action: a}
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
+			defer cancel()
+			r.CloseWithin(ctx)
+			s.want(t, strings.Join(slices.Delete(evs, at, at+1), " "))
+		})
+	}
+}
+
+// While the database is away one row at a time asks for it.
+func TestManyRowsWaitForTheDatabase(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &store{}
+		s.down.Store(true)
+		r := start(s.write, activityQueueCap, tryFor)
+		want := make([]string, atOnce)
+		for i := range want {
+			want[i] = fmt.Sprint(i)
+		}
+		record(r, want...)
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if s.tries > 18 { // 6 in the first 6 s, then one each 5 s
+			t.Errorf("%d tries in a minute", s.tries)
+		}
+		s.down.Store(false)
+		r.Close()
+		s.want(t, strings.Join(want, " "))
 	})
 }
 

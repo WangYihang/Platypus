@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -214,9 +215,8 @@ func (r *Recorder) writer() {
 	}
 }
 
-// waiting is first with the rows that wait behind it.
-func (r *Recorder) waiting(first *storage.Activity) []*storage.Activity {
-	evs := []*storage.Activity{first}
+// waiting is evs with the rows that wait behind them.
+func (r *Recorder) waiting(evs ...*storage.Activity) []*storage.Activity {
 	for len(evs) < atOnce {
 		select {
 		case ev := <-r.queue:
@@ -228,37 +228,59 @@ func (r *Recorder) waiting(first *storage.Activity) []*storage.Activity {
 	return evs
 }
 
-// persist writes evs, however often it has to try.
+// persist writes evs, however often it has to try: fewer after a failure, more
+// once those that failed are past. So one row does not keep the others, and
+// while nothing can be saved one row at a time is tried. A row is there twice if
+// the answer to its commit was lost.
 func (r *Recorder) persist(evs []*storage.Activity) {
-	for pause := firstPause; ; pause = min(2*pause, longestPause) {
+	var late []*storage.Activity // took too long, while the row behind did not
+	failed := 0                  // how many of the next rows were in the last failure
+	size, first, slow, pause := len(evs), 0, 0, firstPause
+	for len(evs)+len(late) > 0 {
 		if r.ctx.Err() != nil {
-			for _, ev := range evs {
+			for _, ev := range append(late, evs...) {
 				lost(ev, metrics.ActivityServerEnded, nil)
 			}
 			return
 		}
-		err := r.try(evs)
-		if err == nil {
-			return
+		if len(evs) == 0 {
+			evs, late, size = late, nil, 1
 		}
+		n := min(size, len(evs)-first)
+		timeUp, err := r.try(evs[first : first+n])
+		if err == nil {
+			late = append(late, evs[:first]...)
+			evs = evs[first+n:]
+			if failed -= first + n; failed <= 0 {
+				size = min(2*size, atOnce)
+			}
+			first, slow, pause = 0, 0, firstPause
+			continue
+		}
+		size, failed = max(1, n/4), n
 		if storage.IsRefused(err) {
-			if len(evs) == 1 {
-				lost(evs[0], metrics.ActivityRefused, err)
-				return
+			if n == 1 {
+				lost(evs[first], metrics.ActivityRefused, err)
+				evs, first = slices.Delete(evs, first, first+1), 0
 			}
-			for i := range evs { // one of them holds nobody back
-				r.persist(evs[i : i+1])
-			}
-			return
+			continue
 		}
 		if pause == firstPause {
-			log.L.Warn("activity.not_written_yet", "action", evs[0].Action, "waiting", len(evs)+len(r.queue), "error", err.Error())
+			log.L.Warn("activity.not_written_yet", "action", evs[first].Action, "waiting", len(late)+len(evs)+len(r.queue), "error", err.Error())
+		}
+		if first == 1 || n > 1 || !timeUp {
+			first = 0
+		} else if slow++; slow > 1 { // is it the row, or the database?
+			evs = r.waiting(evs...)
+			first = min(1, len(evs)-1)
 		}
 		r.rest(pause)
+		pause = min(2*pause, longestPause)
 	}
 }
 
-func (r *Recorder) try(evs []*storage.Activity) (err error) {
+// try reports also whether the time was up.
+func (r *Recorder) try(evs []*storage.Activity) (timeUp bool, err error) {
 	ctx, cancel := context.WithTimeout(r.ctx, r.tryFor+time.Duration(len(evs)-1)*moreFor)
 	defer cancel()
 	defer func() {
@@ -266,7 +288,8 @@ func (r *Recorder) try(evs []*storage.Activity) (err error) {
 			err = fmt.Errorf("%w: panic: %v", storage.ErrRefused, p)
 		}
 	}()
-	return r.write(ctx, evs)
+	err = r.write(ctx, evs)
+	return ctx.Err() != nil, err
 }
 
 // rest waits for the next try, which comes at once when the server begins to end.

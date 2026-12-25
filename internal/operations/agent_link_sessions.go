@@ -88,8 +88,11 @@ func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer)
 	}
 	l.s.sessions.begin(sess.ID)
 	if err := l.s.db.Sessions().Insert(ctx, sess); err != nil {
-		// The database may have the row even so: the end of the drain closes it.
-		l.s.sessions.end(sess.ID, time.Now().UTC())
+		if storage.NotStored(err) {
+			l.s.sessions.closed(sess.ID)
+		} else { // the end of the drain closes it, if it is there
+			l.s.sessions.end(sess.ID, time.Now().UTC())
+		}
 		if parent.Err() != nil {
 			return "" // the link ended, or the server stops
 		}
