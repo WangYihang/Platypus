@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -16,10 +17,15 @@ import (
 func TestSaving(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		full := fmt.Errorf("write: %w", &pgconn.PgError{Code: "53100"})
-		var trying error
+		var isFull atomic.Bool
 		s := newSaving()
 		_ = s.noted(full) // before the database is open
-		s.try = func(context.Context) error { return s.noted(trying) }
+		s.try = func(context.Context) error {
+			if isFull.Load() {
+				return s.noted(full)
+			}
+			return nil
+		}
 		db := &DB{saving: s}
 		want := func(what string, p SaveProblem) {
 			t.Helper()
@@ -32,7 +38,7 @@ func TestSaving(t *testing.T) {
 		_ = s.noted(&pgconn.PgError{Code: "23505"})
 		want("at first", "")
 
-		trying = full
+		isFull.Store(true)
 		if err := s.noted(full); !errors.Is(err, full) {
 			t.Fatalf("the error became %v", err)
 		}
@@ -40,7 +46,7 @@ func TestSaving(t *testing.T) {
 		time.Sleep(time.Hour)
 		want("still full", SaveDiskFull)
 
-		trying = nil
+		isFull.Store(false)
 		for range 5 { // only the small writes work
 			time.Sleep(saveCalm / 2)
 			_ = s.noted(full)
