@@ -32,6 +32,8 @@ settings, is in the [changelog](../CHANGELOG.md).
   new token with a field that the server does not know is refused.
 - **Upgrade the desktop app and `platypus-cli` with the server.** Older ones do not know
   the second factor and the new sign-in codes.
+- **No desktop app to download yet.** Use the web UI, or
+  [build the app](../desktop/README.md#build) from the source.
 - **Upgrade the agents after the server**, with **Upgrade…** in the web UI. What needs the
   new agent is marked below with **(updated agent)**.
 
