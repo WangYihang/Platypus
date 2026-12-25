@@ -370,12 +370,15 @@ func (s *Service) retryPreparation(ctx context.Context, c *Call, req *RetryPrepa
 	if !busy.TryLock() {
 		return &PreparationRetried{}, nil // it is at it
 	}
-	host, over := c.Host, drain.FromContext(ctx).TrackLink()
+	dr := drain.FromContext(ctx)
+	host, over := c.Host, dr.TrackLink()
+	work, end := dr.UntilBegin(context.WithoutCancel(ctx))
 	go func() {
 		defer over()
 		defer busy.Unlock()
+		defer end()
 		_ = log.Guard("installing the plugins of a host again", func() error {
-			s.installPlugins(sess, host)
+			s.installPlugins(work, sess, host)
 			return nil
 		})
 	}()
@@ -390,10 +393,10 @@ func (s *Service) installing(agentID string) *sync.Mutex {
 
 // installPlugins brings the plugins of a host to what this server has. The
 // caller has the lock of installing.
-func (s *Service) installPlugins(sess *link.Session, host *storage.Host) {
-	ctx, cancel := context.WithTimeout(context.Background(), pluginSyncTimeout)
-	defer cancel()
+func (s *Service) installPlugins(ctx context.Context, sess *link.Session, host *storage.Host) {
 	sess.SetPreparing(true)
-	defer sess.SetPreparing(false)
+	defer prepared(ctx, sess)
+	ctx, cancel := context.WithTimeout(ctx, pluginSyncTimeout)
+	defer cancel()
 	s.agentLinks.SystemPlugins(ctx, core.Streams(sess, authz.AsAgent()), host)
 }

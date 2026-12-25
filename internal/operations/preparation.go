@@ -31,8 +31,10 @@ const (
 	// storage.PreparationStale.
 	prepareSaveEvery  = time.Second
 	prepareRenewEvery = 10 * time.Second
-	// prepareErrorMost is how much is kept of a text from the agent.
+	// prepareErrorMost is how much is kept of a text from the agent, and
+	// prepareCodeMost of its code.
 	prepareErrorMost = 500
+	prepareCodeMost  = 64
 	// prepareSaveTimeout is how long the database may take.
 	prepareSaveTimeout = 5 * time.Second
 )
@@ -225,7 +227,7 @@ func (p *Preparation) Progress(id string, f *v2pb.PluginInstallProgress) {
 // Finish notes how an attempt ended: with no code, the plugin is installed.
 func (p *Preparation) Finish(id, code, text string) {
 	p.edit(id, func(a *storage.PreparedPlugin, now int64) {
-		a.EndedAt, a.Code, a.Error = now, code, TruncateForAudit(text, prepareErrorMost)
+		a.EndedAt, a.Code, a.Error = now, string(clipUTF8([]byte(code), prepareCodeMost)), TruncateForAudit(text, prepareErrorMost)
 	})
 }
 

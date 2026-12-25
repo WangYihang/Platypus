@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -16,10 +17,16 @@ import (
 	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
-func TestMain(m *testing.M) { objstoretest.Main(m) }
+func TestMain(m *testing.M) {
+	code := m.Run()
+	objstoretest.Cleanup()
+	pgtest.Cleanup()
+	os.Exit(code)
+}
 
 // pluginTaskFixture is a server with a store for builds, a trusted
 // publisher and a fleet of agents with plugins.

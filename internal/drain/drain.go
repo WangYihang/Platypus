@@ -28,7 +28,8 @@ const (
 // State is one server's drain state. The zero value is not usable; a
 // nil *State never drains.
 type State struct {
-	draining   atomic.Bool
+	begun      context.Context // ends when the drain begins
+	begin      context.CancelFunc
 	expired    chan struct{}
 	expireOnce sync.Once
 	long       atomic.Int64
@@ -36,17 +37,32 @@ type State struct {
 }
 
 // New returns a server that is not draining.
-func New() *State { return &State{expired: make(chan struct{})} }
+func New() *State {
+	s := &State{expired: make(chan struct{})}
+	s.begun, s.begin = context.WithCancel(context.Background())
+	return s
+}
 
 // Begin starts draining: Draining reports true from now on.
 func (s *State) Begin() {
 	if s != nil {
-		s.draining.Store(true)
+		s.begin()
 	}
 }
 
+// UntilBegin returns a copy of ctx that ends when the drain begins, for work
+// that a stopping server need not do. Call end when the work is over.
+func (s *State) UntilBegin(ctx context.Context) (until context.Context, end func()) {
+	until, cancel := context.WithCancel(ctx)
+	if s == nil {
+		return until, cancel
+	}
+	stop := context.AfterFunc(s.begun, cancel)
+	return until, func() { stop(); cancel() }
+}
+
 // Draining reports whether the server is draining.
-func (s *State) Draining() bool { return s != nil && s.draining.Load() }
+func (s *State) Draining() bool { return s != nil && s.begun.Err() != nil }
 
 // Expire ends the grace period: long-lived streams still open close
 // with CloseReason.
@@ -144,7 +160,10 @@ type Plan struct {
 	// Handover moves the agent links away; links with open streams
 	// are waited for until idleBy. Runs alongside the HTTP drain.
 	Handover func(ctx context.Context, idleBy time.Time)
-	Logger   *slog.Logger
+	// Ended runs after the links and their work, for what they leave to be
+	// written at once for all.
+	Ended  func(ctx context.Context)
+	Logger *slog.Logger
 }
 
 // expireWait is how long, after the grace, the cut streams get to
@@ -153,6 +172,10 @@ const expireWait = 2 * time.Second
 
 // linkWait is how long the work of the links may take to end after them.
 const linkWait = 2 * time.Second
+
+// endWait is the time of ctx that Shutdown keeps for Ended and its caller: links
+// that do not end must not cost the rows of all others.
+const endWait = 7 * time.Second
 
 // Shutdown drains the server: not ready at once, in-flight requests
 // and long-lived streams finish within the grace (agent links are
@@ -194,15 +217,23 @@ func (s *State) Shutdown(ctx context.Context, p Plan) {
 	if p.HTTP != nil {
 		_ = p.HTTP.Close() // whatever outlived the grace
 	}
+	linksCtx, cancelLinks := ctx, context.CancelFunc(func() {})
+	if end, ok := ctx.Deadline(); ok {
+		linksCtx, cancelLinks = context.WithDeadline(ctx, end.Add(-endWait))
+	}
+	defer cancelLinks()
 	select {
 	case <-handed:
-	case <-ctx.Done():
+	case <-linksCtx.Done():
 	}
-	linkCtx, cancelLinks := context.WithTimeout(ctx, linkWait)
-	defer cancelLinks()
+	linkCtx, cancelWork := context.WithTimeout(linksCtx, linkWait)
+	defer cancelWork()
 	waitNone(linkCtx, &s.links)
 	if n := s.links.Load(); n > 0 {
 		log.Warn("drain_link_work_left", "count", n)
+	}
+	if p.Ended != nil {
+		p.Ended(ctx)
 	}
 	log.Info("drain_done", "elapsed", time.Since(start).Round(time.Millisecond).String(),
 		"streams_cut", left, "grace", p.Grace.String())

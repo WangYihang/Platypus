@@ -34,6 +34,8 @@ type Cluster struct {
 	secret  []byte
 	bulk    *operations.BulkTasks // set by wireBulkTasks
 	metrics *hostmetrics.Hub      // set by wireMetrics
+	// endSessions closes the links' rows; set by wire.
+	endSessions func(context.Context) error
 }
 
 // drainSpread is how long a stopping replica takes to hand its agents
@@ -189,6 +191,7 @@ func (cl *Cluster) sharedLogins(authH *api.AuthHandler, db *storage.DB) {
 func (cl *Cluster) wire(h clusterHooks) {
 	api.WireClusterBus(cl.bus, h.relay)
 	h.agentLink.WithDraining(cl.dr.Draining)
+	cl.endSessions = h.agentLink.EndSessions
 	if cl.node == nil {
 		return
 	}
@@ -255,6 +258,11 @@ func (cl *Cluster) shutdown(ctx context.Context, srv *http.Server, grace time.Du
 			opts.IdleBy = idleBy
 			cl.links.Handover(ctx, opts)
 			cl.links.CloseAll() // links registered in a race with the drain
+		},
+		Ended: func(ctx context.Context) {
+			if err := cl.endSessions(ctx); err != nil {
+				log.L.Warn("link.session_records.close_failed", "error", err.Error(), "hint", "the next start closes them")
+			}
 		},
 		Logger: log.L,
 	})

@@ -81,6 +81,7 @@ text (at most 500 characters). The lines of the log are made from these records.
 
 - The replica that holds the agent writes at the start, then at most once a second, and at the
   end. A reconnect with nothing to install writes nothing.
+- A server that stops leaves the round as it is at once: nothing of it counts as failed.
 - If the link or the replica is lost, the next connect goes on with what is missing, in the same
   row. A row is shown as running only while the host is online and the row younger than 30 s;
   the writer renews it every 10 s.

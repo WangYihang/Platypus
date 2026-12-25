@@ -210,6 +210,7 @@ type Service struct {
 	// fileChecks has the hosts whose installed files are being checked.
 	fileChecks sync.Map
 	relays     relayProjects
+	sessions   liveSessions
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource

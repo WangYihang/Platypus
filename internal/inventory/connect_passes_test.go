@@ -20,7 +20,7 @@ func TestSchedulerLeavesOutHostsCollectedOnConnect(t *testing.T) {
 		collect:   func(context.Context, *storage.Host, string, string) error { return nil },
 	}
 	turns := 0
-	CollectOnConnect(db, core.NewAgentLinkService(), fixedInterval(24*time.Hour), "agent-a", host.ProjectID, func(func()) bool {
+	CollectOnConnect(t.Context(), db, core.NewAgentLinkService(), fixedInterval(24*time.Hour), "agent-a", host.ProjectID, func(func()) bool {
 		turns++
 		if n := s.Sweep(context.Background()); n != 0 {
 			t.Errorf("the scheduler ran %d collections during the connect pass", n)

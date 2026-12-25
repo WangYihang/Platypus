@@ -240,6 +240,9 @@ type plannedInstall struct {
 func (r *systemReconcile) plan(ctx context.Context, ids []string, cat *systemPluginCatalog) []plannedInstall {
 	var out []plannedInstall
 	for _, id := range ids {
+		if r.over(ctx) {
+			return nil
+		}
 		if info, ok := cat.latestByID[id]; !ok {
 			if r.haveInfo[id] == nil || !operations.ChosenPlugin(id) {
 				warnNotBundled(id)
@@ -257,8 +260,12 @@ func (r *systemReconcile) plan(ctx context.Context, ids []string, cat *systemPlu
 }
 
 // install installs plan, and once more what failed. It reports whether it
-// installed anything. When the link ends the next one goes on.
+// installed anything. When the link ends or the server stops, the next link goes
+// on.
 func (r *systemReconcile) install(ctx context.Context, plan []plannedInstall) (changed bool) {
+	if r.over(ctx) {
+		return false // plan may lack something
+	}
 	round := r.gate.begin(plan, r.haveInfo)
 	var failed []plannedInstall
 	for _, p := range plan {
@@ -278,7 +285,7 @@ func (r *systemReconcile) install(ctx context.Context, plan []plannedInstall) (c
 		round.Again(p.asPlanned())
 		changed = r.push(ctx, p, round) || changed
 	}
-	if r.closed() {
+	if r.cutOff(ctx) {
 		round.Suspend()
 	} else {
 		round.End(context.WithoutCancel(ctx), operations.PrepareTimeout)
@@ -291,6 +298,12 @@ func (p *plannedInstall) asPlanned() operations.PlannedPlugin {
 }
 
 func (r *systemReconcile) over(ctx context.Context) bool { return ctx.Err() != nil || r.closed() }
+
+// cutOff: the link ended or the server stops, which is no failure of the host;
+// a deadline is.
+func (r *systemReconcile) cutOff(ctx context.Context) bool {
+	return errors.Is(ctx.Err(), context.Canceled) || r.closed()
+}
 
 func (r *systemReconcile) closed() bool {
 	s, ok := r.sess.(interface{ Closed() bool })
@@ -305,7 +318,7 @@ func (r *systemReconcile) push(ctx context.Context, p plannedInstall, round *ope
 		func(f *v2pb.PluginInstallProgress) { round.Progress(id, f) })
 	if err != nil {
 		log.Warn("plugin sync: install %s@%s on %s: %v", id, p.info.Version, r.agentID, err)
-		if !r.closed() {
+		if !r.cutOff(ctx) {
 			round.Finish(id, prepareCode(ctx, last, err), cmp.Or(last.GetErrorMessage(), err.Error()))
 		}
 		return false

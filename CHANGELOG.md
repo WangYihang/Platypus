@@ -71,6 +71,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   The log and that page name the old settings that are still there. [The guide](docs/notifications.md) has the steps. `--web-url` stays. In the API
   `server_bot` is gone from the list of channels. Migration 000144.
 
+### Fixed (v2.3.0)
+
+- (server) **A server with hundreds of hosts stops within its grace period.** With 272 hosts it took up to 107 s, longer than
+  Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of
+  each link kept a processor busy for nothing; the server went on collecting from its hosts and telling them of relays; and
+  each link closed its own session. Now a server that stops leaves this work to the next one, and closes all
+  sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
+  [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
+
 ### Added (v2.2.0)
 
 - (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some

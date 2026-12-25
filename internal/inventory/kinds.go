@@ -198,6 +198,8 @@ func Refresh(
 		warnings, err = k.Collect(ctx, svc, db, host)
 		return err
 	})
-	recordAttempt(db, host, kind, trigger, err, warnings)
+	if err == nil || !givenUp(ctx) {
+		recordAttempt(db, host, kind, trigger, err, warnings)
+	}
 	return err
 }

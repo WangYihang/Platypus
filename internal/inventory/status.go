@@ -114,6 +114,10 @@ func recordAttempt(db *storage.DB, host *storage.Host, kind, trigger string, err
 
 const recordTries = 3
 
+// givenUp tells that the collection was not awaited, as when the server stops.
+// That is no failure of the host; a deadline is.
+func givenUp(ctx context.Context) bool { return errors.Is(ctx.Err(), context.Canceled) }
+
 func record(db *storage.DB, host *storage.Host, kind, trigger, msg string, warnings []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

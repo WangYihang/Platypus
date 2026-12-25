@@ -182,6 +182,11 @@ func (h *AgentLinkHandler) operations() *operations.Service {
 	return h.ops
 }
 
+// EndSessions closes the session rows of the links that ended in the drain.
+func (h *AgentLinkHandler) EndSessions(ctx context.Context) error {
+	return h.operations().EndSessions(ctx)
+}
+
 // Handle serves the agent link: WebSocket, Noise handshake, identity checks,
 // encrypted welcome, then the streams. A refused agent learns the reason from
 // the welcome, never in clear.

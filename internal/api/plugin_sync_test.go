@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -47,6 +48,8 @@ type fakeSession struct {
 	installScript map[string]v2pb.PluginInstallProgress_Phase
 	// closesAfter: the link ends when so many streams were opened.
 	closesAfter int
+	// onInstall, when set, is called before an install is served.
+	onInstall func(pluginID string)
 	// calls records every Open invocation in order so tests can assert
 	// the exact agent-side conversation.
 	calls []openCall
@@ -96,6 +99,9 @@ func (f *fakeSession) OpenContext(_ context.Context, t v2pb.StreamType, metadata
 		call.installCaps = op.Install.GetGrantedCapabilities()
 		call.installSchemaVersion = op.Install.GetConfigSchemaVersion()
 		f.calls = append(f.calls, call)
+		if f.onInstall != nil {
+			f.onInstall(call.pluginID)
+		}
 		return f.serveInstall(op.Install.GetPluginId()), nil
 	default:
 		return nil, errors.New("fake session: unsupported op")
@@ -588,7 +594,7 @@ func TestReconcileSystemPlugins_NotOnWindows(t *testing.T) {
 }
 
 // A plugin that failed is tried once more after the others, and a link that
-// ends leaves the rest to the next one. The round says so.
+// ends, or a server that stops, leaves the rest to the next one. The round says so.
 func TestReconcileSystemPlugins_FailedOrCutOff(t *testing.T) {
 	root := t.TempDir()
 	stagePublisherKey(t, root)
@@ -601,7 +607,10 @@ func TestReconcileSystemPlugins_FailedOrCutOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reconcile := func(sess *fakeSession) (installs []string, round *storage.HostPreparation) {
+	recorder := activity.New(f.DB)
+	activity.SetRecorder(recorder)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
+	reconcile := func(ctx context.Context, sess *fakeSession) (installs []string, round *storage.HostPreparation) {
 		t.Helper()
 		gate := newPluginGate(ctx, f.DB, host.AgentID)
 		gate.support, gate.warnf = plugincompat.Resolve(currentAdvertisement()), t.Logf
@@ -616,18 +625,40 @@ func TestReconcileSystemPlugins_FailedOrCutOff(t *testing.T) {
 				installs = append(installs, strings.TrimPrefix(c.pluginID, "com.platypus."))
 			}
 		}
-		round, err := f.DB.HostPreparations().Latest(ctx, host.ID)
+		round, err := f.DB.HostPreparations().Latest(t.Context(), host.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return installs, round
 	}
 
-	got, round := reconcile(&fakeSession{closesAfter: 2}) // the list, and one install
+	got, round := reconcile(ctx, &fakeSession{closesAfter: 2}) // the list, and one install
 	if !slices.Equal(got, []string{"sys-process"}) || round.EndedAt != 0 || round.Total != 3 {
 		t.Fatalf("cut off: %v, %+v", got, round)
 	}
-	got, round = reconcile(&fakeSession{
+	// The server stops while the agent, whose link is up, installs one.
+	dr := drain.New()
+	work, end := dr.UntilBegin(ctx)
+	defer end()
+	got, round = reconcile(work, &fakeSession{
+		installedVersions: map[string]string{"com.platypus.sys-process": "1.0.0"},
+		installScript:     map[string]v2pb.PluginInstallProgress_Phase{"com.platypus.sys-files-read": v2pb.PluginInstallProgress_PHASE_VERIFY_SHA},
+		onInstall:         func(string) { dr.Begin() },
+	})
+	if !slices.Equal(got, []string{"sys-files-read"}) || round.EndedAt != 0 || round.Total != 3 || round.Done != 1 || round.Failed != 0 {
+		t.Fatalf("the server stopped: %v, %+v", got, round)
+	}
+	recorder.Close()
+	recorder = activity.New(f.DB)
+	activity.SetRecorder(recorder)
+	if rows, _, err := f.DB.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{TargetID: host.ID}); err != nil || len(rows) != 0 {
+		t.Errorf("the timeline tells of it: %+v, %v", rows, err)
+	}
+	// Nor does one that began too late touch the round.
+	if _, late := reconcile(work, &fakeSession{}); late.Total != 3 || late.EndedAt != 0 {
+		t.Errorf("after the stop: %+v", late)
+	}
+	got, round = reconcile(ctx, &fakeSession{
 		installedVersions: map[string]string{"com.platypus.sys-process": "1.0.0"},
 		installScript:     map[string]v2pb.PluginInstallProgress_Phase{"com.platypus.sys-files-read": v2pb.PluginInstallProgress_PHASE_FAILED},
 	})

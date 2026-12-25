@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -151,7 +153,10 @@ func TestPreparationThatFailed(t *testing.T) {
 	have := map[string]string{preparedProcess: "1.0.0"}
 	p.begin("link-1", nil, preparedProcess, preparedRead)
 	p.install(preparedProcess, "")
-	p.install(preparedRead, "load_failed")
+	p.install(preparedRead, strings.Repeat("x", 1000)) // the agent's words
+	if code := p.view(admin, 0).Failures[0].Code; len(code) != prepareCodeMost {
+		t.Errorf("%d characters of a code are kept", len(code))
+	}
 	p.round.Again(planned(preparedRead)[0])
 	p.install(preparedRead, "load_failed")
 	p.round.End(ctx, PrepareTimeout)
@@ -254,12 +259,17 @@ func TestEveryMandatoryPluginHasOneGroup(t *testing.T) {
 func TestRetryPreparation(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
+	dr := drain.New()
+	ctx = drain.WithState(ctx, dr)
 	begun, release := make(chan string), make(chan struct{})
 	links := fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse { return nil }, f.hostA.AgentID)
 	svc := New(Deps{DB: f.db, Links: links, AgentLinks: AgentLinkDeps{
-		SystemPlugins: func(_ context.Context, _ *core.AgentStreams, h *storage.Host) {
+		SystemPlugins: func(work context.Context, _ *core.AgentStreams, h *storage.Host) {
 			begun <- h.ID
-			<-release
+			select {
+			case <-release:
+			case <-work.Done():
+			}
 		},
 	}})
 	retry := func(role string, h *storage.Host) apierror.Code {
@@ -286,5 +296,15 @@ func TestRetryPreparation(t *testing.T) {
 	svc.installing(f.hostA.AgentID).Lock()
 	if sess.Preparing() {
 		t.Error("still preparing at the end")
+	}
+	svc.installing(f.hostA.AgentID).Unlock()
+
+	release = nil
+	if got := retry("admin", f.hostA); got != "" || <-begun != f.hostA.ID {
+		t.Errorf("retry: %s", got)
+	}
+	dr.Shutdown(ctx, drain.Plan{}) // waits for the work
+	if !sess.Preparing() {
+		t.Error("what a stopping server left reads as missing for good")
 	}
 }

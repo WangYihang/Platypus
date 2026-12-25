@@ -132,7 +132,9 @@ once:
    new requests.
 2. It refuses new agent links (`503 Retry-After: 1`) and, with several
    replicas, gives up the leader role, so the background jobs move to
-   another replica at once.
+   another replica at once. What it does for its hosts by itself
+   ends, such as collecting the inventory and installing the system
+   plugins, and goes on when they connect again.
 3. It hands its agents over. Each link stops taking new streams, waits
    for the open ones (an RPC, a terminal, a file transfer) to finish,
    then tells the agent to reconnect within 3 s (a random delay, so a
@@ -155,7 +157,9 @@ once:
    retry of the task repeats them; those not started run on another
    replica, or after the restart (a command only if it was started with
    `async`).
-6. It waits for recording summaries, leaves the cluster and exits.
+6. It closes the sessions of all its links in the database at once,
+   waits for recording summaries, leaves the cluster and exits. If it
+   is killed before that, the next start closes them.
 
 Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
 Give the process manager at least that much before it kills the server:

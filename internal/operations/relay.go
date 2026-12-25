@@ -53,9 +53,10 @@ type relayProjects struct {
 }
 
 type relayLook struct {
-	mu sync.Mutex
-	at time.Time
-	p  *storage.RelayProject // nil: off. Not changed; a new one if it differs.
+	// turn is a lock that does not outlast the context of who waits for it.
+	turn chan struct{}
+	at   time.Time
+	p    *storage.RelayProject // nil: off. Not changed; a new one if it differs.
 	// news is of the time before the look: closed by now, the look is old.
 	news <-chan struct{}
 }
@@ -68,7 +69,7 @@ func (p *relayProjects) look(projectID string) *relayLook {
 	}
 	l := p.of[projectID]
 	if l == nil {
-		l = &relayLook{}
+		l = &relayLook{turn: make(chan struct{}, 1)}
 		p.of[projectID] = l
 	}
 	return l
@@ -78,8 +79,12 @@ func (p *relayProjects) look(projectID string) *relayLook {
 // carry nobody. An error is not an answer: nothing is to be switched off by it.
 func (s *Service) relayProject(ctx context.Context, projectID string) (*storage.RelayProject, error) {
 	l := s.relays.look(projectID)
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	select {
+	case l.turn <- struct{}{}:
+		defer func() { <-l.turn }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	news := s.db.Relay().Changed()
 	if time.Since(l.at) < cmp.Or(s.relays.fresh, relayFresh) && news == l.news {
 		return l.p, nil

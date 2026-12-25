@@ -180,6 +180,63 @@ func (r *SessionRepo) MarkDisconnected(ctx context.Context, id string) error {
 	return err
 }
 
+// SessionEnd is when the link of a session ended.
+type SessionEnd struct {
+	ID string
+	At time.Time
+}
+
+const (
+	sessionsAtOnce = 1000        // SQLite and PostgreSQL take 32766 arguments and more
+	sessionsWithin = time.Second // rows closed together get one time
+)
+
+// End closes the open ones of these sessions, sorted by time, and writes that
+// they ended to the activity log. It takes two statements for all that ended
+// within a second, and returns how many it closed.
+func (r *SessionRepo) End(ctx context.Context, ends []SessionEnd) (int64, error) {
+	var closed int64
+	for len(ends) > 0 {
+		n := 1
+		for n < min(len(ends), sessionsAtOnce) && ends[n].At.Sub(ends[0].At) < sessionsWithin {
+			n++
+		}
+		err := inTx(ctx, r.db, func(tx *sql.Tx) error {
+			done, err := endSessions(ctx, tx, ends[:n])
+			closed += done
+			return err
+		})
+		if err != nil {
+			return closed, err
+		}
+		ends = ends[n:]
+	}
+	return closed, nil
+}
+
+func endSessions(ctx context.Context, tx *sql.Tx, ends []SessionEnd) (int64, error) {
+	at := ends[len(ends)-1].At.UTC()
+	ids := make([]any, len(ends))
+	for i, e := range ends {
+		ids[i] = e.ID
+	}
+	open := ` disconnected_at IS NULL AND id IN (` + placeholders(len(ids)) + `)`
+	//nolint:gosec // G202: constant fragments, values bound
+	ended := `
+		INSERT INTO activities (at, project_id, actor_type, actor_user, category, action, target_type, target_id, outcome, session_id)
+		SELECT ?, s.project_id, ?, h.agent_id, ?, 'session.end', 'agent', h.agent_id, ?, s.id
+		  FROM (SELECT id, project_id, host_id FROM sessions WHERE` + open + `) s JOIN hosts h ON h.id = s.host_id`
+	if _, err := tx.ExecContext(ctx, ended,
+		append([]any{at, ActorTypeAgent, CategorySession, OutcomeSuccess}, ids...)...); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE sessions SET disconnected_at = ? WHERE`+open, append([]any{at}, ids...)...) //nolint:gosec // G202: constant fragments, values bound
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // StampOpenAuditRowsClosed closes every open row of sessions when the server
 // starts, and returns how many. No link is open then; a server that was killed
 // could not close its rows, and they would count as connected for ever. The

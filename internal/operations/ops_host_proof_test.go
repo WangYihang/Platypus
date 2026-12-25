@@ -107,7 +107,7 @@ func TestWriteHostControlProof_StableTokenRetryAndAutoHook(t *testing.T) {
 
 	fail.Store(false)
 	hooks := NewHostHooks(f.db, svc)
-	hooks.WriteControlProof(host.AgentID, host.ProjectID)
+	hooks.WriteControlProof(t.Context(), host.AgentID, host.ProjectID)
 	recovered, err := f.db.HostControlProofs().Get(ctx, host.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestWriteHostControlProof_StableTokenRetryAndAutoHook(t *testing.T) {
 	}
 
 	// Another project's id skips the write.
-	hooks.WriteControlProof(host.AgentID, "other-project")
+	hooks.WriteControlProof(t.Context(), host.AgentID, "other-project")
 	if calls() != 4 {
 		t.Fatalf("wrong-project auto hook called plugin: %d calls", calls())
 	}
@@ -138,11 +138,11 @@ func TestInstallCronReboot_OnlyLinuxHostsOfTheProject(t *testing.T) {
 		return pluginReply(map[string]any{"status": "written", "path": "/etc/cron.d/platypus-agent"})
 	}, f.hostA.AgentID)
 	hooks := NewHostHooks(f.db, svc)
-	hooks.InstallCronReboot(f.hostA.AgentID, "B")
+	hooks.InstallCronReboot(t.Context(), f.hostA.AgentID, "B")
 	if n.Load() != 0 {
 		t.Fatal("hook ran for another project's id")
 	}
-	hooks.InstallCronReboot(f.hostA.AgentID, f.hostA.ProjectID)
+	hooks.InstallCronReboot(t.Context(), f.hostA.AgentID, f.hostA.ProjectID)
 	if n.Load() != 1 {
 		t.Fatalf("plugin calls = %d; want 1", n.Load())
 	}

@@ -173,7 +173,10 @@ func TestTheDrainWaitsForTheWorkOfALink(t *testing.T) {
 		_ = agent.Close()
 		time.AfterFunc(50*time.Millisecond, func() { close(release) })
 	}})
-	if !ended.Load() || sess.Preparing() {
+	if !ended.Load() {
 		t.Error("Shutdown did not wait")
+	}
+	if !sess.Preparing() {
+		t.Error("what is not installed yet reads as missing for good")
 	}
 }
