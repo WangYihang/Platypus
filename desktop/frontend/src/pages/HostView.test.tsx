@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 
@@ -95,4 +95,27 @@ it("shows how a new host is prepared, and a view once its plugins are there (#67
     await act(() => vi.advanceTimersByTimeAsync(1100));
     vi.useRealTimers();
     expect(await screen.findByText("The files")).toBeInTheDocument();
+});
+
+it("says that a host is being prepared before its first round, for a minute at most", async () => {
+    Object.assign(held, { files: true, plugins: true });
+    vi.mocked(listPlugins).mockResolvedValue([]);
+    delete host.preparing;
+    vi.mocked(getPreparation).mockResolvedValue(preparation({ state: "none" }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    open();
+    const [services] = await screen.findAllByTestId("host-view-services");
+    await waitFor(() => expect(services).toHaveTextContent(/Preparing/));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    vi.useRealTimers();
+    expect(services).toHaveTextContent(/Needs plugin/);
+});
+
+it("says what a host lacks at once after its first round", async () => {
+    Object.assign(held, { files: true, plugins: true });
+    vi.mocked(listPlugins).mockResolvedValue([]);
+    vi.mocked(getPreparation).mockResolvedValue(preparation({ state: "done" }));
+    open();
+    const [services] = await screen.findAllByTestId("host-view-services");
+    await waitFor(() => expect(services).toHaveTextContent(/Needs plugin/));
 });

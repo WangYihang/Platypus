@@ -60,6 +60,8 @@ function lastParts(texts: object, into: Set<string>) {
 const allowed = new Set([...(read("names.json") as string[]).flatMap((n) => n.split(" ")), ...TERMS.trim().split(/\s+/)]);
 const translated = new Set<string>();
 for (const file of readdirSync(path.join(I18N, "locales", "zh-CN"))) lastParts(read(`locales/zh-CN/${file}`) as object, translated);
+// The table of events shows and searches the names of actions; the timeline of a host has words for them.
+const actions = new Set(Object.keys((read("locales/zh-CN/activities.json") as { kind: object }).kind));
 
 /** All that can be read or heard on the page, but for code. */
 const texts = (page: Page) =>
@@ -115,7 +117,8 @@ class Walk {
 
     async check(where: string) {
         await Promise.all(this.answers.splice(0));
-        const data = [...this.data].filter((d) => d.length > 1 && (this.live || !translated.has(d))).sort((a, b) => b.length - a.length);
+        const named = (d: string) => where.startsWith(`${P}/activity/events`) && actions.has(d);
+        const data = [...this.data].filter((d) => d.length > 1 && (this.live || !translated.has(d) || named(d))).sort((a, b) => b.length - a.length);
         for (const text of await texts(this.page)) {
             const words = english(text, data);
             if (words.length > 0) this.wrong.push(`${where}: ${words.join(" ")}   in "${text.slice(0, 120)}"`);
