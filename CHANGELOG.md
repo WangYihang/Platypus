@@ -12,6 +12,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   still connects to several, and `Alt+1` to `Alt+9` belong to it.
 - (ui) **The keyboard is led back** after the command palette, the preview of a recording,
   a remote desktop and *Show more*. The preview of a recording is a dialog now.
+- (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
+  containers takes them in turn, and names each one that the time did not reach.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language

@@ -89,6 +89,7 @@
     "not inspected: permission denied": "没有查看：没有权限",
     "not asked, as that could start it: no running dockerd found (/run/docker.pid: no such file)": "没有查询，因为查询可能会启动它：没有找到正在运行的 dockerd（/run/docker.pid: no such file）",
     "not asked: crictl leads to cri-dockerd here, whose containers are Docker's. For another service, set runtime-endpoint in /etc/crictl.yaml": "没有查询：这里的 crictl 连接到 cri-dockerd，其中的容器属于 Docker。要查询其他服务，请在 /etc/crictl.yaml 中设置 runtime-endpoint",
+    "not asked: the collection took too long": "没有查询：采集用时过长",
     "the docker command here runs podman": "这里的 docker 命令运行的是 podman",
     "the agent's user may not run it": "agent 的用户无权运行它",
     "no answer within 10 seconds": "10 秒内没有响应",
