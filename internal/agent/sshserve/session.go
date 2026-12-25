@@ -61,34 +61,11 @@ func (s *session) serve(reqs <-chan *ssh.Request) {
 func (s *session) request(r *ssh.Request) bool {
 	switch r.Type {
 	case "env":
-		var e struct{ Name, Value string }
-		if ssh.Unmarshal(r.Payload, &e) != nil || !slices.Contains(takenEnv, e.Name) && !strings.HasPrefix(e.Name, "LC_") || s.envs == maxEnv {
-			return false
-		}
-		s.envs++
-		s.env = append(slices.Clip(s.env), e.Name+"="+e.Value)
-		return true
+		return s.setEnv(r.Payload)
 	case "pty-req":
-		var t struct {
-			Term          string
-			Cols, Rows    uint32
-			Width, Height uint32
-			Modes         string
-		}
-		if ssh.Unmarshal(r.Payload, &t) != nil || s.began {
-			return false
-		}
-		s.terminal, s.term, s.cols, s.rows = true, t.Term, t.Cols, t.Rows
-		return true
+		return s.askTerminal(r.Payload)
 	case "window-change":
-		var w struct{ Cols, Rows, Width, Height uint32 }
-		if ssh.Unmarshal(r.Payload, &w) != nil || s.run == nil || s.run.pty == nil {
-			return false
-		}
-		if s.run.tell != nil {
-			s.run.tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Resize{Resize: &v2pb.WindowSize{Cols: w.Cols, Rows: w.Rows}}})
-		}
-		return s.run.pty.Resize(cells(w.Cols), cells(w.Rows)) == nil
+		return s.resize(r.Payload)
 	case "signal":
 		var g struct{ Name string }
 		return ssh.Unmarshal(r.Payload, &g) == nil && s.run != nil && sendSignal(s.run.cmd, g.Name)
@@ -96,6 +73,41 @@ func (s *session) request(r *ssh.Request) bool {
 		return s.begin(r)
 	}
 	return false
+}
+
+func (s *session) setEnv(payload []byte) bool {
+	var e struct{ Name, Value string }
+	if ssh.Unmarshal(payload, &e) != nil || !slices.Contains(takenEnv, e.Name) && !strings.HasPrefix(e.Name, "LC_") || s.envs == maxEnv {
+		return false
+	}
+	s.envs++
+	s.env = append(slices.Clip(s.env), e.Name+"="+e.Value)
+	return true
+}
+
+func (s *session) askTerminal(payload []byte) bool {
+	var t struct {
+		Term          string
+		Cols, Rows    uint32
+		Width, Height uint32
+		Modes         string
+	}
+	if ssh.Unmarshal(payload, &t) != nil || s.began {
+		return false
+	}
+	s.terminal, s.term, s.cols, s.rows = true, t.Term, t.Cols, t.Rows
+	return true
+}
+
+func (s *session) resize(payload []byte) bool {
+	var w struct{ Cols, Rows, Width, Height uint32 }
+	if ssh.Unmarshal(payload, &w) != nil || s.run == nil || s.run.pty == nil {
+		return false
+	}
+	if s.run.tell != nil {
+		s.run.tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Resize{Resize: &v2pb.WindowSize{Cols: w.Cols, Rows: w.Rows}}})
+	}
+	return s.run.pty.Resize(cells(w.Cols), cells(w.Rows)) == nil
 }
 
 // begin starts what the session is for, once.
@@ -225,32 +237,36 @@ func (s *session) onPipes(p *program) (code int, signal string) {
 	return howEnded(p.cmd, p.cmd.ProcessState.ExitCode())
 }
 
-func (s *session) onTerminal(p *program) (code int, signal string) {
-	copyTo := func(to io.Writer, from io.Reader, tell func([]byte)) {
-		buf := make([]byte, 16<<10)
-		for alive := true; ; {
-			n, err := from.Read(buf)
-			if n > 0 {
-				if p.tell != nil {
-					tell(buf[:n])
-				}
-				// It reads on without a reader: Windows closes a console
-				// only once its output is read.
-				if alive {
-					_, werr := to.Write(buf[:n])
-					alive = werr == nil
-				}
-			}
-			if err != nil {
-				return
+// copyTelling copies until from ends, and tells each piece first.
+func copyTelling(to io.Writer, from io.Reader, tell func([]byte)) {
+	buf := make([]byte, 16<<10)
+	for alive := true; ; {
+		n, err := from.Read(buf)
+		if n > 0 {
+			tell(buf[:n])
+			// It reads on without a reader: Windows closes a console
+			// only once its output is read.
+			if alive {
+				_, werr := to.Write(buf[:n])
+				alive = werr == nil
 			}
 		}
+		if err != nil {
+			return
+		}
 	}
-	go copyTo(p.pty, s.ch, func(b []byte) { p.tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Input{Input: b}}) })
+}
+
+func (s *session) onTerminal(p *program) (code int, signal string) {
+	tell := p.tell
+	if tell == nil {
+		tell = func(*v2pb.SshTerminal) {}
+	}
+	go copyTelling(p.pty, s.ch, func(b []byte) { tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Input{Input: b}}) })
 	read := make(chan struct{})
 	go func() {
 		defer close(read)
-		copyTo(s.ch, p.pty, func(b []byte) { p.tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Output{Output: b}}) })
+		copyTelling(s.ch, p.pty, func(b []byte) { tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Output{Output: b}}) })
 	}()
 	exit, _ := p.pty.Wait()
 	_ = ptyproc.CloseAfterDrain(p.pty, read)

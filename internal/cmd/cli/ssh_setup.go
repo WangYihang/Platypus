@@ -74,11 +74,8 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	if a.profile == "" {
-		return usagef("ssh needs a sign-in that it finds each time, and not PLATYPUS_TOKEN or --token: use platypus-cli login")
-	}
-	if strings.ContainsAny(a.profile, "\"\r\n") {
-		return usagef("an SSH configuration cannot have the profile name %q: sign in again with another --profile", a.profile)
+	if err := checkSSHProfile(a.profile); err != nil {
+		return err
 	}
 	client, project, err := c.inProject(rc)
 	if err != nil {
@@ -121,6 +118,23 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 	if err := writeSSH(dir, text); err != nil {
 		return err
 	}
+	c.tell(rc, names, left, len(taken) > 0)
+	return nil
+}
+
+// checkSSHProfile refuses a sign-in that a line of the configuration cannot name.
+func checkSSHProfile(profile string) error {
+	if profile == "" {
+		return usagef("ssh needs a sign-in that it finds each time, and not PLATYPUS_TOKEN or --token: use platypus-cli login")
+	}
+	if strings.ContainsAny(profile, "\"\r\n") {
+		return usagef("an SSH configuration cannot have the profile name %q: sign in again with another --profile", profile)
+	}
+	return nil
+}
+
+// tell says which hosts are in the configuration now, and which are not.
+func (c *sshSetupCmd) tell(rc *runContext, names, left []string, othersThere bool) {
 	if len(names) == 0 {
 		rc.say("There is no host to add.")
 	} else {
@@ -128,11 +142,10 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 	}
 	if len(left) > 0 {
 		rc.say("Left out: %s", strings.Join(left, ", "))
-		if c.Prefix == "" && len(taken) > 0 {
+		if c.Prefix == "" && othersThere {
 			rc.say("To have names of their own for this project: platypus-cli ssh setup --prefix shop-")
 		}
 	}
-	return nil
 }
 
 // sshRoleUser stands for the user that the role names (operations.SSHAnyUser).
@@ -248,23 +261,29 @@ func namesIn(dir, file, own string, depth int) (map[string]string, error) {
 		if words[0] != "include" {
 			continue
 		}
-		for _, pattern := range words[1:] {
-			if rest, ok := strings.CutPrefix(pattern, "~/"); ok {
-				pattern = filepath.Join(filepath.Dir(dir), rest)
-			} else if !filepath.IsAbs(pattern) {
-				pattern = filepath.Join(dir, pattern)
+		for _, f := range includedFiles(dir, words[1:]) {
+			more, err := namesIn(dir, f, own, depth+1)
+			if err != nil {
+				return nil, err
 			}
-			files, _ := filepath.Glob(pattern) // ssh takes a bad pattern as no file
-			for _, f := range files {
-				more, err := namesIn(dir, f, own, depth+1)
-				if err != nil {
-					return nil, err
-				}
-				maps.Copy(names, more)
-			}
+			maps.Copy(names, more)
 		}
 	}
 	return names, nil
+}
+
+// includedFiles are the files that the patterns after Include name.
+func includedFiles(dir string, patterns []string) (files []string) {
+	for _, pattern := range patterns {
+		if rest, ok := strings.CutPrefix(pattern, "~/"); ok {
+			pattern = filepath.Join(filepath.Dir(dir), rest)
+		} else if !filepath.IsAbs(pattern) {
+			pattern = filepath.Join(dir, pattern)
+		}
+		found, _ := filepath.Glob(pattern) // ssh takes a bad pattern as no file
+		files = append(files, found...)
+	}
+	return files
 }
 
 // namesAfterHost yields the names after Host, without patterns.

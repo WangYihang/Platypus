@@ -660,15 +660,7 @@ func mergeHost(existing *Host, ident *HostIdentity) *Host {
 	if ident.PublicIP != "" {
 		h.PublicIP = ident.PublicIP
 	}
-	if ident.PublicIPv4 != "" || ident.PublicIPv6 != "" {
-		h.PublicAddresses = ident.PublicAddresses
-	}
-	if ident.PublicIPv4 != "" {
-		h.PublicIPv4 = ident.PublicIPv4
-	}
-	if ident.PublicIPv6 != "" {
-		h.PublicIPv6 = ident.PublicIPv6
-	}
+	h.mergePublicAddresses(ident)
 	// Keep the legacy single-family column in sync with the dual-stack
 	// pair so callers that still read PublicIP get something sensible
 	// even when the agent only set the new fields. Prefer v4 for parity
@@ -856,7 +848,6 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		publicIP        sql.NullString
 		publicIPv4      sql.NullString
 		publicIPv6      sql.NullString
-		publicAddresses sql.NullString
 		buildVersion    sql.NullString
 		buildCommit     sql.NullString
 		buildDate       sql.NullString
@@ -893,7 +884,7 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&kernelVersion, &cpuModel, &numCPU, &memTotalBytes,
 		&currentUser, &timezone, &primaryIP, &primaryMAC,
 		&bootTimeUnix,
-		&egressIP, &publicIP, &publicIPv4, &publicIPv6, &publicAddresses,
+		&egressIP, &publicIP, &publicIPv4, &publicIPv6, (*publicAddressList)(&h.PublicAddresses),
 		&buildVersion, &buildCommit, &buildDate, &protocolVersion,
 		&machineType, &chassisType, &productVendor, &productName,
 		&biosVendor, &biosVersion, &gpuSummary,
@@ -910,9 +901,6 @@ func scanHostRow(s rowScanner) (*Host, error) {
 	}
 	h.ConflictHostID, h.ConflictField, h.ConflictKeptHostID = conflictHostID.String, conflictField.String, conflictKept.String
 	h.ConflictKeptField, h.HardwareMissing = keptField.String, hwMissing.String
-	if h.PublicAddresses, err = parsePublicAddresses(publicAddresses.String); err != nil {
-		return nil, err
-	}
 	h.Hardware = hardwareid.Values{UUID: hwUUID.String, Serial: hwSerial.String, Model: hwModel.String}
 	if agentSupport.Valid && agentSupport.String != "" {
 		var adv plugincompat.Advertisement

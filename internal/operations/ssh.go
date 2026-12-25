@@ -123,15 +123,7 @@ func (s *SSH) Serve(ctx context.Context, client io.ReadWriter) error {
 	left := make(chan struct{})
 	go func() {
 		defer close(left)
-		buf := make([]byte, maxSSHData)
-		for {
-			n, err := client.Read(buf)
-			if n > 0 && s.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Data{Data: buf[:n]}}) != nil || err != nil {
-				_ = s.stream.Close()
-				time.AfterFunc(sshEndWait, func() { link.EndStream(s.stream) })
-				return
-			}
-		}
+		s.sendFrom(client)
 	}()
 	for {
 		var f v2pb.SshFrame
@@ -155,11 +147,20 @@ func (s *SSH) Serve(ctx context.Context, client io.ReadWriter) error {
 		case *v2pb.SshFrame_Terminal:
 			s.record(p.Terminal)
 		case *v2pb.SshFrame_End:
-			s.mu.Lock()
-			rec := s.recordings[p.End.GetId()]
-			delete(s.recordings, p.End.GetId())
-			s.mu.Unlock()
-			rec.Finish(context.Background(), "") // nil-safe
+			s.endRecording(p.End.GetId())
+		}
+	}
+}
+
+// sendFrom sends the agent what the client says, until either ends.
+func (s *SSH) sendFrom(client io.Reader) {
+	buf := make([]byte, maxSSHData)
+	for {
+		n, err := client.Read(buf)
+		if n > 0 && s.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Data{Data: buf[:n]}}) != nil || err != nil {
+			_ = s.stream.Close()
+			time.AfterFunc(sshEndWait, func() { link.EndStream(s.stream) })
+			return
 		}
 	}
 }
@@ -279,6 +280,15 @@ func (s *SSH) record(t *v2pb.SshTerminal) {
 	case *v2pb.SshTerminal_Resize:
 		rec.WriteResize(w.Resize.GetCols(), w.Resize.GetRows())
 	}
+}
+
+// endRecording ends that of one terminal, if it has any.
+func (s *SSH) endRecording(id uint32) {
+	s.mu.Lock()
+	rec := s.recordings[id]
+	delete(s.recordings, id)
+	s.mu.Unlock()
+	rec.Finish(context.Background(), "") // nil-safe
 }
 
 func (s *SSH) endRecordings() {
