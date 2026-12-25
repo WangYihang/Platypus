@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"os/user"
+	"regexp"
 	"syscall"
 
 	"golang.org/x/sys/windows"
@@ -50,12 +51,36 @@ func shell() string {
 // command ran. By itself it knows only 0 and 1.
 const afterCommand = "\n$platypus_ok = $?\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nif (-not $platypus_ok) { exit 1 }"
 
+// beforeCommand has Windows PowerShell talk to programs in a pipe in UTF-8.
+// Without it they get ASCII, and with the code page of UTF-8 a byte-order mark
+// first, so that findstr "^x" finds nothing.
+const beforeCommand = "try { $OutputEncoding = [Console]::InputEncoding = New-Object Text.UTF8Encoding $false } catch {}; "
+
+// needsBegin is a command that PowerShell takes only at the begin of the text.
+var needsBegin = regexp.MustCompile(`(?i)^\s*(#|<#|(using|param|begin|process|end|dynamicparam)\b|\[\s*(System\.Management\.Automation\.)?CmdletBinding)`)
+
+// readsCommands is a shell that reads its commands, as the script of VS Code.
+var readsCommands = regexp.MustCompile(`(?i)^\s*((powershell|pwsh|cmd)(\.exe)?\s*)?$`)
+
 // shellCommand is the shell that a terminal of Platypus opens on Windows,
 // PowerShell or else cmd.exe, with a command or without.
 func shellCommand(command string) (*exec.Cmd, error) {
+	cmd, err := shellFor(command)
+	if err == nil && readsCommands.MatchString(command) {
+		// It keeps the old code page: it answers in the bytes that it got, and
+		// nothing could stop the byte-order marks in its pipes.
+		hide(cmd)
+	}
+	return cmd, err
+}
+
+func shellFor(command string) (*exec.Cmd, error) {
 	if ps := shell(); ps != otherShell {
 		if command == "" {
 			return exec.Command(ps), nil //nolint:gosec // G204: PowerShell of the system
+		}
+		if !needsBegin.MatchString(command) {
+			command = beforeCommand + command
 		}
 		return exec.Command(ps, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command+afterCommand), nil //nolint:gosec // G204: what the person may do is asked before
 	}
@@ -72,8 +97,12 @@ const utf8 = 65001
 // detach starts cmd on the console of this process, which hide gave it, with
 // UTF-8 for what it reads and writes. Windows PowerShell and cmd.exe take the
 // code page of their console for that, else an old one such as 437. It is set
-// each time, as any program can change it. No byte is converted here.
+// each time, as any program can change it. No byte is converted here. One that
+// is hidden already keeps to itself.
 func detach(cmd *exec.Cmd) {
+	if cmd.SysProcAttr != nil && cmd.SysProcAttr.CreationFlags&windows.CREATE_NO_WINDOW != 0 {
+		return
+	}
 	if errors.Join(windows.SetConsoleOutputCP(utf8), windows.SetConsoleCP(utf8)) != nil {
 		hide(cmd) // there is no console: cmd gets one of its own, without a window
 	}

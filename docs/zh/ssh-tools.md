@@ -68,7 +68,9 @@ $ ssh web-01
 `win-01:C:/logs/app.log`；在 `sftp` 里要写 `/C:/logs`。除非自己安装，否则没有 `rsync`。
 指定了主机用户的角色会被拒绝，与终端相同。
 
-不带终端的命令用 UTF-8 读取和输出。有的程序总是用别的编码输出，这种内容不会转换；文件和其他字节会原样传输。
+不带终端的命令用 UTF-8 读取和输出。如果在命令里再启动一个 PowerShell，例如
+`ssh win-01 'powershell -File x.ps1'`，而脚本会用管道把文本传给程序，请在脚本开头加上
+`[Console]::InputEncoding = New-Object Text.UTF8Encoding $false`，否则 Windows PowerShell 会在文本前加上字节顺序标记（BOM）。有的程序总是用别的编码输出，这种内容不会转换；文件和其他字节会原样传输。
 
 VS Code 在 Windows Server 2022 上打开过文件夹。它只等几秒钟，让自己的服务端在主机上启动。
 我们的测试机非常慢，几秒钟不够，把这个时限调大后才能使用。VS Code 在 Windows 上会查找名为 `sshd` 的进程，所以 agent 用数据目录中的

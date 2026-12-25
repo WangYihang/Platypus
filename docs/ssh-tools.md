@@ -75,7 +75,9 @@ the page *Files* do not apply to them.
 takes paths as `win-01:C:/logs/app.log`; within `sftp` write `/C:/logs`. There is no `rsync`, unless
 you install one. A role that names a user of the hosts is refused, as for terminals.
 
-Commands without a terminal read and write UTF-8. A program that always writes in another encoding
+Commands without a terminal read and write UTF-8. If you start another PowerShell in one, as
+`ssh win-01 'powershell -File x.ps1'`, begin its script with `[Console]::InputEncoding = New-Object Text.UTF8Encoding $false`
+if it pipes text into programs: else Windows PowerShell puts a byte-order mark before it. A program that always writes in another encoding
 is not converted, and files and other bytes arrive as they are.
 
 VS Code opened a folder on Windows Server 2022. It waits only a few seconds for its server on the host to start.
