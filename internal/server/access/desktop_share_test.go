@@ -1,6 +1,7 @@
 package access
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/WangYihang/Platypus/internal/rfb"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -37,7 +39,7 @@ func (s *desktopScene) serveVNC(t *testing.T, typed chan<- string) {
 		if _, err := io.ReadFull(conn, head); err != nil {
 			return
 		}
-		rest := map[byte]int{0: 19, 2: 3, 3: 9, 4: 7, 5: 5}[head[0]]
+		rest := map[byte]int{0: 19, 2: 3, 3: 9, 4: 7, 5: 5, 6: 7}[head[0]]
 		msg := make([]byte, 1+rest)
 		msg[0] = head[0]
 		if _, err := io.ReadFull(conn, msg[1:]); err != nil {
@@ -46,6 +48,9 @@ func (s *desktopScene) serveVNC(t *testing.T, typed chan<- string) {
 		switch {
 		case msg[0] == 2:
 			_, _ = io.CopyN(io.Discard, conn, 4*int64(binary.BigEndian.Uint16(msg[2:])))
+		case msg[0] == 6:
+			text, _ := io.ReadAll(io.LimitReader(conn, int64(binary.BigEndian.Uint32(msg[4:]))))
+			typed <- fmt.Sprintf("%d pasted", len(text))
 		case msg[0] == 4:
 			typed <- string(msg)
 		case string(msg) == askFull:
@@ -77,8 +82,10 @@ func (p *page) says(t *testing.T, text string) {
 
 func (p *page) until(t *testing.T, words ...string) string {
 	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
 	for {
-		typ, data, err := p.Read(t.Context())
+		typ, data, err := p.Read(ctx)
 		must(t, err)
 		if typ == websocket.MessageBinary {
 			z, _ := zstd.NewReader(nil)
@@ -112,6 +119,7 @@ func TestSharedDesktop(t *testing.T) {
 			s.logged(t)
 			s.set(t, http.MethodPut, "/api/v1/admin/settings/recordings.enabled", fmt.Sprintf(`{"value":%v}`, recorded))
 			lina, bo := s.session(t, "lina", "viewer", s.here.id, "admin"), s.session(t, "bo", "viewer", s.here.id, "operator")
+			s.set(t, http.MethodPut, s.project+"/desktop_policy", fmt.Sprintf(`{"enabled":true,"clipboard":true,"ports":["vnc:%d"]}`, s.port))
 			typed := make(chan string, 10)
 			go s.serveVNC(t, typed)
 
@@ -150,12 +158,16 @@ func TestSharedDesktop(t *testing.T) {
 			owner.until(t, `"name":"lina","asks":true`)
 			owner.says(t, `{"type":"allow","guest":1}`)
 			g.until(t, `"you":"types"`)
+			paste := "\x06\x00\x00\x00\x00\x10\x00\x00" + strings.Repeat("x", rfb.MaxClipboard)
+			act(g, paste)
 			act(g, keyA)
 			act(g, "\x05\x00\x00\x05\x00\x06")
 			owner.until(t, `"type":"pointer"`, `"name":"lina"`, `"x":5`)
 			owner.says(t, `{"type":"take_back"}`)
 			g.until(t, `"you":"looks"`)
-			for _, want := range []string{keyA, releaseA} {
+			act(desk, paste)
+			largest := fmt.Sprintf("%d pasted", rfb.MaxClipboard)
+			for _, want := range []string{largest, keyA, releaseA, largest} {
 				if got := within(t, "what is typed", typed); got != want {
 					t.Errorf("%q, want %q", got, want)
 				}

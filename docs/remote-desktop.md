@@ -72,8 +72,9 @@ Platypus does not store it.
   choose **Connect** and sign in again. What was open on the host is still there.
 - **The size** of the desktop follows the page if the VNC server can do that. Otherwise
   the picture is made smaller.
-- **Paste** with the button or with Ctrl+V (Cmd+V), if the project sends the clipboard.
-  QEMU shares its clipboard only if it runs with `qemu-vdagent` and the guest with `spice-vdagent`.
+- **Paste** with the button or with Ctrl+V (Cmd+V), if the project sends the clipboard, up to
+  1 MiB at once. QEMU shares its clipboard only if it runs with `qemu-vdagent` and the guest
+  with `spice-vdagent`.
 
 For a whole day of work a VNC program of your own is better: open a tunnel with
 [port forwarding](port-forwarding.md).
@@ -111,7 +112,8 @@ sharing**, and send the link. What is different:
 - **You come first.** A key or click of yours takes over at once. The other person goes on when you
   have done nothing for 2 seconds. Moving the mouse alone does not take over.
 - Each of you sees the pointer of the other, with the name.
-- **The clipboard**: who may act can paste text, with VNC and if the project sends the clipboard. What
+- **The clipboard**: who may act can paste text, with VNC and if the project sends the clipboard, but
+  only Latin characters: others, such as Chinese, arrive as `?`. What
   is copied on the host goes only to you. But they can paste on the host itself and read it there.
 - In [the recording](#the-recording), the pointer and the keys of the other person have their name.
 - With a slow connection, the other person skips pictures and goes on with the newest. Yours is not

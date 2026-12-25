@@ -58,6 +58,7 @@
         "ctrlAltDel": "Ctrl+Alt+Del",
         "paste": "粘贴",
         "pasteFailed": "浏览器没有提供剪贴板的内容：请允许此页面读取剪贴板。",
+        "pasteTooLong": "文本过长，无法粘贴：每次最多 1 MiB。",
         "type": "输入文字",
         "typeHint": "使用输入法时在这里输入，按回车发送",
         "typeLayout": "在输入框里写的文字，桌面可能只收到它的键盘布局里有的字符。",

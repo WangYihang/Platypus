@@ -58,6 +58,7 @@
         "ctrlAltDel": "Ctrl+Alt+Del",
         "paste": "Paste",
         "pasteFailed": "The browser did not give the clipboard: allow it for this page.",
+        "pasteTooLong": "This text is too long to paste: at most 1 MiB at once.",
         "type": "Type text",
         "typeHint": "For input methods: type here, Enter sends it",
         "typeLayout": "Text from this box may arrive only as far as the desktop's keyboard layout has the characters.",

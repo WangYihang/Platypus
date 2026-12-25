@@ -56,10 +56,18 @@ export default function DesktopKeys({ onType, typesByLayout, onCtrlAltDel, onPas
 
 type Pastes = Pick<Viewer, "paste" | "focus">;
 
+/** MaxClipboard of internal/rfb, which ends a connection that sends more. */
+export const MAX_PASTE = 1 << 20;
+
+/** As the desktop may get it: UTF-8 with CRLF and a zero at the end. */
+const pasteSize = (text: string) => new TextEncoder().encode(text.replace(/\r\n|\r|\n/g, "\r\n")).length + 1;
+
 /** Puts what is in the clipboard of the user into a desktop. */
 export async function pasteInto(viewer: Pastes | null | undefined) {
     try {
-        viewer?.paste?.(await readText());
+        const text = await readText();
+        if (pasteSize(text) > MAX_PASTE) toast.error(t("desktop:bar.pasteTooLong"));
+        else viewer?.paste?.(text);
         viewer?.focus();
     } catch {
         toast.error(t("desktop:bar.pasteFailed"));

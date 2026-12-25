@@ -17,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/rfb"
 	"github.com/WangYihang/Platypus/internal/share"
 )
 
@@ -37,6 +38,9 @@ type ReplicaForwarder interface {
 	AddrOf(ctx context.Context, replicaID string) (addr string, ok bool)
 	ForwardHTTP(w http.ResponseWriter, r *http.Request, addr string)
 }
+
+// guestReadLimit lets a guest paste as much into a desktop as its owner may.
+const guestReadLimit = 8 + rfb.MaxClipboard
 
 type shareHandler struct {
 	ops  *operations.Service
@@ -127,6 +131,7 @@ func (h *shareHandler) lookOn(c *gin.Context) {
 		return
 	}
 	defer end()
+	ws.SetReadLimit(guestReadLimit)
 	g, err := sh.Join(viewer, req.Uninvited)
 	if err != nil {
 		_ = ws.Close(shareEndedCloseCode, share.Unshared) // since the question above
