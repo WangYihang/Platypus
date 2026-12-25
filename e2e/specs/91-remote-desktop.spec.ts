@@ -87,9 +87,9 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await expect.poll(() => color(page)).toEqual([255, 0, 0]);
 
     await page.keyboard.type("hi");
-    await page.getByRole("textbox", { name: "Type text" }).fill("你");
+    await page.getByRole("textbox", { name: "Type text" }).fill("你A");
     await page.getByRole("textbox", { name: "Type text" }).press("Enter");
-    await expect.poll(() => vnc.keys).toEqual([0x68, 0x69, 0x01004f60]);
+    await expect.poll(() => vnc.keys).toEqual([0x68, 0x69, 0x01004f60, 0xffe1, 0x41]);
 
     await desktop.click({ position: { x: 5, y: 5 } }); // beside the picture, which is not wide
     const box = (await desktop.locator("canvas").boundingBox())!;

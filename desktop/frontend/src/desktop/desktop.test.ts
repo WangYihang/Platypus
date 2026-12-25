@@ -15,6 +15,12 @@ it.each([
 
 it("types letters, others and new lines", () => {
     const keys: number[] = [];
-    typeText("aé\r\n你😀", (keysym) => keys.push(keysym));
+    typeText("aé\r\n你😀", (keysym, down) => down && keys.push(keysym));
     expect(keys).toEqual([0x61, 0xe9, 0xff0d, 0x01004f60, 0x0101f600]);
+});
+
+it("holds Shift only for what needs it", () => {
+    const sent: string[] = [];
+    typeText("aB9!", (keysym, down) => sent.push((down ? "+" : "-") + (keysym === 0xffe1 ? "Shift" : String.fromCharCode(keysym))));
+    expect(sent.join(" ")).toBe("+a -a +Shift +B -B -Shift +9 -9 +Shift +! -! -Shift");
 });

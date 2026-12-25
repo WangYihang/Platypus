@@ -37,7 +37,7 @@ export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Qualit
         },
         focus: () => rfb.focus(),
         ctrlAltDel: () => rfb.sendCtrlAltDel(),
-        type: (text) => typeText(text, (keysym) => rfb.sendKey(keysym, null)),
+        type: (text) => typeText(text, (keysym, down) => rfb.sendKey(keysym, null, down)),
         paste: (text) => {
             rfb.clipboardPasteFrom(text);
             rfb.sendKey(CONTROL, "ControlLeft", true);

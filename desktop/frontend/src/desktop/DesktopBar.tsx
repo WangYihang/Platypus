@@ -15,6 +15,8 @@ interface Props {
     // Left out if the protocol has one quality.
     onQuality?: (quality: Quality) => void;
     onType: (text: string) => void;
+    /** The desktop may drop characters that its keyboard has not. */
+    typesByLayout: boolean;
     onCtrlAltDel: () => void;
     // Left out if the project does not carry the clipboard.
     onPaste?: () => void;
@@ -23,7 +25,7 @@ interface Props {
 }
 
 // DesktopBar is what a browser cannot send to an open desktop by itself.
-export default function DesktopBar({ recorded, quality, onQuality, onType, onCtrlAltDel, onPaste, onFullScreen, onDisconnect }: Props) {
+export default function DesktopBar({ recorded, quality, onQuality, onType, typesByLayout, onCtrlAltDel, onPaste, onFullScreen, onDisconnect }: Props) {
     const t = useT();
     function typed(e: KeyboardEvent<HTMLInputElement>) {
         // Enter that chooses a word of an input method does not send.
@@ -69,6 +71,11 @@ export default function DesktopBar({ recorded, quality, onQuality, onType, onCtr
                 spellCheck={false}
                 onKeyDown={typed}
             />
+            {typesByLayout && (
+                <p className="w-full text-xs text-muted-foreground">
+                    {t("desktop:bar.typeLayout")} {onPaste && t("desktop:bar.typePaste")}
+                </p>
+            )}
         </div>
     );
 }

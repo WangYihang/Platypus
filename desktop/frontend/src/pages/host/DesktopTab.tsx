@@ -157,6 +157,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                     quality={quality}
                     onQuality={vnc ? changeQuality : undefined}
                     onType={(text) => viewer.current?.type(text)}
+                    typesByLayout={vnc}
                     onCtrlAltDel={() => viewer.current?.ctrlAltDel()}
                     onPaste={pastes ? () => void paste() : undefined}
                     onFullScreen={() => void whole.current?.requestFullscreen()}

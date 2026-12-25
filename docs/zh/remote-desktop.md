@@ -39,7 +39,7 @@ Platypus 不会启动或安装它。agent 在主机本机上连接桌面，所�
 | 系统 | 例如 |
 |---|---|
 | Linux，单独的桌面 | TigerVNC：先运行 `vncpasswd`，再运行 `vncserver -localhost yes :1`，端口是 5901 |
-| Linux，现有的屏幕（X11） | 先运行 `x11vnc -storepasswd`，再运行 `x11vnc -localhost -forever -usepw -display :0`，端口是 5900 |
+| Linux，现有的屏幕（X11） | 先运行 `x11vnc -storepasswd`，再运行 `x11vnc -localhost -forever -usepw -skip_lockkeys -display :0`，端口是 5900。没有 `-skip_lockkeys` 时，开着 Caps Lock 会让大小写颠倒 |
 | macOS | *系统设置 → 通用 → 共享 → 屏幕共享*，并开启*VNC 显示程序可以使用密码控制屏幕*。还没有试过 |
 
 只提供加密登录方式（VeNCrypt、RA2）的桌面不能打开。从浏览器经过服务端到 agent 的连接始终是加密的。
@@ -51,10 +51,12 @@ Platypus 不会启动或安装它。agent 在主机本机上连接桌面，所�
 
 - **全屏**，以及 **Ctrl+Alt+Del**：这组按键在你自己的电脑上会被系统拦下。
 - **旁边的输入框**用于输入法，例如输入中文：在那里写好，按回车发送。TigerVNC 能接受所有字符，
-  其他服务可能只接受自己键盘布局里有的字符。
+  其他服务可能只接受自己键盘布局里有的字符，QEMU 会直接丢掉其余字符，没有任何提示。
+  使用 TigerVNC 时，粘贴可以传送所有字符；x11vnc 不行。
 - **画质**：画面跟不上时，请选择*适合慢速网络*。
 - **桌面的大小**会跟随页面，前提是 VNC 服务支持；否则画面会缩小显示。
 - **粘贴**：如果项目开启了传送剪贴板，可以用按钮或 Ctrl+V（Cmd+V）。
+  QEMU 只有在启用了 `qemu-vdagent`、并且虚拟机里运行 `spice-vdagent` 时才共享剪贴板。
 
 如果要整天使用，更适合用你自己的 VNC 程序：用[端口转发](port-forwarding.md)打开隧道。
 
