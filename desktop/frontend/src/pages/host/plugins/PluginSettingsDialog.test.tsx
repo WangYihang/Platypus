@@ -10,6 +10,7 @@ vi.mock("@/lib/api", () => ({ listProjectSecrets: vi.fn(), createProjectSecret: 
 
 import { createProjectSecret, listProjectSecrets } from "@/lib/api";
 import { type InstalledPlugin, type PluginSettings, getPluginSettings, savePluginSettings } from "@/lib/api/agents/plugins";
+import { ApiError } from "@/lib/apiError";
 import PluginSettingsDialog from "./PluginSettingsDialog";
 
 const secret = (secret_id: string, name: string, revoked = false) => ({ secret_id, name, revoked, project_id: "p", created_at: "2026-01-01T00:00:00Z" });
@@ -20,13 +21,16 @@ const saved: PluginSettings = {
     schema_version: 1,
     secret_fields: ["/password"],
     settings: {},
+    digest: "d1",
+    publisher_key_id: "0123456789abcdef",
+    granted_capabilities: ["log", "net.http"],
+    declared_scopes: [{ family: "net.http", hosts: ["mail.example.com"] }, { family: "exec", commands: ["sendmail"] }],
 };
 const plugin = {
     id: "com.example.mailer",
     name: "Mailer",
     version: "1.2.0",
-    granted_capabilities: ["log", "net.http"],
-    declared_scopes: [{ family: "net.http", hosts: ["mail.example.com"] }, { family: "exec", commands: ["sendmail"] }],
+    granted_capabilities: ["log"],
 } as unknown as InstalledPlugin;
 
 function open(settings: Partial<PluginSettings> = {}, mayNotChoose = "") {
@@ -63,7 +67,7 @@ describe("<PluginSettingsDialog>", () => {
         expect(savePluginSettings).not.toHaveBeenCalled();
         await user.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(onSaved).toHaveBeenCalled());
-        expect(sent()).toEqual({ version: "1.2.0", settings: { url: "https://mail.example.com", password: { $secret: "sec_9" } } });
+        expect(sent()).toEqual({ digest: "d1", settings: { url: "https://mail.example.com", password: { $secret: "sec_9" } } });
         expect(toasts.success).toHaveBeenCalled();
     });
 
@@ -71,6 +75,21 @@ describe("<PluginSettingsDialog>", () => {
         open();
         expect(await screen.findByText("mail.example.com")).toBeVisible();
         expect(screen.queryByText("sendmail")).toBeNull();
+    });
+
+    it("shows what the plugin may do now if it has changed, and keeps what was entered", async () => {
+        vi.mocked(savePluginSettings).mockRejectedValueOnce(new ApiError(409, '{"error":"x","code":"changed_meanwhile"}'));
+        const user = userEvent.setup();
+        const onSaved = open();
+        await user.type(await screen.findByLabelText(/Address/), "x");
+        vi.mocked(getPluginSettings).mockResolvedValue({ ...saved, digest: "d2", declared_scopes: [{ family: "net.http", hosts: ["elsewhere.example"] }] });
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        expect(await screen.findByText(/The plugin has changed, look again/)).toBeVisible();
+        expect(screen.getByText("elsewhere.example")).toBeVisible();
+        expect(onSaved).not.toHaveBeenCalled();
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(onSaved).toHaveBeenCalled());
+        expect(vi.mocked(savePluginSettings).mock.calls[1]?.[3]).toEqual({ digest: "d2", settings: { url: "x" } });
     });
 
     it("shows a replaced secret by its name, and one that is gone as revoked", async () => {

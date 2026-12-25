@@ -63,9 +63,9 @@ which a plugin changes: update, installation over it, bulk task.
 | What | What happens |
 |---|---|
 | **The secret changes.** A value cannot be edited: revoke it and create one with the same name | A choice means the name. As soon as the new secret exists, all plugins with the old one get the new value |
-| **The secret is revoked** | The plugins that have it lose all their settings at once and run as without any: half a configuration could make them connect without a password. The page says that the secret is gone |
+| **The secret is revoked.** Always change it at its source too, the service that it is for | The plugins that have it lose all their settings at once and run as without any: half a configuration could make them connect without a password. The page says that the secret is gone |
 | **The person who chose it leaves**, or loses the permission | Nothing. The settings belong to the host, unlike a schedule, which acts as the person who made it: a backup must not stop because somebody changed jobs. The activity log says who chose it |
-| **The host is offline** | Settings can be saved only while it is connected, as its agent says what they are. Changes of a secret arrive when it is back. **Until then a revoked secret is still in the agent's memory**: change a password at the service too |
+| **The host is offline** | Settings can be saved only while it is connected, as its agent says what they are. Changes of a secret arrive when it is back. **Until then a revoked secret is still in the agent's memory** |
 | **The agent restarts** | It has nothing. The server sends the settings after each connect, before anything else about plugins |
 | **The plugin is updated** | It gets the settings again, if they still fit its schema and its permissions are not wider. Else the page asks to save them again |
 | **The plugin is removed** from the host here | Its settings are deleted. Installed again, it has none |
@@ -79,7 +79,8 @@ sends settings to a newer agent. A plugin that cannot work without its settings 
 ## How it works
 
 1. The agent reports the schema, its version and the secret fields of each installed plugin (`PluginInfo`), from the manifest whose signature it checked.
-2. `GET …/plugins/{id}/settings` answers these and the saved settings with references. `PUT` names the version of the plugin that was shown, checks the settings and saves them, then delivers. Settings have at most 16 KiB.
+2. `GET …/plugins/{id}/settings` answers these and the saved settings with references. `PUT` sends back a digest of the version, publisher and permissions that were shown, and is refused if the plugin
+   has others by now: also if the same version was installed again with more. Then it checks the settings, saves them and delivers. Settings have at most 16 KiB.
 3. A delivery reads the settings, unseals the secrets, puts them in, checks the result against the schema, and sends one `PluginConfigureRequest`.
    Afterwards it reads again: if anything changed meanwhile, it sends again. So the last state wins, also with several servers.
 4. The agent checks the publisher, puts a new instance pool in the place of the old one and lets that one end. The plugin reads the settings as before, as `platypus_config`.

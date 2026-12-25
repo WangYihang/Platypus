@@ -92,7 +92,7 @@ export function getPluginSettings(pid: string, agentID: string, pluginID: string
     return authJSON(settingsPath(pid, agentID, pluginID));
 }
 
-/** Replaces all settings of the plugin; version is that of the plugin they are for. */
+/** Replaces all settings of the plugin; digest is that of the settings shown. */
 export function savePluginSettings(pid: string, agentID: string, pluginID: string, body: api.PluginSettingsRequest): Promise<PluginSettings> {
     return authJSON(settingsPath(pid, agentID, pluginID), {
         method: "PUT",

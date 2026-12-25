@@ -182,7 +182,9 @@ func (s *accessServer) givesPluginSecret(t *testing.T, root string, created map[
 		_ = link.WriteFrame(stream, answer)
 	})
 	path := "/api/v1/projects/" + s.here.id + "/agents/" + s.here.host.AgentID + "/plugins/" + id + "/settings"
-	body, err := json.Marshal(map[string]any{"version": "1.0.0", "settings": map[string]any{"password": map[string]any{"$secret": created["secret_id"]}}})
+	var shown struct{ Digest string }
+	must(t, json.Unmarshal(s.do(http.MethodGet, path, root, "").Body.Bytes(), &shown))
+	body, err := json.Marshal(map[string]any{"digest": shown.Digest, "settings": map[string]any{"password": map[string]any{"$secret": created["secret_id"]}}})
 	must(t, err)
 	for _, method := range []string{http.MethodPut, http.MethodGet} {
 		w := s.do(method, path, root, string(body))

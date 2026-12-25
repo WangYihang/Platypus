@@ -9,9 +9,9 @@ import (
 )
 
 type pluginSettingsRequest struct {
-	// Version is that of the plugin which the settings are for, as the GET
-	// answers it.
-	Version string `json:"version" binding:"required" example:"1.2.0"`
+	// Digest is that of the GET: of the version, the publisher and the
+	// permissions of the plugin which the settings are for.
+	Digest string `json:"digest" binding:"required" example:"5f2b9c0d1e3a47586970a1b2c3d4e5f6"`
 	// Settings are a value for each setting. A field of secret_fields takes
 	// {"$secret": "sec_..."}, a secret of the project.
 	Settings map[string]any `json:"settings" binding:"required"`
@@ -23,7 +23,8 @@ type pluginSettingsRequest struct {
 // @Description The settings of this plugin on this host, and their JSON Schema. A secret shows as
 // @Description {"$secret": "sec_..."}, never with its value. need says why the plugin does not get them:
 // @Description secret_gone, a secret was revoked; plugin_changed, the plugin may do more than when the
-// @Description secret was chosen, or its publisher or schema is another. Needs plugins:read.
+// @Description secret was chosen, or its publisher or schema is another. Send digest back to save: it is of
+// @Description the version, the publisher and the permissions answered here. Needs plugins:read.
 // @ID          get_plugin_settings
 // @Tags        plugins
 // @Produce     json
@@ -61,13 +62,13 @@ func (h *AgentPluginsHandler) Settings(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
 // @Param       plugin_id path string true "Plugin ID" example(com.example.disk-monitor)
-// @Param       body body pluginSettingsRequest true "Version and settings"
-// @x-example   {"version":"1.2.0","settings":{"url":"https://hooks.example.com","password":{"$secret":"sec_01"}}}
+// @Param       body body pluginSettingsRequest true "Digest and settings"
+// @x-example   {"digest":"5f2b9c0d1e3a47586970a1b2c3d4e5f6","settings":{"url":"https://hooks.example.com","password":{"$secret":"sec_01"}}}
 // @Success     200 {object} operations.PluginSettings
 // @Failure     400 {object} errorJSON "settings that do not fit the schema, a value in a field that takes a secret, or no such secret"
 // @Failure     403 {object} deniedJSON "missing plugins:manage, or projects:secrets to name a secret"
 // @Failure     404 {object} errorJSON "no such agent in the project, no such plugin on it, or it is offline"
-// @Failure     409 {object} errorJSON "the host has another version of the plugin now"
+// @Failure     409 {object} errorJSON "the plugin has changed, look again: another version, publisher or permissions"
 // @Failure     502 {object} errorJSON "the agent failed"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings [put]
@@ -75,9 +76,9 @@ func (h *AgentPluginsHandler) SaveSettings(c *gin.Context) {
 	req := &operations.SavePluginSettingsRequest{HostTarget: restAgentTarget(c), PluginID: c.Param("plugin_id")}
 	var body pluginSettingsRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		req.BadInput = `body must be {"version": "...", "settings": {...}}`
+		req.BadInput = `body must be {"digest": "...", "settings": {...}}`
 	}
-	req.Version, req.Settings = body.Version, body.Settings
+	req.Digest, req.Settings = body.Digest, body.Settings
 	res, err := h.ops.SavePluginSettings.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
 		writeError(c, err)

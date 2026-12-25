@@ -9,6 +9,7 @@ import SchemaForm from "@/components/SchemaForm";
 import SecretPicker from "@/components/SecretPicker";
 import StateView from "@/components/StateView";
 import { type InstalledPlugin, type PluginSettings, getPluginSettings, savePluginSettings } from "@/lib/api/agents/plugins";
+import { ApiError } from "@/lib/apiError";
 import { capabilityMeta } from "@/lib/capabilities";
 import { pluginName } from "@/lib/pluginName";
 import { useT } from "@/i18n";
@@ -43,8 +44,16 @@ export default function PluginSettingsDialog({ open, projectID, agentID, plugin,
     const value = edited ?? saved?.settings ?? {};
     const why = mayNotSave || (JSON.stringify(value).includes('"$secret"') ? mayNotChoose : "");
 
-    async function save({ version }: PluginSettings) {
-        const now = await savePluginSettings(projectID, agentID, plugin.id, { version, settings: filled(value) });
+    async function save({ digest }: PluginSettings) {
+        let now: PluginSettings;
+        try {
+            now = await savePluginSettings(projectID, agentID, plugin.id, { digest, settings: filled(value) });
+        } catch (e) {
+            if (!(e instanceof ApiError && e.code === "changed_meanwhile")) throw e;
+            // What was entered stays; below it is what the plugin may do now.
+            await settings.refetch();
+            throw new Error(t("plugins:settings.changed"));
+        }
         if (now.not_sent) toast.warning(t("plugins:settings.notSent", { why: now.not_sent }));
         else toast.success(t("plugins:settings.saved", { plugin: pluginName(plugin) }));
         onSaved();
@@ -63,7 +72,7 @@ export default function PluginSettingsDialog({ open, projectID, agentID, plugin,
             {!saved ? (
                 <StateView state="loading" what={t("plugins:settings.what")} error={settings.error} onRetry={settings.refetch} />
             ) : (
-                <SettingsFields saved={saved} plugin={plugin} value={value} onChange={setEdited}
+                <SettingsFields saved={saved} value={value} onChange={setEdited}
                     secretInput={(field) => <SecretPicker {...field} projectID={projectID} whyNot={mayNotChoose} />} />
             )}
             {mayNotSave && <p className="text-xs text-text-muted">{mayNotSave}</p>}
@@ -71,7 +80,7 @@ export default function PluginSettingsDialog({ open, projectID, agentID, plugin,
     );
 }
 
-function SettingsFields({ saved, plugin, ...form }: { saved: PluginSettings; plugin: InstalledPlugin } & Pick<ComponentProps<typeof SchemaForm>, "value" | "onChange" | "secretInput">) {
+function SettingsFields({ saved, ...form }: { saved: PluginSettings } & Pick<ComponentProps<typeof SchemaForm>, "value" | "onChange" | "secretInput">) {
     const t = useT();
     if (!saved.schema) return <StateView state="empty" title={t("plugins:settings.none")} description={t("plugins:settings.noneWhy")} />;
     return (
@@ -82,7 +91,7 @@ function SettingsFields({ saved, plugin, ...form }: { saved: PluginSettings; plu
                 </Alert>
             )}
             <SchemaForm schema={saved.schema} secretFields={saved.secret_fields} {...form} />
-            {saved.secret_fields.length > 0 && <WhoReads plugin={plugin} />}
+            {saved.secret_fields.length > 0 && <WhoReads plugin={saved} />}
         </>
     );
 }
@@ -91,12 +100,13 @@ function SettingsFields({ saved, plugin, ...form }: { saved: PluginSettings; plu
 const filled = (value: Record<string, unknown>) => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined && v !== ""));
 
 // WhoReads says what the plugin could do with a secret: all that it may reach.
-function WhoReads({ plugin }: { plugin: InstalledPlugin }) {
+// It shows what the digest is of, not what the page knew of the plugin before.
+function WhoReads({ plugin }: { plugin: PluginSettings }) {
     const t = useT();
     // These two reach nothing outside the agent.
     const reach = plugin.granted_capabilities
         .filter((family) => family !== "log" && family !== "sysinfo")
-        .map((family) => plugin.declared_scopes?.find((s) => s.family === family) ?? { family });
+        .map((family) => plugin.declared_scopes.find((s) => s.family === family) ?? { family });
     return (
         <Alert tone="info" title={t("plugins:settings.whoReads")}>
             <p>{t("plugins:settings.whoReadsWhy")}</p>
@@ -109,6 +119,7 @@ function WhoReads({ plugin }: { plugin: InstalledPlugin }) {
                     </li>
                 ))}
             </ul>
+            <p className="mt-2">{t("plugins:settings.madeBy", { version: plugin.version, key: plugin.publisher_key_id })}</p>
         </Alert>
     );
 }

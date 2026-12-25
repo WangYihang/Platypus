@@ -50,7 +50,7 @@ func (f *fixture) callPluginScanOp(name string, c *Caller, h *storage.Host) erro
 	case "get_plugin_settings":
 		_, err = f.svc.GetPluginSettings.Do(ctx, c, &PluginSettingsRequest{HostTarget: byAgent, PluginID: "p"})
 	case "save_plugin_settings":
-		_, err = f.svc.SavePluginSettings.Do(ctx, c, &SavePluginSettingsRequest{HostTarget: byAgent, PluginID: "p", Version: "1.0.0"})
+		_, err = f.svc.SavePluginSettings.Do(ctx, c, &SavePluginSettingsRequest{HostTarget: byAgent, PluginID: "p", Digest: "d"})
 	case "install_plugin":
 		_, err = f.svc.InstallPlugin.Do(ctx, c, &InstallPluginRequest{
 			HostTarget: byAgent, Source: "inline",

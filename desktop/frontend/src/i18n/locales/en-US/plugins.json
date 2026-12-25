@@ -393,6 +393,8 @@
         "whoReadsWhy": "The plugin gets their values, and could store them or pass them on. Whoever controls the host, such as its root user, can read them too. The agent keeps them in memory only.",
         "reaches": "The plugin can reach:",
         "reachesNothing": "The plugin has no permission to reach files, commands or the network.",
+        "madeBy": "Version {{version}}, publisher key {{key}}",
+        "changed": "The plugin has changed, look again: its version, its publisher or what it may do is another now.",
         "saved": "Settings of {{plugin}} saved",
         "notSent": "Saved, but the host does not have them yet: {{why}}. It gets them when it connects again."
     },

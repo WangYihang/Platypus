@@ -6201,11 +6201,15 @@ export interface PluginRow {
 }
 
 export interface PluginSettings {
+    declared_scopes: CapabilityScope[];
+    digest: string;
+    granted_capabilities: string[];
     /** Need is why the plugin does not get these settings. */
     need?: "secret_gone" | "plugin_changed" | (string & {});
     /** NotSent is why the host does not have them yet, after saving. */
     not_sent?: string;
     plugin_id: string;
+    publisher_key_id: string;
     saved_at?: string;
     /**
      * Schema is a JSON Schema from the host; absent if the plugin takes no
@@ -6217,21 +6221,25 @@ export interface PluginSettings {
     secret_fields: string[];
     /** Settings have {"$secret": "sec_..."} for a secret, never its value. */
     settings: Record<string, unknown>;
-    /** Version is that of the plugin on the host. Saving names it. */
+    /**
+     * Version, PublisherKeyID, GrantedCapabilities and DeclaredScopes are what
+     * the plugin is and may do with a secret. Digest is of these: saving names
+     * it, so that nobody chooses a secret for a plugin other than they saw.
+     */
     version: string;
 }
 
 export interface PluginSettingsRequest {
     /**
+     * Digest is that of the GET: of the version, the publisher and the
+     * permissions of the plugin which the settings are for.
+     */
+    digest: string;
+    /**
      * Settings are a value for each setting. A field of secret_fields takes
      * {"$secret": "sec_..."}, a secret of the project.
      */
     settings: Record<string, unknown>;
-    /**
-     * Version is that of the plugin which the settings are for, as the GET
-     * answers it.
-     */
-    version: string;
 }
 
 export interface PluginSpec {

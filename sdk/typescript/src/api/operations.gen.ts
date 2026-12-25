@@ -1403,7 +1403,8 @@ export class Operations {
      * The settings of this plugin on this host, and their JSON Schema. A secret shows as
      * {"$secret": "sec_..."}, never with its value. need says why the plugin does not get them:
      * secret_gone, a secret was revoked; plugin_changed, the plugin may do more than when the
-     * secret was chosen, or its publisher or schema is another. Needs plugins:read.
+     * secret was chosen, or its publisher or schema is another. Send digest back to save: it is of
+     * the version, the publisher and the permissions answered here. Needs plugins:read.
      */
     getPluginSettings(pid: string, agentId: string, pluginId: string): Promise<t.PluginSettings> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/settings`);

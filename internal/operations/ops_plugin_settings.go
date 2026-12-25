@@ -3,6 +3,8 @@ package operations
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,8 +48,14 @@ func (r *PluginSettingsRequest) scope() Scope { return Scope{Host: &r.HostTarget
 // PluginSettings are the settings of a plugin on a host and what they can be.
 type PluginSettings struct {
 	PluginID string `json:"plugin_id"`
-	// Version is that of the plugin on the host. Saving names it.
-	Version string `json:"version"`
+	// Version, PublisherKeyID, GrantedCapabilities and DeclaredScopes are what
+	// the plugin is and may do with a secret. Digest is of these: saving names
+	// it, so that nobody chooses a secret for a plugin other than they saw.
+	Version             string                         `json:"version"`
+	PublisherKeyID      string                         `json:"publisher_key_id"`
+	GrantedCapabilities []string                       `json:"granted_capabilities"`
+	DeclaredScopes      []pluginbundle.CapabilityScope `json:"declared_scopes"`
+	Digest              string                         `json:"digest"`
 	// Schema is a JSON Schema from the host; absent if the plugin takes no
 	// settings, or its agent is too old to say so.
 	Schema        json.RawMessage `json:"schema,omitempty" swaggertype:"object"`
@@ -68,9 +76,8 @@ type PluginSettings struct {
 type SavePluginSettingsRequest struct {
 	HostTarget
 	PluginID string `json:"plugin_id"`
-	// Version is that of the plugin which the settings are for: what it may do
-	// was shown to whoever chooses a secret.
-	Version  string         `json:"version"`
+	// Digest is that of PluginSettings, for the plugin that they saw.
+	Digest   string         `json:"digest"`
 	Settings map[string]any `json:"settings"`
 	// BadInput is as in EnablePluginRequest.
 	BadInput string `json:"-"`
@@ -111,8 +118,10 @@ func (s *Service) getPluginSettings(ctx context.Context, c *Call, req *PluginSet
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read the plugin's settings", Err: err}
 	}
+	may := mayDo(info)
 	out := &PluginSettings{
-		PluginID: info.GetId(), Version: info.GetVersion(), Schema: info.GetConfigSchemaJson(),
+		PluginID: info.GetId(), Version: info.GetVersion(), PublisherKeyID: may.PublisherKeyID,
+		GrantedCapabilities: may.Granted, DeclaredScopes: may.Scopes, Digest: shownDigest(info), Schema: info.GetConfigSchemaJson(),
 		SchemaVersion: int(info.GetConfigSchemaVersion()), SecretFields: info.GetConfigSecretFields(), Settings: json.RawMessage("{}"),
 	}
 	if len(out.Schema) > pluginbundle.MaxConfigSchemaBytes || !json.Valid(out.Schema) {
@@ -173,8 +182,8 @@ func (s *Service) savePluginSettings(ctx context.Context, c *Call, req *SavePlug
 
 // checkSettings is the row to save for req.
 func (s *Service) checkSettings(ctx context.Context, c *Call, info *v2pb.PluginInfo, req *SavePluginSettingsRequest) (*storage.HostPluginSettings, error) {
-	if req.Version != info.GetVersion() {
-		return nil, Errorf(apierror.CodeChangedMeanwhile, "the host has version %s of the plugin now: open its settings again", info.GetVersion())
+	if req.Digest != shownDigest(info) {
+		return nil, Errorf(apierror.CodeChangedMeanwhile, "the plugin has changed, look again: its version, its publisher or what it may do is another now")
 	}
 	raw, err := json.Marshal(req.Settings)
 	if err != nil {
@@ -212,6 +221,16 @@ func mayDo(info *v2pb.PluginInfo) storage.PluginMayDo {
 		PublisherKeyID: strings.ToLower(info.GetPublisherKeyId()), Granted: sortedSet(info.GetCapabilities()),
 		Scopes: pluginbundle.ScopesFromProto(info.GetDeclaredScopes()),
 	}
+}
+
+// shownDigest is of what somebody who chooses a secret for the plugin sees.
+func shownDigest(info *v2pb.PluginInfo) string {
+	b, _ := json.Marshal(struct {
+		ID, Version string
+		MayDo       storage.PluginMayDo
+	}{info.GetId(), info.GetVersion(), mayDo(info)})
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:16])
 }
 
 // maysMore reports whether a plugin has another publisher or can do more than

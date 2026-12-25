@@ -5853,13 +5853,17 @@ type PluginRow struct {
 }
 
 type PluginSettings struct {
+	DeclaredScopes      []CapabilityScope `json:"declared_scopes"`
+	Digest              string            `json:"digest"`
+	GrantedCapabilities []string          `json:"granted_capabilities"`
 	// Need is why the plugin does not get these settings.
 	// One of: secret_gone, plugin_changed
 	Need string `json:"need,omitzero"`
 	// NotSent is why the host does not have them yet, after saving.
-	NotSent  string `json:"not_sent,omitzero"`
-	PluginID string `json:"plugin_id"`
-	SavedAt  string `json:"saved_at,omitzero"`
+	NotSent        string `json:"not_sent,omitzero"`
+	PluginID       string `json:"plugin_id"`
+	PublisherKeyID string `json:"publisher_key_id"`
+	SavedAt        string `json:"saved_at,omitzero"`
 	// Schema is a JSON Schema from the host; absent if the plugin takes no
 	// settings, or its agent is too old to say so.
 	Schema        map[string]any `json:"schema,omitzero"`
@@ -5868,17 +5872,19 @@ type PluginSettings struct {
 	SecretFields []string `json:"secret_fields"`
 	// Settings have {"$secret": "sec_..."} for a secret, never its value.
 	Settings map[string]any `json:"settings"`
-	// Version is that of the plugin on the host. Saving names it.
+	// Version, PublisherKeyID, GrantedCapabilities and DeclaredScopes are what
+	// the plugin is and may do with a secret. Digest is of these: saving names
+	// it, so that nobody chooses a secret for a plugin other than they saw.
 	Version string `json:"version"`
 }
 
 type PluginSettingsRequest struct {
+	// Digest is that of the GET: of the version, the publisher and the
+	// permissions of the plugin which the settings are for.
+	Digest string `json:"digest"`
 	// Settings are a value for each setting. A field of secret_fields takes
 	// {"$secret": "sec_..."}, a secret of the project.
 	Settings map[string]any `json:"settings"`
-	// Version is that of the plugin which the settings are for, as the GET
-	// answers it.
-	Version string `json:"version"`
 }
 
 type PluginSpec struct {

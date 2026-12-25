@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ const (
 type settingsFixture struct {
 	*fixture
 	t     *testing.T
-	reg   *plugin.Registry
+	reg   atomic.Pointer[plugin.Registry] // a delivery can run while the agent starts again
 	paths plugin.Paths
 	key   pluginbundle.SecretKey
 	pub   []byte
@@ -51,7 +52,7 @@ func newSettingsFixture(t *testing.T) *settingsFixture {
 	f.newKey()
 	f.startAgent()
 	f.svc = New(Deps{DB: f.db, Links: fakePluginAgents(t, func(_ string, req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
-		_ = f.reg.HandleMgmt(context.Background(), stream, req)
+		_ = f.reg.Load().HandleMgmt(context.Background(), stream, req)
 	}, f.hostA.AgentID)})
 	f.install("1.0.0", mailerSchema, "a.example")
 	return f
@@ -69,15 +70,15 @@ func (f *settingsFixture) newKey() {
 // startAgent starts the plugin manager from its files, as after a restart.
 func (f *settingsFixture) startAgent() {
 	f.t.Helper()
-	if f.reg != nil {
-		f.reg.Close(context.Background())
+	if old := f.reg.Load(); old != nil {
+		old.Close(context.Background())
 	}
 	reg, err := plugin.New(plugin.Options{Paths: f.paths})
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	reg.Load(f.t.Context())
-	f.reg = reg
+	f.reg.Store(reg)
 	f.t.Cleanup(func() { reg.Close(context.Background()) })
 }
 
@@ -108,7 +109,7 @@ signature: { algo: minisign-ed25519, key_id: ` + f.keyID + `, sig_file: mailer.w
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	if err := f.reg.InstallFromBytes(f.t.Context(), plugin.InstallParams{
+	if err := f.reg.Load().InstallFromBytes(f.t.Context(), plugin.InstallParams{
 		PluginID: mailer, Version: version, PublisherPubkey: f.pub, Manifest: manifest, Wasm: wasm, Signature: sig,
 		GrantedCapabilities: []pluginbundle.CapabilityID{pluginbundle.CapNetHTTP},
 	}, nil); err != nil {
@@ -118,7 +119,7 @@ signature: { algo: minisign-ed25519, key_id: ` + f.keyID + `, sig_file: mailer.w
 
 func (f *settingsFixture) shown() string {
 	f.t.Helper()
-	resp := f.reg.Invoke(f.t.Context(), &v2pb.PluginCallRequest{PluginId: mailer, Method: "show"})
+	resp := f.reg.Load().Invoke(f.t.Context(), &v2pb.PluginCallRequest{PluginId: mailer, Method: "show"})
 	if resp.GetError() != "" {
 		f.t.Fatal(resp.GetError())
 	}
@@ -143,18 +144,28 @@ func (f *settingsFixture) target() HostTarget {
 	return HostTarget{Project: "A", AgentID: f.hostA.AgentID}
 }
 
-func (f *settingsFixture) save(c *Caller, version, settings string) (*PluginSettings, error) {
+// digest is of the plugin as it is shown now.
+func (f *settingsFixture) digest() string {
 	f.t.Helper()
-	req := &SavePluginSettingsRequest{HostTarget: f.target(), PluginID: mailer, Version: version}
+	got, err := f.svc.GetPluginSettings.Do(f.t.Context(), f.admin, &PluginSettingsRequest{HostTarget: f.target(), PluginID: mailer})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return got.Digest
+}
+
+func (f *settingsFixture) save(c *Caller, digest, settings string) (*PluginSettings, error) {
+	f.t.Helper()
+	req := &SavePluginSettingsRequest{HostTarget: f.target(), PluginID: mailer, Digest: digest}
 	if err := json.Unmarshal([]byte(settings), &req.Settings); err != nil {
 		f.t.Fatal(err)
 	}
 	return f.svc.SavePluginSettings.Do(f.t.Context(), c, req)
 }
 
-func (f *settingsFixture) mustSave(version, settings string) *PluginSettings {
+func (f *settingsFixture) mustSave(settings string) *PluginSettings {
 	f.t.Helper()
-	out, err := f.save(f.admin, version, settings)
+	out, err := f.save(f.admin, f.digest(), settings)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -203,7 +214,7 @@ func TestPluginSettingsFollowTheSecret(t *testing.T) {
 	defer func() { log.L = before }()
 
 	id := f.secret("A", "mail", "value-one")
-	out := f.mustSave("1.0.0", withPassword(id))
+	out := f.mustSave(withPassword(id))
 	f.shows("saved", resolvedTo("value-one"))
 	if out.NotSent != "" || out.Need != "" || !strings.Contains(string(out.Settings), id) || strings.Contains(string(out.Settings), "value-one") {
 		t.Errorf("save answers %+v (%s)", out, out.Settings)
@@ -228,7 +239,7 @@ func TestPluginSettingsFollowTheSecret(t *testing.T) {
 	f.svc.givePluginSettings(t.Context(), f.hostA)
 	f.shows("another address", "")
 	f.need(settingsPluginChanged)
-	f.mustSave("1.2.0", withPassword(id))
+	f.mustSave(withPassword(id))
 	f.shows("chosen again", resolvedTo("value-two"))
 	f.need("")
 	f.install("1.3.0", `{ type: object, properties: { url: { type: integer } } }`, "b.example")
@@ -239,13 +250,13 @@ func TestPluginSettingsFollowTheSecret(t *testing.T) {
 	f.install("1.4.0", mailerSchema, "b.example")
 	f.svc.givePluginSettings(t.Context(), f.hostA)
 	f.shows("another publisher", "")
-	f.mustSave("1.4.0", withPassword(id))
+	f.mustSave(withPassword(id))
 	f.shows("chosen for the new publisher", resolvedTo("value-two"))
 
-	f.mustSave("1.4.0", `{}`)
+	f.mustSave(`{}`)
 	f.shows("taken away", "")
 	f.need("")
-	f.mustSave("1.4.0", withPassword(id))
+	f.mustSave(withPassword(id))
 	if _, err := f.svc.UninstallPlugin.Do(t.Context(), f.admin, &UninstallPluginRequest{HostTarget: f.target(), PluginID: mailer}); err != nil {
 		t.Fatal(err)
 	}
@@ -275,24 +286,25 @@ func TestPluginSettingsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	shown := f.digest()
 	for _, tc := range []struct {
-		name, version, settings string
-		caller                  *Caller
-		code                    apierror.Code
-		says                    string
+		name, digest, settings string
+		caller                 *Caller
+		code                   apierror.Code
+		says                   string
 	}{
-		{"who may not choose secrets", "1.0.0", withPassword(id), manager, apierror.CodeForbidden, "projects:secrets"},
-		{"a reference anywhere", "1.0.0", `{"url":{"$secret":"x"}}`, manager, apierror.CodeForbidden, "projects:secrets"},
-		{"who may only look", "1.0.0", `{"url":"u"}`, f.callers["viewer"], apierror.CodeForbidden, "plugins:manage"},
-		{"a value", "1.0.0", `{"url":"u","password":"typed-in"}`, f.admin, apierror.CodeInvalidArgument, "/password takes a secret"},
-		{"a secret of another project", "1.0.0", withPassword(elsewhere), f.admin, apierror.CodeInvalidArgument, "no such secret"},
-		{"a revoked one", "1.0.0", withPassword(revoked), f.admin, apierror.CodeInvalidArgument, "no such secret"},
-		{"a secret in another setting", "1.0.0", `{"url":{"$secret":"` + id + `"}}`, f.admin, apierror.CodeInvalidArgument, "takes none"},
-		{"a secret that does not fit", "1.0.0", withPassword(short), f.admin, apierror.CodeInvalidArgument, "/password: the value of the secret does not fit"},
-		{"a wrong type", "1.0.0", `{"url":"u","port":"x"}`, f.admin, apierror.CodeInvalidArgument, "/port: expected integer"},
-		{"another version", "0.9.0", `{"url":"u"}`, f.admin, apierror.CodeChangedMeanwhile, "1.0.0"},
+		{"who may not choose secrets", shown, withPassword(id), manager, apierror.CodeForbidden, "projects:secrets"},
+		{"a reference anywhere", shown, `{"url":{"$secret":"x"}}`, manager, apierror.CodeForbidden, "projects:secrets"},
+		{"who may only look", shown, `{"url":"u"}`, f.callers["viewer"], apierror.CodeForbidden, "plugins:manage"},
+		{"a value", shown, `{"url":"u","password":"typed-in"}`, f.admin, apierror.CodeInvalidArgument, "/password takes a secret"},
+		{"a secret of another project", shown, withPassword(elsewhere), f.admin, apierror.CodeInvalidArgument, "no such secret"},
+		{"a revoked one", shown, withPassword(revoked), f.admin, apierror.CodeInvalidArgument, "no such secret"},
+		{"a secret in another setting", shown, `{"url":{"$secret":"` + id + `"}}`, f.admin, apierror.CodeInvalidArgument, "takes none"},
+		{"a secret that does not fit", shown, withPassword(short), f.admin, apierror.CodeInvalidArgument, "/password: the value of the secret does not fit"},
+		{"a wrong type", shown, `{"url":"u","port":"x"}`, f.admin, apierror.CodeInvalidArgument, "/port: expected integer"},
+		{"another digest", "0", `{"url":"u"}`, f.admin, apierror.CodeChangedMeanwhile, "look again"},
 	} {
-		_, err := f.save(tc.caller, tc.version, tc.settings)
+		_, err := f.save(tc.caller, tc.digest, tc.settings)
 		said := ""
 		if err != nil {
 			said = err.Error()
@@ -305,12 +317,12 @@ func TestPluginSettingsRefused(t *testing.T) {
 		}
 	}
 	f.shows("after all of these", "")
-	if out, err := f.save(manager, "1.0.0", `{"url":"u","port":25}`); err != nil || out.NotSent != "" {
+	if out, err := f.save(manager, shown, `{"url":"u","port":25}`); err != nil || out.NotSent != "" {
 		t.Errorf("settings without a secret: %+v, %v", out, err)
 	}
 	f.shows("without a secret", `{"port":25,"url":"u"}`)
-	f.mustSave("1.0.0", withPassword(id))
-	if _, err := f.save(manager, "1.0.0", `{}`); err != nil {
+	f.mustSave(withPassword(id))
+	if _, err := f.save(manager, shown, `{}`); err != nil {
 		t.Errorf("taking a secret away: %v", err)
 	}
 	f.shows("taken away", "")
@@ -319,4 +331,31 @@ func TestPluginSettingsRefused(t *testing.T) {
 	if err := validPreset(&PresetFields{Name: "x", PluginSpecs: specs}, &storage.EnrollmentPreset{}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("a preset with a secret: %v", err)
 	}
+}
+
+// A secret is chosen for the plugin that was shown. What came in its place
+// meanwhile gets none, also with the same version.
+func TestPluginSettingsAreForWhatWasShown(t *testing.T) {
+	f := newSettingsFixture(t)
+	id := f.secret("A", "mail", "value-one")
+	for _, tc := range []struct {
+		name    string
+		replace func()
+	}{
+		{"another address", func() { f.install("1.0.0", mailerSchema, "b.example") }},
+		{"another publisher", func() { f.newKey(); f.install("1.0.0", mailerSchema, "b.example") }},
+		{"another version", func() { f.install("1.0.1", mailerSchema, "b.example") }},
+	} {
+		shown := f.digest()
+		if again := f.digest(); again != shown {
+			t.Fatalf("the digest of the same plugin is %s and %s", shown, again)
+		}
+		tc.replace()
+		if _, err := f.save(f.admin, shown, withPassword(id)); KindOf(err) != apierror.CodeChangedMeanwhile {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		f.shows(tc.name, "")
+	}
+	f.mustSave(withPassword(id))
+	f.shows("looked again", resolvedTo("value-one"))
 }
