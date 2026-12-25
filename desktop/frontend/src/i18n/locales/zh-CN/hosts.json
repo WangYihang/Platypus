@@ -93,6 +93,7 @@
         "more": "以及另外 {{n}} 台"
     },
     "search": "搜索名称、操作系统或 IP",
+    "searchLogs": "搜索日志",
     "compare": {
         "hint": "选中 {{min}} 到 {{max}} 台主机才能对比",
         "do": "对比"

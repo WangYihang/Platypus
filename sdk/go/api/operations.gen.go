@@ -4141,6 +4141,22 @@ func (c *Client) SearchHostDiskSpace(ctx context.Context, pid string, hid string
 	return call[DiskSpaceEvent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/disk-space/search", body: body})
 }
 
+// SearchLogs: Search the logs of many hosts
+// Looks for a text, upper and lower case alike, in the journal, in a file with its
+// rotated files, or in the log of a container by name, on up to 100 Linux hosts and
+// over at most 7 days. The logs are read on the hosts now, and nothing of them is
+// stored. The answer has a line of JSON with host for each host as it is done; the
+// last line has result, or error and code. A search that fails before the first line
+// answers with a status as usual. Closing the request ends it on the hosts too. A
+// host reads for at most 30 seconds and 256 MiB of files, and all hosts together
+// give at most 5000 entries; stopped says when there is more. Secrets are masked by
+// the inventory policy before the text is compared. The text is kept in the activity
+// log, for those with inventory:history. One search runs per person. Needs files:read.
+// Rate limited.
+func (c *Client) SearchLogs(ctx context.Context, pid string, body *LogSearchBody) (*LogSearchEvent, error) {
+	return call[LogSearchEvent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/logs/search", body: body})
+}
+
 // SearchMarketplaceQuery is what SearchMarketplace can be asked for.
 type SearchMarketplaceQuery struct {
 	// Text in the name, ID or description
