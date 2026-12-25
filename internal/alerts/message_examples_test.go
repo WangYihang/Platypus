@@ -66,6 +66,7 @@ func exampleMessages() map[string]jsonBody {
 		storage.EventInspectionEnded: {Actor: storage.EventActor{Type: "system"}, Inspection: &storage.EventInspection{
 			ID: id, RunID: id, Name: "Baseline", Result: "finished", Hosts: 40, HostsFailed: 2, NewlyFailed: 1,
 		}},
+		storage.EventServerDiskLow: {Actor: storage.EventActor{Type: "system"}, Disk: &storage.EventDisk{Path: "/data", Level: "low", FreeBytes: 3 << 30, TotalBytes: 40 << 30}},
 	}
 	for _, event := range storage.ChannelEvents {
 		m = base

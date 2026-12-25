@@ -317,6 +317,7 @@ definitions:
     - would_delete
     - upload_position
     - no_space
+    - cannot_save
     - host_user_unavailable
     - second_factor_required
     - second_factor_setup_required
@@ -328,6 +329,8 @@ definitions:
       CodeBuildChanged: The marketplace now gives other files than those approved
         (build_sha256).
       CodeCanceled: Somebody canceled the transfer.
+      CodeCannotSave: 'The server cannot store anything: its disk is full, or its
+        database cannot be written.'
       CodeChangedMeanwhile: Somebody saved it after it was read (If-Match).
       CodeConfirmationRequired: The password of the account, or a code of its second
         factor, is missing or wrong (reason).
@@ -409,6 +412,8 @@ definitions:
     - A stop would delete this container. Send it again with delete.
     - The upload is at another place (upload).
     - The host's disk has no room for it.
+    - 'The server cannot store anything: its disk is full, or its database cannot
+      be written.'
     - The host cannot run it as the user that the role names. It did not run.
     - The password is right; a code of the second factor is needed too (methods, reason).
     - The user must set up a second factor before anything else.
@@ -450,6 +455,7 @@ definitions:
     - CodeWouldDelete
     - CodeUploadPosition
     - CodeNoSpace
+    - CodeCannotSave
     - CodeHostUser
     - CodeSecondFactorRequired
     - CodeSecondFactorSetup
@@ -2702,6 +2708,7 @@ definitions:
           - plugin.upgraded
           - enrollment_token.created
           - inspection.ended
+          - server.disk_low
           type: string
         type: array
       host_events:
@@ -2800,6 +2807,7 @@ definitions:
           - plugin.upgraded
           - enrollment_token.created
           - inspection.ended
+          - server.disk_low
           type: string
         type: array
       host_events:
@@ -4661,6 +4669,27 @@ definitions:
     - project_id
     - state
     - title
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CannotSave:
+    properties:
+      free_bytes:
+        description: |-
+          FreeBytes and TotalBytes are of the disk of the database, for who has
+          admin:settings; absent if the database is PostgreSQL.
+        type: integer
+      problem:
+        enum:
+        - disk_full
+        - read_only
+        - io_error
+        type: string
+      since:
+        type: string
+      total_bytes:
+        type: integer
+    required:
+    - problem
+    - since
     type: object
   github_com_WangYihang_Platypus_internal_operations.CheckedAddress:
     properties:
@@ -10777,6 +10806,7 @@ definitions:
           - plugin.upgraded
           - enrollment_token.created
           - inspection.ended
+          - server.disk_low
           type: string
         type: array
       host_events:
@@ -10810,6 +10840,56 @@ definitions:
     - host_events
     - kind
     - name
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ServerDisk:
+    properties:
+      free_bytes:
+        type: integer
+      holds:
+        items:
+          enum:
+          - data
+          - database
+          - recordings
+          type: string
+        type: array
+      level:
+        description: Level is empty while there is enough room.
+        enum:
+        - ""
+        - low
+        - critical
+        type: string
+      path:
+        description: Path is a directory of the server on it.
+        type: string
+      total_bytes:
+        type: integer
+      warn_below_bytes:
+        description: WarnBelowBytes is the free space below which level is low.
+        type: integer
+    required:
+    - free_bytes
+    - holds
+    - level
+    - path
+    - total_bytes
+    - warn_below_bytes
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ServerStorage:
+    properties:
+      disks:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerDisk'
+        type: array
+      parts:
+        description: Parts are what is in the data directory, the largest first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.StoragePart'
+        type: array
+    required:
+    - disks
+    - parts
     type: object
   github_com_WangYihang_Platypus_internal_operations.ServiceUsage:
     properties:
@@ -10974,6 +11054,26 @@ definitions:
         type: string
     required:
     - start_command
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.StoragePart:
+    properties:
+      bytes:
+        type: integer
+      name:
+        description: 'Name: files are those of bulk tasks, agents the downloads for
+          hosts.'
+        enum:
+        - database
+        - recordings
+        - backups
+        - agents
+        - plugins
+        - files
+        - other
+        type: string
+    required:
+    - bytes
+    - name
     type: object
   github_com_WangYihang_Platypus_internal_operations.TakeAlertsRequest:
     properties:
@@ -12601,6 +12701,7 @@ definitions:
           - plugin.upgraded
           - enrollment_token.created
           - inspection.ended
+          - server.disk_low
           type: string
         type: array
       host_events:
@@ -17089,6 +17190,10 @@ definitions:
     type: object
   internal_api.serverInfoResponse:
     properties:
+      cannot_save:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CannotSave'
+        description: CannotSave is absent while all is well.
       commit:
         type: string
       cpu_percent:
@@ -20444,6 +20549,35 @@ paths:
         value: 30
       x-permissions:
       - admin:settings
+  /api/v1/admin/storage:
+    get:
+      description: |-
+        The disks that the server writes to, with their free space, and the sizes of what is in
+        its data directory, which can be a minute old. With several servers they are of the one that
+        answers. Needs admin:settings.
+      operationId: get_server_storage
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerStorage'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the disks of the server and what takes the space
+      tags:
+      - settings
+      x-permissions:
+      - admin:settings
   /api/v1/auth/bootstrap:
     post:
       consumes:
@@ -20891,7 +21025,8 @@ paths:
       description: Returns the server's build version/commit/date, process start time,
         public ingress address, runtime stats (goroutines, memory), and cross-project
         host/session counts, which a token for chosen projects or a member with a
-        limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
+        limit to chosen hosts does not get. While the server cannot store anything,
+        cannot_save says why. Intended for 1 Hz status-bar polling.
       operationId: get_server_info
       produces:
       - application/json

@@ -145,6 +145,23 @@
         "hide": "Hide for this version",
         "hideFailed": "Could not hide the notice: {{error}}"
     },
+    "storage": {
+        "title": "Storage",
+        "failed": "Could not load the storage of the server",
+        "low": "The disk of {{path}} has only {{free}} free. When it is full, the server cannot save anything: <guide>how to make room safely</guide>.",
+        "disk": "Disk of {{path}}",
+        "free": "{{free}} free of {{total}}",
+        "parts": "In the data directory",
+        "part": {
+            "database": "Database",
+            "recordings": "Recordings",
+            "backups": "Backups",
+            "agents": "Agent downloads",
+            "plugins": "Plugins",
+            "files": "Files of tasks",
+            "other": "Other"
+        }
+    },
     "backup": {
         "title": "Backup",
         "failed": "Could not load the last backup",

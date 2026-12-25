@@ -361,7 +361,15 @@ func (s *Service) updateRecording(ctx context.Context, c *Call, req *UpdateRecor
 func (s *Service) deleteRecording(ctx context.Context, c *Call, _ *RecordingRequest) (*Done, error) {
 	rec := recordingOf(c)
 	c.setTarget("recording", rec.ID, "")
-	if err := s.db.TerminalRecordings().Delete(ctx, rec.ID); err != nil {
+	err := s.db.TerminalRecordings().Delete(ctx, rec.ID)
+	if storage.SaveProblemOf(err) == storage.SaveDiskFull && s.recordings != nil {
+		// Without its file there may be room to delete the row. If not, that
+		// works later: a recording may lack its file.
+		if s.recordings.DeleteFile(ctx, rec) == nil {
+			err = s.db.TerminalRecordings().Delete(ctx, rec.ID)
+		}
+	}
+	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete recording", Err: err}
 	}
 	if s.recordings != nil {

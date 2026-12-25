@@ -18,7 +18,7 @@ import (
 func openQueued(t *testing.T) *sql.DB {
 	t.Helper()
 	dsn := strings.Replace(buildDSN(filepath.Join(t.TempDir(), "q.db")), "busy_timeout(5000)", "busy_timeout(150)", 1)
-	c, err := newSQLiteConnector(dsn)
+	c, err := newSQLiteConnector(dsn, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

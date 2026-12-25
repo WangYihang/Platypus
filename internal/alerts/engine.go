@@ -95,7 +95,7 @@ func (e *Engine) report(ctx context.Context, what string, err error) {
 		}
 	}
 	clear(e.changed)
-	if err != nil && ctx.Err() == nil {
+	if err != nil && ctx.Err() == nil && !storage.SaidOnce(err) {
 		e.logger.Warn("evaluation failed", slog.String("step", what), slog.String("error", err.Error()))
 	}
 }
@@ -155,6 +155,9 @@ func (e *Engine) source(ctx context.Context, src storage.AlertSource, rules []ru
 		return
 	}
 	e.failed[src] = e.now().Add(retryFailed)
+	if storage.SaidOnce(err) {
+		return
+	}
 	e.logger.Warn("source not evaluated",
 		slog.String("host_id", src.HostID), slog.String("source", src.Source), slog.String("error", err.Error()))
 }
@@ -403,6 +406,13 @@ func (e *Engine) Timer(ctx context.Context) error {
 	return nil
 }
 
+// offlineUnsure reports that a host that was not seen may be connected all the
+// same: the agents had no time yet to reconnect to a new leader, or the
+// database did not take their heartbeats.
+func (e *Engine) offlineUnsure(now time.Time) bool {
+	return now.Before(e.offlineFrom) || e.db.LastSeenUnsure()
+}
+
 // returned resolves the alerts of hosts that are back.
 func (e *Engine) returned(ctx context.Context, r rule) error {
 	now := e.now()
@@ -434,7 +444,7 @@ func (r rule) offline(h storage.OfflineHost, behind int) storage.AlertRaise {
 // turned on.
 func (e *Engine) offline(ctx context.Context, r rule) error {
 	now := e.now()
-	if now.Before(e.offlineFrom) {
+	if e.offlineUnsure(now) {
 		return nil
 	}
 	from := time.UnixMilli(r.ActiveFrom).Add(-onlineWindow)

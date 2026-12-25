@@ -252,7 +252,9 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
 	go notifyHub.Run(ctx)
 	go db.PermissionUses().Run(ctx, func(err error) {
-		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+		if !storage.SaidOnce(err) {
+			log.L.Warn("permission_uses.write_failed", "error", err.Error())
+		}
 	})
 	go func() { // a draining server closes /notify once its grace ends (#438)
 		<-cl.dr.Expired()
@@ -452,7 +454,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
 	api.RegisterV1IPInfoRoutes(rest, api.NewIPInfoHandler(), rbac)
-	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg), rbac)
+	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)), rbac)
 	api.RegisterSwaggerRoutes(rest)
 
 	// Frontend bundle. Must be the last registration so explicit API
@@ -469,6 +471,11 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// lib/time.ts ONLINE_WINDOW_MS (60 s) so a host that's "green"
 	// on the dashboard is also counted in live_host_count.
 	api.Counts = countsFor(db, 60*time.Second)
+
+	room := databaseRoom(cfg)
+	api.CannotSave = func(ctx context.Context, caller *operations.Caller) *operations.CannotSave {
+		return operations.CannotSaveOf(ctx, db, caller, room)
+	}
 
 	// Measure the CPU of the server in the background, as gopsutil blocks for
 	// a second. If that cannot start, the info shows none.

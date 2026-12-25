@@ -183,6 +183,10 @@ func bothExamples(t *testing.T) []oneMessage {
 			{Inspection: &storage.EventInspection{Name: "Baseline", Result: "finished", Hosts: 40, HostsFailed: 2, NewlyFailed: 1, Fixed: 3}},
 			{Inspection: &storage.EventInspection{Name: "Baseline", Result: "failed", Hosts: 12, HostsFailed: 2}},
 		},
+		storage.EventServerDiskLow: {
+			{Disk: &storage.EventDisk{Path: "/data", Level: "low", FreeBytes: 3 << 30, TotalBytes: 40 << 30}},
+			{Disk: &storage.EventDisk{Path: "/data", Level: "critical", FreeBytes: 180 << 20, TotalBytes: 40 << 30}},
+		},
 	}
 	for _, event := range storage.ChannelEvents {
 		m := message{}

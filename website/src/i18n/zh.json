@@ -140,15 +140,15 @@
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "cfaaa2b0e0998ce4",
+    "hash": "43f6fc9f9ba07b50",
     "date": "2026-12-25"
   },
   "docs/zh/alerts.md": {
-    "hash": "2d2befaac0c96292",
+    "hash": "06fd277fbca5707c",
     "date": "2026-12-25"
   },
   "docs/zh/api.md": {
-    "hash": "e52e327a9ef911df",
+    "hash": "4acbf7e7a8e93b92",
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
@@ -168,8 +168,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
-    "hash": "9fbe41fc4659c03a",
-    "date": "2026-12-24"
+    "hash": "b52de1622925fc45",
+    "date": "2026-12-25"
   },
   "docs/zh/deploy-compose.md": {
     "hash": "929db0109582dca5",
@@ -248,7 +248,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/observability.md": {
-    "hash": "f28cdf1e12e913aa",
+    "hash": "f19373299a1200be",
     "date": "2026-12-25"
   },
   "docs/zh/performance.md": {
@@ -304,7 +304,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
-    "hash": "a7fe6733a9feb3dc",
+    "hash": "06a36590d0856e7d",
     "date": "2026-12-25"
   }
 }

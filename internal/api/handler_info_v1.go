@@ -28,6 +28,10 @@ var Counts = func(context.Context, *operations.Caller) (*storage.Counts, error) 
 	return &storage.Counts{}, nil
 }
 
+// CannotSave returns what keeps the server from storing anything, nil while it
+// can. The server sets it.
+var CannotSave = func(context.Context, *operations.Caller) *operations.CannotSave { return nil }
+
 // startedAt records when the process came up. Captured at import time
 // because the info endpoint has no better place to latch it and we want
 // uptime to be stable across requests.
@@ -73,12 +77,15 @@ type serverInfoResponse struct {
 	TotalSessionCount *int `json:"total_session_count,omitempty"`
 	HostCount         *int `json:"host_count,omitempty"`
 	LiveHostCount     *int `json:"live_host_count,omitempty"`
+
+	// CannotSave is absent while all is well.
+	CannotSave *operations.CannotSave `json:"cannot_save,omitempty"`
 }
 
 // GetServerInfoV1 returns build and runtime metadata for the server.
 //
 // @Summary     Get server info
-// @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
+// @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.
 // @ID          get_server_info
 // @Tags        info
 // @Produce     json
@@ -105,6 +112,7 @@ func GetServerInfoV1(c *gin.Context) {
 		PublicAddr: PublicAddr(c.Request.Context()),
 	}
 	caller := restCaller(c)
+	info.CannotSave = CannotSave(c.Request.Context(), caller)
 	counts, err := Counts(c.Request.Context(), caller)
 	if err != nil {
 		counts = &storage.Counts{}

@@ -145,6 +145,23 @@
         "hide": "不再提示这个版本",
         "hideFailed": "无法隐藏提示：{{error}}"
     },
+    "storage": {
+        "title": "存储空间",
+        "failed": "无法加载服务端的存储空间",
+        "low": "{{path}} 所在的磁盘仅剩 {{free}}。磁盘写满后，服务端不能保存任何数据：<guide>如何安全地腾出空间</guide>。",
+        "disk": "{{path}} 所在磁盘",
+        "free": "剩余 {{free}}，共 {{total}}",
+        "parts": "数据目录中的内容",
+        "part": {
+            "database": "数据库",
+            "recordings": "录像",
+            "backups": "备份",
+            "agents": "agent 安装包",
+            "plugins": "插件",
+            "files": "任务文件",
+            "other": "其他"
+        }
+    },
     "backup": {
         "title": "备份",
         "failed": "无法加载上次备份的信息",

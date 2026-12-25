@@ -19,6 +19,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   connects through another learns the address from it. An install command for an unknown address adds it, with `admin:settings`. The agents
   need v2.3.0 for this; an older one in the background is replaced by the install command. API: `last_address` of `hosts/filters`. See
   [the guide](docs/agent-link.md#the-server-gets-a-new-address).
+- (server) **The server warns before its own disk is full**: below a tenth free (1 to 10 GB), and again below 200 MB. Administrators see it in the
+  status bar, and server-wide channels are told with the new event `server.disk_low`, which is on in a new channel. *Server status* and
+  `GET /api/v1/admin/storage` show the free space and what takes the space in the data directory: database, recordings, backups and more.
+  A recording can be deleted while the disk is full. See [the guide](docs/database.md#when-the-disk-of-the-server-is-full).
 - (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a
   new host, its page has a bar with the parts that are ready, the current step and the time
   left, the list of hosts says *Preparing*, and the add-host dialog stays open and goes on to
@@ -85,6 +89,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.3.0)
 
+- (server) **A full disk of the server no longer shows every host as offline**: a host whose agent is connected is online
+  whether the database takes writes or not, and nobody is told that hosts went offline because the server could not write. The web UI
+  says on every page that the disk is full, to administrators with how much is free and what to do. The log has one line for it,
+  `database.cannot_save`; `/readyz` has the new check `database_writes` and stays 200 with the status `degraded`, also when
+  the disk of the data directory is full, so that nothing takes the server away or restarts it; calls that cannot be saved, such as a sign-in, answer 507 with the new code
+  `cannot_save` instead of 500; `GET /api/v1/info` has `cannot_save`. The same holds for a PostgreSQL that is full or read-only. See
+  [the guide](docs/database.md#when-the-disk-of-the-server-is-full).
 - (ui) Screen readers read the name of the downloader in the dialog that adds a host, and the terminals in the panel as a list of tabs only.
 - (server) **A server with hundreds of hosts stops within its grace period.** With 272 hosts it took up to 107 s, longer than
   Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of

@@ -65,10 +65,11 @@ func (r *HostRepo) AllHostListRevisions(ctx context.Context) (map[string]int64, 
 }
 
 // hostSeenCols are the columns of hosts that hostSeen reads.
-var hostSeenCols = `project_id, id, last_seen_at, ` + hostUnlinkedSQL("hosts") + `, latency_ms IS NOT NULL`
+var hostSeenCols = `project_id, id, COALESCE(agent_id, ''), last_seen_at, ` + hostUnlinkedSQL("hosts") + `, latency_ms IS NOT NULL`
 
 // hostSeen runs a query selecting hostSeenCols.
 func (r *HostRepo) hostSeen(ctx context.Context, query string, args ...any) ([]HostSeen, error) {
+	heard := r.of.heard(ctx)
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -77,9 +78,11 @@ func (r *HostRepo) hostSeen(ctx context.Context, query string, args ...any) ([]H
 	var out []HostSeen
 	for rows.Next() {
 		var s HostSeen
-		if err := rows.Scan(&s.ProjectID, &s.ID, &s.LastSeenAt, &s.Unlinked, &s.HasLatency); err != nil {
+		var agentID string
+		if err := rows.Scan(&s.ProjectID, &s.ID, &agentID, &s.LastSeenAt, &s.Unlinked, &s.HasLatency); err != nil {
 			return nil, err
 		}
+		heard.seen(agentID, &s.LastSeenAt, &s.Unlinked)
 		out = append(out, s)
 	}
 	return out, rows.Err()

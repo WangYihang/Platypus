@@ -4,6 +4,7 @@
 export const GUIDES = {
     accessJSON: "api/#tokens-for-chosen-projects",
     backup: "backup/",
+    diskFull: "database/#when-the-disk-of-the-server-is-full",
     marketplace: "plugins/users/#setting-up-a-marketplace",
     mcp: "mcp/",
     rc1Agents: "upgrading/#agents-of-v200-rc1",

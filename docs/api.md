@@ -235,6 +235,7 @@ Every error is JSON with two fields that are always there:
 | `not_configured` | 503 | The server is not set up for this. | no: ask whoever runs the server |
 | `timeout` | 504 | No answer in time. | reads only: a change may have happened |
 | `no_space` | 507 | The host's disk has no room for it. | after making room |
+| `cannot_save` | 507 | The server cannot store anything: its disk is full, or its database cannot be written. | once the server can save again |
 
 Two of these need care:
 

@@ -37,6 +37,7 @@ func (r *SetSettingRequest) scope() Scope {
 
 func (s *Service) registerSettings() {
 	s.GetServerBackup = define(s, Spec{Name: "get_server_backup", Action: authz.AdminSettings, Reach: ReachNoHosts}, s.getServerBackup)
+	s.GetServerStorage = define(s, Spec{Name: "get_server_storage", Action: authz.AdminSettings, Reach: ReachNoHosts}, s.getServerStorage)
 	s.GetNewVersion = define(s, Spec{Name: "get_new_version", Action: authz.AdminSettings, Reach: ReachNoHosts}, s.getNewVersion)
 	s.HideNewVersion = define(s, Spec{
 		Name: "hide_new_version", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Destructive, Audit: settingsAudit("new_version.hide"),
