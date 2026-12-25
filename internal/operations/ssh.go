@@ -233,6 +233,7 @@ func (s *SSH) decide(start *v2pb.SshStart) *v2pb.SshAnswer {
 			in.Outcome, in.Error = storage.OutcomeError, answer.Refused
 		case err != nil:
 			log.L.Warn("recording_begin_failed", "agent_id", s.agentID, "error", err.Error())
+			answer.Notice = "this session is not recorded: the server cannot write the recording"
 			row := sessionRow(s.Host, &s.caller, "shell.unrecorded", map[string]any{"host_user": s.user})
 			row.SessionID = s.WorkID
 			defer unrecorded(row)

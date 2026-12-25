@@ -87,7 +87,7 @@ the agent runs a connection there from a copy of itself with that name. As the u
 ## What is recorded, and what is not
 
 - **Recorded like a terminal**, where the server records terminals: every shell or command with a terminal (`ssh web-01`, `ssh -t web-01 htop`), picture and input,
-  with the same rules for who may see it. If the recording cannot begin, the shell still opens and has the row `shell.unrecorded`, as a terminal does.
+  with the same rules for who may see it. If the recording cannot begin, the shell still opens, says so, and has the row `shell.unrecorded`, as a terminal does.
 - **In the activity log only**: who, which host, as which user, from when to when; each command without a terminal, such as
   `rsync --server … /srv/site/`; that a file transfer (SFTP) was opened; each forwarded port. Secrets are masked as in other commands.
 - **Nowhere**: names and content of files sent by `scp`, and what happens in VS Code, which appears as `bash` and a port.

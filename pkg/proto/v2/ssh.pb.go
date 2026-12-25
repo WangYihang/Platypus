@@ -373,7 +373,9 @@ type SshAnswer struct {
 	// Not empty: it may not start, and this is why.
 	Refused string `protobuf:"bytes,2,opt,name=refused,proto3" json:"refused,omitempty"`
 	// Send the picture and the input of the terminal.
-	Record        bool `protobuf:"varint,3,opt,name=record,proto3" json:"record,omitempty"`
+	Record bool `protobuf:"varint,3,opt,name=record,proto3" json:"record,omitempty"`
+	// What the person is told in the terminal before it starts.
+	Notice        string `protobuf:"bytes,4,opt,name=notice,proto3" json:"notice,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -427,6 +429,13 @@ func (x *SshAnswer) GetRecord() bool {
 		return x.Record
 	}
 	return false
+}
+
+func (x *SshAnswer) GetNotice() string {
+	if x != nil {
+		return x.Notice
+	}
+	return ""
 }
 
 type SshTerminal struct {
@@ -607,11 +616,12 @@ const file_ssh_proto_rawDesc = "" +
 	"KIND_SHELL\x10\x01\x12\x10\n" +
 	"\fKIND_COMMAND\x10\x02\x12\r\n" +
 	"\tKIND_SFTP\x10\x03\x12\x10\n" +
-	"\fKIND_CONNECT\x10\x04\"M\n" +
+	"\fKIND_CONNECT\x10\x04\"e\n" +
 	"\tSshAnswer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x18\n" +
 	"\arefused\x18\x02 \x01(\tR\arefused\x12\x16\n" +
-	"\x06record\x18\x03 \x01(\bR\x06record\"\x8a\x01\n" +
+	"\x06record\x18\x03 \x01(\bR\x06record\x12\x16\n" +
+	"\x06notice\x18\x04 \x01(\tR\x06notice\"\x8a\x01\n" +
 	"\vSshTerminal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x18\n" +
 	"\x06output\x18\x02 \x01(\fH\x00R\x06output\x12\x16\n" +

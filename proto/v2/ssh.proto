@@ -60,6 +60,8 @@ message SshAnswer {
   string refused = 2;
   // Send the picture and the input of the terminal.
   bool record = 3;
+  // What the person is told in the terminal before it starts.
+  string notice = 4;
 }
 
 message SshTerminal {

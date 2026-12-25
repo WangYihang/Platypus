@@ -15,6 +15,7 @@
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
   "website/src/i18n/directory.zh.yaml#features/terminal": "5e774941c5b58768",
+  "website/src/i18n/directory.zh.yaml#features/ssh-tools": "dc1d8103cd7de618",
   "website/src/i18n/directory.zh.yaml#features/exec": "84e2f6815ad419d4",
   "website/src/i18n/directory.zh.yaml#features/files": "10149c34ea786fa2",
   "website/src/i18n/directory.zh.yaml#features/reboot": "2bdb63593f356443",
@@ -74,6 +75,7 @@
   "website/src/i18n/directory.zh.yaml#limits/sys-security": "576a95a8b87b9d05",
   "website/src/i18n/directory.zh.yaml#limits/sys-services-darwin": "3b0dd5e0b40f75ee",
   "website/src/i18n/directory.zh.yaml#limits/terminal": "6966a8506ae8aac4",
+  "website/src/i18n/directory.zh.yaml#limits/ssh-tools": "e7246c7d8f8ed4ba",
   "website/src/i18n/directory.zh.yaml#limits/upgrade": "353e38fb2e5d7832",
   "website/src/i18n/directory.zh.yaml#limits/usage": "bbd1fa07d072e478",
   "website/src/i18n/directory.zh.yaml#limits/file-caps": "2910448419fbe201",
@@ -288,7 +290,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/ssh-tools.md": {
-    "hash": "87960eb3927d050d",
+    "hash": "deed11b32c8c39f4",
     "date": "2026-12-25"
   },
   "docs/zh/terminal.md": {

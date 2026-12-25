@@ -131,6 +131,9 @@ func (s *session) begin(r *ssh.Request) bool {
 		go s.files(start.GetId())
 		return true
 	}
+	if start.GetTerminal() && answer.GetNotice() != "" {
+		_, _ = io.WriteString(s.ch.Stderr(), "Platypus: "+answer.GetNotice()+"\r\n")
+	}
 	if err := s.start(start, answer.GetRecord()); err != nil {
 		s.server.wire.ended(start.GetId())
 		failed(s.ch, err)

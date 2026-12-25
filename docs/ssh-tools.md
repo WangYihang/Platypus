@@ -73,14 +73,14 @@ you install one. A role that names a user of the hosts is refused, as for termin
 
 VS Code works too. It looks on Windows for a process with the name `sshd`, so the agent runs a
 connection as `ssh\sshd.exe` in its data directory. That is a copy of the agent, made at the first
-connection and deleted with the agent. It listens on no port.
+connection and deleted with the agent. It listens on no port. Security software may ask about it.
 
 ## What is recorded, and what is not
 
 If the server [records terminals](terminal.md#recordings), it records in the same way what has a terminal in
 `ssh`: a shell, and a command with `ssh -t`, such as `ssh -t web-01 htop`. The recording has the
 picture and what was typed, and the same people may see it. If the recording cannot begin,
-the shell still opens, and the activity log has a row `shell.unrecorded`.
+the shell still opens and says so, and the activity log has a row `shell.unrecorded`.
 
 **No recording has:**
 

@@ -395,6 +395,18 @@ func (h *host) eventuallySized(size string) {
 	eventually(h.t, "size "+size, func() bool { h.mu.Lock(); defer h.mu.Unlock(); return slices.Contains(h.sizes, size) })
 }
 
+// The person reads what the server says about the session, a program does not.
+func TestNotice(t *testing.T) {
+	h := newHost(t, nil)
+	h.answer = func(*v2pb.SshStart) *v2pb.SshAnswer { return &v2pb.SshAnswer{Notice: "this session is not recorded"} }
+	if out, errs, code := h.ssh("", "-tt", "web-01", "echo ran"); code != 0 || !strings.Contains(out, "ran") || !strings.Contains(errs, "Platypus: this session is not recorded") {
+		t.Errorf("on a terminal: exit code %d, %q, %q", code, out, errs)
+	}
+	if out, errs, _ := h.ssh("", "web-01", "echo ran"); out != "ran\n" || errs != "" {
+		t.Errorf("without a terminal: %q, %q", out, errs)
+	}
+}
+
 // What the server refuses does not start, and the client says why.
 func TestRefused(t *testing.T) {
 	h := newHost(t, nil)

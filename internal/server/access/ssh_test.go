@@ -284,7 +284,7 @@ func TestSSHStartsUnrecorded(t *testing.T) {
 	shell := func(id uint32) *v2pb.SshAnswer {
 		return sshStart(t, agent, &v2pb.SshStart{Id: id, Kind: v2pb.SshStart_KIND_SHELL, Terminal: true})
 	}
-	if a := shell(1); a.GetRefused() != "" || a.GetRecord() {
+	if a := shell(1); a.GetRefused() != "" || a.GetRecord() || !strings.Contains(a.GetNotice(), "not recorded") {
 		t.Errorf("a shell: %v", a)
 	}
 	rows := s.logged(t, 3)
@@ -298,7 +298,7 @@ func TestSSHStartsUnrecorded(t *testing.T) {
 		t.Errorf("a command without a terminal: %v", a)
 	}
 	s.set(t, http.MethodPut, "/api/v1/admin/settings/recordings.enabled", `{"value":false}`)
-	if a := shell(3); a.GetRefused() != "" || a.GetRecord() {
+	if a := shell(3); a.GetRefused() != "" || a.GetRecord() || a.GetNotice() != "" {
 		t.Errorf("a shell that nobody wants recorded: %v", a)
 	}
 	if got := s.do(http.MethodGet, s.project+"/ssh_policy", s.member, "").Body.String(); !strings.Contains(got, `"enabled":true,"recorded":false`) {
