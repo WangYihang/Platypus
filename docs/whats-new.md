@@ -59,6 +59,8 @@ settings, is in the [changelog](../CHANGELOG.md).
   offers to replace the old host (updated agent).
 - On RHEL 7 and 8 and their relatives, such as CentOS 7 and Rocky Linux 8, the newest SSH
   logins could be missing. Now they are there.
+- On about one server in 64, the install command for Windows stopped with an error. Now it
+  works there too.
 
 ### Alerts
 
