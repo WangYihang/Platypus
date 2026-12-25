@@ -10,6 +10,28 @@ versions:
     slug: next
     en:
       new:
+        - "[Several hosts open in tabs](docs/hosts.md#several-hosts-at-once), and two of them side by side: the same page of both, with charts that have the same scale."
+        - "[Settings for plugins](docs/plugins/USERS.md#settings-and-secrets), with secrets of the project: a password or a token is chosen by its name, and the agent keeps the value in memory only."
+        - "[Large files directly](docs/command-line.md#large-files-directly) between your computer and a host: `platypus-cli cp` does it if that is faster than through the server. An admin turns it on."
+      upgrade:
+        - "Upgrade the agents after the server. The ones you have go on working, but settings for plugins and direct copies need new ones. For direct copies `platypus-cli` has to be new too."
+        - "Direct copies need the port of the server [open for UDP](docs/upgrading.md#from-v260-to-v270), 9443 by default, or STUN servers in the server settings."
+      breaking:
+        - "`plugin_specs` that name a secret are refused in presets and install links."
+    zh:
+      new:
+        - "[在标签页中同时打开多台主机](docs/hosts.md#several-hosts-at-once)，也可以并排显示两台：两边显示同一个页面，图表使用相同的刻度。"
+        - "[插件的设置](docs/plugins/USERS.md#settings-and-secrets)可以使用项目的密钥：密码和令牌按名称选择，agent 只把值保存在内存里。"
+        - "[直接复制大文件](docs/command-line.md#large-files-directly)：如果直连比经过服务端更快，`platypus-cli cp` 会在你的电脑和主机之间直接传输。需要管理员开启。"
+      upgrade:
+        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用，但插件的设置和直连复制需要新版 agent。直连复制还需要新版 `platypus-cli`。"
+        - "直连复制需要[服务端端口开放 UDP](docs/upgrading.md#from-v260-to-v270)（默认 9443），或者在服务端设置里填写 STUN 服务器。"
+      breaking:
+        - "预设和安装链接的 `plugin_specs` 不能再引用密钥，服务端会拒绝。"
+  - heading: v2.5.0
+    slug: v2.5.0
+    en:
+      new:
         - "[Your own SSH tools](docs/ssh-tools.md): `ssh`, `scp`, `rsync`, `git` and VS Code work with every host of a project, Windows hosts too. The host needs no SSH server and no open port, and you need no key."
         - "[Drag files and folders](docs/transfers.md#drag-files-in) onto a terminal, a remote desktop or *Files*. They go to the folder that the shell is in, or to the downloads folder, and belong to the user who works there."
         - "[The public address of a host](docs/hosts.md#the-public-address) comes from the connection of its agent or from your own server where possible, and the page says how it was found. You can turn off that agents ask websites."

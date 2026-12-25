@@ -34,7 +34,8 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.5.0
+**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.7.0
+[to v2.6.0](#from-v260-to-v270), from v2.5.0
 [to v2.4.0](#from-v240-to-v250), from v2.4.0 [to v2.3.0](#from-v230-to-v240) and from v2.2.0 [to v2.1.0](#from-v210-to-v220) you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
 go back between other versions, restore the backup. The version to start is the
@@ -181,6 +182,26 @@ sudo systemctl start platypus-server
 Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
+
+## From v2.6.0 to v2.7.0
+
+The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. The agents go on working as they are, but
+[upgrade them](#upgrading-agents) after the server: [settings for plugins](plugins/USERS.md#settings-and-secrets) and
+[direct copies](command-line.md#large-files-directly) need new ones. For direct copies, `platypus-cli` has to be new as well.
+
+**Presets and install links** cannot name a secret in `plugin_specs` any more. Take such references out, and fill in the settings of the plugin on the
+host. If a preset still has one, the server makes no install link with it.
+
+**Direct copies are off.** To use them, turn them on under *Admin → Server settings → Direct copies*, then under *Settings → Direct copies* of the
+project. They need the port of the server open for UDP, [as from v2.5.0](#from-v240-to-v250), or STUN servers in the server settings.
+
+**With several replicas**, update them one after the other. Until all are new, save no settings of plugins: an older replica does not send them to the
+hosts that are connected to it.
+
+**The database**: migration 000152 adds a table, and 000153 a column; other data stays as it is.
+
+**Back to v2.6.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost. Plugins get no settings and secrets while the old
+version runs, and copies go through the server. An agent that is not restarted keeps the secrets it has in memory. If that is not wanted, revoke them before you go back.
 
 ## From v2.4.0 to v2.5.0
 

@@ -1,57 +1,52 @@
-# What is new in 2.5.0
+# What is new in 2.7.0
 
-What the next release has for you, if you come from v2.4.0. Every change, with its routes and
+What the next release has for you, if you come from v2.6.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From v2.3.0 or older**: read
-  [what v2.4.0 brought](https://github.com/WangYihang/Platypus/blob/v2.4.0/docs/whats-new.md#before-you-upgrade)
-  as well, and for v2.2.0 or older also
-  [what v2.3.0 brought](https://github.com/WangYihang/Platypus/blob/v2.3.0/docs/whats-new.md#before-you-upgrade).
+- **From an older version**: read this page of each version that you skip as well:
+  [v2.6.0](https://github.com/WangYihang/Platypus/blob/v2.6.0/docs/whats-new.md#before-you-upgrade),
+  [v2.5.0](https://github.com/WangYihang/Platypus/blob/v2.5.0/docs/whats-new.md#before-you-upgrade),
+  [v2.4.0](https://github.com/WangYihang/Platypus/blob/v2.4.0/docs/whats-new.md#before-you-upgrade) and
+  [v2.3.0](https://github.com/WangYihang/Platypus/blob/v2.3.0/docs/whats-new.md#before-you-upgrade).
 - **From version 1**: version 2 is a different program, and there is no upgrade. The
   last part of this page is for you.
 
 ## Before you upgrade
 
-[Upgrading](upgrading.md#from-v240-to-v250) has the steps, and how to go back.
+[Upgrading](upgrading.md#from-v260-to-v270) has the steps, and how to go back.
 
-- **[SSH tools](ssh-tools.md) are on in every project after the upgrade.** Who may open a terminal can then also use `ssh`, `scp` and VS Code with
-  the hosts whose agent is upgraded. Not all of that [is recorded](ssh-tools.md#what-is-recorded-and-what-is-not): a shell is, but `scp`, VS Code and commands
-  without a terminal are not. If every session must be recorded, turn SSH tools off in the project before you upgrade its agents.
-- **Open the port of the server for UDP too**, 9443 by default, so that agents learn their public address from your server and need not ask a website.
-  [The steps](upgrading.md#from-v240-to-v250) take a minute. If it stays closed, hosts work as before.
 - **Back up first**, as always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
-- **Then upgrade the agents.** The ones you have go on working, but SSH tools, STUN, and the folder and user of dropped files need new ones.
+- **Then upgrade the agents.** The ones you have go on working, but settings for plugins and direct copies need new ones.
+- **For direct copies `platypus-cli` has to be new too**, and the port of the server, 9443 by default, open for UDP.
 - **No desktop app to download yet.** Use the web UI, or
   [build the app](../desktop/README.md#build) from the source.
 
 ### What is different without your doing
 
-- **SSH tools are on**, in projects that you have and in new ones.
-- **The server listens on UDP 9443** and tells agents the address they come from, nothing else. `--stun-listen=off` turns it off.
-- **A host can show another public address than before**, or more than one, each with how it was found.
-- **Behind a proxy in `--trusted-proxy`, the egress IP** of a host is its own address, no longer that of the proxy.
+- **A preset or an install link cannot name a secret** in `plugin_specs`: the server refuses it. Until now the reference went to the agent as text and did nothing.
 
-## What is new since v2.4.0
+Direct copies are off, and tabs appear only once you open a host in one.
 
-### Your own SSH tools
+## What is new since v2.6.0
 
-- [Use `ssh`, `scp`, `rsync`, `git` and VS Code](ssh-tools.md) on your computer with every host of a project, Windows hosts too. `platypus-cli ssh setup`
-  writes the hosts into your SSH configuration; then it is `ssh web-01`.
-- The host needs no SSH server and no open port, and you need no key.
-- You work as [the same user](ssh-tools.md#who-you-are-on-the-host) as in a terminal of Platypus, with the same permission.
-- `ssh -L` reaches [the ports of the host itself](ssh-tools.md#ports-of-the-host).
-- The page of a host has the commands, and shows who connected and what they ran.
+### Several hosts at once
 
-### Files
+- [Open hosts in tabs](hosts.md#several-hosts-at-once). Each keeps its page, its filters and its remote desktop, and shows whether the host is offline and how many
+  alerts are open.
+- Put two hosts side by side to compare them. Both show the same page, and their charts have the same scale.
 
-- [Drag files and folders](transfers.md#drag-files-in) onto a terminal, a remote desktop or the page *Files*, up to 1,000 at once.
-- On a terminal they go to the folder that the shell is in, on a desktop to the downloads folder. They belong to the user who works there.
-- The page shows the folder and the user before you let go. Where it cannot be sure, it asks.
+### Settings and secrets for plugins
 
-### Hosts
+- [Fill in the settings of a plugin](plugins/USERS.md#settings-and-secrets) on the page *Plugins* of a host.
+- A password or a token is a secret of the project, chosen by its name. The agent keeps the value in memory only.
+- The plugin gets the value, and whoever controls the host can read it. The dialog shows which addresses the plugin may reach.
+- If you replace or revoke a secret, the plugins that use it hear of it at once.
 
-- [The public address](hosts.md#the-public-address) comes from the connection of the agent or from your server where possible. Only if both say nothing
-  does an agent ask a website, and you can turn that off.
+### Large files
+
+- [`platypus-cli cp` can copy a large file directly](command-line.md#large-files-directly) between your computer and a host, if that is faster than through
+  the server. If the direct way breaks, the copy goes on through the server.
+- An admin turns it on, for the server and then for a project. The server still decides who may copy what, and logs each copy.
 
 ## If you know version 1
 
