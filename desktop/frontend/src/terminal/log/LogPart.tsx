@@ -85,7 +85,7 @@ function whyNone({ channel, logs }: HostLog, t: T): string | undefined {
     const why = notForwarded(logs.forwarding);
     if (why) return t(`hostLog:empty.${why}`);
     const none = channel === AGENT ? t("hostLog:empty.agent", { level: t(`logs:level.${logs.forwarding.level}`) }) : t("hostLog:empty.plugin");
-    return `${none} ${t("hostLog:empty.since", { time: clockTime(logs.since) ?? "" })}`;
+    return t("hostLog:empty.both", { none, since: t("hostLog:empty.since", { time: clockTime(logs.since) ?? "" }) });
 }
 
 function NoLines({ hasHost, log }: { hasHost: boolean; log: HostLog }) {
