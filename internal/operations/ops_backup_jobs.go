@@ -202,7 +202,8 @@ func (s *Service) openBackupDownload(_ context.Context, c *Call, req *BackupDown
 		if err != nil {
 			return err
 		}
-		return s.authz.Authorize(ctx, p, action, res)
+		_, err = s.authz.Authorize(ctx, p, action, res)
+		return err
 	}}
 	return &BackupDownload{File: f, Job: job, hostAccess: access, db: s.db, done: done}, nil
 }

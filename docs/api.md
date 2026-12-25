@@ -212,7 +212,8 @@ Every error is JSON with two fields that are always there:
 | `changed_meanwhile` | 409 | Somebody saved it after you read it: your `If-Match` is old. | after reading it again |
 | `already_exists` | 409 | The name is taken. | no |
 | `already_running` | 409 | Such a job is running already: `active_job_id`. | once that job has ended |
-| `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. | after upgrading the agent |
+| `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. Or it is too old to run something as the user in your role. | after upgrading the agent |
+| `host_user_unavailable` | 409 | The host cannot run it as the user that your role names, such as when it has no such user. It did not run. | after changing the host or the role |
 | `unsupported_plugin` | 409 | No agent can run this plugin: `missing`. | no |
 | `publisher_not_trusted` | 409 | The server does not trust the plugin's publisher: `key_id`. | after trusting the key |
 | `publisher_key_conflict` | 409 | The server knows this key id with another key: `key_id`. | no |

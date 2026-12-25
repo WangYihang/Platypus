@@ -10,6 +10,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -82,7 +84,7 @@ func (s *Service) containerLogs(ctx context.Context, c *Call, req *ContainerLogs
 	run := &v2pb.ProcessOpenRequest{Command: containerProgram, Args: containerArgs(ct, args...)}
 	rctx, cancel := context.WithTimeout(ctx, containerLogsTimeout)
 	defer cancel()
-	code, err := s.readProcess(rctx, c.Host, run, nil, stdout.write, stderr.write)
+	code, err := s.readProcess(rctx, c.Host, c.hostAs(), run, nil, stdout.write, stderr.write)
 	stdout.end()
 	stderr.end()
 	if err != nil {
@@ -123,7 +125,7 @@ func (r *ContainerLogsRequest) bounds() (lines int, since time.Time, err error) 
 // readProcess runs a program that ends by itself on a host, gives it stdin and
 // hands on what it writes, for as long as ctx lasts. It returns the exit code. A stream, not an exec:
 // that holds the whole output in the plugin's small memory.
-func (s *Service) readProcess(ctx context.Context, h *storage.Host, run *v2pb.ProcessOpenRequest, stdin []byte, stdout, stderr func([]byte)) (int32, error) {
+func (s *Service) readProcess(ctx context.Context, h *storage.Host, as authz.HostUser, run *v2pb.ProcessOpenRequest, stdin []byte, stdout, stderr func([]byte)) (int32, error) {
 	agentID, err := needAgent(&Call{Host: h})
 	if err != nil {
 		return 0, err
@@ -139,13 +141,16 @@ func (s *Service) readProcess(ctx context.Context, h *storage.Host, run *v2pb.Pr
 	if err != nil {
 		return 0, err
 	}
-	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "process-"+agentID)
+	stream, err := core.Streams(sess, as).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "process-"+agentID)
 	if err != nil {
 		return 0, streamCut(ctx, err)
 	}
 	defer func() { _ = stream.Close() }()
-	var ack v2pb.ProcessOpenResponse
-	if err := link.ReadFrame(stream, &ack); err != nil {
+	ack, err := core.ReadProcessOpen(stream)
+	if refused := hostUserRefusal(err); refused != nil {
+		return 0, refused
+	}
+	if err != nil {
 		return 0, streamCut(ctx, err)
 	}
 	if ack.GetError() != "" {

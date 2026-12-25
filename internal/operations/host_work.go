@@ -37,7 +37,7 @@ func (s *Service) noteWork(ctx context.Context, c *Call, kind string) {
 	}
 	w := &storage.HostWork{
 		ID: uuid.NewString(), ProjectID: c.Host.ProjectID, HostID: c.Host.ID, UserID: c.Caller.UserID,
-		Kind: kind, StartedAtMs: time.Now().UnixMilli(),
+		Kind: kind, HostUser: c.hostAs().Name(), StartedAtMs: time.Now().UnixMilli(),
 	}
 	go func() {
 		select {
@@ -90,11 +90,13 @@ type HostWorkItem struct {
 	// Username is empty for a user that was deleted.
 	Username string `json:"username"`
 	Mine     bool   `json:"mine" jsonschema:"It is of the user you act for."`
+	// HostUser is as whom it is done on the host; absent for the agent's user.
+	HostUser string `json:"host_user,omitempty" jsonschema:"The user of the host as whom it is done, if a role names one."`
 	// Automatic: a schedule or a new host began the task, not a person. The user
 	// is then the one who set it up.
 	Automatic bool `json:"automatic" jsonschema:"A schedule or a new host began the task, not a person."`
 	// TaskKind is what a task does.
-	TaskKind string `json:"task_kind,omitempty" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore"`
+	TaskKind string `json:"task_kind,omitempty" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore"`
 	// TaskID is there only for who may open the task.
 	TaskID      string `json:"task_id,omitempty"`
 	StartedAtMs int64  `json:"started_at_ms" jsonschema:"Unix milliseconds."`
@@ -130,7 +132,7 @@ func (s *Service) listHostWork(ctx context.Context, c *Call, _ *HostWorkRequest)
 	for i := range out.Work {
 		w := found[i]
 		out.Work[i] = HostWorkItem{
-			ID: w.ID, HostID: w.HostID, Kind: w.Kind, UserID: w.UserID, Username: w.Username, Mine: w.UserID == c.Caller.UserID && !w.Automatic,
+			ID: w.ID, HostID: w.HostID, Kind: w.Kind, UserID: w.UserID, Username: w.Username, HostUser: w.HostUser, Mine: w.UserID == c.Caller.UserID && !w.Automatic,
 			Automatic: w.Automatic, TaskKind: w.TaskKind, StartedAtMs: w.StartedAtMs,
 		}
 		if w.TaskID == "" {

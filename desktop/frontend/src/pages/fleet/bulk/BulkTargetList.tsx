@@ -16,16 +16,19 @@ export default function BulkTargetList({
     hosts,
     selected,
     onChange,
+    unfit = () => undefined,
 }: {
     hosts: readonly Host[];
     /** Ticked host ids. */
     selected: ReadonlySet<string>;
     onChange: (next: Set<string>) => void;
+    /** Why a host with an agent cannot be picked, if so. */
+    unfit?: (host: Host) => string | undefined;
 }) {
     const t = useT();
-    const selectable = hosts.filter((h) => h.agent_id);
+    const selectable = hosts.filter((h) => h.agent_id && !unfit(h));
     const offline = hosts.filter((h) => h.agent_id && !hostOnline(h)).length;
-    const noAgent = hosts.length - selectable.length;
+    const noAgent = hosts.filter((h) => !h.agent_id).length;
     const allTicked = selectable.length > 0 && selectable.every((h) => selected.has(h.id));
 
     const toggle = (id: string) => {
@@ -53,12 +56,13 @@ export default function BulkTargetList({
             <ul className="max-h-64 overflow-auto rounded-md border border-border">
                 {hosts.map((h) => {
                     const online = hostOnline(h);
-                    const pickable = !!h.agent_id;
+                    const why = h.agent_id ? unfit(h) : t("hosts:bulk.targets.noAgent");
+                    const pickable = !why;
                     return (
                         <li
                             key={h.id}
                             data-testid={`bulk-target-${h.id}`}
-                            className="flex items-center gap-2 border-b border-border px-2 py-1.5 text-sm last:border-b-0"
+                            className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1.5 text-sm last:border-b-0"
                         >
                             <Checkbox
                                 checked={pickable && selected.has(h.id)}
@@ -70,7 +74,7 @@ export default function BulkTargetList({
                             <span className="font-medium text-text-primary">{hostName(h)}</span>
                             <span className="text-xs text-text-muted">{h.build_version || t("hosts:unknownBuild")}</span>
                             {!pickable ? (
-                                <span className="text-xs text-text-muted">{t("hosts:bulk.targets.noAgent")}</span>
+                                <span className="text-xs text-text-muted">{why}</span>
                             ) : (
                                 !online && <span className="text-xs text-text-muted">{t("hosts:bulk.targets.offline")}</span>
                             )}

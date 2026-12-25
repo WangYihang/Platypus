@@ -7,6 +7,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -138,7 +139,7 @@ func (i *RPCInvoker) InvokeSegment(ctx context.Context, seg Segment) (*SegmentRe
 			PluginId: seg.PluginID, Method: seg.Method, Payload: payload,
 		}}}
 	}
-	resp, err := core.CallAgentRPC(ctx, i.Svc, seg.AgentID, rpc)
+	resp, err := core.CallAgentRPC(ctx, i.Svc, authz.AsAgent(), seg.AgentID, rpc)
 	if err != nil {
 		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {
 			return nil, ErrAgentOffline

@@ -102,7 +102,7 @@ type CheckedCertificate struct {
 
 func connectBulkKind(links *core.AgentLinkService) bulkKind {
 	return bulkKind{
-		action: authz.HostsExec, category: storage.CategoryCommand,
+		action: authz.HostsExec, hostUser: HostUserReport, category: storage.CategoryCommand,
 		prepare: func(_ context.Context, task *storage.BulkTask, _ string) (*bulkWork, error) {
 			var t connectTask
 			if err := json.Unmarshal([]byte(task.Request), &t); err != nil {
@@ -110,11 +110,11 @@ func connectBulkKind(links *core.AgentLinkService) bulkKind {
 			}
 			return &bulkWork{
 				timeout: forward.MaxCheckTime + execReplyGrace,
-				run: func(ctx context.Context, h *storage.Host, _ func(string)) bulkOutcome {
+				run: func(ctx context.Context, h *storage.Host, as authz.HostUser, _ func(string)) bulkOutcome {
 					if !plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureConnectCheck) {
 						return bulkOutcome{state: storage.BulkFailed, code: string(apierror.CodeNeedsAgentUpgrade), err: "the agent on this host is too old for this check: upgrade the agent"}
 					}
-					resp, err := core.CallAgentRPC(ctx, links, h.AgentID, &v2pb.RpcRequest{
+					resp, err := core.CallAgentRPC(ctx, links, as, h.AgentID, &v2pb.RpcRequest{
 						Payload: &v2pb.RpcRequest_ConnectCheck{ConnectCheck: &v2pb.ConnectCheckRequest{Host: t.Address, Port: uint32(t.Port), Tls: t.TLS}},
 					})
 					return connectOutcome(h.AgentID, resp, err)

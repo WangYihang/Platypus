@@ -21,11 +21,13 @@ const (
 
 // HostWork is something a user does on a host now.
 type HostWork struct {
-	ID          string
-	ProjectID   string
-	HostID      string
-	UserID      string
-	Kind        string
+	ID        string
+	ProjectID string
+	HostID    string
+	UserID    string
+	Kind      string
+	// HostUser is as whom it is done on the host, "" for the agent's own.
+	HostUser    string
 	StartedAtMs int64
 
 	// Of List only.
@@ -47,9 +49,9 @@ func (db *DB) HostWork() *HostWorkRepo { return &HostWorkRepo{db: db.DB, replica
 // Begin stores w, which this replica holds until End.
 func (r *HostWorkRepo) Begin(ctx context.Context, w *HostWork) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO host_work (id, project_id, host_id, user_id, kind, replica_id, started_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		w.ID, w.ProjectID, w.HostID, w.UserID, w.Kind, r.replicaID, w.StartedAtMs)
+		INSERT INTO host_work (id, project_id, host_id, user_id, kind, host_user, replica_id, started_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		w.ID, w.ProjectID, w.HostID, w.UserID, w.Kind, w.HostUser, r.replicaID, w.StartedAtMs)
 	return err
 }
 
@@ -64,15 +66,15 @@ func (r *HostWorkRepo) End(ctx context.Context, id string) error {
 // came since activeSince.
 func (r *HostWorkRepo) List(ctx context.Context, projectID, hostID string, activeSince time.Time, limit int) ([]*HostWork, error) {
 	out, err := r.list(ctx, `
-		SELECT w.id, w.kind, w.task_id, w.task_kind, w.automatic, w.host_id, w.user_id, COALESCE(u.username, ''), w.started_at
+		SELECT w.id, w.kind, w.task_id, w.task_kind, w.automatic, w.host_user, w.host_id, w.user_id, COALESCE(u.username, ''), w.started_at
 		  FROM (
-			SELECT id, kind, '' AS task_id, '' AS task_kind, 0 AS automatic, project_id, host_id, user_id, started_at
+			SELECT id, kind, '' AS task_id, '' AS task_kind, 0 AS automatic, host_user, project_id, host_id, user_id, started_at
 			  FROM host_work
 			UNION ALL
-			SELECT id, '`+WorkTunnel+`', '', '', 0, project_id, host_id, user_id, connected_at
+			SELECT id, '`+WorkTunnel+`', '', '', 0, '', project_id, host_id, user_id, connected_at
 			  FROM tunnels WHERE connected_at > 0
 			UNION ALL
-			SELECT t.id || ':' || h.seq, '`+WorkTask+`', t.id, t.kind, CASE WHEN t.scheduled + t.new_hosts > 0 THEN 1 ELSE 0 END,
+			SELECT t.id || ':' || h.seq, '`+WorkTask+`', t.id, t.kind, CASE WHEN t.scheduled + t.new_hosts > 0 THEN 1 ELSE 0 END, t.host_user,
 			       t.project_id, h.host_id, t.created_by, COALESCE(h.started_at, t.created_at)
 			  FROM bulk_task_hosts h JOIN bulk_tasks t ON t.id = h.task_id
 			 WHERE h.state = '`+BulkRunning+`'
@@ -81,7 +83,7 @@ func (r *HostWorkRepo) List(ctx context.Context, projectID, hostID string, activ
 		 ORDER BY w.started_at, w.id LIMIT ?`,
 		func(rows *sql.Rows, w *HostWork) error {
 			var automatic int
-			err := rows.Scan(&w.ID, &w.Kind, &w.TaskID, &w.TaskKind, &automatic, &w.HostID, &w.UserID, &w.Username, &w.StartedAtMs)
+			err := rows.Scan(&w.ID, &w.Kind, &w.TaskID, &w.TaskKind, &automatic, &w.HostUser, &w.HostID, &w.UserID, &w.Username, &w.StartedAtMs)
 			w.Automatic = automatic != 0
 			return err
 		}, projectID, hostID, hostID, limit)

@@ -77,6 +77,8 @@ var bodyRules = map[string]bodyRule{
 
 	"PUT /api/v1/projects/:pid/agents/:agent_id/fs/write":  {streamed: true},
 	"PUT /api/v1/projects/:pid/agents/:agent_id/fs/upload": {streamed: true},
+	// Kept as it comes, encrypted; the handler refuses more without a length.
+	"POST /api/v1/projects/:pid/files/held": {streamed: true, limit: operations.MaxHeldFile},
 	// One part; a request without a length is refused as one of the wrong length.
 	"PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id": {streamed: true, limit: operations.UploadPartSize},
 }

@@ -162,6 +162,35 @@ func TestSearchLogs(t *testing.T) {
 	}
 }
 
+// Whoever loses the right while a host is read gets nothing of it.
+func TestSearchLogs_AccessEnds(t *testing.T) {
+	f := newFixture(t)
+	links := newLinks()
+	operator, now := *f.callers["operator"], time.Now()
+	operator.TokenID = "ses_1"
+	if err := f.db.AuthTokens().CreateSession(t.Context(), &storage.UserSession{
+		TokenID: operator.TokenID, SecretHash: []byte("x"), UserID: operator.UserID, CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	links.Register(f.dbA.AgentID, fakeStreamSession(t, func(_ *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+		_ = link.WriteFrame(stream, &v2pb.ProcessOpenResponse{Pid: 1})
+		if err := f.db.Projects().RemoveMember(t.Context(), "A", operator.UserID); err != nil {
+			t.Error(err)
+		}
+		_ = link.WriteFrame(stream, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdout{Stdout: []byte("\x01Fa\n\x01E\nhit\n\x01X\n")}})
+		_ = link.WriteFrame(stream, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Exit{Exit: &v2pb.ExitInfo{}}})
+	}))
+	f.svc = New(Deps{DB: f.db, Links: links})
+	_, err := f.svc.SearchLogs.Do(t.Context(), &operator, &LogSearchRequest{
+		Project: "A", Agents: []string{f.dbA.AgentID}, Text: "hit", Source: LogSourceFile, Name: "/a",
+		Since: now.Add(-time.Hour), Until: now, OnHost: func(h *LogSearchHost) { t.Errorf("told %+v", h) },
+	})
+	if KindOf(err) != apierror.CodeForbidden {
+		t.Errorf("answered %v", err)
+	}
+}
+
 // One search per person, a few per server.
 func TestLogSearches(t *testing.T) {
 	var l logSearches

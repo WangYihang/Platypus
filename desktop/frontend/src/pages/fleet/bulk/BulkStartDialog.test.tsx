@@ -10,6 +10,7 @@ vi.mock("@/lib/api", async (orig) => ({
     startBulkExec: vi.fn(),
     startBulkAgentUpgrade: vi.fn(),
     addSSHKeys: vi.fn(),
+    sendFileToHosts: vi.fn(),
     checkPackageUpdates: vi.fn(),
     getAgentUpgradeSummary: vi.fn(),
 }));
@@ -32,6 +33,7 @@ import {
     addSSHKeys,
     checkPackageUpdates,
     getAgentUpgradeSummary,
+    sendFileToHosts,
     startBulkAgentUpgrade,
     startBulkExec,
 } from "@/lib/api";
@@ -49,6 +51,7 @@ import BulkAddKeyDialog from "./BulkAddKeyDialog";
 import BulkExecDialog from "./BulkExecDialog";
 import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
 import BulkPluginUpgradeDialog from "./BulkPluginUpgradeDialog";
+import BulkSendFileDialog from "./BulkSendFileDialog";
 import BulkUpdatesDialog from "./BulkUpdatesDialog";
 import BulkUpgradeDialog from "./BulkUpgradeDialog";
 
@@ -250,5 +253,44 @@ it("adds keys, one per line, for a user", async () => {
     await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
     expect(addSSHKeys).toHaveBeenCalledWith("p1", {
         agent_ids: ["a1", "a2", "a3"], user: "deploy", keys: ["ssh-ed25519 AAAA a", "ssh-ed25519 BBBB b"], selector: "tag:env=prod",
+    });
+});
+
+describe("sending a file", () => {
+    const takers = [
+        { ...mk("alpha", "a1", true), os: "linux", takes_files: true },
+        { ...mk("bravo", "a2", true), os: "linux", takes_files: false },
+        { ...mk("charlie", "a3", true), os: "windows", takes_files: false },
+    ];
+
+    it("goes to the hosts that can take it, into a folder under its own name", async () => {
+        vi.mocked(sendFileToHosts).mockResolvedValue(task);
+        const user = userEvent.setup();
+        renderWithQueryClient(<BulkSendFileDialog {...props()} hosts={takers} />);
+        expect(screen.getByTestId("bulk-target-bravo")).toHaveTextContent("agent too old: upgrade it first");
+        expect(screen.getByTestId("bulk-target-charlie")).toHaveTextContent("not a Linux host");
+        const send = screen.getByRole("button", { name: "Send to 1 host" });
+        await user.type(screen.getByLabelText("Path on the hosts"), "/etc/nginx/");
+        expect(send).toBeDisabled();
+        const file = new File(["user www;"], "nginx.conf");
+        await user.upload(screen.getByLabelText("File"), file);
+        expect(screen.getByLabelText("Path on the hosts")).toHaveValue("/etc/nginx/nginx.conf");
+        await user.type(screen.getByLabelText("Mode (optional)"), "0640");
+        await user.click(send);
+        await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
+        expect(sendFileToHosts).toHaveBeenCalledWith("p1", file, {
+            agent_ids: ["a1"], path: "/etc/nginx/nginx.conf", owner: undefined, mode: "0640", selector: "tag:env=prod",
+        });
+    });
+
+    it("refuses a file that is too large before it is sent", async () => {
+        const user = userEvent.setup();
+        renderWithQueryClient(<BulkSendFileDialog {...props()} hosts={takers} />);
+        const file = new File([""], "disk.img");
+        Object.defineProperty(file, "size", { value: (64 << 20) + 1 });
+        await user.upload(screen.getByLabelText("File"), file);
+        await user.type(screen.getByLabelText("Path on the hosts"), "/srv/disk.img");
+        expect(screen.getByRole("alert")).toHaveTextContent("The file is larger than 64 MB.");
+        expect(screen.getByRole("button", { name: "Send to 1 host" })).toBeDisabled();
     });
 });

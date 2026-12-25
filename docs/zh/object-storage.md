@@ -56,9 +56,12 @@ objectStorage:
 | `release-cache/` | 服务端下载的 agent 程序。 |
 | `plugin-artifacts/` | 来自插件市场的插件。 |
 | `bulk-builds/` | [批量任务](hosts.md#批量任务)用的插件。 |
+| `bulk-files/` | [发送到多台主机](transfers.md#向多台主机发送同一个文件)的文件，存储前已加密。 |
 
-服务端会删除录像（你删除录像或它所在的项目时，或者到了保留时间），以及已经没有任务使用的 `bulk-builds/`。
-如果你在存储桶里设置了生命周期规则，请注意：被规则删除的录像仍会留在列表里。
+服务端会删除录像（你删除录像或它所在的项目时，或者到了保留时间），已经没有任务使用的 `bulk-builds/`，
+以及 `bulk-files/`（任务结束 7 天后；没有任务使用的，1 小时后）。服务端停机期间到期的内容，会在它重新运行后删除。
+如果你在存储桶里设置了生命周期规则，请注意：被规则删除的录像仍会留在列表里。建议设置一条清理未完成分段上传的规则：
+服务端在向存储桶上传的中途停止时，已上传的分段会留下，只有这条规则能清理。
 
 其他内容留在每个副本的数据目录里：SQLite 数据库、还没关闭的终端的录像，以及小的缓存。`cert.pem`、`key.pem`、`ca.kek` 和
 `bootstrap.secret` **在所有副本上必须相同**。
@@ -99,7 +102,7 @@ objectStorage:
 
 2. 停止服务端，再运行一次这条命令。它只复制新的内容。
 3. 设置 `--objects-backend s3`，然后启动服务端。
-4. 确认一切正常以后，从数据目录里删除 `recordings`、`release-cache`、`plugin-artifacts` 和 `bulk-builds`；
+4. 确认一切正常以后，从数据目录里删除 `recordings`、`release-cache`、`plugin-artifacts`、`bulk-builds` 和 `bulk-files`；
    如果不想在那里保留 `releases`，也把它删除。
 
 使用 Compose 时，在服务端的镜像里运行，卷和 `.env` 要相同；使用 Kubernetes 时，用 `kubectl exec` 在 pod 里运行。

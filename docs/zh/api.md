@@ -161,7 +161,8 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `changed_meanwhile` | 409 | 你读取之后有人保存过：`If-Match` 已经过期。 | 重新读取后 |
 | `already_exists` | 409 | 名称已被使用。 | 否 |
 | `already_running` | 409 | 已经有一个这样的任务在运行：`active_job_id`。 | 那个任务结束后 |
-| `needs_agent_upgrade` | 409 | agent 的版本太旧，不支持这个插件或任务：`missing`。 | 升级 agent 后 |
+| `needs_agent_upgrade` | 409 | agent 的版本太旧，不支持这个插件或任务：`missing`；或者不支持以角色指定的用户运行。 | 升级 agent 后 |
+| `host_user_unavailable` | 409 | 主机无法以你的角色指定的用户运行，例如没有这个用户。命令没有运行。 | 修改主机或角色后 |
 | `unsupported_plugin` | 409 | 没有任何 agent 能运行这个插件：`missing`。 | 否 |
 | `publisher_not_trusted` | 409 | 服务端不信任这个插件的发布者：`key_id`。 | 信任这个密钥后 |
 | `publisher_key_conflict` | 409 | 服务端已经有这个 key id，但对应的是另一个密钥：`key_id`。 | 否 |

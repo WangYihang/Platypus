@@ -65,7 +65,7 @@ lines are in the wrong place, and the page says that it goes by these clocks.
 ## 4. Who may, and what is kept
 
 - **Permission `files:read`** (operators, admins). It already covers files and the logs of containers, for the same reason: they can contain
-  passwords. It is checked at the start, and for each host again just before it is read.
+  passwords. It is checked at the start, and for each host again just before it is read and before its lines are shown.
 - Known secrets are masked by the rules of each host, as in container logs. This cannot find every secret.
 - **The text is compared again after masking.** Otherwise somebody who may not see a secret could guess it by searching for it.
 - **Activity log:** one row with who, source, time, hosts and number of lines. The searched text is kept as complete

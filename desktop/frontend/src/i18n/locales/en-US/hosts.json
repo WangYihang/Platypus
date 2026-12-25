@@ -320,6 +320,28 @@
             "keysHint": "The content of .pub files, one key per line.",
             "user": "User",
             "userHint": "The user must exist on each host."
+        },
+        "sendFile": {
+            "menu": "Send file…",
+            "title_one": "Send a file to {{count}} host",
+            "title_other": "Send a file to {{count}} hosts",
+            "submit_one": "Send to {{count}} host",
+            "submit_other": "Send to {{count}} hosts",
+            "description": "Five hosts at a time. After one fails, no other host is started.",
+            "file": "File",
+            "none": "No file chosen",
+            "choose": "Choose…",
+            "other": "Change…",
+            "fileHint": "At most 64 MB. The server keeps the file encrypted and deletes it 7 days after the task ended.",
+            "tooLarge": "The file is larger than 64 MB.",
+            "path": "Path on the hosts",
+            "pathHint": "End it with / to put the file into that folder. The old file stays in the folder .platypus beside it. A host that has the same file already is not changed.",
+            "owner": "Owner (optional)",
+            "ownerHint": "Empty keeps the old one; a new file is owned by root.",
+            "mode": "Mode (optional)",
+            "modeHint": "Empty keeps the old one; a new file gets 0644.",
+            "oldAgent": "agent too old: upgrade it first",
+            "notLinux": "not a Linux host"
         }
     },
     "machines": {

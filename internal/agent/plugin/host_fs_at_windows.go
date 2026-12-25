@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// resolvesByFinalPath: see checkFSReadPath. EvalSymlinks fails here for
+// resolvesByFinalPath: see findFSRead. EvalSymlinks fails here for
 // reasons that say nothing about links (a parent that may not be
 // listed, a volume without a drive letter), and what is opened is
 // checked by its final path anyway.

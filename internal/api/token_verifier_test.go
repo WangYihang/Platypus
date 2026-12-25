@@ -302,10 +302,10 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes, Limits: &p.Projects}
 	ap.BindScopes(true)
 	az := authz.New(db)
-	if err := az.Authorize(context.Background(), &ap, authz.HostsExec, authz.Resource{Server: true}); err == nil {
+	if _, err := az.Authorize(context.Background(), &ap, authz.HostsExec, authz.Resource{Server: true}); err == nil {
 		t.Errorf("demoted-user PAT still allowed hosts:exec")
 	}
-	if err := az.Authorize(context.Background(), &ap, authz.HostsRead, authz.Resource{Server: true}); err != nil {
+	if _, err := az.Authorize(context.Background(), &ap, authz.HostsRead, authz.Resource{Server: true}); err != nil {
 		t.Errorf("demoted-user PAT lost hosts:read (viewer holds it): %v", err)
 	}
 	if p.Role != user.RoleViewer {
@@ -381,10 +381,10 @@ func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes, Limits: &p.Projects}
 	ap.BindScopes(false)
 	az := authz.New(db)
-	if err := az.Authorize(context.Background(), &ap, authz.RPCInvoke, authz.Resource{Server: true}); err == nil {
+	if _, err := az.Authorize(context.Background(), &ap, authz.RPCInvoke, authz.Resource{Server: true}); err == nil {
 		t.Errorf("PAT still allowed rpc:invoke after role lost it")
 	}
-	if err := az.Authorize(context.Background(), &ap, authz.HostsRead, authz.Resource{Server: true}); err != nil {
+	if _, err := az.Authorize(context.Background(), &ap, authz.HostsRead, authz.Resource{Server: true}); err != nil {
 		t.Errorf("PAT lost hosts:read which operator still has: %v", err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -21,7 +22,7 @@ import (
 
 // Uploads in parts that survive a broken connection, a restart of the
 // server and a reload of the page (docs/design/resumable-upload.md).
-// The contents are on the host only. The database has the position and
+// The contents are on the host only, unlike those of held_files.go. The database has the position and
 // the checksum so far, so any replica can take the next request.
 
 const (
@@ -511,14 +512,18 @@ func (m *FileUploads) Cancel(ctx context.Context, ft *storage.FileTransfer, host
 
 // hostFiles is a handle for uploads on a connected host, else nil.
 func (m *FileUploads) hostFiles(host *storage.Host) *HostFiles {
-	if m.links == nil || host == nil {
+	return uploadsTo(m.links, host)
+}
+
+func uploadsTo(links *core.AgentLinkService, host *storage.Host) *HostFiles {
+	if links == nil || host == nil {
 		return nil
 	}
-	sess, ok := m.links.Get(host.AgentID)
+	sess, ok := links.Get(host.AgentID)
 	if !ok {
 		return nil
 	}
-	return &HostFiles{Host: host, sess: sess, allowed: map[v2pb.StreamType]bool{v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD: true}}
+	return &HostFiles{Host: host, sess: sess, as: authz.AsAgent(), allowed: map[v2pb.StreamType]bool{v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD: true}}
 }
 
 // Run ends uploads that are not kept any longer, every hour until ctx

@@ -1,6 +1,6 @@
 # SSH keys and files on many hosts
 
-Status: SSH keys (#650) are built, for v2.3.0. Files (#651) are a design and wait for the answer to question 3.
+Status: both are built, for v2.3.0. The owner answered: yes to question 3; not yet to 2; later to 4.
 
 Two things to do on many hosts at once: add or remove an SSH key (somebody leaves, somebody starts), and send one file (the same `nginx.conf` to 10 web hosts, the old one kept beside it).
 
@@ -16,7 +16,7 @@ Both are new kinds of bulk task. There is no second machinery, no new table and 
 | Upload in parts (`resumable-upload.md`) | Writing the file |
 | `build_key`, object store, hourly sweep | Holding the file |
 
-New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_send` and `file_restore`, since a kind has one permission. New routes under `/api/v1/projects/{pid}`: `ssh_keys/add`, `ssh_keys/remove`, `files/send`, and `bulk_tasks/{id}/restore`. The limit of 500 hosts per task stays: with more, the other Linux hosts are left out, or the API is called in parts.
+New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_send` and `file_restore`, since a kind has one permission. New routes under `/api/v1/projects/{pid}`: `ssh_keys/add`, `ssh_keys/remove`, `files/held` (gives the server the file), `files/send` (names it and the hosts), and `bulk_tasks/{id}/restore` for both features. The limit of 500 hosts per task stays: with more, the other Linux hosts are left out, or the API is called in parts.
 
 ## 2. SSH keys
 
@@ -72,7 +72,7 @@ New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_s
 - One exception: Apache told to `Include` a whole folder, without a pattern, reads subfolders too, as it would read any copy in there. The dialog says where the copy goes.
 - If `.platypus` exists and is a link, or is not root's, nothing changes on that host. In a folder that others than root can write, no copy can be protected; *Restore* checks the SHA256 of the copy before it uses it.
 
-**Size and storage.** At most 64 MiB. The server holds the file once, sealed with the server's key, in the object store, and deletes it 7 days after the task ended. This changes a promise in the docs (question 3).
+**Size and storage.** At most 64 MiB. The server holds the file once, sealed with the server's key, in the object store, and deletes it 7 days after the task ended, or an hour after it came if no task took it. Each file has a key of its own, sealed at its start, so it is encrypted from the first byte on. A project keeps 1 GiB at most. Only who gave a file can send it; a retry takes it from the task.
 
 **Order.** 5 hosts at a time, stop after the first failure, as for package updates. A wrong file reaches few hosts. Hosts already started still finish.
 
@@ -122,7 +122,7 @@ The script of the keys ran on Rocky 9 (SELinux enforcing, in a virtual machine),
 
 For the copy of a file, tried on Rocky 9 and Ubuntu 24.04, each time with a visible file as the control: logrotate, sudo, cron, `run-parts`, sshd, nginx and Apache with a pattern (`conf.d/*.conf`) all skip `.platypus`; Apache with a whole folder reads it.
 
-Not tried: the upload together with the hard link; that comes first when files are built.
+The upload together with the hard link was tried first when files were built, with the agent's own code: ext4, overlayfs on nine systems from Ubuntu 16.04 and Alpine 3.8 on (also a file of a lower layer), and Rocky 9 with SELinux enforcing. Label, ACL, owner, mode and time stay, on the copy and after *Restore*. A target that is written to, replaced or made while the parts arrive stays as it is; so does one on a full disk, where the upload is refused before it begins. The old `mv` of BusyBox has no `-T`, so the script asks for it first.
 
 ## Questions for the owner
 
