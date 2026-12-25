@@ -84,7 +84,7 @@ describe("<Display>", () => {
 
     it("loads itself again after an update, once the server gives the page, and not twice in ten minutes", async () => {
         const reload = vi.fn();
-        vi.stubGlobal("location", { ...window.location, reload });
+        vi.stubGlobal("location", { reload });
         const head = vi.fn(async () => ({ ok: false }));
         vi.stubGlobal("fetch", head);
         await open();
@@ -104,8 +104,8 @@ describe("<Display>", () => {
 describe("the views", () => {
     it("leaves out what says nothing", () => {
         expect(viewsOf(numbers())).toEqual(["hosts"]);
-        const place = { id: 1, city: "", region: "", country: "", country_code: "", latitude: 0, longitude: 0, hosts: 1, offline: 0, alerts: 0 };
-        expect(viewsOf(numbers({ places: [place] as Numbers["places"], usage: { ...numbers().usage, cpu: { ...NONE, hosts: 1 } } }))).toEqual(["map", "usage"]);
+        const place = { id: 1, lat: 31, lon: 117, precision: "city", hosts: 1, online: 1, offline: 0, alerts: 0 };
+        expect(viewsOf(numbers({ places: [place] as unknown as Numbers["places"], usage: { ...numbers().usage, cpu: { ...NONE, hosts: 1 } } }))).toEqual(["map", "usage"]);
     });
 
     it("breaks a course where nothing was recorded", () => {
