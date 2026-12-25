@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { ChevronDown, ChevronRight, Plus, Shuffle, Undo2, Unplug } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/cn";
 
@@ -14,7 +15,7 @@ const SIGN: Record<Kind, ReactNode> = {
     moved: <Shuffle aria-hidden className="mt-0.5 size-3.5 shrink-0" />,
     new: <Plus aria-hidden className="mt-0.5 size-3.5 shrink-0" />,
 };
-const PRESSED = "outline-none hover:bg-surface-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
+const ROW = "h-auto w-full items-start justify-start rounded-none text-left font-normal whitespace-normal focus-visible:ring-inset";
 
 interface Props {
     speaker: Speaker;
@@ -54,10 +55,10 @@ export default function ChangeList({ speaker, items, current, t: at, open, chose
                             <ul className="border-t border-border bg-main py-1">
                                 {item.changes.map((c) => (
                                     <li key={`${c.host} ${c.at}`}>
-                                        <button
-                                            type="button"
+                                        <Button
+                                            variant="ghost"
                                             aria-current={chosen === c.host || undefined}
-                                            className={cn("w-full py-1.5 pr-3 pl-9 text-left text-xs text-text-secondary", PRESSED, chosen === c.host && "bg-surface-hover")}
+                                            className={cn(ROW, "flex-col gap-0 py-1.5 pr-3 pl-9 text-xs text-text-secondary", chosen === c.host && "bg-surface-hover")}
                                             onClick={() => onHost(c)}
                                         >
                                             <span className="flex gap-2 text-text-primary">
@@ -65,7 +66,7 @@ export default function ChangeList({ speaker, items, current, t: at, open, chose
                                                 <span className="truncate font-medium">{speaker.nameOf(c.host)}</span>
                                             </span>
                                             {tellOne(speaker, c, item)}
-                                        </button>
+                                        </Button>
                                     </li>
                                 ))}
                             </ul>
@@ -82,11 +83,11 @@ function Entry({ speaker, item, on, open, onOpen }: { speaker: Speaker; item: It
     const many = item.changes.length > 1;
     const Arrow = open ? ChevronDown : ChevronRight;
     return (
-        <button
-            type="button"
+        <Button
+            variant="ghost"
             aria-current={on || undefined}
             aria-expanded={many ? open : undefined}
-            className={cn("flex w-full gap-2.5 border-l-2 border-transparent py-2.5 pr-3 pl-2.5 text-left text-sm", PRESSED, on && "border-text-primary bg-surface", many && open && "sticky top-0 z-10 bg-surface")}
+            className={cn(ROW, "gap-2.5 border-l-2 border-transparent py-2.5 pr-3 pl-2.5 has-[>svg]:pr-3 has-[>svg]:pl-2.5", on && "border-text-primary bg-surface", many && open && "sticky top-0 z-10 bg-surface")}
             onClick={() => onOpen(item)}
         >
             {SIGN[item.kind]}
@@ -102,7 +103,7 @@ function Entry({ speaker, item, on, open, onOpen }: { speaker: Speaker; item: It
                     </span>
                 ))}
             </span>
-        </button>
+        </Button>
     );
 }
 

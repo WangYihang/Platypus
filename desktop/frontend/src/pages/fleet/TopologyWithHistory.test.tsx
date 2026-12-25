@@ -42,7 +42,7 @@ beforeEach(() => {
     media("(prefers-reduced-motion: reduce)");
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1000);
     vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(480);
-    Element.prototype.setPointerCapture ??= () => {};
+    Object.assign(Element.prototype, { setPointerCapture() {} });
 });
 
 it("goes with the arrow keys from change to change, and back to now", async () => {

@@ -72,9 +72,9 @@ export default function TopologyWithHistory({ project }: { project: Pick<Project
         <>
             {t("topology:past.quiet", { span: spanWords })}{" "}
             {last !== undefined && (
-                <button type="button" className="rounded-sm text-text-primary underline underline-offset-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => act.goTo(last)}>
+                <Button variant="link" className="h-auto p-0 font-normal text-text-primary underline underline-offset-2" onClick={() => act.goTo(last)}>
                     {t("topology:past.last", { time: `${day(t, last)} ${clock(last).slice(0, 5)}` })}
-                </button>
+                </Button>
             )}
         </>
     );

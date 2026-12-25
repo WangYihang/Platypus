@@ -217,7 +217,7 @@ it("lights a host that takes another way, or is gone, for a moment", async () =>
         </MemoryRouter>,
     );
     await card(/^web, .*connected through gw-01$/);
-    const lit = () => [...document.querySelectorAll(".just-now")].map((e) => e.closest("[data-id]")!.getAttribute("data-id")).sort();
+    const lit = () => [...document.querySelectorAll(".just-now")].map((e) => e.closest("[data-id]")!.getAttribute("data-id")).sort((a, b) => String(a).localeCompare(String(b)));
     expect(lit()).toEqual([]);
 
     answer(false, link("gw-02", "web", 1));

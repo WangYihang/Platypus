@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import StatusDot from "@/components/StatusDot";
+import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { written } from "@/lib/nouns";
@@ -47,13 +48,13 @@ export default function PastHubs(seen: Seen) {
                     return (
                         <div key={id} className={cn(of !== SERVER && "ml-3 border-l border-border-strong pl-3")}>
                             <div className={cn("mb-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text-secondary", lit.has(id) && (at.online ? "border-text-primary" : "border-danger"), chosen === id && "ring-1 ring-text-primary")}>
-                                <button type="button" onClick={() => onChoose(id)} className="flex w-full items-center gap-2 text-sm font-medium text-text-primary">
+                                <Button variant="link" onClick={() => onChoose(id)} className="h-auto w-full justify-start p-0 text-text-primary">
                                     <StatusDot tone={at.online ? "success" : lit.has(id) ? "danger" : "neutral"} />
                                     <span className="truncate">{nameOf(id)}</span>
                                     <span className="ml-auto shrink-0 text-xs font-normal text-text-secondary tabular-nums">
                                         {at.online ? rttText((at.link.rtt ?? 0) * 1e6) : t("common:host.offline")}
                                     </span>
-                                </button>
+                                </Button>
                                 <span className="mt-1 flex items-center justify-between gap-3">
                                     {squares((behind.get(id) ?? []).filter((h) => !behind.has(h)))}
                                     <span className="shrink-0 tabular-nums">

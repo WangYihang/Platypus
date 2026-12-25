@@ -34,7 +34,7 @@ type world struct {
 	links map[string]*simLink
 	ups   map[string]int
 	left  []Left // why links ended, but for those that just closed
-	away  bool // the server
+	away  bool   // the server
 }
 
 type host struct {

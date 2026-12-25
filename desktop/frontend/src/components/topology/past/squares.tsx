@@ -1,5 +1,6 @@
 import { Server } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { written } from "@/lib/nouns";
@@ -23,8 +24,8 @@ export function Square({ host, at, seen: { nameOf, lit, chosen, onChoose } }: { 
     if (!at) return null;
     const words = `${nameOf(host)} · ${t(at.online ? "common:host.online" : "common:host.offline")}`;
     return (
-        <button
-            type="button"
+        <Button
+            variant="link"
             title={words}
             aria-label={words}
             aria-pressed={chosen === host}
@@ -33,7 +34,7 @@ export function Square({ host, at, seen: { nameOf, lit, chosen, onChoose } }: { 
             onClick={() => onChoose(host)}
             style={{ width: SQUARE, height: SQUARE }}
             className={cn(
-                "rounded-[2px]",
+                "block rounded-[2px] p-0",
                 at.online ? (lit.has(host) ? "bg-text-primary" : "bg-success") : cn("border-2", lit.has(host) ? "border-danger" : "border-text-muted"),
                 chosen === host && "outline-2 outline-offset-1 outline-text-primary",
             )}
