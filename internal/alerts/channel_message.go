@@ -147,7 +147,7 @@ func (m message) text(limit int, clean func(string) string) string {
 	}
 	texts := make([]string, len(lines))
 	for i, l := range lines {
-		texts[i] = l.text
+		texts[i] = l.placed()
 	}
 	return strings.Join(texts, "\n")
 }
@@ -156,15 +156,15 @@ func (m message) text(limit int, clean func(string) string) string {
 func (m message) told(limit int, clean func(string) string) (lines []line, rest string) {
 	size, told := 0, 0
 	for i, l := range m.lines() {
-		text := clean(l.text)
+		text, project := clean(l.text), clean(l.project)
 		if i == 0 {
-			text = shorten(l.text, limit, clean)
+			text = shorten(l.text, limit-len(project), clean)
 		}
-		if i == maxListed || size+len(text) > limit {
+		if i == maxListed || size+len(text)+len(project) > limit {
 			break
 		}
-		lines = append(lines, line{text, l.tells, l.host})
-		size += len(text) + 1
+		lines = append(lines, line{text, l.tells, l.host, project})
+		size += len(text) + len(project) + len(dot) + 1
 		told += l.tells
 	}
 	if n := m.count() - told; n > 0 {

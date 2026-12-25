@@ -6875,7 +6875,8 @@ type ServerBackupJSON struct {
 type ServerChannelView struct {
 	Events     []string `json:"events"`
 	HostEvents bool     `json:"host_events"`
-	Kind       string   `json:"kind"`
+	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
+	Kind string `json:"kind"`
 	// One of: critical, high, medium, low, info
 	LeastSeverity string `json:"least_severity,omitzero"`
 	Name          string `json:"name"`

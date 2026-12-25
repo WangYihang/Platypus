@@ -3,7 +3,8 @@ import { language } from "@/i18n";
 const TEXTS = {
     en: {
         notInDemo: "This is not part of the demo.",
-        nothingIsSent: "The demo sends no messages, so it has only this channel.",
+        nothingIsSent: "The demo sends no messages, so channels cannot be added, deleted or tested.",
+        serverChannel: "Operations",
         signedOut: "You are signed out of the demo.",
         again: "Start again",
         otherWorld: "Start the demo again?",
@@ -15,7 +16,8 @@ const TEXTS = {
     },
     "zh-CN": {
         notInDemo: "演示不包含此功能。",
-        nothingIsSent: "演示不会发送消息，因此只有这一个渠道。",
+        nothingIsSent: "演示不会发送消息，因此不能添加、删除或测试渠道。",
+        serverChannel: "运维组",
         signedOut: "已退出演示。",
         again: "重新开始",
         otherWorld: "重新开始演示？",

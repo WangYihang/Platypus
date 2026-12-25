@@ -338,6 +338,20 @@ Production：6000 台主机离线
 还有 5988 条，共 6000 条
 (查看主机)
 
+## of two projects
+
+1 new alert, 1 host went offline, 1 host came online in Production
+[medium] Shop · web-01: Disk /var is 93% full. At 90% or more for 15 min, up to 05:12 (UTC).
+[offline] Shop · web-02: last seen 05:12
+[online] Lab · ci-01: since 05:12
+(Open alerts)
+
+Production：1 条新告警，1 台主机离线，1 台主机上线
+[中] Shop · web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 05:12（UTC）。
+[离线] Shop · web-02，最后在线：05:12
+[上线] Lab · ci-01，上线时间：05:12
+(查看告警)
+
 ## event host.pending
 
 2 hosts wait for approval in Production

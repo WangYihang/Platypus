@@ -156,6 +156,12 @@ export const CHANNEL_EVENTS: readonly ChannelEvent[] = [
 ];
 
 /** An event in the words of the form; a newer server may have others. */
+/** Which alerts a channel of the server gets. */
+export function alertsFrom(least: string): string {
+    if (least === "info") return t("alerts:serverChannels.allAlerts");
+    return t(least === "critical" ? "alerts:serverChannels.only" : "alerts:serverChannels.from", { severity: severityLabel(least) });
+}
+
 export const eventLabel = (event: ChannelEvent) => (CHANNEL_EVENTS.includes(event) ? t(`alerts:event.${event}`) : event);
 
 /** A setting of a channel, as the form asks for it. */

@@ -425,14 +425,12 @@ func setRuleChannels(ctx context.Context, tx *sql.Tx, rule *AlertRule, ids []str
 
 // channelsOfAlerts joins the channels c that are told of alert a: those of its
 // rule, and those of the server that want its severity.
-var channelsOfAlerts = ` JOIN alert_channels c ON c.enabled = 1 AND (
+const channelsOfAlerts = ` JOIN alert_channels c ON c.enabled = 1 AND (
 	c.id IN (SELECT r.channel_id FROM alert_rule_channels r WHERE r.rule_id = a.rule_id)
-	OR (c.project_id IS NULL AND c.least_severity <> '' AND ` + severityOrder("a.severity") + ` <= ` + severityOrder("c.least_severity") + `))`
+	OR (c.project_id IS NULL AND c.least_severity <> '' AND CASE a.severity` + severityOrder + ` <= CASE c.least_severity` + severityOrder + `))`
 
-// severityOrder is 0 for the worst.
-func severityOrder(col string) string {
-	return `CASE ` + col + ` WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
-}
+// severityOrder ends a CASE of a severity: 0 for the worst.
+const severityOrder = ` WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END`
 
 // noteOpened tells its channels about each new alert.
 func noteOpened(ctx context.Context, tx *sql.Tx, alertIDs []string, ms int64) error {
@@ -617,9 +615,9 @@ type NoticedAlert struct {
 	*Alert
 }
 
-var (
+const (
 	takenByName = `COALESCE((SELECT u.username FROM users u WHERE u.id = alerts.taken_by AND u.username NOT LIKE '%@%'), '')`
-	worstFirst  = severityOrder("severity")
+	worstFirst  = `CASE severity` + severityOrder
 )
 
 // DeliveryAlerts returns up to limit alerts of a message, what opened

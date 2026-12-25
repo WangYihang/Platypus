@@ -15,6 +15,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (alerts) **A time zone for each channel** (#673), for the times in its messages and for the weekly summary, whose own time zone is gone: in the API
   `time_zone` of the channel takes the place of `weekly_summary.time_zone`, which is refused. New channels start with the setting
   `alerts.time_zone`. Migration 000141.
+- (alerts) **Channels for all projects** (#673): with `admin:settings`, *Admin → Server channels* adds channels of every kind that are
+  told of the hosts and events of all projects, and of alerts from a chosen severity on. A message about several projects names the project
+  in each line; in a webhook each alert, host and event has its `project`, in place of the one at the top. Whoever manages the alerts of a project sees
+  which of these channels there are, not where they send to. Saving a channel warns when another one of the server sends to the same address.
+  Migration 000142.
 
 ### Added (v2.2.0)
 

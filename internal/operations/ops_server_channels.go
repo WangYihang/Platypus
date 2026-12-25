@@ -26,10 +26,10 @@ func (*ServerWide[Req]) scope() Scope { return Scope{Server: true} }
 // ServerChannelView is what a project sees of a channel of the server.
 type ServerChannelView struct {
 	Name          string   `json:"name"`
-	Kind          string   `json:"kind"`
+	Kind          string   `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email,ntfy,gotify,bark,discord"`
 	LeastSeverity string   `json:"least_severity,omitempty" enums:"critical,high,medium,low,info"`
 	HostEvents    bool     `json:"host_events"`
-	Events        []string `json:"events"`
+	Events        []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
 }
 
 // SameAddress is another channel that sends to the same address.

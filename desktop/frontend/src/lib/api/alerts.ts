@@ -41,6 +41,12 @@ export type ChannelEvent = api.AlertChannelView["events"][number];
 
 export type AlertChannel = Refine<api.AlertChannelView, { weekly_summary?: ChannelSchedule }>;
 
+/** What a project sees of a channel of the server. */
+export type ServerChannel = api.ServerChannelView;
+
+/** Another channel that sends to the same address. */
+export type SameAddress = api.SameAddress;
+
 /** Its time zone is that of the channel. */
 export type ChannelSchedule = Omit<Schedule, "time_zone">;
 
@@ -158,12 +164,17 @@ export function getAlert(pid: string, id: string): Promise<Alert> {
 
 export type AlertChannels = Refine<api.AlertChannelsPage, { channels: AlertChannel[]; unavailable: Partial<Record<ChannelKind, string>> }>;
 
-/** All channels: a project has at most 20. */
+/** In place of a project: the channels of the server, which are told of all projects. */
+export const ALL_PROJECTS = "";
+
+const channelBase = (pid: string) => (pid === ALL_PROJECTS ? "/api/v1/admin" : base(pid));
+
+/** All channels: a project, or the server, has at most 20. */
 export function listAlertChannels(pid: string): Promise<AlertChannels> {
-    return authJSON(`${base(pid)}/alert_channels?limit=${MAX_PAGE_LIMIT}`);
+    return authJSON(`${channelBase(pid)}/alert_channels?limit=${MAX_PAGE_LIMIT}`);
 }
 
-const channelPath = (pid: string, id: string) => `${base(pid)}/alert_channels/${encodeURIComponent(id)}`;
+const channelPath = (pid: string, id: string) => `${channelBase(pid)}/alert_channels/${encodeURIComponent(id)}`;
 
 export async function listChannelDeliveries(pid: string, id: string, cursor?: string): Promise<Page<ChannelDelivery>> {
     const j = await authJSON<{ deliveries: ChannelDelivery[]; next_cursor?: string }>(pagePath(`${channelPath(pid, id)}/deliveries`, { cursor }));
@@ -173,7 +184,7 @@ export async function listChannelDeliveries(pid: string, id: string, cursor?: st
 export type AlertChannelFields = api.AlertChannelFields;
 
 export function createAlertChannel(pid: string, channel: AlertChannelFields & { kind: ChannelKind }): Promise<AlertChannel> {
-    return postJSON(`${base(pid)}/alert_channels`, channel);
+    return postJSON(`${channelBase(pid)}/alert_channels`, channel);
 }
 
 export function updateAlertChannel(pid: string, id: string, change: AlertChannelFields): Promise<AlertChannel> {
@@ -230,5 +241,5 @@ export async function endAlertMute(pid: string, id: string): Promise<void> {
 }
 
 export function retryAlertDelivery(pid: string, id: string): Promise<{ pending: boolean }> {
-    return postJSON(`${base(pid)}/alert_deliveries/${encodeURIComponent(id)}/retry`, {});
+    return postJSON(`${channelBase(pid)}/alert_deliveries/${encodeURIComponent(id)}/retry`, {});
 }

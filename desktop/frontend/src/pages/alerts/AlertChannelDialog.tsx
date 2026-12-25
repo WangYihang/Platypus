@@ -8,11 +8,12 @@ import OptionSelect from "@/components/OptionSelect";
 import { ZoneField, ownZone } from "@/components/ScheduleFields";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
+import { ALL_PROJECTS, type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, type ChannelSchedule, type SameAddress, type Severity, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
 import MessageExample from "./MessageExample";
 import WeeklySummary from "./WeeklySummary";
-import { ABOUT_HOSTS, CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, eventLabel } from "./kinds";
+import { ABOUT_HOSTS, CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, alertsFrom, eventLabel } from "./kinds";
+import { severityOptions } from "@/lib/severity";
 import { LANGUAGE_OPTIONS, type Language, language, t, useT } from "@/i18n";
 
 const isAboutHosts = (s: ChannelSetting) => ABOUT_HOSTS.includes(s);
@@ -48,11 +49,11 @@ function isMissing(settings: readonly ChannelSetting[], values: Values, isNew: b
     return settings.some((s) => (isNew || s.shown) && !s.optional && !values[s.name]?.trim());
 }
 
-type Start = Pick<AlertChannel, "kind" | "name" | "host_events" | "events" | "language" | "time_zone" | "weekly_summary">;
+type Start = Pick<AlertChannel, "least_severity" | "kind" | "name" | "host_events" | "events" | "language" | "time_zone" | "weekly_summary">;
 
 // fresh is a new channel: it starts with the language its maker reads, and
-// their time zone when the server has none.
-const fresh = (zone?: string): Start => ({ kind: "slack", name: "", host_events: false, events: [], language: language(), time_zone: zone || ownZone() });
+// their time zone when the server has none. One of the server is told of hosts.
+const fresh = (projectID: string, zone?: string): Start => ({ kind: "slack", name: "", host_events: projectID === ALL_PROJECTS, events: [], language: language(), time_zone: zone || ownZone() });
 
 // AlertChannelDialog adds a channel or edits one. The stored settings
 // never come back, so an empty field keeps its one.
@@ -65,6 +66,7 @@ export default function AlertChannelDialog({
     onClose,
     onSaved,
 }: {
+    /** ALL_PROJECTS for a channel of the server. */
     projectID: string;
     channel: AlertChannel | null;
     /** The server has a bot that is told of all hosts. */
@@ -77,16 +79,18 @@ export default function AlertChannelDialog({
     onSaved: () => unknown;
 }) {
     const t = useT();
-    const [start] = useState<Start>(() => channel ?? fresh(serverZone));
+    const [start] = useState<Start>(() => channel ?? fresh(projectID, serverZone));
     const [kind, setKind] = useState(start.kind);
     const [name, setName] = useState(start.name);
     // By name; null removes a stored one.
     const [values, setValues] = useState<Values>(() => known(channel));
     const [hostEvents, setHostEvents] = useState(start.host_events);
+    const [severity, setSeverity] = useState(start.least_severity);
     const [events, setEvents] = useState<readonly ChannelEvent[]>(start.events);
     const [weekly, setWeekly] = useState(start.weekly_summary);
     const [messages, setMessages] = useState<Language>(start.language);
     const [zone, setZone] = useState(start.time_zone);
+    const ofServer = projectID === ALL_PROJECTS;
     // JSON is for programs and always English.
     const hasLanguage = kind !== "json";
     const { settings } = CHANNEL_KINDS[kind];
@@ -94,7 +98,7 @@ export default function AlertChannelDialog({
     const about = <Switches of={settings.filter(isAboutHosts)} values={values} onChange={set} />;
     const unavailable = (!channel && unavailableKinds?.[kind]) || undefined;
 
-    const complete = [name.trim(), !isMissing(settings, values, !channel), weekly?.at !== "", zone.trim()].every(Boolean);
+    const complete = [name.trim(), !isMissing(settings, values, !channel), weekly?.at !== "", zone.trim(), !unavailable].every(Boolean);
 
     async function save() {
         const fields: AlertChannelFields = {
@@ -102,12 +106,12 @@ export default function AlertChannelDialog({
             host_events: hostEvents,
             events: [...events],
             time_zone: zone.trim(),
-            weekly_summary: weekly ?? {},
+            ...ownFields(projectID, severity, weekly),
             settings: given(settings, values),
             ...(hasLanguage && { language: messages }),
         };
-        await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
-        toast.success(t(channel ? "alerts:channel.saved" : "alerts:channel.added"));
+        const saved = await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
+        tellSaved(savedText(projectID, !channel), saved);
         await onSaved();
         onClose();
     }
@@ -119,7 +123,7 @@ export default function AlertChannelDialog({
             title={t(channel ? "alerts:channel.edit" : "alerts:channel.add")}
             description={t("alerts:channel.trust")}
             submitLabel={t(channel ? "common:actions.save" : "alerts:channel.add")}
-            submitDisabled={!complete || !!unavailable}
+            submitDisabled={!complete}
             onSubmit={save}
             data-testid="alert-channel-dialog"
         >
@@ -153,22 +157,56 @@ export default function AlertChannelDialog({
                 </Field>
             )}
             <ZoneField value={zone} hint={t("alerts:channel.zoneHint")} onChange={setZone} />
+            {ofServer && <ServerAlerts value={severity} onChange={setSeverity} />}
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
             {hostEvents && kind !== "json" && about}
             <OtherEvents chosen={events} onChange={setEvents} />
-            <WeeklySummary
-                schedule={weekly}
-                onChange={setWeekly}
-                report={!!values[WEEKLY_REPORT]}
-                onReport={(on) => set(WEEKLY_REPORT, on ? "true" : null)}
-                canReport={settings.some((s) => s.name === WEEKLY_REPORT)}
-            />
+            {!ofServer && (
+                <WeeklySummary
+                    schedule={weekly}
+                    onChange={setWeekly}
+                    report={!!values[WEEKLY_REPORT]}
+                    onReport={(on) => set(WEEKLY_REPORT, on ? "true" : null)}
+                    canReport={settings.some((s) => s.name === WEEKLY_REPORT)}
+                />
+            )}
             <Switches of={settings.filter((s) => s.name === HOST_DETAILS)} values={values} onChange={set} />
             {values[HOST_DETAILS] && about}
-            {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} weekly={!!weekly} details={!!values[HOST_DETAILS]} />}
+            {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} weekly={!!weekly} details={!!values[HOST_DETAILS]} ofServer={ofServer} />}
         </FormDialog>
     );
 }
+
+const severityChoices = () => [{ value: "", label: t("alerts:serverChannels.noAlerts") }, ...severityOptions().map(({ value }) => ({ value, label: alertsFrom(value) }))];
+
+// ownFields are those that only channels of the server have, or only the others.
+const ownFields = (projectID: string, severity?: Severity, weekly?: ChannelSchedule): AlertChannelFields =>
+    projectID === ALL_PROJECTS ? { least_severity: severity ?? ("" as Severity) } : { weekly_summary: weekly ?? {} };
+
+function savedText(projectID: string, isNew: boolean) {
+    if (!isNew) return "alerts:channel.saved";
+    return projectID === ALL_PROJECTS ? "alerts:serverChannels.added" : "alerts:channel.added";
+}
+
+// tellSaved also says which other channels send to the same address.
+function tellSaved(text: ReturnType<typeof savedText>, { same_address }: AlertChannel) {
+    toast.success(t(text));
+    if (same_address) toast.warning(t("alerts:channel.sameAddress", { names: joined(same_address.map(addressOf)) }));
+}
+
+const joined = (names: string[]) => names.join(t("common:comma"));
+
+function ServerAlerts({ value = "", onChange }: { value?: string; onChange: (value: Severity) => void }) {
+    const t = useT();
+    return (
+        <Field label={t("alerts:serverChannels.severity")} hint={t("alerts:serverChannels.severityHint")}>
+            <OptionSelect aria-label={t("alerts:serverChannels.severity")} value={value} onChange={(v) => onChange(v as Severity)} options={severityChoices()} />
+        </Field>
+    );
+}
+
+const addressOf = ({ name, project }: SameAddress) =>
+    project ? t("alerts:channel.ofProject", { name, project }) : t("alerts:channel.ofServer", { name });
 
 function KindNotes({ kind, unavailable }: { kind: ChannelKind; unavailable?: string }) {
     const t = useT();

@@ -24,34 +24,31 @@ type line struct {
 	text  string
 	tells int
 	host  string // when it is about one
+	// project is its name when the message is about several.
+	project string
 }
 
 // lines tell of everything that was read, in its order, which has the most
 // severe first.
 func (m message) lines() []line {
 	m.clock = m.newClock()
-	alertHosts := func(a storage.NoticedAlert) (id, name string) { return a.HostID, a.Hostname }
-	out := together(m.listed, alertKind, alertHosts,
-		func(same []storage.NoticedAlert, hosts []string) string {
-			return m.placed(same[0].ProjectID, m.alertsLine(same, hosts))
-		},
-		func(a storage.NoticedAlert) string { return m.placed(a.ProjectID, m.alertLine(a, m.count() <= 5)) })
-	noticed := func(h storage.NoticedHost) (id, name string) { return h.ID, h.Name }
+	alertOf := func(a storage.NoticedAlert) place { return place{a.HostID, a.Hostname, m.projectLabel(a.ProjectID)} }
+	out := together(m.listed, alertKind, alertOf, m.alertsLine, func(a storage.NoticedAlert) string { return m.alertLine(a, m.count() <= 5) })
+	noticed := func(h storage.NoticedHost) place { return place{h.ID, h.Name, m.projectLabel(h.ProjectID)} }
 	state := func(h storage.NoticedHost) string { return fmt.Sprint(h.Online, h.ChangedAt > 0, h.ProjectID) }
-	out = append(out, together(m.hosts, state, noticed,
-		func(same []storage.NoticedHost, hosts []string) string {
-			return m.placed(same[0].ProjectID, m.hostsLine(same, hosts))
-		},
-		func(h storage.NoticedHost) string { return m.placed(h.ProjectID, m.hostLine(h)) })...)
+	out = append(out, together(m.hosts, state, noticed, m.hostsLine, m.hostLine)...)
 	for _, e := range m.events {
-		out = append(out, line{text: m.placed(e.ProjectID, m.eventLine(e)), tells: 1})
+		out = append(out, line{text: m.eventLine(e), tells: 1, project: m.projectLabel(e.ProjectID)})
 	}
 	return out
 }
 
+// place is what a line is about: a host, if any, and its project.
+type place struct{ id, name, project string }
+
 // together makes one line of what is of one kind on enough hosts, where the
 // first of them is, and a line each of the rest, as of what is about no host.
-func together[T any](all []T, kind func(T) string, host func(T) (id, name string), many func(same []T, hosts []string) string, one func(T) string) []line {
+func together[T any](all []T, kind func(T) string, at func(T) place, many func(same []T, hosts []string) string, one func(T) string) []line {
 	byKind := map[string][]T{}
 	for _, v := range all {
 		byKind[kind(v)] = append(byKind[kind(v)], v)
@@ -66,18 +63,17 @@ func together[T any](all []T, kind func(T) string, host func(T) (id, name string
 		seen := map[string]bool{}
 		var names []string
 		for _, s := range byKind[k] {
-			if id, name := host(s); id != "" && !seen[id] {
-				seen[id] = true
-				names = append(names, name)
+			if h := at(s); h.id != "" && !seen[h.id] {
+				seen[h.id] = true
+				names = append(names, h.name)
 			}
 		}
 		if len(names) < togetherFrom {
-			_, name := host(v)
-			out = append(out, line{one(v), 1, name})
+			out = append(out, line{one(v), 1, at(v).name, at(v).project})
 			continue
 		}
 		told[k] = true
-		out = append(out, line{text: many(byKind[k], names), tells: len(byKind[k])})
+		out = append(out, line{text: many(byKind[k], names), tells: len(byKind[k]), project: at(v).project})
 	}
 	return out
 }

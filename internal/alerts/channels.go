@@ -181,12 +181,9 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err := repo.FinishAttempt(ctx, channelID, delivery, res, w.now()); err != nil {
 		return err
 	}
-	if ch.ProjectID == "" {
-		for _, id := range (message{listed: listed}).projectIDs() {
-			w.changed(id)
-		}
+	for _, id := range append((message{listed: listed}).projectIDs(), ch.ProjectID) {
+		w.changed(id)
 	}
-	w.changed(ch.ProjectID)
 	return nil
 }
 

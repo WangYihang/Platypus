@@ -55,6 +55,7 @@
         "users": "用户",
         "accessControl": "访问控制",
         "serverSettings": "服务端设置",
+        "serverChannels": "服务端渠道",
         "pluginPublishers": "插件发布者",
         "serverStatus": "服务端状态",
         "scripts": "脚本"

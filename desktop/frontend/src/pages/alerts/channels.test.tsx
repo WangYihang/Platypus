@@ -1,16 +1,18 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguage } from "@/i18n";
 import { ownZone } from "@/components/ScheduleFields";
-import type { AlertChannel } from "@/lib/api";
+import { ALL_PROJECTS, type AlertChannel } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
 import { nth } from "@/lib/list";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import AlertChannelDialog from "./AlertChannelDialog";
+import ChannelTable from "./ChannelTable";
 import { ABOUT_HOSTS, CHANNEL_KINDS, WEEKLY_REPORT } from "./kinds";
 
 vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), authJSON: vi.fn() }));
@@ -191,5 +193,36 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(add);
         await waitFor(() => expect(send).toHaveBeenCalled());
         expect(sentBody()).toEqual({ name: "Chat", host_events: true, events: [], time_zone: "Asia/Tokyo", weekly_summary: {}, settings: { url: "https://hooks.example/x", people: "true" }, language: "en-US", kind: "slack" });
+    });
+});
+
+describe("a channel of the server", () => {
+    const { project_id: _, ...ofServer } = { ...stored, kind: "slack" as const, settings: ["url"], least_severity: "high" as const };
+    beforeEach(() => send.mockReset().mockResolvedValue({ channels: [ofServer], unavailable: {}, server_bot: false }));
+
+    it("is listed with the severity of its alerts", async () => {
+        renderWithQueryClient(<MemoryRouter><ChannelTable projectID={ALL_PROJECTS} /></MemoryRouter>);
+        expect(await screen.findByText(/Alerts from high on/)).toBeVisible();
+        expect(nth(send.mock.calls, 0)[0]).toMatch(/^\/api\/v1\/admin\/alert_channels/);
+    });
+
+    it("has a severity and no weekly summary", async () => {
+        send.mockResolvedValue({});
+        renderWithQueryClient(<AlertChannelDialog projectID={ALL_PROJECTS} channel={ofServer} onClose={vi.fn()} onSaved={vi.fn()} />);
+        expect(screen.queryByRole("checkbox", { name: "Send a weekly summary" })).toBeNull();
+        await userEvent.click(screen.getByRole("combobox", { name: "Alerts" }));
+        await userEvent.click(await screen.findByRole("option", { name: "No alerts" }));
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(send).toHaveBeenCalled());
+        expect(nth(send.mock.calls, 0)[0]).toBe("/api/v1/admin/alert_channels/w1");
+        expect(sentBody()).toEqual({ name: "Pager", least_severity: "", host_events: true, events: [], time_zone: "Europe/Berlin", language: "en-US", settings: {} });
+    });
+
+    it("tells of others with the same address", async () => {
+        const warn = vi.spyOn(toast, "warning");
+        send.mockResolvedValue({ same_address: [{ name: "Chat", project: "Shop" }, { name: "Ops" }] });
+        renderWithQueryClient(<AlertChannelDialog projectID={ALL_PROJECTS} channel={ofServer} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(warn).toHaveBeenCalledWith("The same address also gets the messages of “Chat” in the project Shop, “Ops”, a channel of the server. Both are sent."));
     });
 });

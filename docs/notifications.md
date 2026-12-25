@@ -14,7 +14,8 @@ stores what it told last:
 - The first time that the bot runs, it takes the hosts as they are and sends nothing about them.
 - If you switch the bot off for some time, it tells afterwards what has changed since.
 
-This is one bot for the whole server. To have a project's
+This is one bot for the whole server. A [channel for all projects](alerts.md#for-all-projects) does the same for every
+service, not only Feishu. To have a project's
 [alerts](alerts.md#channels), or its hosts
 [going online and offline](alerts.md#hosts-online-and-offline), sent to
 Slack, Feishu or a service of your own, add a channel in the project. If it

@@ -190,9 +190,9 @@
         "unavailableWhy": "The reason: {{why}}.",
         "setUp": "How to set it up",
         "language": "Language of the messages",
-        "zoneHint": "The times in the messages and that of the weekly summary are in this time zone, such as Europe/Berlin.",
+        "zoneHint": "All times of the channel are in this time zone, such as Europe/Berlin.",
         "hostEvents": "Tell when a host goes online or offline",
-        "hostEventsHint": "Offline is told after a minute without contact. The message has the usage before, failed services, open alerts, what was done through Platypus, the system and the hardware. If a rule for offline hosts sends here too, an outage is told twice: at once, and as an alert after the minutes of the rule.",
+        "hostEventsHint": "Offline is told after a minute without contact. The message has the usage before, failed services, open alerts, what was done through Platypus, the system and the hardware. If the alerts of a rule for offline hosts come here too, an outage is told twice: at once, and as an alert after the minutes of the rule.",
         "serverBot": "This server also has its own bot, which is told of all hosts.",
         "otherEvents": "Tell also when",
         "otherEventsHint": "These name who did it, but never commands, output or reasons.",
@@ -200,7 +200,10 @@
         "weeklySummaryHint": "Once a week: disks that are nearly full, security updates that are not installed, the alerts of the week, and hosts that have been offline for more than a day. It is also sent when everything is in order.",
         "keepTarget": "Leave empty to keep {{target}}.",
         "keepStored": "Leave empty to keep the one that is stored.",
-        "removeSetting": "Remove the {{what}}"
+        "removeSetting": "Remove the {{what}}",
+        "sameAddress": "The same address also gets the messages of {{names}}. Both are sent.",
+        "ofProject": "“{{name}}” in the project {{project}}",
+        "ofServer": "“{{name}}”, a channel of the server"
     },
     "channels": {
         "how": "How messages are sent",
@@ -216,6 +219,23 @@
         "failed": "Failed <time/>: {{error}}",
         "arrived": "Arrived <time/>",
         "noMessage": "None yet"
+    },
+    "serverChannels": {
+        "title": "Channels of the server",
+        "inProject": "An administrator of the server set these up for all projects. They are told of this one too.",
+        "subtitle": "Where messages about all projects go, also about those made later",
+        "what": "A channel here is told of hosts, alerts and other events of all projects. No rule names it: the severity says which alerts it gets.",
+        "mutes": "Alerts and host events that a project has muted are not sent here either.",
+        "seen": "Whoever manages the alerts of a project sees that these channels exist and what they are told of, but not where they send to.",
+        "noneWhy": "Add one to have events of all projects sent to one place.",
+        "added": "Channel added. Send it a test",
+        "delete": "The record of what was sent to it is deleted. The alerts of the projects stay in their lists.",
+        "severity": "Alerts",
+        "severityHint": "Those of all projects, whatever channels their rules name.",
+        "noAlerts": "No alerts",
+        "allAlerts": "All alerts",
+        "only": "{{severity}} alerts only",
+        "from": "Alerts from {{severity}} on"
     },
     "isOff": "“{{name}}” is off",
     "turnOnFailed": "Could not turn it on: {{error}}",

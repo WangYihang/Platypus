@@ -226,7 +226,7 @@ approved hosts of the project.
   channel, you are told twice.
 - When a host comes and goes, you get two messages, and then at most one every 10 minutes.
 - To switch it on you also need `hosts:read` and `inventory:read`.
-- A [bot for the whole server](notifications.md) tells of the hosts of all projects. If a channel has the same URL as
+- [Channels for all projects](#for-all-projects) and the older [bot](notifications.md) tell of the hosts of all projects. If a channel has the same URL as
   that bot, it cannot have these messages.
 
 A message about one or two hosts says what the server knows:
@@ -314,6 +314,22 @@ system can take in a new host by itself: [how to set it up](alert-webhook.md#set
 say about them, as numbers.
 
 It is off at first. To switch it on you also need `hosts:read`. The names of people and the note of the host have switches of their own.
+
+### For all projects
+
+An administrator of the server can add channels that are told of all projects, also of those made later, under
+*Admin → Server channels*. They are like the channels of a project, with these differences:
+
+- No rule can name them. *Alerts* says from which severity on they get alerts: none, or for example *high* and *critical*.
+- A message can be about several projects. Each line then has the name of its project, and the button opens the list of projects.
+- What a project has [muted](#mutes) is not sent to them either.
+- They have no weekly summary. The server can have 20.
+- Whoever manages the alerts of a project sees below its own channels which of the server there are and what they are told of,
+  but not where they send to.
+- If a channel of the server and one of a project send to the same address, both are sent. Whoever saves the second one gets a warning.
+
+It needs `admin:settings`, and to have a channel told of anything you need to be able to read that in all projects, as global
+admins do.
 
 ### Kinds
 
@@ -443,6 +459,7 @@ again later and never sends directly. Without a proxy, a host name in that setti
 | `hosts:read` | read alerts and rules | viewer, operator, admin |
 | `alerts:ack` | acknowledge, take and mute alerts, comment on them | operator, admin |
 | `alerts:manage` | change rules and channels, send a test, send a failed message again, delete comments of others | admin |
+| `admin:settings` | the [channels for all projects](#for-all-projects) (server permission) | global admin |
 
 You see only alerts about data that you may read: keys, health, services, backups, vulnerabilities, new things and
 watched files need `inventory:read`, the two login rules `inventory:history`. The activity log has who

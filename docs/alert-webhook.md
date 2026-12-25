@@ -103,7 +103,7 @@ def handle(message):
     for alert in message.get("alerts", []):
         if TOKEN and alert["event"] == "opened":
             for kind in COLLECT.get(alert["kind"], []):
-                collect(message["project"]["id"], alert["host"], kind)
+                collect((alert.get("project") or message["project"])["id"], alert["host"], kind)
 
 
 def register(host):
@@ -299,7 +299,8 @@ The `event` of an alert is `opened`, `resolved`, or `taken` or `released` when s
 [takes it or gives it back](alerts.md#who-works-on-an-alert). The message counts those two as `taken` and `released`, if there
 are any. `taken_by` is the name of whoever has the alert. An alert may also have `detail`, and `resolved_at` and `resolved_reason`
 when it is over. A test has `"event": "test"` and no alerts. `total` can be
-larger than the list. The links use `--web-url`. An alert about a
+larger than the list. A [channel for all projects](alerts.md#for-all-projects) has no `project` at the top: each alert, host and
+event has its own. The links use `--web-url`. An alert about a
 [script](scripts.md) (`script_failed`) is about no single host: `id` and `name` of its `host` are empty.
 
 ### Hosts

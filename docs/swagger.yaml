@@ -10144,11 +10144,32 @@ definitions:
     properties:
       events:
         items:
+          enum:
+          - host.pending
+          - host.approved
+          - bulk_task.ended
+          - terminal.opened
+          - plugin.installed
+          - plugin.upgraded
+          - enrollment_token.created
+          - inspection.ended
           type: string
         type: array
       host_events:
         type: boolean
       kind:
+        enum:
+        - json
+        - slack
+        - feishu
+        - telegram
+        - wecom
+        - dingtalk
+        - email
+        - ntfy
+        - gotify
+        - bark
+        - discord
         type: string
       least_severity:
         enum:

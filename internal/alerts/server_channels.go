@@ -84,16 +84,24 @@ func (m message) nameOf(id string) string {
 	return m.project.Name
 }
 
-// placed is a line with its project, behind its tag, where m has several.
-func (m message) placed(id, line string) string {
+// projectLabel is the name of the project of a line, "" when all lines have the
+// same.
+func (m message) projectLabel(id string) string {
 	if !m.aboutSeveral() || m.projects[id] == nil {
-		return line
+		return ""
 	}
-	name := oneLine(m.projects[id].Name, maxValue) + dot
-	if tag, rest, ok := strings.Cut(line, "] "); ok && strings.HasPrefix(tag, "[") {
-		return tag + "] " + name + rest
+	return oneLine(m.projects[id].Name, maxValue)
+}
+
+// placed is the line with its project behind its tag.
+func (l line) placed() string {
+	if l.project == "" {
+		return l.text
 	}
-	return name + line
+	if tag, rest, ok := strings.Cut(l.text, "] "); ok && strings.HasPrefix(tag, "[") {
+		return tag + "] " + l.project + dot + rest
+	}
+	return l.project + dot + l.text
 }
 
 // jsonProject is in each alert, host and event of a channel of the server, and

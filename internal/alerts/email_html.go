@@ -107,6 +107,9 @@ func (m message) newsPage(p *mailPage) {
 				break
 			}
 		}
+		if l.project != "" {
+			row.Host = strings.TrimSuffix(l.project+dot+row.Host, dot)
+		}
 		p.Rows = append(p.Rows, row)
 	}
 	if rest != "" {

@@ -55,6 +55,7 @@
         "users": "Users",
         "accessControl": "Access control",
         "serverSettings": "Server settings",
+        "serverChannels": "Server channels",
         "pluginPublishers": "Plugin publishers",
         "serverStatus": "Server status",
         "scripts": "Scripts"

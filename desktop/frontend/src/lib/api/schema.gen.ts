@@ -7266,9 +7266,9 @@ export interface ServerBackupJSON {
 }
 
 export interface ServerChannelView {
-    events: string[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
     host_events: boolean;
-    kind: string;
+    kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
     least_severity?: "critical" | "high" | "medium" | "low" | "info";
     name: string;
 }
