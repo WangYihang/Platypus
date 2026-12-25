@@ -64,7 +64,9 @@ func (r *HostWorkRepo) End(ctx context.Context, id string) error {
 // List returns at most limit of what is done in a project, on one host if
 // hostID is set, the oldest first. An upload in parts counts while something
 // came since activeSince.
-func (r *HostWorkRepo) List(ctx context.Context, projectID, hostID string, activeSince time.Time, limit int) ([]*HostWork, error) {
+func (r *HostWorkRepo) List(ctx context.Context, reach HostReach, projectID, hostID string, activeSince time.Time, limit int) ([]*HostWork, error) {
+	args := []any{projectID, hostID, hostID}
+	reached, reachArgs := reach.ofRows("w")
 	out, err := r.list(ctx, `
 		SELECT w.id, w.kind, w.task_id, w.task_kind, w.automatic, w.host_user, w.host_id, w.user_id, COALESCE(u.username, ''), w.started_at
 		  FROM (
@@ -79,22 +81,23 @@ func (r *HostWorkRepo) List(ctx context.Context, projectID, hostID string, activ
 			  FROM bulk_task_hosts h JOIN bulk_tasks t ON t.id = h.task_id
 			 WHERE h.state = '`+BulkRunning+`'
 		  ) w LEFT JOIN users u ON u.id = w.user_id
-		 WHERE w.project_id = ? AND (w.host_id = ? OR ? = '')
+		 WHERE w.project_id = ? AND (w.host_id = ? OR ? = '')`+reached+`
 		 ORDER BY w.started_at, w.id LIMIT ?`,
 		func(rows *sql.Rows, w *HostWork) error {
 			var automatic int
 			err := rows.Scan(&w.ID, &w.Kind, &w.TaskID, &w.TaskKind, &automatic, &w.HostUser, &w.HostID, &w.UserID, &w.Username, &w.StartedAtMs)
 			w.Automatic = automatic != 0
 			return err
-		}, projectID, hostID, hostID, limit)
+		}, slices.Concat(args, reachArgs, []any{limit})...)
 	if err != nil {
 		return nil, err
 	}
 	// Beside the others: the time of a transfer has another type.
+	reached, reachArgs = reach.ofRows("f")
 	uploads, err := r.list(ctx, `
 		SELECT f.id, f.host_id, f.user_id, COALESCE(u.username, ''), f.started_at
 		  FROM file_uploads p JOIN file_transfers f ON f.id = p.transfer_id LEFT JOIN users u ON u.id = f.user_id
-		 WHERE p.last_active_at_ms > ? AND f.project_id = ? AND (f.host_id = ? OR ? = '')
+		 WHERE p.last_active_at_ms > ? AND f.project_id = ? AND (f.host_id = ? OR ? = '')`+reached+`
 		 ORDER BY f.started_at, f.id LIMIT ?`,
 		func(rows *sql.Rows, w *HostWork) error {
 			var started time.Time
@@ -102,7 +105,7 @@ func (r *HostWorkRepo) List(ctx context.Context, projectID, hostID string, activ
 			err := rows.Scan(&w.ID, &w.HostID, &w.UserID, &w.Username, &started)
 			w.StartedAtMs = started.UnixMilli()
 			return err
-		}, activeSince.UnixMilli(), projectID, hostID, hostID, limit)
+		}, slices.Concat([]any{activeSince.UnixMilli()}, args, reachArgs, []any{limit})...)
 	if err != nil {
 		return nil, err
 	}

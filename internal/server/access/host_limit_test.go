@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"slices"
 	"strings"
@@ -314,6 +315,7 @@ func (s *accessServer) cell(p *accessProject, table, column, typ string) any {
 
 // gone are parts of an answer that differ from server to server.
 var gone = []*regexp.Regexp{
+	regexp.MustCompile(`\d{8}T\d{6}Z`), // in the name of a file
 	regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`),
 	regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+(Z|\+00:00)`),
 	regexp.MustCompile(`\d{4}-\d\d-\d\d \d\d:\d\d[0-9:.]*`),
@@ -353,19 +355,49 @@ func TestNothingOfAHiddenHost(t *testing.T) {
 				continue
 			}
 			settle(s)
-			var code int
-			body := patiently(func() (body string) {
-				code, body = s.call(t, name, s.here.id, s.here.objects, s.li)
-				return body
+			var w *httptest.ResponseRecorder
+			body := patiently(func() string {
+				w = s.answer(t, name, s.here.id, s.here.objects, s.li)
+				return w.Body.String()
 			})
-			if code == http.StatusInternalServerError {
-				t.Errorf("%s: %d %s", name, code, body)
+			if w.Code == http.StatusInternalServerError {
+				t.Errorf("%s: %d %s", name, w.Code, body)
 			}
-			answers[name] = fmt.Sprint(code, " ", body)
+			// The ETag of a list moves with the project. That is accepted.
+			h := w.Header().Clone()
+			for _, own := range []string{"Etag", "Date", "Content-Length"} {
+				h.Del(own)
+			}
+			answers[name] = fmt.Sprint(w.Code, " ", body, h)
 		}
 		return answers
 	}
 	compareScenes(t, ask)
+}
+
+// refusedReads are what a limit takes away of a project, as it is about all hosts.
+var refusedReads = strings.Fields(`
+	alert_channels alert_channels/:id/deliveries alert_rules
+	ca certs crl enrollment-presets enrollment-presets/:rid install-artifacts install-artifacts/:did pat-tokens pat-tokens/:tid
+	inventory/policy secrets
+	`)
+
+// What else Li reads has the hosts that Li sees, instead of a refusal.
+func TestReadsThatALimitRefuses(t *testing.T) {
+	s := newLimitScene(t, true)
+	for _, name := range routeOrder(parseRules(t, routeRules)) {
+		route, ok := strings.CutPrefix(name, "GET /api/v1/projects/:pid/")
+		if !ok {
+			continue
+		}
+		body := patiently(func() string {
+			_, body := s.call(t, name, s.here.id, s.here.objects, s.li)
+			return body
+		})
+		if refused := strings.Contains(body, "you see only some of the hosts"); refused != slices.Contains(refusedReads, route) {
+			t.Errorf("%s: refused %v: %.300s", route, refused, body)
+		}
+	}
 }
 
 // settle waits until the activity of the calls before is stored.

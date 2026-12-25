@@ -110,7 +110,7 @@ type HostWorkList struct {
 }
 
 func (s *Service) registerHostWork() {
-	s.ListHostWork = define(s, Spec{Name: "list_host_work", Action: seeHostWork, Reach: ReachHost, Audit: &AuditSpec{
+	s.ListHostWork = define(s, Spec{Name: "list_host_work", Action: seeHostWork, Reach: ReachFiltered, Audit: &AuditSpec{
 		Category: storage.CategorySession, Action: "host.work", Reads: true,
 	}}, s.listHostWork)
 }
@@ -123,7 +123,7 @@ func (s *Service) listHostWork(ctx context.Context, c *Call, _ *HostWorkRequest)
 	if c.Host != nil {
 		hostID = c.Host.ID
 	}
-	found, err := s.db.HostWork().List(ctx, c.Resource.ProjectID, hostID, time.Now().Add(-uploadActiveFor), limit+1)
+	found, err := s.db.HostWork().List(ctx, c.visible(), c.Resource.ProjectID, hostID, time.Now().Add(-uploadActiveFor), limit+1)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list who works on a host", Err: err}
 	}
