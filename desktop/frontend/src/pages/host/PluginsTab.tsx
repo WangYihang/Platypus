@@ -9,6 +9,7 @@ import {
     MoreHorizontal,
     Plus,
     ScrollText,
+    Settings2,
     ShieldCheck,
     Trash2,
     Upload,
@@ -65,6 +66,11 @@ import { pluginAbout, pluginName } from "@/lib/pluginName";
 import { useTerminals } from "@/terminal/terminals";
 
 const UpgradePluginDialog = lazyPart(withTexts(() => import("./plugins/UpgradePluginDialog"), "plugins"), ({ open, onClose }) => ({
+    open,
+    onOpenChange: (o) => !o && onClose(),
+}));
+
+const PluginSettingsDialog = lazyPart(withTexts(() => import("./plugins/PluginSettingsDialog"), "host", "plugins"), ({ open, onClose }) => ({
     open,
     onOpenChange: (o) => !o && onClose(),
 }));
@@ -166,6 +172,9 @@ export default function PluginsTab({
     const [upgrading, setUpgrading] = useState<InstalledPlugin | null>(null);
     // Newest marketplace version per installed plugin (#475).
     const latestOf = usePluginLatest(projectID, active && agentID !== "");
+    const mayNotSave = useWhyNot("plugins:manage");
+    const mayNotChoose = useWhyNot("projects:secrets");
+    const [configuring, setConfiguring] = useState<InstalledPlugin | null>(null);
     const [installerOpen, setInstallerOpen] = useState(false);
     const [filesInstallerOpen, setFilesInstallerOpen] = useState(false);
     // The plugin whose permissions are shown before the install, in the address, as the
@@ -295,6 +304,7 @@ export default function PluginsTab({
                                 onUninstall={() => setConfirming(p)}
                                 latest={latestOf(p)}
                                 onUpgrade={() => setUpgrading(p)}
+                                onSettings={() => setConfiguring(p)}
                                 onPermissions={
                                     chosen.has(p.id) && p.publisher_status === "system" ? () => setParams({ install: p.id }) : undefined
                                 }
@@ -387,6 +397,21 @@ export default function PluginsTab({
                             void queryClient.invalidateQueries({ queryKey });
                             void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
                         }}
+                    />
+                </Suspense>
+            )}
+
+            {configuring && (
+                <Suspense fallback={null}>
+                    <PluginSettingsDialog
+                        open
+                        projectID={projectID}
+                        agentID={agentID}
+                        plugin={configuring}
+                        mayNotSave={mayNotSave}
+                        mayNotChoose={mayNotChoose}
+                        onClose={() => setConfiguring(null)}
+                        onSaved={() => void queryClient.invalidateQueries({ queryKey })}
                     />
                 </Suspense>
             )}
@@ -484,6 +509,7 @@ function PluginRow({
     onToggle,
     onUninstall,
     onUpgrade,
+    onSettings,
     onPermissions,
 }: {
     plugin: InstalledPlugin;
@@ -494,6 +520,7 @@ function PluginRow({
     onToggle: (next: boolean) => void;
     onUninstall: () => void;
     onUpgrade: () => void;
+    onSettings: () => void;
     /** Set for a plugin whose permissions can be changed. */
     onPermissions?: () => void;
 }) {
@@ -559,6 +586,12 @@ function PluginRow({
                                 <ScrollText className="size-4" />
                                 {t("host:plugins.logs")}
                             </DropdownMenuItem>
+                            {plugin.takes_settings && (
+                                <DropdownMenuItem onClick={onSettings}>
+                                    <Settings2 className="size-4" />
+                                    {t("host:plugins.settings")}
+                                </DropdownMenuItem>
+                            )}
                             {onPermissions && (
                                 <DropdownMenuItem onClick={onPermissions}>
                                     <ShieldCheck className="size-4" />
@@ -594,6 +627,20 @@ function PluginRow({
                     }
                 >
                     {lacks.map(withoutFamily).join(t("common:space"))}
+                </Alert>
+            )}
+            {plugin.settings_need && (
+                <Alert
+                    tone="warning"
+                    className="mt-1"
+                    title={t("host:plugins.withoutSettings")}
+                    action={
+                        <HostActionButton needs="plugins:manage" size="sm" variant="outline" onClick={onSettings}>
+                            {t("host:plugins.settings")}
+                        </HostActionButton>
+                    }
+                >
+                    {t(`host:plugins.settingsNeed.${plugin.settings_need}`)}
                 </Alert>
             )}
             {plugin.withdrawn_reason && (

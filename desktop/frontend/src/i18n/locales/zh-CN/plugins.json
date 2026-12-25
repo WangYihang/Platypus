@@ -80,7 +80,9 @@
         "what": "插件要求的权限",
         "asksFor": "插件要求的权限",
         "orCollection": "或者选择一个权限组合",
-        "anything": "*（任何内容，没有限制）"
+        "anything": "*（任何内容，没有限制）",
+        "secrets": "可以向这个插件提供项目密钥",
+        "secretsWhy": "有权限的成员可以在插件的设置中为它选择密码或令牌。插件能够读取密钥的值，并能通过上面勾选的权限将其传出，例如发送到网络上的地址。能够控制这台主机的人也能读取这些值。"
     },
     "spec": {
         "configuration": "配置",
@@ -124,7 +126,9 @@
     "form": {
         "required": "必填",
         "removeItem": "移除第 {{n}} 项",
-        "storedInClear": "以明文保存和显示：请不要填写密码或令牌。"
+        "storedInClear": "以明文保存和显示：请不要填写密码或令牌。",
+        "raw": "JSON 格式的设置",
+        "notJSON": "内容不是 JSON 对象。"
     },
     "market": {
         "synced_other": "插件市场已同步，共 {{count}} 个插件版本",
@@ -375,5 +379,30 @@
         "sys-tasks": "计划任务",
         "sys-users": "本地用户",
         "sys-web-servers": "Web 服务器"
+    },
+    "settings": {
+        "title": "“{{plugin}}”的设置",
+        "description": "仅对这台主机上的这个插件生效。保存后立即发送给插件。",
+        "what": "设置",
+        "none": "这个插件没有可用的设置",
+        "noneWhy": "也可能是 agent 版本过旧，无法上报设置项。",
+        "whoReads": "谁能读取在此选择的密钥",
+        "whoReadsWhy": "插件会得到密钥的值，并且可能将其保存或传出。能够控制这台主机的人（例如 root 用户）也能读取。agent 只在内存中保留这些值。",
+        "reaches": "插件可以访问或执行：",
+        "reachesNothing": "插件没有访问文件、运行命令或访问网络的权限。",
+        "saved": "已保存“{{plugin}}”的设置",
+        "notSent": "已保存，但主机尚未收到：{{why}}。主机重新连接后会收到。"
+    },
+    "secret": {
+        "choose": "选择密钥",
+        "none": "不使用",
+        "chosen": "已选择一个项目密钥",
+        "gone": "{{name}}（已吊销）",
+        "unknown": "已不存在的密钥",
+        "add": "新建密钥",
+        "name": "名称",
+        "value": "值",
+        "valueHint": "保存后无法在此再次查看。",
+        "create": "创建密钥"
     }
 }

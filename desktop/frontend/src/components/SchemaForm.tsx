@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { leafText } from "@/lib/displayValue";
 
@@ -13,7 +13,8 @@ import { useT } from "@/i18n";
 
 // JSON-Schema-driven form for plugin config: a top-level object of strings,
 // numbers, booleans and arrays of them. Any other schema gets a field for raw
-// JSON. Neither the form nor the server checks the values against the schema.
+// JSON. The form does not check the values against the schema. The server does,
+// for the settings of an installed plugin.
 
 export type SchemaValue = unknown;
 
@@ -42,9 +43,17 @@ interface Props {
     schema: JSONSchema;
     value: Record<string, SchemaValue>;
     onChange: (next: Record<string, SchemaValue>) => void;
-    /** JSON Pointer paths the manifest marked sensitive: their input is
-     *  masked, and the form says that the value is stored in clear. */
+    /** JSON Pointer paths the manifest marked sensitive. */
     secretFields: string[];
+    /** The input for one of them. Without it the input is masked, and the form says
+     *  that the value is stored in clear. */
+    secretInput?: (field: SecretInputProps) => ReactNode;
+}
+
+export interface SecretInputProps {
+    id: string;
+    value: SchemaValue;
+    onChange: (v: SchemaValue) => void;
 }
 
 // SchemaForm is the entry point. Decides between the structured
@@ -55,6 +64,7 @@ export default function SchemaForm({
     value,
     onChange,
     secretFields,
+    secretInput,
 }: Props) {
     const t = useT();
     const isComplex = useMemo(() => isSchemaComplex(schema), [schema]);
@@ -62,7 +72,18 @@ export default function SchemaForm({
         return (
             <div className="space-y-1">
                 <RawJSONFallback value={value} onChange={onChange} />
-                {secretFields.length > 0 && <StoredInClear />}
+                {!secretInput && secretFields.length > 0 && <StoredInClear />}
+                {secretInput &&
+                    secretFields.map((path) => (
+                        <div key={path} className="space-y-1 pt-2">
+                            <Label htmlFor={`schema-form-input-${path}`} className="font-mono">{path}</Label>
+                            {secretInput({
+                                id: `schema-form-input-${path}`,
+                                value: valueAt(value, path),
+                                onChange: (v) => onChange(withValueAt(value, path, v)),
+                            })}
+                        </div>
+                    ))}
             </div>
         );
     }
@@ -83,15 +104,19 @@ export default function SchemaForm({
                                 </span>
                             )}
                         </Label>
-                        <LeafField
-                            id={`schema-form-input-${key}`}
-                            schema={prop}
-                            value={fieldValue}
-                            onChange={(v) => onChange({ ...value, [key]: v })}
-                            fieldKey={key}
-                            masked={isSecret}
-                        />
-                        {isSecret && <StoredInClear />}
+                        {isSecret && secretInput ? (
+                            secretInput({ id: `schema-form-input-${key}`, value: fieldValue, onChange: (v) => onChange({ ...value, [key]: v }) })
+                        ) : (
+                            <LeafField
+                                id={`schema-form-input-${key}`}
+                                schema={prop}
+                                value={fieldValue}
+                                onChange={(v) => onChange({ ...value, [key]: v })}
+                                fieldKey={key}
+                                masked={isSecret}
+                            />
+                        )}
+                        {isSecret && !secretInput && <StoredInClear />}
                     </div>
                 );
             })}
@@ -257,8 +282,8 @@ function ArrayField({
 }
 
 // RawJSONFallback is shown whenever the schema's complexity
-// outruns the structured renderer. Operators get a textarea;
-// the parent's save flow validates on submit.
+// outruns the structured renderer. Text that is no JSON object stays in
+// the field, which keeps a <form> around it from being sent.
 function RawJSONFallback({
     value,
     onChange,
@@ -266,23 +291,35 @@ function RawJSONFallback({
     value: Record<string, SchemaValue>;
     onChange: (v: Record<string, SchemaValue>) => void;
 }) {
+    const t = useT();
+    // What was typed, and the value it stands for.
+    const [typed, setTyped] = useState<{ text: string; value: unknown }>();
+    const mine = typed && typed.value === value;
     return (
         <Textarea
             data-testid="schema-form-raw-json"
+            aria-label={t("plugins:form.raw")}
             rows={8}
-            value={JSON.stringify(value ?? {}, null, 2)}
+            className="font-mono text-xs"
+            value={mine ? typed.text : JSON.stringify(value ?? {}, null, 2)}
             onChange={(e) => {
-                try {
-                    onChange(JSON.parse(e.target.value));
-                } catch {
-                    // Defer the surface error to the parent's
-                    // save flow — keeping the textarea editable
-                    // is more important than mid-keystroke
-                    // validation.
-                }
+                const text = e.target.value;
+                const next = parseObject(text);
+                e.target.setCustomValidity(next ? "" : t("plugins:form.notJSON"));
+                setTyped({ text, value: next ?? value });
+                if (next) onChange(next);
             }}
         />
     );
+}
+
+function parseObject(text: string): Record<string, SchemaValue> | undefined {
+    try {
+        const v: unknown = JSON.parse(text);
+        return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, SchemaValue>) : undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 // isSchemaComplex returns true when the schema reaches for
@@ -334,4 +371,20 @@ function defaultLeaf(s: JSONSchema): SchemaValue {
 
 function escapePtrToken(s: string): string {
     return s.replace(/~/g, "~0").replace(/\//g, "~1");
+}
+
+const tokens = (path: string) => path.split("/").slice(1).map((k) => k.replace(/~1/g, "/").replace(/~0/g, "~"));
+
+const isObject = (v: SchemaValue): v is Record<string, SchemaValue> => !!v && typeof v === "object" && !Array.isArray(v);
+
+function valueAt(value: SchemaValue, path: string): SchemaValue {
+    return tokens(path).reduce<SchemaValue>((v, key) => (isObject(v) ? v[key] : undefined), value);
+}
+
+// withValueAt is a copy of value with v at path, and the objects on the way.
+function withValueAt(value: SchemaValue, path: string, v: SchemaValue): Record<string, SchemaValue> {
+    const [key = "", ...rest] = tokens(path);
+    const object = isObject(value) ? value : {};
+    const below = rest.map((k) => "/" + escapePtrToken(k)).join("");
+    return { ...object, [key]: below ? withValueAt(object[key], below, v) : v };
 }

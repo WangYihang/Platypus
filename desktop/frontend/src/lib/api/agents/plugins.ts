@@ -81,6 +81,26 @@ export async function uninstallPlugin(
     );
 }
 
+/** The settings of a plugin on a host, their JSON Schema and what they lack. A secret is a
+ *  reference, never its value. */
+export type PluginSettings = api.PluginSettings;
+
+const settingsPath = (pid: string, agentID: string, pluginID: string) =>
+    `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}/settings`;
+
+export function getPluginSettings(pid: string, agentID: string, pluginID: string): Promise<PluginSettings> {
+    return authJSON(settingsPath(pid, agentID, pluginID));
+}
+
+/** Replaces all settings of the plugin; version is that of the plugin they are for. */
+export function savePluginSettings(pid: string, agentID: string, pluginID: string, body: api.PluginSettingsRequest): Promise<PluginSettings> {
+    return authJSON(settingsPath(pid, agentID, pluginID), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+}
+
 /** What the agent advertised it can run (#406). Mirrors
  *  agentSupportJSON in internal/api/plugin_compat.go. */
 export type AgentSupport = api.AgentSupportJSON;

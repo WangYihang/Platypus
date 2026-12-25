@@ -37,6 +37,7 @@ export default function ConfirmMarketplacePlugin({
             pluginVersion={picked.version}
             pluginName={picked.name}
             declared={build.data?.capabilities}
+            takesSecrets={!!build.data?.secret_fields?.length}
             error={build.error}
             onRetry={build.refetch}
             onApprove={(granted) => build.data && onApprove({ granted, buildSHA256: build.data.build_sha256 })}

@@ -210,7 +210,13 @@
         "permissions": "Permissions…",
         "lacks": "Not granted: {{permissions}}",
         "unknown": "The server has no plugin {{plugin}}.",
-        "permissionsSaved": "Permissions of {{plugin}} saved"
+        "permissionsSaved": "Permissions of {{plugin}} saved",
+        "settings": "Settings…",
+        "withoutSettings": "The plugin works without its settings",
+        "settingsNeed": {
+            "secret_gone": "A secret in them was revoked. Choose another one, or create one with the same name.",
+            "plugin_changed": "Its publisher, its settings or what it may do changed since a secret was chosen for it. Open the settings, check them and save them again."
+        }
     },
     "oom": {
         "title": "Ended for lack of memory",

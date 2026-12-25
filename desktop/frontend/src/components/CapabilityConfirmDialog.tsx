@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import { useOnValueChange } from "@/lib/useOnValueChange";
 
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,6 +52,8 @@ export interface CapabilityConfirmDialogProps {
     pluginName: string;
     // Undefined until it is read: nothing can be approved unseen.
     declared: DeclaredCapability[] | undefined;
+    // Its settings can have secrets of the project.
+    takesSecrets?: boolean;
     // Why it could not be read.
     error?: unknown;
     onRetry?: () => unknown;
@@ -76,6 +79,7 @@ export default function CapabilityConfirmDialog({
     pluginVersion,
     pluginName,
     declared: read,
+    takesSecrets = false,
     error,
     onRetry,
     ticked,
@@ -211,6 +215,11 @@ export default function CapabilityConfirmDialog({
                     </ScrollArea>
                 )}
 
+                {read && takesSecrets && (
+                    <Alert tone="warning" title={t("plugins:grant.secrets")}>
+                        {t("plugins:grant.secretsWhy")}
+                    </Alert>
+                )}
                 <Separator />
                 <div className="text-xs text-muted-foreground px-1">
                     {t("plugins:grant.granted", { n: granted.size, of: sorted.length })}

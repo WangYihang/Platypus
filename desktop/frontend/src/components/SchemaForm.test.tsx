@@ -207,4 +207,34 @@ describe("<SchemaForm>", () => {
         );
         expect(screen.getByTestId("schema-form-raw-json")).toBeInTheDocument();
     });
+
+    it("keeps text that is no JSON, and puts a secret below it where its path says", () => {
+        const onChange = vi.fn();
+        function Raw() {
+            const [v, setV] = useState<Record<string, unknown>>({ mail: { user: "a" } });
+            return (
+                <SchemaForm
+                    schema={{ type: "object", properties: { mail: { type: "object", properties: {} } } }}
+                    value={v}
+                    onChange={(next) => {
+                        setV(next);
+                        onChange(next);
+                    }}
+                    secretFields={["/mail/pass~1word"]}
+                    secretInput={({ onChange: choose }) => <button onClick={() => choose("chosen")}>choose</button>}
+                />
+            );
+        }
+        render(<Raw />);
+        const raw = screen.getByTestId<HTMLTextAreaElement>("schema-form-raw-json");
+        fireEvent.change(raw, { target: { value: "{" } });
+        expect(raw).toHaveValue("{");
+        expect(raw.validity.valid).toBe(false);
+        expect(onChange).not.toHaveBeenCalled();
+        fireEvent.change(raw, { target: { value: '{"mail":{"user":"b"}}' } });
+        expect(raw.validity.valid).toBe(true);
+        fireEvent.click(screen.getByText("choose"));
+        expect(onChange).toHaveBeenLastCalledWith({ mail: { user: "b", "pass/word": "chosen" } });
+        expect(raw.value).toContain("chosen");
+    });
 });

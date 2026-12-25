@@ -206,7 +206,13 @@
         "permissions": "权限…",
         "lacks": "未授予：{{permissions}}",
         "unknown": "服务端没有插件 {{plugin}}。",
-        "permissionsSaved": "已保存“{{plugin}}”的权限"
+        "permissionsSaved": "已保存“{{plugin}}”的权限",
+        "settings": "设置…",
+        "withoutSettings": "插件目前没有使用已保存的设置",
+        "settingsNeed": {
+            "secret_gone": "设置中的某个密钥已被吊销。请选择其他密钥，或创建一个同名的密钥。",
+            "plugin_changed": "选择密钥之后，插件的发布者、设置项或权限发生了变化。请打开设置，核对后重新保存。"
+        }
     },
     "oom": {
         "title": "因内存不足而被结束的进程",
