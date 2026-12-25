@@ -33,6 +33,10 @@ const (
 	buttonForward
 )
 
+// maxEvents bounds those of one message, which goes to the desktop as a whole:
+// many keys at once would be too fast for it.
+const maxEvents = 15
+
 // mouse is where the pointer is and which buttons are down.
 type mouse struct{ x, y, buttons int }
 
@@ -43,6 +47,9 @@ func (s *Session) input(f frame) error {
 	events := int(f.raw[0] >> 2 & 0x0f)
 	if events == 0 {
 		events = r.u8()
+	}
+	if events > maxEvents {
+		return broken("the browser sent %d events in one message, more than %d", events, maxEvents)
 	}
 	for range events {
 		head := r.u8()
@@ -77,6 +84,7 @@ func (s *Session) event(kind, flags int, r *reader) bool {
 }
 
 func (s *Session) key(k key, flags int) {
+	s.typing.Wait()
 	if s.recorder != nil {
 		s.recorder.Key(flags&keyReleased == 0, k.sym, k.scancode, k.text)
 	}

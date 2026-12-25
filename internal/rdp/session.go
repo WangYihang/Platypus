@@ -33,12 +33,13 @@ type Session struct {
 	updates  updates
 	keys     keyboard
 	mouse    mouse
+	typing   rfb.Typing
 }
 
 // NewSession is a session with a desktop whose certificate check accepts. Its
 // error ends the session as it is.
 func NewSession(browser io.ReadWriter, desktop io.ReadWriteCloser, check func(context.Context, *x509.Certificate) error) *Session {
-	return &Session{browser: rfb.NewViewer(browser), fromB: bufio.NewReader(browser), desktop: desktop, checkCert: check, keys: keyboard{numLock: true}}
+	return &Session{browser: rfb.NewViewer(browser), fromB: bufio.NewReader(browser), desktop: desktop, checkCert: check, keys: keyboard{numLock: true}, typing: rfb.NewTyping()}
 }
 
 // streamConn is a stream for package tls, which asks for no more than this if it

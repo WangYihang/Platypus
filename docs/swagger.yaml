@@ -20435,6 +20435,11 @@ paths:
         in: query
         name: recorded
         type: boolean
+      - description: With true, a text message comes every 5 seconds as long as the
+          agent answers; those of the desktop are binary
+        in: query
+        name: alive
+        type: boolean
       - description: 'For RDP: the SHA-256 in hex of the certificate that the user
           accepts. One that nobody accepted ends the desktop with desktop_certificate:
           new:<SHA-256>, or changed:<SHA-256>'

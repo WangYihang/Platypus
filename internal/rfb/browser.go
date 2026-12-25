@@ -41,6 +41,9 @@ func (s *Session) fromBrowser(r *bufio.Reader) error {
 			}
 			s.watch.input.Store(time.Now().UnixNano())
 		}
+		if msg[0] == msgKey || msg[0] == msgQEMU {
+			s.typing.Wait()
+		}
 		s.recordInput(msg)
 		if err := s.send(msg); err != nil {
 			return err

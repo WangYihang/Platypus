@@ -68,7 +68,9 @@
         "slow": "For slow lines",
         "screen": "Desktop of {{host}}",
         "recorded": "Recorded, with all that you type",
-        "notRecorded": "Not recorded"
+        "notRecorded": "Not recorded",
+        "typing": "Typing…",
+        "silent": "Nothing arrives from the host any more. What you type may not get there. This goes away when the connection is back; you can also disconnect and connect again."
     },
     "end": {
         "access_ended": "The desktop ended: you signed out, or may no longer open it.",
@@ -84,7 +86,8 @@
         "lost": "The connection to the server was lost. What was open on the host is still there: connect again.",
         "cut": "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open.",
         "desktop_unrecorded": "The desktop does not open, as it cannot be recorded: {{text}}",
-        "recording_changed": "Recording was turned on or off on this server just now. Read the notice again, then connect."
+        "recording_changed": "Recording was turned on or off on this server just now. Read the notice again, then connect.",
+        "unreachableRdp": "No desktop answers at this port of the host: {{text}}. Is Remote Desktop turned on in Windows? Settings → System → Remote Desktop."
     },
     "certificate": {
         "title": "Is this the right host?",
@@ -100,5 +103,18 @@
         "password_must_change": "The password has expired or must be changed first. Change it at the host itself, then connect again.",
         "disabled": "This account is turned off or has expired.",
         "not_allowed": "This account may not sign in at the desktop of this host, or not now. On Windows it has to be an administrator or in the group Remote Desktop Users."
+    },
+    "windows": {
+        "disconnected_by_admin": "An administrator of the host disconnected this desktop. What was open there is still there: connect again.",
+        "signed_out_by_admin": "An administrator of the host signed you out of Windows.",
+        "idle": "Windows ended the desktop as nothing was done for a while.",
+        "time_over": "Windows ended the desktop: the time that it allows for one is over.",
+        "taken_over": "Somebody else opened this account, so your desktop ended. What was open is still there, now on their screen.",
+        "disconnected": "The desktop was disconnected in Windows. What was open there is still there: connect again.",
+        "signed_out": "You signed out of Windows.",
+        "shutdown": "Windows is shutting down.",
+        "restart": "Windows is restarting. Connect again in a few minutes.",
+        "screen_locked": "Windows ended the desktop as its screen was locked. Connect again to go on.",
+        "other": "Windows ended the desktop, with the number {{number}}."
     }
 }

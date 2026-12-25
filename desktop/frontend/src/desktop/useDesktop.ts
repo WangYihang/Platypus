@@ -24,6 +24,7 @@ async function open(at: HTMLElement, desktop: Desktop, quality: Quality, on: Eve
 export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quality) {
     const viewer = useRef<Viewer | null>(null);
     const [state, setState] = useState<State>({ at: "idle" });
+    const [silent, setSilent] = useState(false);
 
     const stop = useCallback(() => {
         viewer.current?.close();
@@ -50,6 +51,7 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
     async function start(desktop: Desktop) {
         if (!screen.current) return;
         setState({ at: "connecting" });
+        setSilent(false);
         let wasOpen = false;
         const ended = (message: string) => {
             stop();
@@ -69,8 +71,9 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
                     wasOpen = true;
                     setState({ at: "open" });
                 },
+                onSilent: setSilent,
                 onCopied: (text) => void writeText(text),
-                onEnd: (reason) => ended(endText(reason, wasOpen)),
+                onEnd: (reason) => ended(endText(reason, wasOpen, desktop.protocol)),
             });
             if (gone.current) opened.close();
             else viewer.current = opened;
@@ -78,5 +81,5 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
             ended(humanizeError(e));
         }
     }
-    return { state, viewer, start, stop };
+    return { state, silent, viewer, start, stop };
 }

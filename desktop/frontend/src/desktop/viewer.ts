@@ -1,6 +1,8 @@
 import { t } from "@/i18n";
 import { getSession } from "@/lib/auth";
 
+import { watchSilence } from "./silence";
+
 // What the page knows of a desktop, whichever protocol it speaks.
 
 export interface Desktop {
@@ -23,6 +25,8 @@ export interface Events {
     /** Nobody accepted the certificate of the desktop so far, or it is another one now. */
     onCertificate: (certificate: Certificate, accept: () => void) => void;
     onOpen: () => void;
+    /** Nothing arrives any more, or it does again. */
+    onSilent: (silent: boolean) => void;
     /** Text that was copied on the host. */
     onCopied: (text: string) => void;
     /** reason is that of the WebSocket. Not called after close. */
@@ -38,7 +42,8 @@ export interface Viewer {
     close: () => void;
     focus: () => void;
     ctrlAltDel: () => void;
-    type: (text: string) => void;
+    /** Returns how many keys went up or down. */
+    type: (text: string) => number;
     /** Puts text into the clipboard of the host and presses Ctrl+V there. */
     paste?: (text: string) => void;
     setQuality?: (quality: Quality) => void;
@@ -53,11 +58,13 @@ export const QUALITIES = {
 export type Quality = keyof typeof QUALITIES;
 
 /** certificate is the SHA-256 of one that the user accepts. */
-export function socketFor({ projectID, agentID, protocol, port, recorded }: Desktop, certificate?: string): WebSocket {
+export function socketFor({ projectID, agentID, protocol, port, recorded }: Desktop, on: Events, certificate?: string): WebSocket {
     const session = getSession();
     if (!session) throw new Error(t("common:error.notConnected"));
-    const query = new URLSearchParams({ protocol, port, recorded: String(recorded), ...(certificate && { certificate }) });
+    const query = new URLSearchParams({ protocol, port, recorded: String(recorded), alive: "true", ...(certificate && { certificate }) });
     const path = `/api/v1/projects/${encodeURIComponent(projectID)}/agents/${encodeURIComponent(agentID)}/desktop/ws?${query}`;
     // A browser cannot send the token in a header here: see App.web.ts.
-    return new WebSocket(session.serverURL.replace(/^http/, "ws") + path, ["desktop", "Bearer." + session.sessionToken]);
+    const socket = new WebSocket(session.serverURL.replace(/^http/, "ws") + path, ["desktop", "Bearer." + session.sessionToken]);
+    watchSilence(socket, on.onSilent);
+    return socket;
 }

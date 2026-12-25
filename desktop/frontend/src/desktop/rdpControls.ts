@@ -36,6 +36,7 @@ export class Controls {
         const event = key(e.code, down);
         if (!event) return;
         e.preventDefault();
+        e.stopPropagation(); // Ctrl+K, for example, is not for the page
         const events = [event];
         // Browsers differ in whether a key that turns one counts already.
         if (!this.toldLocks && !e.code.endsWith("Lock")) {

@@ -3500,6 +3500,8 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 type OpenDesktopQuery struct {
 	// What the user was told about the recording: another value than it is ends the desktop
 	Recorded *bool `url:"recorded"`
+	// With true, a text message comes every 5 seconds as long as the agent answers; those of the desktop are binary
+	Alive *bool `url:"alive"`
 	// For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:<SHA-256>, or changed:<SHA-256>
 	Certificate string `url:"certificate"`
 }

@@ -58,7 +58,7 @@ func (s *Session) fastInput(f frame) error {
 }
 
 func (c *browserCheck) message(body []byte) error {
-	switch body[0] {
+	switch mcsKind(body) {
 	case mcsErect, mcsAttach, mcsJoin, mcsDisconnect:
 		return nil
 	case mcsFromBrowser:

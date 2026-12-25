@@ -13,6 +13,7 @@ import DesktopBar from "@/desktop/DesktopBar";
 import CertificateQuestion from "@/desktop/CertificateQuestion";
 import SignIn from "@/desktop/SignIn";
 import { useDesktop } from "@/desktop/useDesktop";
+import { useTyping } from "@/desktop/useTyping";
 import type { Quality } from "@/desktop/viewer";
 import { useT } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
@@ -96,7 +97,12 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const picture = useRef<HTMLDivElement>(null);
     const [quality, setQuality] = useState<Quality>("balanced");
     const [chosen, setChosen] = useState("");
-    const { state, viewer, start, stop } = useDesktop(picture, quality);
+    const { state, silent, viewer, start, stop } = useDesktop(picture, quality);
+    const typing = useTyping(viewer);
+    const busy = typing.progress !== undefined;
+    useEffect(() => {
+        if (!busy) viewer.current?.focus();
+    }, [busy, viewer]);
     // What was used of an ended desktop is gone.
     const choice = useRef<HTMLDivElement>(null);
     const before = useRef(state.at);
@@ -178,20 +184,38 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                     recorded={recorded}
                     quality={quality}
                     onQuality={vnc ? changeQuality : undefined}
-                    onType={(text) => viewer.current?.type(text)}
+                    onType={(text) => {
+                        typing.type(text);
+                        viewer.current?.focus();
+                    }}
+                    typing={typing.progress}
+                    onCancelTyping={typing.cancel}
                     typesByLayout={vnc}
-                    onCtrlAltDel={() => viewer.current?.ctrlAltDel()}
+                    onCtrlAltDel={() => {
+                        viewer.current?.ctrlAltDel();
+                        viewer.current?.focus();
+                    }}
                     onPaste={pastes ? () => void paste() : undefined}
                     onFullScreen={() => void whole.current?.requestFullscreen()}
                     onDisconnect={stop}
                 />
-                <div
-                    ref={picture}
-                    role="application"
-                    aria-label={t("desktop:bar.screen", { host: host.hostname ?? "" })}
-                    className="h-[70vh] min-h-80 w-full overflow-hidden rounded-lg bg-surface in-[:fullscreen]:h-full"
-                    onKeyDownCapture={pasteKey}
-                />
+                <div className="relative h-[70vh] min-h-80 in-[:fullscreen]:h-full">
+                    <div
+                        ref={picture}
+                        role="application"
+                        aria-label={t("desktop:bar.screen", { host: host.hostname ?? "" })}
+                        className="size-full overflow-hidden rounded-lg bg-surface"
+                        inert={busy}
+                        onKeyDownCapture={pasteKey}
+                    />
+                    {silent && (
+                        <div className="pointer-events-none absolute inset-x-4 top-4">
+                            <Alert tone="warning" className="bg-background">
+                                {t("desktop:bar.silent")}
+                            </Alert>
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );

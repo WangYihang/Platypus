@@ -20,7 +20,7 @@ export async function openRDP(at: HTMLElement, desktop: Desktop, on: Events): Pr
 
     // Without a certificate that is known, the server ends before the sign-in.
     function connect(credentials: Credentials, certificate?: string) {
-        shown = new Shown(canvas, input, credentials, socketFor(desktop, certificate), on.onOpen, (reason) => {
+        shown = new Shown(canvas, input, credentials, socketFor(desktop, on, certificate), on.onOpen, (reason) => {
             if (closed) return;
             const [what, sha256] = reason.startsWith(CERTIFICATE) ? reason.slice(CERTIFICATE.length).split(":") : [];
             if (!sha256) return on.onEnd(reason);
@@ -36,7 +36,11 @@ export async function openRDP(at: HTMLElement, desktop: Desktop, on: Events): Pr
         focus: () => canvas.focus(),
         // i18n-ignore: codes of a KeyboardEvent
         ctrlAltDel: () => input.press("ControlLeft", "AltLeft", "Delete"),
-        type: (text) => input.send(typed(text)),
+        type: (text) => {
+            const events = typed(text);
+            input.send(events);
+            return events.length;
+        },
     };
 }
 

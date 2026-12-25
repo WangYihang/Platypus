@@ -27,11 +27,12 @@ type Session struct {
 	toDesktop sync.Mutex
 	recorder  Recorder // may be nil
 	watch     watch
+	typing    Typing
 }
 
 // NewSession is a session that carries the clipboard if it may.
 func NewSession(browser io.ReadWriter, desktop io.ReadWriteCloser, clipboard bool) *Session {
-	s := &Session{browser: NewViewer(browser), desktop: desktop}
+	s := &Session{browser: NewViewer(browser), desktop: desktop, typing: NewTyping()}
 	s.clipboard.Store(clipboard)
 	return s
 }

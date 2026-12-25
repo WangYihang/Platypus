@@ -5075,6 +5075,12 @@
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "With true, a text message comes every 5 seconds as long as the agent answers; those of the desktop are binary",
+                        "name": "alive",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "For RDP: the SHA-256 in hex of the certificate that the user accepts. One that nobody accepted ends the desktop with desktop_certificate: new:\u003cSHA-256\u003e, or changed:\u003cSHA-256\u003e",
                         "name": "certificate",
