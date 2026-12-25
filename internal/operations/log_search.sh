@@ -51,8 +51,8 @@ if [ "$1" != run ]; then
 fi
 
 shift
-what=$2 since=$3 until=$4 most=$5 bytes=$7
-end=$(($(date +%s) + $6))
+what=$2 since=$3 until=$4 most=$5 seconds=$6 bytes=$7
+end=$(($(date +%s) + seconds))
 export most LC_ALL=C
 
 # The text is compared, never used as a pattern. An entry goes on with the
@@ -65,35 +65,47 @@ function begins(line) {
     if (substr(line, 1, 200) ~ /[0-9][0-9]:[0-9][0-9]:[0-9][0-9]|^[0-9]+\.[0-9]+ /) { timed = 1; at = line; return 1 }
     return !timed || line ~ /^\{/
 }
-function show(e,   long, p) {
+# out is what is printed of an entry. The server masks a secret by its name, so
+# it gets more of what is before the text than it shows.
+function out(e,   how, p) {
+    how = middle ? "middle" : ""
     if (length(e) > 8000) {
         p = index(tolower(e), text) + length(text)
-        long = p <= 8000 ? "cut" : "middle"
-        # The server masks a secret by its name, so it gets more of what is
-        # before the text than it shows.
-        e = p <= 8000 ? substr(e, 1, 8000) : substr(e, 1, 300) " ... " substr(e, p - length(text) - 4000, 7600)
+        if (p > 8000) { how = "middle"; e = substr(e, 1, 300) gap substr(e, p - length(text) - 4000, 7600) }
+        else { if (!middle) how = "cut"; e = substr(e, 1, 8000) }
     }
     gsub(/\001/, "", e)
-    printf "\001E%s\n%s\n", long, e
-    fflush()
+    return "\001E" how "\n" e
 }
 function finish() {
     if (!hit) return
     n++
-    if (kind != "journal") kept[n % most] = entry
-    else if (n <= most) show(entry)
+    if (kind != "journal") kept[n % most] = out(entry)
+    else if (n <= most) { print out(entry); fflush() }
 }
-BEGIN { text = tolower(ENVIRON["text"]); most = ENVIRON["most"] + 0 }
+# more_of takes the next piece of a long line. Until the text comes, only the
+# start of the entry and what is just before the piece are kept.
+function more_of(piece,   from) {
+    if (hit) { if (length(entry) < 65536) entry = entry piece; return }
+    if (length(entry) > 8000) { entry = substr(entry, 1, 300) gap substr(entry, length(entry) - 3999); middle = 1 }
+    from = length(entry) - length(text) + 2
+    entry = entry piece
+    if (index(tolower(substr(entry, from > 1 ? from : 1)), text)) hit = 1
+}
+BEGIN { text = tolower(ENVIRON["text"]); most = ENVIRON["most"] + 0; gap = " ... " }
 /^\001T/ { over = substr($0, 3); next }
+# The first line of a part of a file lacks its start, perhaps the name of a secret.
+part && !started { started = length($0) < whole; next }
+goes_on { goes_on = length($0) == whole; more_of($0); next }
+{ goes_on = length($0) == whole }
 kind == "container" && !/^[0-9]+-[0-9]+-[0-9]+T/ { if ($0 != "") said = substr($0, 1, 300); next }
 {
-    size += length($0) + 1
     rest = $0
     if (kind == "container") rest = substr($0, index($0, " ") + 1)
     if (begins($0) || length(entry) > 65536) {
         finish()
         if (n > most && kind == "journal") exit
-        hit = 0; entry = $0
+        hit = middle = 0; entry = $0
         if (kind != "file") at = $0
         if (at != "" && first == "") first = at
     } else entry = entry "\n" rest
@@ -101,22 +113,25 @@ kind == "container" && !/^[0-9]+-[0-9]+-[0-9]+T/ { if ($0 != "") said = substr($
 }
 END {
     if (kind != "journal" || n <= most) finish()
-    if (kind != "journal") for (i = n; i > 0 && i > n - most; i--) show(kept[i % most])
+    if (kind != "journal") for (i = n; i > 0 && i > n - most; i--) print kept[i % most]
     if (n > most) print "\001M"
-    if (kind == "file" && size >= limit) print "\001B"
+    if (part) print "\001B"
+    if (over == "" && !(kind == "journal" && n > most)) { over = 1; said = "not all of it could be read" }
     if (over == 124 || over == 137 || over == 143) print "\001T"
     else if (over + 0 && over != 141) print "\001R" said
     print "\001A" substr(first, 1, 300)
     print "\001Z" substr(at, 1, 300)
 }'
-# look runs "$@" for as long as there is time and looks through its output.
+# look runs "$@" for as long as there is time and looks through its output. fold
+# cuts long lines: a line without an end must not take the memory of the host.
+# That of BusyBox takes no more than 10000. The first skip - 1 bytes are left out.
+whole=8192 part= skip=1
 look() {
     left=$((end - $(date +%s)))
     if [ "$left" -le 0 ]; then note T; return 1; fi
-    { timeout "$left" "$@"; printf '\n\001T%s\n' $?; } | (
-        # A line without an end must not take the memory of the host.
-        ulimit -v 524288 2>/dev/null
-        exec awk -v kind="$kind" -v limit="${size:-0}" "$entries"
+    { timeout "$left" "$@"; printf '\n\001T%s\n' $?; } | tail -c "+$skip" | fold -b -w $whole | (
+        ulimit -v 32768 2>/dev/null
+        exec awk -v kind="$kind" -v part="$part" -v whole=$whole "$entries"
     )
 }
 
@@ -147,7 +162,8 @@ file)
     [ -r "$what" ] || fail not_readable
     note "O$(unset TZ; date +%z)"
     # That awk takes ten times as long.
-    case $(readlink -f "$(command -v awk)") in */busybox) bytes=$((bytes / 8)) ;; esac
+    slow=
+    case $(readlink -f "$(command -v awk)") in */busybox) slow=1 bytes=$((bytes / 8)) ;; esac
     set -- "$what"
     for f in "$what"[.-][0-9]*; do
         [ ! -f "$f" ] || set -- "$@" "$f"
@@ -158,13 +174,20 @@ file)
         changed=$(stat -L -c %Y -- "$f") && [ "$changed" -ge "$since" ] || continue
         if [ "$bytes" -le 0 ]; then note B; break; fi
         note "F$f"
-        size=$bytes took=$(stat -L -c %s -- "$f")
+        took=$(stat -L -c %s -- "$f") size=$took
         case $f in
         *.gz)
-            took=$((took * 10))
-            look sh -c 'gzip -dc -- "$1" | tail -c "$2"' - "$f" "$size" ;;
+            # Read from its start to its end, as its last part alone cannot be
+            # read. To hold that part would take as much memory.
+            took=$((took * 10)) size=0
+            [ -z "$slow" ] || size=$(timeout "$((seconds / 2))" gzip -dc -- "$f" | wc -c) ;;
         *.xz | *.zst | *.bz2) note G; continue ;;
-        *) look tail -c "$size" -- "$f" ;;
+        esac
+        from=1 part= skip=1
+        [ "$size" -le "$bytes" ] || { from=$((size - bytes + 1)) part=1; }
+        case $f in
+        *.gz) skip=$from; look gzip -dc -- "$f" ;;
+        *) look tail -c "+$from" -- "$f" ;;
         esac || break
         bytes=$((bytes - took))
     done

@@ -52,7 +52,7 @@ func (s *Service) searchHostLogs(ctx context.Context, h *storage.Host, red *inve
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	most := max(1, min(maxLogSearchOfHost, maxLogSearchEntries/len(req.Agents)))
-	r := &logFinds{host: out, req: req, red: red, most: most, now: s.now(), zone: time.UTC, enough: func() { stop(errLogsEnough) }}
+	r := &logFinds{host: out, req: req, red: red, most: most, reading: req.Source == LogSourceJournal, now: s.now(), zone: time.UTC, enough: func() { stop(errLogsEnough) }}
 	var said []byte
 	run := &v2pb.ProcessOpenRequest{Command: containerProgram, Args: append(slices.Clone(containerEnv),
 		// It asks for its own text, to run itself in a group of its own.
@@ -87,9 +87,14 @@ type logFinds struct {
 	// source is the file or the runtime being read, notes what was said of it.
 	source string
 	notes  map[byte]string
-	// back is until when everything was read, oldest the last entry seen.
+	// hidden: an entry of it was left out, as the text is in a masked secret.
+	// Nothing in the answer may come from that.
+	hidden bool
+	// back is until when everything was read, oldest the last entry not hidden.
 	back, oldest time.Time
 	files        int
+	// reading: the end of what is read has not come.
+	reading bool
 	// between: what comes next is about no source.
 	between, ended, over bool
 }
@@ -126,16 +131,19 @@ func (r *logFinds) take(line string) {
 			r.zone = t.Location()
 		}
 	case 'F', 'D':
-		r.source, r.notes, r.between = value, nil, false
+		r.source, r.notes, r.between, r.hidden = value, nil, false, false
+		r.reading = true
 		r.files++
 	case 'G':
-		r.host.Skipped = true
+		r.host.Skipped, r.reading = true, false
 	case '!':
 		r.host.Code, r.over = value, true
 	case 'X':
 		r.ended = true
 		if _, late := r.notes['T']; late && !r.between {
 			r.stop("time", r.back, time.Time{})
+		} else if r.reading {
+			r.stop("error", r.back, time.Time{}) // a program there failed
 		}
 	default:
 		r.note(kind, value)
@@ -150,7 +158,7 @@ func (r *logFinds) note(kind byte, value string) {
 	switch {
 	case kind == 'Z':
 		r.endSource()
-		r.between = true
+		r.between, r.reading = true, false
 	case r.between && kind == 'B':
 		r.stop("read", r.back, time.Time{})
 	case r.between && kind == 'T':
@@ -178,14 +186,15 @@ func (r *logFinds) at(line string) time.Time {
 func (r *logFinds) endSource() {
 	first, last := r.at(r.notes['A']), r.at(r.notes['Z'])
 	_, more := r.notes['M']
-	more = more && len(r.host.Entries) > 0
 	_, large := r.notes['B']
 	_, late := r.notes['T']
 	_, failed := r.notes['R']
 	switch {
 	case failed:
 		r.stop("error", r.back, time.Time{})
-	case more:
+	case more && !r.hidden && r.oldest.After(r.req.Until):
+		r.stop("read", r.oldest, time.Time{}) // all of them are too new
+	case more && !r.hidden:
 		r.stop("entries", r.oldest, time.Time{})
 	case late && r.req.Source == LogSourceJournal:
 		r.stop("time", last, time.Time{})
@@ -230,12 +239,6 @@ func (r *logFinds) endEntry() {
 	text := strings.TrimRight(r.entry.String(), "\n")
 	r.entry = nil
 	e := LogEntry{at: r.at(text), Cut: r.cut != "", Source: path.Base(r.source)}
-	if !e.at.IsZero() {
-		r.oldest = e.at
-		if e.at.Before(r.req.Since) || e.at.After(r.req.Until) {
-			return
-		}
-	}
 	switch r.req.Source {
 	case LogSourceJournal:
 		if m := journalLine.FindStringSubmatch(text); m != nil {
@@ -247,18 +250,18 @@ func (r *logFinds) endEntry() {
 		e.Source = r.req.Name
 		_, text, _ = strings.Cut(text, " ")
 	}
-	lines, masked := strings.Split(strings.ReplaceAll(text, "\r", "\n"), "\n"), r.red.Masked()
-	for i, line := range lines {
-		lines[i] = r.red.Command(cleanLogText(line))
-	}
-	e.Text, e.Time = strings.Trim(strings.Join(lines, "\n"), "\n"), rfc3339(e.at)
-	// Who may not see a secret must not learn it by searching for it, nor from
-	// a count of what is left out here.
-	if !strings.Contains(strings.ToLower(e.Text), strings.ToLower(r.req.Text)) {
+	masked := r.red.Masked()
+	e.Text, e.Time = r.shown(text), rfc3339(e.at)
+	// Who may not see a secret must not learn it by searching for it.
+	if e.Text == "" {
+		r.hidden = true
 		return
 	}
-	if r.cut == "middle" {
-		e.Text = aroundText(e.Text, r.req.Text)
+	if !e.at.IsZero() {
+		r.oldest = e.at
+		if e.at.Before(r.req.Since) || e.at.After(r.req.Until) {
+			return
+		}
 	}
 	size := len(e.Text) + logLineCost
 	switch {
@@ -277,15 +280,34 @@ func (r *logFinds) endEntry() {
 	r.enough()
 }
 
-// aroundText leaves out what the host sent before the text only for the masking.
-func aroundText(entry, text string) string {
-	const before, gap = 200, " ... "
-	head := strings.Index(entry, gap) + len(gap)
-	from := strings.Index(strings.ToLower(entry), strings.ToLower(text)) - before
-	if from <= head || from > len(entry) {
+// shown is what may be seen of an entry: "" when the text is only in what is
+// masked. Secrets can have several lines, such as a private key.
+func (r *logFinds) shown(entry string) string {
+	lines := strings.Split(strings.ReplaceAll(entry, "\r", "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = cleanLogText(line)
+	}
+	entry = strings.Trim(strings.Join(lines, "\n"), "\n")
+	const gap, before = " ... ", 200
+	head, rest, middle := strings.Cut(entry, gap)
+	if r.cut != "middle" || !middle {
+		if entry = r.red.Command(entry); r.textAt(entry) < 0 {
+			return ""
+		}
 		return entry
 	}
-	return entry[:head] + strings.ToValidUTF8(entry[from:], "")
+	// Each by itself: a secret that the gap cuts must not go on behind it.
+	head, rest = r.red.Command(head), r.red.Command(rest)
+	at := r.textAt(rest)
+	if at < 0 {
+		return ""
+	}
+	// The host sent more of what is before the text, only for the masking.
+	return head + gap + strings.ToValidUTF8(rest[min(max(0, at-before), len(rest)):], "")
+}
+
+func (r *logFinds) textAt(s string) int {
+	return strings.Index(strings.ToLower(s), strings.ToLower(r.req.Text))
 }
 
 // finish says how the search of the host ended: err is that of the stream, and

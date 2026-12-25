@@ -157,7 +157,12 @@ list of hosts. What is found is one list by time, the newest first.
 
 A host reads for at most 30 seconds and the newest 256 MiB of files (32 MiB with BusyBox). All hosts
 together give at most 5000 entries, one host 500, and a search covers at most 7 days. The page says
-which hosts were not searched to the end, and how far they got.
+which hosts were not searched to the end, and how far they got. Two things to know:
+
+- A file compressed with gzip is read from its start and counts as ten times its size. If the time is over
+  before its end, the page counts the file as not searched, even if some of its entries are listed.
+- If the text is also within masked secrets, older entries can be missing without a note: a note would
+  tell that the text is in a secret.
 
 In the API: `POST /api/v1/projects/{pid}/logs/search`.
 

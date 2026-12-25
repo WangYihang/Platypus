@@ -50,6 +50,7 @@ Tried with real agents on Debian 12, Rocky 9, Alpine 3.20 and Ubuntu 24.04, and 
 | Lines | 5,000 in all, shared equally among the hosts, at most 500 each: 10 hosts get 500, 100 hosts get 50 | "only the newest 500 lines are kept" |
 | Bytes | 1 MiB of lines per host; a line is cut at 8 KiB | "too much text", or a mark at the line |
 | Files | the newest 256 MiB per host; 32 MiB with BusyBox, whose awk takes ten times as long | "searched back to 14:20" |
+| Memory | less than 32 MiB on a host for all that reads files, measured below 8: long lines are cut in pieces, and a `.gz` is read from its start instead of holding its end | |
 | Time | 30 s per host, 2 minutes in all, 25 hosts at once | "searched back to 15:22" |
 | Searches | 1 per person, 4 per server | "another search is running" |
 

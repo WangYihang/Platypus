@@ -6,6 +6,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -219,12 +220,23 @@ func (c *Call) describeLogSearch(req *LogSearchRequest) {
 	}
 	c.setMeta("since", req.Since.UTC().Format(time.RFC3339))
 	c.setMeta("until", req.Until.UTC().Format(time.RFC3339))
-	names := make([]string, len(c.Hosts))
-	for i, h := range c.Hosts {
-		names[i] = h.Hostname
+	c.setMeta("agents", len(c.Hosts))
+	c.setMeta("hosts", firstHostNames(c.Hosts, 1000))
+}
+
+// firstHostNames are the names of hosts in about most bytes, and how many more there are.
+func firstHostNames(hosts []*storage.Host, most int) string {
+	var names strings.Builder
+	for i, h := range hosts {
+		if i > 0 && names.Len()+len(h.Hostname) > most {
+			return names.String() + " and " + strconv.Itoa(len(hosts)-i) + " more hosts"
+		}
+		if i > 0 {
+			names.WriteString(", ")
+		}
+		names.WriteString(TruncateForAudit(h.Hostname, 256))
 	}
-	c.setMeta("agents", len(names))
-	c.setMeta("hosts", TruncateForAudit(strings.Join(names, ", "), 1000))
+	return names.String()
 }
 
 var (

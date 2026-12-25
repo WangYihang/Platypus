@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -48,28 +49,61 @@ func TestLogFinds_LongEntry(t *testing.T) {
 	if err := os.WriteFile(log, []byte(line.String()+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	red := inventory.NewRedactor(&storage.InventoryPolicy{Mode: storage.InventoryModeMasked}, true)
 	for i := range 60 {
-		req := &LogSearchRequest{Text: fmt.Sprintf("next%02d", i), Source: LogSourceFile, Name: log, Until: time.Now()}
-		cmd := exec.Command("sh", "-c", `script=$1; shift; eval "$script"`, "platypus-logs", logSearchScript, "file", log, "0", "1", "5", "30", "1000000")
-		stdin, _ := cmd.StdinPipe() // open until the search has ended
-		stdout, _ := cmd.StdoutPipe()
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
+		text := fmt.Sprintf("next%02d", i)
+		h := searchFile(t, log, text, 1_000_000)
+		if len(h.Entries) != 1 {
+			t.Fatalf("%s: %+v", text, h)
 		}
-		_, _ = io.WriteString(stdin, req.Text+"\n")
-		said, _ := io.ReadAll(stdout)
-		_ = cmd.Wait()
-		r := &logFinds{host: &LogSearchHost{}, req: req, red: red, most: 5, now: time.Now(), zone: time.UTC, enough: func() {}}
-		r.write(said)
-		r.finish(nil, "")
-		if len(r.host.Entries) != 1 {
-			t.Fatalf("%s: %+v", req.Text, r.host)
+		e := h.Entries[0]
+		if at := strings.Index(e.Text, text); strings.Contains(e.Text, "nter2") || !e.Cut || at < 300 || at > 600 {
+			t.Errorf("%s at %d: %.700q", text, at, e.Text)
 		}
-		e := r.host.Entries[0]
-		if at := strings.Index(e.Text, req.Text); strings.Contains(e.Text, "nter2") || !e.Cut || at < 300 || at > 600 {
-			t.Errorf("%s at %d: %.700q", req.Text, at, e.Text)
-		}
+	}
+}
+
+// searchFile runs the script here, with the secrets masked.
+func searchFile(t *testing.T, log, text string, bytes int) *LogSearchHost {
+	t.Helper()
+	cmd := exec.Command("sh", "-c", `script=$1; shift; eval "$script"`, "platypus-logs", logSearchScript, "file", log, "0", "1", "5", "30", strconv.Itoa(bytes))
+	stdin, _ := cmd.StdinPipe() // open until the search has ended
+	stdout, _ := cmd.StdoutPipe()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.WriteString(stdin, text+"\n")
+	said, _ := io.ReadAll(stdout)
+	_ = cmd.Wait()
+	r := &logFinds{
+		host: &LogSearchHost{}, req: &LogSearchRequest{Text: text, Source: LogSourceFile, Name: log, Until: time.Now()}, most: 5, now: time.Now(), zone: time.UTC, enough: func() {},
+		red: inventory.NewRedactor(&storage.InventoryPolicy{Mode: storage.InventoryModeMasked}, true),
+	}
+	r.write(said)
+	r.finish(nil, "")
+	return r.host
+}
+
+// The host reads a long line in pieces of 8 KiB, and only the end of a large file.
+func TestLogSearchScript_Pieces(t *testing.T) {
+	const piece = 8192
+	log := filepath.Join(t.TempDir(), "app.log")
+	start := `2026-01-02 10:00:00 {"password":"hunter2 `
+	start += strings.Repeat("s", 310-len(start)) + `","b":"`
+	line := start + strings.Repeat("x", 3*piece-4-len(start)) + "ACROSS" + strings.Repeat("y", 3*piece) + "\n"
+	next := "2026-01-02 10:00:01 token=hunter2 next\n"
+	if err := os.WriteFile(log, []byte(line+next), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := searchFile(t, log, "across", 10*piece)
+	if len(h.Entries) != 1 || h.State != "done" || !h.Entries[0].Cut || !strings.HasPrefix(h.Entries[0].Text, `2026-01-02 10:00:00 {"password":[redacted] ... xxx`) || !strings.Contains(h.Entries[0].Text, "xACROSSy") {
+		t.Errorf("a text in two pieces: %.400s", fmt.Sprintf("%+v", h))
+	}
+	if h := searchFile(t, log, "next", 10*piece); len(h.Entries) != 1 || h.Entries[0].Text != "2026-01-02 10:00:01 token=[redacted] next" || h.State != "done" {
+		t.Errorf("the line after a long one: %.400s", fmt.Sprintf("%+v", h))
+	}
+	// The part begins in the secret, whose name is not read then.
+	if h := searchFile(t, log, "next", len("ter2 next\n")); len(h.Entries) != 0 || h.Stopped != "read" {
+		t.Errorf("a part of a line: %.400s", fmt.Sprintf("%+v", h))
 	}
 }
 
@@ -89,15 +123,21 @@ func TestLogFinds(t *testing.T) {
 		"zone": {source: LogSourceFile, state: "done", n: 1, first: day("08:30:00"),
 			out: "\x01O+0130\n\x01Fa\n\x01E\n" + line("10:00:00") + file("09:00:00", "10:00:00") + "\x01X\n"},
 		"no time comes last": {source: LogSourceFile, state: "done", n: 2, first: day("10:00:00"),
-			out: "\x01Fa\n\x01E\nhit\n\x01E\n" + line("10:00:00") + "\x01X\n"},
+			out: "\x01Fa\n\x01E\nhit\n\x01E\n" + line("10:00:00") + file("10:00:00", "10:00:00") + "\x01X\n"},
 		"other days": {source: LogSourceFile, state: "done",
-			out: "\x01Fa\n\x01E\n2025-01-02 10:00:00 hit\n\x01X\n"},
+			out: "\x01Fa\n\x01E\n2025-01-02 10:00:00 hit\n" + file("10:00:00", "10:00:00") + "\x01X\n"},
+		"awk failed":                  {source: LogSourceFile, state: "failed", code: "upstream", out: "\x01Fa\n\x01X\n"},
+		"only a file of another kind": {source: LogSourceFile, state: "done", out: "\x01Fa\n\x01G\n\x01X\n"},
 		"more entries": {source: LogSourceFile, state: "partial", stopped: "entries", n: 1, first: day("10:00:00"), from: day("10:00:00"),
 			out: "\x01Fa\n\x01E\n" + line("10:00:00") + "\x01M\n" + file("09:00:00", "10:00:00")},
 		"more, but older than asked": {source: LogSourceFile, state: "done", n: 1, first: day("10:00:00"),
 			out: "\x01Fa\n\x01E\n" + line("10:00:00") + "\x01E\n2026-01-01 01:00:00 hit\n\x01M\n" + file("01:00:00", "10:00:00")},
 		"more, but none may be seen": {source: LogSourceFile, state: "done",
 			out: "\x01Fa\n\x01E\n2026-01-02 10:00:00 [redacted]\n\x01M\n" + file("09:00:00", "10:00:00") + "\x01X\n"},
+		"more, but one is hidden": {source: LogSourceFile, state: "done", n: 1, first: day("10:00:00"),
+			out: "\x01Fa\n\x01E\n" + line("10:00:00") + "\x01E\n2026-01-02 09:30:00 [redacted]\n\x01M\n" + file("09:00:00", "10:00:00") + "\x01X\n"},
+		"more, but all are too new": {source: LogSourceFile, state: "partial", stopped: "read", from: day("13:00:00"),
+			out: "\x01Fa\n\x01E\n" + line("13:00:00") + "\x01M\n" + file("09:00:00", "13:00:00") + "\x01X\n"},
 		"too large": {source: LogSourceFile, state: "partial", stopped: "read", from: day("09:00:00"),
 			out: "\x01Fa\n\x01B\n" + file("09:00:00", "10:00:00")},
 		"older files not read": {source: LogSourceFile, state: "partial", stopped: "read", from: day("09:00:00"),

@@ -191,6 +191,15 @@ func TestSearchLogs_AccessEnds(t *testing.T) {
 	}
 }
 
+func TestHostNames(t *testing.T) {
+	hosts := []*storage.Host{{Hostname: "web-1"}, {Hostname: "web-2"}, {Hostname: "web-3"}}
+	for most, want := range map[int]string{100: "web-1, web-2, web-3", 12: "web-1, web-2 and 1 more hosts", 1: "web-1 and 2 more hosts"} {
+		if got := firstHostNames(hosts, most); got != want {
+			t.Errorf("in %d bytes: %q, want %q", most, got, want)
+		}
+	}
+}
+
 // One search per person, a few per server.
 func TestLogSearches(t *testing.T) {
 	var l logSearches
