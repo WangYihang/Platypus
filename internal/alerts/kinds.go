@@ -96,7 +96,7 @@ var Kinds = []Kind{
 	},
 	{
 		Name: storage.AlertUsageHigh, Reads: authz.HostsRead,
-		// It was off before v2.3.0, and stays so in the projects of that time.
+		// It was off before v2.4.0, and stays so in the projects of that time.
 		Title: "High usage", Severity: storage.SeverityMedium, Enabled: true,
 		Params: Params{Metric: MetricDisk, LimitPercent: 90, HighMin: 15},
 	},

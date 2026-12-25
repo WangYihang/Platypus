@@ -5,7 +5,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
-### Added (v2.3.0)
+### Added (v2.4.0)
 
 - (hosts, alerts) **When a disk will be full** (#670): *Usage* and *Disk space* of a host say it for a disk that has grown
   steadily for 17 days and will be full within 14. The new built-in rule *Disk filling up* (`disk_filling`) is **on** in all projects: it
@@ -13,7 +13,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   The weekly summary, its mail and its PDF have the disks and the dates. API: `disk_forecasts` in the usage of a host, `forecast` of a file system in its
   disk space, `disks_filling` and `full_on` in the webhook of the summary. No migration. See [the guide](docs/hosts.md#when-a-disk-will-be-full).
 
-### Changed (v2.3.0)
+### Changed (v2.4.0)
 
 - (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
 

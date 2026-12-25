@@ -1,6 +1,6 @@
 # When a disk will be full (#670)
 
-**Status: accepted** for v2.3.0; the owner's decisions are at the end. "At this rate `/var/lib/pgsql` on mes-01 is full in about 6 days", while it is at 87% and before anything fails.
+**Status: accepted** for v2.4.0; the owner's decisions are at the end. "At this rate `/var/lib/pgsql` on mes-01 is full in about 6 days", while it is at 87% and before anything fails.
 The rule is silent rather than wrong: it speaks only about disks that have grown steadily for more than two weeks.
 
 | Picture | 1440 | 390 |

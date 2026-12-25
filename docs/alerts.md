@@ -17,7 +17,7 @@ A rule says what opens an alert. Every project has these seventeen, under *Alert
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | Host connected through another (`host_indirect`) | a host has not reached the server directly for 10 minutes, but [through another host](hosts-behind-hosts.md) | low | no |
-| High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | yes, in projects made with v2.3.0 or later |
+| High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | yes, in projects made with v2.4.0 or later |
 | Disk filling up (`disk_filling`) | at the rate of the last 17 days, a disk of a host will be [full within 7 days](hosts.md#when-a-disk-will-be-full) | medium | yes |
 | Host health (`host_health`) | the collection of [hardware](inventory/health.md#hardware) finds a [problem](inventory/health.md#problems) that is high or worse and was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
 | Failed service (`service_failed`) | a [service or timed job](inventory/health.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
@@ -39,7 +39,7 @@ they went offline with. It says how many. If it comes back and they do not, each
 waited for memory. Add a rule for each. The last one tells best whether a host has too little memory;
 10 % for 5 minutes is a good start. An alert opens, one for each disk, when every record of that time is at the limit, and
 ends when usage is more than 2 points below it. It opens none when more than one record in five is missing.
-It is on in new projects. Projects from before v2.3.0 keep what they have: there it is off unless you switched it on.
+It is on in new projects. Projects from before v2.4.0 keep what they have: there it is off unless you switched it on.
 
 **Disk filling up** (`disk_filling`) looks once a day, after midnight UTC, and opens one alert for each disk, with the date on
 which it will be full. The days ahead can be set from 1 to 14. It says nothing about a disk that does not grow steadily, such as one that a log fills within hours,
