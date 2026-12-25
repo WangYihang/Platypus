@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -26,11 +25,16 @@ func TestPathWalk_Ends(t *testing.T) {
 	for i := range maxLinks {
 		symlink(t, down+strings.Repeat("../d/", 180)+strings.Repeat("../", depth)+name(i+1), filepath.Join(f.allowed, name(i)))
 	}
-	before, begun := fdCount(), time.Now()
-	_, err := f.pctx.openFSRead(filepath.Join(f.allowed, name(0)))
-	took := time.Since(begun)
-	if !errors.Is(err, unix.ELOOP) || took > time.Second {
-		t.Errorf("%v after %v", err, took)
+	before := fdCount()
+	if _, err := f.pctx.openFSRead(filepath.Join(f.allowed, name(0))); !errors.Is(err, unix.ELOOP) {
+		t.Errorf("openFSRead: %v", err)
+	}
+	var w pathWalk
+	_, err := w.to(filepath.Join(f.allowed, name(0)))
+	w.close()
+	// Not for the number of links, which allows many more steps.
+	if !errors.Is(err, unix.ELOOP) || w.steps != maxSteps+1 || w.links > maxLinks {
+		t.Errorf("%v after %d steps and %d links", err, w.steps, w.links)
 	}
 	if after := fdCount(); after != before {
 		t.Errorf("%d files are open, before %d", after, before)
