@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
@@ -159,6 +160,12 @@ func (r *Registry) BackupWarnDays() int { return r.intSetting(KeyBackupWarnDays)
 // before the retention reaper deletes them. 0 = keep forever.
 func (r *Registry) AlertRetentionDays() int {
 	return r.intSetting(KeyAlertRetentionDays)
+}
+
+// AlertTimeZone is the time zone of the messages of a new channel, "" when
+// nobody chose one.
+func (r *Registry) AlertTimeZone() string {
+	return r.getString(KeyAlertTimeZone, func() string { return "" })
 }
 
 // InspectionRetentionDays is the number of days the runs of inspections are
@@ -498,10 +505,7 @@ func validate(key, rawJSON string) error {
 			return fmt.Errorf("%w: expected bool: %v", ErrBadValue, err)
 		}
 	case typeString:
-		var s string
-		if err := json.Unmarshal([]byte(rawJSON), &s); err != nil {
-			return fmt.Errorf("%w: expected string: %v", ErrBadValue, err)
-		}
+		return validateString(key, rawJSON)
 	case typeChoice:
 		return validateChoice(d.Options, rawJSON)
 	case typeStringList:
@@ -516,6 +520,19 @@ func validate(key, rawJSON string) error {
 		}
 	default:
 		return fmt.Errorf("%w: unknown descriptor type %q", ErrBadValue, d.Type)
+	}
+	return nil
+}
+
+func validateString(key, rawJSON string) error {
+	var s string
+	if err := json.Unmarshal([]byte(rawJSON), &s); err != nil {
+		return fmt.Errorf("%w: expected string: %v", ErrBadValue, err)
+	}
+	if key == KeyAlertTimeZone && s != "" {
+		if err := schedule.CheckZone(s); err != nil {
+			return fmt.Errorf("%w: %w", ErrBadValue, err)
+		}
 	}
 	return nil
 }

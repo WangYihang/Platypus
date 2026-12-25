@@ -256,7 +256,9 @@ type AlertChannelCreateRequest struct {
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
 	Events []string `json:"events,omitzero"`
-	// HostEvents has the channel told of hosts that go online or offline.
+	// HostEvents has the channel told of hosts that go online or offline, with
+	// what is known of them. To turn it on also needs hosts:read and
+	// inventory:read.
 	HostEvents *bool `json:"host_events,omitzero"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
 	Kind string `json:"kind"`
@@ -269,16 +271,23 @@ type AlertChannelCreateRequest struct {
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. telegram has bot_token, chat_id and
+	// needs hosts:read. All others may have addresses, people and note, "true"
+	// for messages about a host with its IP addresses, the names of the people who
+	// worked on it, and its note; people needs activity:read, the others
+	// hosts:read. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. email may
 	// have weekly_report, "true" for a weekly summary with a PDF that names
 	// all hosts concerned; it needs what weekly_summary needs. In a change ""
 	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// TimeZone is that of the times in the messages and of the weekly summary,
+	// a name of the IANA database such as Europe/Berlin. A new channel that
+	// names none has that of the server.
+	TimeZone *string `json:"time_zone,omitzero"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
-	// week, {} for never. To turn it on also needs hosts:read and
+	// week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
 	// inventory:read.
 	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
@@ -319,7 +328,9 @@ type AlertChannelFields struct {
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
 	Events []string `json:"events,omitzero"`
-	// HostEvents has the channel told of hosts that go online or offline.
+	// HostEvents has the channel told of hosts that go online or offline, with
+	// what is known of them. To turn it on also needs hosts:read and
+	// inventory:read.
 	HostEvents *bool `json:"host_events,omitzero"`
 	// Language is that of the messages, en-US for a new channel that names
 	// none. json has no other: it is for programs.
@@ -330,16 +341,23 @@ type AlertChannelFields struct {
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. telegram has bot_token, chat_id and
+	// needs hosts:read. All others may have addresses, people and note, "true"
+	// for messages about a host with its IP addresses, the names of the people who
+	// worked on it, and its note; people needs activity:read, the others
+	// hosts:read. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. email may
 	// have weekly_report, "true" for a weekly summary with a PDF that names
 	// all hosts concerned; it needs what weekly_summary needs. In a change ""
 	// removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// TimeZone is that of the times in the messages and of the weekly summary,
+	// a name of the IANA database such as Europe/Berlin. A new channel that
+	// names none has that of the server.
+	TimeZone *string `json:"time_zone,omitzero"`
 	// WeeklySummary has the channel told once a week of disks that are
 	// nearly full, security updates, alerts and hosts that are gone; every is
-	// week, {} for never. To turn it on also needs hosts:read and
+	// week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
 	// inventory:read.
 	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
@@ -375,12 +393,15 @@ type AlertChannelView struct {
 	Settings []string `json:"settings"`
 	// Target says where it sends to: the host of a URL, a chat id,
 	// or the recipients of mails.
-	Target        string `json:"target"`
+	Target string `json:"target"`
+	// TimeZone is that of the times in its messages and of its weekly
+	// summary, a name of the IANA database.
+	TimeZone      string `json:"time_zone"`
 	UpdatedAtMs   int64  `json:"updated_at_ms"`
 	UpdatedBy     string `json:"updated_by,omitzero"`
 	UpdatedByName string `json:"updated_by_name,omitzero"`
-	// WeeklySummary is when it is told what the project needs, absent for
-	// never.
+	// WeeklySummary is when it is told what the project needs, in the time zone of
+	// the channel; absent for never.
 	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
@@ -390,6 +411,9 @@ type AlertChannelsPage struct {
 	// ServerBot: the server has a bot of its own that is told of the hosts
 	// of all projects.
 	ServerBot bool `json:"server_bot"`
+	// TimeZone is that of a new channel that names none, absent when nobody
+	// chose one for the server; then it is UTC.
+	TimeZone string `json:"time_zone,omitzero"`
 	// Unavailable are the kinds this server cannot send to, with the reason.
 	Unavailable map[string]string `json:"unavailable"`
 }

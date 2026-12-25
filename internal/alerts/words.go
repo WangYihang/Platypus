@@ -11,11 +11,11 @@ import (
 // amount is a number of things, for one and for many.
 type amount struct{ one, many, chinese string }
 
-func (a amount) in(l translate.Language, n int) string {
+func (a amount) in(l translate.Language, n int, more ...any) string {
 	if n == 1 {
-		return translate.Both(a.one, a.chinese).In(l, n)
+		return translate.Both(a.one, a.chinese).In(l, append([]any{n}, more...)...)
 	}
-	return translate.Both(a.many, a.chinese).In(l, n)
+	return translate.Both(a.many, a.chinese).In(l, append([]any{n}, more...)...)
 }
 
 var (

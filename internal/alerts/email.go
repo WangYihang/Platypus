@@ -86,7 +86,7 @@ func sendEmail(ctx context.Context, w *Channels, settings storage.ChannelSetting
 			return errUnread
 		}
 		if m.now.Sub(due) > emailLate {
-			m.late = mailLate.In(m.language, utc(due))
+			m.late = mailLate.In(m.language, m.newClock().at(due))
 		}
 	}
 	if m.summary != nil && settings[SettingWeeklyReport] != "" {

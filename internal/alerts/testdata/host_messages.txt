@@ -1,0 +1,312 @@
+## offline, every switch on, en-US
+
+web-fra-01 is offline
+
+Production · last seen 13:02 (UTC+8), 1 minute ago
+
+• Disk /var is full: 100%
+• Memory is 97% used, 2 processes were ended for lack of memory in the hour before
+• Swap is 93% used
+• Service nginx.service failed
+• 2 alerts are open: 1 critical, 1 medium. lina is working on it
+
+Usage before, at 13:02
+CPU: 23% · load 1.8 / 4 CPUs
+Memory: 97% · 7.8 / 8.0 GiB
+Swap: 93%
+/var: 100%
+
+May be affected
+Tags: env=prod · role=web
+Containers: 6 running (as of 03:02)
+
+Done through Platypus before
+12:58: wanglei opened a terminal
+
+Host
+System: Ubuntu 24.04 · x86_64 · Kernel 6.8.0-49-generic
+Hardware: Virtual machine · Amazon EC2 c5.xlarge · 4 CPUs
+Ran for: 41 days
+Agent: v2.3.0
+Address: 10.0.3.21 · public 203.0.113.8
+Note: Front end. When it is down, move the traffic to web-fra-02 first.
+
+## back online, every switch on, en-US
+
+db-ams-02 is back online
+
+Production · offline for 6 minutes, 12:31 to 12:37 (UTC+8)
+
+The host was restarted, it booted at 12:36
+
+Changes
+Kernel: 6.8.0-49-generic → 6.8.0-51-generic
+Public IP: 198.51.100.7 → 198.51.100.23
+
+Done through Platypus before
+12:17: the script “Warm the cache” ran by itself
+12:28: wanglei started the task “package install”
+
+Now
+CPU: 8%
+Memory: 31% · 9.9 / 32.0 GiB
+Latency: 24 ms
+
+Host
+System: Ubuntu 24.04 · x86_64
+Hardware: Bare metal · Dell PowerEdge R650 · 8 CPUs
+Tags: role=db
+Security updates: 3 not installed
+
+## offline, en-US
+
+web-fra-01 is offline
+
+Production · last seen 13:02 (UTC+8), 1 minute ago
+
+• Disk /var is full: 100%
+• Memory is 97% used, 2 processes were ended for lack of memory in the hour before
+• Swap is 93% used
+• Service nginx.service failed
+• 2 alerts are open: 1 critical, 1 medium. Somebody is working on it
+
+Usage before, at 13:02
+CPU: 23% · load 1.8 / 4 CPUs
+Memory: 97% · 7.8 / 8.0 GiB
+Swap: 93%
+/var: 100%
+
+May be affected
+Tags: env=prod · role=web
+Containers: 6 running (as of 03:02)
+
+Done through Platypus before
+12:58: a terminal was opened
+
+Host
+System: Ubuntu 24.04 · x86_64 · Kernel 6.8.0-49-generic
+Hardware: Virtual machine · Amazon EC2 c5.xlarge · 4 CPUs
+Ran for: 41 days
+Agent: v2.3.0
+
+## back online, en-US
+
+db-ams-02 is back online
+
+Production · offline for 6 minutes, 12:31 to 12:37 (UTC+8)
+
+The host was restarted, it booted at 12:36
+
+Changes
+Kernel: 6.8.0-49-generic → 6.8.0-51-generic
+
+Done through Platypus before
+12:17: a script ran by itself
+12:28: the task “package install” was started
+
+Now
+CPU: 8%
+Memory: 31% · 9.9 / 32.0 GiB
+Latency: 24 ms
+
+Host
+System: Ubuntu 24.04 · x86_64
+Hardware: Bare metal · Dell PowerEdge R650 · 8 CPUs
+Tags: role=db
+Security updates: 3 not installed
+
+## both on a phone, en-US
+
+1 host went offline, 1 host came online in Production
+
+web-fra-01 is offline
+/var 100% · memory 97% · swap 93% · nginx.service failed · 2 alerts
+Production · last seen 13:02 (UTC+8), 1 minute ago
+db-ams-02 is back online
+restarted · changed: Kernel
+Production · offline for 6 minutes, 12:31 to 12:37
+
+## offline, every switch on, zh-CN
+
+web-fra-01 离线
+
+Production · 最后在线 13:02（UTC+8），1 分钟前
+
+• 磁盘 /var 已满：100%
+• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束
+• 交换空间已用 93%
+• 服务 nginx.service 运行失败
+• 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理
+
+离线前的用量（13:02）
+CPU：23% · 负载 1.8 / 4 核
+内存：97% · 7.8 / 8.0 GiB
+交换：93%
+/var：100%
+
+可能影响
+标签：env=prod · role=web
+容器：6 个运行中（03:02 的数据）
+
+离线前通过 Platypus 的操作
+12:58：wanglei 打开了终端
+
+主机
+系统：Ubuntu 24.04 · x86_64 · 内核 6.8.0-49-generic
+硬件：虚拟机 · Amazon EC2 c5.xlarge · 4 核
+已运行：41 天
+Agent：v2.3.0
+地址：10.0.3.21 · 公网 203.0.113.8
+备注：Front end. When it is down, move the traffic to web-fra-02 first.
+
+## back online, every switch on, zh-CN
+
+db-ams-02 恢复在线
+
+Production · 离线 6 分钟，12:31 至 12:37（UTC+8）
+
+主机重新启动过，开机时间 12:36
+
+变化
+内核：6.8.0-49-generic → 6.8.0-51-generic
+公网 IP：198.51.100.7 → 198.51.100.23
+
+离线前通过 Platypus 的操作
+12:17：脚本“Warm the cache”自动开始运行
+12:28：wanglei 启动了任务“安装更新”
+
+现在
+CPU：8%
+内存：31% · 9.9 / 32.0 GiB
+延迟：24 ms
+
+主机
+系统：Ubuntu 24.04 · x86_64
+硬件：物理机 · Dell PowerEdge R650 · 8 核
+标签：role=db
+安全更新：3 个未安装
+
+## offline, zh-CN
+
+web-fra-01 离线
+
+Production · 最后在线 13:02（UTC+8），1 分钟前
+
+• 磁盘 /var 已满：100%
+• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束
+• 交换空间已用 93%
+• 服务 nginx.service 运行失败
+• 2 条告警未结束：严重 1 条、中 1 条。有人正在处理
+
+离线前的用量（13:02）
+CPU：23% · 负载 1.8 / 4 核
+内存：97% · 7.8 / 8.0 GiB
+交换：93%
+/var：100%
+
+可能影响
+标签：env=prod · role=web
+容器：6 个运行中（03:02 的数据）
+
+离线前通过 Platypus 的操作
+12:58：打开了终端
+
+主机
+系统：Ubuntu 24.04 · x86_64 · 内核 6.8.0-49-generic
+硬件：虚拟机 · Amazon EC2 c5.xlarge · 4 核
+已运行：41 天
+Agent：v2.3.0
+
+## back online, zh-CN
+
+db-ams-02 恢复在线
+
+Production · 离线 6 分钟，12:31 至 12:37（UTC+8）
+
+主机重新启动过，开机时间 12:36
+
+变化
+内核：6.8.0-49-generic → 6.8.0-51-generic
+
+离线前通过 Platypus 的操作
+12:17：脚本自动开始运行
+12:28：启动了任务“安装更新”
+
+现在
+CPU：8%
+内存：31% · 9.9 / 32.0 GiB
+延迟：24 ms
+
+主机
+系统：Ubuntu 24.04 · x86_64
+硬件：物理机 · Dell PowerEdge R650 · 8 核
+标签：role=db
+安全更新：3 个未安装
+
+## both on a phone, zh-CN
+
+Production：1 台主机离线，1 台主机上线
+
+web-fra-01 离线
+/var 100% · 内存 97% · 交换 93% · nginx.service 异常 · 2 条告警
+Production · 最后在线 13:02（UTC+8），1 分钟前
+db-ams-02 恢复在线
+重新启动过 · 有变化：内核
+Production · 离线 6 分钟，12:31 至 12:37
+
+## Feishu
+
+{
+  "Title": "web-fra-01 离线",
+  "Colour": "red",
+  "Sections": [
+    "<font color='grey'>Production · 最后在线 13:02（UTC+8），1 分钟前</font>",
+    "<font color='red'>●</font> 磁盘 /var 已满：100%\n<font color='red'>●</font> 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束\n<font color='red'>●</font> 交换空间已用 93%\n<font color='red'>●</font> 服务 nginx.service 运行失败\n<font color='red'>●</font> 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理",
+    "**离线前的用量（13:02）**\n<font color='grey'>CPU</font>  ██<font color='grey'>░░░░░░░░</font> 23% · 负载 1.8 / 4 核\n<font color='grey'>内存</font>  <font color='red'>█████████</font><font color='grey'>░</font> <font color='red'>97%</font> · 7.8 / 8.0 GiB\n<font color='grey'>交换</font>  <font color='red'>█████████</font><font color='grey'>░</font> <font color='red'>93%</font>\n<font color='grey'>/var</font>  <font color='red'>██████████</font> <font color='red'>100%</font>",
+    "**可能影响**\n<font color='grey'>标签</font>  env=prod · role=web\n<font color='grey'>容器</font>  6 个运行中（03:02 的数据）",
+    "**离线前通过 Platypus 的操作**\n<font color='grey'>12:58</font>  wanglei 打开了终端",
+    "**主机**\n<font color='grey'>系统</font>  Ubuntu 24.04 · x86_64 · 内核 6.8.0-49-generic\n<font color='grey'>硬件</font>  虚拟机 · Amazon EC2 c5.xlarge · 4 核\n<font color='grey'>已运行</font>  41 天\n<font color='grey'>Agent</font>  v2.3.0\n<font color='grey'>地址</font>  10.0.3.21 · 公网 203.0.113.8\n<font color='grey'>备注</font>  Front end. When it is down, move the traffic to web-fra-02 first."
+  ],
+  "Buttons": [
+    {
+      "Text": "打开主机",
+      "URL": "https://platypus.example.com/projects/production/hosts/h1"
+    },
+    {
+      "Text": "查看告警",
+      "URL": "https://platypus.example.com/projects/production/alerts/list?host_id=h1"
+    }
+  ]
+}
+
+## Telegram
+
+🔴 <b>web-fra-01 离线</b>
+Production · 最后在线 13:02（UTC+8），1 分钟前
+
+• 磁盘 /⁠var 已满：100%
+• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束
+• 交换空间已用 93%
+• 服务 nginx.⁠service 运行失败
+• 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理
+
+<b>离线前的用量（13:02）</b>
+<pre>██░░░░░░░░  23%  CPU · 负载 1.8 / 4 核
+█████████░  97%  内存 · 7.8 / 8.0 GiB
+█████████░  93%  交换
+██████████ 100%  /var</pre>
+
+<b>可能影响</b>
+标签  env=prod · role=web
+容器  6 个运行中（03:02 的数据）
+
+<b>离线前通过 Platypus 的操作</b>
+12:58  wanglei 打开了终端
+
+<b>主机</b>
+系统  Ubuntu 24.04 · x86_64 · 内核 6.8.0-49-generic
+硬件  虚拟机 · Amazon EC2 c5.⁠xlarge · 4 核
+已运行  41 天
+Agent  v2.3.0
+地址  10.0.3.21 · 公网 203.0.113.8
+备注  Front end. When it is down, move the traffic to web-fra-02 first.

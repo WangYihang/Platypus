@@ -96,6 +96,9 @@ func recordPresence(ctx context.Context, tx *sql.Tx, h HostChange, now time.Time
 	n, err := execCount(ctx, tx, `INSERT INTO host_presence (host_id, online, changed_at) SELECT id, CAST(? AS BIGINT), CAST(? AS BIGINT) FROM hosts WHERE id = ?
 		ON CONFLICT (host_id) DO UPDATE SET online = excluded.online, changed_at = excluded.changed_at
 		WHERE host_presence.online <> excluded.online`, boolInt(h.Online), now.UnixMilli(), h.ID)
+	if err == nil && n > 0 && !h.Online {
+		err = keepBefore(ctx, tx, h.ID)
+	}
 	return n > 0, err
 }
 

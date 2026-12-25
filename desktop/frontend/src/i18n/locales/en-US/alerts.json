@@ -117,7 +117,10 @@
         "applicationToken": "Application token",
         "deviceKey": "Device key",
         "weeklyReport": "Attach a PDF report",
-        "hostDetails": "Include details of the host"
+        "hostDetails": "Include details of the host",
+        "addresses": "Include IP addresses",
+        "people": "Include names of people",
+        "note": "Include the note of the host"
     },
     "hint": {
         "stored": "It is stored encrypted and not shown again.",
@@ -138,7 +141,10 @@
         "jsonUrl": "Gets a POST with JSON. It is stored encrypted; later only its host is shown.",
         "jsonKey": "Optional. Lets the receiver check that a message is from this server.",
         "weeklyReport": "The mail then has the numbers and the first three things to do. The PDF names all hosts concerned. A week with nothing to report has no PDF.",
-        "hostDetails": "Sends the IP addresses, MAC address, tags, operating system, hardware and agent version of a host that goes online or offline, waits for approval or is approved."
+        "hostDetails": "Sends the IP addresses, MAC address, tags, operating system, hardware and agent version of a host that goes online or offline, waits for approval or is approved.",
+        "addresses": "The private and the public address of the host, and the city of the public one.",
+        "people": "Who opened a terminal or started a task, who works on an alert, and the name of a script. Without it only what was done.",
+        "note": "The note on the page of the host, up to 200 characters."
     },
     "help": {
         "telegramBot": "Send /newbot to @BotFather in Telegram. It answers with the token of the new bot.",
@@ -184,8 +190,9 @@
         "unavailableWhy": "The reason: {{why}}.",
         "setUp": "How to set it up",
         "language": "Language of the messages",
+        "zoneHint": "The times in the messages and that of the weekly summary are in this time zone, such as Europe/Berlin.",
         "hostEvents": "Tell when a host goes online or offline",
-        "hostEventsHint": "Offline is told after a minute without contact. If a rule for offline hosts sends here too, an outage is told twice: at once, and as an alert after the minutes of the rule.",
+        "hostEventsHint": "Offline is told after a minute without contact. The message has the usage before, failed services, open alerts, what was done through Platypus, the system and the hardware. If a rule for offline hosts sends here too, an outage is told twice: at once, and as an alert after the minutes of the rule.",
         "serverBot": "This server also has its own bot, which is told of all hosts.",
         "otherEvents": "Tell also when",
         "otherEventsHint": "These name who did it, but never commands, output or reasons.",

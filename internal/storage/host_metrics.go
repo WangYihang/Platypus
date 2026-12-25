@@ -1,6 +1,10 @@
 package storage
 
-import "context"
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
 
 // HostMetricsSnapshot is the latest lightweight resource-usage sample
 // reported by an agent's SysInfo RPC.
@@ -33,4 +37,16 @@ func (r *HostRepo) SetMetricsSnapshot(ctx context.Context, s *HostMetricsSnapsho
 		s.HostID, s.ProjectID, s.CPUPercent, s.MemUsedBytes, s.MemTotalBytes,
 		s.DiskUsedBytes, s.DiskTotalBytes, s.SampledAtUnix)
 	return err
+}
+
+// MetricsSnapshot returns the host's latest snapshot, or ErrNotFound.
+func (r *HostRepo) MetricsSnapshot(ctx context.Context, hostID string) (*HostMetricsSnapshot, error) {
+	s := &HostMetricsSnapshot{}
+	err := r.db.QueryRowContext(ctx, `SELECT host_id, project_id, cpu_percent, mem_used_bytes, mem_total_bytes, disk_used_bytes, disk_total_bytes, sampled_at_unix
+		FROM host_metrics_snapshots WHERE host_id = ?`, hostID).
+		Scan(&s.HostID, &s.ProjectID, &s.CPUPercent, &s.MemUsedBytes, &s.MemTotalBytes, &s.DiskUsedBytes, &s.DiskTotalBytes, &s.SampledAtUnix)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return s, err
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ type line struct {
 // lines tell of everything that was read, in its order, which has the most
 // severe first.
 func (m message) lines() []line {
+	m.clock = m.newClock()
 	alertHosts := func(a storage.NoticedAlert) (id, name string) { return a.HostID, a.Hostname }
 	out := together(m.listed, alertKind, alertHosts, m.alertsLine, func(a storage.NoticedAlert) string { return m.alertLine(a, m.count() <= 5) })
 	noticed := func(h storage.NoticedHost) (id, name string) { return h.ID, h.Name }
@@ -160,11 +162,11 @@ func (m message) label(a storage.NoticedAlert) string {
 }
 
 func (m message) alertTitle(a storage.NoticedAlert) string {
-	return m.language.Sentences(a.Title, a.Texts.Title)
+	return m.clock.local(m.language.Sentences(a.Title, a.Texts.Title))
 }
 
 func (m message) reason(a storage.NoticedAlert) string {
-	return m.language.Sentences(a.ResolvedReason, a.Texts.ResolvedReason)
+	return m.clock.local(m.language.Sentences(a.ResolvedReason, a.Texts.ResolvedReason))
 }
 
 // then is line and another sentence, if there is one.
@@ -202,7 +204,13 @@ func (m message) onOffWord(isOnline bool) string {
 // hostsLine is such as "[offline] 12 hosts: a, b, c and 9 more".
 func (m message) hostsLine(same []storage.NoticedHost, hosts []string) string {
 	h := same[0]
-	out := manyHosts.In(m.language, m.onOffWord(h.Online), len(hosts), m.someNames(hosts))
+	named := slices.Clone(hosts)
+	for i := range named[:min(len(named), maxNamed)] {
+		if bad := m.badOf[same[i].ID]; bad != "" {
+			named[i] = inZone.In(m.language, named[i], bad)
+		}
+	}
+	out := manyHosts.In(m.language, m.onOffWord(h.Online), len(hosts), m.someNames(named))
 	if h.ChangedAt > 0 { // told late
 		out = m.then(out, theyAre.In(m.language, m.onOffWord(!h.Online)))
 	}
@@ -219,11 +227,11 @@ func (m message) alertLine(a storage.NoticedAlert, detail bool) string {
 	case a.Event == storage.AlertEventResolved:
 		line = m.then(line, m.reason(a))
 	case detail && a.Event == storage.AlertEventOpened:
-		line = m.then(line, m.language.Sentences(a.Detail, a.Texts.Detail))
+		line = m.then(line, m.clock.local(m.language.Sentences(a.Detail, a.Texts.Detail)))
 	}
 	line = m.then(line, m.holder(a))
 	if overSince(a) { // told late, after an outage of the receiver
-		line = m.then(line, isOverSince.In(m.language, utc(time.UnixMilli(a.FinishedAt))))
+		line = m.then(line, isOverSince.In(m.language, m.clock.at(time.UnixMilli(a.FinishedAt))))
 	}
 	return line
 }
@@ -233,9 +241,12 @@ func (m message) hostLine(h storage.NoticedHost) string {
 	if h.Online {
 		since = onlineSince
 	}
-	line := since.In(m.language, m.onOffWord(h.Online), h.Name, utc(time.UnixMilli(h.At)))
+	line := since.In(m.language, m.onOffWord(h.Online), h.Name, m.clock.at(time.UnixMilli(h.At)))
+	if bad := m.badOf[h.ID]; bad != "" {
+		line += comma.In(m.language) + bad
+	}
 	if h.ChangedAt > 0 { // told late
-		line = m.then(line, itIsSince.In(m.language, m.onOffWord(!h.Online), utc(time.UnixMilli(h.ChangedAt))))
+		line = m.then(line, itIsSince.In(m.language, m.onOffWord(!h.Online), m.clock.at(time.UnixMilli(h.ChangedAt))))
 	}
 	return line
 }

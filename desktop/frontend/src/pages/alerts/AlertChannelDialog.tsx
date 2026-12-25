@@ -5,15 +5,17 @@ import CheckboxLabel from "@/components/CheckboxLabel";
 import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
 import OptionSelect from "@/components/OptionSelect";
+import { ZoneField, ownZone } from "@/components/ScheduleFields";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
 import MessageExample from "./MessageExample";
 import WeeklySummary from "./WeeklySummary";
-import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, eventLabel } from "./kinds";
-import { scheduleComplete } from "@/lib/schedule";
+import { ABOUT_HOSTS, CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, WEEKLY_REPORT, eventLabel } from "./kinds";
 import { LANGUAGE_OPTIONS, type Language, language, t, useT } from "@/i18n";
+
+const isAboutHosts = (s: ChannelSetting) => ABOUT_HOSTS.includes(s);
 
 const kindOptions = () => Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
 
@@ -46,6 +48,9 @@ function isMissing(settings: readonly ChannelSetting[], values: Values, isNew: b
     return settings.some((s) => (isNew || s.shown) && !s.optional && !values[s.name]?.trim());
 }
 
+// firstZone is that of a new channel when the server has none: its maker's.
+const firstZone = (channel: AlertChannel | null, server?: string) => channel?.time_zone ?? (server || ownZone());
+
 const NEW: Pick<AlertChannel, "kind" | "name" | "host_events" | "events"> = { kind: "slack", name: "", host_events: false, events: [] };
 
 // AlertChannelDialog adds a channel or edits one. The stored settings
@@ -54,6 +59,7 @@ export default function AlertChannelDialog({
     projectID,
     channel,
     serverBot,
+    serverZone,
     unavailableKinds,
     onClose,
     onSaved,
@@ -62,6 +68,8 @@ export default function AlertChannelDialog({
     channel: AlertChannel | null;
     /** The server has a bot that is told of all hosts. */
     serverBot?: boolean;
+    /** The time zone the server gives a new channel, when somebody chose one. */
+    serverZone?: string;
     /** Kinds the server cannot send to, with the reason. */
     unavailableKinds?: AlertChannels["unavailable"];
     onClose: () => void;
@@ -78,19 +86,21 @@ export default function AlertChannelDialog({
     const [weekly, setWeekly] = useState(channel?.weekly_summary);
     // A new channel starts with the language its maker reads.
     const [messages, setMessages] = useState<Language>(channel?.language ?? language());
+    const [zone, setZone] = useState(() => firstZone(channel, serverZone));
     // JSON is for programs and always English.
     const hasLanguage = kind !== "json";
     const { settings } = CHANNEL_KINDS[kind];
     const set = (setting: string, value: string | null) => setValues((v) => ({ ...v, [setting]: value }));
     const unavailable = (!channel && unavailableKinds?.[kind]) || undefined;
 
-    const complete = [name.trim(), !isMissing(settings, values, !channel), scheduleComplete(weekly)].every(Boolean);
+    const complete = [name.trim(), !isMissing(settings, values, !channel), weekly?.at !== "", zone.trim()].every(Boolean);
 
     async function save() {
         const fields: AlertChannelFields = {
             name: name.trim(),
             host_events: hostEvents,
             events: [...events],
+            time_zone: zone.trim(),
             weekly_summary: weekly ?? {},
             settings: given(settings, values),
             ...(hasLanguage && { language: messages }),
@@ -141,7 +151,9 @@ export default function AlertChannelDialog({
                     />
                 </Field>
             )}
+            <ZoneField value={zone} hint={t("alerts:channel.zoneHint")} onChange={setZone} />
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
+            {hostEvents && <Switches of={settings.filter(isAboutHosts)} values={values} onChange={set} />}
             <OtherEvents chosen={events} onChange={setEvents} />
             <WeeklySummary
                 schedule={weekly}
@@ -150,9 +162,7 @@ export default function AlertChannelDialog({
                 onReport={(on) => set(WEEKLY_REPORT, on ? "true" : null)}
                 canReport={settings.some((s) => s.name === WEEKLY_REPORT)}
             />
-            {settings.filter((s) => s.onOff && s.name !== WEEKLY_REPORT).map((s) => (
-                <Switchable key={s.name} label={s.label} hint={t(s.hint)} checked={!!values[s.name]} onChange={(on) => set(s.name, on ? "true" : null)} />
-            ))}
+            <Switches of={settings.filter((s) => s.name === HOST_DETAILS)} values={values} onChange={set} />
             {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} weekly={!!weekly} details={!!values[HOST_DETAILS]} />}
         </FormDialog>
     );
@@ -192,6 +202,13 @@ function Switchable({ label, hint, ...box }: Box & { label: string; hint: ReactN
             <p className="text-xs text-text-muted">{hint}</p>
         </div>
     );
+}
+
+function Switches({ of, values, onChange }: { of: readonly ChannelSetting[]; values: Values; onChange: (name: string, value: string | null) => void }) {
+    const t = useT();
+    return of.map((s) => (
+        <Switchable key={s.name} label={s.label} hint={t(s.hint)} checked={!!values[s.name]} onChange={(on) => onChange(s.name, on ? "true" : null)} />
+    ));
 }
 
 function HostEvents({ serverBot, ...box }: Box & { serverBot?: boolean }) {

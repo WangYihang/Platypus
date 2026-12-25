@@ -50,6 +50,7 @@ type mailPage struct {
 	Figures                                           []mailFigure
 	RowsTitle                                         string
 	Rows                                              []mailRow
+	Hosts                                             []mailHost
 	More                                              string
 	Notes                                             []string
 	File, FileNote                                    string
@@ -79,6 +80,8 @@ func (m message) emailHTML() (string, error) {
 		p.Heading, p.Notes = testWord.In(l), []string{testText.In(l)}
 	case m.summary != nil:
 		m.summaryPage(&p)
+	case m.hostsAbout != nil:
+		m.hostsPage(&p)
 	default:
 		if p.Heading = m.news(); p.Heading == "" {
 			p.Heading = deletedWord.In(l)

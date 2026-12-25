@@ -202,12 +202,19 @@ const channel = (kind: ChannelKind, settings: readonly ChannelSetting[], help?: 
     get label() {
         return t(`alerts:channelKind.${kind}`);
     },
-    settings,
+    settings: kind === "json" ? settings : [...settings, ...ABOUT_HOSTS],
     help,
 });
 
 /** The setting that has messages say more about their hosts. */
 export const HOST_DETAILS = "host_details";
+
+/** What messages about a host say only when it is chosen; HostEvents shows them. */
+export const ABOUT_HOSTS: readonly ChannelSetting[] = [
+    setting("addresses", "alerts:setting.addresses", "alerts:hint.addresses", { optional: true, onOff: true }),
+    setting("people", "alerts:setting.people", "alerts:hint.people", { optional: true, onOff: true }),
+    setting("note", "alerts:setting.note", "alerts:hint.note", { optional: true, onOff: true }),
+];
 
 /** The setting that gives the weekly summary its PDF; WeeklySummary shows it. */
 export const WEEKLY_REPORT = "weekly_report";

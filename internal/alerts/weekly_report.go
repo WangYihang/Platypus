@@ -65,7 +65,7 @@ func (w *Channels) gatherReport(ctx context.Context, m message) (*storage.Weekly
 	}
 	s := hosts.summary()
 	s.TimeZone = m.summary.TimeZone
-	r := &weeklyreport.Report{Project: reportText(m.project.Name), ServerVersion: version.Version, From: s.From, To: s.To, Zone: m.zone(), Hosts: s.Hosts}
+	r := &weeklyreport.Report{Project: reportText(m.project.Name), ServerVersion: version.Version, From: s.From, To: s.To, Zone: m.weekZone(), Hosts: s.Hosts}
 	if r.Disks, err = w.reportDisks(ctx, hosts.full, s.From); err != nil {
 		return nil, nil, err
 	}
@@ -130,7 +130,7 @@ func (w *Channels) reportAlerts(ctx context.Context, m message, from, to time.Ti
 	if err != nil {
 		return counts, out, err
 	}
-	out.Days = perDay(opened, from.In(m.zone()), to)
+	out.Days = perDay(opened, from.In(m.weekZone()), to)
 	open, all, err := repo.UnfinishedAlerts(ctx, project.ID, to, weeklyreport.MaxRows)
 	out.OpenAll = all
 	for _, a := range open {

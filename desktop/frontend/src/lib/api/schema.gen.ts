@@ -294,7 +294,11 @@ export interface AlertChannelCreateRequest {
      * hosts:enroll.
      */
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
-    /** HostEvents has the channel told of hosts that go online or offline. */
+    /**
+     * HostEvents has the channel told of hosts that go online or offline, with
+     * what is known of them. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
     host_events?: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
     /**
@@ -308,7 +312,10 @@ export interface AlertChannelCreateRequest {
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
      * and the bot's signing secret. json may have host_details, "true" for
      * messages with the addresses, tags and system of their hosts, which also
-     * needs hosts:read. telegram has bot_token, chat_id and
+     * needs hosts:read. All others may have addresses, people and note, "true"
+     * for messages about a host with its IP addresses, the names of the people who
+     * worked on it, and its note; people needs activity:read, the others
+     * hosts:read. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. email may
      * have weekly_report, "true" for a weekly summary with a PDF that names
@@ -317,9 +324,15 @@ export interface AlertChannelCreateRequest {
      */
     settings?: Record<string, string>;
     /**
+     * TimeZone is that of the times in the messages and of the weekly summary,
+     * a name of the IANA database such as Europe/Berlin. A new channel that
+     * names none has that of the server.
+     */
+    time_zone?: string;
+    /**
      * WeeklySummary has the channel told once a week of disks that are
      * nearly full, security updates, alerts and hosts that are gone; every is
-     * week, {} for never. To turn it on also needs hosts:read and
+     * week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
      * inventory:read.
      */
     weekly_summary?: Schedule;
@@ -362,7 +375,11 @@ export interface AlertChannelFields {
      * hosts:enroll.
      */
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
-    /** HostEvents has the channel told of hosts that go online or offline. */
+    /**
+     * HostEvents has the channel told of hosts that go online or offline, with
+     * what is known of them. To turn it on also needs hosts:read and
+     * inventory:read.
+     */
     host_events?: boolean;
     /**
      * Language is that of the messages, en-US for a new channel that names
@@ -375,7 +392,10 @@ export interface AlertChannelFields {
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
      * and the bot's signing secret. json may have host_details, "true" for
      * messages with the addresses, tags and system of their hosts, which also
-     * needs hosts:read. telegram has bot_token, chat_id and
+     * needs hosts:read. All others may have addresses, people and note, "true"
+     * for messages about a host with its IP addresses, the names of the people who
+     * worked on it, and its note; people needs activity:read, the others
+     * hosts:read. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. email may
      * have weekly_report, "true" for a weekly summary with a PDF that names
@@ -384,9 +404,15 @@ export interface AlertChannelFields {
      */
     settings?: Record<string, string>;
     /**
+     * TimeZone is that of the times in the messages and of the weekly summary,
+     * a name of the IANA database such as Europe/Berlin. A new channel that
+     * names none has that of the server.
+     */
+    time_zone?: string;
+    /**
      * WeeklySummary has the channel told once a week of disks that are
      * nearly full, security updates, alerts and hosts that are gone; every is
-     * week, {} for never. To turn it on also needs hosts:read and
+     * week, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and
      * inventory:read.
      */
     weekly_summary?: Schedule;
@@ -428,12 +454,17 @@ export interface AlertChannelView {
      * or the recipients of mails.
      */
     target: string;
+    /**
+     * TimeZone is that of the times in its messages and of its weekly
+     * summary, a name of the IANA database.
+     */
+    time_zone: string;
     updated_at_ms: number;
     updated_by?: string;
     updated_by_name?: string;
     /**
-     * WeeklySummary is when it is told what the project needs, absent for
-     * never.
+     * WeeklySummary is when it is told what the project needs, in the time zone of
+     * the channel; absent for never.
      */
     weekly_summary?: Schedule;
 }
@@ -446,6 +477,11 @@ export interface AlertChannelsPage {
      * of all projects.
      */
     server_bot: boolean;
+    /**
+     * TimeZone is that of a new channel that names none, absent when nobody
+     * chose one for the server; then it is UTC.
+     */
+    time_zone?: string;
     /** Unavailable are the kinds this server cannot send to, with the reason. */
     unavailable: Record<string, string>;
 }

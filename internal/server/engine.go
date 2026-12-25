@@ -120,7 +120,7 @@ func newAlertChannels(cfg *config.Options, db *storage.DB, settingsReg *settings
 	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
 	channels.Proxies, channels.ServerBot, channels.TelegramAPI = proxies, cfg.FeishuWebhook, cfg.TelegramAPIURL
 	channels.SMTP, channels.MailsPerHour = cfg.SMTP(), cfg.SMTPHourlyLimit
-	channels.AlertDays = settingsReg.AlertRetentionDays
+	channels.AlertDays, channels.DefaultZone = settingsReg.AlertRetentionDays, settingsReg.AlertTimeZone
 	if channels.SMTP != nil && channels.SMTP.TLS == notify.SMTPNoTLS {
 		log.L.Warn("smtp_without_tls", "address", channels.SMTP.Address, "hint", "mails can be read on the way to the mail server; --smtp-tls=starttls or implicit encrypts them")
 	}

@@ -39,7 +39,10 @@ export type ChannelKind = api.AlertChannelView["kind"];
 /** Events beyond alerts and hosts going online or offline. */
 export type ChannelEvent = api.AlertChannelView["events"][number];
 
-export type AlertChannel = Refine<api.AlertChannelView, { weekly_summary?: Schedule }>;
+export type AlertChannel = Refine<api.AlertChannelView, { weekly_summary?: ChannelSchedule }>;
+
+/** Its time zone is that of the channel. */
+export type ChannelSchedule = Omit<Schedule, "time_zone">;
 
 export type AlertsSummary = Refine<api.AlertsSummary, { by_severity: Partial<Record<Severity, number>> }>;
 

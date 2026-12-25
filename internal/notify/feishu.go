@@ -135,7 +135,11 @@ func (f *FeishuWebhook) Notify(ctx context.Context, n Notification) error {
 
 // FeishuMessage encodes n for a custom bot, signed when secret is set.
 func FeishuMessage(n Notification, secret string, now time.Time) ([]byte, error) {
-	payload := feishuPayload{MsgType: "interactive", Card: buildFeishuCard(n)}
+	return encodeFeishu(buildFeishuCard(n), secret, now)
+}
+
+func encodeFeishu(card feishuCard, secret string, now time.Time) ([]byte, error) {
+	payload := feishuPayload{MsgType: "interactive", Card: card}
 	if secret != "" {
 		payload.Timestamp = strconv.FormatInt(now.Unix(), 10)
 		payload.Sign = feishuSign(payload.Timestamp, secret)

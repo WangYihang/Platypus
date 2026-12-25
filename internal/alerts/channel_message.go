@@ -31,6 +31,12 @@ type message struct {
 	digest   weeklyreport.Digest     // what the mail shows of it
 	noReport bool                    // it could not be made
 	now      time.Time
+	zone     *time.Location
+	clock    *clock            // of lines
+	badOf    map[string]string // what is bad on the hosts that lines name, by id
+	// hostsAbout has the hosts when the message is about one or two of them and nothing
+	// else, or is nil.
+	hostsAbout []hostMessage
 }
 
 // alerts counts the alerts of the message, listed or not.
@@ -53,6 +59,8 @@ func (m message) link() (href, label string) {
 	switch {
 	case m.summary != nil:
 		return m.web + "/overview", openOverview.In(m.language)
+	case len(m.hostsAbout) == 1:
+		return m.hostsAbout[0].href, openHost.In(m.language)
 	case m.alerts() > 0:
 	case m.onOff() > 0:
 		return m.web + "/hosts", openHosts.In(m.language)
@@ -76,6 +84,9 @@ func (m message) counted(parts []string, n int, what amount) []string {
 func (m message) title() string {
 	if m.summary != nil {
 		return m.summaryTitle()
+	}
+	if len(m.hostsAbout) == 1 {
+		return m.hostsAbout[0].title
 	}
 	name := shorten(m.project.Name, 200, plain)
 	if m.test {
@@ -121,6 +132,9 @@ func (m message) text(limit int, clean func(string) string) string {
 	}
 	if m.summary != nil {
 		return m.summaryText(limit, clean)
+	}
+	if m.hostsAbout != nil {
+		return m.aboutText(limit, clean)
 	}
 	lines, rest := m.told(limit, clean)
 	if rest != "" {

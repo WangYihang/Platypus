@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -272,7 +273,7 @@ func TestAlertChannelWeeklySummary(t *testing.T) {
 		}
 		return w.SummaryNextAt
 	}
-	monday := storage.Schedule{Every: storage.EveryWeek, Weekday: "monday", At: "09:00", TimeZone: "Europe/Berlin"}
+	monday := storage.Schedule{Every: storage.EveryWeek, Weekday: "monday", At: "09:00"}
 	if v, err := update(f.roleCaller(t, "alerter", authz.AlertsManage, authz.HostsRead), AlertChannelFields{WeeklySummary: &monday}); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("without inventory:read: %+v, %v", v, err)
 	}
@@ -334,5 +335,86 @@ func TestEmailChannels(t *testing.T) {
 	meta := strings.ReplaceAll(string(log), `\`, "")
 	if !strings.Contains(meta, `"recipients_added":["c@example.com"]`) || !strings.Contains(meta, `"recipients_removed":["a@example.com"]`) {
 		t.Fatalf("audit %s", meta)
+	}
+}
+
+// The channel has the time zone, its summary has not one of its own.
+func TestAlertChannelTimeZone(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	create := func() *AlertChannelView {
+		t.Helper()
+		ch, err := f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{Project: "A", Kind: "slack", AlertChannelFields: AlertChannelFields{
+			Name: new("x"), Settings: map[string]string{"url": "https://hooks.example/x"}, WeeklySummary: &storage.Schedule{Every: storage.EveryWeek, Weekday: "monday", At: "09:00"},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ch
+	}
+	if ch := create(); ch.TimeZone != "UTC" {
+		t.Errorf("a server without one: %+v", ch)
+	}
+	f.svc.channels.DefaultZone = func() string { return "Asia/Shanghai" }
+	ch := create()
+	next := func() int64 {
+		t.Helper()
+		w, err := f.db.Alerts().Channel(ctx, ch.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w.SummaryNextAt
+	}
+	shanghai := next()
+	update := func(fields AlertChannelFields) (*AlertChannelView, error) {
+		return f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: fields})
+	}
+	v, err := update(AlertChannelFields{TimeZone: new("Asia/Tokyo")})
+	if err != nil || ch.TimeZone != "Asia/Shanghai" || v.TimeZone != "Asia/Tokyo" || (shanghai-next())%(24*3600_000) != 3600_000 {
+		t.Errorf("%+v, then %+v, %v; %d, then %d", ch, v, err, shanghai, next())
+	}
+	for _, fields := range []AlertChannelFields{{TimeZone: new("Local")}, {TimeZone: new("Berlin")}, {WeeklySummary: &storage.Schedule{Every: storage.EveryWeek, Weekday: "monday", At: "09:00", TimeZone: "UTC"}}} {
+		if v, err := update(fields); KindOf(err) != apierror.CodeInvalidArgument {
+			t.Errorf("%+v, %v", v, err)
+		}
+	}
+}
+
+// Nobody has a channel told what they may not read.
+func TestAlertChannelTellsWhatMayBeRead(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx := context.Background()
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	ch, err := f.svc.CreateAlertChannel.Do(ctx, f.callers["admin"], &CreateAlertChannelRequest{Project: "A", Kind: "slack", AlertChannelFields: AlertChannelFields{
+		Name: new("x"), Settings: map[string]string{"url": "https://hooks.example/x"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := func(name string) AlertChannelFields {
+		return AlertChannelFields{Settings: map[string]string{name: "true"}}
+	}
+	hosts := AlertChannelFields{HostEvents: new(true)}
+	for i, c := range []struct {
+		what   string
+		fields AlertChannelFields
+		may    []authz.Action
+		ok     bool
+	}{
+		{"addresses", on("addresses"), nil, false},
+		{"note", on("note"), nil, false},
+		{"people", on("people"), []authz.Action{authz.HostsRead}, false},
+		{"hosts", hosts, []authz.Action{authz.HostsRead}, false},
+		{"people", on("people"), []authz.Action{authz.ActivityRead}, true},
+		{"note", on("note"), []authz.Action{authz.HostsRead}, true},
+		{"hosts", hosts, []authz.Action{authz.HostsRead, authz.InventoryRead}, true},
+		{"hosts that are on", hosts, nil, true},
+	} {
+		caller := f.roleCaller(t, fmt.Sprint("role", i), append(c.may, authz.AlertsManage)...)
+		_, err := f.svc.UpdateAlertChannel.Do(ctx, caller, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: c.fields})
+		if c.ok != (err == nil) || err != nil && KindOf(err) != apierror.CodeForbidden {
+			t.Errorf("%s with %v: %v", c.what, c.may, err)
+		}
 	}
 }

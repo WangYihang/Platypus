@@ -32736,7 +32736,7 @@
                     }
                 },
                 "host_events": {
-                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "description": "HostEvents has the channel told of hosts that go online or offline, with\nwhat is known of them. To turn it on also needs hosts:read and\ninventory:read.",
                     "type": "boolean"
                 },
                 "language": {
@@ -32751,14 +32751,18 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. All others may have addresses, people and note, \"true\"\nfor messages about a host with its IP addresses, the names of the people who\nworked on it, and its note; people needs activity:read, the others\nhosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in the messages and of the weekly summary,\na name of the IANA database such as Europe/Berlin. A new channel that\nnames none has that of the server.",
+                    "type": "string"
+                },
                 "weekly_summary": {
-                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and\ninventory:read.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
@@ -32796,6 +32800,7 @@
                 "project_id",
                 "settings",
                 "target",
+                "time_zone",
                 "updated_at_ms"
             ],
             "properties": {
@@ -32880,6 +32885,10 @@
                     "description": "Target says where it sends to: the host of a URL, a chat id,\nor the recipients of mails.",
                     "type": "string"
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in its messages and of its weekly\nsummary, a name of the IANA database.",
+                    "type": "string"
+                },
                 "updated_at_ms": {
                     "type": "integer"
                 },
@@ -32890,7 +32899,7 @@
                     "type": "string"
                 },
                 "weekly_summary": {
-                    "description": "WeeklySummary is when it is told what the project needs, absent for\nnever.",
+                    "description": "WeeklySummary is when it is told what the project needs, in the time zone of\nthe channel; absent for never.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
@@ -32919,6 +32928,10 @@
                 "server_bot": {
                     "description": "ServerBot: the server has a bot of its own that is told of the hosts\nof all projects.",
                     "type": "boolean"
+                },
+                "time_zone": {
+                    "description": "TimeZone is that of a new channel that names none, absent when nobody\nchose one for the server; then it is UTC.",
+                    "type": "string"
                 },
                 "unavailable": {
                     "description": "Unavailable are the kinds this server cannot send to, with the reason.",
@@ -44847,7 +44860,7 @@
                     }
                 },
                 "host_events": {
-                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "description": "HostEvents has the channel told of hosts that go online or offline, with\nwhat is known of them. To turn it on also needs hosts:read and\ninventory:read.",
                     "type": "boolean"
                 },
                 "kind": {
@@ -44878,14 +44891,18 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. All others may have addresses, people and note, \"true\"\nfor messages about a host with its IP addresses, the names of the people who\nworked on it, and its note; people needs activity:read, the others\nhosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in the messages and of the weekly summary,\na name of the IANA database such as Europe/Berlin. A new channel that\nnames none has that of the server.",
+                    "type": "string"
+                },
                 "weekly_summary": {
-                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and\ninventory:read.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"

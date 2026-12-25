@@ -1,18 +1,14 @@
 package notify
 
-import (
-	"testing"
-
-	"github.com/WangYihang/Platypus/internal/storage"
-)
+import "testing"
 
 func TestSystemsAreWrittenAsInTheWebUI(t *testing.T) {
 	for platform, want := range map[string]string{"opencloudos": "OpenCloudOS", "almalinux": "AlmaLinux", "ubuntu": "Ubuntu", "": "Linux"} {
-		if got := osName(storage.HostPresence{OS: "linux", Platform: platform}); got != want {
+		if got := OSName(platform, "linux"); got != want {
 			t.Errorf("%q = %q, want %q", platform, got, want)
 		}
 	}
-	if got := osName(storage.HostPresence{}); got != "" {
+	if got := OSName("", ""); got != "" {
 		t.Errorf("an unknown system = %q", got)
 	}
 }

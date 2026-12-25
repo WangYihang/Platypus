@@ -28,17 +28,24 @@ const (
 	barkText = 2_500
 )
 
-// settingFormats are what settings must look like, such as those that go
-// into URLs and headers.
-var settingFormats = map[string]struct {
+type settingFormat struct {
 	valid *regexp.Regexp
 	is    string
-}{
+}
+
+var onOff = settingFormat{regexp.MustCompile(`^true$`), `"true", or "" for off`}
+
+// settingFormats are what settings must look like, such as those that go
+// into URLs and headers.
+var settingFormats = map[string]settingFormat{
 	settingTopic:        {regexp.MustCompile(`^[-_A-Za-z0-9]{1,64}$`), "1 to 64 letters, digits, - and _"},
 	settingToken:        {regexp.MustCompile(`^[!-~]{1,500}$`), "a token without spaces"},
 	settingDeviceKey:    {regexp.MustCompile(`^[-_A-Za-z0-9]{1,200}$`), "the key that the Bark app shows"},
-	SettingHostDetails:  {regexp.MustCompile(`^true$`), `"true", or "" for off`},
-	SettingWeeklyReport: {regexp.MustCompile(`^true$`), `"true", or "" for off`},
+	SettingHostDetails:  onOff,
+	SettingWeeklyReport: onOff,
+	SettingAddresses:    onOff,
+	SettingPeople:       onOff,
+	SettingNote:         onOff,
 }
 
 // priority is what a push service calls the severities.

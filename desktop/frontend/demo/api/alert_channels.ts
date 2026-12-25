@@ -11,7 +11,7 @@ import { P, Refusal, type Routes } from "./server";
 
 const made = (STARTED + 3 * DAY + 512) * 1000;
 const phones = perProject(({ id, channel }): api.AlertChannelView => ({
-    id: "channel-phone", project_id: id, kind: "ntfy", name: channel, language: language(), enabled: true, events: ["host.pending"], host_events: false, settings: ["server", "topic"], target: "ntfy.example.com", created_at_ms: made, updated_at_ms: made,
+    id: "channel-phone", project_id: id, kind: "ntfy", name: channel, language: language(), time_zone: "Asia/Shanghai", enabled: true, events: ["host.pending"], host_events: false, settings: ["server", "topic"], target: "ntfy.example.com", created_at_ms: made, updated_at_ms: made,
     updated_by: USER.id, updated_by_name: USER.username,
 }));
 
@@ -27,9 +27,9 @@ export const alertChannelRoutes: Routes = {
     [`GET ${P}/alert_channels`]: ({ at }): api.AlertChannelsPage => ({ channels: [{ ...phones(at.project), last_ok_at_ms: deliveries(at.project)[0]?.finished_at_ms }], server_bot: false, unavailable: {} }),
     [`GET ${P}/alert_channels/:channel/deliveries`]: ({ at }): api.AlertChannelDeliveriesPage => ({ deliveries: deliveries(at.project) }),
     [`PATCH ${P}/alert_channels/:channel`]: async (c) => {
-        const { enabled, name, events, weekly_summary } = await c.json<api.AlertChannelFields>();
+        const { enabled, name, events, time_zone, weekly_summary } = await c.json<api.AlertChannelFields>();
         const phone = phones(c.at.project);
-        return Object.assign(phone, { enabled: enabled ?? phone.enabled, name: name ?? phone.name, events: events ?? phone.events, weekly_summary: weekly_summary ? (weekly_summary.every ? weekly_summary : undefined) : phone.weekly_summary });
+        return Object.assign(phone, { enabled: enabled ?? phone.enabled, name: name ?? phone.name, events: events ?? phone.events, time_zone: time_zone ?? phone.time_zone, weekly_summary: weekly_summary ? (weekly_summary.every ? weekly_summary : undefined) : phone.weekly_summary });
     },
     [`POST ${P}/alert_channels`]: nothingIsSent,
     [`DELETE ${P}/alert_channels/:channel`]: nothingIsSent,
