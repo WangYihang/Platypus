@@ -484,13 +484,26 @@
             "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
             "name": "db-fra-01",
             "disk": "/var",
-            "percent": 96
+            "percent": 96,
+            "full_on": "2026-12-24"
           },
           {
             "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
             "name": "web-fra-01",
             "disk": "/",
             "percent": 91
+          }
+        ]
+      },
+      "disks_filling": {
+        "count": 1,
+        "first": [
+          {
+            "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+            "name": "mes-01",
+            "disk": "/var/lib/pgsql",
+            "percent": 87,
+            "full_on": "2026-12-28"
           }
         ]
       },

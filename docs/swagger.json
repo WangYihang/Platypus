@@ -10106,7 +10106,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -30820,6 +30820,10 @@
                 },
                 "window_min": {
                     "type": "integer"
+                },
+                "within_days": {
+                    "description": "WithinDays is how many days ahead a disk must be full.",
+                    "type": "integer"
                 }
             }
         },
@@ -30841,7 +30845,7 @@
                     }
                 },
                 "found": {
-                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above\nthe limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
+                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above\nthe limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
                     "type": "integer"
                 },
                 "from_ms": {
@@ -34947,6 +34951,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -35106,6 +35111,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -37372,6 +37378,30 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.DiskForecast": {
+            "type": "object",
+            "required": [
+                "full_on",
+                "growth_per_day",
+                "mountpoint",
+                "used_percent"
+            ],
+            "properties": {
+                "full_on": {
+                    "description": "FullOn is a date and no time: the same one for all readers.",
+                    "type": "string"
+                },
+                "growth_per_day": {
+                    "type": "number"
+                },
+                "mountpoint": {
+                    "type": "string"
+                },
+                "used_percent": {
+                    "type": "number"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceDeleted": {
             "type": "object",
             "required": [
@@ -38344,6 +38374,9 @@
             "properties": {
                 "device": {
                     "type": "string"
+                },
+                "forecast": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskForecast"
                 },
                 "inodes": {
                     "type": "integer"
@@ -39730,6 +39763,7 @@
         "github_com_WangYihang_Platypus_internal_operations.HostMetrics": {
             "type": "object",
             "required": [
+                "disk_forecasts",
                 "host_id",
                 "oom_kills",
                 "points",
@@ -39740,6 +39774,13 @@
                 "until"
             ],
             "properties": {
+                "disk_forecasts": {
+                    "description": "DiskForecasts is about now, whatever since and until are.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskForecast"
+                    }
+                },
                 "host_id": {
                     "type": "string"
                 },
@@ -47403,6 +47444,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -47457,6 +47499,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",

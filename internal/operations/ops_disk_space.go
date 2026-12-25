@@ -59,6 +59,7 @@ type HostDiskSpace struct {
 type FileSystemSpace struct {
 	DiskSpaceFileSystem
 	LastSearch *DiskSpaceSearched `json:"last_search,omitempty" jsonschema:"Absent when it was never searched."`
+	Forecast   *DiskForecast      `json:"forecast,omitempty" jsonschema:"When it will be full, about. Absent when it will not be within 14 days, or when that is not known."`
 }
 
 // DiskSpaceFileSystem is a file system as the host reported it.
@@ -201,16 +202,19 @@ func (s *Service) getHostDiskSpace(ctx context.Context, c *Call, req *HostDiskSp
 	if err != nil {
 		return nil, diskSpaceDBError(err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, diskSpaceListWait)
+	asking, cancel := context.WithTimeout(ctx, diskSpaceListWait)
 	defer cancel()
-	reply, err := s.askDiskSpace(ctx, c, "", nil)
+	reply, err := s.askDiskSpace(asking, c, "", nil)
 	if err != nil {
 		out.Unavailable = &apierror.Body{Error: err.Error(), Code: KindOf(err)}
 	}
 	for _, fs := range reply.GetFileSystems().GetFileSystems() {
 		out.FileSystems = append(out.FileSystems, FileSystemSpace{DiskSpaceFileSystem: diskSpaceFileSystem(fs)})
 	}
-	return out, addLastSearches(out, stored)
+	if err := addLastSearches(out, stored); err != nil {
+		return nil, err
+	}
+	return out, s.addForecasts(ctx, out)
 }
 
 // addLastSearches notes the last search of each file system. When the host

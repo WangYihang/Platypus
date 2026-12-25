@@ -17,6 +17,7 @@ import { written } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
 
+import DiskForecastLine from "../DiskForecastLine";
 import { HostActionButton } from "../HostContext";
 import type { PluginUIProps } from "../plugins/registry";
 import Result from "./Result";
@@ -96,6 +97,7 @@ function FileSystem({ projectID, hostID, fs, blocked, choose }: Props) {
                     />
                 </span>
             </div>
+            {fs.forecast && <DiskForecastLine of={fs.forecast} />}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3 text-sm">
                 {search.progress ? (
                     <>

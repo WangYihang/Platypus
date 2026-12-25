@@ -36,6 +36,8 @@ type HostMetrics struct {
 	Recording bool               `json:"recording" jsonschema:"False when recording usage is switched off for the host."`
 	Points    []HostMetricsPoint `json:"points"`
 	OomKills  []OomKill          `json:"oom_kills" jsonschema:"Processes the kernel ended for lack of memory, the newest first, at most 100."`
+	// DiskForecasts is about now, whatever since and until are.
+	DiskForecasts []DiskForecast `json:"disk_forecasts" jsonschema:"The disks that will be full within 14 days, the first to be full first. Most disks have no estimate: they need 17 days of steady growth."`
 }
 
 // HostMetricsPoint is one step. What the host did not report is absent.
@@ -104,10 +106,14 @@ func (s *Service) hostMetrics(ctx context.Context, c *Call, req *HostMetricsRequ
 	if err != nil {
 		return nil, err
 	}
+	forecasts, err := s.diskForecasts(ctx, c.Host.ID, now)
+	if err != nil {
+		return nil, err
+	}
 	out := &HostMetrics{
 		HostID: c.Host.ID, Since: since.Unix(), Until: until.Unix(), StepSeconds: int64(step / time.Second),
 		Supported: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureHostMetrics),
-		Recording: every > 0, Points: []HostMetricsPoint{}, OomKills: kills,
+		Recording: every > 0, Points: []HostMetricsPoint{}, OomKills: kills, DiskForecasts: forecasts,
 	}
 	for _, u := range storage.CondenseUsage(rows, step) {
 		out.Points = append(out.Points, metricsPoint(u))

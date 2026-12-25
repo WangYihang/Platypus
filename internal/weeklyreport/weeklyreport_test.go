@@ -20,7 +20,8 @@ func week() *Report {
 	checked := ago(0, 5)
 	r := &Report{
 		Project: "商城生产环境", ServerVersion: "v2.2.0", From: ago(7, 0), To: to, Zone: zone, Hosts: 18,
-		Disks: []Disk{{"db-fra-01", "/var", 96, n(88)}, {"web-fra-01", "/", 91, n(90)}},
+		Disks:   []Disk{{"db-fra-01", "/var", 96, n(88), time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC)}, {"web-fra-01", "/", 91, n(90), time.Time{}}},
+		Filling: []Disk{{"mes-01", "/var/lib/pgsql", 87, n(72), time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)}},
 		Updates: []Updates{
 			{"web-ams-01", 23, n(61), checked}, {"db-sjc-01", 18, n(44), checked}, {"mail-fra-01", 4, n(12), checked},
 			{"git-fra-01", 2, n(9), checked}, {"wiki-fra-01", 1, nil, checked},
@@ -66,6 +67,7 @@ func TestLargeProject(t *testing.T) {
 	for i := range 10_000 {
 		name := strings.Repeat("很长的名称", 18) + strconv.Itoa(i)
 		r.Disks = append(r.Disks, Disk{Host: name, Path: "/" + name, Percent: 95})
+		r.Filling = append(r.Filling, r.Disks[len(r.Disks)-1])
 		r.Updates = append(r.Updates, Updates{Host: name, Security: 5})
 		r.Offline = append(r.Offline, Offline{Host: name, LastSeenAt: r.From})
 		r.NoData = append(r.NoData, NoData{Host: name, Disks: true})

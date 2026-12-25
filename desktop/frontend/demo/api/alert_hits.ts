@@ -7,6 +7,7 @@ import { DAY, HOUR, MINUTE, OPENED, iso, now } from "../world/time";
 import { backupProblems } from "./backups";
 import { failedServices } from "./collected";
 import { changesOf } from "./file_integrity";
+import { forecasts } from "./forecast";
 import { hardwareProblems } from "./hardware";
 import { latestFindings } from "./scans";
 
@@ -75,8 +76,20 @@ const failures: Finder = (h, { failures: least = 50, window_min = 10 }) => {
     }];
 };
 
+/** The server looks once a day. A disk that is nearly full has an alert of the other rule. */
+const filling: Finder = (h, { within_days = 7 }) =>
+    forecasts(h).filter((f) => f.days <= within_days && f.used_percent < 90).map((f) => {
+        const [percent, points] = [f.used_percent.toFixed(0), f.growth_per_day.toFixed(1)];
+        return {
+            id: f.mountpoint, since: Math.floor(OPENED / DAY) * DAY + 31 * MINUTE, title: `Disk ${f.mountpoint} will be full around ${f.full_on}`,
+            detail: `${percent}% used, and ${points} percentage points more each day over the last 17 days.`,
+            texts: { title: say("disk_filling", { disk: f.mountpoint, date: f.full_on }), detail: say("disk_growth", { percent, points, days: "17" }) },
+        };
+    });
+
 const FINDERS: Partial<Record<AlertKind, Finder>> = {
     usage_high: usage,
+    disk_filling: filling,
     login_failures: failures,
     service_failed: (h) => failedServices(h).map((s) => ({ id: s.name, since: s.since + 5 * MINUTE, ...problem("services.service_failed", "Service failed", s.name, `exit code ${s.exitCode}`) })),
     host_offline: (h, { offline_min = 15 }) =>

@@ -264,6 +264,11 @@
         "usedMost": "Used most",
         "lessFull": "Less full: "
     },
+    "forecast": {
+        "inDays_one": "At the rate of the last 17 days, <mono>{{mount}}</mono> will be full <soon>in about {{count}} day</soon> <date>(around {{date}}).</date>",
+        "inDays_other": "At the rate of the last 17 days, <mono>{{mount}}</mono> will be full <soon>in about {{count}} days</soon> <date>(around {{date}}).</date>",
+        "now": "At the rate of the last 17 days, <mono>{{mount}}</mono> will be full <soon>within a day</soon>."
+    },
     "info": {
         "cores_one": "{{count}} logical core",
         "cores_other": "{{count}} logical cores",

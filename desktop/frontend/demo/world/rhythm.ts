@@ -71,3 +71,15 @@ export function written(at: number): number {
     const hours = (at % DAY) / HOUR;
     return Math.floor(at / DAY) + (hours < 7 ? 0.05 * (hours / 7) : hours < 19 ? 0.05 + (0.85 * (hours - 7)) / 12 : 0.9 + (0.1 * (hours - 19)) / 5);
 }
+
+/** More is written on some days than on others, about 1 on average and least at the weekend. */
+const share = (day: number) => ([2, 3].includes(day % 7) ? 0.5 : 1.2) * (0.8 + 0.4 * hash(11, day));
+const FIRST = 20_000;
+const sums = [0];
+
+/** How much data has been added, in days' worth. It never shrinks. */
+export function grown(at: number): number {
+    const day = Math.floor(at / DAY);
+    while (sums.length <= day - FIRST) sums.push(sums.at(-1)! + share(FIRST + sums.length - 1));
+    return (sums[day - FIRST] ?? 0) + share(day) * (written(at) - day);
+}

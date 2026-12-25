@@ -13,6 +13,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
   known from the upgrade of the server on, and why they changed from that of their agents on. See
   [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`. Migration 000147.
+- (hosts, alerts) **When a disk will be full** (#670): *Usage* and *Disk space* of a host say it for a disk that has grown
+  steadily for 17 days and will be full within 14. The new built-in rule *Disk filling up* (`disk_filling`) is **on** in all projects: it
+  looks once a day and alerts 7 days before (`within_days`, 1 to 14). After the upgrade such disks can alert at once; no channel gets it until you choose one in the rule.
+  The weekly summary, its mail and its PDF have the disks and the dates. API: `disk_forecasts` in the usage of a host, `forecast` of a file system in its
+  disk space, `disks_filling` and `full_on` in the webhook of the summary. No migration. See [the guide](docs/hosts.md#when-a-disk-will-be-full).
+
+### Changed (v2.4.0)
+
+- (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
 
 ## v2.3.0 (Unreleased)
 

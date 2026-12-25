@@ -185,17 +185,52 @@ func scanUsage(row rowScanner, first ...any) (u HostUsage, err error) {
 		}
 	}
 	if disks.Valid {
-		if err := json.Unmarshal([]byte(disks.String), &u.Disks); err != nil {
+		if u.Disks, err = decodeDisks(disks.String); err != nil {
 			return u, err
-		}
-		for mount := range u.Disks {
-			u.Disks[mount] /= diskScale
 		}
 	}
 	if services.Valid {
 		u.Services, err = decodeServices(services.String)
 	}
 	return u, err
+}
+
+// DiskHours returns the hours of hostIDs from since on, by host id, the oldest
+// first. They have only the disks.
+func (r *HostUsageRepo) DiskHours(ctx context.Context, hostIDs []string, since time.Time) (map[string][]HostUsage, error) {
+	in, args := inList(hostIDs)
+	//nolint:gosec // G202: placeholders
+	rows, err := r.db.QueryContext(ctx, `SELECT host_id, at_unix, disks FROM host_metrics_hours
+		WHERE host_id IN (`+in+`) AND at_unix >= ? AND disks IS NOT NULL ORDER BY host_id, at_unix`, append(args, since.Unix())...)
+	if err != nil {
+		return nil, fmt.Errorf("host usage: disks: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := make(map[string][]HostUsage, len(hostIDs))
+	for rows.Next() {
+		var id, disks string
+		var at int64
+		if err := rows.Scan(&id, &at, &disks); err != nil {
+			return nil, fmt.Errorf("host usage: disks: %w", err)
+		}
+		u := HostUsage{At: time.Unix(at, 0).UTC()}
+		if u.Disks, err = decodeDisks(disks); err != nil {
+			return nil, fmt.Errorf("host usage: disks: %w", err)
+		}
+		out[id] = append(out[id], u)
+	}
+	return out, rows.Err()
+}
+
+func decodeDisks(raw string) (map[string]float64, error) {
+	var disks map[string]float64
+	if err := json.Unmarshal([]byte(raw), &disks); err != nil {
+		return nil, err
+	}
+	for mount := range disks {
+		disks[mount] /= diskScale
+	}
+	return disks, nil
 }
 
 // Latest returns the newest minute of each of hostIDs that has one since

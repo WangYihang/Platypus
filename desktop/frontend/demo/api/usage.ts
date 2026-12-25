@@ -4,6 +4,7 @@ import type { Host } from "../world/host";
 import { outside } from "../world/paths";
 import { hash } from "../world/random";
 import { DAY, HOUR, MB, now } from "../world/time";
+import { forecastsOf } from "./forecast";
 import { HOST, type Routes, hostOf } from "./server";
 
 /** The average and the highest over the time of a point. */
@@ -46,7 +47,7 @@ export function usage(h: Host, since: number, until: number): api.HostMetrics {
             disks: Object.fromEntries(used.map(({ disk, now }) => [outside(disk.mountpoint), (h.files.usedAt(disk, time, now) / disk.total) * 100])),
         });
     }
-    return { host_id: h.id, since, until, step_seconds: step, supported: true, recording: h.online, points, oom_kills: [] };
+    return { host_id: h.id, since, until, step_seconds: step, supported: true, recording: h.online, points, oom_kills: [], disk_forecasts: forecastsOf(h) };
 }
 
 export const usageRoutes: Routes = {

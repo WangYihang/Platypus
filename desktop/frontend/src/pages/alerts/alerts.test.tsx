@@ -160,6 +160,7 @@ describe("<AlertRulePreview>", () => {
     it.each([
         ["host_offline", {}, "1 host offline that long now"],
         ["usage_high", {}, "1 alert now on 1 host"],
+        ["disk_filling", { found: 2 }, "2 disks that will be full by then on 1 host"],
         ["finding_new", { found: 4, hosts: 2 }, "4 findings of that severity now on 2 hosts"],
         ["host_health", {}, "1 problem of that severity now on 1 host"],
         ["backup_problem", { found: 1 }, "1 problem of that severity now on 1 host"],

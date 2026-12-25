@@ -65,6 +65,13 @@ describe("<DiskSpaceView>", () => {
         expect(await screen.findByText(/Reads the names and sizes of all files on/)).toHaveTextContent("Not searched yet");
         expect(screen.getByRole("combobox", { name: "File system" })).toHaveTextContent("/ 96%");
         expect(authFetch).not.toHaveBeenCalled();
+        expect(screen.queryByTestId("disk-forecast")).not.toBeInTheDocument();
+    });
+
+    it("says when the chosen file system will be full", async () => {
+        server([{ ...root, forecast: { mountpoint: "/", full_on: "2099-12-31", used_percent: 96, growth_per_day: 0.5 } }, data]);
+        show();
+        expect(await screen.findByTestId("disk-forecast")).toHaveTextContent("/ will be full in about");
     });
 
     it("shows the last result with how long it took, and opens directories", async () => {
