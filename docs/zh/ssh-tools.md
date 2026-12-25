@@ -71,6 +71,8 @@ $ ssh web-01
 不带终端的命令用 UTF-8 读取和输出。如果在命令里再启动一个 PowerShell，例如
 `ssh win-01 'powershell -File x.ps1'`，而脚本会用管道把文本传给程序，请在脚本开头加上
 `[Console]::InputEncoding = New-Object Text.UTF8Encoding $false`，否则 Windows PowerShell 会在文本前加上字节顺序标记（BOM）。有的程序总是用别的编码输出，这种内容不会转换；文件和其他字节会原样传输。
+出错后（例如用了 `Write-Error`），PowerShell 可能会显示你没有写过的行，例如 `$platypus_ok = $?`：
+这是 Platypus 为了编码和退出码加在命令前后的内容。
 
 VS Code 在 Windows Server 2022 上打开过文件夹。它只等几秒钟，让自己的服务端在主机上启动。
 我们的测试机非常慢，几秒钟不够，把这个时限调大后才能使用。VS Code 在 Windows 上会查找名为 `sshd` 的进程，所以 agent 用数据目录中的

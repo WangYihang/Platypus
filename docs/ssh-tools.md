@@ -78,7 +78,8 @@ you install one. A role that names a user of the hosts is refused, as for termin
 Commands without a terminal read and write UTF-8. If you start another PowerShell in one, as
 `ssh win-01 'powershell -File x.ps1'`, begin its script with `[Console]::InputEncoding = New-Object Text.UTF8Encoding $false`
 if it pipes text into programs: else Windows PowerShell puts a byte-order mark before it. A program that always writes in another encoding
-is not converted, and files and other bytes arrive as they are.
+is not converted, and files and other bytes arrive as they are. After an error, as from `Write-Error`, PowerShell may show
+lines that you did not write, such as `$platypus_ok = $?`: Platypus puts them around the command, for the encoding and the exit code.
 
 VS Code opened a folder on Windows Server 2022. It waits only a few seconds for its server on the host to start.
 Our test machine was very slow and took longer, so it worked only after we raised that limit. VS Code looks on Windows for a process with the name `sshd`, so the agent runs a
