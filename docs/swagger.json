@@ -23468,7 +23468,7 @@
                     "name": "/var/log/nginx/error.log",
                     "selector": "tag=web",
                     "since": "2026-01-31T07:00:00Z",
-                    "source": "journal",
+                    "source": "file",
                     "text": "A-10023",
                     "until": "2026-01-31T08:00:00Z"
                 },
@@ -48959,7 +48959,8 @@
                         "journal",
                         "file",
                         "container"
-                    ]
+                    ],
+                    "example": "file"
                 },
                 "text": {
                     "type": "string",

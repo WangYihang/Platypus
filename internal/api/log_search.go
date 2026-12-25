@@ -14,7 +14,7 @@ type logSearchBody struct {
 	// Selector is how the hosts were chosen, for the activity log only.
 	Selector string `json:"selector,omitempty" example:"tag=web"`
 	Text     string `json:"text" binding:"required" example:"A-10023"`
-	Source   string `json:"source" binding:"required" enums:"journal,file,container"`
+	Source   string `json:"source" binding:"required" enums:"journal,file,container" example:"file"`
 	// Name is a service of the journal (may be empty), the path of a file, or the
 	// name of a container.
 	Name  string    `json:"name,omitempty" example:"/var/log/nginx/error.log"`
