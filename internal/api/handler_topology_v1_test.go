@@ -330,7 +330,7 @@ func TestTopologyV1_History(t *testing.T) {
 	if l := got.Links[1]; l.End != "" || l.HostID != host.ID {
 		t.Errorf("second link %+v", l)
 	}
-	for _, bad := range []string{"from=yesterday", "from=2026-05-01T04:00:00Z&to=2026-05-01T03:00:00Z"} {
+	for _, bad := range []string{"from=yesterday", "from=0100-01-01T00:00:00Z", "from=2026-05-01T04:00:00Z&to=2026-05-01T03:00:00Z"} {
 		if w := get(bad); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d, want 400", bad, w.Code)
 		}

@@ -28,6 +28,9 @@ type TopologyResult struct {
 	// ThroughAnother holds the hosts, by agent id, whose link goes or went through
 	// one that the caller does not see.
 	ThroughAnother map[string]bool
+	// Waiting holds the hosts, by id, that have not connected again since the
+	// server stopped, and still may: they are not offline for that.
+	Waiting map[string]bool
 	// Usage is what those hosts use now, by host id: see currentUsage.
 	Usage map[string]*HostUsageNow
 }
@@ -74,6 +77,9 @@ func (s *Service) topology(ctx context.Context, c *Call, req *ProjectRequest) (*
 	if out.Usage, err = s.currentUsage(ctx, online, now); err != nil {
 		return nil, err
 	}
+	if out.Waiting, err = s.waitingHosts(ctx, reach, req.Project, now); err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read who waits for the server", Err: err}
+	}
 	ways, err := s.db.Relay().Ways(ctx, req.Project)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read how hosts are connected", Err: err}
@@ -89,6 +95,28 @@ func (s *Service) topology(ctx context.Context, c *Call, req *ProjectRequest) (*
 			out.ThroughAnother[w.AgentID] = true
 		default:
 			out.Through[w.AgentID] = w.Next
+		}
+	}
+	return out, nil
+}
+
+// backWithin is how long a host may take to connect again after a stop, from
+// when the first one is back, or from the start of the server if none is. The
+// web has the same time for the past (past/stops.ts).
+const backWithin = time.Minute
+
+func (s *Service) waitingHosts(ctx context.Context, reach storage.HostReach, project string, now time.Time) (map[string]bool, error) {
+	since, err := s.db.Sessions().WaitingSince(ctx, reach, project)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for id, back := range since {
+		if back == nil {
+			back = &s.started
+		}
+		if now.Sub(*back) < backWithin {
+			out[id] = true
 		}
 	}
 	return out, nil

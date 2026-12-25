@@ -23,7 +23,7 @@ const (
 	EndedByServer = "server" // the server stopped, and may say so late
 )
 
-// Begin inserts a session, and ends the others of its host when its agent heard
+// Begin inserts a session, and ends the earlier ones of its host when its agent heard
 // the server last: a host has one link, and an agent notices a silence long
 // before the server does.
 func (r *SessionRepo) Begin(ctx context.Context, s *Session, way SessionWay) error {
@@ -32,19 +32,23 @@ func (r *SessionRepo) Begin(ctx context.Context, s *Session, way SessionWay) err
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	lost := s.ConnectedAt.Add(-max(way.Quiet, 0)).UTC()
+	start := s.ConnectedAt.UTC()
+	lost := start.Add(-max(way.Quiet, 0))
 	var last time.Time
-	err = tx.QueryRowContext(ctx, `SELECT connected_at FROM sessions WHERE host_id = ? ORDER BY connected_at DESC, id DESC LIMIT 1`, s.HostID).Scan(&last)
+	err = tx.QueryRowContext(ctx, `SELECT connected_at FROM sessions WHERE host_id = ? AND connected_at <= ? ORDER BY connected_at DESC, id DESC LIMIT 1`, s.HostID, start).Scan(&last)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 	if last.After(lost) { // no word about the links before
 		lost = last.UTC()
 	}
+	// This one may be late, so what began after it is not ended. What is open is
+	// among the last: the host may have very many rows.
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE sessions SET disconnected_at = ?,
 		       ended_by = CASE WHEN ended_by = '`+EndedByServer+`' THEN ended_by ELSE '`+EndedByAgent+`' END
-		 WHERE host_id = ? AND (disconnected_at IS NULL OR disconnected_at > ?)`, lost, s.HostID, lost); err != nil {
+		 WHERE id IN (SELECT id FROM sessions WHERE host_id = ? AND connected_at <= ? ORDER BY connected_at DESC, id DESC LIMIT 100)
+		   AND (disconnected_at IS NULL OR disconnected_at > ?)`, lost, s.HostID, start, lost); err != nil {
 		return err
 	}
 	if err := r.insert(ctx, tx, s); err != nil {

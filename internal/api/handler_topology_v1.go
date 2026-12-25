@@ -85,8 +85,11 @@ type topologyMachine struct {
 	ProjectID string `json:"project_id"`
 	Hostname  string `json:"hostname,omitempty"`
 	// PrimaryAlias, Online and ApprovalStatus are those of the host list.
-	PrimaryAlias   string           `json:"primary_alias,omitempty"`
-	Online         bool             `json:"online"`
+	PrimaryAlias string `json:"primary_alias,omitempty"`
+	Online       bool   `json:"online"`
+	// Waiting: it is not online as the server had stopped, and has a minute to
+	// connect again from when the first host was back.
+	Waiting        bool             `json:"waiting,omitempty"`
 	ApprovalStatus string           `json:"approval_status" enums:"approved,pending,rejected"`
 	MachineID      string           `json:"machine_id,omitempty"`
 	OS             string           `json:"os,omitempty"`
@@ -177,6 +180,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	for _, host := range res.Hosts {
 		machine := topologyMachineOf(host, res.LiveSessions[host.ID])
 		machine.Online = host.AgentID != "" && res.Linked[host.AgentID]
+		machine.Waiting = !machine.Online && res.Waiting[host.ID]
 		machine.Usage = res.Usage[host.ID]
 		snap.Machines = append(snap.Machines, machine)
 	}

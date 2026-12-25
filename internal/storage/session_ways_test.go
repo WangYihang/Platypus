@@ -68,6 +68,29 @@ func TestSessions_Begin(t *testing.T) {
 	if rev() == before {
 		t.Error("open pages do not hear of another way")
 	}
+
+	// Its server could not store it at once: what began since is not over.
+	begin("late", 350, storage.SessionWay{})
+	check("after", 350, storage.EndedByAgent, "")
+	if n := countRows(t, db, `SELECT COUNT(*) FROM sessions WHERE id = 'last' AND disconnected_at IS NULL`); n != 1 {
+		t.Error("a link that began earlier ended a later one")
+	}
+
+	if n, err := db.Sessions().DeleteClosedBeyond(ctx, 2); err != nil || n != 2 {
+		t.Errorf("deleted %d, %v; want 2", n, err)
+	}
+	// Four are left: two that ended last, and those that are open.
+	if n := countRows(t, db, `SELECT COUNT(*) FROM sessions WHERE id IN ('unknown', 'after', 'last', 'late')`); n != 4 {
+		t.Errorf("%d of the newest are left, want 4", n)
+	}
+}
+
+func countRows(t *testing.T, db *storage.DB, q string) (n int) {
+	t.Helper()
+	if err := db.QueryRowContext(context.Background(), q).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func seedAgentHost(t *testing.T, db *storage.DB, projectID, name string) (id string) {

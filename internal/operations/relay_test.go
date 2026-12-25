@@ -418,6 +418,16 @@ func TestRelayReported(t *testing.T) {
 	}
 }
 
+// An agent that says it is behind itself has not said behind whom.
+func TestReported_BehindItself(t *testing.T) {
+	for next, want := range map[string]string{"me": "", "other": "other"} {
+		l := &AgentLink{agent: authz.Agent{AgentID: "me"}, relay: &link.HelloRelay{Next: next}}
+		if _, got := l.reported(""); got != want || l.way().Through != want {
+			t.Errorf("next %q is %q, and %q in the past; want %q", next, got, l.way().Through, want)
+		}
+	}
+}
+
 // Of many hosts an agent is told of those near it, those in use and some more.
 func TestRelayHostsFor_Many(t *testing.T) {
 	p := &storage.RelayProject{}

@@ -20,6 +20,9 @@ type topologyHistory struct {
 	// Counts is set if more than 5000 links began: how many in each of 300 equal
 	// parts of the time. Links has only those from before then; ask for less time.
 	Counts []int `json:"counts,omitempty"`
+	// Cut are the hosts that began more than 200 links in the time. Links has only
+	// the newest 200 of each, and nothing of these hosts from before.
+	Cut []string `json:"cut,omitempty"`
 }
 
 type pastLink struct {
@@ -52,7 +55,7 @@ type pastLink struct {
 // @Produce     json
 // @Param       pid  path  string true  "Project ID"
 // @Param       from query string false "RFC3339; default: a day before to"
-// @Param       to   query string false "RFC3339; default: now"
+// @Param       to   query string false "RFC3339; default: now. At most 400 days after from"
 // @Success     200 {object} topologyHistory
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "missing hosts:read"
@@ -88,7 +91,7 @@ func (h *TopologyHandler) GetHistory(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	out.Networks, out.Counts = res.Networks, res.Counts
+	out.Networks, out.Counts, out.Cut = res.Networks, res.Counts, res.Cut
 	for _, l := range res.Links {
 		out.Links = append(out.Links, pastLinkOf(l))
 	}

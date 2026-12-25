@@ -17426,6 +17426,13 @@ definitions:
         items:
           type: integer
         type: array
+      cut:
+        description: |-
+          Cut are the hosts that began more than 200 links in the time. Links has only
+          the newest 200 of each, and nothing of these hosts from before.
+        items:
+          type: string
+        type: array
       from:
         type: string
       links:
@@ -17526,6 +17533,11 @@ definitions:
         description: |-
           Usage is what the host uses now. Absent while it is offline and when
           its usage is not recorded.
+      waiting:
+        description: |-
+          Waiting: it is not online as the server had stopped, and has a minute to
+          connect again from when the first host was back.
+        type: boolean
     required:
     - approval_status
     - fingerprint
@@ -38700,7 +38712,7 @@ paths:
         in: query
         name: from
         type: string
-      - description: 'RFC3339; default: now'
+      - description: 'RFC3339; default: now. At most 400 days after from'
         in: query
         name: to
         type: string

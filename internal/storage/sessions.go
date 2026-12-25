@@ -174,6 +174,37 @@ func (r *SessionRepo) DeleteClosedOlderThan(ctx context.Context, cutoff time.Tim
 	return res.RowsAffected()
 }
 
+// MaxSessionsOfHost is how many closed sessions of one host are kept, however
+// short they are: those of a month in which it connects every four minutes.
+const MaxSessionsOfHost = 10_000
+
+// DeleteClosedBeyond removes the oldest closed sessions of the hosts that have
+// more than most, and returns how many it deleted.
+func (r *SessionRepo) DeleteClosedBeyond(ctx context.Context, most int) (deleted int64, err error) {
+	hosts, err := relayRows(ctx, r.db, func(rows *sql.Rows) (id string, err error) {
+		err = rows.Scan(&id)
+		return id, err
+	}, `SELECT host_id FROM sessions WHERE disconnected_at IS NOT NULL GROUP BY host_id HAVING COUNT(*) > ?`, most)
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range hosts {
+		res, err := r.db.ExecContext(ctx, `
+			DELETE FROM sessions WHERE host_id = ? AND disconnected_at IS NOT NULL AND disconnected_at <= (
+			       SELECT disconnected_at FROM sessions WHERE host_id = ? AND disconnected_at IS NOT NULL
+			        ORDER BY disconnected_at DESC, id DESC LIMIT 1 OFFSET ?)`, id, id, most)
+		if err != nil {
+			return deleted, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return deleted, err
+		}
+		deleted += n
+	}
+	return deleted, nil
+}
+
 // SessionEnd is when the link of a session ended, and who said so, one of
 // EndedBy….
 type SessionEnd struct {

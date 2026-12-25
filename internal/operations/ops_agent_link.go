@@ -412,7 +412,7 @@ func (l *AgentLink) way() (w storage.SessionWay) {
 	if l.relay == nil {
 		return w
 	}
-	_, w.Through = relayReported(l.relay, "")
+	_, w.Through = l.reported("")
 	if slices.Contains(link.Lefts, l.relay.Why) {
 		w.Why = l.relay.Why
 	}

@@ -8210,6 +8210,11 @@ export interface TopologyHistory {
      * parts of the time. Links has only those from before then; ask for less time.
      */
     counts?: number[];
+    /**
+     * Cut are the hosts that began more than 200 links in the time. Links has only
+     * the newest 200 of each, and nothing of these hosts from before.
+     */
+    cut?: string[];
     from: string;
     /**
      * Links are the last one that each host had begun before from, and those that
@@ -8262,6 +8267,11 @@ export interface TopologyMachine {
      * its usage is not recorded.
      */
     usage?: HostUsageNow;
+    /**
+     * Waiting: it is not online as the server had stopped, and has a minute to
+     * connect again from when the first host was back.
+     */
+    waiting?: boolean;
 }
 
 export interface TopologyNode {

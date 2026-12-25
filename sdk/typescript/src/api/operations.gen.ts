@@ -5147,7 +5147,7 @@ export interface StopContainerQuery {
 export interface TopologyHistoryQuery {
     /** RFC3339; default: a day before to */
     from?: string;
-    /** RFC3339; default: now */
+    /** RFC3339; default: now. At most 400 days after from */
     to?: string;
 }
 

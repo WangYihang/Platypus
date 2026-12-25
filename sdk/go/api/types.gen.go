@@ -7765,7 +7765,10 @@ type TopologyHistory struct {
 	// Counts is set if more than 5000 links began: how many in each of 300 equal
 	// parts of the time. Links has only those from before then; ask for less time.
 	Counts []int64 `json:"counts,omitzero"`
-	From   string  `json:"from"`
+	// Cut are the hosts that began more than 200 links in the time. Links has only
+	// the newest 200 of each, and nothing of these hosts from before.
+	Cut  []string `json:"cut,omitzero"`
+	From string   `json:"from"`
 	// Links are the last one that each host had begun before from, and those that
 	// began until to, by host and then by time.
 	Links []PastLink `json:"links"`
@@ -7812,6 +7815,9 @@ type TopologyMachine struct {
 	// Usage is what the host uses now. Absent while it is offline and when
 	// its usage is not recorded.
 	Usage *HostUsageNow `json:"usage,omitzero"`
+	// Waiting: it is not online as the server had stopped, and has a minute to
+	// connect again from when the first host was back.
+	Waiting bool `json:"waiting,omitzero"`
 }
 
 type TopologyNode struct {

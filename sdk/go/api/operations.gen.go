@@ -4602,7 +4602,7 @@ func (c *Client) Topology(ctx context.Context, pid string) (*TopologySnapshot, e
 type TopologyHistoryQuery struct {
 	// RFC3339; default: a day before to
 	From string `url:"from"`
-	// RFC3339; default: now
+	// RFC3339; default: now. At most 400 days after from
 	To string `url:"to"`
 }
 

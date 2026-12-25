@@ -71,7 +71,8 @@ func (s *Service) EndSessions(ctx context.Context) error {
 
 // startLiveSession records the link as a session of the host, for its tabs and
 // the sessions list, and the address it came from. It returns "" when the host
-// has no row yet or the insert failed; the heartbeat tries again.
+// has no row yet or the insert failed; the heartbeat tries again, and the
+// session begins when the link did all the same.
 func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer) string {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
@@ -84,7 +85,7 @@ func (l *AgentLink) startLiveSession(parent context.Context, peer AgentLinkPeer)
 	}
 	sess := &storage.Session{
 		ID: uuid.NewString(), ProjectID: l.agent.ProjectID, IngressAddr: peer.IngressAddr,
-		HostID: host.ID, RemoteAddr: peer.RemoteAddr, Version: "v2", ConnectedAt: time.Now().UTC(),
+		HostID: host.ID, RemoteAddr: peer.RemoteAddr, Version: "v2", ConnectedAt: peer.Start.UTC(),
 	}
 	if err := l.s.db.Sessions().Begin(ctx, sess, l.way()); err != nil {
 		log.Warn("agent link: insert session (agent=%s host=%s): %v", l.agent.AgentID, host.ID, err)

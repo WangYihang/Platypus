@@ -247,6 +247,8 @@ type Service struct {
 	specs            []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
+	// started is since when this server runs.
+	started time.Time
 
 	ListProjects *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts    *Op[ListHostsRequest, ListHostsResult]
@@ -735,7 +737,7 @@ func New(d Deps) *Service {
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
