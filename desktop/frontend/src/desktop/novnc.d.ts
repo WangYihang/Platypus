@@ -14,6 +14,8 @@ declare module "@novnc/novnc" {
         // Not public: what is still to be read, and to be painted.
         _sock: { _rQi: number; _rQlen: number };
         _display: { pending(): boolean };
+        // Not public either: null where the desktop does not tell, and until it does.
+        _remoteCapsLock: boolean | null;
         qualityLevel: number;
         compressionLevel: number;
         focus(): void;
