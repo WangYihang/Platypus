@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -67,6 +68,12 @@ func (p page) send(typ websocket.MessageType, s string) {
 // until reads to the message that has all of want, and returns it.
 func (p page) until(want ...string) string {
 	p.t.Helper()
+	return p.untilWithout("\x00never", want...)
+}
+
+// untilWithout fails if a message before that one has not.
+func (p page) untilWithout(not string, want ...string) string {
+	p.t.Helper()
 	ctx, cancel := context.WithTimeout(p.t.Context(), 10*time.Second)
 	defer cancel()
 	var seen []string
@@ -77,6 +84,9 @@ func (p page) until(want ...string) string {
 		}
 		if !slices.ContainsFunc(want, func(w string) bool { return !strings.Contains(string(b), w) }) {
 			return string(b)
+		}
+		if strings.Contains(string(b), not) {
+			p.t.Errorf("%q before %q", b, want)
 		}
 		seen = append(seen, string(b))
 	}
@@ -146,10 +156,19 @@ func openShared(t *testing.T) *shared {
 	f.DB.ReplicaID = "r1"
 	links, hub, r := core.NewAgentLinkService(), share.NewHub(), gin.New()
 	echoShell(t, links, f.AgentID)
+	var open sync.WaitGroup // the server does not wait for WebSockets
+	r.Use(func(c *gin.Context) {
+		open.Add(1)
+		defer open.Done()
+		c.Next()
+	})
 	RegisterV2TerminalRoute(r, links, f.RBAC, recording.New(f.DB, t.TempDir(), true), hub)
 	RegisterV1ShareRoutes(r, f.RBAC, hub, nil)
 	s := &shared{agentRouteFixture: f, srv: httptest.NewServer(r)}
-	t.Cleanup(s.srv.Close)
+	t.Cleanup(func() {
+		s.srv.Close()
+		open.Wait()
+	})
 	s.term, _ = dialPage(t, s.srv, f.Token, f.URL("/terminal/ws"))
 	s.term.send(websocket.MessageBinary, `1{"columns":80,"rows":24}`)
 	var m shareMessage
@@ -212,9 +231,7 @@ func TestSharedTerminal(t *testing.T) {
 	s.owner.send(websocket.MessageText, `{"type":"allow","guest":1}`)
 	g.until(`"typing":"lina"`, `"you":"types"`)
 	g.send(websocket.MessageBinary, "allowed")
-	if got := g.until("allowed"); got != "allowed" { // it would have come before
-		t.Errorf("typed without the right: %q", got)
-	}
+	g.untilWithout("forbidden", "allowed")
 	s.owner.send(websocket.MessageText, `{"type":"take_back"}`)
 	g.until(`"you":"looks"`, `"last":"taken_back"`)
 
@@ -334,6 +351,14 @@ func TestSharedTerminal_HostUser(t *testing.T) {
 	s.answerScreen("the screen")
 	g.until(`"you":"looks"`, `"barred":true`)
 	g.until("the screen")
+	// A page of their own asks and types all the same.
+	g.send(websocket.MessageText, `{"type":"ask"}`)
+	g.send(websocket.MessageBinary, "forbidden")
+	_ = g.ws.Close(websocket.StatusNormalClosure, "")
+	s.owner.until(`"name":"li"`)
+	s.owner.untilWithout(`"asks":true`, `"guests":[]`)
+	s.term.send(websocket.MessageBinary, "0uptime")
+	s.term.untilWithout("forbidden", "uptime")
 
 	if _, err := s.DB.ExecContext(t.Context(), `UPDATE host_work SET host_user = 'deploy' WHERE id = ?`, s.id); err != nil {
 		t.Fatal(err)

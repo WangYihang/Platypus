@@ -204,11 +204,13 @@ func TestNotAllowed(t *testing.T) {
 
 func TestWhoIsBarredCannotAsk(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		s, _, _ := open(t)
+		s, st, o := open(t)
 		g := join(t, s, &person{name: "lina", barred: true})
 		g.Ask()
-		if got := you(t, g); got.You != "looks" || !got.Barred {
-			t.Errorf("%+v", got)
+		o.Allow(1)
+		_ = g.Input([]byte("ls"))
+		if got := you(t, g); got.You != "looks" || !got.Barred || st.typed.Len() > 0 {
+			t.Errorf("%+v, typed %q", got, st.typed.String())
 		}
 	})
 }
