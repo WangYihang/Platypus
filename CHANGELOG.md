@@ -3,7 +3,7 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
-## Unreleased
+## v2.2.0 (2026-12-25)
 
 ### Added (v2.2.0)
 

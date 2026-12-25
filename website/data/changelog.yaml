@@ -6,8 +6,8 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.2.0
+    slug: v2.2.0
     en:
       new:
         - "[Remote desktop](docs/remote-desktop.md) in the browser: over RDP on Windows, elsewhere over a VNC server that already runs. Every desktop is recorded. It is off until an administrator turns it on. It was tried with Windows Server 2022, and not with macOS yet."

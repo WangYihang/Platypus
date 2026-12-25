@@ -24,7 +24,7 @@ x-logging: &logging
 
 services:
   platypus-server:
-    image: ${PLATYPUS_IMAGE:-ghcr.io/wangyihang/platypus-server}:${PLATYPUS_VERSION:-v2.1.0}
+    image: ${PLATYPUS_IMAGE:-ghcr.io/wangyihang/platypus-server}:${PLATYPUS_VERSION:-v2.2.0}
     restart: unless-stopped
     # Same uid as the image's distroless `nonroot` user.
     user: "65532:65532"
