@@ -22,6 +22,12 @@ test("a server with a new address asks to use it, and has the commands that brin
     const project = await createProject(backendURL, token, slug, slug);
     const agents = [await spawnAgent({ projectID: project.id }), await spawnAgent({ projectID: project.id })];
     const online = async () => (await listProjectHosts(backendURL, token, project.id)).map((h) => h.online);
+    // A host that has only enrolled counts as online for a minute, also without its agent.
+    const links = async () => {
+        const res = await fetch(`${backendURL}/api/v1/projects/${project.id}/sessions`, { headers: { Authorization: `Bearer ${token}` } });
+        return ((await res.json()) as { sessions: unknown[] }).sessions.length;
+    };
+    await expect.poll(links).toBe(2);
     await expect.poll(online).toEqual([true, true]);
     await Promise.all(agents.map((a) => a.kill()));
     await expect.poll(online).toEqual([false, false]);
