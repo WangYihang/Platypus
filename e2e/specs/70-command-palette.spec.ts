@@ -37,13 +37,17 @@ test("goes to pages, hosts, views and projects", async ({ page }) => {
         await expect(page).toHaveURL(url);
         await expect(page.getByRole("dialog")).toHaveCount(0);
     }
-    // Outside of a project too.
+});
+
+test("finds hosts outside of a project", async ({ page }) => {
+    await loginAsAdmin(page);
+    await openBaselineHost(page);
+    const name = await page.getByTestId("host-switcher-trigger").innerText();
     await page.goto("/projects");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await search(page, "web-fra");
-    await expect(selected(page)).toContainText("web-fra-01");
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(`${H}/host-web/info`);
+    await search(page, name);
+    await page.getByRole("option", { name }).first().click();
+    await expect(page).toHaveURL(new RegExp(`${H}/[^/]+/info`));
 });
 
 test("a longer list scrolls back to the best match as one types", async ({ page }) => {

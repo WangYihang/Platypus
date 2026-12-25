@@ -74,7 +74,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
     const query = useDeferredValue(typed);
     const guides = useGuideCommands(query, go);
     const { hosts, more } = useHostSuggestions(project?.id, typed);
-    const elsewhere = useHostsOfProjects(projects, typed, !project);
+    const elsewhere = useHostsOfProjects(project ? [] : projects, typed);
 
     const { pathname } = useLocation();
 

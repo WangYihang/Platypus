@@ -145,13 +145,13 @@ export function useHostSuggestions(projectID: string | undefined, text = "", ena
 const MAX_PROJECTS = 10;
 
 /** Hosts that match a typed text, of the first projects, for a page outside of any. */
-export function useHostsOfProjects(projects: readonly { id: string }[], text: string, enabled: boolean) {
+export function useHostsOfProjects(projects: readonly { id: string }[], text: string) {
     const q = useDebouncedValue(text, 200).trim().toLowerCase();
     return useQueries({
         queries: projects.slice(0, MAX_PROJECTS).map(({ id }) => ({
             queryKey: qk.hostSuggestions(id, q),
             queryFn: () => listHostPage(id, { q, sort: "hostname" }),
-            enabled: enabled && q !== "",
+            enabled: q !== "",
         })),
         combine: hostsOf,
     });
