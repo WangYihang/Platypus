@@ -22,6 +22,8 @@ type DesktopRequest struct {
 	Port     string
 	// Recorded is what the user was told, or "".
 	Recorded string
+	// Certificate is the SHA-256 of the one that the user accepts, or "".
+	Certificate string
 }
 
 func (r *DesktopRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -73,8 +75,8 @@ func (ds *Desktops) records() bool { return ds.recs != nil && ds.recs.Enabled() 
 func parseDesktopPort(text string) (protocol string, port uint16, err error) {
 	protocol, digits, _ := strings.Cut(text, ":")
 	n, perr := strconv.ParseUint(digits, 10, 16)
-	if protocol != DesktopVNC || perr != nil || n == 0 {
-		return "", 0, Errorf(apierror.CodeInvalidArgument, "a desktop is named like vnc:5900, not %q", TruncateForAudit(text, 64))
+	if protocol != DesktopVNC && protocol != DesktopRDP || perr != nil || n == 0 {
+		return "", 0, Errorf(apierror.CodeInvalidArgument, "a desktop is named like vnc:5900 or rdp:3389, not %q", TruncateForAudit(text, 64))
 	}
 	return protocol, uint16(n), nil
 }
@@ -119,6 +121,7 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 	d := &Desktop{
 		hostLink: hostLink{ds.links, sess, agentID}, Host: c.Host, ds: ds, protocol: protocol, port: port,
 		clipboard: rules.project.Clipboard, caller: *c.Caller, opened: time.Now(), poke: newPoke(), recorded: recorded, told: req.Recorded,
+		accepts: req.Certificate,
 	}
 	d.hostAccess = d.watched(s.newUsedAccess(c))
 	return d, nil

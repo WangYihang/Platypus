@@ -19,7 +19,7 @@
         "title": "Desktops of the hosts",
         "what": "The ports where a host may have a desktop. The agent connects to them on the host itself, so the desktop does not need to be reachable from the network.",
         "label": "Protocol and port",
-        "hint": "vnc:5900 is the usual one of VNC; the second desktop of a host is vnc:5901.",
+        "hint": "vnc:5900 is the usual one of VNC, and rdp:3389 that of Windows.",
         "none": "No desktop is allowed yet, so none can be opened.",
         "added": "{{name}} added",
         "duplicate": "{{name}} is already in the list.",
@@ -39,14 +39,18 @@
         "settings": "Project settings",
         "connecting": "Connecting…",
         "recorded": "This is recorded: the screen, and everything you type, paste and click, passwords too.",
-        "notRecorded": "This is not recorded: a server administrator has turned recording off. The activity log only has who opened it and for how long."
+        "notRecorded": "This is not recorded: a server administrator has turned recording off. The activity log only has who opened it and for how long.",
+        "whatRdp": "Opens the desktop of this Windows host with RDP. Remote Desktop has to be on there. Whoever is at its screen with the same account is locked out. The clipboard and sound are not carried.",
+        "portRdp": "RDP, port {{port}}"
     },
     "signIn": {
         "title": "Sign in at the desktop",
         "text": "The desktop asks for its own password, not for that of Platypus. It is not stored, and it is not sent to the server as it is.",
         "username": "User name",
         "password": "Password",
-        "submit": "Sign in"
+        "submit": "Sign in",
+        "textRdp": "Sign in with an account of this host or of its domain, not with that of Platypus. The password is not stored. It goes to the host encrypted, so the server cannot read it.",
+        "domain": "With a domain: DOMAIN\\name"
     },
     "bar": {
         "disconnect": "Disconnect",
@@ -78,5 +82,20 @@
         "cut": "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open.",
         "desktop_unrecorded": "The desktop does not open, as it cannot be recorded: {{text}}",
         "recording_changed": "Recording was turned on or off on this server just now. Read the notice again, then connect."
+    },
+    "certificate": {
+        "title": "Is this the right host?",
+        "new": "Nobody has opened this desktop yet, so Platypus does not know its certificate. Compare it before you go on: your password goes to whoever has it.",
+        "changed": "This desktop has another certificate than the one that was accepted earlier. Windows makes a new one from time to time, but another program may also have taken its place. Compare it before you go on.",
+        "fingerprint": "SHA-256 of the certificate",
+        "compare": "To see it on the host, run this in PowerShell there, as an administrator:",
+        "accept": "It is the same, go on"
+    },
+    "refused": {
+        "wrong_password": "The user name or the password is wrong.",
+        "locked": "This account is locked after too many wrong passwords. Try again later, or have it unlocked on the host.",
+        "password_must_change": "The password has expired or must be changed first. Change it at the host itself, then connect again.",
+        "disabled": "This account is turned off or has expired.",
+        "not_allowed": "This account may not sign in at the desktop of this host, or not now. On Windows it has to be an administrator or in the group Remote Desktop Users."
     }
 }

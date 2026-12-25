@@ -43,3 +43,21 @@ func (r *ProjectRepo) SetDesktopPolicy(ctx context.Context, projectID string, p 
 	}
 	return expectOneRow(res)
 }
+
+// DesktopCertificate is the SHA-256 of the certificate that was accepted for a
+// desktop, or "" if none was.
+func (r *HostRepo) DesktopCertificate(ctx context.Context, hostID string, port uint16) (string, error) {
+	var sum string
+	err := r.db.QueryRowContext(ctx, `SELECT sha256 FROM desktop_certificates WHERE host_id = ? AND port = ?`, hostID, port).Scan(&sum)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return sum, err
+}
+
+// AcceptDesktopCertificate remembers it in place of the one before.
+func (r *HostRepo) AcceptDesktopCertificate(ctx context.Context, hostID string, port uint16, sum string) error {
+	_, err := r.db.ExecContext(ctx, `INSERT INTO desktop_certificates (host_id, port, sha256) VALUES (?, ?, ?)
+		ON CONFLICT (host_id, port) DO UPDATE SET sha256 = excluded.sha256`, hostID, port, sum)
+	return err
+}

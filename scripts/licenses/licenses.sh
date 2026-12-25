@@ -46,7 +46,9 @@ JS
 echo "licenses: Rust"
 # Every plugin is a crate of its own; together they are listed once.
 mkdir "$tmp/rust"
-git archive HEAD plugins | tar -x -C "$tmp/rust"
+git archive HEAD plugins desktop/rdp-client | tar -x -C "$tmp/rust"
+rdp="$tmp/rust/desktop/rdp-client/Cargo.toml"
+"$tools/bin/cargo-about" generate --fail -m "$rdp" -c "$here/rust.toml" -o "$tmp/rdp.md" "$here/rust.hbs"
 printf '[workspace]\nmembers = ["plugins/system/*"]\nresolver = "2"\n' >"$tmp/rust/Cargo.toml"
 (cd "$tmp/rust" && "$tools/bin/cargo-about" generate --workspace --fail -c "$here/rust.toml" -o "$tmp/rust.md" "$here/rust.hbs")
 
@@ -75,5 +77,7 @@ mkdir -p "$(dirname "$out")"
   done
   printf '\n# Rust libraries of the system plugins\n'
   cat "$tmp/rust.md"
+  printf '\n# Rust libraries of the RDP client in the web interface\n'
+  cat "$tmp/rdp.md"
 } >"$out"
 echo "licenses: $(grep -c '^## ' "$out") parts in ${out#"$PWD"/}"

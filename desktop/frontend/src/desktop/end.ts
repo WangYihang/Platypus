@@ -17,10 +17,21 @@ const ENDS: Record<string, TextKey> = {
     desktop_refused: "desktop:end.desktop_refused",
 };
 
+// Why Windows did not let the user in (internal/rdp/handshake.go).
+const REFUSALS: Record<string, TextKey> = {
+    wrong_password: "desktop:refused.wrong_password",
+    locked: "desktop:refused.locked",
+    password_must_change: "desktop:refused.password_must_change",
+    disabled: "desktop:refused.disabled",
+    not_allowed: "desktop:refused.not_allowed",
+};
+
 /** What to tell about a desktop whose WebSocket closed with this reason. */
 export function endText(reason: string): string {
     const at = reason.indexOf(": ");
     const kind = at < 0 ? reason : reason.slice(0, at);
     if (!Object.hasOwn(ENDS, kind)) return t("desktop:end.cut");
-    return t(ENDS[kind]!, { text: at < 0 ? "" : reason.slice(at + 2) });
+    const text = at < 0 ? "" : reason.slice(at + 2);
+    if (kind === "desktop_refused" && Object.hasOwn(REFUSALS, text)) return t(REFUSALS[text]!);
+    return t(ENDS[kind]!, { text });
 }

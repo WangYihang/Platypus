@@ -2,6 +2,9 @@ package operations
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"io"
 	"slices"
@@ -14,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/rdp"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/rfb"
 	"github.com/WangYihang/Platypus/internal/settings"
@@ -23,14 +27,18 @@ import (
 // Remote desktops (docs/design/remote-desktop.md). A desktop is one WebSocket of a
 // browser and one connection of the agent to a port of its own host.
 
-// DesktopVNC is the protocol of a desktop.
-const DesktopVNC = "vnc"
+// The protocols of a desktop.
+const (
+	DesktopVNC = "vnc"
+	DesktopRDP = "rdp"
+)
 
 // maxUserDesktops is how many a user may have open on this replica.
 const maxUserDesktops = 10
 
 // Reasons why a desktop ended, beside those of a tunnel. DesktopFailed and
-// DesktopRefused come with what the desktop said.
+// DesktopRefused come with what the desktop said, DesktopCertificate with "new" or
+// "changed", ":" and the SHA-256.
 const (
 	DesktopUnreachable = "desktop_unreachable" // nothing answers at the port
 	DesktopFailed      = "desktop_failed"      // it said something that is not understood
@@ -38,6 +46,7 @@ const (
 	DesktopClosed      = "desktop_closed"      // by itself
 	DesktopUnrecorded  = "desktop_unrecorded"  // its recording cannot begin
 	DesktopMistold     = "recording_changed"   // the user was told something else about it
+	DesktopCertificate = "desktop_certificate" // nobody accepted the one that it has
 )
 
 // Desktops are the open desktops of this replica. Every Service of a server
@@ -108,6 +117,14 @@ func desktopPort(protocol string, port uint16) string {
 	return protocol + ":" + strconv.Itoa(int(port))
 }
 
+// desktopSession is a browser at a desktop, in either protocol.
+type desktopSession interface {
+	Handshake() (rfb.Screen, error)
+	Record(r rfb.Recorder)
+	Run() error
+	StopClipboard()
+}
+
 // Desktop is an authorized handle on one desktop. Closed must follow.
 type Desktop struct {
 	*hostAccess
@@ -121,10 +138,13 @@ type Desktop struct {
 	caller    Caller
 	opened    time.Time
 	poke      poke
-	session   atomic.Pointer[rfb.Session]
+	session   atomic.Pointer[desktopSession]
 	recorded  bool   // decided when it was opened
 	told      string // what the page said of that: "true", "false" or nothing
 	recording string // its id, once it began
+	accepts   string // the certificate that the user accepts, or ""
+	// certificate is the one that the desktop has.
+	certificate atomic.Pointer[desktopCertificate]
 
 	toHost, fromHost atomic.Int64
 }
@@ -144,7 +164,7 @@ func (d *Desktop) watched(access *hostAccess) *hostAccess {
 			return &accessEnd{TunnelTurnedOff}
 		}
 		if s := d.session.Load(); s != nil && !rules.project.Clipboard {
-			s.StopClipboard()
+			(*s).StopClipboard()
 		}
 		return nil
 	}
@@ -175,8 +195,8 @@ func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter) error {
 	}
 	defer func() { _ = conn.Close() }()
 	host := &desktopConn{Conn: conn, d: d}
-	s := rfb.NewSession(browser, host, d.clipboard)
-	d.session.Store(s)
+	s := d.newSession(browser, host)
+	d.session.Store(&s)
 	d.poke.ask() // what changed since it was opened had nobody to tell
 	screen, err := s.Handshake()
 	if err == nil {
@@ -185,8 +205,48 @@ func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter) error {
 	return d.end(err, host.ended())
 }
 
+func (d *Desktop) newSession(browser io.ReadWriter, host io.ReadWriteCloser) desktopSession {
+	if d.protocol == DesktopRDP {
+		return rdp.NewSession(browser, host, d.checkCertificate)
+	}
+	return rfb.NewSession(browser, host, d.clipboard)
+}
+
+type desktopCertificate struct {
+	sum      string // SHA-256
+	accepted bool   // now, not earlier
+	before   string // the one that was accepted earlier, if it is another
+}
+
+// checkCertificate lets only the certificate pass that was accepted for this
+// desktop, earlier or now: a program that took the port would have another.
+func (d *Desktop) checkCertificate(ctx context.Context, c *x509.Certificate) error {
+	hash := sha256.Sum256(c.Raw)
+	sum := hex.EncodeToString(hash[:])
+	known, err := d.ds.db.Hosts().DesktopCertificate(ctx, d.Host.ID, d.port)
+	seen := desktopCertificate{sum: sum}
+	if known != sum {
+		seen.before = known
+	}
+	if err == nil && known != sum && d.accepts == sum {
+		seen.accepted = true
+		known, err = sum, d.ds.db.Hosts().AcceptDesktopCertificate(ctx, d.Host.ID, d.port, sum)
+	}
+	d.certificate.Store(&seen)
+	switch {
+	case err != nil:
+		log.L.Error("desktop_certificate", "agent_id", d.agentID, "error", err.Error())
+		return &DesktopEnd{DesktopFailed, "the certificate that was accepted cannot be read"}
+	case known == sum:
+		return nil
+	case known == "":
+		return &DesktopEnd{DesktopCertificate, "new:" + sum}
+	}
+	return &DesktopEnd{DesktopCertificate, "changed:" + sum}
+}
+
 // record runs the session after its sign-in, which is not recorded.
-func (d *Desktop) record(ctx context.Context, s *rfb.Session, screen rfb.Screen) error {
+func (d *Desktop) record(ctx context.Context, s desktopSession, screen rfb.Screen) error {
 	if !d.recorded {
 		return s.Run()
 	}
@@ -218,7 +278,13 @@ func (d *Desktop) end(err, host error) error {
 	var bad *rfb.Error
 	var unrecorded *unrecordedError
 	var refusal *forward.Refusal
+	var ended *DesktopEnd
+	var refused *rdp.Refusal
 	switch {
+	case errors.As(err, &ended):
+		return ended
+	case errors.As(err, &refused):
+		return &DesktopEnd{DesktopRefused, refused.Why}
 	case errors.As(err, &unrecorded):
 		log.L.Error("desktop_unrecorded", "agent_id", d.agentID, "error", err.Error())
 		return &DesktopEnd{DesktopUnrecorded, "the recording cannot be written"}
@@ -285,13 +351,20 @@ func (c *desktopConn) Write(p []byte) (int, error) {
 func (d *Desktop) Closed(reason string, failed bool) {
 	d.ds.release(d.caller.UserID)
 	dur := time.Since(d.opened).Milliseconds()
+	meta := map[string]any{
+		"protocol": d.protocol, "port": d.port, "reason": reason, "recorded": d.recorded, "recording_id": d.recording,
+		"bytes_from_host": d.fromHost.Load(), "bytes_to_host": d.toHost.Load(),
+	}
+	if c := d.certificate.Load(); c != nil {
+		meta["certificate"], meta["certificate_accepted"] = c.sum, c.accepted
+		if c.before != "" {
+			meta["certificate_before"] = c.before
+		}
+	}
 	in := activity.Input{
 		ProjectID: &d.Host.ProjectID, Category: storage.CategorySession, Action: "desktop.close", Outcome: storage.OutcomeSuccess,
 		TargetType: "agent", TargetID: d.Host.AgentID, TargetLabel: d.Host.Hostname, DurationMs: &dur, At: time.Now().UTC(),
-		Meta: map[string]any{
-			"protocol": d.protocol, "port": d.port, "reason": reason, "recorded": d.recorded, "recording_id": d.recording,
-			"bytes_from_host": d.fromHost.Load(), "bytes_to_host": d.toHost.Load(),
-		},
+		Meta: meta,
 	}
 	setActor(&in, &d.caller)
 	if failed {

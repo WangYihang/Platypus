@@ -190,6 +190,7 @@ updates:
       - "/plugins/optional/*"
       - "/plugins/system/*"
       - "/plugins/shared/*"
+      - "/desktop/rdp-client"
     target-branch: dev
     schedule:
       interval: weekly
