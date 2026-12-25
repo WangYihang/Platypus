@@ -12,7 +12,7 @@ import {
     Shield,
     XCircle,
 } from "lucide-react";
-import { translated, useT, word } from "@/i18n";
+import { useT, word } from "@/i18n";
 import { checkText, findingText } from "@/lib/findingText";
 
 import Mono from "../../components/Mono";
@@ -495,13 +495,15 @@ function ChecklistRow({
                         )
                     ) : null}
                 </Button>
-                <StatusIcon status={row.status} />
-                <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                    <span style={{ display: "inline-flex", gap: space[2], alignItems: "center" }}>
+                <span className="shrink-0">
+                    <StatusIcon status={row.status} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-2 wrap-anywhere">
                         <Mono size="sm">{row.id}</Mono>
-                        <Badge>{translated("security:category", row.category, row.category)}</Badge>
+                        <Badge>{word("security:category", row.category)}</Badge>
                         {!row.applicable && (
-                            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
+                            <span className="text-xs text-text-muted">
                                 {t("security:checklist.notApplicable")}
                             </span>
                         )}
@@ -570,6 +572,7 @@ function StatusIcon({ status }: { status: RowStatus }) {
         default:
             return (
                 <span
+                    className="block"
                     style={{
                         width: 16,
                         height: 16,

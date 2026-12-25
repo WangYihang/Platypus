@@ -1,16 +1,20 @@
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Download, Keyboard, X } from "lucide-react";
 
 import Mono from "../../components/Mono";
 import { font, palette, radius, space } from "../../layout/theme";
 import { TerminalRecording } from "../../lib/api";
 import { formatBytes } from "../../lib/format";
+import StateView from "@/components/StateView";
+import { lazyPart } from "@/components/lazyPart";
 import { Button } from "@/components/ui/button";
 
 import RecordingPlayer from "./RecordingPlayer";
 import { formatDuration } from "./format";
 import Trans from "@/i18n/Trans";
-import { useT } from "@/i18n";
+import { useT, withTexts } from "@/i18n";
+
+const DesktopPlayer = lazyPart(withTexts(() => import("./DesktopPlayer"), "recordings"));
 
 interface Props {
     rec: TerminalRecording;
@@ -38,6 +42,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload, on
         };
     }, [onClose]);
 
+    const desktop = rec.kind === "desktop";
     const hostLabel = rec.host_alias || rec.host_hostname || rec.host_id || "—";
 
     return (
@@ -62,7 +67,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload, on
         >
             <div
                 style={{
-                    width: "min(960px, 100%)",
+                    width: desktop ? "min(1600px, 100%)" : "min(960px, 100%)",
                     maxHeight: "90vh",
                     overflow: "auto",
                     background: palette.surface,
@@ -94,7 +99,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload, on
                             }}
                             title={rec.title || rec.id}
                         >
-                            {rec.title || <Mono>{rec.id.slice(0, 12)}</Mono>}
+                            {rec.title || <Mono>{desktop ? rec.shell : rec.id.slice(0, 12)}</Mono>}
                         </div>
                         <div style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                             {rec.username ? (
@@ -120,11 +125,13 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload, on
                     </Button>
                 </div>
                 <div style={{ padding: space[4] }}>
-                    <RecordingPlayer
-                        projectId={projectId}
-                        recordingId={rec.id}
-                        autoPlay={false}
-                    />
+                    {desktop ? (
+                        <Suspense fallback={<StateView state="loading" what={t("recordings:recording")} />}>
+                            <DesktopPlayer projectId={projectId} recordingId={rec.id} />
+                        </Suspense>
+                    ) : (
+                        <RecordingPlayer projectId={projectId} recordingId={rec.id} autoPlay={false} />
+                    )}
                 </div>
                 <div
                     style={{
@@ -135,10 +142,12 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload, on
                         borderTop: `1px solid ${palette.border}`,
                     }}
                 >
-                    <Button variant="outline" onClick={onDownload}>
-                        <Download className="size-3.5" /> {t("recordings:downloadCast")}
-                    </Button>
-                    {onDownloadWithInput && (
+                    {!desktop && (
+                        <Button variant="outline" onClick={onDownload}>
+                            <Download className="size-3.5" /> {t("recordings:downloadCast")}
+                        </Button>
+                    )}
+                    {!desktop && onDownloadWithInput && (
                         <Button variant="outline" onClick={onDownloadWithInput}>
                             <Keyboard className="size-3.5" /> {t("recordings:downloadWithInput")}
                         </Button>

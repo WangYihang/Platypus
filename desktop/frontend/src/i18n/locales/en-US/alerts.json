@@ -38,7 +38,7 @@
         "backup_problem": "A backup check of the project finds that a backup is missing, too old or empty (high), or much smaller than before (medium), of {{severity}}. Also at the first look of a new check. Each check has one alert on a host, which ends when the backup is good again or somebody marks it as expected.",
         "vulnerability_new": "The server learns of a new vulnerability in an installed package of a host, or of the version that repairs it, of {{severity}}. Only when the distribution has a repair. Each package has one alert on a host, which ends when the package is updated or somebody marks it as expected. What the first comparison finds opens none. Only while known vulnerabilities are turned on in the server settings.",
         "file_changed": "A watched file changes on a host, of {{severity}}, and no package delivers it like that. The alert ends when the change is accepted or undone.",
-        "script_failed": "A scheduled run of a script fails on a host, or a schedule stops because the person who saved the script last may no longer run commands. The alert ends with the next scheduled run that has no failures.",
+        "script_failed": "A scheduled run of a script fails on a host, or a script stops running by itself because the person who saved it last may no longer run commands. The alert ends with the next scheduled run that has no failures. When a script fails on new hosts, it has an alert of its own, which ends once it has succeeded on each of them.",
         "machine_changed": "A host reports other hardware than before, such as after its disk was moved to another server. The alert has no hardware ID or serial number."
     },
     "usageWhen": {
@@ -181,6 +181,7 @@
         "unavailable": "{{kind}} is not available",
         "unavailableWhy": "The reason: {{why}}.",
         "setUp": "How to set it up",
+        "language": "Language of the messages",
         "hostEvents": "Tell when a host goes online or offline",
         "hostEventsHint": "Offline is told after a minute without contact. If a rule for offline hosts sends here too, an outage is told twice: at once, and as an alert after the minutes of the rule.",
         "serverBot": "This server also has its own bot, which is told of all hosts.",
@@ -317,7 +318,7 @@
             "files": "These open no alerts, only later ones do. More than 10 in one scan open one alert.",
             "keys": "These are the baseline and open no alerts, only later ones do. Earlier audits are not stored, so the past cannot be replayed.",
             "past": "What repeats while its alert is open is counted there and opens no other.",
-            "scripts": "These open no alerts, only later runs do. Each script has one alert."
+            "scripts": "These open no alerts, only later runs do. Each script has one alert, and one more for new hosts."
         },
         "covers_one": "The rule covers {{count}} host.",
         "covers_other": "The rule covers {{count}} hosts.",
@@ -404,8 +405,6 @@
         "oneHost": "One host",
         "tagged": "Hosts with a tag",
         "allHosts": "All hosts",
-        "chooseHost": "Choose a host",
-        "findHost": "Find a host",
         "tag": "Tag",
         "tagHint": "A key, or key=value. Hosts tagged later are muted too.",
         "rule": "Which rule",

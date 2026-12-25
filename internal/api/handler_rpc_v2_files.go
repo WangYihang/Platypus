@@ -164,7 +164,7 @@ func parseListDirQuery(c *gin.Context) (listDirQuery, error) {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
+// @Param       path query string true "Absolute path on the host" example(/var/log)
 // @Param       limit query int false "Page size"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Param       browse query bool false "Read from a snapshot"
@@ -245,7 +245,7 @@ func listDirReplyBody(ld *v2pb.ListDirResponse) listDirResponseJSON {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
+// @Param       path query string true "Absolute path on the host" example(/etc/hosts)
 // @Success     200 {object} object{entry=RestFileEntry,link_to=string}
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such file; or no such agent in the project, or it is offline"
@@ -280,7 +280,7 @@ func v2RPCStat(ops *operations.Service) gin.HandlerFunc {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
+// @Param       path query string true "Absolute path on the host" example(/tmp/old.log)
 // @Param       recursive query bool false "Also a directory that is not empty"
 // @Success     200
 // @Failure     403 {object} deniedJSON "missing files:delete"
@@ -310,8 +310,8 @@ func v2RPCDelete(ops *operations.Service) gin.HandlerFunc {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       from query string true "Absolute path now"
-// @Param       to query string true "Absolute path then"
+// @Param       from query string true "Absolute path now" example(/srv/www/index.new)
+// @Param       to query string true "Absolute path then" example(/srv/www/index.html)
 // @Success     200
 // @Failure     403 {object} deniedJSON "missing files:write"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
@@ -341,7 +341,7 @@ func v2RPCRename(ops *operations.Service) gin.HandlerFunc {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
+// @Param       path query string true "Absolute path on the host" example(/srv/www/releases)
 // @Param       mode query int false "Permissions as a decimal number: 493 is 0755"
 // @Param       mkdirs query bool false "Also the directories above it"
 // @Success     200
@@ -374,8 +374,8 @@ func v2RPCMkdir(ops *operations.Service) gin.HandlerFunc {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
-// @Param       mode query int true "Permissions as a decimal number: 420 is 0644. At most 511 (0777)"
+// @Param       path query string true "Absolute path on the host" example(/srv/www/index.html)
+// @Param       mode query int true "Permissions as a decimal number: 420 is 0644. At most 511 (0777)" example(420)
 // @Success     200
 // @Failure     400 {object} errorJSON "mode is not a number, or has setuid, setgid, sticky or other bits beyond 0777"
 // @Failure     403 {object} deniedJSON "missing files:write"

@@ -226,20 +226,25 @@ func (s *Service) planHost(ctx context.Context, h *storage.Host, p *pushPlan) (*
 }
 
 // approve refuses a scope change that widens what the plugin may do
-// unless the request approves it; the system publisher's builds need
-// no approval.
+// unless the request approves it, or it is free.
 func (hp *hostPlan) approve() error {
-	if hp.change == nil || hp.plan.pub.Status == PublisherSystem || hp.plan.approval.approves(hp.change) {
+	if hp.change == nil || hp.free() || hp.plan.approval.approves(hp.change) {
 		return nil
 	}
 	return needsApproval(hp.change)
+}
+
+// free reports whether the build needs no approval: the system publisher
+// signed it, and every host has the plugin.
+func (hp *hostPlan) free() bool {
+	return hp.plan.pub.Status == PublisherSystem && !ChosenPlugin(hp.build.PluginID)
 }
 
 // approvalKind says what lets a widening change through: system (no
 // approval needed), confirmed, or missing.
 func (hp *hostPlan) approvalKind() string {
 	switch {
-	case hp.plan.pub.Status == PublisherSystem:
+	case hp.free():
 		return "system"
 	case hp.plan.approval.approves(hp.change):
 		return "confirmed"

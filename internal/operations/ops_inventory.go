@@ -460,7 +460,7 @@ func (r *InventoryPolicyRequest) scope() Scope {
 // SetInventoryPolicyRequest replaces a project's or host's policy.
 type SetInventoryPolicyRequest struct {
 	InventoryPolicyRequest
-	Mode           string   `json:"mode,omitempty" enums:"full,masked,disabled"`
+	Mode           string   `json:"mode,omitempty" enums:"full,masked,disabled" example:"masked"`
 	RedactPatterns []string `json:"redact_patterns,omitempty"`
 	// Inherit removes the row: a host falls back to its project's
 	// policy, a project to the default.

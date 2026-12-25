@@ -426,9 +426,8 @@ func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 const maxReportNotes = 20
 
 // note says something about the section's data.
-func (sec *ReportSection) note(t sentence.Text) { sec.addNote(t.String(), t) }
-
-func (sec *ReportSection) addNote(english string, t sentence.Text) {
+func (sec *ReportSection) note(t sentence.Text) {
+	english := t.String()
 	if slices.Contains(sec.Notes, english) {
 		return
 	}
@@ -454,6 +453,6 @@ func (sec *ReportSection) partial(why sentence.Text) {
 func (sec *ReportSection) incomplete(why ...string) {
 	sec.Incomplete = true
 	for _, note := range why {
-		sec.addNote(note, nil)
+		sec.note(sentence.Of("report_collector", "%s", "reason", note))
 	}
 }

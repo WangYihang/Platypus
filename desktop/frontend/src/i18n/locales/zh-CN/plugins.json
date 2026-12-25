@@ -26,7 +26,18 @@
             "net.dial": "向声明的目标建立原始 TCP 连接，双向传输数据。如果目标里有通配符，就等于能访问主机可达的任何地址（SSRF），批准前仔细核对目标列表。",
             "net.listen": "在声明的地址上监听 TCP 连接。这会在主机上打开端口，批准前先核对地址。"
         },
+        "without": {
+            "fs.read": "没有这项权限，插件就无法读取文件：看不到主机上运行着什么，也看不到配置、日志和证书。",
+            "commands": "没有这项权限，插件就不能运行这些命令，报告里会缺少只能从命令得到的内容。",
+            "exec": "没有这项权限，插件就不能运行这些命令，结果里会缺少只能从命令得到的内容。"
+        },
+        "withoutAny": "没有这项权限，插件用到它的功能会失败。",
         "unknown": "这个界面不认识此权限，按不可信处理。"
+    },
+    "command": {
+        "user": "{{name}}，以用户 {{user}} 的身份运行，最长 {{seconds}} 秒：{{command}}",
+        "agent": "{{name}}，以运行 agent 的用户身份运行，最长 {{seconds}} 秒：{{command}}",
+        "or": "（或 {{program}}）"
     },
     "collection": {
         "label": {
@@ -44,24 +55,6 @@
             "full": "插件清单里声明的所有权限，等于全部勾选。只在插件文档要求时才授予。"
         }
     },
-    "preset": {
-        "label": {
-            "minimal": "最小",
-            "read-only": "只读检查",
-            "file-management": "文件管理",
-            "operator": "运维（文件和 shell）",
-            "security-audit": "安全审计",
-            "full": "全部"
-        },
-        "summary": {
-            "minimal": "主机会出现在列表里，但不提供任何功能。之后可以在主机的“插件”页添加插件。",
-            "read-only": "浏览文件，查看进程和系统信息。不能修改，没有 shell，不能访问网络。",
-            "file-management": "在只读检查的基础上，还能新建、重命名、删除文件，以及打包 tar+gz。没有 shell，不能访问网络。",
-            "operator": "文件管理加上交互式 shell 会话。适合你日常维护的主机。",
-            "security-audit": "只读检查，加上安全扫描和配置审计插件。适合合规检查和取证。",
-            "full": "插件目录里的所有系统插件，等于勾选下面的全部。权限更大，够用的话就选更小的预设。"
-        }
-    },
     "risk": {
         "low": "低风险",
         "medium": "中风险",
@@ -73,8 +66,10 @@
     "search": "按插件名称、ID 或说明搜索…",
     "none": "无",
     "grant": {
-        "title": "安装 <name/> <version/>",
+        "title": "安装“<name/>” <version/>",
+        "change": "“<name/>” <version/> 的权限",
         "description": "这里列出了插件要求的全部内容：每一条命令、每一个路径和地址。只勾选它完成工作所需的最少权限。没有授予的权限在运行时会被拒绝，插件用到它时就会出错。",
+        "included": "这里列出了插件要求的全部内容：每一条命令、每一个路径和地址。全部授予才能得到完整的结果。不希望插件做的，可以取消勾选。",
         "noneDeclared": "这个插件没有声明任何权限。它在沙箱里运行，不能读取文件、运行命令或访问网络。",
         "granted": "已选 {{n}} / {{of}} 项权限",
         "matches": " · 符合“{{collection}}”",
@@ -90,7 +85,8 @@
     "spec": {
         "configuration": "配置",
         "capabilitiesNote": "从插件清单声明的权限里，勾选要授予的。插件每次调用主机功能时，agent 都会检查。",
-        "pinned": "这份配置对应 schema 版本 {{version}}。插件更新后如果 schema_version 变了，就不再接受它，需要重新填写。"
+        "pinned": "这份配置对应 schema 版本 {{version}}。插件更新后如果 schema_version 变了，就不再接受它，需要重新填写。",
+        "mayRun": "安装后可以访问或执行："
     },
     "jobs": {
         "title": "后台任务",
@@ -137,7 +133,7 @@
         "what": "插件市场",
         "off": {
             "title": "没有配置插件市场",
-            "notNeeded": "内置插件不需要插件市场，会自动安装到主机上，在主机的“插件”页可以看到。你自己构建的插件也在那里安装，用“从文件安装”。",
+            "notNeeded": "内置插件不需要它：大多数会自动安装到主机，其余的在下面列出，可以按需安装。自己构建的插件在主机的“插件”页面用“从文件安装”来安装。",
             "how": "要在这里列出插件，由服务端管理员用 PLATYPUS_PLUGIN_INDEX 设置插件索引的地址。",
             "docs": "查看配置方法"
         },
@@ -261,11 +257,14 @@
     },
     "upgrade": {
         "changed": "实际变化和预览的不一样，重新确认一下。",
-        "title": "更换 {{plugin}} 的版本",
+        "title": "更换“{{plugin}}”的版本",
         "description": "已安装 {{version}}。从插件市场选一个版本：较新的是升级，较旧的是回滚。已授予的权限，只要所选版本仍然请求，就会保留。",
+        "ownDescription": "已安装 {{version}}。这个插件由服务端自带，只有服务端带的这一个版本可选。已授予的权限，只要该版本仍然请求，就会保留。",
         "preview": "预览",
         "none": "没有可选的版本",
         "noneWhy": "插件市场里没有这个插件的任何版本。",
+        "ownNone": "没有其他版本",
+        "ownNoneWhy": "主机上已经是服务端自带的版本。更新服务端后才会有新版本。",
         "installed": "{{version}}（已安装）",
         "refused": "发布者密钥被拒绝。",
         "incompatible": "这个 agent 无法运行该版本。",
@@ -325,5 +324,52 @@
         "title": "已撤回",
         "installed": "请从这台主机上卸载这个版本。插件索引撤回了它：{{reason}}",
         "files": "请不要安装这个版本。插件索引撤回了它：{{reason}}"
+    },
+    "included": {
+        "title": "服务端自带的插件",
+        "hint": "这些插件由 Platypus 提供，不会自动安装。需要时在主机上安装，新版本随服务端一起更新。",
+        "install": "安装到主机",
+        "choose": "安装“{{plugin}}”",
+        "next": "选择主机。安装之前，会先列出这个插件能做什么。",
+        "project": "项目",
+        "otherSystem": "“{{plugin}}”不能在 {{system}} 上运行。"
+    },
+    "name": {
+        "sys-autostart": "自启动项",
+        "sys-command-history": "命令历史",
+        "sys-config-audit": "配置审计",
+        "sys-containers": "容器",
+        "sys-credential-files": "凭据文件",
+        "sys-cron": "cron 任务",
+        "sys-cron-reboot": "开机时运行的 cron 任务",
+        "sys-databases": "数据库",
+        "sys-devtools": "开发工具",
+        "sys-disk": "磁盘用量",
+        "sys-env": "环境变量",
+        "sys-file-caps": "文件 capabilities",
+        "sys-files-read": "读取文件",
+        "sys-files-write": "写入文件",
+        "sys-firewall": "防火墙规则",
+        "sys-git-repos": "Git 仓库",
+        "sys-hardware": "硬件",
+        "sys-home-proof": "主目录证明",
+        "sys-info": "系统信息",
+        "sys-journald": "systemd 日志",
+        "sys-log": "系统日志",
+        "sys-logins": "登录记录",
+        "sys-mounts": "挂载点",
+        "sys-net": "网络连接",
+        "sys-net-security": "网络安全",
+        "sys-pkg": "软件包管理",
+        "sys-pkg-audit": "更新和软件源",
+        "sys-process": "进程控制",
+        "sys-procs": "进程列表",
+        "sys-security": "安全检查",
+        "sys-services": "服务",
+        "sys-ssh-audit": "SSH 审计",
+        "sys-systemd": "systemd 服务",
+        "sys-tasks": "计划任务",
+        "sys-users": "本地用户",
+        "sys-web-servers": "Web 服务器"
     }
 }

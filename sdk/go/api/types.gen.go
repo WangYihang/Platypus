@@ -254,8 +254,12 @@ type AlertChannelCreateRequest struct {
 	// HostEvents has the channel told of hosts that go online or offline.
 	HostEvents *bool `json:"host_events,omitzero"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
-	Kind string  `json:"kind"`
-	Name *string `json:"name,omitzero"`
+	Kind string `json:"kind"`
+	// Language is that of the messages, en-US for a new channel that names
+	// none. json has no other: it is for programs.
+	// One of: en-US, zh-CN
+	Language *string `json:"language,omitzero"`
+	Name     *string `json:"name,omitzero"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
@@ -299,8 +303,12 @@ type AlertChannelFields struct {
 	// hosts:enroll.
 	Events []string `json:"events,omitzero"`
 	// HostEvents has the channel told of hosts that go online or offline.
-	HostEvents *bool   `json:"host_events,omitzero"`
-	Name       *string `json:"name,omitzero"`
+	HostEvents *bool `json:"host_events,omitzero"`
+	// Language is that of the messages, en-US for a new channel that names
+	// none. json has no other: it is for programs.
+	// One of: en-US, zh-CN
+	Language *string `json:"language,omitzero"`
+	Name     *string `json:"name,omitzero"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
@@ -328,6 +336,9 @@ type AlertChannelView struct {
 	ID         string `json:"id"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
 	Kind string `json:"kind"`
+	// Language is that of its messages. Those of json are always in English.
+	// One of: en-US, zh-CN
+	Language string `json:"language"`
 	// LastError is why the last message did not arrive, absent once one
 	// arrived again.
 	LastError     string `json:"last_error,omitzero"`
@@ -1599,7 +1610,9 @@ type BulkTaskView struct {
 	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
-	ProjectID      string `json:"project_id"`
+	// NewHosts: it runs the script on hosts because they are new.
+	NewHosts  bool   `json:"new_hosts,omitzero"`
+	ProjectID string `json:"project_id"`
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms, interpreter (of a script,
 	// whose text is the command) and env_names (the names
@@ -2211,6 +2224,23 @@ type DeniedJSON struct {
 	// Error says what went wrong, for people. It may change.
 	Error      string `json:"error"`
 	Permission string `json:"permission,omitzero"`
+}
+
+type DesktopPolicyRequest struct {
+	Clipboard bool     `json:"clipboard"`
+	Enabled   bool     `json:"enabled"`
+	Ports     []string `json:"ports"`
+}
+
+type DesktopPolicyResponse struct {
+	Clipboard bool     `json:"clipboard"`
+	Enabled   bool     `json:"enabled"`
+	Ports     []string `json:"ports"`
+	// Recorded: a desktop that is opened now is recorded with all input. It is not
+	// if a server admin has turned recording off.
+	Recorded bool `json:"recorded"`
+	// ServerEnabled is the switch of the server; both must be on.
+	ServerEnabled bool `json:"server_enabled"`
 }
 
 type DirState struct {
@@ -3650,6 +3680,11 @@ type HostsByTagResult struct {
 	HostIDs []string `json:"host_ids"`
 }
 
+type InBothLanguages struct {
+	En string `json:"en"`
+	Zh string `json:"zh"`
+}
+
 type IncompatibleJSON struct {
 	// Code says it for programs, and is stable.
 	Code Code `json:"code"`
@@ -4013,9 +4048,15 @@ type InstallResponse struct {
 }
 
 type InstallSystemRequest struct {
+	// ConfirmScopeChange approves the change.
+	ConfirmScopeChange  *bool          `json:"confirm_scope_change,omitzero"`
 	GrantedCapabilities []CapabilityID `json:"granted_capabilities,omitzero"`
 	PluginID            string         `json:"plugin_id"`
-	Version             string         `json:"version"`
+	// ScopeDigest, when set, approves only the change with this digest
+	// (scope_change.digest of the refusal or the preview). Required
+	// with confirm_scope_change in bulk calls.
+	ScopeDigest *string `json:"scope_digest,omitzero"`
+	Version     string  `json:"version"`
 }
 
 type InstallThroughHost struct {
@@ -4726,6 +4767,27 @@ type NetworksecuritySetting struct {
 	Value string `json:"value"`
 }
 
+type NewHostRunView struct {
+	Code         string `json:"code,omitzero"`
+	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
+	ScriptID     string `json:"script_id"`
+	ScriptName   string `json:"script_name"`
+	Seq          int64  `json:"seq"`
+	StartedAtMs  int64  `json:"started_at_ms"`
+	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
+	State string `json:"state"`
+	// SucceededLater: a later run of the script did succeed there.
+	SucceededLater bool `json:"succeeded_later,omitzero"`
+	// TaskID and Seq name its result: the host Seq of that bulk task.
+	TaskID string `json:"task_id"`
+	// Waiting: nothing was sent to the host, and it is tried again.
+	Waiting bool `json:"waiting,omitzero"`
+}
+
+type NewHostRuns struct {
+	Runs []NewHostRunView `json:"runs"`
+}
+
 type NewSecondFactor struct {
 	Secret string `json:"secret"`
 	// URI is what the QR code holds.
@@ -5099,6 +5161,10 @@ type PluginPublishersJSON struct {
 
 func (p *PluginPublishersJSON) nextCursor() string { return p.NextCursor }
 
+type PluginReports struct {
+	Plugins []ReportingPlugin `json:"plugins"`
+}
+
 type PluginRow struct {
 	Author         string         `json:"author"`
 	Capabilities   []string       `json:"capabilities"`
@@ -5161,8 +5227,9 @@ type PluginUpdate struct {
 	HostsBehind int64 `json:"hosts_behind"`
 	// Installed are the versions the hosts run, newest first.
 	Installed []PluginInstalledVersion `json:"installed"`
-	// LatestVersion is the newest version the marketplace index lists
-	// signed by PublisherKeyID; empty when it lists none.
+	// LatestVersion is the newest version signed by PublisherKeyID that the
+	// marketplace index lists, or that comes with the server for a plugin
+	// that not every host has; empty when there is none.
 	LatestVersion string `json:"latest_version,omitzero"`
 	// OnlineHostsBehind is how many of them are online: the ones an
 	// upgrade can reach now.
@@ -5196,7 +5263,7 @@ type PluginUpgradePreview struct {
 	FromVersion  string               `json:"from_version"`
 	Incompatible *IncompatibleVerdict `json:"incompatible,omitzero"`
 	// NeedsApproval: the upgrade must send confirm_scope_change (the
-	// change widens the scope and the publisher is not the system).
+	// change widens the scope, and it is no plugin that every host has).
 	NeedsApproval bool   `json:"needs_approval"`
 	PluginID      string `json:"plugin_id"`
 	// Publisher is the key that signs the target version.
@@ -5466,6 +5533,22 @@ type ReadHostListsBody struct {
 	Section string `json:"section"`
 }
 
+type ReadyScript struct {
+	// About says what it does and what it changes on the host.
+	About InBothLanguages `json:"about"`
+	ID    string          `json:"id"`
+	Name  InBothLanguages `json:"name"`
+	// Settings: it does nothing useful before its first lines are filled in.
+	Settings bool `json:"settings,omitzero"`
+	// Systems are those it was tried on.
+	Systems []string `json:"systems"`
+	Text    string   `json:"text"`
+}
+
+type ReadyScripts struct {
+	Scripts []ReadyScript `json:"scripts"`
+}
+
 type ReauditRequest struct {
 	AuditorIDs          []string `json:"auditor_ids,omitzero"`
 	Categories          []string `json:"categories,omitzero"`
@@ -5502,11 +5585,13 @@ type RecordingView struct {
 	HostHostname string `json:"host_hostname,omitzero"`
 	HostID       string `json:"host_id"`
 	ID           string `json:"id"`
-	ProjectID    string `json:"project_id"`
-	Rows         int64  `json:"rows"`
-	Shell        string `json:"shell,omitzero"`
-	SizeBytes    int64  `json:"size_bytes"`
-	StartedAt    string `json:"started_at"`
+	// One of: terminal, desktop
+	Kind      string `json:"kind"`
+	ProjectID string `json:"project_id"`
+	Rows      int64  `json:"rows"`
+	Shell     string `json:"shell,omitzero"`
+	SizeBytes int64  `json:"size_bytes"`
+	StartedAt string `json:"started_at"`
 	// One of: recording, completed, failed
 	Status string `json:"status"`
 	// Summary is the LLM-generated one-liner, absent when the project
@@ -5846,6 +5931,11 @@ const (
 	ReportStateLeftOut      ReportState = "left_out"
 	ReportStateFailed       ReportState = "failed"
 )
+
+type ReportingPlugin struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
 type RescanRequest struct {
 	Categories        []string `json:"categories,omitzero"`
@@ -6212,6 +6302,9 @@ type ScriptChange struct {
 	// One of: sh, bash, python3, powershell
 	Interpreter *string `json:"interpreter,omitzero"`
 	Name        *string `json:"name,omitzero"`
+	// NewHosts runs it once on each host in scope that is approved after it was
+	// turned on, when the host is online.
+	NewHosts *bool `json:"new_hosts,omitzero"`
 	// Revision is that of the script the change was made on. When it is not
 	// the present one, nothing is changed.
 	Revision int64 `json:"revision"`
@@ -6230,6 +6323,9 @@ type ScriptFields struct {
 	// One of: sh, bash, python3, powershell
 	Interpreter *string `json:"interpreter,omitzero"`
 	Name        *string `json:"name,omitzero"`
+	// NewHosts runs it once on each host in scope that is approved after it was
+	// turned on, when the host is online.
+	NewHosts *bool `json:"new_hosts,omitzero"`
 	// Schedule is {} to run it only by hand.
 	Schedule *Schedule   `json:"schedule,omitzero"`
 	Scope    *AlertScope `json:"scope,omitzero"`
@@ -6258,10 +6354,13 @@ type ScriptView struct {
 	// One of: sh, bash, python3, powershell
 	Interpreter string `json:"interpreter"`
 	// LastRun is absent before the first.
-	LastRun     *BulkTaskView `json:"last_run,omitzero"`
-	Name        string        `json:"name"`
-	NextRunAtMs int64         `json:"next_run_at_ms,omitzero"`
-	ProjectID   string        `json:"project_id"`
+	LastRun *BulkTaskView `json:"last_run,omitzero"`
+	Name    string        `json:"name"`
+	// NewHosts: it also runs once on each host that is approved from now on,
+	// with the same right.
+	NewHosts    bool   `json:"new_hosts,omitzero"`
+	NextRunAtMs int64  `json:"next_run_at_ms,omitzero"`
+	ProjectID   string `json:"project_id"`
 	// Revision goes up with every save; a change names the one it is made on.
 	Revision int64 `json:"revision"`
 	// Schedule is absent when it runs only by hand. It runs with the right of
@@ -6274,7 +6373,7 @@ type ScriptView struct {
 	// One of: overlap, late, no_hosts, error
 	Skipped     string `json:"skipped,omitzero"`
 	SkippedAtMs int64  `json:"skipped_at_ms,omitzero"`
-	// StoppedAtMs is when the schedule turned itself off, because who saved
+	// StoppedAtMs is when it stopped to run by itself, because who saved
 	// the script last may no longer run commands. Saving it starts it again.
 	StoppedAtMs int64 `json:"stopped_at_ms,omitzero"`
 	// Text is on a single script only.
@@ -6758,12 +6857,16 @@ type SystemPluginInfo struct {
 	ID           string         `json:"id"`
 	License      string         `json:"license,omitzero"`
 	Name         string         `json:"name"`
+	// Optional: a host has it only if somebody chose it.
+	Optional bool `json:"optional"`
 	// OSTargets / ArchTargets mirror manifest.runtime.os_targets /
 	// arch_targets. Empty slice = all platforms. Surfaced to the
 	// wizard so the picker can grey-out plugins that don't apply
 	// to the host being enrolled, and consumed by the reconciler
 	// to skip incompatible plugins for an already-enrolled agent.
 	OSTargets []string `json:"os_targets,omitzero"`
+	// Scopes says what each of them reaches: paths, commands, hosts.
+	Scopes []CapabilityScope `json:"scopes"`
 	// Streams reflects which v2pb.StreamType values this plugin
 	// claims. Useful for the picker to surface "this plugin owns
 	// file_read" without needing the wizard to know the manifest

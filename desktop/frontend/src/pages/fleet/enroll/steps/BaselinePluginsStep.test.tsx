@@ -70,6 +70,8 @@ const fakePlugins: SystemPlugin[] = [
         author: "Platypus",
         license: "Apache-2.0",
         description: "Read /proc + /etc + /sys",
+        optional: false,
+        scopes: [],
         capabilities: ["fs.read", "sysinfo"],
     },
     {
@@ -79,6 +81,8 @@ const fakePlugins: SystemPlugin[] = [
         author: "Platypus",
         license: "Apache-2.0",
         description: "Walk /proc/<pid>",
+        optional: false,
+        scopes: [],
         capabilities: ["fs.read"],
     },
 ];
@@ -113,6 +117,14 @@ describe("<BaselinePluginsStep>", () => {
         expect(asIDs(onChange)).toEqual(["com.platypus.sys-info"]);
     });
 
+    it("shows what a plugin may run that not every host gets, once it is ticked", async () => {
+        const command = "/usr/bin/redis-cli INFO (as root)";
+        const redis = { ...fakePlugins[0]!, optional: true, scopes: [{ family: "commands", commands: [command] }] };
+        mocked.listSystemPlugins.mockResolvedValueOnce([redis]);
+        renderStep([redis.id]);
+        expect(await screen.findByText(command)).toBeInTheDocument();
+    });
+
     it("clearing a previously selected row removes it", async () => {
         mocked.listSystemPlugins.mockResolvedValueOnce(fakePlugins);
         const { onChange } = renderStep(["com.platypus.sys-info"]);
@@ -135,38 +147,14 @@ describe("<BaselinePluginsStep>", () => {
         expect(true).toBe(true);
     });
 
-    it("clicking a preset card pre-fills onChange with the preset's plugin IDs", async () => {
-        mocked.listSystemPlugins.mockResolvedValueOnce(fakePlugins);
-        const { onChange } = renderStep([]);
-        await waitFor(() =>
-            screen.getByRole("checkbox", { name: /System Info/i }),
-        );
-
-        // The "Read-only inspection" preset wants sys-info,
-        // sys-hostname, sys-listdir, sys-procs, sys-file-read,
-        // sys-file-scan. The fake catalog only has sys-info +
-        // sys-procs, so the preset filters down to those two.
+    it("has a card for the required plugins only, and one for all the others", async () => {
+        const redis = { ...fakePlugins[0]!, id: "com.platypus.sys-redis", name: "Redis", optional: true };
+        mocked.listSystemPlugins.mockResolvedValueOnce([...fakePlugins, redis]);
+        const { onChange } = renderStep(["com.platypus.sys-info"]);
         const user = userEvent.setup();
-        await user.click(
-            screen.getByRole("button", { name: /Read-only inspection/i }),
-        );
-        expect(asIDs(onChange)).toEqual([
-            "com.platypus.sys-info",
-            "com.platypus.sys-procs-linux",
-        ]);
-    });
-
-    it("clicking the Minimal preset clears any prior selection", async () => {
-        mocked.listSystemPlugins.mockResolvedValueOnce(fakePlugins);
-        const { onChange } = renderStep([
-            "com.platypus.sys-info",
-            "com.platypus.sys-procs-linux",
-        ]);
-        await waitFor(() =>
-            screen.getByRole("checkbox", { name: /System Info/i }),
-        );
-        const user = userEvent.setup();
-        await user.click(screen.getByRole("button", { name: /Minimal/i }));
+        await user.click(await screen.findByRole("button", { name: /^All.*also: Redis/ }));
+        expect(asIDs(onChange)).toEqual([redis.id]);
+        await user.click(screen.getByRole("button", { name: /Required plugins only/ }));
         expect(asIDs(onChange)).toEqual([]);
     });
 

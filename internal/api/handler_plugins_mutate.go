@@ -29,7 +29,7 @@ type uninstallRequest struct {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       plugin_id path string true "Plugin ID"
+// @Param       plugin_id path string true "Plugin ID" example(com.example.disk-monitor)
 // @Param       body body uninstallRequest false "purge_state also deletes the data of the plugin"
 // @Success     200 {object} object{status=string,plugin_id=string}
 // @Failure     400 {object} errorJSON "the agent has no such plugin"
@@ -70,7 +70,7 @@ type enableRequest struct {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       plugin_id path string true "Plugin ID"
+// @Param       plugin_id path string true "Plugin ID" example(com.example.disk-monitor)
 // @Param       body body enableRequest true "On or off"
 // @Success     200 {object} object{status=string,plugin_id=string,enabled=bool}
 // @Failure     400 {object} errorJSON "invalid body, or the agent has no such plugin"

@@ -29,6 +29,9 @@ export function capabilityMeta(family: string): CapabilityMeta {
     };
 }
 
+/** What does not work in a plugin without this family. */
+export const withoutFamily = (family: string) => word("plugins:capability.without", family, t("plugins:capability.withoutAny"));
+
 export interface CapabilityCollection extends CollectionData {
     label: string;
     summary: string;

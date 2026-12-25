@@ -29,8 +29,9 @@ The bot uses `HTTPS_PROXY` if it is set, not `--alert-channel-proxy`.
 | `--feishu-webhook-secret` | `PLATYPUS_FEISHU_WEBHOOK_SECRET` | Optional signing secret when the bot has 签名校验 enabled. |
 | `--feishu-webhook-secret-file` | `PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE` | Read the signing secret from a file. |
 | `--web-url` | `PLATYPUS_WEB_URL` | Public Web UI base URL used for host links. Empty derives `https://<external-addr>`. Set it explicitly behind a reverse proxy or when the browser URL differs from `--external-addr`. |
-| `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` | Go `text/template` for the notification title. Empty uses the built-in Chinese title. |
-| `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` | Go `text/template` for the notification body. Empty uses the built-in Chinese body. |
+| `--notify-language` | `PLATYPUS_NOTIFY_LANGUAGE` | Language of the built-in messages: `zh-CN` (the default) or `en-US`. |
+| `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` | Go `text/template` for the notification title. Empty uses the built-in title in `--notify-language`. |
+| `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` | Go `text/template` for the notification body. Empty uses the built-in body in `--notify-language`. |
 
 The webhook URL and signing secret are secrets; prefer their `_FILE`
 variants in production. The message templates are plain Go templates
@@ -50,7 +51,7 @@ Each notification is sent as an interactive card:
   CPU, memory, disk, resource snapshot time, agent, user, IPs, geo/ISP,
   uptime and time, plus colored 10-block usage bars that turn red at
   70% or above);
-- divider and action button: **查看主机**, opening the host page at
+- divider and action button: **查看主机** (*Open host*), opening the host page at
   `<web-url>/projects/<project-slug>/hosts/<host-id>/files`.
 
 CPU/memory/disk usage is a snapshot from the host's latest SysInfo
@@ -69,7 +70,8 @@ IP geo/ISP enrichment uses the same ip2region v4/v6 datasets as the Web
 UI (shipped next to the server binary or downloaded into
 `<data-dir>/geo`). Private, loopback, link-local and CGNAT addresses
 have no geo attribution; if the xdb files are missing, the notification
-falls back to the bare IP address.
+falls back to the bare IP address. The names of places are Chinese in both
+languages, as in the data.
 
 ## Template fields
 
@@ -107,15 +109,16 @@ Raw string fields are empty when the server has not recorded them.
 
 ## Examples
 
-Default Chinese title and body:
+The built-in messages, here in English; without `notify-language` they are in Chinese:
 
 ```yaml
 external-addr: platypus.example.com:9443
 web-url: https://platypus.example.com
 feishu-webhook-file: /run/secrets/feishu_webhook
+notify-language: en-US
 ```
 
-Compact English templates:
+Shorter messages, with templates:
 
 ```bash
 PLATYPUS_NOTIFY_TITLE_TEMPLATE='{{if .Online}}[Platypus] Host online{{else}}[Platypus] Host offline{{end}}'

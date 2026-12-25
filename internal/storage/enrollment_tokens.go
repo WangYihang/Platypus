@@ -122,7 +122,7 @@ func (r *EnrollmentTokenRepo) Create(ctx context.Context, p *EnrollmentToken) er
 	if p.MaxUses != nil {
 		maxUses = *p.MaxUses
 	}
-	_, err := r.db.ExecContext(ctx, `
+	_, err := checkedExec(ctx, r.db, `
 		INSERT INTO enrollment_tokens (
 			token_id, secret_hash, project_id, issued_by_user,
 			issued_at, expires_at, max_uses, uses,

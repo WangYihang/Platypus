@@ -157,6 +157,17 @@ pub struct Entry {
     pub cursor: String,
 }
 
+/// The --until of a request. Newest first without a start, systemd 239 leaves
+/// out the newest entries, so that starts in the year 2100; "now" would leave
+/// out those of a clock that was ahead.
+fn until_of(r: &QueryRequest) -> Option<String> {
+    let no_start = r.after_cursor.is_empty() && r.before_cursor.is_empty();
+    match r.until.as_str() {
+        "" => (r.reverse && no_start).then(|| "@4102444800".to_string()),
+        until => Some(until.to_string()),
+    }
+}
+
 fn is_false(b: &bool) -> bool {
     !*b
 }
@@ -176,6 +187,7 @@ fn is_zero_u8(n: &u8) -> bool {
 #[plugin_fn]
 pub fn query(req: Json<QueryRequest>) -> FnResult<String> {
     let r = req.0;
+    let until = until_of(&r);
     let mut lines = r.lines;
     if lines == 0 {
         lines = DEFAULT_LINES;
@@ -215,9 +227,9 @@ pub fn query(req: Json<QueryRequest>) -> FnResult<String> {
         args.push("--since".to_string());
         args.push(r.since);
     }
-    if !r.until.is_empty() {
+    if let Some(until) = until {
         args.push("--until".to_string());
-        args.push(r.until);
+        args.push(until);
     }
     if !r.grep.is_empty() {
         // --grep was added in systemd 237 (2018). We trust the
@@ -569,6 +581,20 @@ fn run_journalctl(_args: Vec<String>, _timeout_ms: u32) -> Result<ExecResponse, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn newest_first_has_a_start() {
+        for (request, want) in [
+            (r#"{"reverse":true}"#, Some("@4102444800")),
+            (r#"{"reverse":true,"until":"-1h"}"#, Some("-1h")),
+            (r#"{"reverse":true,"after_cursor":"c"}"#, None),
+            (r#"{"before_cursor":"c"}"#, None),
+            ("{}", None),
+        ] {
+            let r = serde_json::from_str(request).unwrap();
+            assert_eq!(until_of(&r).as_deref(), want, "{request}");
+        }
+    }
 
     #[test]
     fn parse_json_lines_basic() {

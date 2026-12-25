@@ -54,7 +54,9 @@
         "pending": "待批准",
         "online": "在线",
         "offline": "离线",
-        "isOffline": "主机离线"
+        "isOffline": "主机离线",
+        "choose": "选择主机",
+        "find": "查找主机"
     },
     "time": {
         "justNow": "刚刚",
@@ -347,6 +349,7 @@
         "recordings:read": "查看和下载终端录像",
         "recordings:read-input": "查看录像里输入过的内容，包括密码",
         "recordings:manage": "重命名和删除终端录像",
+        "desktops:open": "打开主机的远程桌面，并用鼠标和键盘操作",
         "tunnels:open": "通过主机把端口转发到项目允许的目标",
         "admin:roles": "创建、编辑和删除角色",
         "enrollment:revoke": "吊销尚未使用的注册令牌",
@@ -368,11 +371,17 @@
         "operator": "Operator（操作员）",
         "viewer": "Viewer（只读）"
     },
+    "roleDescriptions": {
+        "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.": "只能查看主机、文件、项目和活动记录，不能运行命令，也不能修改任何内容。",
+        "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.": "日常运维：查看内容、运行命令、管理文件、调用 RPC，以及签发和吊销注册令牌。",
+        "Everything in its scope: in a project its hosts, members and settings; as global role also users, roles and the server.": "所在范围内的全部权限：在项目中，包括它的主机、成员和设置；作为全局角色，还包括用户、角色和服务端。"
+    },
     "tasks": {
         "running": "正在运行",
         "runningOn": "正在运行，{{done}}/{{of}}"
     },
     "comma": "，",
+    "colon": "：",
     "chart": {
         "last": "{{name}} 最近 {{value}}",
         "unknown": "未知",
@@ -394,6 +403,7 @@
         "conflictWith": "冲突：{{why}}。",
         "conflict": "冲突：别人已经改过它，刷新后再试。",
         "tooMany": "请求太频繁，稍后再试。",
+        "tooManyWait": "请求太频繁，请在 {{wait}}后再试。",
         "server": "服务端出错（{{status}}），稍后再试。",
         "request": "请求失败（{{status}}），请重试。",
         "forbiddenFor": "你的角色没有 {{permission}} 权限，可以找管理员开通。",
@@ -427,6 +437,13 @@
     "loadMoreFailed": "加载更多失败：{{error}}",
     "tooManyServers": "最多保存 {{n}} 个服务端",
     "ownPageOnly": "服务端只接受来自它自己网页的终端。用浏览器打开 {{server}} 再使用终端",
+    "containerShell": {
+        "noShell": "容器里没有 shell，bash 和 sh 都没有。这类镜像通常只包含一个程序。日志仍然可以查看。",
+        "notThisShell": "容器里没有这个 shell。",
+        "notRunning": "容器已停止或暂停，请先启动它。",
+        "gone": "容器已经不存在了，请重新采集容器。",
+        "noAnswer": "容器在 30 秒内没有启动 shell。"
+    },
     "terminalClosed": {
         "moved": "连接已迁移：服务端正在重启升级。重新打开终端即可继续。",
         "shellFailed": "shell 无法启动：{{error}}",
@@ -561,5 +578,7 @@
             "newPhone": "如果手机丢了，请设置新手机。",
             "open": "打开登录设置"
         }
-    }
+    },
+    "removeNamed": "移除 {{name}}",
+    "serverSettings": "服务端设置"
 }

@@ -112,7 +112,7 @@ func (w writer) findings(f *operations.ReportFindings) []block {
 			b = append(b, para(text(t.description)))
 		}
 		if it.Evidence != "" {
-			b = append(b, block{Kind: preformatted, Line: styled(it.Evidence, code)})
+			b = append(b, block{Kind: preformatted, Line: styled(w.evidence(it), code)})
 		}
 		if t.remediation != "" {
 			b = append(b, para(line{{Text: w.t("Fix: "), Style: strong}, {Text: t.remediation}}))

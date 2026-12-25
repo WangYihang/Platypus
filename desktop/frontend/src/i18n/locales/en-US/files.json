@@ -21,6 +21,7 @@
         "scope": "Search, sorting and selection cover only this page."
     },
     "actions": {
+        "add": "Add",
         "newFile": "New file",
         "newFolder": "New folder",
         "upload": "Upload",
@@ -173,13 +174,13 @@
         "reverse": "Reverse order"
     },
     "nav": {
-        "back": "Back (Alt+←)",
+        "back": "Back ({{keys}})",
         "forward": "Forward",
-        "forwardHint": "Forward (Alt+→)",
-        "up": "Up (Backspace)",
+        "forwardHint": "Forward ({{keys}})",
+        "up": "Up ({{keys}})",
         "goToPath": "Go to path",
         "editPath": "Edit path",
-        "editPathHint": "Edit path (Ctrl/Cmd+L)",
+        "editPathHint": "Edit path ({{keys}})",
         "common": "Go to common path",
         "goTo": "Go to"
     },

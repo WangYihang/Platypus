@@ -19,7 +19,7 @@ func TestInspectionRoutes(t *testing.T) {
 	e := setupHostAuthzEnv(t)
 	r := gin.New()
 	changed := 0
-	RegisterV1InspectionRoutes(r, e.fixture.DB, e.fixture.RBAC, func(string) { changed++ })
+	RegisterV1InspectionRoutes(r, e.fixture.RBAC, func(string) { changed++ })
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	if _, err := e.fixture.DB.ExecContext(t.Context(), `UPDATE hosts SET approval_status = 'approved'`); err != nil {

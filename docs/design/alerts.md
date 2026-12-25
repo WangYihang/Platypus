@@ -425,6 +425,18 @@ Otherwise a role without the activity log could have it sent to itself.
 and `event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
 `data` is the JSON of the fields as they were when it happened.
 
+## Language of a channel
+
+Each channel has a language, English or Chinese (#644); JSON is always English. An
+alert is stored once, in English and as codes with values
+(`internal/sentence`), and put into the language of the channel when a message is
+sent. Details of problems have no codes in the database: their closed list of forms, for
+the web UI and the server, is `details.json` beside `findings.json`, and text of programs stays as it is.
+
+![1440 wide: the form of a new channel in Chinese, with the language of its messages](alert-language/desktop.webp)
+
+![390 wide: the same form](alert-language/phone.webp)
+
 ## Permissions, audit, API
 
 | Who | May |
@@ -466,7 +478,7 @@ The triggers need a PostgreSQL version of the file.
 | `alert_rules` | id, project_id, kind, builtin, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at. Unique (project_id, builtin) |
 | `alerts` | id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key, state, severity, title, detail, count, opened_at, last_seen_at, acknowledged_at, acknowledged_by, finished_at, resolved_reason, texts and resolved_text (title, detail and reason by code, for the web UI). Unique (rule_id, active_key); indexes for the list, a host and open alerts |
 | `alert_sources` | host_id, source, project_id, rev, evaluated_rev, baseline. Primary key (host_id, source); partial index on `rev <> evaluated_rev` |
-| `alert_channels` | id, project_id, name, kind, target, setting_names, settings (sealed JSON), enabled, next_send_at, last_ok_at, last_error, last_error_at, created_by, created_at, updated_by, updated_at |
+| `alert_channels` | id, project_id, name, kind, language, target, setting_names, settings (sealed JSON), enabled, next_send_at, last_ok_at, last_error, last_error_at, created_by, created_at, updated_by, updated_at |
 | `alert_rule_channels` | rule_id, channel_id: where a rule sends |
 | `alert_deliveries` | id, channel_id, state, attempts, next_attempt_at, error, created_at, finished_at |
 | `alert_notices` | alert_id, event, channel_id, round, due_at, delivery_id. Primary key (alert_id, channel_id, event, round): a round is one `opened` and its `resolved` |

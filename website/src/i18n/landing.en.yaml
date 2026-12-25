@@ -7,7 +7,7 @@ h1: Platypus
 sub: Open-source host management
 lead: Platypus is a server and an agent for each host. Once they are installed, you can open terminals, transfer files, look up host information and receive alerts in the browser.
 start: Quick start
-look: Just have a look
+look: Try the demo
 version: "Current version: {version}"
 test: "Current version: {version}, a test version"
 # Beside the commands of the quick start and of the download page.
@@ -52,7 +52,7 @@ figures:
   note: "As of [day]. Downloads: [downloads1] of version 1, [downloads2] of version 2."
 comments:
   h: Comments from GitHub
-  p: They are about version 1, which was a reverse shell manager. Version 2 is a new program.
+  p: These comments refer to version 1.x, a reverse shell manager. Version 2.0 is a complete rewrite as a host management system.
   contributor: contributor
   original: "[name]'s comment on GitHub"
   translation: "Translation: "

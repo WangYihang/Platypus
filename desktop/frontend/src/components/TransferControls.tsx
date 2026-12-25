@@ -1,27 +1,22 @@
-import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import TransferPace from "@/components/TransferPace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getSession } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { basename } from "@/lib/format";
 import { humanizeError } from "@/lib/humanizeError";
 import { pickFile } from "@/lib/pickFile";
 import { TERMINAL_STATUSES, type TransferItem, type TransferStatus } from "@/lib/transfers";
-import { onSendersChange, senderOf, sendersVersion } from "@/lib/upload-senders";
-import { type UploadPhase, canStartAgain, cancel, continueLeft, isLeft, startAgain, uploadPhase } from "@/lib/uploads";
+import { type UploadPhase, isLeft, uploadPhase } from "@/lib/uploadPhase";
+import { senderOf } from "@/lib/upload-senders";
+import { canStartAgain, cancel, continueLeft, startAgain } from "@/lib/uploads";
+import { useSenders, userId } from "@/lib/useMoving";
 import { useNow } from "@/lib/useNow";
 import { locale, t, type TextKey, useT } from "@/i18n";
 
 // What the drawer and the transfers page both show of a transfer: its
 // status, what it does right now, and the buttons for it.
-
-/** Renders again when this page starts, pauses or ends an upload. */
-export const useSenders = () => useSyncExternalStore(onSendersChange, sendersVersion);
-
-const userId = () => getSession()?.user.id;
 
 function usePhase(it: TransferItem): UploadPhase | undefined {
     useSenders();
@@ -163,15 +158,4 @@ export function TransferActions({ it, className }: { it: TransferItem; className
             )}
         </span>
     );
-}
-
-/** The transfers that move by themselves, not those that wait for a user. */
-export function useMoving(rows: TransferItem[]): TransferItem[] {
-    useSenders();
-    const active = rows.filter((it) => !TERMINAL_STATUSES.has(it.status));
-    const now = useNow(active.some((it) => it.upload));
-    return active.filter((it) => {
-        const phase = uploadPhase(it, userId(), now);
-        return !isLeft(phase) && phase !== "paused";
-    });
 }

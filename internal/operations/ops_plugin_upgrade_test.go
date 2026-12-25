@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -78,6 +79,8 @@ func newPluginFleet(t *testing.T, agents ...string) (*pluginFleet, Deps) {
 			_ = link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Result: &v2pb.PluginMgmtResponse_List{
 				List: &v2pb.PluginListResponse{Plugins: list},
 			}})
+		case req.GetUninstall() != nil:
+			_ = link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Result: &v2pb.PluginMgmtResponse_Uninstall{Uninstall: &v2pb.PluginUninstallResponse{}}})
 		case req.GetInstall() != nil:
 			in := req.GetInstall()
 			fl.mu.Lock()
@@ -222,7 +225,7 @@ func TestUpgradePluginGrants(t *testing.T) {
 // change, which needs approval and shows the whole new scope; the
 // system publisher's builds need none; another publisher key needs
 // approval; a plugin the agent lacks is not found.
-func TestUpgradePluginUnknownSystemAndPublisher(t *testing.T) {
+func TestUpgradePluginUnknownScopeAndPublisher(t *testing.T) {
 	f, fl, _ := upgradeFixture(t)
 	p := newTestPublisher()
 	p.trust(t, f.db)
@@ -231,13 +234,6 @@ func TestUpgradePluginUnknownSystemAndPublisher(t *testing.T) {
 	ch := scopeRefusal(err)
 	if ch == nil || ch.Known || !ch.Widens || len(ch.Scopes) != 2 {
 		t.Fatalf("legacy agent: %+v, %v", ch, err)
-	}
-
-	sys := systemTestPublisher(t)
-	fl.set(f.hostA.AgentID, sys.installedAs(t, "1.0.0", capsV1, []string{"fs.read"}, false))
-	out, err := f.upgrade(&UpgradePluginRequest{GrantedCapabilities: []string{"process"}}, sys.upBuild("1.1.0", capsV2))
-	if err != nil || !out.ScopeChange.Widens {
-		t.Fatalf("system upgrade: %+v, %v", out, err)
 	}
 
 	other := newTestPublisher()
@@ -251,6 +247,77 @@ func TestUpgradePluginUnknownSystemAndPublisher(t *testing.T) {
 	fl.set(f.hostA.AgentID)
 	if _, err := f.upgrade(&UpgradePluginRequest{}, p.upBuild("1.0.1", capsV1)); KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("not installed: %v", err)
+	}
+}
+
+// The system publisher's build of a plugin that every host has needs no
+// approval. One that somebody chose asks again when a command changes, by an
+// upgrade and by an install over it, and not when none does.
+func TestSystemPluginUpgradeApproval(t *testing.T) {
+	const command = "  commands:\n    - { name: redis, program: [/usr/bin/redis-cli], args: [%s], timeout_seconds: 8, max_output_kb: 16 }\nrequires_features: [fixed_commands]"
+	info, keys := fmt.Sprintf(command, "INFO"), fmt.Sprintf(command, "KEYS")
+	for _, tc := range []struct {
+		name, caps        string
+		mandatory, asking bool
+	}{
+		{"same commands", info, false, false},
+		{"another command line", keys, false, true},
+		{"one more permission, not granted", "  fs.read: { paths: [/etc] }\n" + info, false, false},
+		{"another command line, on every host", keys, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.mandatory {
+				all := MandatorySystemPlugins
+				MandatorySystemPlugins = []string{upPlugin}
+				t.Cleanup(func() { MandatorySystemPlugins = all })
+			}
+			f, fl, _ := upgradeFixture(t)
+			sys := systemTestPublisher(t)
+			was := sys.installedAs(t, "1.0.0", info, []string{"commands"}, false)
+			fl.set(f.hostA.AgentID, was)
+			b := sys.upBuild("1.0.1", tc.caps)
+			b.GrantedCapabilities = []string{"commands"}
+
+			_, err := installBuild(f, b, "system")
+			if refused := scopeRefusal(err) != nil; refused != tc.asking || !refused && err != nil {
+				t.Fatalf("install over it: %v, want asking = %v", err, tc.asking)
+			}
+			fl.set(f.hostA.AgentID, was)
+			_, err = f.upgrade(&UpgradePluginRequest{}, b)
+			ch := scopeRefusal(err)
+			if (ch != nil) != tc.asking || ch == nil && err != nil {
+				t.Fatalf("upgrade: %v, want asking = %v", err, tc.asking)
+			}
+			if ch != nil {
+				if _, err := f.upgrade(&UpgradePluginRequest{ScopeApproval: ScopeApproval{Confirm: true, Digest: ch.Digest}}, b); err != nil {
+					t.Fatalf("approved: %v", err)
+				}
+			}
+			// The sync does the same by itself, and also waits for a new permission.
+			granted, free, err := UpdateOfChosen(was, b.Manifest, sys.id)
+			if err != nil || !slices.Equal(granted, []string{"commands"}) || free != (tc.caps == info) {
+				t.Fatalf("by itself: %v with %v, %v", free, granted, err)
+			}
+		})
+	}
+}
+
+// An uninstalled plugin that was chosen at the enrolment stays away, and the
+// others that were chosen stay chosen.
+func TestUninstallPluginUnchoosesIt(t *testing.T) {
+	f, _, _ := upgradeFixture(t)
+	ctx := t.Context()
+	if err := f.db.Hosts().SetPluginSpecs(ctx, f.hostA.ID, []storage.PluginSpec{{PluginID: upPlugin}, {PluginID: "other"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.UninstallPlugin.Do(ctx, f.callers["admin"], &UninstallPluginRequest{
+		HostTarget: HostTarget{Project: "A", AgentID: f.hostA.AgentID}, PluginID: upPlugin,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := f.db.Hosts().GetByID(ctx, f.hostA.ID)
+	if err != nil || len(h.PluginSpecs) != 1 || h.PluginSpecs[0].PluginID != "other" {
+		t.Fatalf("chosen after the uninstall: %+v, %v", h.PluginSpecs, err)
 	}
 }
 
@@ -551,6 +618,16 @@ func TestPluginUpdates(t *testing.T) {
 	// y's only listed version is signed by another key: no update.
 	if y.LatestVersion != "" || y.WithdrawnHosts != nil || y.HostsBehind != 0 || y.PublisherStatus != PublisherUnknown {
 		t.Errorf("y = %+v", y)
+	}
+	// A plugin that comes with the server has its version from there, but not one
+	// that every host gets anyway.
+	f.svc.included = func(string) string { return "1.1.0" }
+	sys := pluginbundle.SystemPublisherKeyID()
+	report(f.dbB, storage.ReportedPlugin{PluginID: upPlugin, Version: "1.0.0", PublisherKeyID: sys},
+		storage.ReportedPlugin{PluginID: MandatorySystemPlugins[0], Version: "1.0.0", PublisherKeyID: sys})
+	own, err := f.svc.PluginUpdates.Do(ctx, f.callers["global-admin"], &PluginUpdatesRequest{Project: "B"})
+	if err != nil || len(own.Plugins) != 2 || own.Plugins[0].LatestVersion != "1.1.0" || own.Plugins[0].HostsBehind != 1 || own.Plugins[1].LatestVersion != "" {
+		t.Fatalf("of the server: %+v, %v", own, err)
 	}
 	page, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A", Limit: "1"})
 	if err != nil || len(page.Plugins) != 1 || page.NextCursor == "" {

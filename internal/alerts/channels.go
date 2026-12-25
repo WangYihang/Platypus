@@ -216,6 +216,6 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
 	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug)
-	m.now, m.channel = w.now(), ch.Name
+	m.now, m.channel, m.language = w.now(), ch.Name, ch.Language
 	return kind.send(ctx, w, settings, m)
 }

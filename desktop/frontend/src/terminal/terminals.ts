@@ -4,17 +4,24 @@ import { create } from "zustand";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import type { Access } from "@/lib/permissions";
-import { rememberShell, rememberedShell } from "@/lib/terminalShells";
+import { DEFAULT_SHELL, rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { hostOnline } from "@/lib/time";
 import { t } from "@/i18n";
 
 const MAX_SHELLS = 8;
 
+export interface ShellContainer {
+    id: string;
+    name: string;
+}
+
 export interface ShellEntry {
     id: string;
     projectID: string;
     host: Host;
-    // The host's name, numbered from its second shell on.
+    // The container that the shell runs in; without it, the host itself.
+    container?: ShellContainer;
+    // The name of the container and the host's, numbered from the second shell on.
     label: string;
     // Where to go, once, when the shell has started.
     initialDir?: string;
@@ -23,14 +30,18 @@ export interface ShellEntry {
     // started, which for the default may be a fallback.
     shell: string;
     startedShell?: string;
+    // What the server says of the recording: "on", "off" or "failed". A server
+    // before v2.2.0 says nothing.
+    recording?: string;
 }
 
 export interface OpenShellInput {
     projectID: string;
     host: Host;
+    container?: ShellContainer;
     initialDir?: string;
-    // Omitted, the host's remembered shell. Once it starts it becomes the
-    // remembered one.
+    // Omitted, the default in a container, and on a host the host's
+    // remembered shell. Once it starts it becomes the remembered one.
     shell?: string;
 }
 
@@ -51,6 +62,7 @@ interface TerminalsState {
     // The directory a shell is to go to, which it then forgets.
     takeInitialDir: (id: string) => string | undefined;
     setStartedShell: (id: string, shell: string) => void;
+    setRecording: (id: string, recording: string) => void;
 }
 
 let counter = 0;
@@ -65,19 +77,19 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     open: false,
     maximized: false,
     focus: 0,
-    openShell: ({ projectID, host, initialDir, shell = rememberedShell(host.id) }) => {
+    openShell: ({ projectID, host, container, initialDir, shell = container ? DEFAULT_SHELL : rememberedShell(host.id) }) => {
         const { shells, focus } = get();
         if (shells.length >= MAX_SHELLS) {
-            toast.warning(t("terminal:tooMany", { n: MAX_SHELLS }));
+            toast.warning(t("layout:terminal.tooMany", { n: MAX_SHELLS }));
             return;
         }
         const id = `shell-${++counter}`;
-        const name = hostName(host);
+        const name = container ? `${container.name} · ${hostName(host)}` : hostName(host);
         const taken = new Set(shells.map((s) => s.label));
         let label = name;
         for (let n = 2; taken.has(label); n++) label = `${name} (${n})`;
         set({
-            shells: [...shells, { id, projectID, host, label, initialDir, shell }],
+            shells: [...shells, { id, projectID, host, container, label, initialDir, shell }],
             activeID: id,
             open: true,
             focus: focus + 1,
@@ -106,9 +118,10 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     // started, so a picked shell the host lacks is never remembered.
     setStartedShell: (id, startedShell) => {
         const entry = get().shells.find((s) => s.id === id);
-        if (entry) rememberShell(entry.host.id, entry.shell);
+        if (entry && !entry.container) rememberShell(entry.host.id, entry.shell);
         patch(set, id, { startedShell });
     },
+    setRecording: (id, recording) => patch(set, id, { recording }),
 }));
 
 function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void, id: string, change: Partial<ShellEntry>) {
@@ -119,7 +132,7 @@ function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void,
 // nothing when they can.
 export function whyNoTerminal(host: Host, access: Access): string | undefined {
     if (!access.can("hosts:exec")) return access.need("hosts:exec");
-    if (host.approval_status === "pending") return t("terminal:notApproved");
-    if (!hostOnline(host) || !host.agent_id) return t("terminal:hostOffline");
+    if (host.approval_status === "pending") return t("layout:terminal.notApproved");
+    if (!hostOnline(host) || !host.agent_id) return t("layout:terminal.hostOffline");
     return undefined;
 }

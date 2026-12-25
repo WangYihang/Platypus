@@ -14,7 +14,7 @@ const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const en = lang === "en";
 const { blog } = ui(lang);
 const t = en ? { title: "Platypus blog", description: "News about Platypus and its releases.", feed: "Atom feed", all: "All posts", draft: "Draft" }
-  : { title: "Platypus 博客", description: "Platypus 的动态和版本发布。", feed: "Atom 订阅", all: "全部文章", draft: "草稿" };
+  : { title: "Platypus 博客", description: "Platypus 的项目动态和版本发布信息。", feed: "Atom 订阅", all: "全部文章", draft: "草稿" };
 const Content = post && (await render(post)).Content;
 const home = inLang(lang, "/blog/"), feed = `${home}atom.xml`;
 // The date of a draft may still be a placeholder.

@@ -186,7 +186,7 @@ func TestHostEventsLate(t *testing.T) {
 	if got[0].body.Hosts[0].ChangedAt == nil {
 		t.Fatalf("does not say that it is over: %s", got[0].raw)
 	}
-	line := hostLine(storage.NoticedHost{Name: "web", At: 0, ChangedAt: 60_000})
+	line := (message{}).hostLine(storage.NoticedHost{Name: "web", At: 0, ChangedAt: 60_000})
 	if line != "[offline] web: last seen 1970-01-01 00:00 UTC. It is online since 1970-01-01 00:01 UTC." {
 		t.Fatalf("line %q", line)
 	}

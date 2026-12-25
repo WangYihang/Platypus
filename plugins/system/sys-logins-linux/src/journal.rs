@@ -23,6 +23,10 @@ const LINES: usize = 1000;
 /// The journal covers the time asked for when it has an entry at most
 /// this long before it. An older one can come from a wrong clock.
 const COVERAGE_GAP: i64 = 7 * 86_400;
+/// Where the first listing starts, in microseconds: the year 2100. With no
+/// start, systemd 239 leaves out the newest entries of --reverse with -n; "now"
+/// would leave out those of a clock that was ahead.
+const END: i64 = 4_102_444_800_000_000;
 
 /// Where reading goes on, and what the text logs have to add; part of
 /// the cursor.
@@ -145,10 +149,9 @@ fn arguments(lines: usize, until_us: Option<i64>, fields: Option<&str>) -> Vec<S
         .map(String::from)
         .into();
     args.push(lines.to_string());
-    if let Some(t) = until_us {
-        let (s, us) = (t.div_euclid(1_000_000), t.rem_euclid(1_000_000));
-        args.push(format!("--until=@{s}.{us:06}"));
-    }
+    let t = until_us.unwrap_or(END);
+    let (s, us) = (t.div_euclid(1_000_000), t.rem_euclid(1_000_000));
+    args.push(format!("--until=@{s}.{us:06}"));
     args.extend(fields.map(|f| format!("--output-fields={f}")));
     args
 }
@@ -468,6 +471,16 @@ fn is_verified(service: &str, exe: Option<String>, uid: Option<String>) -> bool 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_listing_has_a_start() {
+        for (until, want) in [
+            (None, "--until=@4102444800.000000"),
+            (Some(1_700_000_000_000_042), "--until=@1700000000.000042"),
+        ] {
+            assert_eq!(arguments(5, until, None)[5..], ["5", want]);
+        }
+    }
 
     #[test]
     fn header_of_the_system_files() {

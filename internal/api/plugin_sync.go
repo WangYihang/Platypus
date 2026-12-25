@@ -22,7 +22,7 @@ import (
 )
 
 // chooseCaps returns the operator's grants if there are any, else all that the
-// manifest declares.
+// manifest declares: the signature of the system publisher vouches for those.
 func chooseCaps(specGrants []pluginbundle.CapabilityID, manifestDeclared []pluginbundle.CapabilityID) []string {
 	chosen := specGrants
 	if len(chosen) == 0 {
@@ -31,72 +31,8 @@ func chooseCaps(specGrants []pluginbundle.CapabilityID, manifestDeclared []plugi
 	return pluginbundle.CapabilityIDsToStrings(chosen)
 }
 
-// mandatorySystemPlugins is what every host gets, whatever was chosen for it:
-// the plugins behind the pages of a host. The manifest's os_targets decide
-// which of them fit a system. One that is missing from the bundle is skipped,
-// and the collection status says so. Only tests change it.
-var mandatorySystemPlugins = []string{
-	// Core host info, inventory and bootstrap persistence.
-	"com.platypus.sys-info",
-	SysEnvPluginID,
-	SysCommandHistoryPluginID,
-	SysSSHAuditPluginID,
-	SysAutostartPluginID,
-	SysContainersPluginID,
-	SysCredentialFilesPluginID,
-	SysNetSecurityPluginID,
-	SysPkgAuditPluginID,
-	SysPkgAuditWindowsPluginID,
-	SysHardwarePluginID,
-	SysDevtoolsPluginID,
-	SysGitReposPluginID,
-	SysLoginsPluginID,
-	SysHomeProofPluginID,
-	SysCronRebootPluginID,
-
-	// File browsing/management, shell sessions, and process list.
-	"com.platypus.sys-files-read",
-	"com.platypus.sys-files-write",
-	"com.platypus.sys-process",
-	"com.platypus.sys-procs-linux",
-	"com.platypus.sys-procs-darwin",
-	"com.platypus.sys-procs-windows",
-
-	// Host inspection: disks, network, mounts, users, services, cron,
-	// logs, packages, firewall and file capabilities.
-	"com.platypus.sys-disk-linux",
-	"com.platypus.sys-disk-darwin",
-	"com.platypus.sys-disk-windows",
-	"com.platypus.sys-net-linux",
-	"com.platypus.sys-net-darwin",
-	"com.platypus.sys-net-windows",
-	"com.platypus.sys-mounts-linux",
-	"com.platypus.sys-mounts-darwin",
-	"com.platypus.sys-mounts-windows",
-	"com.platypus.sys-users-linux",
-	"com.platypus.sys-users-darwin",
-	"com.platypus.sys-users-windows",
-	"com.platypus.sys-systemd-linux",
-	"com.platypus.sys-services-darwin",
-	"com.platypus.sys-services-windows",
-	"com.platypus.sys-cron-linux",
-	"com.platypus.sys-tasks-windows",
-	"com.platypus.sys-journald-linux",
-	"com.platypus.sys-log-darwin",
-	"com.platypus.sys-log-windows",
-	"com.platypus.sys-pkg-linux",
-	"com.platypus.sys-pkg-darwin",
-	"com.platypus.sys-pkg-windows",
-	"com.platypus.sys-firewall-linux",
-	"com.platypus.sys-firewall-darwin",
-	"com.platypus.sys-firewall-windows",
-	"com.platypus.sys-file-caps-linux",
-
-	// Security scan and configuration audit.
-	"com.platypus.sys-security",
-	"com.platypus.sys-security-windows",
-	"com.platypus.sys-config-audit",
-}
+// mandatorySystemPlugins is what every host gets. Only tests change it.
+var mandatorySystemPlugins = operations.MandatorySystemPlugins
 
 // notOnWindows are plugins that say in their manifest that they run
 // everywhere, but look at Linux paths only: on Windows they would report
@@ -172,8 +108,8 @@ func warnNotBundled(id string) {
 
 // reconcileSystemPlugins installs what the agent lacks of
 // mandatorySystemPlugins and hostSpecs, with the configuration and
-// capabilities of the spec. It asks for the list first, so it may run again at
-// any time.
+// capabilities of the spec, and updates the others that the agent has. It asks
+// for the list first, so it may run again at any time.
 //
 // systemBundle is the tree of internal/server/sysplugins; nil turns this off,
 // and a plugin missing from it is logged and skipped. A plugin whose
@@ -232,6 +168,7 @@ func reconcileSystemPlugins(
 	for _, p := range installed {
 		haveInfo[p.GetId()] = p
 		keyIDs = append(keyIDs, p.GetPublisherKeyId())
+		desired = dedupeAppend(desired, []string{p.GetId()})
 	}
 	// Keys of plugins installed before the server kept a trust list
 	// show up there, untrusted, for an admin to decide on.
@@ -255,18 +192,7 @@ func reconcileSystemPlugins(
 		sess: sess, agentID: agentID, agentOS: agentOS, agentArch: agentArch,
 		bundle: systemBundle, gate: gate, specByID: specByID, haveInfo: haveInfo, pubkey: cat.pubkey,
 	}
-	changed := false
-	for _, id := range desired {
-		info, ok := cat.latestByID[id]
-		if !ok {
-			warnNotBundled(id)
-			continue
-		}
-		if r.one(ctx, id, info) {
-			changed = true
-		}
-	}
-	if changed && gate.blocks != nil {
+	if r.all(ctx, desired, cat) && gate.blocks != nil {
 		if after, err := listInstalledViaMgmt(ctx, sess, agentID); err == nil {
 			gate.blocks.SnapshotInstalled(ctx, agentID, after)
 		}
@@ -287,21 +213,42 @@ type systemReconcile struct {
 	pubkey             []byte
 }
 
-// one brings plugin id to the staged system build info, reporting
-// whether it installed anything.
-func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginInfo) bool {
-	agentID, gate := r.agentID, r.gate
+// all brings each plugin to the build in cat, and reports whether it installed
+// anything. One of somebody else on the host is not missing there.
+func (r *systemReconcile) all(ctx context.Context, ids []string, cat *systemPluginCatalog) (changed bool) {
+	for _, id := range ids {
+		if info, ok := cat.latestByID[id]; ok {
+			changed = r.one(ctx, id, info) || changed
+		} else if r.haveInfo[id] == nil || !operations.ChosenPlugin(id) {
+			warnNotBundled(id)
+		}
+	}
+	return changed
+}
+
+// fits reports whether the build is for the system of the agent.
+func (r *systemReconcile) fits(id string, info systemPluginInfo) bool {
 	if r.agentOS == "windows" && slices.Contains(notOnWindows, id) {
 		return false
 	}
 	if !platformMatches(info.OSTargets, r.agentOS) {
 		log.Info("plugin sync: skip %s for %s — os_targets=%v doesn't include %q",
-			id, agentID, info.OSTargets, r.agentOS)
+			id, r.agentID, info.OSTargets, r.agentOS)
 		return false
 	}
 	if !platformMatches(info.ArchTargets, r.agentArch) {
 		log.Info("plugin sync: skip %s for %s — arch_targets=%v doesn't include %q",
-			id, agentID, info.ArchTargets, r.agentArch)
+			id, r.agentID, info.ArchTargets, r.agentArch)
+		return false
+	}
+	return true
+}
+
+// one brings plugin id to the staged system build info, reporting
+// whether it installed anything.
+func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginInfo) bool {
+	agentID, gate := r.agentID, r.gate
+	if !r.fits(id, info) {
 		return false
 	}
 	have := r.haveInfo[id]
@@ -330,13 +277,14 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 	default:
 		action = "upgraded from " + have.GetVersion() + " to"
 	}
-	// specByID may not have an entry for mandatory-core plugins
-	// the operator didn't list explicitly. The zero PluginSpec
-	// (empty config, empty caps) is the right default for them
-	// — installOneViaMgmt falls back to manifest-declared caps.
 	spec := r.specByID[id]
-	widened := systemScopeWidening(have, info, spec, r.bundle)
-	if err := installOneViaMgmt(ctx, r.sess, agentID, info, spec, r.pubkey, r.bundle); err != nil {
+	grants, free := r.grants(have, info, spec)
+	if !free {
+		gate.clear(ctx, agentID, id)
+		return false
+	}
+	widened := systemScopeWidening(have, info, grants, r.bundle)
+	if err := installOneViaMgmt(ctx, r.sess, agentID, info, spec, grants, r.pubkey, r.bundle); err != nil {
 		log.Warn("plugin sync: install %s@%s on %s: %v", id, info.Version, agentID, err)
 		return false
 	}
@@ -348,6 +296,39 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 	gate.clear(ctx, agentID, id)
 	log.Info("plugin sync: %s %s@%s on %s", action, id, info.Version, agentID)
 	return true
+}
+
+// grants is what the build is installed with, and whether it is installed
+// without asking. Plugins that every host gets may have no spec: then with all
+// that the manifest declares.
+func (r *systemReconcile) grants(have *v2pb.PluginInfo, info systemPluginInfo, spec storage.PluginSpec) ([]string, bool) {
+	if have != nil && operations.ChosenPlugin(info.ID) {
+		return r.updateOfChosen(have, info)
+	}
+	return chooseCaps(spec.GrantedCapabilities, info.Capabilities), true
+}
+
+// updateOfChosen is the grant to update a plugin with that somebody chose for
+// the host, and whether it happens by itself. A build that asks for more waits
+// for an administrator (Update on the plugin's row). One that was switched off
+// stays as it is, as an install would switch it on.
+func (r *systemReconcile) updateOfChosen(have *v2pb.PluginInfo, info systemPluginInfo) ([]string, bool) {
+	if !have.GetEnabled() {
+		return nil, false
+	}
+	_, keyID, err := pluginbundle.LoadPublicKeyFromBytes(r.pubkey)
+	if err != nil {
+		return nil, false
+	}
+	manifest, _, _, err := readSystemBundle(r.bundle, info.ID, info.Version)
+	if err != nil {
+		return nil, false
+	}
+	granted, free, err := operations.UpdateOfChosen(have, manifest, keyID)
+	if err == nil && !free {
+		log.Info("plugin sync: %s@%s on %s asks for more than %s: waiting for an approval", info.ID, info.Version, r.agentID, have.GetVersion())
+	}
+	return granted, err == nil && free
 }
 
 // builtIn reports whether the installed plugin p, under a built-in id, is
@@ -367,7 +348,7 @@ func (r *systemReconcile) builtIn(p *v2pb.PluginInfo) bool {
 // nil for a fresh install, a change that does not widen, a build whose
 // manifest cannot be read, or an agent that did not tell what the installed
 // plugin may do, when nothing that changed can be named.
-func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, spec storage.PluginSpec, systemBundle fs.FS) *operations.ScopeChange {
+func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, grants []string, systemBundle fs.FS) *operations.ScopeChange {
 	if installed == nil {
 		return nil
 	}
@@ -375,7 +356,7 @@ func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, spec
 	if err != nil {
 		return nil
 	}
-	ch, err := operations.SystemScopeChange(installed, manifest, chooseCaps(spec.GrantedCapabilities, info.Capabilities))
+	ch, err := operations.SystemScopeChange(installed, manifest, grants)
 	if err != nil || !ch.PublisherChanged && len(ch.AddedFamilies) == 0 && len(ch.Widened) == 0 {
 		return nil
 	}
@@ -428,6 +409,7 @@ func installOneViaMgmt(
 	agentID string,
 	info systemPluginInfo,
 	spec storage.PluginSpec,
+	grants []string,
 	pubkeyBytes []byte,
 	systemBundle fs.FS,
 ) error {
@@ -446,10 +428,7 @@ func installOneViaMgmt(
 			Source: &v2pb.PluginInstallRequest_Inline{Inline: &v2pb.PluginInlineSource{
 				WasmSizeBytes: uint64(len(wasmBytes)),
 			}},
-			// The operator's grants if there are any, else all that the
-			// manifest declares: the signature of the system publisher vouches
-			// for those.
-			GrantedCapabilities: chooseCaps(spec.GrantedCapabilities, info.Capabilities),
+			GrantedCapabilities: grants,
 			Actor:               "system:reconcile",
 			ConfigJson:          spec.ConfigOverrides,
 			ConfigSchemaVersion: int32(spec.SchemaVersion),

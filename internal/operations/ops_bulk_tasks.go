@@ -60,6 +60,8 @@ type BulkTaskView struct {
 	// ScriptID is the script it runs, Scheduled whether its schedule began it.
 	ScriptID  string `json:"script_id,omitempty"`
 	Scheduled bool   `json:"scheduled,omitempty"`
+	// NewHosts: it runs the script on hosts because they are new.
+	NewHosts bool `json:"new_hosts,omitempty"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf       string `json:"retry_of,omitempty"`
 	CreatedBy     string `json:"created_by"`
@@ -254,7 +256,7 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	v := BulkTaskView{
 		ID: t.ID, ProjectID: t.ProjectID, Kind: t.Kind, Title: t.Title, State: bulkTaskRunning,
 		Hosts: t.Hosts(), Counts: map[string]int{}, Selector: t.Selector, MaxConcurrency: t.MaxConcurrency,
-		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, RetryOf: t.RetryOf, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
+		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, NewHosts: t.NewHosts, RetryOf: t.RetryOf, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
 		CancelledAtMs: t.CancelledAt, CancelledBy: t.CancelledBy, FinishedAtMs: t.FinishedAt,
 	}
 	for _, state := range storage.BulkStates {

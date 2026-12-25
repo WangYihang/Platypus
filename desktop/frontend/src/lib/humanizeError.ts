@@ -3,6 +3,7 @@
 
 import { ApiError, deniedPermission } from "./apiError";
 import { codeRefused, codeRefusedText } from "./codeRefused";
+import { formatSeconds } from "./time";
 import { t, translated } from "@/i18n";
 
 /** True if `e` looks like a fetch network failure (DNS, refused, offline). */
@@ -120,7 +121,9 @@ function apiErrorText(e: ApiError): string {
                 ? t("common:error.conflictWith", { why: e.body.error })
                 : t("common:error.conflict");
         case 429:
-            return t("common:error.tooMany");
+            return e.retryAfter
+                ? t("common:error.tooManyWait", { wait: formatSeconds(e.retryAfter) })
+                : t("common:error.tooMany");
     }
     if (e.status >= 500) return t("common:error.server", { status: e.status });
     // Another 4xx with a text: it is written for the user.

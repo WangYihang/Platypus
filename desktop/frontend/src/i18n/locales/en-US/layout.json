@@ -46,6 +46,7 @@
         "members": "Members",
         "dataCollection": "Data collection",
         "portForwarding": "Port forwarding",
+        "remoteDesktop": "Remote desktop",
         "projects": "Projects",
         "servers": "Servers",
         "marketplace": "Marketplace",
@@ -86,6 +87,7 @@
         "title": "Command palette",
         "pages": "Pages",
         "actions": "Actions",
+        "guides": "Guides",
         "server": "Server",
         "project": "Project",
         "enroll": "Enroll agent",
@@ -123,7 +125,8 @@
         "account": "Account",
         "agents": "AI agents",
         "cli": "Command line",
-        "docs": "Documentation",
+        "help": "Help",
+        "shortcuts": "Keyboard shortcuts",
         "website": "Website",
         "reportProblem": "Report a problem",
         "preferences": "Preferences",
@@ -195,6 +198,7 @@
         "neighbours": "Neighbours",
         "network": "Network",
         "reachability": "Reachability",
+        "desktop": "Remote desktop",
         "port-forwarding": "Port forwarding",
         "firewall": "Firewall",
         "file-caps": "File capabilities",
@@ -211,5 +215,20 @@
         "history": {
             "windows": "Only PowerShell keeps a history, without times. It leaves out lines with words such as password or token."
         }
+    },
+    "terminal": {
+        "title": "Terminal",
+        "blocked": "Unavailable while the host is offline",
+        "noSessions": "No open sessions",
+        "height": "Terminal height",
+        "tooMany": "Up to {{n}} terminals can be open. Close one to open another.",
+        "notApproved": "Approve the host first",
+        "hostOffline": "The host is offline"
+    },
+    "transfers": {
+        "title": "Transfers",
+        "stalled": "Stalled",
+        "timeLeft": "{{time}} left",
+        "phoneHint": "An upload stops while the phone is locked or shows another app, and goes on when you come back."
     }
 }

@@ -66,6 +66,7 @@ async function stubPlugins(page: Page, sent: { upgrade?: unknown; bulk?: unknown
             ],
         }),
     );
+    await page.route(/\/agents\/[^/]+\/plugin_reports$/, (route) => json(route, { plugins: [{ id: PLUGIN, name: "Disk Monitor" }] }));
     await page.route(/\/api\/v1\/projects\/[^/]+\/plugins\/updates(\?.*)?$/, (route) =>
         json(route, {
             plugins: [

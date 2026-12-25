@@ -1,4 +1,4 @@
-# How an optional plugin shows what it found (#604, #605)
+# How a plugin without a page shows what it found (#604, #605)
 
 **Status:** the view is built; the [pages of a plugin's own](#proposal-pages-of-a-plugins-own) are a proposal.
 
@@ -7,7 +7,7 @@ one component for each built-in plugin. A plugin from the directory has none: it
 switched off and removed, and its answers are for the API only
 (`POST …/agents/bulk/plugin_call`).
 
-**Built: one view for all of them.** A plugin that is not built in may have a method
+**Built: one view for all of them.** A plugin may have a method
 `report`. It takes `{}`, changes nothing and answers in JSON. *Plugins* on the host then has
 **Show report** beside it. The view knows nothing of the plugin:
 
@@ -16,7 +16,7 @@ switched off and removed, and its answers are for the API only
 | A key with a list of objects | A table under that heading, a column for each key |
 | Any other key | A line with its name and value |
 | `…_unix`, `…_bytes`, `…_percent`, `…_seconds` | A date, a size, a share, a duration |
-| `level`: `ok`, `warning`, `critical` | A coloured dot |
+| `level`: `ok`, `warning`, `critical` | A coloured dot; any other word, such as `unknown`, is text |
 
 Keys and codes are English. The web UI has words in both languages for those of the plugins of this
 project (`pluginReport.json`); of others it shows the key in plain letters. Everything is
@@ -29,7 +29,7 @@ For this the agent now says which methods a plugin has (`methods` in the list of
 |---|---|
 | Only a method called `report` is offered | Plugins that exist need a new version for it |
 | The words of our plugins are in the web UI | A new column shows its English key until the server is upgraded |
-| No entry in the sidebar | One click more, under *Plugins* |
+| An entry in the side list of the host while the plugin is installed, also for who may call plugins but not see them | One more question to the agent when the page of a host opens |
 
 ## Proposal: pages of a plugin's own
 

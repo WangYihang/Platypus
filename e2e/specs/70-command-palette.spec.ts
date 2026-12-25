@@ -74,7 +74,10 @@ test("offers a viewer nothing they cannot do", async ({ page }) => {
     await expect(page.getByTestId("hosts-table").getByText("web-fra-01")).toBeVisible();
     for (const query of ["open terminal", "enroll agent", "data collection", "admin"]) {
         await search(page, query);
-        await expect(page.getByText("No matches.")).toBeVisible();
+        // The guides are for everyone.
+        const guides = page.getByRole("group", { name: "Guides" }).getByRole("option");
+        await expect(guides.first()).toBeVisible();
+        expect(await page.getByRole("option").count()).toBe(await guides.count());
         await page.keyboard.press("Escape");
     }
     await search(page, "web-fra");

@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // FeishuWebhook posts notifications to a Feishu/Lark group custom bot
@@ -187,7 +189,7 @@ func buildFeishuCard(n Notification) feishuCard {
 			Tag: "action",
 			Actions: []feishuButton{{
 				Tag:  "button",
-				Text: feishuText{Tag: "plain_text", Content: cmp.Or(n.LinkText, "查看主机")},
+				Text: feishuText{Tag: "plain_text", Content: cmp.Or(n.LinkText, viewHost.In(translate.Chinese))},
 				Type: feishuButtonType(n.Event),
 				URL:  n.URL,
 			}},

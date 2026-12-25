@@ -1,21 +1,14 @@
 # TypeScript client for Platypus
 
 For programs that use a [Platypus](https://github.com/WangYihang/Platypus) server
-of version 2. Read [Using the REST API](https://github.com/WangYihang/Platypus/blob/main/docs/api.md)
-first: tokens, error codes, limits and what stays stable are the same here.
+of version 2. **Start with the [guide](https://github.com/WangYihang/Platypus/blob/main/docs/sdk.md)**: a token, the first program, commands,
+files, errors and retries. This page has what is particular to TypeScript.
 
 It runs on Node.js 22 or newer and needs only the package [ws](https://github.com/websockets/ws), for terminals. It is not for web pages: a page would show its
 token to everybody, and the server answers no other origin. From version 2.1.0 on:
 
 ```sh
 npm install platypus-client
-```
-
-Until then, build it from a checkout:
-
-```sh
-scripts/task build VERSION=v2.1.0 -- sdk-ts
-npm install build/sdk-ts/*.tgz
 ```
 
 ## Use
@@ -42,26 +35,16 @@ for await (const result of task.results()) {
 | `task`, `tasks` | A task from before; all of them |
 | `task.results`, `cancel`, `retry` | The result of each host as it comes; stop it; again where it failed |
 | `host.exec` | Runs a command and waits for it |
-| `host.terminal` | A shell for a program that answers questions |
+| `host.terminal` | A shell for a program that answers questions; `{ container: "shop-web" }` starts it in a container |
 | `host.upload`, `download` | Copy a file |
 | `host.files`, `readFile` | A directory; the contents of a small file |
 | `alerts`, `acknowledge`, `problems` | What needs attention |
 | `api`, `projectId` | Every operation of the API, and the ID that most of them need |
 
-* **The server** comes from `PLATYPUS_SERVER`, `PLATYPUS_TOKEN`, `PLATYPUS_PROJECT` and `PLATYPUS_CA`, or from
-  `new Client({ address, token })`, which reads none of them. With only one project, it needs no name.
-* **Lists** are loops over all pages: `for await (const host of client.hosts({ status: "offline" }))`.
-* **`exec` on many hosts needs a filter.** `{ all: true }` is every host. A tag without its value, such as
-  `role=` from an empty variable, is an error.
-* **An exit code other than 0 is a result**, no error. A command that did not run is one, `NotRun`. A command
-  may take 5 minutes. Its output is text: copy a file for bytes.
-* **Which one to take**: `exec` for one command, `terminal` when a program must answer questions or keep a
-  folder, and `platypus-cli terminal web-1` for a person.
-* **`upload` and `download` do not replace a file** without `{ replace: true }`. The file appears once it is complete.
-* **A server with its own certificate authority** needs `PLATYPUS_CA`, the file, or `ca`, its contents (PEM):
-  the authority's certificate and not only the server's own. The web UI offers it
-  under **AI agents**. There is no way to turn the check off: whoever is in between
-  could read the token. For the same reason `http://` works only for this computer.
+* **Without the environment**: `new Client({ address, token, project, ca })` reads none of its variables. `ca` is the
+  certificate itself (PEM), not a path.
+* **Every host** is `{ all: true }` for `exec`. A tag without its value, such as `role=` from an empty variable, is an error.
+* **Output is text.** For bytes, copy a file.
 * **A proxy** in `HTTPS_PROXY` is used from Node.js 22.21 and 24.5 on. For anything else, `transport` replaces how requests are sent, but then
   there are no terminals.
 
@@ -139,11 +122,7 @@ try {
 `ConnectionFailed` means no answer at all, or a certificate that is not trusted.
 All are a `PlatypusError`. A local file that is there already has the code `EEXIST`, as in Node.js.
 
-The client repeats a call up to 3 times (`retries`) where that is safe: after
-`rate_limited`, `unavailable` and `request_timeout`, with the pause the server asks for if that is at
-most a minute; and a read that got no answer. It never repeats a change that
-may have happened. `upload` and `download` go on where they were, for about two minutes without progress. If the
-file changed meanwhile, that is an error.
+`retries` changes how often a call is repeated where that is safe.
 
 ### Examples
 
@@ -175,4 +154,5 @@ scripts/task gen -- swagger   # after a change of the API
 scripts/task lint -- sdk-ts   # tsc
 scripts/task test -- sdk-ts   # without a server
 scripts/task test -- python   # with a server and an agent built from source
+scripts/task build VERSION=v2.1.0 -- sdk-ts   # the package, in build/sdk-ts
 ```

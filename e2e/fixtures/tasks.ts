@@ -91,7 +91,7 @@ function tasks(): FakeTask[] {
                 { state: "succeeded", upgrade: { phase: "", resolved_version: "v2.0.0" } },
                 { state: "succeeded", upgrade: { phase: "", resolved_version: "v2.0.0" } },
                 { state: "running", upgrade: { phase: "PHASE_DOWNLOAD", bytes_done: 48, bytes_total: 100 } },
-                { state: "running", upgrade: { phase: "PHASE_VERIFY" } },
+                { state: "running", upgrade: { phase: "PHASE_VERIFY_SHA256" } },
                 { state: "queued" },
                 { state: "queued" },
                 { state: "failed", code: "busy" },

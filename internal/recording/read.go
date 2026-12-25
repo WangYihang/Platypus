@@ -30,6 +30,10 @@ func (m *Manager) Open(ctx context.Context, rec *storage.TerminalRecording) (io.
 // OpenWithInput is the complete file. The caller checks that the reader has
 // recordings:read-input.
 func (m *Manager) OpenWithInput(ctx context.Context, rec *storage.TerminalRecording) (*objstore.ReadSeeker, objstore.Info, error) {
+	return m.openFile(ctx, rec)
+}
+
+func (m *Manager) openFile(ctx context.Context, rec *storage.TerminalRecording) (*objstore.ReadSeeker, objstore.Info, error) {
 	key, err := m.Key(rec)
 	if err != nil {
 		return nil, objstore.Info{}, err

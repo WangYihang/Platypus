@@ -6,6 +6,7 @@ import type { ListProjectFindingsOpts } from "./api";
 export const qk = {
     // --- Before anyone signed in ----------------------------------
     authInfo: (url: string) => ["authInfo", url] as const,
+    serverVersion: (url: string) => ["serverVersion", url] as const,
     // --- Hosts / sessions / processes -----------------------------
     hosts: (projectId: string) =>
         ["hosts", projectId] as const,
@@ -187,10 +188,14 @@ export const qk = {
         ["scripts", projectId] as const,
     scriptList: (projectId: string) =>
         ["scripts", projectId, "list"] as const,
+    readyScripts: (projectId: string) =>
+        ["scripts", projectId, "ready"] as const,
     script: (projectId: string, id: string) =>
         ["scripts", projectId, "one", id] as const,
     scriptHosts: (projectId: string, of: object) =>
         ["scripts", projectId, "hosts", of] as const,
+    newHostRuns: (projectId: string, hostId: string) =>
+        ["scripts", projectId, "new-host", hostId] as const,
     // The prefix of all about a project's inspections and their runs.
     inspections: (projectId: string) =>
         ["inspections", projectId] as const,
@@ -204,6 +209,8 @@ export const qk = {
     // --- Project-scoped lists -------------------------------------
     activities: (projectId: string, query: object) =>
         ["activities", projectId, query] as const,
+    desktopRecording: (projectId: string, id: string, withKeys: boolean) =>
+        ["desktop-recording", projectId, id, withKeys] as const,
     recordings: (projectId: string, query?: object) =>
         ["recordings", projectId, ...(query ? [query] : [])] as const,
     inventorySearch: (projectId: string, kind: string, asked: object) =>
@@ -220,6 +227,7 @@ export const qk = {
     enrollment: (projectId: string) =>
         ["enrollment", projectId] as const,
 
+    desktopPolicy: (projectId: string) => ["desktopPolicy", projectId] as const,
     tunnels: (projectId: string) => ["tunnels", projectId] as const,
     tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,
     relayPolicy: (projectId: string) => ["relayPolicy", projectId] as const,
@@ -228,6 +236,8 @@ export const qk = {
     projects: () => ["projects"] as const,
     project: (slug: string) => ["project", slug] as const,
     serverInfo: () => ["serverInfo"] as const,
+    guides: (language: string) => ["guides", language] as const,
+    apiReference: (version: string | undefined) => ["apiReference", version] as const,
     installPlatforms: () => ["installPlatforms"] as const,
 
     // --- Misc lookups --------------------------------------------

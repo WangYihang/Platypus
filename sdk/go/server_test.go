@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -128,7 +129,7 @@ func TestServerFiles(t *testing.T) {
 	if err := host.Upload(t.Context(), local, remote); err != nil {
 		t.Fatal(err)
 	}
-	if err := host.Upload(t.Context(), local, remote); !api.IsCode(err, api.CodeAlreadyExists) {
+	if err := host.Upload(t.Context(), local, remote); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("a second upload: %v", err)
 	}
 	if err := host.Upload(t.Context(), local, remote, Replace()); err != nil {
@@ -277,7 +278,7 @@ func TestServerAlertsAndProblems(t *testing.T) {
 		t.Errorf("alerts in a state that there is not: %v", err)
 	}
 	// There is no alert on a fresh server.
-	if err := c.Acknowledge(t.Context(), &Alert{ID: "nothing"}); !api.IsCode(err, api.CodeNotFound) {
+	if err := c.Acknowledge(t.Context(), &Alert{ID: "nothing"}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("acknowledge an alert that is not there: %v", err)
 	}
 	if _, err := all(c.Problems(t.Context(), ProblemFilter{Kind: "services,backups", Severity: "high", Host: host.Name, Tag: "role"})); err != nil {
@@ -309,5 +310,40 @@ func TestServerTerminal(t *testing.T) {
 	out, err := io.ReadAll(term)
 	if err != nil || !strings.Contains(string(out), "30 100") || term.ExitCode != 7 || term.Shell == "" {
 		t.Errorf("output = %q, %v; terminal = %+v", out, err, term)
+	}
+}
+
+func TestServerExamples(t *testing.T) {
+	c, host := serverHost(t)
+	project, err := c.ProjectID(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.API().SetHostTag(t.Context(), project, host.ID, &api.SetHostTagBody{Key: "role", Value: new("web")}); err != nil {
+		t.Fatal(err)
+	}
+	run := func(name string, args ...string) string {
+		dir := t.TempDir()
+		program := filepath.Join(dir, "example")
+		if out, err := exec.Command("go", "build", "-o", program, "./examples/"+name).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		cmd := exec.Command(program, args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "PLATYPUS_SERVER="+os.Getenv("PLATYPUS_URL"), "PLATYPUS_TOKEN="+os.Getenv("PLATYPUS_SESSION"))
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v: %s", name, err, out)
+		}
+		return string(out)
+	}
+	if out := run("list-hosts"); out != host.Name+" online\n" {
+		t.Errorf("list-hosts: %s", out)
+	}
+	if out := run("guide", host.Name); !strings.HasPrefix(out, "0 ") || !strings.Contains(out, host.Name+" succeeded ") || !strings.Contains(out, "Filesystem") {
+		t.Errorf("guide: %s", out)
+	}
+	if out := run("reference", host.Name); !strings.Contains(out, host.Name+" linux") || !strings.Contains(out, "curl ") {
+		t.Errorf("reference: %s", out)
 	}
 }

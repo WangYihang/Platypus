@@ -46,6 +46,7 @@
         "members": "成员",
         "dataCollection": "数据采集",
         "portForwarding": "端口转发",
+        "remoteDesktop": "远程桌面",
         "projects": "项目",
         "servers": "服务端",
         "marketplace": "插件市场",
@@ -84,6 +85,7 @@
         "title": "命令面板",
         "pages": "页面",
         "actions": "操作",
+        "guides": "使用指南",
         "server": "服务端",
         "project": "项目",
         "enroll": "添加主机",
@@ -121,7 +123,8 @@
         "account": "账号",
         "agents": "AI 客户端",
         "cli": "命令行",
-        "docs": "文档",
+        "help": "帮助",
+        "shortcuts": "键盘快捷键",
         "website": "官网",
         "reportProblem": "反馈问题",
         "preferences": "偏好设置",
@@ -193,6 +196,7 @@
         "neighbours": "网络邻居",
         "network": "网络",
         "reachability": "连通性",
+        "desktop": "远程桌面",
         "port-forwarding": "端口转发",
         "firewall": "防火墙",
         "file-caps": "文件 capabilities",
@@ -209,5 +213,20 @@
         "history": {
             "windows": "只有 PowerShell 会保存历史，而且没有时间。含有 password、token 等词的命令不会保存。"
         }
+    },
+    "terminal": {
+        "title": "终端",
+        "blocked": "主机离线时不可用",
+        "noSessions": "没有打开的会话",
+        "height": "终端高度",
+        "tooMany": "最多同时打开 {{n}} 个终端，先关闭一个。",
+        "notApproved": "先批准这台主机",
+        "hostOffline": "主机离线"
+    },
+    "transfers": {
+        "title": "传输",
+        "stalled": "停滞",
+        "timeLeft": "剩余 {{time}}",
+        "phoneHint": "手机锁屏或切到其他应用时，上传会停下，回来后继续。"
     }
 }

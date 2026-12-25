@@ -1,14 +1,12 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
-	"log/slog"
 	"math/big"
 	"net/http/httptest"
 	"net/url"
@@ -23,7 +21,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -433,23 +430,6 @@ func waitTrackedSerials(t *testing.T, svc *core.AgentLinkService, serial int64) 
 	t.Fatalf("tracked links %+v, want one with serial %d", svc.Tracked(), serial)
 }
 
-type lockedLog struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (l *lockedLog) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.buf.Write(p)
-}
-
-func (l *lockedLog) String() string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.buf.String()
-}
-
 // Until its certificate is checked, an agent can be anybody.
 func TestRefusedLinkIsLoggedShort(t *testing.T) {
 	e := newRenewEnv(t, true)
@@ -467,13 +447,13 @@ func TestRefusedLinkIsLoggedShort(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts.Cert = der
-	var logged lockedLog
-	log.SetHandler(slog.NewTextHandler(&logged, nil))
-	t.Cleanup(func() { _ = log.Init(log.FileConfig{}) })
+	logged := captureLog(t)
 	if _, err := link.Dial(dialCtx(t), opts); !errors.Is(err, link.ErrLinkDenied) {
 		t.Fatal(err)
 	}
-	if got := logged.String(); !strings.Contains(got, "link.refused") || len(got) > 2048 {
-		t.Errorf("%d bytes: %.300s", len(got), got)
+	// Links of the tests before may still write other lines.
+	_, line, found := strings.Cut(logged(), "msg=link.refused")
+	if line, _, _ = strings.Cut(line, "\n"); !found || len(line) > 2048 {
+		t.Errorf("%d bytes: %.300s", len(line), line)
 	}
 }

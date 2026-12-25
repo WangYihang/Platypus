@@ -11,14 +11,18 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/utils/config"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 func TestRenderUnit(t *testing.T) {
+	defer func(v string) { version.Version = v }(version.Version)
+	version.Version = "v2.1.0"
 	unit, err := renderUnit(unitParams{Bin: "/opt/platypus-server", EtcDir: "/etc/platypus", ExternalAddr: "hub.example.com:443"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
+		"/blob/v2.1.0/docs/quickstart.md\n",
 		"ExecStart=/opt/platypus-server\n",
 		"Environment=PLATYPUS_DATA_DIR=/var/lib/platypus\n",
 		"LoadCredential=ca.kek:/etc/platypus/ca.kek\n",
@@ -33,7 +37,11 @@ func TestRenderUnit(t *testing.T) {
 			t.Errorf("unit lacks %q:\n%s", want, unit)
 		}
 	}
+	version.Version = version.DevVersion
 	unit, _ = renderUnit(unitParams{Bin: "/b", EtcDir: "/e"})
+	if !strings.Contains(unit, "/blob/main/docs/quickstart.md\n") {
+		t.Error("a development build must lead to the docs of main")
+	}
 	if strings.Contains(unit, "PLATYPUS_EXTERNAL_ADDR") {
 		t.Error("derived external address must not be pinned in the unit")
 	}

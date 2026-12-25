@@ -59,6 +59,7 @@ func listAlertChannels(ops *operations.Service) gin.HandlerFunc {
 // @Failure     409 {object} errorJSON "the project has as many channels as it may have"
 // @Failure     503 {object} errorJSON "no key to encrypt with"
 // @Security    BearerAuth
+// @x-example   {"kind": "json", "name": "On call", "settings": {"url": "https://hooks.example.com/platypus"}}
 // @Router      /api/v1/projects/{pid}/alert_channels [post]
 func createAlertChannel(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -93,6 +94,7 @@ func createAlertChannel(ops *operations.Service) gin.HandlerFunc {
 // @Failure     409 {object} errorJSON "the stored settings cannot be read: send all of them"
 // @Failure     503 {object} errorJSON "no key to encrypt with"
 // @Security    BearerAuth
+// @x-example   {"name": "On call", "enabled": false}
 // @Router      /api/v1/projects/{pid}/alert_channels/{id} [patch]
 func updateAlertChannel(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {

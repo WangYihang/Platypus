@@ -138,6 +138,8 @@
             "logs": "Logs",
             "more": "Actions for {{name}}",
             "logsOf": "Logs of {{name}}",
+            "terminalOf": "Terminal in {{name}}",
+            "notRunning": "The container does not run",
             "started": "{{name}} was started",
             "stopped": "{{name}} was stopped",
             "restarted": "{{name}} was restarted",

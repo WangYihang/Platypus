@@ -187,7 +187,6 @@ updates:
   - package-ecosystem: cargo
     directories:
       - "/examples/plugins/*"
-      - "/plugins/optional/*"
       - "/plugins/system/*"
       - "/plugins/shared/*"
     target-branch: dev

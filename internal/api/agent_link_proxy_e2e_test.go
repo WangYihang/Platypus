@@ -117,6 +117,7 @@ func startProxiedServer(t *testing.T) *e2eServer {
 	allow := func(h string) bool { return h == "127.0.0.1" }
 	svc := core.NewAgentLinkService()
 	r := gin.New()
+	r.Use(waitForHandlers(t))
 	RegisterV2AgentEnrollRoute(r, NewEnrollV2Handler(enrollSvc, pkiSvc, link.StaticKeys(serverKey)).WithAllowedHosts(allow).WithDB(db))
 	RegisterV2AgentLinkRoute(r, NewAgentLinkHandler(svc, ProjectCA(db), link.StaticKeys(serverKey)).WithAllowedHosts(allow).WithDB(db))
 	backend := httptest.NewServer(r)

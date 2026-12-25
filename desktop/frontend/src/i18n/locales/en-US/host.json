@@ -206,7 +206,11 @@
         "enabled": "Enabled",
         "logs": "View logs",
         "report": "Show report",
-        "changeVersion": "Change version…"
+        "changeVersion": "Change version…",
+        "permissions": "Permissions…",
+        "lacks": "Not granted: {{permissions}}",
+        "unknown": "The server has no plugin {{plugin}}.",
+        "permissionsSaved": "Permissions of {{plugin}} saved"
     },
     "oom": {
         "title": "Ended for lack of memory",
@@ -624,7 +628,13 @@
         "before": "Before",
         "after": "After",
         "cut": "Only the start is kept.",
-        "otherMachine": "Different machine"
+        "otherMachine": "Different machine",
+        "title": {
+            "Kernel": "Kernel",
+            "Processor": "Processor",
+            "Memory": "Memory",
+            "Machine": "Machine"
+        }
     },
     "time": {
         "host": "{{at}}, by the host's clock",

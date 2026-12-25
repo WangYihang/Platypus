@@ -1,0 +1,26 @@
+[package]
+name = "sys-web-servers-linux"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "sys_web_servers_linux"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+collector = { path = "../../shared/collector" }
+report = { path = "../../shared/report" }
+base64 = "0.23"
+extism-pdk = "1.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+collector = { path = "../../shared/collector", features = ["fake"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

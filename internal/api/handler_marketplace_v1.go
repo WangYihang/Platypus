@@ -130,7 +130,8 @@ func (h *MarketplaceHandler) Refresh(c *gin.Context) {
 // refresh goes to the network and changes the index for the whole server, so
 // it needs plugins:manage on the server.
 func RegisterV1MarketplaceRoutes(engine *gin.Engine, h *MarketplaceHandler, rbac *RBAC) {
-	deps := operations.Deps{DB: rbac.storage}
+	deps := rbac.deps(nil)
+	deps.Marketplace = nil // without a catalog the routes answer 503
 	if h.catalog != nil {
 		deps.Marketplace = h.catalog
 	}

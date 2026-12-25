@@ -137,16 +137,19 @@ a version cannot be made again.
     `website/package.json` by hand, and add the result later.
 
     Cloudflare builds and publishes the website from `main` by itself, without
-    GitHub Actions; when the build fails, the website stays as it was. Add the
-    version to `versions` in `website/data/docs.yaml` before the commit if the
-    website should keep its docs. Then bring all of it back to `dev`:
+    GitHub Actions; when the build fails, the website stays as it was. Step 6 has
+    written the version to `versions` in `website/data/docs.yaml`: the web UI of
+    the release links to these docs, in both languages. Open one from its user
+    menu. After a repair of an older version, `main` needs this line too: change
+    `tag` and `label` of its minor version. Then bring all of it back to `dev`:
 
     ```bash
     git switch dev && git pull && git merge main && git push origin dev
     ```
 12. **Python client**, from v2.1.0 on, not before: **Actions → Publish the Python
     client → Run workflow**, from the tag
-    ([first time](releasing.md#the-python-client)).
+    ([first time](releasing.md#the-python-client)). Then the
+    [TypeScript client](releasing.md#the-typescript-client), the first time by hand.
 
 ## When GitHub Actions does not run
 
@@ -159,7 +162,7 @@ GitHub for no check. What is missing:
 | 1, 2 | On one machine with Docker, `scripts/task check`, then `PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off`, `scripts/task build:targets`, `scripts/task check -- python` and, in `website/`, `pnpm build && pnpm check`. All of them end without an error. Do it before step 6: after it the website does not build until step 11. |
 | 10 | The packages follow [later](#desktop-packages-later). The run of `desktop.yaml` fails after a few seconds; that changes nothing in the release. |
 | 11 | Works. Look at the check *Workers Builds: platypus* on the commit, and at the website. |
-| 12 | Waits until Actions runs: PyPI trusts only the workflow. |
+| 12 | [By hand](releasing.md#the-python-client), with a token that is deleted afterwards. |
 
 ### Desktop packages later
 

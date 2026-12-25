@@ -45,6 +45,7 @@ const TABLE = [
     { key: "timeline", group: "overview", plugins: [] },
     { key: "usage", group: "overview", plugins: [] },
     { key: "reports", group: "overview", plugins: [] },
+    { key: "desktop", group: "overview", plugins: [], live: true, needs: "desktops:open" },
 
     {
         key: "files",

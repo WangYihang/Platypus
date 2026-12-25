@@ -26,7 +26,7 @@ var internalRoutes = map[string]string{
 	"GET /assets/*filepath":               "the web UI",
 	"HEAD /assets/*filepath":              "the web UI",
 	"GET /favicon.ico":                    "the web UI",
-	"GET /swagger/*any":                   "shows the API description",
+	"GET /swagger/*any":                   "the API description itself",
 	"GET /livez":                          "health probe, for the platform that runs the server",
 	"GET /healthz":                        "health probe, for the platform that runs the server",
 	"GET /readyz":                         "health probe, for the platform that runs the server",
@@ -52,7 +52,7 @@ func mountServer(t *testing.T) *gin.Engine {
 	RegisterWebSocketRoutes(r, NewAuth(), NewNotifyHub(nil, nil))
 	RegisterV2AgentEnrollRoute(r, &EnrollV2Handler{})
 	RegisterV2AgentLinkRoute(r, &AgentLinkHandler{})
-	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, nil, mcpserver.Options{})
+	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, mcpserver.Options{})
 	core.RegisterDistributorRoutes(r, core.DistributorArgs{})
 	webui.RegisterRoutes(r)
 	return r

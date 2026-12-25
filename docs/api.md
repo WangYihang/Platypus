@@ -12,11 +12,13 @@ see [webhooks](alert-webhook.md).
 * [Tasks that take long](#tasks-that-take-long)
 * [What stays stable](#what-stays-stable)
 
-Every route is described in [swagger.yaml](swagger.yaml) (also
-[JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
+The [API reference](https://platypus.execve.workers.dev/docs/api-reference/) has every
+route with an example, the permission it needs and whether a token may call it.
+For tools the same is in [swagger.yaml](swagger.yaml) (also
+[JSON](swagger.json)). A running server gives it at
+`/swagger/doc.json`, and shows the reference for its own version under *Help*.
 
-For [Python](../sdk/python/README.md), [Go](../sdk/go/README.md) and
-[TypeScript](../sdk/typescript/README.md) there is a client with short calls for
+For Python, Go and TypeScript there are [SDKs](sdk.md) with short calls for
 hosts, commands, terminals, files and alerts, and with paging, retries and errors by code for the rest.
 
 For a generated client in another language: each route has an `operationId`, such as `list_hosts`. It

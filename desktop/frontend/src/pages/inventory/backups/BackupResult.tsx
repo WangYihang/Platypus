@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useT, word } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import type { BackupCheck, BackupOnHost, BackupState } from "@/lib/api";
+import { detailText } from "@/lib/detailText";
 import { formatBytes } from "@/lib/format";
 import { written } from "@/lib/nouns";
 
@@ -50,7 +51,7 @@ export function BackupFacts({ check, backup, scope }: { check: BackupCheck; back
     return (
         <DataList
             items={[
-                ...row("backups:fact.found", detail),
+                ...row("backups:fact.found", detail && detailText(detail)),
                 ...row("backups:fact.message", message),
                 ...row("problems:detail.meaning", description),
                 ...row("problems:detail.remedy", remediation && <Commands text={remediation} />),

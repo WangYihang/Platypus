@@ -27,11 +27,16 @@ vi.mock("@/lib/api", async (original) => ({
 vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", slug: "demo" }) }));
 vi.mock("@/lib/useAccess", () => ({
     useAccess: () =>
-        toAccess([{ slug: "files:read", description: "Read files on managed hosts.", held: held.files }]),
+        toAccess([
+            { slug: "files:read", description: "Read files on managed hosts.", held: held.files },
+            { slug: "rpc:invoke", description: "Call plugins.", held: held.files },
+        ]),
 }));
+vi.mock("@/lib/api/agents/plugins", () => ({ listPlugins: vi.fn(), listPluginReports: vi.fn(async () => [{ id: "org.db", name: "Databases" }]) }));
 vi.mock("./host/HostHeader", () => ({ default: () => null }));
-vi.mock("./host/plugins/registry", () => ({ HOST_VIEW_COMPONENTS: { files: () => <p>The files</p> } }));
+vi.mock("./host/plugins/registry", () => ({ HOST_VIEW_COMPONENTS: { files: () => <p>The files</p> }, prepareView: () => {} }));
 
+import { listPlugins } from "@/lib/api/agents/plugins";
 import HostView from "./HostView";
 
 const open = () =>
@@ -55,4 +60,12 @@ it("shows Files to who may read them", async () => {
     open();
     expect(await screen.findByText("The files")).toBeInTheDocument();
     expect(screen.getAllByTestId("host-view-files")).not.toHaveLength(0);
+});
+
+it("leads who may call plugins, but not see them, to their reports", async () => {
+    held.files = true;
+    open();
+    const [link] = await screen.findAllByRole("link", { name: "Databases" });
+    expect(link).toHaveAttribute("href", "/projects/demo/hosts/h1/plugins?report=org.db");
+    expect(listPlugins).not.toHaveBeenCalled();
 });

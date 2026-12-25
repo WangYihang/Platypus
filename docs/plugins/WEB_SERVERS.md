@@ -1,6 +1,6 @@
 # Web servers (Nginx, Caddy)
 
-An optional plugin for Linux hosts. It shows:
+A plugin of Platypus for Linux hosts, to install where you need it. It shows:
 
 - the sites of Nginx and Caddy with their addresses
 - whether the configuration is valid
@@ -11,9 +11,10 @@ It changes nothing and stores nothing. It looks when you ask.
 
 ## Install and use
 
-The plugin does not come with the server. [Install it](USERS.md#installing-on-one-agent) and grant
-`commands` and `fs.read`. Then open **Plugins** on the host and press **Show report**. You need the
-permission `rpc:invoke`, and an agent of the same release as the button.
+The plugin comes with the server, but no host gets it by itself. Press **Install** beside it under **Plugins** on
+the host, or start in the **Marketplace** under *Included with the server*. What it asks for is ticked
+([more](USERS.md#included-with-the-server)). Its report is then in the side list of the host. Installing needs `plugins:manage`, the
+report `rpc:invoke`, and both an agent of v2.1.0 or later.
 
 The agent has to run as root to read most logs and to test Nginx.
 
@@ -24,7 +25,7 @@ The agent has to run as root to read most logs and to test Nginx.
 | Valid | `nginx -t` accepted it |
 | Syntax is right | `caddy adapt` accepted the Caddyfile. Caddy finds some mistakes only when it loads it, such as a certificate file that is missing |
 | Invalid | With file and line. A restart would fail now |
-| Not tested | The test would have changed something, or was not safe; the notes say what |
+| Not tested | The test would have changed something, was not safe, or was refused a file because the agent does not run as root; the notes say what |
 
 `nginx -t` is not harmless: it creates log files and directories that are missing, and opens free ports.
 So the plugin runs it only if Nginx runs and all of them exist. After you add a site with a new

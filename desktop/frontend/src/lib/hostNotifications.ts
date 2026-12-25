@@ -7,11 +7,7 @@
 
 import { t } from "../i18n";
 import { ipAttribution, publicAddress } from "./ipinfo";
-import {
-    NotifyEvent,
-    onNotifyAny,
-    type HostOnlinePayload,
-} from "./notify";
+import type { HostOnlinePayload } from "./notify";
 import { readPreference } from "./preferences";
 
 export type NotificationAvailability = NotificationPermission | "unsupported";
@@ -144,16 +140,4 @@ export function showTestNotification(): boolean {
             tag: "platypus-test",
         },
     );
-}
-
-// startHostOnlineNotifications listens across the notify pool. It is
-// mounted by ProjectShell (authenticated chrome) and returns an
-// unsubscribe function for effect cleanup.
-export function startHostOnlineNotifications(): () => void {
-    return onNotifyAny(NotifyEvent.HostOnline, (ev) => {
-        const payload = ev.data as HostOnlinePayload | null;
-        if (!payload || typeof payload !== "object") return;
-        if (typeof payload.host_id !== "string" || payload.host_id === "") return;
-        showHostOnlineNotification(payload);
-    });
 }

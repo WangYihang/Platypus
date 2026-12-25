@@ -36,6 +36,32 @@ func (h *AgentPluginsHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"plugins": res.Plugins})
 }
 
+// Reports handles GET /api/v1/projects/:pid/agents/:agent_id/plugin_reports.
+//
+// @Summary     List the plugins of an agent that have a report
+// @Description The enabled plugins with a method "report". It needs the permission to call
+// @Description plugins, as the report itself does, and not the one to see all plugins.
+// @ID          plugin_reports
+// @Tags        plugins
+// @Produce     json
+// @Param       pid      path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Success     200 {object} operations.PluginReports
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
+// @Failure     502 {object} errorJSON
+// @Failure     503 {object} errorJSON
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugin_reports [get]
+func (h *AgentPluginsHandler) Reports(c *gin.Context) {
+	res, err := h.ops.PluginReports.Do(c.Request.Context(), restCaller(c), &operations.PluginsRequest{HostTarget: restAgentTarget(c)})
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // pluginLogEntryJSON mirrors PluginLogEntry, so protobuf field-tag
 // changes do not leak into the public API.
 type pluginLogEntryJSON struct {
@@ -57,7 +83,7 @@ type pluginLogEntryJSON struct {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       plugin_id path string true "Plugin ID"
+// @Param       plugin_id path string true "Plugin ID" example(com.example.disk-monitor)
 // @Param       tail query int false "Only this many of the newest entries; 0 for all"
 // @Success     200 {object} object{entries=[]pluginLogEntryJSON}
 // @Failure     400 {object} errorJSON "the agent has no such plugin"

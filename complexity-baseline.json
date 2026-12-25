@@ -110,13 +110,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/plugin_sync.go",
-      "func": "reconcileSystemPlugins",
-      "score": 20
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/rbac.go",
       "func": "(*RBAC).RequireAuthWS",
       "score": 23
@@ -273,7 +266,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/RemoteAddr.tsx",
       "func": "RemoteAddr",
-      "score": 17
+      "score": 16
     },
     {
       "lang": "ts",
@@ -316,13 +309,6 @@
       "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
       "func": "FileBrowser",
       "score": 19
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
-      "func": "onKey",
-      "score": 31
     },
     {
       "lang": "ts",

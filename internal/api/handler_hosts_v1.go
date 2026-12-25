@@ -27,6 +27,8 @@ type HostsHandler struct {
 	hostJobs HostJobCanceller
 	settings *settings.Registry
 	dist     *core.Distributor
+	// rbac is that of the routes, set when they are registered.
+	rbac *RBAC
 	// ops serves the routes migrated to the operation layer.
 	ops *operations.Service
 }
@@ -44,7 +46,12 @@ func NewHostsHandler(db *storage.DB) *HostsHandler {
 
 // buildOps rebuilds the operation layer after a dependency changes.
 func (h *HostsHandler) buildOps() {
-	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs, Settings: h.settings, Distributor: h.dist})
+	deps := operations.Deps{DB: h.db, Links: h.svc}
+	if h.rbac != nil {
+		deps = h.rbac.deps(h.svc)
+	}
+	deps.HostJobs, deps.Settings, deps.Distributor = h.hostJobs, h.settings, h.dist
+	h.ops = operations.New(deps)
 }
 
 // WithAgentLinks attaches the live-link registry so GetSysInfo can
@@ -302,8 +309,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Description holds limit hosts (default 50, at most 200); pass next_cursor
 // @Description back as cursor for the next page (absent on the last page), with the
 // @Description same filters and order.
-// @Description total counts the matching hosts over all pages. Before #518
-// @Description this route returned every host in one response.
+// @Description total counts the matching hosts over all pages.
 // @Description Repeat tag to filter: tag=key keeps hosts
 // @Description with that tag (any value), tag=key=value those with exactly that
 // @Description value; several tags mean all of them. Keys and values match as
@@ -790,7 +796,7 @@ func (h *HostsHandler) Approve(c *gin.Context) {
 // host conflicts with, named again so a stale page cannot replace a
 // host the admin did not see, and an optional reason.
 type replaceHostRequest struct {
-	ReplaceHostID string `json:"replace_host_id"`
+	ReplaceHostID string `json:"replace_host_id" example:"b7e2d940-1c5f-4a38-8d06-95f3a2c7e61b"`
 	Reason        string `json:"reason,omitempty"`
 }
 
@@ -974,6 +980,8 @@ func (h *HostsHandler) Remove(c *gin.Context) {
 // RegisterV1HostsRoutes mounts the hosts of a project. The routes only
 // authenticate, their operations decide.
 func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
+	h.rbac = rbac
+	h.buildOps()
 	hosts := engine.Group("/api/v1/projects/:pid/hosts")
 	hosts.Use(rbac.RequireAuth())
 	{

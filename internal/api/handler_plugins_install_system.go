@@ -35,9 +35,10 @@ import (
 // so granting their declared caps wholesale matches the trust
 // boundary the operator already accepted at enroll time.
 type installSystemRequest struct {
-	PluginID            string                      `json:"plugin_id" binding:"required"`
-	Version             string                      `json:"version" binding:"required"`
+	PluginID            string                      `json:"plugin_id" binding:"required" example:"com.platypus.sys-info"`
+	Version             string                      `json:"version" binding:"required" example:"1.0.0"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
+	scopeApprovalJSON
 }
 
 // WithSystemBundle decorates the handler with the active system-plugins
@@ -72,26 +73,27 @@ func (h *AgentPluginsHandler) WithSystemBundle(bundle fs.FS) *AgentPluginsHandle
 // @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
 // @Failure     400 {object} errorJSON
 // @Failure     404 {object} errorJSON
-// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON; a bundle signed with a custom key that is not trusted)"
+// @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON; a bundle signed with a custom key that is not trusted), or the agent has the plugin, not every host gets it, and the build widens its scope (scopeChangeJSON)"
 // @Failure     503 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_system [post]
 func (h *AgentPluginsHandler) InstallFromSystem(c *gin.Context) {
-	// System builds need no scope approval.
 	h.install(c, "system", func(context.Context) (*operations.PluginBuild, operations.ScopeApproval, error) {
-		b, err := h.systemBuild(c)
-		return b, operations.ScopeApproval{}, err
+		var body installSystemRequest
+		if h.systemBundle != nil {
+			if err := c.ShouldBindJSON(&body); err != nil {
+				return nil, operations.ScopeApproval{}, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+			}
+		}
+		b, err := h.systemBuild(&body)
+		return b, body.approval(), err
 	})
 }
 
 // systemBuild reads the requested version off the system bundle.
-func (h *AgentPluginsHandler) systemBuild(c *gin.Context) (*operations.PluginBuild, error) {
+func (h *AgentPluginsHandler) systemBuild(body *installSystemRequest) (*operations.PluginBuild, error) {
 	if h.systemBundle == nil {
 		return nil, operations.Errorf(apierror.CodeNotConfigured, "system plugin bundle not configured on this server")
-	}
-	var body installSystemRequest
-	if err := c.ShouldBindJSON(&body); err != nil {
-		return nil, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	pubkeyBytes, err := fs.ReadFile(h.systemBundle, "publisher.pub")
 	if err != nil {

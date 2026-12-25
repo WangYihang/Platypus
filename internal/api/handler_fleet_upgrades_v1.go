@@ -119,7 +119,7 @@ func (h *FleetUpgradesHandler) bulkUpgrade(ops *operations.Service) gin.HandlerF
 // @Tags        agents
 // @Produce     json
 // @Param       pid      path string true "Project ID"
-// @Param       batch_id path string true "Batch ID"
+// @Param       batch_id path string true "Batch ID" example(0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10)
 // @Success     200 {object} operations.UpgradeBatch
 // @Failure     404 {object} errorJSON
 // @Security    BearerAuth
@@ -142,9 +142,9 @@ func getBatch(ops *operations.Service) gin.HandlerFunc {
 // upgrade need hosts:upgrade, and starting one costs the caller a token of the
 // RPC limit.
 func RegisterV1FleetUpgradeRoutes(engine *gin.Engine, h *FleetUpgradesHandler, rbac *RBAC) {
-	ops := operations.New(operations.Deps{
-		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), BulkTasks: h.tasks,
-	})
+	deps := rbac.deps(h.svc)
+	deps.BulkTasks = h.tasks
+	ops := operations.New(deps)
 	g := engine.Group("/api/v1/projects/:pid/agent_upgrades")
 	g.Use(rbac.RequireAuth())
 	g.GET("/summary", h.summary(ops))

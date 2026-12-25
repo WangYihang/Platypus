@@ -458,6 +458,7 @@ func TestFeishuNotificationConfig(t *testing.T) {
 		"secret without webhook": {"PLATYPUS_FEISHU_WEBHOOK_SECRET": "s"},
 		"invalid webhook URL":    {"PLATYPUS_FEISHU_WEBHOOK": "not-a-url"},
 		"invalid web URL":        {"PLATYPUS_WEB_URL": "not-a-url"},
+		"unknown language":       {"PLATYPUS_NOTIFY_LANGUAGE": "fr"},
 		"bad title template":     {"PLATYPUS_NOTIFY_TITLE_TEMPLATE": "{{.Bogus}}"},
 		"broken body template":   {"PLATYPUS_NOTIFY_BODY_TEMPLATE": "{{if .Online}}"},
 	} {

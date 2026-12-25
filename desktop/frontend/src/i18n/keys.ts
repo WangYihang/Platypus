@@ -10,10 +10,12 @@ interface Texts {
     backups: typeof import("./locales/en-US/backups.json");
     collected: typeof import("./locales/en-US/collected.json");
     common: typeof import("./locales/en-US/common.json");
+    desktop: typeof import("./locales/en-US/desktop.json");
     diskSpace: typeof import("./locales/en-US/diskSpace.json");
     enrollment: typeof import("./locales/en-US/enrollment.json");
     files: typeof import("./locales/en-US/files.json");
     hardware: typeof import("./locales/en-US/hardware.json");
+    help: typeof import("./locales/en-US/help.json");
     host: typeof import("./locales/en-US/host.json");
     hosts: typeof import("./locales/en-US/hosts.json");
     inspections: typeof import("./locales/en-US/inspections.json");
@@ -33,6 +35,7 @@ interface Texts {
     security: typeof import("./locales/en-US/security.json");
     services: typeof import("./locales/en-US/services.json");
     settings: typeof import("./locales/en-US/settings.json");
+    shortcuts: typeof import("./locales/en-US/shortcuts.json");
     system: typeof import("./locales/en-US/system.json");
     tasks: typeof import("./locales/en-US/tasks.json");
     terminal: typeof import("./locales/en-US/terminal.json");

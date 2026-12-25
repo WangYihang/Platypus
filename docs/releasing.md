@@ -132,7 +132,8 @@ nothing names them yet.
 
 The version is named in many files: Compose files, chart, kustomize base,
 install commands, website. `scripts/set-release.sh VERSION` changes all of
-them, and gives "Unreleased" in the changelog its version. The website's
+them, gives "Unreleased" in the changelog its version, and has the website
+publish the docs of the release, to which its web UI links. The website's
 `pnpm check` fails when they differ.
 
 ### The Python client
@@ -159,6 +160,26 @@ anywhere. Once, before the first time:
 A pending publisher does not reserve the name: that happens with the first
 upload.
 
+**While Actions does not run**, upload by hand, from a checkout of the release's tag. This needs Python 3.11, Java 11,
+Go and Node.js:
+
+```bash
+scripts/task check -- python
+scripts/task build VERSION=v2.1.0 -- python
+python3 -m venv /tmp/publish
+/tmp/publish/bin/pip install --require-hashes -r sdk/python/requirements-publish.txt
+/tmp/publish/bin/pip install twine
+/tmp/publish/bin/twine check --strict build/python/*
+python3 -m venv /tmp/try && /tmp/try/bin/pip install build/python/*.whl
+/tmp/try/bin/python -c 'import platypus_client'
+/tmp/publish/bin/uv publish build/python/*
+```
+
+The last command asks for a user name, which is `__token__`, and a password: an API token from the account
+settings of PyPI. It is not shown and not stored. For the first upload its scope has to be the *entire account*, as the
+project does not exist yet; delete the token right after. Then add the trusted publisher in the project,
+**Manage → Publishing**, with the values of step 3, and delete the pending one. All but the upload to PyPI was tried.
+
 ### The TypeScript client
 
 `platypus-client` goes to npm in the same way, with **Actions → Publish the
@@ -169,13 +190,22 @@ npm trusts the workflow only for a package that exists. So the first version goe
 
 1. On [npmjs.com](https://www.npmjs.com), make an account with two-factor
    authentication.
-2. In a checkout of the release's tag, `scripts/task build VERSION=v2.1.0 -- sdk-ts`, then `npm login` and
-   `npm publish --access public build/sdk-ts/platypus-client-2.1.0.tgz`.
+2. In a checkout of the release's tag:
+
+   ```bash
+   scripts/task check -- sdk-ts
+   scripts/task build VERSION=v2.1.0 -- sdk-ts
+   npm install --prefix /tmp/try-npm build/sdk-ts/platypus-client-2.1.0.tgz
+   (cd /tmp/try-npm && node -e 'import("platypus-client")')
+   npm login
+   npm publish --access public build/sdk-ts/platypus-client-2.1.0.tgz
+   npm logout
+   ```
 3. In the settings of the package, under **Trusted publisher**, choose GitHub Actions: owner `WangYihang`,
    repository `Platypus`, workflow `npm.yaml`, environment `npm`. Forbid publishing with tokens there.
 4. On GitHub, make the environment `npm` like `pypi` above.
 
-This has not been tried yet.
+All but `npm login`, the upload and the workflow was tried.
 
 ### Homebrew and Scoop
 

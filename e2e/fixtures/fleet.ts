@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
-import type { InstalledPlugin, PluginCompatJSON } from "@/lib/api/schema.gen";
+import type { InstalledPlugin, PluginCompatJSON, PluginReports } from "@/lib/api/schema.gen";
 
 import { hostTimeline } from "./timeline";
 import { fakeCompare } from "./compare";
@@ -1071,6 +1071,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                         ...(host.online ? {} : { disconnected_at: host.last_seen_at }),
                     })),
                 });
+            case "/new_host_runs":
+                return reply(route, { runs: [] });
             case "/annotations":
                 return reply(route, {
                     note:
@@ -1242,6 +1244,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             if (rest === "/plugin_compat") {
                 return reply(route, { agent_support: { features: [], host_functions: [], legacy: false }, blocks: [] } satisfies PluginCompatJSON);
             }
+            if (rest === "/plugin_reports") return reply(route, { plugins: [] } satisfies PluginReports);
             return route.fallback();
         }
         if (id === "summary") {

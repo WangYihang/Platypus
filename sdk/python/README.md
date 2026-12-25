@@ -1,20 +1,13 @@
 # Python client for Platypus
 
 For scripts that use a [Platypus](https://github.com/WangYihang/Platypus) server
-of version 2. Read [Using the REST API](https://github.com/WangYihang/Platypus/blob/main/docs/api.md)
-first: tokens, error codes, limits and what stays stable are the same here.
+of version 2. **Start with the [guide](https://github.com/WangYihang/Platypus/blob/main/docs/sdk.md)**: a token, the first program, commands,
+files, errors and retries. This page has what is particular to Python.
 
 It needs Python 3.11 or newer. From version 2.1.0 on:
 
 ```sh
 pip install platypus-client
-```
-
-Until then, build it from a checkout, which also needs Java 11 or newer:
-
-```sh
-scripts/task build VERSION=v2.1.0 -- python
-pip install build/python/*.whl
 ```
 
 ## Use
@@ -38,26 +31,15 @@ for result in client.exec("uptime", tags=["role=web"]).results():
 | `task`, `tasks` | A task from before; all of them |
 | `task.results`, `cancel`, `retry` | The result of each host as it comes; stop it; again where it failed |
 | `host.exec` | Runs a command and waits for it |
-| `host.terminal` | A shell for a program that answers questions |
+| `host.terminal` | A shell for a program that answers questions; `container="shop-web"` starts it in a container |
 | `host.upload`, `download` | Copy a file |
 | `host.files`, `read_file` | A directory; the contents of a small file |
 | `alerts`, `acknowledge`, `problems` | What needs attention |
 | `api`, `project_id` | Every operation of the API, and the id that most of them need |
 
-* **The server** comes from `PLATYPUS_SERVER`, `PLATYPUS_TOKEN`, `PLATYPUS_PROJECT` and `PLATYPUS_CA`, or from
-  `Client(address, token)`, which reads none of them. With only one project, it needs no name.
-* **Lists** are loops over all pages: `for host in client.hosts(status="offline")`.
-* **`exec` on many hosts needs a filter.** `all=True` is every host. A tag without its value, such as
-  `role=` from an empty variable, is an error.
-* **An exit code other than 0 is a result**, no error. A command that did not run is one, `errors.NotRun`. A command
-  may take 5 minutes. Its output is text: copy a file for bytes.
-* **Which one to take**: `exec` for one command, `terminal` when a program must answer questions or keep a
-  folder, and `platypus-cli terminal web-1` for a person.
-* **`upload` and `download` do not replace a file** without `replace=True`. The file appears once it is complete.
-* **A server with its own certificate authority** needs `PLATYPUS_CA` or `ca_file="platypus-ca.pem"`,
-  the authority's certificate and not only the server's own. The web UI offers it
-  under **AI agents**. There is no way to turn the check off: whoever is in between
-  could read the token. For the same reason `http://` works only for this computer.
+* **Without the environment**: `Client(address, token, project=…, ca_file=…)` reads none of its variables.
+* **Every host** is `all=True` for `exec`. A tag without its value, such as `role=` from an empty variable, is an error.
+* **Output is text.** For bytes, copy a file.
 
 ### A terminal
 
@@ -116,11 +98,7 @@ except errors.Forbidden as e:
 `ConnectionFailed` means no answer at all, or a certificate that is not trusted.
 All are a `PlatypusError`. A local file that is there already is a `FileExistsError`.
 
-The client repeats a call up to 3 times (`retries=`) where that is safe: after
-`rate_limited`, `unavailable` and `request_timeout`, with the pause the server asks for if that is at
-most a minute; and a read that got no answer. It never repeats a change that
-may have happened. `upload` and `download` go on where they were, for about two minutes without progress. If the
-file changed meanwhile, that is an error.
+`retries=` changes how often a call is repeated where that is safe.
 
 ### Examples
 
@@ -153,4 +131,5 @@ returns, `sdk/terminals.json` what goes through a terminal; the tests read them.
 scripts/task gen -- python    # after a change of the API
 scripts/task lint -- python   # mypy
 scripts/task test -- python   # with a server and an agent built from source
+scripts/task build VERSION=v2.1.0 -- python   # the package, in build/python; needs Java 11 or newer
 ```

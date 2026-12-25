@@ -1,16 +1,16 @@
 {
-  "website/src/i18n/landing.zh.yaml": "5646090dde850a47",
-  "website/src/i18n/features.zh.yaml": "8de86292437e9349",
+  "website/src/i18n/landing.zh.yaml": "12224be7149b68a5",
+  "website/src/i18n/features.zh.yaml": "54a577c71a893542",
   "website/src/i18n/download.zh.yaml": "a218245395e5fbc9",
-  "website/src/i18n/quickstart.zh.yaml": "d6cd8c159823153b",
-  "website/src/i18n/try.zh.yaml": "2b4b1a3bd226d2cc",
+  "website/src/i18n/quickstart.zh.yaml": "c81595a47b2cf13f",
+  "website/src/i18n/try.zh.yaml": "e5e2212dca50f0bc",
   "website/src/i18n/sponsor.zh.yaml": "48609b48b3018cf4",
   "website/src/i18n/plugins.zh.yaml": "39931f6cc0002178",
   "website/src/i18n/pages.zh.yaml": "23ed40fda5a466cc",
   "website/src/i18n/compatibility.zh.yaml": "0bfea0f1fb80a6ad",
-  "docs/zh/install.md": "3209a1accb355e84",
+  "docs/zh/install.md": "8b370c93f4107640",
   "docs/zh/quickstart.md": "542bde20866ae03f",
-  "website/data/changelog.yaml#zh": "43d167f305c991d4",
+  "website/data/changelog.yaml#zh": "0b4e193c8462d421",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -22,6 +22,8 @@
   "website/src/i18n/directory.zh.yaml#features/host-info": "36b15ce0a5ca098a",
   "website/src/i18n/directory.zh.yaml#features/usage": "66e37a600cad88f1",
   "website/src/i18n/directory.zh.yaml#features/hardware": "a1165ddb3b220d6d",
+  "website/src/i18n/directory.zh.yaml#features/databases": "6504a953057cc013",
+  "website/src/i18n/directory.zh.yaml#features/web-servers": "97213e86348bfcb9",
   "website/src/i18n/directory.zh.yaml#features/processes": "f1f16e1cd9ac3526",
   "website/src/i18n/directory.zh.yaml#features/disks": "fbef029f3a6d7c99",
   "website/src/i18n/directory.zh.yaml#features/disk-space": "f90418609b5ef69f",
@@ -131,6 +133,8 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-linux": "660ed2d6764a0c8c",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
+  "website/src/i18n/directory.zh.yaml#plugins/sys-databases-linux": "8ec7a11ea8cf6a67",
+  "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
     "hash": "ad198a3f5098af8b",
     "date": "2026-12-24"
@@ -140,23 +144,23 @@
     "date": "2026-12-24"
   },
   "docs/zh/alerts.md": {
-    "hash": "af6bc51677a02047",
+    "hash": "e57fcf612662acbd",
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "bb330b3f58201d86",
+    "hash": "c88b4a7703c2beac",
     "date": "2026-12-24"
   },
   "docs/zh/backup.md": {
-    "hash": "01a7db2f946e44ee",
+    "hash": "24e4c01b8d995721",
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
-    "hash": "5e3dd340b31c87d6",
+    "hash": "3303a13b957d59ad",
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
-    "hash": "fd8f36c3c32f1700",
+    "hash": "ff234a93b9f39334",
     "date": "2026-12-24"
   },
   "docs/zh/database.md": {
@@ -172,11 +176,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/hardening.md": {
-    "hash": "ed8f248b1d7ad9c0",
+    "hash": "b24ba1ac0a7da0fe",
     "date": "2026-12-24"
   },
   "docs/zh/host-inventory.md": {
-    "hash": "1a1a4793f3a29fb1",
+    "hash": "ee25298f0d591a99",
     "date": "2026-12-24"
   },
   "docs/zh/host-report.md": {
@@ -220,7 +224,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
-    "hash": "296a228dd186ab05",
+    "hash": "d88c73f2c27a7b4c",
+    "date": "2026-12-24"
+  },
+  "docs/zh/keyboard.md": {
+    "hash": "26ab3fcc38bdcb4b",
     "date": "2026-12-24"
   },
   "docs/zh/mcp.md": {
@@ -228,11 +236,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/notifications.md": {
-    "hash": "997e48391c39be90",
+    "hash": "439e44ce0359b896",
     "date": "2026-12-24"
   },
   "docs/zh/object-storage.md": {
-    "hash": "3260e87b36722b37",
+    "hash": "6c7b8a3a75a1c8fa",
     "date": "2026-12-24"
   },
   "docs/zh/observability.md": {
@@ -240,39 +248,47 @@
     "date": "2026-12-24"
   },
   "docs/zh/performance.md": {
-    "hash": "4f60b3a3b007a809",
-    "date": "2026-12-23"
+    "hash": "131744fdc05501bd",
+    "date": "2026-12-24"
   },
   "docs/zh/permissions.md": {
-    "hash": "f86235f5a4d8867d",
+    "hash": "bca370e16bd0c431",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
-    "hash": "b7239bbea3421251",
+    "hash": "57380c100f1342ca",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
-    "hash": "6dde12a489439329",
+    "hash": "e1a5b9dfd683e8f5",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "448ce2ae244ff461",
-    "date": "2026-12-23"
+    "hash": "5f768df5ade99592",
+    "date": "2026-12-24"
   },
   "docs/zh/plugins/WEB_SERVERS.md": {
-    "hash": "9ce8728df8a5a4f4",
+    "hash": "37d7c4ecf0e18425",
     "date": "2026-12-24"
   },
   "docs/zh/port-forwarding.md": {
-    "hash": "a4943ca604107a42",
+    "hash": "2b82e855374f7f57",
+    "date": "2026-12-24"
+  },
+  "docs/zh/remote-desktop.md": {
+    "hash": "908c7186492be163",
     "date": "2026-12-24"
   },
   "docs/zh/scripts.md": {
-    "hash": "2c67a2b5acb2702e",
+    "hash": "7d903bad302060a6",
+    "date": "2026-12-24"
+  },
+  "docs/zh/sdk.md": {
+    "hash": "c58bcfed6118c0be",
     "date": "2026-12-24"
   },
   "docs/zh/terminal.md": {
-    "hash": "17abed539c86ae2e",
+    "hash": "27433a00f4df6f06",
     "date": "2026-12-24"
   },
   "docs/zh/transfers.md": {
@@ -280,11 +296,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "9772929bafbd88d8",
+    "hash": "f94742e8c9c41631",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "4a435ca74635f6bc",
+    "hash": "54cfa855563c28ea",
     "date": "2026-12-24"
   }
 }

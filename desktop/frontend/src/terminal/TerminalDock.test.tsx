@@ -137,7 +137,7 @@ describe("<TerminalDock>", () => {
         await userEvent.click(screen.getByRole("button", { name: /^Terminal/ }));
         expect(OpenTerminal).not.toHaveBeenCalled();
 
-        await userEvent.click(screen.getByRole("button", { name: "Open terminal on web-1" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Open terminal on web-1" }));
         await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(1));
     });
 
@@ -193,6 +193,21 @@ describe("<TerminalDock>", () => {
         await waitFor(() => expect(CloseTerminal).toHaveBeenCalledWith("t1"));
         expect(dock()).toHaveAttribute("data-open", "false");
         expect(await screen.findByText("No open sessions")).toBeInTheDocument();
+    });
+
+    it.each([
+        ["on", "This session is recorded, with all you type"],
+        ["off", "This session is not recorded: recording is turned off"],
+        ["failed", "This session is not recorded: the server cannot write the recording"],
+        [undefined, "This session is recorded, with all you type"], // an older server: the setting
+    ])("says whether the session is recorded: %s", async (recording, text) => {
+        renderDock();
+        open();
+        await waitFor(() => expect(events.has("terminal:recording:t1")).toBe(true));
+        expect(screen.queryByText(/This session is/)).toBeNull();
+        await started("t1", "/bin/bash");
+        if (recording) act(() => events.get("terminal:recording:t1")?.(recording));
+        expect(await screen.findByText(text)).toBeInTheDocument();
     });
 
     it("numbers the terminals of a host and never twice the same", async () => {
@@ -314,14 +329,20 @@ describe("the shell of a terminal (#500)", () => {
     it("asks for none by default, and remembers a picked one once it started", async () => {
         renderDock();
         open();
-        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", ""));
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", "", ""));
         act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), shell: "/bin/zsh" }));
-        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", "/bin/zsh"));
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", "/bin/zsh", ""));
         expect(rememberedShell("h1")).toBe("");
         await started("t2", "/bin/zsh");
         expect(rememberedShell("h1")).toBe("/bin/zsh");
         open();
-        await waitFor(() => expect(OpenTerminal).toHaveBeenLastCalledWith("p1", "a1", "/bin/zsh"));
+        await waitFor(() => expect(OpenTerminal).toHaveBeenLastCalledWith("p1", "a1", "/bin/zsh", ""));
+    });
+
+    it("opens the one in a container, not that of the host (#648)", async () => {
+        renderDock();
+        act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), container: { id: "c1", name: "web" } }));
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", "", "c1"));
     });
 
     it("forgets a remembered shell the host no longer has", async () => {

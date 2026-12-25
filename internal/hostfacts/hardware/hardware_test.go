@@ -9,6 +9,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 func parse(t *testing.T, kind, raw string) *storage.AuditItem {
@@ -67,10 +68,36 @@ func TestRules(t *testing.T) {
 			for _, f := range it.Flags {
 				flags = append(flags, f.Flag+" "+f.Severity)
 			}
+			for _, p := range Problems([]*storage.AuditItem{it}, strings.ToUpper) {
+				if chinese, known := translate.Chinese.Detail(p.Detail); !known && p.Problem != "module_unsigned" && p.Problem != "cpu_vulnerable" {
+					t.Errorf("the Chinese details.json lacks a form of %q: %q", p.Detail, chinese)
+				}
+			}
 			if !slices.Equal(got, c.want) || !slices.Equal(flags, c.want) {
 				t.Errorf("findings = %q, flags = %q; want %q", got, flags, c.want)
 			}
 		})
+	}
+}
+
+func TestDisksInChinese(t *testing.T) {
+	raw := map[string]string{
+		"grown":                           `"pending_sectors":2,"media_errors":3,"reallocated_sectors":4,"cable_errors":5,"grew":[{"counter":"pending_sectors"},{"counter":"media_errors","from":1},{"counter":"reallocated_sectors"},{"counter":"cable_errors"}]`,
+		"every warning, and little spare": fmt.Sprintf(`"critical_warning":%d,"spare_percent":3,"spare_limit_percent":10`, 1<<len(nvmeWarnings)-1),
+	}
+	for _, state := range deadStates {
+		raw[state] = `"missing":"offline"},"state":"` + state + `","x":{`
+	}
+	for name, health := range raw {
+		found := Problems([]*storage.AuditItem{parse(t, "disk", `{"name":"sda","kind":"disk","model":"WD","health":{`+health+`}}`)}, strings.ToUpper)
+		if len(found) == 0 {
+			t.Errorf("%s: no problem", name)
+		}
+		for _, p := range found {
+			if chinese, known := translate.Chinese.Detail(p.Detail); !known {
+				t.Errorf("the Chinese details.json lacks a form of %q: %q", p.Detail, chinese)
+			}
+		}
 	}
 }
 

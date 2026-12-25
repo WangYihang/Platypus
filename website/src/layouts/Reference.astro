@@ -1,0 +1,72 @@
+---
+// The API reference: its overview, or the page of one group of routes. The text
+// about the routes is in English in both languages.
+import Docs from "./Docs.astro";
+import Operation from "../components/Operation.astro";
+import type { Version } from "../lib/data.ts";
+import { closest, has, urlOf } from "../lib/docs.ts";
+import { referenceUrl } from "../lib/guides.ts";
+import { ZH, langOf, ui } from "../lib/i18n.ts";
+import { type ReferenceProps, groupIn, referenceOf, words } from "../lib/reference.ts";
+import { must } from "../lib/util.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
+
+type Props = ReferenceProps;
+const { version: v, group } = Astro.props;
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const w = words(lang), t = ui(lang);
+const { groups, left } = must(referenceOf(v), `the API of ${v.id}`);
+const guide = (file: string) => (has(v, file) ? urlOf(v, file) : undefined);
+const inVersion = (x: Version) => (referenceOf(x) ? groupIn(x, group?.id) : closest(x, "api.md"));
+const toc = (group?.operations ?? []).map((o) => ({ depth: 2, slug: o.id, text: o.title }));
+const at = groups.findIndex((g) => g === group), [prev, next] = group ? [groups[at - 1], groups[at + 1]] : [];
+---
+<Docs title={group ? `${group.title}${lang === ZH ? "，" : ", "}${w.title}` : w.title} description={group?.description ?? w.intro} lang={lang} version={v} group={group?.id ?? ""} toc={toc} inVersion={inVersion}>
+  {v.note && <p class="note small" data-pagefind-ignore>{lang === ZH ? t.note : v.note}</p>}
+  <div class="md reference" data-code-label={t.codeLanguage}>
+    {group ? <>
+      <h1 data-pagefind-weight="1" lang="en" data-pagefind-meta="title">{`API: ${group.title}`}</h1>
+      <p lang="en" data-pagefind-ignore>{group.description}</p>
+      <details class="routes" data-pagefind-ignore><summary>{w.routes}</summary><ul lang="en">{toc.map((o) => <li><a href={`#${o.slug}`}>{o.text}</a></li>)}</ul></details>
+      {group.operations.map((op) => <Operation op={op} t={w} version={v} />)}
+    </> : <>
+      <h1>{w.title}</h1>
+      <p>{w.intro}</p>
+      <ul>
+        {guide("api.md") && <li><a href={guide("api.md")}>{w.guide}</a></li>}
+        {guide("sdk.md") && <li><a href={guide("sdk.md")}>{w.sdk}</a></li>}
+        <li><a href={`${REPOSITORY}/blob/${v.tag ?? "main"}/docs/swagger.yaml`}>{w.file}</a></li>
+      </ul>
+      <p>{w.variables}{lang === ZH ? "" : " "}{w.others}</p>
+      <ul class="groups">
+        {groups.map((g) => <li><a href={referenceUrl(v, g.id)} lang="en">{g.title}</a> <span class="type">{w.count(g.operations.length)}</span><p lang="en">{g.description}</p></li>)}
+      </ul>
+      {left > 0 && <p class="small soft">{w.left.replace("{n}", String(left))}</p>}
+    </>}
+  </div>
+  {group && <nav class="turn" aria-label={t.turn}>
+    {prev && <a href={referenceUrl(v, prev.id)}><span class="soft small">{t.previous}</span><span lang="en">{prev.title}</span></a>}
+    {next && <a class="next" href={referenceUrl(v, next.id)}><span class="soft small">{t.next}</span><span lang="en">{next.title}</span></a>}
+  </nav>}
+</Docs>
+<style is:global>
+  .reference .type { font-size: 14px; color: var(--color-text-secondary); }
+  .reference h3 { margin-top: 24px; font-size: 16px; }
+  .reference > section > div > * + * { margin-top: 12px; }
+  .reference > section > div > h3 { margin-top: 24px; }
+  .reference > section > h2 { margin-top: 56px; scroll-margin-top: 16px; }
+  .route { font-family: var(--font-mono); font-size: 14px; overflow-wrap: anywhere; }
+  .reference .fields, .reference .groups { list-style: none; padding: 0; }
+  .reference .fields > li { margin: 0; padding: 8px 0; border-top: 1px solid var(--color-border); }
+  .reference .fields .fields { margin-top: 8px; padding-left: 16px; border-left: 1px solid var(--color-border-strong); }
+  .reference .fields p { margin-top: 2px; font-size: 15px; }
+  .reference .fields p.type { font-size: 14px; }
+  .reference summary { cursor: pointer; }
+  .reference details .fields { margin-top: 8px; }
+  .reference .code-tabs + pre, .reference .code-tabs ~ pre[hidden] + pre { margin-top: 8px; }
+  /* The list beside the page has them, when there is room for it. */
+  @media (min-width: 1151px) { .reference .routes { display: none; } }
+  .reference .routes li a { display: inline-block; padding-block: 4px; }
+  .reference .groups { display: grid; gap: 14px; }
+  .reference .groups p { margin: 0; font-size: 15px; }
+</style>

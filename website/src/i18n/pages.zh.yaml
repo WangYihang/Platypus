@@ -1,16 +1,16 @@
-# 两个小页面的中文文字，键与 pages.en.yaml 相同：第 1 版的说明，和地址不存在时
+# 两个小页面的中文文字，键与 pages.en.yaml 相同：1.x 版本的说明，和地址不存在时
 # 的页面。英文改了以后，先改这里，再运行 "pnpm zh:done"。
 v1:
-  title: Platypus 第 1 版已经停止维护
-  description: Platypus 第 1 版已经停止维护，这里说明它和第 2 版的关系。
-  crumb: 第 1 版
-  h1: 第 1 版已经停止维护
-  p: 第 1 版是一个反弹 shell 管理工具，不会再有修复，它的文档也只适用于那个程序。第 2 版是另一个程序，由服务端和 agent 组成，用来管理你自己的主机。第 1 版不能升级到第 2 版。
-  more: '<a href="/docs/whats-new/#if-you-know-version-1">和第 1 版有什么不同</a>，<a href="/features/">第 2 版有哪些功能</a>。'
-  start: 开始使用第 2 版
+  title: Platypus 1.x 版本已停止维护
+  description: Platypus 1.x 版本已停止维护。本页说明其与 2.x 版本的关系。
+  crumb: 1.x 版本
+  h1: 1.x 版本已停止维护
+  p: 1.x 版本是反弹 shell 管理工具，不再提供修复，其文档仅适用于该程序。2.x 版本是另一个程序，由服务端和 agent 组成，用于管理自有主机。1.x 版本无法升级到 2.x 版本。
+  more: '<a href="/docs/whats-new/#if-you-know-version-1">与 1.x 版本的区别</a>，<a href="/features/">2.x 版本的功能</a>。'
+  start: 开始使用 2.x 版本
   source: GitHub 上的 1.5.1 版
 missing:
   title: 页面不存在，Platypus
-  description: 这个页面不存在。
-  h1: 这个页面不存在
-  p: '第 1 版文档的链接会转到这里，<a href="/v1/">第 1 版已经停止维护</a>。第 2 版请从<a href="/quickstart/">快速开始</a>看起，也可以按 / 搜索。'
+  description: 页面不存在。
+  h1: 页面不存在
+  p: '1.x 版本文档的链接会转到本页，<a href="/v1/">1.x 版本已停止维护</a>。2.x 版本请参阅<a href="/quickstart/">快速开始</a>，或按 / 搜索。'

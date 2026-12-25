@@ -44,7 +44,7 @@ type HostPresenceMonitor struct {
 // NewHostPresenceMonitor builds the monitor for notifier using cfg's
 // Web UI base URL and optional message templates.
 func NewHostPresenceMonitor(db *storage.DB, notifier Notifier, cfg HostPresenceConfig) (*HostPresenceMonitor, error) {
-	templates, err := parsePresenceTemplates(cfg.TitleTemplate, cfg.BodyTemplate)
+	templates, err := parsePresenceTemplates(cfg.Language, cfg.TitleTemplate, cfg.BodyTemplate)
 	if err != nil {
 		return nil, err
 	}

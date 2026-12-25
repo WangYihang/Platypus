@@ -5,6 +5,101 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.2.0)
+
+- (alerts) **Alert channels in English or Chinese**: each channel has a language
+  for its messages, mails and tests. Existing channels stay English, and so does
+  *Webhook (JSON)*. The server's Feishu bot stays Chinese; `--notify-language`
+  (`PLATYPUS_NOTIFY_LANGUAGE`) set to `en-US` makes it English. Migration 000127
+  (#644).
+- (scripts) **Ready-made scripts** (#647): *Activity → Scripts → Ready-made scripts* has
+  ten for common work, such as cleaning logs, installing Docker or adding a user, with what each
+  changes and where it was tried. One click makes a copy in the project. What deletes only
+  shows at first what it would delete. API: `GET /ready_scripts`. See
+  [the guide](docs/scripts.md#ready-made-scripts).
+- (scripts) **A script can run once on each new host** (#649), all or by tag, when the host
+  is approved, with the right of whoever saved the script last. The result is on the page of
+  the host, and a failure opens an alert. API: `new_hosts` of a script,
+  `GET /hosts/{host_id}/new_host_runs`. See [the guide](docs/scripts.md#new-hosts).
+- (server, ui) **Remote desktop in the browser** (#645): the page of a host has
+  *Remote desktop*, for a VNC desktop that already runs there. The agent connects to
+  it on the host itself, so its port needs no opening. Off by default: an
+  administrator turns it on under *Admin → Settings → Remote desktop*, and a project
+  turns it on and lists the ports under *Settings → Remote desktop*. The new
+  permission `desktops:open` belongs to administrators only. The clipboard has a
+  switch of its own, off. The activity log has who opened which desktop and for how
+  long. See [remote desktop](docs/remote-desktop.md). Migration 000129.
+- (server, ui) **Every desktop is recorded** (#645), with all keys, clicks and pasted
+  texts, and the page says so before it opens. *Activity → Recordings* plays it, with the
+  pointer, a ring at each click and the keys at the lower edge. What was typed takes
+  `recordings:read-input`. A desktop whose recording cannot begin does not open. While
+  recording is turned off for the server it does, and the page says that it is not
+  recorded. A recording has no limit of size or time. New API paths under a recording: `desktop`,
+  `desktop_pointer` and `desktop_input`; recordings have a `kind`. Migration 000130.
+- (server) **An open terminal or desktop keeps you signed in** (#645): it counts as use of
+  the web UI, also in a tab in the background. 30 days after you signed in the sign-in
+  still ends.
+- (server, ui) **A terminal says truly whether it is recorded** (#645). If the recording
+  cannot begin, the terminal opens, says so, and the activity log has a row
+  `shell.unrecorded`. If the server cannot write for a while, it tries again; what is
+  lost then has a mark in the player and a note in the details of the recording.
+- (ui) **The player of terminal recordings shows the keys** (#645) at the lower edge, for
+  who has `recordings:read-input`: words, shortcuts and pasted texts. They can be hidden.
+  They are there in full screen too.
+  Playing a recording with that permission is now in the activity log as
+  `recording.input_read`, as the download is.
+- (containers) **A terminal in a container** of Docker or Podman, beside its log:
+  `bash`, or else `sh`, with the permission, recording and activity log of a
+  terminal on the host, and a clear message when the container has no shell.
+  Closing it leaves nothing running in the container but what was started
+  with `nohup`. Also
+  `platypus-cli terminal HOST --container NAME`, `?container=` in the API, and in
+  the Go, Python and TypeScript clients. Agents and plugins need no update. See
+  [the guide](docs/inventory/software.md#container-terminal) (#648).
+- (web) **Help shows the user guides of the version that runs**, in English and
+  Chinese, also without internet access: under *Help* in the user menu, with a
+  search and a list of the sections. The links of the web UI to guides open there.
+  Every guide links to its newest text on the website. The server binary is
+  2.9 MB larger (#661).
+- (web) **The web UI works without a mouse.** `?` shows the shortcuts of the page.
+  Tables and the files of a host have arrow keys, `Home`, `End`, `Enter` and `Space`,
+  `/` leads to the search field, and `Ctrl+K` also finds sections of the guides. A new
+  folder in the files is `Alt+N`, as browsers keep `Ctrl+N`; the desktop app takes both.
+  In a browser only `Alt` and a number switch servers, no longer `Ctrl`. **Add** in the
+  files has *Upload*, *New folder* and *New file*. `/` and `?` can be switched off in the
+  preferences. See the
+  [guide](docs/keyboard.md) (#664).
+- (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
+  website: every route with its parameters, answers, errors, the permission it
+  needs, whether a token may call it, and an example with curl, the SDKs and
+  `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
+  UI has it too, for the version of the server (#663).
+
+### Changed (v2.2.0)
+
+- (ui) The plugins that come with the server have short names, in English and in Chinese.
+  In Chinese, a host report also says why a collection is incomplete in Chinese, for the
+  reasons that the server and its plugins write themselves. AlmaLinux, CentOS, openSUSE and
+  others are written as their makers do, in notifications too. A change of a plugin's
+  permissions says that they are saved.
+- (server) What a call does on an agent, and the approval, rejection, archiving, restoring and
+  replacement of a host, ask for the sign-in and the right again right before they happen, as
+  writes to the database do since v2.1.0. A stopping server waits up to 2 seconds for the work
+  of the agent links.
+- (inventory) A search in the shell history takes a third of the time on SQLite when most
+  commands are in one project: 0.4 to 1 s with 1 million commands instead of 1.5 to 2.6 s.
+  See [performance](docs/performance.md#known-limits) (#665).
+- (web) Less code before the first page: 261 kB instead of 279 kB. A page of a host needs
+  about 60 kB less on top of that; the file browser, the plugins, the open terminal and the
+  list of transfers come when they are opened (#664).
+
+### Removed (v2.2.0)
+
+- (api) **The Swagger UI of the server.** `/swagger/index.html` leads to the API
+  reference under *Help*, which needs a sign-in; it has a `curl` command for each
+  route in place of *Try it out*. `/swagger/doc.json` stays, without a sign-in. The
+  server binary is 12.4 MB smaller ([upgrading](docs/upgrading.md#from-v210-to-v220), #663).
+
 ### Added (v2.1.0)
 
 - (release) **The Compose files and the Helm chart are files of the release**:
@@ -25,6 +120,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   and the downloads. New alert rule `vulnerability_new`,
   MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
   `refresh_host_vulnerabilities`. Migration 000123.
+- (docs) A [guide to the SDKs](docs/sdk.md) for Python, Go and TypeScript, with the
+  same examples in each. On the website they have tabs (#662).
 - (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
   for hosts, commands, files, terminals and alerts, and every other operation
   of the API behind `client.API()`. See its
@@ -177,15 +274,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins) **Plugins can ask for fixed commands** (#605): whole command lines that the
   plugin cannot change, each shown before it is installed, instead of a program with any
   arguments. For Linux hosts, and agents of this release.
-- (plugins) A plugin that is not built in and has a method `report` can show what it
-  found: *Plugins*, **Show report**. `GET …/agents/{id}/plugins` has `methods`. Agents have
-  to be upgraded.
-- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), an optional plugin: sites and
+- (plugins) A plugin that has a method `report` can show what it
+  found: *Plugins*, **Show report**, and an entry in the side list of the host for everybody
+  with `rpc:invoke`. `GET …/agents/{id}/plugins` has `methods`, and `GET …/plugin_reports`
+  lists the plugins with a report. Agents have to be upgraded.
+- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), a new plugin: sites and
   addresses of Nginx and Caddy, whether the configuration is valid, when certificates end,
   and the share of 5xx answers of the last day. It changes nothing on the host.
-- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), an optional plugin: connections
+- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), a new plugin: connections
   against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis.
   It stores no password and changes nothing.
+- (plugins) **These two come with the server, and you choose the hosts**: *Plugins*,
+  **Install**, or the marketplace page, also without a marketplace. The commands are shown
+  first, and what may be unticked; *Permissions…* changes it later. A new server brings new versions; one that asks for more waits for an approval.
+  `GET /system-plugins` has `optional` and `scopes`. An uninstalled plugin that was chosen
+  at the enrolment no longer comes back.
 - (reports) **A host report is a PDF** (#641): *Download PDF* is the first
   button of a report and is in the list too. It is a technical report with a
   cover, contents, numbered chapters and tables, references with their pages,
@@ -278,9 +381,30 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   file and needs the new permission. This covers all recordings, and none is
   changed. A terminal says that input is recorded. See
   [what was typed](docs/terminal.md#what-was-typed). Migration 000126.
+- (web, website) **The web UI links to the guides of the version that the server
+  runs**, on the website and in the language of the UI, instead of the newest
+  text on GitHub. A development build links to the guides of `main`. The website
+  has the guides of a release in Chinese too, and one address for v2.1.0 and its
+  repairs.
 
 ### Fixed (v2.1.0)
 
+- (enrollment) The step *Plugins* offers two choices that are true, the required plugins
+  only or all, instead of six sets that every host got anyway. It fits on a phone.
+- (access) **What gives access or goes on after a request** asks again, with the write
+  itself, whether the session or token still works: access tokens, users, roles, members,
+  second factors, passwords, projects, secrets, enrollment, settings, alert channels and
+  rules, inspections, scripts, schedules and bulk tasks. Otherwise the answer is `401`.
+- (access) A change of members, users and roles, and the rest of that list, also reads the
+  caller's own right again with the write.
+- (access) A sign-in, and a change of one's own password, count only while the password they
+  were checked with is still the present one.
+- (plugins) **On RHEL 7 and 8 and their relatives, such as CentOS 7 and Rocky Linux 8, the
+  newest SSH logins were missing** once the journal had more than 1000 entries of sshd,
+  sudo and su: their journalctl (systemd 219 and 239) leaves them out. `sys-logins-linux` 1.1.2 reads them. The same
+  for `reverse` in `sys-journald-linux` 1.1.1; the web UI does not use it.
+- (ui) On a host's page, the tabs Groups, Sudoers, fstab and Upgradable no longer show the
+  rows of another tab.
 - (files) Reading a file through an AI agent or the API reports an error in the middle. It
   returned the first part as if it were all.
 - (files, agents) Opening a file that makes a reader wait, such as `/proc/kmsg`, ends after
@@ -289,6 +413,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   transfers.
 - (plugins, agents) `host_net_accept` waits 10 seconds for a connection, or `timeout_ms`,
   and then returns `accept_timeout`. It waited without end. No built-in plugin uses it.
+- (api) The limit of 10 requests a second (30 at once) for each user or token now also counts
+  refreshes, exports and reports of a host and runs of inspections, as the API's description
+  says.
 - (agents, api) **A command with much output** no longer ends in an error of the
   plugin. The host sends the first 900 KiB of the output and 100 KiB of the
   errors, and `stdout_truncated` or `stderr_truncated` says that there was more
@@ -299,6 +426,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   opened all of them at the same time, which took more than 512 MB. Now it makes
   or opens one report at a time; others wait up to 10 seconds, then get `503`.
 - (ui) On a phone, the page of a bulk task shows the result of each host.
+- (ui) On a phone each security check can be run again, and long titles are whole in the
+  timeline and in dialogs. The menu of servers shows whole names and addresses.
+- (ui) In Chinese: the built-in roles, the facts in a comparison of hosts, the reasons for
+  a restart, and the checks named on the overview. The backup page says that a backup counts
+  once it is downloaded.
 
 ## v2.0.0 (2026-12-24)
 

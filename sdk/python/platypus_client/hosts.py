@@ -77,13 +77,14 @@ class Host:
             truncated=bool(r.stdout_truncated or r.stderr_truncated),
         )
 
-    def terminal(self, columns: int, rows: int, *, shell: str = "") -> Terminal:
+    def terminal(self, columns: int, rows: int, *, shell: str = "", container: str = "") -> Terminal:
         """Starts a shell in a terminal of this size, for a program that answers
         questions or stays in a directory. For one command take exec; a person
         takes platypus-cli terminal. It returns once the shell runs, so nothing
         that is written gets lost. shell is a program such as /bin/zsh; without it
-        the usual one of the host starts."""
-        return open_terminal(self._client.api, self._client.project_id, self.agent_id, columns, rows, shell)
+        the usual one of the host starts. container is the name or the full ID of a
+        container of the host to start it in."""
+        return open_terminal(self._client.api, self._client.project_id, self.agent_id, columns, rows, shell, container)
 
     def files(self, dir: str) -> Iterator[File]:
         """The entries of a directory."""

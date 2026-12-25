@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
 import type { CapabilityScope, ScopeChange } from "@/lib/api/agents/plugins";
+import { pluginCommand } from "@/lib/pluginCommand";
 import { t, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
@@ -19,7 +20,7 @@ function entries(scope: CapabilityScope): string[] {
 }
 
 /** Command lines have commas of their own, so each gets a line. */
-const listed = (family: string, e: string[]) => (family === "commands" ? e.map((c) => `\n${c}`).join("") : e.join(", "));
+const listed = (family: string, e: string[]) => (family === "commands" ? e.map((c) => `\n${pluginCommand(c)}`).join("") : e.join(", "));
 
 /** The change as lines of plain text, widening lines first. */
 export function scopeChangeLines(ch: ScopeChange): Line[] {

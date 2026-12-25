@@ -196,6 +196,7 @@
     },
     "script": "Script",
     "scheduled": "Started by its schedule",
+    "newHosts": "Run on new hosts",
     "stopped": {
         "title_one": "{{count}} host was not started",
         "title_other": "{{count}} hosts were not started",

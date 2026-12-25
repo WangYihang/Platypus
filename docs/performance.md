@@ -59,8 +59,11 @@ them, and 2 kB for each change of a small file.
 
 - **After a restart**, signing in takes about 2 s while 1,000 agents connect. Agents try
   again at least every 20 seconds, those of v2.0.0-rc.1 and before within a minute.
-- **Search in the shell history** reads every command of the project: with 1.5 million commands
-  1.1 to 1.9 s on SQLite and 0.4 s on PostgreSQL. It takes longer the more there are.
+- **Search in the shell history** reads every command of the project. With 1 million commands it
+  takes 0.4 to 1 s on SQLite and 0.3 to 0.5 s on PostgreSQL, twice that with 2 million, and
+  longest for a word that is rare. The first search after a restart of the machine can take 1.5 s
+  on SQLite. For people who may not see passwords in commands it takes 2 s on SQLite and 0.7 s on
+  PostgreSQL. PostgreSQL is the better choice from about 2 million commands on.
 - **Search for a value in the environment that no host has** takes about 1 s with 1,000 hosts, and longer for
   people who may not see the values.
 - **Alerts after a large outage**: when all 1,000 hosts came back with something new

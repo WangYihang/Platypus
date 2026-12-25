@@ -1,16 +1,17 @@
 package alerts
 
 import (
-	"fmt"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // message is what one delivery tells, before a channel kind formats it.
 type message struct {
+	language translate.Language
 	delivery string // "" for a test
 	test     bool
 	project  *storage.Project
@@ -46,42 +47,39 @@ func (m message) link() (href, label string) {
 	switch {
 	case m.alerts() > 0:
 	case m.onOff() > 0:
-		return m.web + "/hosts", "Open hosts"
+		return m.web + "/hosts", openHosts.In(m.language)
 	case len(m.events) == 1:
-		return m.web + eventPath(m.events[0]), "Open details"
+		return m.web + eventPath(m.events[0]), openDetails.In(m.language)
 	case len(m.events) > 0:
-		return m.web + "/activity", "Open activity"
+		return m.web + "/activity", openActivity.In(m.language)
 	}
-	return m.web + "/alerts/list", "Open alerts"
+	return m.web + "/alerts/list", openAlerts.In(m.language)
 }
 
-// counted is "1 one", "2 many" or, for 0, nothing.
-func counted(parts []string, n int, one, many string) []string {
-	switch n {
-	case 0:
+// counted adds an amount to parts, nothing for 0.
+func (m message) counted(parts []string, n int, what amount) []string {
+	if n == 0 {
 		return parts
-	case 1:
-		return append(parts, "1 "+one)
 	}
-	return append(parts, fmt.Sprintf("%d %s", n, many))
+	return append(parts, what.in(m.language, n))
 }
 
 // title counts everything in the message, listed or not.
 func (m message) title() string {
 	name := shorten(m.project.Name, 200, plain)
 	if m.test {
-		return "Test message for " + name
+		return titleTest.In(m.language, name)
 	}
 	var parts []string
-	parts = counted(parts, m.total[storage.AlertEventOpened], "new alert", "new alerts")
-	parts = counted(parts, m.total[storage.AlertEventResolved], "alert is over", "alerts are over")
-	parts = counted(parts, m.hostsAll.Offline, "host went offline", "hosts went offline")
-	parts = counted(parts, m.hostsAll.Online, "host came online", "hosts came online")
-	parts = countedEvents(parts, m.events)
+	parts = m.counted(parts, m.total[storage.AlertEventOpened], newAlerts)
+	parts = m.counted(parts, m.total[storage.AlertEventResolved], alertsOver)
+	parts = m.counted(parts, m.hostsAll.Offline, hostsOffline)
+	parts = m.counted(parts, m.hostsAll.Online, hostsOnline)
+	parts = m.countedEvents(parts)
 	if len(parts) == 0 {
-		return "Alerts in " + name + " that have been deleted since"
+		return titleDeleted.In(m.language, name)
 	}
-	return strings.Join(parts, ", ") + " in " + name
+	return titleIn.In(m.language, strings.Join(parts, comma.In(m.language)), name)
 }
 
 func plain(s string) string { return s }
@@ -101,7 +99,7 @@ func shorten(s string, limit int, clean func(string) string) string {
 // how many it leaves out. A line that is too long on its own is cut. clean makes a line safe for the format.
 func (m message) text(limit int, clean func(string) string) string {
 	if m.test {
-		return "What this channel is told arrives here."
+		return testText.In(m.language)
 	}
 	var b strings.Builder
 	told := 0
@@ -117,7 +115,7 @@ func (m message) text(limit int, clean func(string) string) string {
 		told += l.tells
 	}
 	if rest := m.count() - told; rest > 0 {
-		fmt.Fprintf(&b, "and %d more, %d in all\n", rest, m.count())
+		b.WriteString(restText.In(m.language, rest, m.count()) + "\n")
 	}
 	return strings.TrimSuffix(b.String(), "\n")
 }
@@ -126,7 +124,7 @@ func (m message) text(limit int, clean func(string) string) string {
 // about no host the script.
 func alertPath(a *storage.Alert) string {
 	if a.HostID == "" {
-		return "/activity/scripts/" + url.PathEscape(a.Subject)
+		return "/activity/scripts/" + url.PathEscape(ScriptOf(a.Subject))
 	}
 	return "/alerts/list?host_id=" + url.QueryEscape(a.HostID)
 }

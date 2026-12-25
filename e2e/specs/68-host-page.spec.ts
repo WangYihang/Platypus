@@ -20,9 +20,9 @@ test("the sidebar lists the views in groups that fold, with their marks", async 
         "Security & network",
         "Logs & plugins",
     ]);
-    await expect(nav.getByRole("link")).toHaveCount(39);
     await expect(nav.getByRole("link", { name: /^Findings/ }).getByRole("img", { name: "3 open findings" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "2 live sessions" })).toHaveText("2");
+    await expect(nav.getByRole("link")).toHaveCount(40); // with that of the sessions
     await expect(nav.getByRole("link", { name: /^Config audit/ })).toHaveText("Config auditNeeds plugin");
 
     const system = nav.getByRole("button", { name: "System" });

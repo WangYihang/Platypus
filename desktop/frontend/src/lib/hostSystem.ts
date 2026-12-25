@@ -15,6 +15,8 @@ interface HostSystem {
     /** systemd, cron, /etc/fstab, pressure (PSI), and the processes behind
      *  ports. */
     linux: boolean;
+    /** The usual home of a user. */
+    home: (user: string) => string;
     /** Updates come from repositories, with lists, versions and keys that sign
      *  them. Windows asks Microsoft or a server of its own. */
     packageRepositories: boolean;
@@ -46,12 +48,14 @@ const SYSTEMS: Record<HostOS, HostSystem> = {
     linux: {
         ...UNIX,
         linux: true,
+        home: (user) => (user === "root" ? "/root" : `/home/${user}`),
         defaultShells: ["/bin/bash", "/bin/sh"],
         shells: ["/bin/bash", "/bin/sh", "/bin/zsh"],
     },
     darwin: {
         ...UNIX,
         linux: false,
+        home: (user) => (user === "root" ? "/var/root" : `/Users/${user}`),
         defaultShells: ["/bin/zsh", "/bin/bash", "/bin/sh"],
         shells: ["/bin/zsh", "/bin/bash", "/bin/sh"],
     },
@@ -59,6 +63,7 @@ const SYSTEMS: Record<HostOS, HostSystem> = {
         drives: true,
         posix: false,
         linux: false,
+        home: (user) => `C:\\Users\\${user}`,
         packageRepositories: false,
         defaultShells: ["powershell.exe", "cmd.exe"],
         shells: ["powershell.exe", "pwsh.exe", "cmd.exe"],

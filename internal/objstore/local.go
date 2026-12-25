@@ -153,6 +153,9 @@ func (l *Local) Delete(_ context.Context, key string) error {
 	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("objstore: delete %s: %w", key, err)
 	}
+	if strings.Count(key, "/") > 1 {
+		_ = os.Remove(filepath.Dir(p)) // the folder of one thing, if it is empty now
+	}
 	return nil
 }
 

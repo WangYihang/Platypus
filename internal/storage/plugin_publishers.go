@@ -106,7 +106,7 @@ func (r *PluginPublisherRepo) SetTrust(ctx context.Context, keyID, pubkey, name 
 	if keyID == "" || pubkey == "" {
 		return errors.New("plugin_publishers: key_id and pubkey required")
 	}
-	_, err := r.db.ExecContext(ctx, `
+	_, err := checkedExec(ctx, r.db, `
 		INSERT INTO plugin_publishers
 		  (key_id, pubkey, name, trusted, first_seen_at_unix, first_seen_by, decided_at_unix, decided_by)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)

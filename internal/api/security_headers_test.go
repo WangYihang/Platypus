@@ -46,19 +46,6 @@ func TestSecurityHeaders_EveryResponse(t *testing.T) {
 	}
 }
 
-// TestSecurityHeaders_SwaggerKeepsFramingBan: the swagger UI gets the
-// inline script it needs but still may not be framed.
-func TestSecurityHeaders_SwaggerKeepsFramingBan(t *testing.T) {
-	r := CreateRESTfulAPIServer()
-	RegisterSwaggerRoutes(r)
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/swagger/index.html", nil))
-	csp := w.Header().Get("Content-Security-Policy")
-	if !strings.Contains(csp, "frame-ancestors 'none'") || w.Header().Get("X-Frame-Options") != "DENY" {
-		t.Fatalf("swagger headers: CSP=%q XFO=%q", csp, w.Header().Get("X-Frame-Options"))
-	}
-}
-
 func TestFileAttachment(t *testing.T) {
 	for in, want := range map[string]string{
 		"/etc/passwd":            "passwd",

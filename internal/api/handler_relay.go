@@ -108,7 +108,9 @@ func (h *relayHandler) setHost(c *gin.Context) {
 // RegisterV1RelayRoutes mounts the switches for hosts that reach the server
 // through other hosts (#595).
 func RegisterV1RelayRoutes(engine *gin.Engine, rbac *RBAC, reg *settings.Registry) {
-	h := &relayHandler{ops: operations.New(operations.Deps{DB: rbac.storage, Limiter: rbac.RPCThrottle(), Settings: reg})}
+	deps := rbac.deps(nil)
+	deps.Settings = reg
+	h := &relayHandler{ops: operations.New(deps)}
 	grp := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	grp.GET("/relay_policy", h.policy)
 	grp.PUT("/relay_policy", h.setPolicy)

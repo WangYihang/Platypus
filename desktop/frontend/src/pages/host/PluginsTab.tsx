@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     AlertTriangle,
     ArrowUpCircle,
@@ -9,6 +9,7 @@ import {
     MoreHorizontal,
     Plus,
     ScrollText,
+    ShieldCheck,
     Trash2,
     Upload,
 } from "lucide-react";
@@ -25,11 +26,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { space } from "../../layout/theme";
+import { capabilityMeta, withoutFamily } from "../../lib/capabilities";
+import { osName, runsOn } from "../../lib/os";
 import { humanizeError } from "../../lib/humanizeError";
+import { explainInstallError, installFailureHint, scopeChangeOf } from "./plugins/installErrors";
 import {
     InstalledPlugin,
     PluginInstallBlock,
     REPORT_METHOD,
+    type ScopeChange,
     enablePlugin,
     getPluginCompat,
     installFromSystem,
@@ -43,7 +48,7 @@ import {
 
 import PluginLogsDrawer from "./plugins/PluginLogsDrawer";
 import PublisherBadge from "./plugins/PublisherBadge";
-import UpgradePluginDialog, { usePluginLatest } from "./plugins/UpgradePluginDialog";
+import { usePluginLatest } from "./plugins/usePluginLatest";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
 import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
 import { viewsNeedingPlugin } from "./views";
@@ -51,10 +56,18 @@ import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import { Alert } from "@/components/ui/alert";
+import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import { HostActionButton } from "./HostContext";
 import PluginItem from "./PluginItem";
-import { t, useT } from "@/i18n";
+import { lazyPart } from "@/components/lazyPart";
+import { t, useT, withTexts } from "@/i18n";
+import { pluginName } from "@/lib/pluginName";
+
+const UpgradePluginDialog = lazyPart(withTexts(() => import("./plugins/UpgradePluginDialog"), "plugins"), ({ open, onClose }) => ({
+    open,
+    onOpenChange: (o) => !o && onClose(),
+}));
 
 interface Props {
     projectID: string;
@@ -159,28 +172,40 @@ export default function PluginsTab({
     const latestOf = usePluginLatest(projectID, active && agentID !== "");
     const [installerOpen, setInstallerOpen] = useState(false);
     const [filesInstallerOpen, setFilesInstallerOpen] = useState(false);
+    // The plugin whose permissions are shown before the install, in the address, as the
+    // marketplace links to it.
+    const setParams = useSearchParams()[1];
 
     // installFromSystem mutation — separate from the marketplace
     // install path because the trust source (system publisher key)
     // and the artefact store (server-side bundle) are distinct.
     const installSystem = useMutation({
-        mutationFn: (vars: { p: SystemPlugin }) =>
-            installFromSystem(projectID, agentID, {
-                pluginID: vars.p.id,
-                version: vars.p.version,
-                // Grant the FULL declared capability set the manifest
-                // requested. System plugins are server-trusted so we
-                // don't make the operator pick a subset here; if they
-                // want a narrower grant they can install a custom
-                // build of the same plugin via the marketplace path.
-                grantedCapabilities: vars.p.capabilities ?? [],
-            }),
-        onSuccess: (_res, vars) => {
-            toast.success(t("host:plugins.installed", { plugin: vars.p.name }));
+        mutationFn: async ({ p, granted }: { p: SystemPlugin; granted?: string[] }) => {
+            const args = {
+                pluginID: p.id,
+                version: p.version,
+                // One that every host gets has all it asks for, as if it had come by itself.
+                grantedCapabilities: granted ?? p.capabilities ?? [],
+            };
+            try {
+                return await installFromSystem(projectID, agentID, args);
+            } catch (err) {
+                const change = scopeChangeOf(err);
+                if (!granted || !change || !wasShown(change, p)) throw err;
+                return installFromSystem(projectID, agentID, { ...args, approve: { digest: change.digest } });
+            }
+        },
+        onSuccess: (res, vars) => {
+            const plugin = pluginName(vars.p);
+            // The same version again: only its permissions changed.
+            const same = plugins.data?.some((p) => p.id === vars.p.id && p.version === vars.p.version);
+            if (res.status === "installed") toast.success(t(same ? "host:plugins.permissionsSaved" : "host:plugins.installed", { plugin }));
+            else toast.error(installFailureHint(res) ?? `${plugin}: ${res.status}`);
+            setParams({}, { replace: true });
             void queryClient.invalidateQueries({ queryKey });
             void queryClient.invalidateQueries({ queryKey: compatKey });
         },
-        onError: (err) => toast.error(humanizeError(err)),
+        onError: (err) => toast.error(explainInstallError(err)),
     });
 
     // Before the early returns below, as every render must call the same hooks. useMemo
@@ -212,17 +237,12 @@ export default function PluginsTab({
         const catalog = systemCatalog.data ?? [];
         return catalog.filter((p) => {
             if (installedIDs.has(p.id)) return false;
-            if (
-                hostOS &&
-                p.os_targets &&
-                p.os_targets.length > 0 &&
-                !p.os_targets.includes(hostOS)
-            ) {
-                return false;
-            }
-            return true;
+            return runsOn(p.os_targets, hostOS);
         });
     }, [systemCatalog.data, installedIDs, hostOS]);
+    // The plugins that a host has if somebody chose them: their permissions can be changed.
+    const chosen = useMemo(() => new Map(systemCatalog.data?.filter((p) => p.optional).map((p) => [p.id, p])), [systemCatalog.data]);
+    const asked = useAsked(systemCatalog, hostOS, !!plugins.data);
 
     // Every guard lives here, below the last hook. The
     // agent-not-enrolled check used to sit up next to the queries,
@@ -280,6 +300,9 @@ export default function PluginsTab({
                                 onViewLogs={() => setLogsTarget(p)}
                                 latest={latestOf(p)}
                                 onUpgrade={() => setUpgrading(p)}
+                                onPermissions={
+                                    chosen.has(p.id) && p.publisher_status === "system" ? () => setParams({ install: p.id }) : undefined
+                                }
                             />
                         ))}
                     </ul>
@@ -315,11 +338,26 @@ export default function PluginsTab({
                                     installSystem.isPending &&
                                     installSystem.variables?.p.id === p.id
                                 }
-                                onInstall={() => installSystem.mutate({ p })}
+                                onInstall={() => (p.optional ? setParams({ install: p.id }) : installSystem.mutate({ p }))}
                             />
                         ))}
                     </ul>
                 </section>
+            )}
+
+            {asked && (
+                <CapabilityConfirmDialog
+                    open
+                    onOpenChange={() => setParams({}, { replace: true })}
+                    pluginID={asked.id}
+                    pluginVersion={asked.version}
+                    pluginName={pluginName(asked)}
+                    declared={asked.scopes}
+                    {...grantsOf(asked, list)}
+                    onApprove={async (granted) => {
+                        await installSystem.mutateAsync({ p: asked, granted }).catch(() => undefined); // onError said why
+                    }}
+                />
             )}
 
             <ConfirmDialog
@@ -330,7 +368,7 @@ export default function PluginsTab({
                         setPurgeState(false);
                     }
                 }}
-                title={t("host:plugins.uninstall.title", { plugin: confirming?.name ?? "" })}
+                title={t("host:plugins.uninstall.title", { plugin: confirming ? pluginName(confirming) : "" })}
                 description={t("host:plugins.uninstall.what")}
                 confirmLabel={t("host:plugins.uninstall.do")}
                 destructive
@@ -348,18 +386,22 @@ export default function PluginsTab({
                 onClose={() => setLogsTarget(null)}
             />
 
-            <UpgradePluginDialog
-                open={upgrading !== null}
-                projectID={projectID}
-                agentID={agentID}
-                plugin={upgrading}
-                latest={upgrading ? latestOf(upgrading) : undefined}
-                onClose={() => setUpgrading(null)}
-                onUpgraded={() => {
-                    void queryClient.invalidateQueries({ queryKey });
-                    void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
-                }}
-            />
+            {upgrading && (
+                <Suspense fallback={null}>
+                    <UpgradePluginDialog
+                        open
+                        projectID={projectID}
+                        agentID={agentID}
+                        plugin={upgrading}
+                        latest={latestOf(upgrading)}
+                        onClose={() => setUpgrading(null)}
+                        onUpgraded={() => {
+                            void queryClient.invalidateQueries({ queryKey });
+                            void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
+                        }}
+                    />
+                </Suspense>
+            )}
 
             <InstallFromMarketplaceDialog
                 open={installerOpen}
@@ -414,6 +456,39 @@ function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
     );
 }
 
+/** The plugin in ?install=, for which the dialog opens. An address that leads nowhere says
+ *  why, and is cleaned. */
+function useAsked(catalog: UseQueryResult<SystemPlugin[]>, hostOS: string, ready: boolean): SystemPlugin | undefined {
+    const t = useT();
+    const [params, setParams] = useSearchParams();
+    const id = params.get("install");
+    const known = catalog.data?.find((p) => p.id === id);
+    const fits = !!known && runsOn(known.os_targets, hostOS);
+    const lost = !!id && !fits && ready && !catalog.isPending;
+    useEffect(() => {
+        if (!lost) return;
+        if (known) toast.error(t("plugins:included.otherSystem", { plugin: pluginName(known), system: osName({ os: hostOS }) }));
+        else toast.error(catalog.error ? humanizeError(catalog.error) : t("host:plugins.unknown", { plugin: id }));
+        setParams({}, { replace: true });
+    }, [lost, id, known, hostOS, catalog.error, setParams, t]);
+    return fits ? known : undefined;
+}
+
+/** What is ticked at first: all that it asks for, or what the installed one was given. */
+function grantsOf(asked: SystemPlugin, list: InstalledPlugin[]) {
+    const has = list.find((p) => p.id === asked.id);
+    const families = asked.scopes.map((s) => s.family);
+    return { installed: !!has, ticked: has ? families.filter((f) => has.granted_capabilities.includes(f)) : families };
+}
+
+/** Whether the dialog showed all that the change allows, so that its approval is that of the user. */
+const wasShown = (change: ScopeChange, p: SystemPlugin) =>
+    !change.publisher_changed && change.scopes.every((s) => p.scopes.some((shown) => JSON.stringify(shown) === JSON.stringify(s)));
+
+/** The families that an installed plugin asks for and was not given. The log is for all of them. */
+const withheld = (p: InstalledPlugin) =>
+    (p.declared_scopes ?? []).map((s) => s.family).filter((f) => f !== "log" && !p.granted_capabilities.includes(f));
+
 function PluginRow({
     plugin,
     block,
@@ -422,6 +497,7 @@ function PluginRow({
     onUninstall,
     onViewLogs,
     onUpgrade,
+    onPermissions,
 }: {
     plugin: InstalledPlugin;
     /** Set when a newer version is held back from this agent. */
@@ -432,12 +508,15 @@ function PluginRow({
     onUninstall: () => void;
     onViewLogs: () => void;
     onUpgrade: () => void;
+    /** Set for a plugin whose permissions can be changed. */
+    onPermissions?: () => void;
 }) {
     const t = useT();
+    const lacks = onPermissions ? withheld(plugin) : [];
     return (
         <PluginItem
             id={plugin.id}
-            name={plugin.name}
+            name={pluginName(plugin)}
             version={plugin.version}
             capabilities={plugin.granted_capabilities}
             badges={
@@ -459,7 +538,7 @@ function PluginRow({
             }
             actions={
                 <>
-                    {plugin.enabled && plugin.publisher_status !== "system" && plugin.methods?.includes(REPORT_METHOD) && (
+                    {plugin.enabled && plugin.methods?.includes(REPORT_METHOD) && (
                         <HostActionButton needs="rpc:invoke" size="sm" variant="outline" asChild>
                             <Link to={`?report=${encodeURIComponent(plugin.id)}`}>{t("host:plugins.report")}</Link>
                         </HostActionButton>
@@ -491,6 +570,12 @@ function PluginRow({
                                 <ScrollText className="size-4" />
                                 {t("host:plugins.logs")}
                             </DropdownMenuItem>
+                            {onPermissions && (
+                                <DropdownMenuItem onClick={onPermissions}>
+                                    <ShieldCheck className="size-4" />
+                                    {t("host:plugins.permissions")}
+                                </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem onClick={onUpgrade}>
                                 <History className="size-4" />
                                 {t("host:plugins.changeVersion")}
@@ -508,6 +593,20 @@ function PluginRow({
             }
         >
             {block && <HeldBackNotice block={block} />}
+            {lacks.length > 0 && (
+                <Alert
+                    tone="warning"
+                    className="mt-1"
+                    title={t("host:plugins.lacks", { permissions: lacks.map((f) => capabilityMeta(f).label).join(t("common:comma")) })}
+                    action={
+                        <HostActionButton needs="plugins:manage" size="sm" variant="outline" onClick={onPermissions}>
+                            {t("host:plugins.permissions")}
+                        </HostActionButton>
+                    }
+                >
+                    {lacks.map(withoutFamily).join(t("common:space"))}
+                </Alert>
+            )}
             {plugin.withdrawn_reason && (
                 <Alert
                     tone="danger"
@@ -547,7 +646,7 @@ function AvailablePluginRow({
     return (
         <PluginItem
             id={plugin.id}
-            name={plugin.name}
+            name={pluginName(plugin)}
             version={plugin.version}
             description={plugin.description}
             capabilities={plugin.capabilities}

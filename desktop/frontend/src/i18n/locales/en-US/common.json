@@ -54,7 +54,9 @@
         "pending": "Pending approval",
         "online": "Online",
         "offline": "Offline",
-        "isOffline": "The host is offline"
+        "isOffline": "The host is offline",
+        "choose": "Choose a host",
+        "find": "Find a host"
     },
     "time": {
         "justNow": "just now",
@@ -484,6 +486,7 @@
         "recordings:read": "List terminal recordings, read and download them.",
         "recordings:read-input": "Read what was typed in recorded sessions, also passwords.",
         "recordings:manage": "Rename and delete terminal recordings.",
+        "desktops:open": "Open the remote desktop of hosts, with mouse and keyboard.",
         "tunnels:open": "Forward ports through hosts to the targets the project allows.",
         "admin:roles": "Create, edit, and delete RBAC roles.",
         "enrollment:revoke": "Revoke agent enrollment tokens before they are redeemed.",
@@ -505,11 +508,17 @@
         "operator": "Operator",
         "viewer": "Viewer"
     },
+    "roleDescriptions": {
+        "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.": "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.",
+        "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.": "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.",
+        "Everything in its scope: in a project its hosts, members and settings; as global role also users, roles and the server.": "Everything in its scope: in a project its hosts, members and settings; as global role also users, roles and the server."
+    },
     "tasks": {
         "running": "running",
         "runningOn": "running, {{done}} of {{of}}"
     },
     "comma": ", ",
+    "colon": ": ",
     "chart": {
         "last": "{{name}} last {{value}}",
         "unknown": "unknown",
@@ -531,6 +540,7 @@
         "conflictWith": "Conflict: {{why}}.",
         "conflict": "Conflict: this resource was changed by someone else. Refresh and retry.",
         "tooMany": "Too many requests — slow down and try again in a moment.",
+        "tooManyWait": "Too many requests. Try again in {{wait}}.",
         "server": "Server error ({{status}}) — try again in a moment.",
         "request": "Request failed ({{status}}). Try again.",
         "forbiddenFor": "Your role lacks the {{permission}} permission. Ask an admin for access.",
@@ -564,6 +574,13 @@
     "loadMoreFailed": "load more: {{error}}",
     "tooManyServers": "Reached {{n}}-server limit",
     "ownPageOnly": "the server accepts terminals only from its own web page. Open {{server}} in a browser to use one",
+    "containerShell": {
+        "noShell": "The container has no shell: neither bash nor sh. Such images hold only one program. Its log still works.",
+        "notThisShell": "The container does not have this shell.",
+        "notRunning": "The container is stopped or paused. Start it first.",
+        "gone": "The container is gone. Collect the containers again.",
+        "noAnswer": "The container did not start a shell within 30 seconds."
+    },
     "terminalClosed": {
         "moved": "connection moved: the server is restarting for an upgrade. Reopen the terminal to continue.",
         "shellFailed": "the shell could not start: {{error}}",
@@ -700,5 +717,7 @@
             "newPhone": "If your phone is gone, set up the new one.",
             "open": "Open sign-in settings"
         }
-    }
+    },
+    "removeNamed": "Remove {{name}}",
+    "serverSettings": "Server settings"
 }

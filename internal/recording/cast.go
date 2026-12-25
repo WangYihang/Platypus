@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -44,6 +43,7 @@ type Writer struct {
 	// split holds the first bytes of a character whose rest is in the next
 	// read, per event kind: JSON has no place for half a character.
 	split map[string]string
+	gap   gap
 }
 
 // NewWriter creates a new cast file at path and writes the header
@@ -185,14 +185,8 @@ func (w *Writer) appendEvent(kind, payload string) error {
 
 	// 0.123456 keeps six fractional digits — matches the asciinema
 	// reference recorder and is well below the 1ms playback grain.
-	line := fmt.Sprintf("[%.6f, %q, %s]\n", delta, kind, pj)
-	n, err := io.WriteString(w.f, line)
-	if err != nil {
-		return fmt.Errorf("recording: write event: %w", err)
-	}
-	w.bytesWritten += int64(n)
-	w.frameCount++
-	return nil
+	w.gap.add(delta, fmt.Sprintf("[%.6f, %q, %s]\n", delta, kind, pj))
+	return w.writeWaiting(false)
 }
 
 // Stats returns a snapshot of the cumulative counters: bytes written
@@ -225,6 +219,10 @@ func (w *Writer) Close() error {
 		if rest := w.split[kind]; rest != "" {
 			err = errors.Join(err, w.appendEvent(kind, rest))
 		}
+	}
+	if werr := w.writeWaiting(true); werr != nil {
+		w.gap.drop()
+		err = errors.Join(err, werr)
 	}
 	err = errors.Join(err, w.f.Close())
 	w.f = nil

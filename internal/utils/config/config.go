@@ -104,9 +104,11 @@ type Options struct {
 
 	SMTPHourlyLimit int `name:"smtp-hourly-limit" env:"PLATYPUS_SMTP_HOURLY_LIMIT" default:"200" placeholder:"N" help:"How many mails each project may send in an hour, so that the server cannot be used for spam. A mail to 5 recipients counts as 5. At the limit alerts wait and are sent later."`
 
-	NotifyTitleTemplate string `name:"notify-title-template" env:"PLATYPUS_NOTIFY_TITLE_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification titles. Empty uses the built-in Chinese title. Available fields and examples: docs/notifications.md."`
+	NotifyLanguage string `name:"notify-language" env:"PLATYPUS_NOTIFY_LANGUAGE" default:"zh-CN" placeholder:"TAG" help:"Language of the messages of --feishu-webhook: en-US or zh-CN. The alert channels of projects have a language of their own."`
 
-	NotifyBodyTemplate string `name:"notify-body-template" env:"PLATYPUS_NOTIFY_BODY_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification bodies. Empty uses the built-in Chinese body with host, project, system, user, IP and time lines. Available fields and examples: docs/notifications.md."`
+	NotifyTitleTemplate string `name:"notify-title-template" env:"PLATYPUS_NOTIFY_TITLE_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification titles. Empty uses the built-in title in --notify-language. Available fields and examples: docs/notifications.md."`
+
+	NotifyBodyTemplate string `name:"notify-body-template" env:"PLATYPUS_NOTIFY_BODY_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification bodies. Empty uses the built-in body in --notify-language with host, project, system, user, IP and time lines. Available fields and examples: docs/notifications.md."`
 
 	// --- Observability ------------------------------------------------
 

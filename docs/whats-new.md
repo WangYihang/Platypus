@@ -1,110 +1,76 @@
-# What is new in 2.1.0
+# What is new in 2.2.0
 
-What v2.1.0 has for you, if you come from v2.0.0. Every change, with its routes and
+What v2.2.0 has for you, if you come from v2.1.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From a release candidate** of 2.0.0: read
-  [what v2.0.0 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0/docs/whats-new.md#before-you-upgrade)
+- **From v2.0.0**: read
+  [what v2.1.0 brought](https://github.com/WangYihang/Platypus/blob/v2.1.0/docs/whats-new.md#before-you-upgrade)
   as well.
 - **From version 1**: version 2 is a different program, and there is no upgrade. The
   last part of this page is for you.
 
 ## Before you upgrade
 
-[Upgrading](upgrading.md#from-v200-to-v210) has the steps, and how to go back.
+[Upgrading](upgrading.md#from-v210-to-v220) has the steps, and how to go back.
 
-- **Back up first**, always. This time you upgrade the server by hand; from v2.1.0 on,
-  [one command](upgrading.md#with-one-command) does it.
-- **Access tokens cannot make, change or remove administrators any more.** In a script, use
-  [`platypus-server user`](hardening.md#administrators-from-a-script) on the server.
-- **A change to an administrator asks for your own password again**, and for a code if you
-  have a second factor. A program that uses a session gets 403, `confirmation_required`.
-- **What was typed in a terminal** has a permission of its own, `recordings:read-input`.
-  Only Admin has it. Others see and download what was on the screen. If a
-  role of yours needs it, add it. In the API, `.../cast` is without input, and takes no
-  ranges. See [what was typed](terminal.md#what-was-typed).
-- **The server asks GitHub once a day for new versions**, and sends nothing about itself.
-  You can [switch it off](upgrading.md#hearing-of-new-versions).
-- **An alert rule is new and on**: *Scheduled script failed*.
-- **The Python client** has shorter calls. Every operation of the API is now a method of
-  `client.api`, and `wait_for_task` is gone: use `task.results()`.
-- **Slugs of new roles** have only lowercase letters, digits and hyphens. A request for a
-  new token with a field that the server does not know is refused.
-- **Upgrade the desktop app and `platypus-cli` with the server.** Older ones do not know
-  the second factor and the new sign-in codes.
-- **Upgrade the agents after the server**, with **Upgrade…** in the web UI. What needs the
-  new agent is marked below with **(updated agent)**.
+- **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and
+  upgrades the server; with PostgreSQL, make a dump yourself before.
+- **The Swagger UI is gone.** Its address leads to the API reference under *Help*, after a
+  sign-in. Programs still get the description at `/swagger/doc.json`.
+- **Two keys changed in the browser**: a new folder is `Alt+N`, and only `Alt` with a number
+  switches servers. The desktop app takes `Ctrl` as well.
+- **The agents need no upgrade** for anything on this page. A terminal in a container from the
+  command line needs the new `platypus-cli`.
 
-## What is new since v2.0.0
+## What is new since v2.1.0
 
-### Terminals and files
+### Remote desktop
 
-- `platypus-cli` [signs in once](command-line.md#sign-in), and then opens terminals, runs
-  commands and copies files, on one host or on many.
-- Downloads are some eight times faster where the network allows it (updated agent). With
-  `platypus-cli` and the clients for programs they
-  [go on after a broken connection](transfers.md#downloads-that-go-on).
+- [The desktop of a host in the browser](remote-desktop.md), over VNC, for a desktop that
+  already runs there. An administrator turns it on, for the server and for each project. It was
+  not tried with macOS and Windows yet.
+- Every desktop is recorded with all input, unless recording is turned off for the server. The
+  player shows the pointer, the clicks and the keys.
 
-### Hosts and their information
+### Terminals
 
-- [Containers](inventory/software.md#containers) of Docker and Podman: read their logs, and
-  start, stop and restart them.
-- [Known vulnerabilities](inventory/software.md#known-vulnerabilities): which installed
-  packages have one, how serious it is and which version repairs it. An administrator turns
-  it on.
-- [Host reports](host-report.md) as PDF, in English or Chinese, with what needs attention
-  first.
-- When a system was installed again, Platypus
-  [recognises the machine by its hardware](agent-link.md#how-a-machine-is-recognised) and
-  offers to replace the old host (updated agent).
+- The player of [terminal recordings](terminal.md#recordings) shows the keys, for those who may see
+  what was typed.
+- A terminal says whether it is really recorded, also when the recording cannot be written.
+- An open terminal or desktop keeps you signed in, for up to 30 days after you signed in.
+
+### Help and the API
+
+- **Help**, in the user menu, has the guides of the
+  version that runs, in English and Chinese and with a search. It works without internet
+  access.
+- [API reference](https://platypus.execve.workers.dev/docs/api-reference/), in Help and on the
+  website: every route with its parameters, answers and the permission it needs, and an example
+  with curl, the SDKs and `platypus-cli`.
+
+### Work without a mouse
+
+- [Keyboard shortcuts](keyboard.md) for every page: `?` shows those that work there, and
+  `Ctrl+K` also finds sections of the guides.
+- The first page needs less code. On SQLite, a search in a large shell history is about three
+  times as fast.
+
+### Containers
+
+- [A terminal in a container](inventory/software.md#container-terminal) of Docker or Podman, in
+  the web UI and with `platypus-cli`. It is recorded like a terminal on the host.
+
+### Scripts
+
+- [Ready-made scripts](scripts.md#ready-made-scripts) for ten common tasks, such as cleaning old
+  logs, installing Docker or adding a user. What deletes only shows it at first.
+- [Scripts for new hosts](scripts.md#new-hosts): a script runs once on each host that is
+  approved from then on, on all or on those with a tag.
 
 ### Alerts
 
-- [Mute alerts](alerts.md#mutes) for a while, now or planned: of a host, of hosts with a
-  tag or of a project.
-- The same alert on three or more hosts is one line in a message.
-
-### Work on many hosts
-
-- [Scripts](scripts.md): save them, and run them by hand or on a schedule.
-- [Install package updates](inventory/software.md#installing-updates) with apt or dnf. A
-  check shows first what would change.
-- [Check a connection](hosts.md#check-a-connection): do these hosts reach that address and
-  port (updated agent)?
-
-### Networks
-
-- [Hosts behind other hosts](hosts-behind-hosts.md): a host that cannot reach the server
-  connects through another one (updated agent). An administrator turns it on.
-- [A whole network as with a VPN](port-forwarding.md#a-whole-network-as-with-a-vpn), with
-  `platypus-cli forward --vpn`. It is for TCP, and was not tried on macOS and Windows yet.
-
-### Plugins
-
-- [Web servers](plugins/WEB_SERVERS.md) looks at Nginx and Caddy, and
-  [Databases](plugins/DATABASES.md) at PostgreSQL, MySQL, MariaDB and Redis. Both are
-  optional, for Linux, and change nothing on the host (updated agent).
-
-### Users, roles and tokens
-
-- [A second factor](hardening.md#a-second-factor) to sign in, with an authenticator app. An
-  administrator can require it.
-- Access tokens for [chosen projects](api.md#tokens-for-chosen-projects) or addresses, with
-  [a new secret](api.md#a-new-secret-for-a-token) when you want one. The page of a token
-  shows which of its permissions it uses.
-
-### The server
-
-- [Back up and restore](backup.md) with one command or in the web UI, as one encrypted
-  file. This is for SQLite.
-- [Upgrade with one command](upgrading.md#with-one-command), with Docker Compose or
-  systemd. If the new version does not start, the old one comes back.
-- The Compose files and the Helm chart are files of the release, under its signature.
-
-### Programs of your own
-
-- Clients for [Python](../sdk/python/README.md), [Go](../sdk/go/README.md) and
-  [TypeScript](../sdk/typescript/README.md) with the same short calls.
+- [Messages in Chinese](alerts.md#channels): each channel has a language, English or Chinese.
+  The channels you have stay English.
 
 ## If you know version 1
 

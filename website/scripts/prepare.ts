@@ -3,7 +3,7 @@
 //
 //   public/plugins/index.json, its signature and the packages it lists (from data/plugin-index.json)
 //   public/docs-images/<version>/                       (from docs/screenshots and docs/zh/screenshots)
-//   .versions/<tag>/docs                                (from the git tags)
+//   .versions/<tag>/docs, and which of its translations are older than the English (from the git tags)
 //   .release.json, .figures.json                        (from GitHub, or the copies in data/)
 //   .people.json, public/people/                         (from GitHub and Open Collective, or the copies in data/)
 //
@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { PLUGIN_INDEX, REPO, WEB, readDocs, readPluginIndex } from "../src/lib/data.ts";
+import { PLUGIN_INDEX, RECORD, REPO, WEB, readDocs, readPluginIndex } from "../src/lib/data.ts";
 import { EMBEDDED, systemPlugins, verify } from "./plugins.ts";
 import { fetchAll, indexed, readEntries, safe } from "./registry.ts";
 import { prepareFigures } from "./figures.ts";
@@ -48,7 +48,9 @@ for (const v of versions) {
             const git = (...args: string[]) => execFileSync("git", ["-C", REPO, ...args], { stdio: ["ignore", "pipe", "pipe"] });
             // A shallow clone, as in CI, has no tags.
             try { git("rev-parse", "--verify", `refs/tags/${v.tag}`); } catch { git("fetch", "--depth=1", "origin", "tag", v.tag); }
-            const tar = execFileSync("git", ["-C", REPO, "archive", v.tag, "docs"], { maxBuffer: 1 << 30 });
+            // The first releases have no translations, and no record of them.
+            const record = git("ls-tree", v.tag, RECORD).length ? [RECORD] : [];
+            const tar = execFileSync("git", ["-C", REPO, "archive", v.tag, "docs", ...record], { maxBuffer: 1 << 30 });
             execFileSync("tar", ["-x", "-C", dir], { input: tar });
         }
     }

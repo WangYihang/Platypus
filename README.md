@@ -39,9 +39,10 @@ The hosts, users and findings in the pictures are examples.
 - [Alerts](./docs/alerts.md) by Slack, Telegram, email, phone push or webhook
 - [Bulk actions](./docs/hosts.md#bulk-actions) on many hosts: commands, [saved scripts](./docs/scripts.md) by hand or on a schedule, [updates](./docs/inventory/software.md#installing-updates), agent upgrades and plugins
 - [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, or to [all of that network as with a VPN](./docs/port-forwarding.md#a-whole-network-as-with-a-vpn), and [hosts that reach the server only through another host](./docs/hosts-behind-hosts.md)
+- The [remote desktop](./docs/remote-desktop.md) of a host in the browser, over VNC
 - [Plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox
 - [Roles](./docs/permissions.md) for each project, and a [second factor](./docs/hardening.md#a-second-factor) to sign in
-- A [REST API](./docs/api.md) with clients in [Python](./sdk/python/README.md), [Go](./sdk/go/README.md) and [TypeScript](./sdk/typescript/README.md), and an [MCP server](./docs/mcp.md) for AI clients
+- A [REST API](./docs/api.md) with [SDKs](./docs/sdk.md) for Python, Go and TypeScript, and an [MCP server](./docs/mcp.md) for AI clients
 
 ## Quick start
 
@@ -82,7 +83,7 @@ server faces a network that you do not trust.
 - Set up: [install](./docs/install.md), [configuration](./docs/configuration.md), [Docker Compose](./docs/deploy-compose.md), [Kubernetes](./docs/deploy-kubernetes.md), [hardening](./docs/hardening.md)
 - Run: [upgrading](./docs/upgrading.md), [backups](./docs/backup.md), [permissions](./docs/permissions.md), [metrics and health checks](./docs/observability.md)
 - [Which feature works on which system](https://platypus.execve.workers.dev/platforms/)
-- [What is new in 2.1.0](./docs/whats-new.md), also for those who know version 1
+- [What is new in 2.2.0](./docs/whats-new.md), also for those who know version 1
 - [All guides](https://platypus.execve.workers.dev/docs/install/), also [in Chinese](https://platypus.execve.workers.dev/zh/docs/install/)
 
 ## Contributing

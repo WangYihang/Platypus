@@ -19,6 +19,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // Kinds of channels.
@@ -152,6 +153,7 @@ const (
 )
 
 func sendJSON(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
+	m.language = translate.English // it is for programs
 	m.listed, m.hosts = m.listed[:min(len(m.listed), maxListed)], m.hosts[:min(len(m.hosts), maxListed)]
 	if settings[SettingHostDetails] != "" {
 		var err error

@@ -61,6 +61,7 @@ func bodyServer(t *testing.T, timeout time.Duration, h2 bool) (*httptest.Server,
 		c.String(http.StatusOK, "%d %v", n, err)
 	}
 	engine.PUT("/api/v1/projects/:pid/agents/:agent_id/fs/write", whole)
+	engine.PUT("/api/v1/projects/:pid/agents/:agent_id/fs/upload", func(c *gin.Context) { c.Status(http.StatusForbidden) })
 	engine.POST("/api/v1/projects/:pid/agents/:agent_id/plugins", whole)
 	srv := httptest.NewUnstartedServer(engine)
 	srv.EnableHTTP2 = h2
@@ -187,6 +188,21 @@ func TestSlowBodyIsCutOff(t *testing.T) {
 				t.Errorf("took %v, handler went on %d times", took, *ran)
 			}
 		})
+	}
+}
+
+// A refused upload is answered even if the rest of it never comes.
+func TestRefusedUploadIsAnswered(t *testing.T) {
+	srv, _ := bodyServer(t, 100*time.Millisecond, false)
+	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, _ = fmt.Fprint(conn, "PUT /api/v1/projects/p/agents/a/fs/upload HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\nstart")
+	if resp, err := http.ReadResponse(bufio.NewReader(conn), nil); err != nil || resp.StatusCode != http.StatusForbidden {
+		t.Errorf("%v, %v", resp, err)
 	}
 }
 

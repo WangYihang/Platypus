@@ -139,11 +139,12 @@ type CommandHistoryEntry struct {
 }
 
 func (db *DB) CommandHistory() *CommandHistoryRepo {
-	return &CommandHistoryRepo{db: db.DB}
+	return &CommandHistoryRepo{db: db.DB, sqlite: dialectOf(db) == dialectSQLite}
 }
 
 type CommandHistoryRepo struct {
-	db *sql.DB
+	db     *sql.DB
+	sqlite bool
 }
 
 func commandHash(command string) string {
@@ -514,8 +515,16 @@ func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch)
 	if limit <= 0 {
 		limit = 200
 	}
+	limit = min(limit, MaxSearchLimit)
 	where, args := f.where()
-	return r.page(ctx, where, args, min(limit, MaxSearchLimit), f.Offset, f.Visible)
+	scan, err := r.scans(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	if scan {
+		return r.scanPage(ctx, where, args, limit, f.Offset)
+	}
+	return r.page(ctx, where, args, limit, f.Offset, f.Visible)
 }
 
 // SearchEach is Search with at most MaxPageLimit entries in memory: it

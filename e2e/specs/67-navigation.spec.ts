@@ -153,7 +153,7 @@ for (const role of ["viewer", "operator"] as const) {
         await page.goto(`${P}/overview`);
         await expect(main(page).getByRole("link")).toHaveText(["Overview", "Hosts", "Alerts", "Activity", "Security", "Inventory", "Settings"]);
         await main(page).getByRole("link", { name: "Settings" }).click();
-        await expect(page.getByRole("navigation", { name: "Settings pages" }).getByRole("link")).toHaveText(["General", "Members", "Port forwarding"]);
+        await expect(page.getByRole("navigation", { name: "Settings pages" }).getByRole("link")).toHaveText(["General", "Members", "Port forwarding", "Remote desktop"]);
         await page.getByRole("link", { name: "Members" }).click();
         await expect(page.getByRole("cell", { name: new RegExp(`^${role}-`) }).first()).toBeVisible();
         await expect(page.getByRole("button", { name: /Add member|Remove/ })).toHaveCount(0);

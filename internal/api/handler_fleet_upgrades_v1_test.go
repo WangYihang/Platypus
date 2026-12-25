@@ -82,8 +82,8 @@ func newFleetTestEnvWith(t *testing.T, db *storage.DB, svc *core.AgentLinkServic
 	r := gin.New()
 	RegisterV1FleetUpgradeRoutes(r, e.h, rbac)
 	hosts := NewHostsHandler(db)
-	hosts.ops = operations.New(operations.Deps{DB: db, Links: svc, BulkTasks: e.h.tasks})
 	RegisterV1HostsRoutes(r, hosts, rbac)
+	hosts.ops = operations.New(operations.Deps{DB: db, Links: svc, BulkTasks: e.h.tasks})
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	return e

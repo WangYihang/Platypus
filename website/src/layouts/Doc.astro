@@ -1,73 +1,49 @@
 ---
-import "../styles/md.css";
-import Base from "./Base.astro";
-import { getCollection, render } from "astro:content";
-import { related } from "../lib/guides.ts";
+import Docs from "./Docs.astro";
+import { render } from "astro:content";
+import { corrections, outdatedSince, related } from "../lib/guides.ts";
 import { guideLinks } from "../lib/related.ts";
-import { has, sidebar, urlOf, versions } from "../lib/docs.ts";
-import { outdatedSince } from "../lib/guides.ts";
-import { ui } from "../lib/i18n.ts";
-import type { docPaths } from "../lib/paths.ts";
-import type { Version } from "../lib/data.ts";
+import { closest, has, sidebar, urlOf, versions } from "../lib/docs.ts";
+import { ZH, inLang, isTranslated, ui } from "../lib/i18n.ts";
+import { type docPaths, titlesOf } from "../lib/paths.ts";
 import { must } from "../lib/util.ts";
 import { REPOSITORY } from "../../site.config.ts";
 
 type Props = Awaited<ReturnType<typeof docPaths>>[number]["props"];
-const { page, titles } = Astro.props;
+const { page } = Astro.props;
 const { file, title, lang, source } = page.data;
 const t = ui(lang);
 const en = lang === "en";
 const v = must(versions.find((x) => x.id === page.data.version), page.data.version);
+const titles = await titlesOf(v.id, lang);
 const { Content, headings } = await render(page);
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const order = sidebar.flatMap((s) => s.pages).filter((f) => has(v, f));
 const at = order.indexOf(file);
 const [prev, next] = [order[at - 1], order[at + 1]];
 const more = await guideLinks(related[file] ?? [], lang, v);
-// The pages in this language, when it is not English.
-const own = en ? [] : (await getCollection("docs", (e) => e.data.lang === lang)).map((e) => e.data).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file));
-const outdated = !en && outdatedSince(file);
-// Another version of this page, or that version's first page.
-const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.flatMap((s) => s.pages).find((f) => has(x, f)), `a page of ${x.id}`));
+// Mistakes in this page of a release: in both languages, if there is no Chinese page.
+const inBoth = en && !isTranslated(urlOf(v, file));
+const notices = await Promise.all(corrections.filter((c) => c.version === v.id && c.pages.includes(file)).map(async (c) =>
+  Promise.all((inBoth ? (["en", ZH] as const) : [lang]).map(async (l) => ({ lang: l, title: ui(l).correction, text: l === ZH ? c.zh : c.en, links: (await guideLinks([c.link], l)).map((x) => ({ ...x, href: x.href.replace(/^[^#]*/, (url) => inLang(l, url)) })) })))));
+const outdated = !en && outdatedSince(file, v);
 ---
-<Base title={`${title}${en ? ", " : "，"}${t.docsTitle}`} description={page.data.description} crumb={t.docs} index={!v.tag}>
-  <div class="wrap docs">
-    <details class="menu" open>
-      <summary>{t.menu}</summary>
-      <nav aria-label={t.docs}>
-        {!en && sidebar.map((s) => ({ name: s.zh, pages: own.filter((d) => s.pages.includes(d.file)) })).filter(({ pages }) => pages.length).map(({ name, pages }) => (
-          <>
-            <h2>{name}</h2>
-            <ul>{pages.map((d) => <li><a href={d.url} aria-current={d.file === file ? "page" : undefined}>{d.title}</a></li>)}</ul>
-          </>
-        ))}
-        {!en && <p class="small soft others">{t.others}</p>}
-        <div lang={en ? undefined : "en"}>
-        {en && <p class="versions">{versions.map((x) => <a href={inVersion(x)} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>}
-        {sidebar.filter((s) => s.pages.some((f) => has(v, f) && !own.some((d) => d.file === f))).map((s) => (
-          <>
-            <h2>{s.title}</h2>
-            <ul>{s.pages.filter((f) => has(v, f) && !own.some((d) => d.file === f)).map((f) => <li><a href={urlOf(v, f)} hreflang={en ? undefined : "en"} aria-current={f === file ? "page" : undefined}>{titles[f]}</a></li>)}</ul>
-          </>
-        ))}
-        </div>
-      </nav>
-    </details>
-    <article>
-      {v.note && <p class="note small">{en ? v.note : t.note}</p>}
-      {outdated && t.outdated && <p class="note small">{t.outdated.before.replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated.link}</a>{t.outdated.after}</p>}
-      <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title}><Content /></div>
-      {more.length > 0 && <section class="related" aria-labelledby="related" data-pagefind-ignore><h2 id="related">{t.related}</h2><ul>{more.map((x) => <li><a href={x.href}>{x.text}</a></li>)}</ul></section>}
-      <nav class="turn" aria-label={t.turn}>
-        {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}
-        {next && <a class="next" href={urlOf(v, next)}><span class="soft small">{t.next}</span>{titles[next]}</a>}
-      </nav>
-      <p class="small soft"><a href={`${REPOSITORY}/blob/${v.tag ?? "main"}/${source}`}>{t.onGitHub}</a></p>
-    </article>
-    {toc.length > 1 && <nav class="toc" aria-label={t.toc}><h2>{t.toc}</h2><ul>{toc.map((h) => <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></nav>}
-  </div>
+<Docs title={title} description={page.data.description} lang={lang} version={v} file={file} toc={toc} inVersion={(x) => closest(x, file)}>
+  {notices.map((n) => (
+    <aside class="note correction" aria-label={t.correction} data-pagefind-ignore>
+      {n.map((x) => <p lang={x.lang === lang ? undefined : x.lang}><strong>{x.title}</strong> {x.text} {x.links.map((a) => <a href={a.href} hreflang={x.lang === lang ? undefined : x.lang}>{a.text}</a>)}</p>)}
+    </aside>
+  ))}
+  {v.note && <p class="note small">{en ? v.note : t.note}</p>}
+  {outdated && t.outdated && <p class="note small">{t.outdated.before.replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated.link}</a>{t.outdated.after}</p>}
+  <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title} data-code-label={t.codeLanguage}><Content /></div>
+  {more.length > 0 && <section class="related" aria-labelledby="related" data-pagefind-ignore><h2 id="related">{t.related}</h2><ul>{more.map((x) => <li><a href={x.href}>{x.text}</a></li>)}</ul></section>}
+  <nav class="turn" aria-label={t.turn}>
+    {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}
+    {next && <a class="next" href={urlOf(v, next)}><span class="soft small">{t.next}</span>{titles[next]}</a>}
+  </nav>
+  <p class="small soft"><a href={`${REPOSITORY}/blob/${v.tag ?? "main"}/${source}`}>{t.onGitHub}</a></p>
   <script>
-    if (matchMedia("(max-width: 900px)").matches) document.querySelector(".menu")!.removeAttribute("open");
     // The ways to install, one at a time. Without this they follow each other.
     const md = document.querySelector<HTMLElement>("[data-ways]");
     if (md) {
@@ -104,40 +80,5 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
       follow();
       addEventListener("hashchange", follow);
     }
-    // Wide tables and code scroll in their own frame, also with the keyboard.
-    for (const el of document.querySelectorAll<HTMLElement>(".md pre, .md table")) if (el.scrollWidth > el.clientWidth) el.tabIndex = 0;
   </script>
-</Base>
-<style is:global>
-  .docs { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: 56px; padding-block: 40px 96px; }
-  .docs .menu, .docs .toc { position: sticky; top: 124px; align-self: start; max-height: calc(100vh - 150px); overflow: auto; font-size: 14px; }
-  .docs .menu summary { display: none; }
-  .docs nav h2 { font-size: 14px; letter-spacing: 0; margin: 20px 0 6px; padding-left: 10px; }
-  .docs nav ul { list-style: none; padding: 0; }
-  .docs nav li a { display: block; padding: 5px 10px; color: var(--color-text-secondary); text-decoration: none; border-radius: var(--radius-md); }
-  .docs nav li a:hover { color: var(--color-text-primary); }
-  .docs nav a[aria-current] { color: var(--color-text-primary); background: var(--color-surface); }
-  .docs .toc .d3 a { padding-left: 22px; }
-  .docs .toc h2 { margin-top: 0; }
-  .docs .others { margin: 24px 0 0; padding-left: 10px; }
-  .versions { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
-  .versions a { padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
-  .docs article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; }
-  .ways { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 36px; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); width: fit-content; }
-  .docs .ways a { padding: 7px 14px; font-size: 15px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
-  .docs .ways a:hover { color: var(--color-text-primary); }
-  .related { display: grid; gap: 10px; padding: 18px 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-  .related h2 { font-size: 16px; letter-spacing: 0; }
-  .related ul { list-style: none; padding: 0; display: grid; gap: 8px; font-size: 15px; }
-  .turn { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--color-border); padding-top: 24px; }
-  .turn a { display: grid; text-decoration: none; }
-  .turn .next { margin-left: auto; text-align: right; }
-  @media (max-width: 1150px) { .docs { grid-template-columns: 210px minmax(0, 1fr); } .docs .toc { display: none; } }
-  @media (max-width: 900px) {
-    .docs { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 20px; }
-    .docs .menu { position: static; max-height: none; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 10px 16px; }
-    .docs .menu summary { display: list-item; padding-block: 1px; cursor: pointer; font-weight: 500; }
-    .docs .menu nav { padding: 12px 0; }
-    .docs .menu li a { padding-block: 9px; }
-  }
-</style>
+</Docs>

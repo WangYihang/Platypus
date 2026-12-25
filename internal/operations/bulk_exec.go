@@ -257,7 +257,7 @@ func (s *Service) createBulkExec(ctx context.Context, c *Call, req *BulkExecRequ
 		title = TruncateForAudit(strings.Join(append([]string{req.Command}, req.Args...), " "), 256)
 	}
 	return s.createBulkTask(ctx, c, &req.BulkRequest, &storage.BulkTask{
-		Kind: bulkKindExec, Title: title, Request: string(request), RetryOf: req.RetryOf, ScriptID: req.script.id,
+		Kind: bulkKindExec, Title: title, Request: string(request), RetryOf: req.RetryOf, ScriptID: req.script.id, NewHosts: req.script.newHosts,
 	}, string(secrets), taskHosts(c.Hosts))
 }
 

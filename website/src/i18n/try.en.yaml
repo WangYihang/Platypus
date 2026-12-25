@@ -2,10 +2,10 @@
 # change the Chinese too, then run "pnpm zh:done". The commands come from
 # docs/install.md, the facts about the containers from
 # deploy/compose/demo/compose.yaml.
-title: Just have a look, Platypus
+title: Demo, Platypus
 description: Start the Platypus server and three demo hosts in Docker containers, look around, and remove everything with one command.
-crumb: Just have a look
-h1: Just have a look
+crumb: Demo
+h1: Demo
 lead: The server and three demo hosts, all of them in containers. Nothing is installed on your computer, and one command removes it all.
 needs: 'You need Docker 28 or later with Docker Compose, about 230 MB of downloads and 500 MB of free memory. All settings are in <a href="{file}">one file</a> that you can read first.'
 start:
@@ -21,15 +21,15 @@ login:
   own: CPU, memory and disk show the figures of your own computer, because containers share them. Services and logs stay empty, as there is no systemd in these containers. For the same reason as below, root cannot do everything there either.
 look:
   h: What to look at
-  p: 'Click a host. Its files are at the top and a terminal opens below. The icons on the left lead to its other pages; point at one to see its name. web-1 plays the web server of a shop, db-1 its database and cache-1 its cache. Their mistakes, passwords, keys and names are all invented.'
+  p: 'Click a host to open its page. The list on the left leads to its other pages, and <strong>Open terminal</strong> opens a terminal below. web-1 plays the web server of a shop, db-1 its database and cache-1 its cache. Their mistakes, passwords, keys and names are all invented.'
   items:
-    - '<strong>Config</strong> on web-1, after a click on <strong>Run audit</strong>: an API key in the shop’s <code>.env</code>, an SSH key that every user can read, and passwords in the shell history.'
-    - '<strong>Config</strong> on db-1, after <strong>Run audit</strong>: a PostgreSQL setting that lets other hosts in without a password.'
-    - '<strong>Security</strong> on cache-1, after <strong>Run scan</strong>: SSH accepts empty passwords, and every user can replace the programs in <code>/usr/local/bin</code>.'
-    - '<strong>Cron</strong> on web-1: a nightly backup with the database password in its command.'
-    - '<strong>Users</strong> on cache-1, tab <strong>Sudoers</strong>: the user deploy becomes root without a password.'
-    - '<strong>Security</strong> in the bar at the top: the results of <strong>Run scan</strong> on all hosts in one list.'
-  real: Two kinds of findings are not invented. Those of the check sysctl.posture describe the kernel of your computer, or of the virtual machine that Docker Desktop runs. The setgid programs on cache-1 come with the image of Ubuntu.
+    - '<strong>Config audit</strong> on web-1, after a click on <strong>Run audit</strong>: an API key in the shop’s <code>.env</code>, an SSH key that every user can read, and passwords in the shell history.'
+    - '<strong>Config audit</strong> on db-1, after <strong>Run audit</strong>: a PostgreSQL setting that lets other hosts in without a password.'
+    - '<strong>Findings</strong> on cache-1, after <strong>Re-run all</strong>: SSH accepts empty passwords, and every user can replace the programs in <code>/usr/local/bin</code>.'
+    - '<strong>Scheduled tasks</strong> on web-1: a nightly backup with the database password in its command.'
+    - '<strong>Findings</strong> on cache-1, in the row <code>autostart.sudo_all_without_password</code>: the user deploy becomes root without a password.'
+    - '<strong>Security</strong> in the bar at the top: the findings on all hosts in one list.'
+  real: Not every finding is invented. Those of the check sysctl.posture describe the kernel of your computer, or of the virtual machine that Docker Desktop runs. Others, such as network_security.no_firewall, describe the containers themselves.
 end:
   h: Remove it
   p: 'Run this in the same folder. It removes the containers, the networks and all data:'
@@ -45,7 +45,7 @@ safe:
     - No container has the special rights of root, and none can get them later. Memory, CPU and the number of processes are limited.
   limits:
     h: What this does not protect you from
-    p: Containers share the kernel of your computer, or of the virtual machine that Docker Desktop runs. A flaw in the kernel or in Docker could let a program out. If that is too much for you, run this in a virtual machine.
+    p: Containers share the kernel of your computer, or of the virtual machine that Docker Desktop runs. A flaw in the kernel or in Docker could let a program out. For stronger isolation, run this in a virtual machine.
   leaves:
     h: What leaves your computer
     p: Docker downloads the images from Docker Hub and ghcr.io. After that we recorded what the containers send, and what the browser asks for while you look around, and nothing went to the internet. The agent on each demo host tries to ask ipify.org and ident.me for its public IP address, and gets no answer.

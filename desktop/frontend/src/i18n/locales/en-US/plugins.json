@@ -26,7 +26,18 @@
             "net.dial": "Open a raw TCP connection to the declared targets and splice bytes bidirectionally. Effectively SSRF authority if granted to a wildcard target — review the targets list carefully before approving.",
             "net.listen": "Listen for TCP connections on the declared addresses. Opens a port on the host — review the addresses before approving."
         },
+        "without": {
+            "fs.read": "Without it the plugin cannot read files: it does not see what runs on the host, nor any configuration, log or certificate.",
+            "commands": "Without it the plugin runs none of these commands: what only they can tell is missing.",
+            "exec": "Without it the plugin runs none of these commands: what only they can tell is missing."
+        },
+        "withoutAny": "Without it, whatever needs this permission fails.",
         "unknown": "Capability family not known to this client. Treat as untrusted."
+    },
+    "command": {
+        "user": "{{name}}, as user {{user}}, up to {{seconds}} s: {{command}}",
+        "agent": "{{name}}, as the user of the agent, up to {{seconds}} s: {{command}}",
+        "or": "(or {{program}})"
     },
     "collection": {
         "label": {
@@ -44,24 +55,6 @@
             "full": "Every capability the plugin's manifest declares. Equivalent to ticking every box. Only grant when the plugin's docs require it."
         }
     },
-    "preset": {
-        "label": {
-            "minimal": "Minimal",
-            "read-only": "Read-only inspection",
-            "file-management": "File management",
-            "operator": "Operator (file + shell)",
-            "security-audit": "Security audit",
-            "full": "Full"
-        },
-        "summary": {
-            "minimal": "Host appears in the fleet but exposes no capabilities. Add plugins later from the host's Plugins tab.",
-            "read-only": "Browse files, see processes, read system info. No mutations, no shell, no network.",
-            "file-management": "Everything in Read-only plus create / rename / delete files and tar+gz archives. No shell, no network.",
-            "operator": "File management + interactive shell sessions. Use for hosts you actively administer.",
-            "security-audit": "Read-only host inspection + the security scan + config audit plugins. Use for compliance / forensics roles.",
-            "full": "Every system plugin the catalog ships. Equivalent to every checkbox below ticked. Higher trust surface — pick a tighter preset when the role allows it."
-        }
-    },
     "risk": {
         "low": "Low risk",
         "medium": "Medium risk",
@@ -74,7 +67,9 @@
     "none": "none",
     "grant": {
         "title": "Install <name/> <version/>",
+        "change": "Permissions of <name/> <version/>",
         "description": "This is everything the plugin asks for: every command, path and address. Tick the least that lets it do its job. What you leave off is denied at runtime, and the plugin fails when it tries to use it.",
+        "included": "Everything that the plugin asks for is listed here: every command, path and address. All of it is needed for the full result. Untick what it shall not do.",
         "noneDeclared": "This plugin declares no capabilities. It will still be sandboxed but won't be able to read files, execute commands, or talk to the network.",
         "granted": "{{n}} of {{of}} capabilities granted",
         "matches": " · matches \"{{collection}}\"",
@@ -90,7 +85,8 @@
     "spec": {
         "configuration": "Configuration",
         "capabilitiesNote": "Operator-authoritative subset of the manifest's declared families. The agent enforces this set on every host-function call.",
-        "pinned": "Pinned to schema version {{version}}. A plugin update that bumps schema_version will refuse this saved config until you re-author it."
+        "pinned": "Pinned to schema version {{version}}. A plugin update that bumps schema_version will refuse this saved config until you re-author it.",
+        "mayRun": "What it may read and run:"
     },
     "jobs": {
         "title": "Background jobs",
@@ -139,7 +135,7 @@
         "what": "the marketplace",
         "off": {
             "title": "No plugin marketplace is set up",
-            "notNeeded": "You do not need one for the built-in plugins: they are installed on hosts automatically. Find them under Plugins on a host’s page. A plugin you built is installed there too, with Install from files.",
+            "notNeeded": "You do not need one for the plugins of Platypus: most are installed on hosts automatically, and the others are listed below. A plugin you built is installed under Plugins on a host’s page, with Install from files.",
             "how": "To list plugins here, a server admin sets the address of a plugin index with PLATYPUS_PLUGIN_INDEX.",
             "docs": "How to set one up"
         },
@@ -266,9 +262,12 @@
         "changed": "The change differs from the preview; review it again.",
         "title": "Change version of {{plugin}}",
         "description": "Installed: {{version}}. Pick a marketplace version: a newer one upgrades, an older one rolls back. The host keeps the capabilities it granted that the version still requests.",
+        "ownDescription": "Installed: {{version}}. This plugin comes with the server, which has one version of it. The host keeps the permissions it granted that the version still requests.",
         "preview": "the preview",
         "none": "No marketplace versions",
         "noneWhy": "The marketplace lists no version of this plugin.",
+        "ownNone": "No other version",
+        "ownNoneWhy": "The host has the version that comes with the server. A new one comes with an update of the server.",
         "installed": "{{version}} (installed)",
         "refused": "The publisher key is refused.",
         "incompatible": "This agent cannot run that version.",
@@ -328,5 +327,52 @@
         "title": "Withdrawn",
         "installed": "Remove this version from the host. The plugin index withdrew it: {{reason}}",
         "files": "Do not install this version. The plugin index withdrew it: {{reason}}"
+    },
+    "included": {
+        "title": "Included with the server",
+        "hint": "These plugins are by Platypus. No host gets them by itself: install them where you need them. New versions come with the server.",
+        "install": "Install on a host",
+        "choose": "Install {{plugin}}",
+        "next": "Choose a host. Before the install you see what the plugin may do there.",
+        "project": "Project",
+        "otherSystem": "{{plugin}} does not run on {{system}}."
+    },
+    "name": {
+        "sys-autostart": "Autostart",
+        "sys-command-history": "Command history",
+        "sys-config-audit": "Config audit",
+        "sys-containers": "Containers",
+        "sys-credential-files": "Credential files",
+        "sys-cron": "Cron jobs",
+        "sys-cron-reboot": "Cron jobs at boot",
+        "sys-databases": "Databases",
+        "sys-devtools": "Developer tools",
+        "sys-disk": "Disk usage",
+        "sys-env": "Environment variables",
+        "sys-file-caps": "File capabilities",
+        "sys-files-read": "Read files",
+        "sys-files-write": "Write files",
+        "sys-firewall": "Firewall rules",
+        "sys-git-repos": "Git repositories",
+        "sys-hardware": "Hardware",
+        "sys-home-proof": "Home proof",
+        "sys-info": "System information",
+        "sys-journald": "systemd journal",
+        "sys-log": "System logs",
+        "sys-logins": "Logins",
+        "sys-mounts": "Mounts",
+        "sys-net": "Network connections",
+        "sys-net-security": "Network security",
+        "sys-pkg": "Package management",
+        "sys-pkg-audit": "Updates and sources",
+        "sys-process": "Process control",
+        "sys-procs": "Process list",
+        "sys-security": "Security checks",
+        "sys-services": "Services",
+        "sys-ssh-audit": "SSH audit",
+        "sys-systemd": "systemd services",
+        "sys-tasks": "Scheduled tasks",
+        "sys-users": "Local accounts",
+        "sys-web-servers": "Web servers"
     }
 }

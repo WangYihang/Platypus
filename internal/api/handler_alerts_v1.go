@@ -46,8 +46,10 @@ func AlertsNotifier(hub NotifyPublisher) func(projectID string) {
 
 // RegisterV1AlertRoutes mounts the alerts and alert rules. The
 // routes only authenticate; the operations authorize.
-func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, changed func(projectID string), channels *alerts.Channels) {
-	ops := operations.New(operations.Deps{DB: db, Channels: channels, Hooks: operations.Hooks{AlertsChanged: changed}})
+func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectID string), channels *alerts.Channels) {
+	deps := rbac.deps(nil)
+	deps.Channels, deps.Hooks.AlertsChanged = channels, changed
+	ops := operations.New(deps)
 	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	g.GET("/alerts", listAlerts(ops))
 	g.GET("/alerts/summary", alertsSummary(ops))
@@ -246,6 +248,7 @@ func listAlertRules(ops *operations.Service) gin.HandlerFunc {
 // @Failure     403 {object} deniedJSON
 // @Failure     404 {object} errorJSON "no such rule"
 // @Security    BearerAuth
+// @x-example   {"severity": "high", "params": {"offline_min": 30}}
 // @Router      /api/v1/projects/{pid}/alert_rules/{id} [patch]
 func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -279,6 +282,7 @@ func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} errorJSON "the project has as many rules as it may have"
 // @Security    BearerAuth
+// @x-example   {"kind": "host_offline", "name": "Host offline", "severity": "high", "params": {"offline_min": 10}, "scope": {"tag": "env=prod"}}
 // @Router      /api/v1/projects/{pid}/alert_rules [post]
 func createAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {

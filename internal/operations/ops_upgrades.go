@@ -74,7 +74,7 @@ type StartUpgradeBatchRequest struct {
 	// AgentIDs to upgrade. Ignored when AllAffected is set.
 	AgentIDs []string `json:"agent_ids,omitempty"`
 	// AllAffected upgrades every host the summary lists.
-	AllAffected bool `json:"all_affected,omitempty"`
+	AllAffected bool `json:"all_affected,omitempty" example:"true"`
 	// TargetVersion / Channel as for one agent.
 	TargetVersion string `json:"target_version,omitempty"`
 	Channel       string `json:"channel,omitempty"`
@@ -221,6 +221,9 @@ func (s *Service) registerUpgrades() {
 func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRequest) (*UpgradeOutcome, error) {
 	agentID, err := needAgent(c)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
 	// Detached from the request: the upgrade must not abort because the

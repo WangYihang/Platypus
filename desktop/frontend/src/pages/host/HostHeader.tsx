@@ -44,6 +44,7 @@ const ReportDialog = lazyPart(withTexts(() => import("./ReportDialog"), "alerts"
 // Holding one of these, there is something to do on the page.
 const CHANGES: readonly Permission[] = [
     "alerts:ack",
+    "desktops:open",
     "files:delete",
     "files:write",
     "hosts:annotate",

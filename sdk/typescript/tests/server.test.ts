@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { WebSocket } from "ws";
 
+import { readReference } from "../../../desktop/frontend/src/lib/apiReference.ts";
 import { Answer, nodeTransport } from "../src/api/transport.ts";
 import { Client, type ClientOptions, ConnectionFailed, isCode, NotRun, TerminalError } from "../src/index.ts";
 
@@ -195,15 +196,37 @@ server("the example with a terminal in a page", async (t) => {
     assert.match(output, /early\r\n/);
 });
 
-server("examples", async () => {
-    const client = connect(), host = await online();
+server("examples", async (t) => {
+    const client = connect(), host = await online(), cwd = folder(t);
     await client.api.setHostTag(await client.projectId(), host.id, { key: "typescript", value: "yes" });
     const run = (name: string, ...args: string[]) => execFileSync(
         process.execPath,
         ["--conditions=platypus-source", fileURLToPath(new URL(`../examples/${name}`, import.meta.url)), ...args],
-        { encoding: "utf8", env: { ...process.env, PLATYPUS_SERVER: address, PLATYPUS_TOKEN: token } },
+        { encoding: "utf8", cwd, env: { ...process.env, PLATYPUS_SERVER: address, PLATYPUS_TOKEN: token } },
     );
     assert(run("list-hosts.ts").includes(`${host.name} online`));
     assert.equal(run("run-command.ts", "typescript=yes", "echo", "hello from the host"), `== ${host.name}: succeeded\nhello from the host\n`);
     run("findings.ts");
+    await client.api.setHostTag(await client.projectId(), host.id, { key: "role", value: "web" });
+    const out = run("guide.ts", host.name);
+    assert(out.startsWith("0 ") && out.includes(`${host.name} succeeded `) && out.includes("Filesystem"), out);
+    rmSync(join(cwd, "hosts.txt"));
+    const shown = run("reference.ts", host.name);
+    assert(shown.includes(`${host.name} linux`) && shown.includes("curl "), shown);
+});
+
+// As they are in the API reference, with what a reader puts into the variables.
+server("the curl commands of the API reference", async (t) => {
+    const client = connect(), host = await online(), cwd = folder(t);
+    const all = readReference(JSON.parse(readFileSync(new URL("../../../docs/swagger.json", import.meta.url), "utf8"))).flatMap((g) => g.operations);
+    const env = { ...process.env, SERVER: address, TOKEN: token, PROJECT: await client.projectId(), HOST: host.id, AGENT: host.agentId, CURL_CA_BUNDLE: caFile };
+    const run = (id: string) => execFileSync("sh", ["-c", all.find((o) => o.id === id)!.samples[0]!.source], { encoding: "utf8", cwd, env });
+    assert.match(run("get_version"), /"version"/);
+    for (const id of ["list_projects", "list_hosts", "get_host", "fs_list", "list_alerts"]) assert(JSON.parse(run(id)), id);
+    assert.equal(JSON.parse(run("exec")).exit_code, 0);
+    run("set_host_tag");
+    assert.equal((await client.host(host.id)).tags.env, "prod");
+    assert(JSON.parse(run("create_alert_rule")).id);
+    run("build_crl");
+    assert(statSync(join(cwd, "answer")).size > 0);
 });

@@ -26,7 +26,7 @@ platypus-server restore platypus.tar.gz.age
 
 **里面没有：**
 
-- 终端录像，因为可能很大：加上 `--recordings` 就会包含；
+- 终端和远程桌面的录像，因为可能很大：加上 `--recordings` 就会包含；
 - 服务端会重新下载或生成的内容：来自 GitHub 的 agent 程序、地理位置数据、下载的已知漏洞数据；
 - PostgreSQL 数据库和 S3 存储桶里的对象：[见下文](#postgresql-和-s3)。
 
@@ -224,14 +224,4 @@ sha256sum -c SHA256SUMS
 
 ## 没有这条命令的版本
 
-v2.0.0 和更早的版本没有 `backup`。请停止服务端，复制数据目录和 KEK，再重新启动。使用 Compose 时，数据卷叫
-`platypus_platypus_data`：
-
-```bash
-docker compose stop platypus-server
-(umask 077 && docker run --rm -v platypus_platypus_data:/data:ro alpine:3.22 tar cz -C /data . > platypus-data.tar.gz)
-docker compose start platypus-server
-```
-
-这个文件没有加密。请把 KEK 放在另一个地方：同时拿到两者的人，能解开所有 CA 私钥。恢复时，把文件解压到空的数据卷，
-并把同一个 KEK 放在 `secrets/ca.kek`。
+v2.0.0 和更早的版本没有 `backup`，请[手动备份](upgrading.md#手动备份-v200)。

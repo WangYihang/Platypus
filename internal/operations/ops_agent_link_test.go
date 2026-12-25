@@ -2,12 +2,14 @@ package operations
 
 import (
 	"context"
+	"net"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -131,5 +133,42 @@ func TestAfterConnectAsksForMachineIDAgain(t *testing.T) {
 				t.Fatalf("host = %s, machine id %q, conflict %q, %s", h.ID, h.MachineID, h.ConflictHostID, h.ApprovalStatus)
 			}
 		})
+	}
+}
+
+// The drain waits for what a link started: the database may be closed after it.
+func TestTheDrainWaitsForTheWorkOfALink(t *testing.T) {
+	f, dr := newFixture(t), drain.New()
+	begun, release := make(chan struct{}), make(chan struct{})
+	var ended atomic.Bool
+	l := &AgentLink{agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}, s: New(Deps{DB: f.db, Links: core.NewAgentLinkService(), AgentLinks: AgentLinkDeps{
+		SystemPlugins: func(context.Context, *link.Session, *storage.Host) {
+			close(begun)
+			<-release
+			ended.Store(true)
+		},
+	}})}
+	client, server := net.Pipe()
+	go l.Serve(drain.WithState(context.Background(), dr), server, AgentLinkPeer{Start: time.Now()})
+	agent, err := link.NewClientSession(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for {
+			_, st, err := agent.Accept()
+			if err != nil {
+				return
+			}
+			_ = st.Close()
+		}
+	}()
+	<-begun
+	dr.Shutdown(t.Context(), drain.Plan{Handover: func(context.Context, time.Time) {
+		_ = agent.Close()
+		time.AfterFunc(50*time.Millisecond, func() { close(release) })
+	}})
+	if !ended.Load() {
+		t.Error("Shutdown did not wait")
 	}
 }

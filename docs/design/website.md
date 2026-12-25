@@ -39,7 +39,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/plugins/index.json`, `.minisig` | The signed index a server reads. There is none yet | `data/plugin-index.json`, which the maintainer signs ([plugin-directory.md](plugin-directory.md)) |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
 | `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the sponsors from Open Collective |
-| `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
+| `/docs/…`, `/docs/v2.0.0-rc.1/…`, and below `/zh/` where the tag has `docs/zh` | The guides, for main and for each release ([versions](#the-docs-of-a-release)) | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
 | `/docs/install/` | The shortest commands for each way to run the server | `docs/install.md`; the quick start takes its commands from it |
 | `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
 | `/v1/`, 404, and both below `/zh/` | Where people with old links end up | The words in `src/i18n`. The build moves the Chinese one to `zh/404.html`, where Cloudflare looks for it |
@@ -120,9 +120,19 @@ The Compose way downloads `compose.yaml` of the newest release, which is `deploy
 
 `check-install.ts` compares the protections with this list, and `deploy/compose/demo/smoke-test.sh` starts the demo twice, looks for the expected findings on each host and removes it. Run it at a release: it fails when a rule or a title changed, and then the list on the page needs a look too.
 
+## The docs of a release
+
+From v2.2 on the server carries these guides and shows them under *Help*: `desktop/frontend/vite/guides/` takes the pages of `data/docs.yaml` into the web UI. The web UI of v2.1 links to the guides here, those of the version that the server runs, in its language (`desktop/frontend/src/lib/docsLinks.ts`); later ones do so before anyone signed in, and for the upgrade to a new version. v2.1.0, its repairs and its release candidates share `/docs/v2.1/`, which shows the newest of them: so a repair needs no address of its own, and the text gets better, not older. `scripts/set-release.sh` writes the entry into `versions` of `data/docs.yaml`; `scripts/release.sh` and `pnpm check` stop without it. Any other build links to the pages of main. Between the release and the next build of the site, the 404 page leads on to the same page of main.
+
+`pnpm test` finds the page and the section of every link of the UI in `docs/`, and the page in `docs/zh`. To send the links elsewhere, for example to docs inside the server ([#661](https://github.com/WangYihang/Platypus/issues/661)), change `guideURL`.
+
+## Corrections to the docs of a release
+
+The docs of a release come from its tag, so they do not change. When something in them turns out to be wrong, correct the guide on main and add an entry to `corrections` in `data/docs.yaml`: the `version`, its `pages`, what is wrong in English (`en`) and Chinese (`zh`), and the section on main that has it right (`link`). Each of these pages then shows it at the top, in both languages when the release has no Chinese page. `pnpm check` fails when the release, a page or the section does not exist.
+
 ## Chinese
 
-The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do all docs of the main branch that `data/docs.yaml` lists, as `docs/zh/<file>`. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
+The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do all docs of the main branch that `data/docs.yaml` lists, as `docs/zh/<file>`, and those of a release whose tag has them. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
 
 What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: the functions, what each plugin reads and needs, its limits, what the tests recorded, the permissions and their risk. It cannot be in `plugin.yaml`, which is signed. The text of the author stays English, and so does a plugin by somebody else.
 
@@ -135,6 +145,8 @@ What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: t
 The headings of the Chinese docs pages get the ids of the English ones, so a link with a `#` leads to the same place in both. In the Markdown, links between Chinese files use the Chinese headings, as GitHub needs them; the build changes them.
 
 **When the English changes.** `src/i18n/zh.json` holds a hash of the English text each translation was made from. For the pages of the site, and for `docs/install.md` and `docs/quickstart.md`, `pnpm check` fails when the English changed and the Chinese did not follow. Change the Chinese, then run `pnpm zh:done`. For the plugin directory it compares each function, plugin and permission by itself, so a new plugin needs its Chinese before the check passes. The check also compares the commands of the docs pages. It cannot tell whether the translation is right.
+
+**The same code in several languages.** Write one block after the other with nothing in between, each with the name of its language after the fence: `python`, `go`, `ts`, in this order. On GitHub they stand below each other. On the website and under *Help* in the web UI they become tabs, and the chosen language stays for the whole page and the next visit (`src/lib/tabs.ts`; the list of languages is `CODE_LANGUAGES` in `desktop/frontend/src/lib/guideText.ts`).
 
 **Adding a guide.** The website is for people who use Platypus. Guides for plugin authors and contributors are not in `data/docs.yaml`: they stay on GitHub, in English only. The other guides change too often for that rule, so a translation of them may stay behind.
 

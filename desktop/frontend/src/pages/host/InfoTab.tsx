@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import Card from "@/components/Card";
 import DataList, { type DataListItem } from "@/components/DataList";
@@ -9,6 +9,7 @@ import OsName from "@/components/OsName";
 import RemoteAddr from "@/components/RemoteAddr";
 import Section from "@/components/Section";
 import UsageBar from "@/components/UsageBar";
+import { lazyPart } from "@/components/lazyPart";
 import {
     Table,
     TableBody,
@@ -33,7 +34,10 @@ import { UpgradeAgentButton } from "./UpgradeAgentButton";
 import { formatBytes } from "./format";
 import { BuildVersionValue, MACHINE_TYPES } from "./pills";
 import { agentPlatform, useLatestAgent } from "./useLatestAgent";
-import { t, useT, word } from "@/i18n";
+import { t, useT, withTexts, word } from "@/i18n";
+
+// Few hosts have them, and the page is large already.
+const NewHostScripts = lazyPart(withTexts(() => import("./NewHostScripts"), "plugins", "scripts", "tasks"));
 
 const mono = (v: ReactNode) => (v ? <Mono size="sm">{v}</Mono> : undefined);
 
@@ -51,6 +55,9 @@ export default function InfoTab() {
                 <>
                     <HostMuted host={host} />
                     <HostProblems host={host} access={access} />
+                    <Suspense fallback={null}>
+                        <NewHostScripts host={host} access={access} />
+                    </Suspense>
                     <InfoMetrics host={host} sysInfo={sysInfo} />
                     <HostNote projectID={host.project_id} hostID={hostID} />
                 </>

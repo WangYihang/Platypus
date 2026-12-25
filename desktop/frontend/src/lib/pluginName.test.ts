@@ -1,0 +1,22 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it } from "vitest";
+
+import { loadTexts, setLanguage } from "@/i18n";
+import zh from "@/i18n/locales/zh-CN/plugins.json";
+import { pluginName } from "./pluginName";
+
+const MANIFESTS = import.meta.glob("../../../../plugins/system/*/plugin.yaml", { query: "?raw", import: "default", eager: true });
+
+afterEach(() => setLanguage("en-US"));
+
+it("names every plugin that comes with the server in both languages, and leaves others", async () => {
+    await loadTexts("plugins");
+    const own = { id: "com.example.sys-databases-linux", name: "Databases" };
+    const ours = { id: "com.platypus.sys-databases-linux", name: "Databases (PostgreSQL, MySQL, Redis)" };
+    expect(pluginName(ours)).toBe("Databases");
+    await setLanguage("zh-CN");
+    expect(pluginName(ours)).toBe("数据库");
+    expect(pluginName(own)).toBe("Databases");
+    const families = Object.keys(MANIFESTS).map((path) => path.split("/").at(-2)!.replace(/-(linux|darwin|windows)$/, ""));
+    expect(Object.keys(zh.name).sort()).toEqual([...new Set(families)].sort());
+});

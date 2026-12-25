@@ -64,8 +64,8 @@
         "viewAlerts_other": "查看告警",
         "findings_other": "{{counts}}安全问题",
         "onHosts_other": "涉及 {{count}} 台主机。",
-        "onHostsFrom_other": "涉及 {{count}} 台主机，都来自{{checks}}检查。",
-        "onHostsMostly_other": "涉及 {{count}} 台主机，主要是{{checks}}检查。",
+        "onHostsFrom_other": "涉及 {{count}} 台主机，均来自以下检查：{{checks}}。",
+        "onHostsMostly_other": "涉及 {{count}} 台主机，主要来自以下检查：{{checks}}。",
         "openFindings": "查看安全问题",
         "pending_other": "{{count}} 台主机待批准",
         "pendingWhy_other": "{{hosts}} 批准后才能连接。",
@@ -115,6 +115,20 @@
         "cron": "cron",
         "network": "网络",
         "audit": "审计",
-        "system": "系统"
+        "system": "系统",
+        "containers": "容器",
+        "integrity": "文件完整性",
+        "autostart": "自启动项",
+        "credential_files": "凭据文件",
+        "git_repositories": "Git 仓库",
+        "hardware": "硬件",
+        "network_security": "网络安全",
+        "package_audit": "更新和软件源",
+        "services": "服务",
+        "cloud": "云凭据",
+        "database": "数据库",
+        "env": "环境变量",
+        "shell": "shell",
+        "webapp": "Web 应用"
     }
 }

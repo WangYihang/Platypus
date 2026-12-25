@@ -153,6 +153,7 @@ export function SearchField({
 }) {
     return (
         <Input
+            data-search-field
             aria-label={label}
             placeholder={label}
             value={value}

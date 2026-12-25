@@ -118,6 +118,11 @@ describe("terminalWsPath (#500)", () => {
             "?shell=C%3A%5CProgram%20Files%5Cpwsh.exe",
         );
     });
+
+    it("names the container to run it in", () => {
+        expect(terminalWsPath("p1", "a", "", "c1")).toBe("/api/v1/projects/p1/agents/a/terminal/ws?container=c1");
+        expect(terminalWsPath("p1", "a", "/bin/sh", "c1")).toContain("?shell=%2Fbin%2Fsh&container=c1");
+    });
 });
 
 describe("adaptEntry permissions (#566)", () => {

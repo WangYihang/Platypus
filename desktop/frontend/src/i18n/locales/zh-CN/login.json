@@ -7,7 +7,7 @@
         "bootstrap": "创建管理员"
     },
     "bootstrap": {
-        "intro": "粘贴服务端上 <mono>&lt;数据目录&gt;/bootstrap.secret</mono> 里的密钥（权限 0600，首次启动时写入）。有了第一个管理员之后，这里就不能再用了。",
+        "intro": "粘贴服务端上 <mono><数据目录>/bootstrap.secret</mono> 里的密钥（权限 0600，首次启动时写入）。有了第一个管理员之后，这里就不能再用了。",
         "secretLabel": "服务端密钥",
         "adminUsername": "管理员用户名",
         "adminPassword": "管理员密码",

@@ -45,12 +45,12 @@ const (
 
 // Codes of a host in a bulk task: what State alone does not say.
 const (
-	bulkCodeNotSent      = "not_sent"
+	bulkCodeNotSent      = storage.BulkCodeNotSent
 	bulkCodeNoReply      = "no_reply"
 	bulkCodeAgentError   = "agent_error"
 	bulkCodeExitNonzero  = "exit_nonzero"
 	bulkCodeForbidden    = "forbidden"
-	bulkCodeCancelled    = "cancelled"
+	bulkCodeCancelled    = storage.BulkCodeCancelled
 	bulkCodeDisconnected = "caller_disconnected"
 	bulkCodeUnreadable   = "request_unreadable"
 	bulkCodeHostGone     = "host_not_in_project"
@@ -255,7 +255,8 @@ func (b *BulkTasks) start(ctx context.Context, id string, onlineOnly func(agentI
 			b.mu.Unlock()
 			close(done)
 		}()
-		b.pump(context.WithoutCancel(ctx), id, onlineOnly)
+		// It outlives the call, and asks for each host itself (admit).
+		b.pump(storage.WithWriteCheck(context.WithoutCancel(ctx), nil), id, onlineOnly)
 	}()
 	return done
 }

@@ -5,8 +5,8 @@
     "search": "Search title, shell, host or operator",
     "empty": {
         "title": "No recordings yet",
-        "off": "Terminal recording is turned off, so new shells are not recorded.",
-        "description": "Every interactive shell opened from this project will appear here as an asciinema-compatible recording."
+        "off": "Recording is turned off, so new terminals and desktops are not recorded.",
+        "description": "Every terminal and every desktop that is opened from this project will appear here."
     },
     "rename": {
         "title": "Rename recording",
@@ -16,26 +16,27 @@
     },
     "delete": {
         "title": "Delete recording?",
-        "description": "This removes the .cast file from disk and the audit row. This action can't be undone."
+        "description": "This removes the recording and its files. This action can't be undone."
     },
     "userOnHost": "{{user}} on <host>{{host}}</host>",
     "downloadCast": "Download .cast",
     "downloadWithInput": "Download with input",
     "summary": "Summary",
-    "terminal": "Terminal",
+    "terminal": "Size",
     "column": {
-        "shell": "Shell",
+        "shell": "Shell or port",
         "recording": "Recording",
         "operator": "Operator",
-        "duration": "Duration"
+        "duration": "Duration",
+        "kind": "Kind"
     },
     "recording": "the recording",
     "preview": "Preview recording",
     "noPreview": "preview unavailable",
     "policy": {
-        "off": "Terminal recording is turned off",
+        "off": "Recording is turned off",
         "limited": "Recordings are kept for a limited time",
-        "offWhy": "New terminal sessions are not recorded. Existing recordings stay viewable.",
+        "offWhy": "New terminal sessions are not recorded, and neither are desktops. Existing recordings stay viewable.",
         "retention_one": "Recordings that started more than {{count}} day ago are deleted automatically.",
         "retention_other": "Recordings that started more than {{count}} days ago are deleted automatically."
     },
@@ -45,5 +46,29 @@
         "recording": "recording",
         "failed": "failed"
     },
-    "play": "Preview"
+    "play": "Preview",
+    "kind": {
+        "terminal": "Terminal",
+        "desktop": "Desktop"
+    },
+    "playback": {
+        "play": "Play",
+        "pause": "Pause",
+        "position": "Position",
+        "speed": "Speed",
+        "skipPauses": "Skip pauses",
+        "showKeys": "Show keys",
+        "screen": "Recorded desktop",
+        "pasted": "Pasted",
+        "longPaste_one": "{{count}} byte",
+        "longPaste_other": "{{count}} bytes",
+        "keysHidden": "What was typed is hidden: it takes the permission recordings:read-input.",
+        "fullScreen": "Full screen",
+        "thinned": "Only one picture every 5 seconds here: too much changed at once",
+        "gap": "The picture is missing here: the server could not write it",
+        "incomplete": "In the marked stretches the picture is thinned out or missing.",
+        "terminalGap": "Something is missing here: the server could not write it",
+        "terminalIncomplete": "Something is missing where the time line has a mark: the server could not write it.",
+        "broken": "The file of this recording is damaged."
+    }
 }

@@ -1,4 +1,4 @@
-import { translated, useT } from "@/i18n";
+import { Suspense } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import Card from "../components/Card";
@@ -7,13 +7,18 @@ import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import { getSessionUser } from "../lib/auth";
 
+import { lazyPart } from "@/components/lazyPart";
+import StateView from "@/components/StateView";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { translated, useT, withTexts } from "@/i18n";
 
-import AccountTokensTab from "./account/AccountTokensTab";
 import CommandLineTab from "./account/CommandLineTab";
-import AIAgentsTab from "./account/agents/AIAgentsTab";
 import PasswordCard from "./account/signIn/PasswordCard";
 import SecondFactorCard from "./account/signIn/SecondFactorCard";
+
+// The tabs with tables, which the page does not open with.
+const AccountTokensTab = lazyPart(withTexts(() => import("./account/AccountTokensTab"), "account"));
+const AIAgentsTab = lazyPart(withTexts(() => import("./account/agents/AIAgentsTab"), "account"));
 
 // Account has what the server keeps about the user: identity, sign-in, tokens (pat_…), those
 // of AI agents, and the sign-in of platypus-cli. The tab is in the address. What the browser keeps is in /preferences.
@@ -60,7 +65,9 @@ export default function Account() {
                     </TabsContent>
 
                     <TabsContent value="tokens" className="space-y-4">
-                        <AccountTokensTab />
+                        <Suspense fallback={<StateView state="loading" />}>
+                            <AccountTokensTab />
+                        </Suspense>
                     </TabsContent>
 
                     <TabsContent value="cli" className="space-y-4">
@@ -68,7 +75,9 @@ export default function Account() {
                     </TabsContent>
 
                     <TabsContent value="ai-agents" className="space-y-4">
-                        <AIAgentsTab />
+                        <Suspense fallback={<StateView state="loading" />}>
+                            <AIAgentsTab />
+                        </Suspense>
                     </TabsContent>
                 </Tabs>
             </div>

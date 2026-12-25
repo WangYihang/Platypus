@@ -132,6 +132,11 @@ linters:
       - path: internal/api/websocket\.go
         linters:
           - errcheck
+      # The API reference shows this code, and a deferred Close reads as in any
+      # Go example.
+      - path: examples/reference/
+        linters:
+          - errcheck
       - path: pkg/version/version\.go
         linters:
           - errcheck

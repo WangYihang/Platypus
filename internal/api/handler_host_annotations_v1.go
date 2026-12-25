@@ -15,13 +15,13 @@ import (
 
 // setHostNoteBody is the PUT .../note request.
 type setHostNoteBody struct {
-	Note string `json:"note"`
+	Note string `json:"note" example:"Moves to the new rack in March."`
 }
 
 // setHostTagBody is the POST .../tags request.
 type setHostTagBody struct {
-	Key   string `json:"key"`
-	Value string `json:"value,omitempty"`
+	Key   string `json:"key" example:"env"`
+	Value string `json:"value,omitempty" example:"prod"`
 }
 
 // GetHostAnnotations handles GET /projects/:pid/hosts/:hid/annotations.
@@ -125,7 +125,7 @@ func (h *HostsHandler) SetHostTag(c *gin.Context) {
 // @Produce     json
 // @Param       pid path  string true "Project ID"
 // @Param       hid path  string true "Host ID"
-// @Param       key query string true "Tag key to remove"
+// @Param       key query string true "Tag key to remove" example(env)
 // @Success     200 {object} operations.DeleteHostTagResult
 // @Failure     400 {object} errorJSON "key required"
 // @Failure     403 {object} deniedJSON "missing hosts:annotate"
@@ -145,8 +145,8 @@ func (h *HostsHandler) DeleteHostTag(c *gin.Context) {
 // bulkTagHostsBody is the POST .../hosts/bulk/tags request.
 type bulkTagHostsBody struct {
 	HostIDs []string `json:"host_ids"`
-	Key     string   `json:"key"`
-	Value   string   `json:"value,omitempty"`
+	Key     string   `json:"key" example:"env"`
+	Value   string   `json:"value,omitempty" example:"prod"`
 	Remove  bool     `json:"remove,omitempty"`
 }
 
@@ -196,7 +196,7 @@ func (h *HostsHandler) BulkTagHosts(c *gin.Context) {
 // @Tags        hosts
 // @Produce     json
 // @Param       pid   path  string true  "Project ID"
-// @Param       key   query string true  "Tag key"
+// @Param       key   query string true  "Tag key" example(env)
 // @Param       value query string false "Tag value (exact); omit to match any value"
 // @Success     200 {object} operations.HostsByTagResult
 // @Failure     400 {object} errorJSON "key required"

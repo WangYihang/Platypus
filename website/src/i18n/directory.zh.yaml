@@ -12,18 +12,20 @@ features:
   install: { title: 用一条命令安装, reads: 安装链接提供的脚本，用 POSIX sh 或 PowerShell 编写。脚本先核对 agent 的 sha256，再运行它。 }
   link: { title: 连接服务端并接收插件, reads: agent 注册后建立加密连接，并收到适用于它的所有系统插件。 }
   upgrade: { title: 自动升级 agent, reads: agent 先核对已签名的发布清单和新程序的 sha256，再换成新版本。 }
-  usage: { title: 查看用量的变化, reads: 处理器、内存、负载、磁盘和网络流量，由 agent 每分钟记录一次。在 Linux 上还有主机在等待什么，以及内核因内存不足而结束了哪些程序。 }
+  usage: { title: 查看用量的变化, reads: 处理器、内存、负载、磁盘和网络流量，由 agent 每分钟记录一次。在 Linux 上还包括主机等待资源的时间，以及内核因内存不足而终止的程序。 }
   file-integrity: { title: 发现重要文件的变化, reads: sys-files-read 读取账号、sudo、SSH、PAM、定时任务、服务和管理员添加的路径。密码文件和私钥的内容不会离开主机。 }
-  reboot: { title: 主机重启后自动启动 agent, reads: "/etc/cron.d 里的一个 @reboot 任务，用来启动已安装的 agent。没有 cron 服务时不起作用。" }
+  reboot: { title: 主机重启后自动启动 agent, reads: "/etc/cron.d 中的一个 @reboot 任务，用来启动已安装的 agent。没有 cron 服务时不起作用。" }
   terminal: { title: 打开网页终端, reads: 主机上的交互式 shell，可以调整窗口大小。主机上装有 lrzsz 软件包时，可以用 sz 和 rz 传文件。 }
   exec: { title: 执行命令, reads: 在一台或多台主机上执行一条命令，并显示退出码和输出。 }
-  files: { title: 浏览和传输文件, reads: 列出、读取、写入、上传、下载、重命名和删除文件，权限与运行 agent 的用户相同。上传超过 8 MiB 的文件时，断线后可以接着传。 }
+  files: { title: 浏览和传输文件, reads: 列出、读取、写入、上传、下载、重命名和删除文件，权限与运行 agent 的用户相同。上传超过 8 MiB 的文件时，支持断线续传。 }
   host-info: { title: 查看系统信息 }
   hardware: { title: 查看硬件和内核状态 }
+  databases: { title: 查看 PostgreSQL、MySQL、MariaDB 和 Redis }
+  web-servers: { title: 查看 Nginx 和 Caddy }
   processes: { title: 查看进程 }
   disks: { title: 查看磁盘用量 }
-  disk-space: { title: 查找是什么占用了磁盘空间, reads: 一个文件系统里所有文件的名称和大小，只在有人要求时读取。agent 不打开任何文件，也不查找网络文件系统。 }
-  backups: { title: 检查备份是否存在, reads: sys-files-read 查看指定路径下最新文件的名称、大小和时间；systemd 单元的状态说明任务上次成功结束的时间。不打开备份，所以不能说明备份能否恢复。 }
+  disk-space: { title: 分析磁盘空间占用, reads: 一个文件系统中所有文件的名称和大小，仅在收到请求时读取。agent 不打开任何文件，也不扫描网络文件系统。 }
+  backups: { title: 检查备份是否存在, reads: sys-files-read 查看指定路径下最新文件的名称、大小和时间；systemd 单元的状态说明任务上次成功结束的时间。不打开备份，因此无法判断备份能否恢复。 }
   mounts: { title: 查看挂载点和卷 }
   network: { title: 查看开放的端口和连接 }
   users: { title: 查看本地账号 }
@@ -32,42 +34,42 @@ features:
   services: { title: 查看和控制服务 }
   scheduled: { title: 查看定时任务 }
   firewall: { title: 查看防火墙规则 }
-  port-forwarding: { title: 访问主机所在网络里的服务, reads: agent 连接项目列出的地址和端口，并转发收发的数据。需要在服务端和项目里都开启。 }
+  port-forwarding: { title: 访问主机所在网络中的服务, reads: agent 连接项目列出的地址和端口，并转发收发的数据。需要在服务端和项目中分别开启。 }
   security: { title: 扫描安全问题 }
-  config-audit: { title: 查找配置文件里的密码和密钥 }
+  config-audit: { title: 查找配置文件中的密码和密钥 }
   ssh-audit: { title: 检查 SSH 配置和密钥 }
   logins: { title: 查看登录和 sudo 记录 }
   autostart: { title: 查看自启动项 }
-  credential-files: { title: 查看谁能读取凭据文件 }
-  package-audit: { title: 查看缺少的更新和信任的软件源 }
-  network-security: { title: 查看能被访问到的端口和快到期的证书 }
+  credential-files: { title: 查看凭据文件的读取权限 }
+  package-audit: { title: 查看缺失的更新和受信任的软件源 }
+  network-security: { title: 查看可被访问的端口和即将到期的证书 }
   environment: { title: 收集环境变量 }
   history: { title: 收集命令历史 }
   file-caps: { title: 查找带有额外 capability 的文件 }
   containers: { title: 查看容器及其风险 }
   devtools: { title: 查看开发工具及其版本 }
   git-repos: { title: 查看 Git 仓库及其远程地址 }
-  home-proof: { title: 证明你能控制某台主机 }
+  home-proof: { title: 验证对主机的控制权 }
 limits:
-  sys-command-history-darwin: [还没有在真实的 Mac 上试过。]
+  sys-command-history-darwin: [尚未在真实的 Mac 上测试。]
   sys-command-history-windows: ['PowerShell 不记录时间，也不保存含有 "password"、"token" 等字样的命令。cmd.exe 不保存历史。']
-  sys-config-audit: [不读取 /Users 下的用户目录。, 它检查的都是 Linux 路径。]
+  sys-config-audit: [不读取 /Users 下的用户目录。, 检查的均为 Linux 路径。]
   sys-disk-windows: [所有磁盘的文件系统都显示为 NTFS。]
-  sys-env-darwin: [macOS 不提供受保护程序的环境变量。带空格的值只能推测，因为 ps 不标明值在哪里结束。还没有在真实的 Mac 上试过。]
-  sys-env-windows: [正在运行的进程里只能读取 agent 自己的。]
+  sys-env-darwin: [macOS 不提供受保护程序的环境变量。带空格的值只能推测，因为 ps 不标明值的结束位置。尚未在真实的 Mac 上测试。]
+  sys-env-windows: [对于正在运行的进程，只能读取 agent 自身的环境变量。]
   sys-firewall-darwin: [不读取 macOS 的应用程序防火墙。]
-  sys-hardware-linux: [磁盘健康检查需要 smartctl 7.0，而且 agent 要以 root 运行。还没有在物理磁盘上试过。]
-  sys-info: [这个插件只读取 Linux 文件。agent 注册时会自己上报基本信息。]
+  sys-hardware-linux: [磁盘健康检查需要 smartctl 7.0，且 agent 必须以 root 运行。尚未在物理磁盘上测试。]
+  sys-info: [此插件只读取 Linux 文件。agent 注册时自行上报基本信息。]
   sys-net-darwin: [不显示连接属于哪个进程。]
-  sys-net-security-linux: [防火墙的状态来自 sys-firewall-linux。如果主机上的 iptables-save 是 nftables 版本，就看不到 iptables-legacy 的规则。]
+  sys-net-security-linux: [防火墙的状态来自 sys-firewall-linux。如果主机上的 iptables-save 是 nftables 版本，则无法查看 iptables-legacy 的规则。]
   sys-pkg-audit-linux: [待安装的更新来自 sys-pkg-linux。]
-  sys-pkg-audit-windows: [更新信息来自 Windows 自己最近一次的检查，插件不会联网查找。]
+  sys-pkg-audit-windows: [更新信息来自 Windows 最近一次的检查，插件不会联网查询。]
   sys-pkg-darwin: [只包含 Homebrew 软件包，不包含从 App Store 或用安装程序安装的软件。]
-  sys-pkg-linux: [使用 dnf 5 时，只有 agent 以 root 运行才能查看可用的更新。换成其他用户，它会先复制全部软件包列表。]
+  sys-pkg-linux: [使用 dnf 5 时，只有 agent 以 root 运行才能查看可用的更新。以其他用户运行时，dnf 会先复制全部软件包列表。]
   sys-pkg-windows: [查看可用的更新需要 winget。]
   sys-procs-darwin: [不显示线程数和启动时间。]
   sys-procs-windows: [不显示用户、CPU 和内存占用。]
-  sys-security: [检查项是为 Linux 编写的。在 macOS 上，读取 /proc 或 /sys 的检查项查不到任何内容。, 每个检查项读取的都是 Linux 路径。]
+  sys-security: [检查项是为 Linux 编写的。在 macOS 上，读取 /proc 或 /sys 的检查项不会返回任何内容。, 所有检查项读取的均为 Linux 路径。]
   sys-services-darwin: [只能控制系统域的任务，不能控制用户的任务。]
   terminal: [使用 ConPTY，需要 Windows 10 1809 或 Server 2019。不能使用 sz 和 rz。]
   usage: [没有平均负载。]
@@ -137,7 +139,9 @@ plugins:
   sys-disk-linux: { reads: df 的输出。 }
   sys-disk-darwin: { reads: df 的输出。 }
   sys-disk-windows: { reads: 通过 PowerShell 运行 Get-PSDrive。 }
-  sys-env-linux: { reads: 每个进程在 /proc 里的信息，以及环境变量文件和 shell 启动文件。 }
+  sys-env-linux: { reads: 每个进程在 /proc 中的信息，以及环境变量文件和 shell 启动文件。 }
+  sys-databases-linux: { reads: psql、mysql 和 redis-cli 执行清单中固定查询的输出，以及 /proc。 }
+  sys-web-servers-linux: { reads: Nginx 和 Caddy 的配置与日志，以及它们自身检查配置的输出。 }
   sys-env-darwin: { reads: ps 的输出、launchd 文件和 shell 启动文件。 }
   sys-env-windows: { reads: 系统和已登录用户的环境变量，以及 PowerShell 配置文件。 }
   sys-file-caps-linux: { reads: 对存放程序的目录运行 getcap。 }
@@ -145,8 +149,8 @@ plugins:
   sys-firewall-darwin: { reads: 用 pfctl 读取 pf 的规则。 }
   sys-firewall-windows: { reads: 通过 PowerShell 运行 Get-NetFirewallRule。 }
   sys-git-repos-linux: { reads: 仓库的 HEAD、引用和配置，不运行 git。 }
-  sys-hardware-linux: { reads: 从 /proc 和 /sys 读取 CPU、内存、PCI 和 USB 设备、磁盘、阵列（md、Btrfs、ZFS）、内核模块，以及正在运行的内核的状态；用 smartctl 读取磁盘自己报告的健康状态。 }
-  sys-home-proof: { reads: 不读取任何内容，只把一个令牌写入 ~/.platypus/proof.json，用来确认这台主机就是你以为的那一台。 }
+  sys-hardware-linux: { reads: 从 /proc 和 /sys 读取 CPU、内存、PCI 和 USB 设备、磁盘、阵列（md、Btrfs、ZFS）、内核模块，以及正在运行的内核的状态；用 smartctl 读取磁盘自身报告的健康状态。 }
+  sys-home-proof: { reads: 不读取任何内容，只将一个令牌写入 ~/.platypus/proof.json，用于确认该主机是否为预期的主机。 }
   sys-info: { reads: /proc、/sys 和 /etc。 }
   sys-journald-linux: { reads: 用 journalctl 读取 systemd 日志。 }
   sys-log-darwin: { reads: 用 log show 读取系统统一日志。 }
@@ -155,12 +159,12 @@ plugins:
   sys-mounts-linux: { reads: /proc/mounts 和 /etc/fstab。 }
   sys-mounts-darwin: { reads: mount 的输出。 }
   sys-mounts-windows: { reads: 通过 PowerShell 运行 Get-Volume。 }
-  sys-net-linux: { reads: "/proc/net 里的 tcp、tcp6、udp 和 udp6，并从 /proc/<pid> 查出使用它们的进程。连接只包括 TCP。" }
+  sys-net-linux: { reads: "/proc/net 中的 tcp、tcp6、udp 和 udp6，并从 /proc/<pid> 查出使用它们的进程。连接只包括 TCP。" }
   sys-net-darwin: { reads: netstat 的输出，只包括 TCP。 }
   sys-net-windows: { reads: 通过 PowerShell 运行 Get-NetTCPConnection，只包括 TCP。 }
   sys-net-security-linux: { reads: /proc、域名解析的配置文件，以及服务器常用位置的证书。不查询域名，也不连接任何地址。 }
-  sys-pkg-audit-linux: { reads: apt、dnf、yum、zypper、pacman 和 apk 的软件源和密钥，以及软件包列表是多久以前更新的。 }
-  sys-pkg-audit-windows: { reads: Windows 已经找到但还没有安装的更新、最近一次检查更新的时间，以及是否需要重启。 }
+  sys-pkg-audit-linux: { reads: apt、dnf、yum、zypper、pacman 和 apk 的软件源和密钥，以及软件包列表的更新时间。 }
+  sys-pkg-audit-windows: { reads: Windows 已找到但尚未安装的更新、最近一次检查更新的时间，以及是否需要重启。 }
   sys-pkg-linux: { reads: 主机的包管理器，即 apt、dnf、yum、zypper、pacman 或 apk。不会刷新软件包列表。 }
   sys-pkg-darwin: { reads: Homebrew。 }
   sys-pkg-windows: { reads: 通过 PowerShell 运行 Get-Package 和 winget。 }

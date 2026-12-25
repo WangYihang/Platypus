@@ -90,5 +90,5 @@ export function totalPace(rows: TransferItem[], samples: TransferSamples, now?: 
 /** "1m 40s left", in steps that suit an estimate. */
 export function formatTimeLeft(seconds: number): string {
     const step = seconds < 10 ? 1 : seconds < 600 ? 5 : 60;
-    return t("transfers:timeLeft", { time: formatUptimeSeconds(Math.max(1, Math.ceil(seconds / step)) * step) });
+    return t("layout:transfers.timeLeft", { time: formatUptimeSeconds(Math.max(1, Math.ceil(seconds / step)) * step) });
 }

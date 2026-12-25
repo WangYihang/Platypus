@@ -42,7 +42,7 @@ const HostsView = page(() => import("./pages/fleet/HostsView"), "enrollment", "h
 const MapPanel = page(() => import("./pages/fleet/MapPanel"), "hosts", "topology");
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"), "hosts", "topology");
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"), "hosts");
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "findings", "host", "hosts", "inventory", "logs", "plugins", "problems", "security", "system");
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "findings", "host", "hosts", "inventory", "logs", "plugins", "problems", "security", "system", "terminal");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
 const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "findings", "host", "inventory", "system");
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts", "findings", "inventory");
@@ -55,9 +55,10 @@ const RecordingsPage = page(() => import("./pages/RecordingsPage"), "recordings"
 const TasksPage = page(() => import("./pages/tasks/TasksPage"), "plugins", "tasks");
 const TaskPage = page(() => import("./pages/tasks/TaskPage"), "hosts", "plugins", "tasks");
 const ScriptsPage = page(() => import("./pages/scripts/ScriptsPage"), "plugins", "scripts", "tasks");
+const ReadyScriptsPage = page(() => import("./pages/scripts/ReadyScriptsPage"), "scripts");
 const ScriptPage = page(() => import("./pages/scripts/ScriptPage"), "hosts", "plugins", "scripts", "tasks");
 const ScriptFormPage = page(() => import("./pages/scripts/ScriptFormPage"), "scripts");
-const TransfersPage = page(() => import("./pages/TransfersPage"));
+const TransfersPage = page(() => import("./pages/TransfersPage"), "transfers");
 const EnrollmentPage = page(() => import("./pages/enrollment/EnrollmentPage"));
 const ApprovalsPage = page(() => import("./pages/ApprovalsPage"), "enrollment", "hosts");
 const InstallPanel = page(() => import("./pages/enrollment/install/InstallPanel"), "enrollment");
@@ -67,7 +68,9 @@ const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
 const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
-const Preferences = page(() => import("./pages/Preferences"), "preferences");
+const RemoteDesktopSettings = page(() => import("./pages/settings/RemoteDesktopSettings"), "desktop");
+const HelpPage = page(() => import("./pages/help/HelpPage"), "help");
+const Preferences = page(() => import("./pages/Preferences"), "notifications", "preferences");
 const Account = page(() => import("./pages/Account"), "account");
 const TokenPage = page(() => import("./pages/account/tokens/TokenPage"), "access", "account");
 const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentPage"), "account");
@@ -177,6 +180,7 @@ export const routeTree: RouteObject[] = [
                     { path: "/account/tokens/:tokenID", ...TokenPage },
                     { path: "/account/ai-agents/connect", ...ConnectAgentPage },
                     { path: "/preferences", ...Preferences },
+                    { path: "/help/*", ...HelpPage },
                     { path: "/marketplace", ...MarketplacePage },
                     { path: "/marketplace/plugins/:pluginID", ...PluginDetailPage },
                     {
@@ -235,6 +239,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "tasks", ...TasksPage },
                                     { path: "tasks/:taskId", ...TaskPage },
                                     { path: "scripts", ...ScriptsPage },
+                                    { path: "scripts/ready", ...ReadyScriptsPage },
                                     { path: "scripts/new", ...ScriptFormPage },
                                     { path: "scripts/:scriptId", ...ScriptPage },
                                     { path: "scripts/:scriptId/edit", ...ScriptFormPage },
@@ -274,6 +279,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "members", ...ProjectMembers },
                                     { path: "collection", ...CollectionSettings },
                                     { path: "port-forwarding", ...PortForwardingSettings },
+                                    { path: "remote-desktop", ...RemoteDesktopSettings },
                                 ],
                             },
                             ...Object.entries(MOVED_PAGES).map(([from, to]) => ({

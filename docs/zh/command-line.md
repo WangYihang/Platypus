@@ -143,6 +143,8 @@ platypus-cli cp web-1:/var/log/syslog web-2:/var/log/dmesg ./logs
 shell 退出时它也结束，退出码相同。如果开启了录制，服务端会像录制
 [Web 界面里的终端](terminal.md)一样录制它。
 
+`--container shop-web` 会在主机的[容器里](inventory/software.md#container-terminal)打开 shell，可以写容器名称或完整 ID：先尝试 `bash`，没有就用 `sh`。
+
 这里不能使用 `sz` 和 `rz`：请用 `cp`。
 
 ## 在脚本中使用
@@ -214,5 +216,4 @@ platypus-cli alert list --json | jq -r '.[] | select(.severity == "critical").ti
 | fish | `~/.config/fish/config.fish` | `platypus-cli completion fish \| source` |
 | PowerShell | `$PROFILE` | `platypus-cli completion powershell \| Out-String \| Invoke-Expression` |
 
-如果要写自己的程序，还有 [Go](../../sdk/go/README.md)、
-[Python](../../sdk/python/README.md) 和 [TypeScript](../../sdk/typescript/README.md) 的客户端（英文）。
+如果要写自己的程序，还有 [Python、Go 和 TypeScript SDK](sdk.md)。

@@ -25,7 +25,7 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 `link_history`), the usage of a host over time (`host_metrics`), what uses its disk space
 (`get_host_disk_space`, `search_host_disk_space`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
-plugins (`list_plugins`, `plugin_logs`, `plugin_compat`,
+plugins (`list_plugins`, `plugin_logs`, `plugin_compat`, `plugin_reports`,
 `install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
 marketplace (`search_marketplace`, `marketplace_versions`,
 `marketplace_status`, `refresh_marketplace`), security scans
@@ -204,7 +204,8 @@ without access still gets the refusal and not a 400 (`writeUnparsed`). Add
 swagger annotations, with `errorJSON` for errors, `deniedJSON` for a 403 and the
 operation's name as `@ID`, and run `scripts/task gen -- swagger`. A test
 (`spec_test.go`) fails for a route that is not described; one that no client
-calls goes on its list `internalRoutes` with the reason.
+calls goes on its list `internalRoutes` with the reason. The API reference also
+needs [an example and its permission](../../CONTRIBUTING.md#types-of-the-rest-api).
 
 The codes and their statuses are the table in `internal/apierror`. Take the
 one that tells a client what to do: `not_configured` when only whoever runs

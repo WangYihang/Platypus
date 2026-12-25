@@ -77,7 +77,7 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                 align="start"
                 sideOffset={4}
                 aria-label={t("layout:nav.servers")}
-                className="w-[280px] p-1"
+                className="w-[360px] p-1"
                 data-testid="server-switcher-menu"
             >
                 <p className="px-2 py-1 text-xs text-text-muted">

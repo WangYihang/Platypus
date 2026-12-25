@@ -84,6 +84,7 @@ runtime:
   type: wasm
   entry: x.wasm
   abi: extism/1
+  os_targets: [linux]
 rpc:
   - name: noop
     request: { proto: Empty }
@@ -428,8 +429,8 @@ func TestListPluginsRecordsInstalledKeys(t *testing.T) {
 			Plugins: []*v2pb.PluginInfo{
 				{Id: "a", PublisherKeyId: "aaaaaaaaaaaaaaaa"},
 				{Id: "b", PublisherKeyId: "aaaaaaaaaaaaaaaa"},
-				{Id: "c", PublisherKeyId: known.id, Methods: []string{"report"}},
-				{Id: "sys", PublisherKeyId: pluginbundle.SystemPublisherKeyID()},
+				{Id: "c", Name: "Disk", Enabled: true, PublisherKeyId: known.id, Methods: []string{"report"}},
+				{Id: "sys", PublisherKeyId: pluginbundle.SystemPublisherKeyID(), Methods: []string{"report"}},
 			},
 		}}})
 	}, f.hostA.AgentID)
@@ -440,6 +441,11 @@ func TestListPluginsRecordsInstalledKeys(t *testing.T) {
 	}
 	if m := out.Plugins[2].Methods; len(m) != 1 || m[0] != "report" {
 		t.Errorf("methods = %v", m)
+	}
+	// An operator may ask for a report, but not see the plugins: the one that is switched off is not offered.
+	reports, err := f.svc.PluginReports.Do(context.Background(), f.callers["operator"], &PluginsRequest{Project: "A", AgentID: f.hostA.AgentID})
+	if err != nil || !slices.Equal(reports.Plugins, []ReportingPlugin{{ID: "c", Name: "Disk"}}) {
+		t.Errorf("reports: %+v, %v", reports, err)
 	}
 	rows, err := f.db.PluginPublishers().List(context.Background())
 	if err != nil || len(rows) != 2 {

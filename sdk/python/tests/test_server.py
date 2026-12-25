@@ -21,9 +21,9 @@ from generate import SPEC, in_client
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 
-def example(server: Server, name: str, *args: str) -> str:
+def example(server: Server, name: str, *args: str, cwd: Path | None = None) -> str:
     env = {"PLATYPUS_SERVER": server.address, "PLATYPUS_TOKEN": server.token, "PLATYPUS_CA": server.ca_file, "PYTHONPATH": str(EXAMPLES.parent)}
-    done = subprocess.run([sys.executable, EXAMPLES / name, *args], env={**os.environ, **env}, capture_output=True, text=True)
+    done = subprocess.run([sys.executable, EXAMPLES / name, *args], env={**os.environ, **env}, cwd=cwd, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     return done.stdout
 
@@ -45,6 +45,17 @@ def test_examples(server: Server, host: Host, tmp_path: Path) -> None:
     assert (tmp_path / "remote").read_text() == "a"
 
     example(server, "findings.py")
+
+    server.client.api.set_host_tag(server.client.project_id, host.id, SetHostTagBody(key="role", value="web"))
+    out = example(server, "guide.py", host.name, cwd=tmp_path)
+    assert out.startswith("0 ") and f"{host.name} succeeded " in out and "Filesystem" in out
+
+
+def test_reference(server: Server, host: Host, tmp_path: Path) -> None:
+    """The code of the API reference. With the session, as a token has fewer permissions."""
+    server.client.api.set_host_tag(server.client.project_id, host.id, SetHostTagBody(key="role", value="web"))
+    out = example(replace(server, token=server.session_token), "reference.py", host.name, cwd=tmp_path)
+    assert f"{host.name} linux" in out and "curl " in out and (tmp_path / "hosts.txt").exists()
 
 
 def test_projects_and_hosts(server: Server, host: Host) -> None:

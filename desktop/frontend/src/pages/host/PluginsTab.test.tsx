@@ -2,7 +2,7 @@
 // system plugins that fit its system and are not installed.
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -54,6 +54,7 @@ import {
 import { pluginVersions } from "../../lib/api/marketplace";
 import { hostLogs } from "../../lib/api/hostLogs";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
+import { ApiError } from "../../lib/apiError";
 import { MemoryRouter } from "react-router-dom";
 import PluginsTab from "./PluginsTab";
 
@@ -66,11 +67,11 @@ function makeClient(): QueryClient {
     });
 }
 
-function renderTab(active = true, hostOS = "linux") {
+function renderTab(active = true, hostOS = "linux", at = ["/"]) {
     const client = makeClient();
     function Wrapper({ children }: { children: ReactNode }) {
         return (
-            <MemoryRouter>
+            <MemoryRouter initialEntries={at}>
                 <QueryClientProvider client={client}>{children}</QueryClientProvider>
             </MemoryRouter>
         );
@@ -200,7 +201,7 @@ describe("<PluginsTab>", () => {
         expect(row).toHaveTextContent("Upgrade the agent");
     });
 
-    it("offers the report of a plugin that has one and is not built in", async () => {
+    it("offers the report of every plugin that has one and is on", async () => {
         const plugin = {
             id: "io.github.ann.disk", name: "Disk", version: "1.0.0", author: "Ann", enabled: true,
             install_unix: 1, publisher_key_id: "abcd", publisher_status: "trusted",
@@ -208,12 +209,13 @@ describe("<PluginsTab>", () => {
         mocked.listPlugins.mockResolvedValueOnce([
             { ...plugin, granted_capabilities: [], methods: ["report"] },
             { ...plugin, id: "off", enabled: false, granted_capabilities: [], methods: ["report"] },
-            { ...plugin, id: "built-in", publisher_status: "system", granted_capabilities: [], methods: ["report"] },
+            { ...plugin, id: "included", publisher_status: "system", granted_capabilities: [], methods: ["report"] },
             { ...plugin, id: "without", granted_capabilities: [], methods: ["scan"] },
             { ...plugin, id: "old-agent", granted_capabilities: [], methods: undefined },
         ]);
         renderTab();
-        expect(await screen.findByRole("link", { name: "Show report" })).toHaveAttribute("href", "/?report=io.github.ann.disk");
+        const links = await screen.findAllByRole("link", { name: "Show report" });
+        expect(links.map((l) => l.getAttribute("href"))).toEqual(["/?report=io.github.ann.disk", "/?report=included"]);
     });
 
     it("shows no held-back notice when nothing is blocked", async () => {
@@ -414,18 +416,24 @@ describe("<PluginsTab>", () => {
                 id: "com.platypus.sys-info",
                 name: "System Info",
                 version: "2.0.0",
+                optional: false,
+                scopes: [],
                 capabilities: ["log", "fs.read"],
             },
             {
                 id: "com.platypus.sys-procs-linux",
                 name: "Process list (linux)",
                 version: "2.0.0",
+                optional: false,
+                scopes: [],
                 capabilities: ["log", "fs.read"],
             },
             {
                 id: "com.platypus.sys-disk-linux",
                 name: "Disk usage (linux)",
                 version: "1.0.0",
+                optional: false,
+                scopes: [],
                 capabilities: ["log", "exec"],
             },
         ]);
@@ -434,8 +442,8 @@ describe("<PluginsTab>", () => {
         await waitFor(() => screen.getByRole("heading", { name: /available/i }));
 
         // sys-info is installed → only in Installed section, not Available.
-        expect(screen.getByText(/Process list \(linux\)/)).toBeInTheDocument();
-        expect(screen.getByText(/Disk usage \(linux\)/)).toBeInTheDocument();
+        expect(screen.getByText("Process list")).toBeInTheDocument();
+        expect(screen.getByText("Disk usage")).toBeInTheDocument();
 
         // Each Available row has an Install button.
         const installButtons = screen.getAllByRole("button", { name: /^install$/i });
@@ -449,6 +457,8 @@ describe("<PluginsTab>", () => {
                 id: "com.platypus.sys-procs-linux",
                 name: "Process list (linux)",
                 version: "2.0.0",
+                optional: false,
+                scopes: [],
                 capabilities: ["fs.read"],
                 os_targets: ["linux"],
             },
@@ -456,6 +466,8 @@ describe("<PluginsTab>", () => {
                 id: "com.platypus.sys-procs-darwin",
                 name: "Process list (darwin)",
                 version: "1.0.0",
+                optional: false,
+                scopes: [],
                 capabilities: ["exec"],
                 os_targets: ["darwin"],
             },
@@ -463,18 +475,20 @@ describe("<PluginsTab>", () => {
                 id: "com.platypus.sys-info",
                 name: "System Info (multi)",
                 version: "2.0.0",
+                optional: false,
+                scopes: [],
                 capabilities: ["log"],
                 // No os_targets → applies everywhere
             },
         ]);
 
         renderTab(true, "linux");
-        await waitFor(() => screen.getByText(/Process list \(linux\)/));
+        await waitFor(() => screen.getByText("Process list"));
 
         // darwin variant must be hidden on a linux host.
-        expect(screen.queryByText(/Process list \(darwin\)/)).toBeNull();
+        expect(screen.queryByText("com.platypus.sys-procs-darwin")).toBeNull();
         // No-os_targets entry shows up.
-        expect(screen.getByText(/System Info \(multi\)/)).toBeInTheDocument();
+        expect(screen.getByText("System information")).toBeInTheDocument();
     });
 
     it("clicking Install on an Available row calls installFromSystem", async () => {
@@ -484,6 +498,8 @@ describe("<PluginsTab>", () => {
                 id: "com.platypus.sys-procs-linux",
                 name: "Process list (linux)",
                 version: "2.0.0",
+                optional: false,
+                scopes: [],
                 capabilities: ["log", "fs.read"],
             },
         ]);
@@ -512,7 +528,7 @@ describe("<PluginsTab>", () => {
 
         const user = userEvent.setup();
         renderTab();
-        await waitFor(() => screen.getByText(/Process list \(linux\)/));
+        await waitFor(() => screen.getByText("Process list"));
 
         await user.click(screen.getByRole("button", { name: /^install$/i }));
 
@@ -527,6 +543,96 @@ describe("<PluginsTab>", () => {
                 }),
             );
         });
+    });
+
+    it.each([
+        ["asks first in the address of the marketplace", ["/?install=com.platypus.sys-redis"]],
+        ["asks first at Install", ["/"]],
+    ])("a plugin that not every host gets %s, with its commands", async (_name, at) => {
+        const command = "/usr/bin/redis-cli INFO (as root)";
+        mocked.listPlugins.mockResolvedValue([]);
+        mocked.listSystemPlugins.mockResolvedValue([
+            {
+                id: "com.platypus.sys-redis", name: "Redis", version: "1.0.0", optional: true,
+                capabilities: ["commands"], scopes: [{ family: "commands", commands: [command] }],
+            },
+        ]);
+        mocked.installFromSystem.mockResolvedValue({ status: "installed", plugin_id: "com.platypus.sys-redis", version: "1.0.0", progress: [] });
+        const user = userEvent.setup();
+        renderTab(true, "linux", at);
+        if (at[0] === "/") await user.click(await screen.findByRole("button", { name: /^install$/i }));
+
+        const dialog = await screen.findByRole("dialog");
+        expect(await within(dialog).findByText(command)).toBeInTheDocument();
+        expect(mocked.installFromSystem).not.toHaveBeenCalled();
+        expect(within(dialog).getByRole("checkbox")).toBeChecked();
+        await user.click(within(dialog).getByRole("button", { name: /^install/i }));
+        await waitFor(() =>
+            expect(mocked.installFromSystem).toHaveBeenCalledWith(
+                "proj1", "agent-a1", expect.objectContaining({ pluginID: "com.platypus.sys-redis", grantedCapabilities: ["commands"] }),
+            ),
+        );
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    // One that somebody chose, installed without a permission.
+    const redis = "com.platypus.sys-redis";
+    const scopes = [{ family: "commands", commands: ["/usr/bin/redis-cli INFO"] }, { family: "fs.read", paths: ["/proc"] }];
+    const lacking = () => {
+        mocked.listPlugins.mockResolvedValue([
+            {
+                id: redis, name: "Redis", version: "1.0.0", author: "Platypus", enabled: true, install_unix: 0,
+                granted_capabilities: ["commands"], declared_scopes: scopes, publisher_key_id: "k", publisher_status: "system",
+            },
+        ]);
+        mocked.listSystemPlugins.mockResolvedValue([
+            { id: redis, name: "Redis", version: "1.0.0", optional: true, os_targets: ["linux"], capabilities: ["commands", "fs.read"], scopes },
+        ]);
+    };
+
+    it("says what an installed plugin was not granted, and grants it in the same dialog", async () => {
+        lacking();
+        const change = { publisher_changed: false, scopes, digest: "d1" };
+        mocked.installFromSystem
+            .mockRejectedValueOnce(new ApiError(409, JSON.stringify({ error: "x", code: "scope_change_needs_approval", scope_change: change })))
+            .mockResolvedValueOnce({ status: "installed", plugin_id: redis, version: "1.0.0", progress: [] });
+        const user = userEvent.setup();
+        renderTab();
+        expect(await screen.findByText("Not granted: Filesystem read")).toBeInTheDocument();
+        await user.click(await screen.findByRole("button", { name: "Permissions…" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByRole("checkbox", { name: "Run fixed commands" })).toBeChecked();
+        await user.click(within(dialog).getByRole("checkbox", { name: "Filesystem read" }));
+        await user.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(mocked.installFromSystem).toHaveBeenLastCalledWith(
+            "proj1", "agent-a1", expect.objectContaining({ grantedCapabilities: ["commands", "fs.read"], approve: { digest: "d1" } }),
+        );
+        await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Permissions of Redis saved"));
+    });
+
+    it("approves no change that the dialog did not show", async () => {
+        lacking();
+        const change = { publisher_changed: false, scopes: [{ family: "fs.read", paths: ["/etc"] }], digest: "d1" };
+        mocked.installFromSystem.mockRejectedValueOnce(
+            new ApiError(409, JSON.stringify({ error: "x", code: "scope_change_needs_approval", scope_change: change })),
+        );
+        const user = userEvent.setup();
+        renderTab(true, "linux", [`/?install=${redis}`]);
+        await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(toastMocks.error).toHaveBeenCalled());
+        expect(mocked.installFromSystem).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ["windows", redis, "Redis does not run on Windows."],
+        ["linux", "org.gone", "The server has no plugin org.gone."],
+    ])("says once why an address with an install leads nowhere: %s, %s", async (os, id, why) => {
+        toastMocks.error.mockClear();
+        lacking();
+        renderTab(true, os, [`/?install=${id}`]);
+        await waitFor(() => expect(toastMocks.error).toHaveBeenCalledExactlyOnceWith(why));
+        expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("hides the Available section when every system plugin is already installed", async () => {
@@ -548,12 +654,14 @@ describe("<PluginsTab>", () => {
                 id: "com.platypus.sys-info",
                 name: "System Info",
                 version: "2.0.0",
+                optional: false,
+                scopes: [],
                 capabilities: ["log"],
             },
         ]);
 
         renderTab();
-        await waitFor(() => screen.getByText(/System Info/));
+        await waitFor(() => screen.getByText("System information"));
 
         expect(screen.queryByRole("heading", { name: /available/i })).toBeNull();
     });
@@ -570,7 +678,11 @@ describe("<PluginsTab> agent enrolls while mounted", () => {
         mocked.listPlugins.mockResolvedValue([]);
         const client = makeClient();
         function Wrapper({ children }: { children: ReactNode }) {
-            return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+            return (
+                <MemoryRouter>
+                    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+                </MemoryRouter>
+            );
         }
 
         const { rerender } = render(
@@ -671,5 +783,26 @@ describe("<PluginsTab> upgrade", () => {
             }),
         );
         expect(toastMocks.success).toHaveBeenCalledWith("com.acme.disk: 1.0.0 → 1.1.0");
+    });
+
+    it("offers only the server's version of a plugin that comes with it", async () => {
+        const id = "com.platypus.sys-redis";
+        mocked.listPlugins.mockResolvedValue([
+            {
+                id, name: "Redis", version: "1.0.0", author: "Platypus", enabled: true, granted_capabilities: ["commands"],
+                install_unix: 1, publisher_key_id: "abcd", publisher_status: "system",
+            },
+        ]);
+        mocked.listAllPluginUpdates.mockResolvedValue([
+            {
+                plugin_id: id, publisher_key_id: "abcd", publisher_status: "system", installed: [{ version: "1.0.0", hosts: 1 }],
+                latest_version: "1.1.0", hosts_behind: 1, online_hosts_behind: 1,
+            },
+        ]);
+        mocked.previewPluginUpgrade.mockReturnValue(new Promise(() => {}));
+        renderTab();
+        await userEvent.click(await screen.findByTestId(`plugin-update-${id}`));
+        await waitFor(() => expect(mocked.previewPluginUpgrade).toHaveBeenCalledWith("proj1", "agent-a1", id, "1.1.0"));
+        expect(mocked.pluginVersions).not.toHaveBeenCalled();
     });
 });

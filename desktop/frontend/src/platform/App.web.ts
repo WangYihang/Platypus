@@ -656,6 +656,7 @@ const OP_RESIZE = 0x31; // '1'
 const OP_TRANSFER = 0x32; // '2'
 const OP_FILE_DATA = 0x33; // '3'
 const OP_SHELL = 0x34; // '4'
+const OP_RECORDING = 0x35; // '5'
 
 interface Term {
     ws: WebSocket;
@@ -672,20 +673,22 @@ function wsURL(path: string): string {
 }
 
 // terminalWsPath is the terminal endpoint for an agent; shell "" (the
-// default) sends no ?shell= so the server picks the host's default.
-export function terminalWsPath(projectID: string, sessionHash: string, shell = ""): string {
+// default) sends no ?shell= so the server picks the usual one. container is
+// the ID of the container to run it in, "" the host itself.
+export function terminalWsPath(projectID: string, sessionHash: string, shell = "", container = ""): string {
     const path =
         "/api/v1/projects/" + encodeURIComponent(projectID) +
         "/agents/" + encodeURIComponent(sessionHash) + "/terminal/ws";
-    return shell ? path + "?shell=" + encodeURIComponent(shell) : path;
+    const query = Object.entries({ shell, container }).flatMap(([name, value]) => (value ? `${name}=${encodeURIComponent(value)}` : []));
+    return query.length ? `${path}?${query.join("&")}` : path;
 }
 
-export async function OpenTerminal(projectID: string, sessionHash: string, shell = ""): Promise<string> {
+export async function OpenTerminal(projectID: string, sessionHash: string, shell = "", container = ""): Promise<string> {
     const termID = `t${++termSeq}`;
     const session = getSession();
     if (!session) throw new Error(t("common:error.notConnected"));
     const ws = new WebSocket(
-        wsURL(terminalWsPath(projectID, sessionHash, shell)),
+        wsURL(terminalWsPath(projectID, sessionHash, shell, container)),
         ["tty", "Bearer." + session.sessionToken],
     );
     ws.binaryType = "arraybuffer";
@@ -714,6 +717,9 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
                 break;
             case OP_SHELL:
                 emitEvent(`terminal:shell:${termID}`, new TextDecoder().decode(payload));
+                break;
+            case OP_RECORDING:
+                emitEvent(`terminal:recording:${termID}`, new TextDecoder().decode(payload));
                 break;
             case OP_TRANSFER:
                 emitEvent(`terminal:transfer:${termID}`, JSON.parse(new TextDecoder().decode(payload)), sendTransfer);

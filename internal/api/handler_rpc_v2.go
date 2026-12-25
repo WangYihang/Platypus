@@ -91,8 +91,8 @@ func v2RPCSysInfo(ops *operations.Service) gin.HandlerFunc {
 // separate from ExecRequest so the wire layer is JSON rather than
 // protobuf for this public endpoint.
 type v2RPCExecBody struct {
-	Command   string            `json:"command"`
-	Args      []string          `json:"args,omitempty"`
+	Command   string            `json:"command" example:"uname"`
+	Args      []string          `json:"args,omitempty" example:"-a"`
 	Cwd       string            `json:"cwd,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
 	TimeoutMs uint32            `json:"timeout_ms,omitempty"`

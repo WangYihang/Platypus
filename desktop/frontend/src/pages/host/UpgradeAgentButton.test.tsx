@@ -8,6 +8,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 
 const toastMocks = vi.hoisted(() => ({
     success: vi.fn(),
@@ -40,7 +41,11 @@ function makeClient(): QueryClient {
 function renderInClient(ui: ReactNode) {
     const client = makeClient();
     function Wrapper({ children }: { children: ReactNode }) {
-        return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+        return (
+            <MemoryRouter>
+                <QueryClientProvider client={client}>{children}</QueryClientProvider>
+            </MemoryRouter>
+        );
     }
     return render(<>{ui}</>, { wrapper: Wrapper });
 }

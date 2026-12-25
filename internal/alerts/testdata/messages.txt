@@ -1,0 +1,413 @@
+## alert ssh_key_added
+
+1 new alert, 1 alert is over in Production
+[high] web-01: New SSH key for deploy. The account accepts the key SHA256:9f2c (ssh-ed25519).
+[over] web-01: New SSH key for deploy. The rule was turned off.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[高] web-01：deploy 有新的 SSH 密钥。这个账号接受密钥 SHA256:9f2c（ssh-ed25519）。
+[已结束] web-01：deploy 有新的 SSH 密钥。规则已关闭。
+(查看告警)
+
+## alert login_after_failures
+
+1 new alert, 1 alert is over in Production
+[critical] web-01: root logged in from 203.0.113.200 after 37 failed logins. The login was at 2026-12-22 05:12 UTC by the host's clock.
+[over] web-01: root logged in from 203.0.113.200 after 37 failed logins. The rule was turned off.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[严重] web-01：root 从 203.0.113.200 登录成功，此前失败了 37 次。登录时间是 2026-12-22 05:12 UTC（主机时钟）。
+[已结束] web-01：root 从 203.0.113.200 登录成功，此前失败了 37 次。规则已关闭。
+(查看告警)
+
+## alert finding_new
+
+1 new alert, 1 alert is over in Production
+[high] web-01: sshd accepts empty passwords. Found by the SSH audit.
+[over] web-01: sshd accepts empty passwords. The finding is only low now.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[高] web-01：sshd 接受空密码。由 SSH 审计发现。
+[已结束] web-01：sshd 接受空密码。这个问题的严重程度已降为低。
+(查看告警)
+
+## alert login_failures
+
+1 new alert, 1 alert is over in Production
+[medium] web-01: 64 failed logins within 10 minutes. Busiest addresses: 203.0.113.9 (60), 203.0.113.12 (4).
+[over] web-01: 64 failed logins within 10 minutes. The rule was turned off.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] web-01：10 分钟内登录失败 64 次。失败最多的地址：203.0.113.9（60 次）、203.0.113.12（4 次）。
+[已结束] web-01：10 分钟内登录失败 64 次。规则已关闭。
+(查看告警)
+
+## alert host_offline
+
+1 new alert, 1 alert is over in Production
+[medium] web-01: Host is offline. Last seen 2026-12-22 05:12 UTC.
+[over] web-01: Host is offline. The host is back online.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] web-01：主机离线。最后在线：2026-12-22 05:12 UTC。
+[已结束] web-01：主机离线。主机重新上线了。
+(查看告警)
+
+## alert host_indirect
+
+1 new alert, 1 alert is over in Production
+[low] web-01: Host does not reach the server directly. It is connected through gateway-01. Without a host that connects it, it goes offline.
+[over] web-01: Host does not reach the server directly. The host reaches the server directly again.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[低] web-01：主机不能直接连接服务端。它经由 gateway-01 连接。没有其他主机为它转接时，它就会离线。
+[已结束] web-01：主机不能直接连接服务端。主机重新直接连接到服务端了。
+(查看告警)
+
+## alert usage_high
+
+1 new alert, 1 alert is over in Production
+[medium] web-01: Disk /var is 93% full. At 90% or more for 15 min, up to 2026-12-22 05:12 UTC.
+[over] web-01: Disk /var is 93% full. Down to 71%.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 2026-12-22 05:12 UTC。
+[已结束] web-01：磁盘 /var 已用 93%。降到了 71%。
+(查看告警)
+
+## alert host_health
+
+1 new alert, 1 alert is over in Production
+[high] web-01: A disk has sectors that cannot be read: sda. sda WD40EFRX: 12 sectors cannot be read (4 before).
+[over] web-01: A disk has sectors that cannot be read: sda. The finding is gone.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[高] web-01：磁盘有无法读取的扇区：sda。sda WD40EFRX：12 个扇区无法读取（之前是 4 个）。
+[已结束] web-01：磁盘有无法读取的扇区：sda。这个问题已经不存在了。
+(查看告警)
+
+## alert service_failed
+
+1 new alert, 1 alert is over in Production
+[high] web-01: 4 new problems. nginx, redis, cron and 1 more.
+[over] web-01: 4 new problems. The problems are gone or expected.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[高] web-01：4 个新的故障。nginx、redis、cron，以及另外 1 个。
+[已结束] web-01：4 个新的故障。这些故障已经不存在，或已标记为预期内。
+(查看告警)
+
+## alert backup_problem
+
+1 new alert, 1 alert is over in Production
+[high] web-01: Backup too old: restic. The last change of the newest, /backup/db.gz, was at 2026-12-19 05:12 UTC, more than 26 hours ago.
+[over] web-01: Backup too old: restic. It was marked as expected.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[高] web-01：备份太旧：restic。最新的文件 /backup/db.gz 最后修改于 2026-12-19 05:12 UTC，已超过 26 小时。
+[已结束] web-01：备份太旧：restic。它被标记为预期内。
+(查看告警)
+
+## alert vulnerability_new
+
+1 new alert, 1 alert is over in Production
+[high] web-01: New vulnerability in openssl. CVE-2026-28390, CVE-2026-28391.
+[over] web-01: New vulnerability in openssl. The package has no such vulnerability any more, or it is expected.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[高] web-01：openssl 有新的漏洞。CVE-2026-28390、CVE-2026-28391。
+[已结束] web-01：openssl 有新的漏洞。软件包不再有这样的漏洞，或已标记为预期内。
+(查看告警)
+
+## alert oom_kill
+
+1 new alert, 1 alert is over in Production
+[medium] web-01: java ran out of memory in service app.service. The kernel ended it at 2026-12-22 05:12 UTC, when it used 3072 MB.
+[over] web-01: java ran out of memory in service app.service. Not again for 24 hours.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 2026-12-22 05:12 UTC 终止了它，当时它占用 3072 MB。
+[已结束] web-01：服务 app.service 里的 java 耗尽了内存。24 小时内没有再发生。
+(查看告警)
+
+## alert item_new
+
+1 new alert, 1 alert is over in Production
+[medium] web-01: New: 0.0.0.0:8080/tcp. It came between 2026-12-22 04:00 UTC and 2026-12-22 05:12 UTC.
+[over] web-01: New: 0.0.0.0:8080/tcp. The rule was turned off.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] web-01：新增：0.0.0.0:8080/tcp。出现在 2026-12-22 04:00 UTC 到 2026-12-22 05:12 UTC 之间。
+[已结束] web-01：新增：0.0.0.0:8080/tcp。规则已关闭。
+(查看告警)
+
+## alert file_changed
+
+1 new alert, 1 alert is over in Production
+[high] web-01: Watched file changed: /etc/ssh/sshd_config. It happened between 2026-12-22 04:00 UTC and 2026-12-22 05:12 UTC, and not by a package update.
+[over] web-01: Watched file changed: /etc/ssh/sshd_config. The change was accepted or undone.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[高] web-01：受监控的文件有变化：/etc/ssh/sshd_config。发生在 2026-12-22 04:00 UTC 到 2026-12-22 05:12 UTC 之间，不是软件包更新造成的。
+[已结束] web-01：受监控的文件有变化：/etc/ssh/sshd_config。这个变化已被接受或撤销。
+(查看告警)
+
+## alert machine_changed
+
+1 new alert, 1 alert is over in Production
+[medium] web-01: Runs on a different machine. Its hardware changed between 2026-12-22 04:00 UTC and 2026-12-22 05:12 UTC.
+[over] web-01: Runs on a different machine. The rule was turned off.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] web-01：换到了另一台机器上。硬件在 2026-12-22 04:00 UTC 到 2026-12-22 05:12 UTC 之间变了。
+[已结束] web-01：换到了另一台机器上。规则已关闭。
+(查看告警)
+
+## alert script_failed
+
+1 new alert, 1 alert is over in Production
+[medium] Nightly cleanup failed on 2 of 40 hosts. web-03, db-01
+[over] Nightly cleanup failed on 2 of 40 hosts. The last run had no failures.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] Nightly cleanup：40 台主机中有 2 台失败。web-03、db-01
+[已结束] Nightly cleanup：40 台主机中有 2 台失败。最近一次运行没有失败。
+(查看告警)
+
+## many hosts offline
+
+5 new alerts in Production
+[medium] 5 hosts offline: web-01, web-02, web-03 and 2 more
+(Open alerts)
+
+Production：5 条新告警
+[中] 5 台主机离线：web-01、web-02、web-03 等
+(查看告警)
+
+## many hosts back online
+
+5 alerts are over in Production
+[over] 5 hosts back online: web-01, web-02, web-03 and 2 more
+(Open alerts)
+
+Production：5 条告警已结束
+[已结束] 5 台主机重新上线：web-01、web-02、web-03 等
+(查看告警)
+
+## many hosts, other numbers
+
+5 new alerts in Production
+[medium] 5 hosts (web-01, web-02, web-03 and 2 more): High usage, such as: Disk /var is 91% full
+(Open alerts)
+
+Production：5 条新告警
+[中] 5 台主机（web-01、web-02、web-03 等）：用量过高，例如：磁盘 /var 已用 91%
+(查看告警)
+
+## many hosts, told late
+
+5 new alerts in Production
+[high] 5 hosts (web-01, web-02, web-03 and 2 more): New vulnerability in openssl. It is over by now.
+(Open alerts)
+
+Production：5 条新告警
+[高] 5 台主机（web-01、web-02、web-03 等）：openssl 有新的漏洞。现在已经结束。
+(查看告警)
+
+## alert told late
+
+1 new alert in Production
+[medium] web-01: java ran out of memory in service app.service. The kernel ended it at 2026-12-22 05:12 UTC, when it used 3072 MB. It is over since 2026-12-22 05:12 UTC.
+(Open alerts)
+
+Production：1 条新告警
+[中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 2026-12-22 05:12 UTC 终止了它，当时它占用 3072 MB。已于 2026-12-22 05:12 UTC 结束。
+(查看告警)
+
+## alerts deleted since
+
+Alerts in Production that have been deleted since
+
+(Open alerts)
+
+Production：告警已被删除
+
+(查看告警)
+
+## hosts
+
+2 hosts went offline, 1 host came online in Production
+[online] web-01: since 2026-12-22 05:12 UTC
+[offline] web-02: last seen 2026-12-22 05:12 UTC
+[offline] web-03: last seen 2026-12-22 04:57 UTC. It is online since 2026-12-22 05:12 UTC.
+(Open hosts)
+
+Production：2 台主机离线，1 台主机上线
+[上线] web-01，上线时间：2026-12-22 05:12 UTC
+[离线] web-02，最后在线：2026-12-22 05:12 UTC
+[离线] web-03，最后在线：2026-12-22 04:57 UTC。之后在 2026-12-22 05:12 UTC 上线。
+(查看主机)
+
+## many hosts, back by now
+
+12 hosts went offline in Production
+[offline] 12 hosts: web-01, web-02, web-03 and 9 more. They are online by now.
+(Open hosts)
+
+Production：12 台主机离线
+[离线] 12 台主机：web-01、web-02、web-03 等。现在已经上线。
+(查看主机)
+
+## more than were read
+
+6000 hosts went offline in Production
+[offline] 12 hosts: web-01, web-02, web-03 and 9 more. They are online by now.
+and 5988 more, 6000 in all
+(Open hosts)
+
+Production：6000 台主机离线
+[离线] 12 台主机：web-01、web-02、web-03 等。现在已经上线。
+还有 5988 条，共 6000 条
+(查看主机)
+
+## event host.pending
+
+2 hosts wait for approval in Production
+[host waits for approval] web-01, 2026-12-22 05:12 UTC
+[host waits for approval] web-01, looks like a host that exists, 2026-12-22 05:12 UTC
+(Open activity)
+
+Production：2 台主机等待批准
+[主机等待批准] web-01，2026-12-22 05:12 UTC
+[主机等待批准] web-01，看起来和已有的一台主机相同，2026-12-22 05:12 UTC
+(查看活动)
+
+## event host.approved
+
+2 hosts approved in Production
+[host approved] web-01, by alice, 2026-12-22 05:12 UTC
+[host approved] web-01, by its token, 2026-12-22 05:12 UTC
+(Open activity)
+
+Production：2 台主机已批准
+[主机已批准] web-01，操作人：alice，2026-12-22 05:12 UTC
+[主机已批准] web-01，由注册令牌自动批准，2026-12-22 05:12 UTC
+(查看活动)
+
+## event bulk_task.ended
+
+2 bulk tasks ended in Production
+[bulk task ended] exec: partial, 3 succeeded, 1 failed, by alice, 2026-12-22 05:12 UTC
+[bulk task ended] agent_upgrade: succeeded, 40 succeeded, by alice, 2026-12-22 05:12 UTC
+(Open activity)
+
+Production：2 个批量任务已结束
+[批量任务已结束] 命令：部分成功，3 台成功，1 台失败，操作人：alice，2026-12-22 05:12 UTC
+[批量任务已结束] agent 升级：成功，40 台成功，操作人：alice，2026-12-22 05:12 UTC
+(查看活动)
+
+## event terminal.opened
+
+1 terminal opened in Production
+[terminal opened] web-01, by alice, 2026-12-22 05:12 UTC
+(Open details)
+
+Production：打开了 1 个终端
+[打开了终端] web-01，操作人：alice，2026-12-22 05:12 UTC
+(查看详情)
+
+## event plugin.installed
+
+1 plugin installed in Production
+[plugin installed] com.platypus.sys-security 1.4.0, web-01, by alice, 2026-12-22 05:12 UTC
+(Open details)
+
+Production：安装了 1 个插件
+[安装了插件] com.platypus.sys-security 1.4.0，web-01，操作人：alice，2026-12-22 05:12 UTC
+(查看详情)
+
+## event plugin.upgraded
+
+1 plugin upgraded in Production
+[plugin upgraded] com.platypus.sys-security 1.4.0, before 1.3.2, web-01, by alice, 2026-12-22 05:12 UTC
+(Open details)
+
+Production：升级了 1 个插件
+[升级了插件] com.platypus.sys-security 1.4.0，原版本 1.3.2，web-01，操作人：alice，2026-12-22 05:12 UTC
+(查看详情)
+
+## event enrollment_token.created
+
+2 enrollment tokens created in Production
+[enrollment token created] enrollment token 0197a1c3, by alice, 2026-12-22 05:12 UTC
+[enrollment token created] install command 0197a1c4, by alice, 2026-12-22 05:12 UTC
+(Open activity)
+
+Production：创建了 2 个注册令牌
+[创建了注册令牌] 注册令牌 0197a1c3，操作人：alice，2026-12-22 05:12 UTC
+[创建了注册令牌] 安装命令 0197a1c4，操作人：alice，2026-12-22 05:12 UTC
+(查看活动)
+
+## event inspection.ended
+
+2 inspections ended in Production
+[inspection ended] Baseline: 2 of 40 hosts failed, 1 check newly failed, 3 fixed, 2026-12-22 05:12 UTC
+[inspection ended] Baseline: 2 of 12 hosts failed, given up before the last host, 2026-12-22 05:12 UTC
+(Open activity)
+
+Production：2 次巡检已结束
+[巡检已结束] Baseline：40 台主机中有 2 台未通过，1 项新增未通过，3 项已修复，2026-12-22 05:12 UTC
+[巡检已结束] Baseline：12 台主机中有 2 台未通过，没有检查完所有主机就放弃了，2026-12-22 05:12 UTC
+(查看活动)
+
+## test
+
+Test message for Production
+What this channel is told arrives here.
+(Open alerts)
+
+Production 的测试消息
+这个渠道的消息会发到这里。
+(查看告警)
+
+## a mail that is late
+
+1 new alert, 1 alert is over in Production
+
+This mail is late: the first of what it tells was due at 2026-12-22 04:12 UTC.
+
+[high] web-01: New SSH key for deploy. The account accepts the key SHA256:9f2c (ssh-ed25519).
+[over] web-01: New SSH key for deploy. The rule was turned off.
+
+Open alerts: https://platypus.example.com/projects/production/alerts/list
+
+-- 
+You get this because an admin of the project Production on Platypus entered your address in the channel Ops. They can remove it.
+
+Production：1 条新告警，1 条告警已结束
+
+这封邮件晚到了：其中最早的内容本应在 2026-12-22 04:12 UTC 发送。
+
+[高] web-01：deploy 有新的 SSH 密钥。这个账号接受密钥 SHA256:9f2c（ssh-ed25519）。
+[已结束] web-01：deploy 有新的 SSH 密钥。规则已关闭。
+
+查看告警：https://platypus.example.com/projects/production/alerts/list
+
+-- 
+你收到这封邮件，是因为 Platypus 上项目“Production”的管理员在渠道“Ops”里填写了你的地址。他们可以删除它。

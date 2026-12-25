@@ -20,10 +20,6 @@
         "choose": "选择要打开的 shell",
         "openWith": "打开终端，使用"
     },
-    "terminal": "终端",
-    "height": "终端高度",
-    "blocked": "主机离线时不可用",
-    "noSessions": "没有打开的会话",
     "empty": {
         "title": "没有打开的终端",
         "host": "打开后会在 {{host}} 上启动 shell。",
@@ -35,8 +31,8 @@
     "maximize": "最大化",
     "collapseLong": "收起终端",
     "expandLong": "展开终端",
-    "collapse": "收起（Ctrl+`）",
-    "expand": "展开（Ctrl+`）",
+    "collapse": "收起（{{keys}}）",
+    "expand": "展开（{{keys}}）",
     "terminals": "终端",
     "startedShell": "shell：{{shell}}（请求的是 {{asked}}）",
     "hostDefault": "主机默认",
@@ -48,7 +44,8 @@
         "confirm": "关闭终端"
     },
     "recorded": "这个会话会录像，包括你输入的所有内容",
-    "notRecorded": "这个会话不录像",
+    "notRecorded": "这个会话不录像：录像功能已关闭",
+    "recordingFailed": "这个会话没有录像：服务端无法写入录像",
     "transfer": {
         "title": "文件传输",
         "choose": "选择文件…",
@@ -66,6 +63,7 @@
         "unreadable": "无法读取 {{file}}"
     },
     "ended": {
+        "container": "无法在 {{name}} 里打开终端",
         "reconnected": "终端已关闭：{{host}} 的 agent 重新连接了",
         "reconnectedWhy": "新连接取代了这个终端使用的连接。如果反复出现，说明有两个身份相同的 agent 在运行：停掉其中一个，或者把克隆出来的机器重新注册。",
         "lost": "终端已关闭：与 {{host}} 的连接断开了",
@@ -78,8 +76,5 @@
         "shellForgotten": "{{error}} · 下次会使用主机的默认 shell",
         "shell": "{{shell}} 无法在这台主机上启动"
     },
-    "tooMany": "最多同时打开 {{n}} 个终端，先关闭一个。",
-    "notTyped": "终端打开在默认的文件夹里：这个文件夹的名称含有无法输入到 {{shell}} 的字符。",
-    "notApproved": "先批准这台主机",
-    "hostOffline": "主机离线"
+    "notTyped": "终端打开在默认的文件夹里：这个文件夹的名称含有无法输入到 {{shell}} 的字符。"
 }

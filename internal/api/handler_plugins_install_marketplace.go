@@ -24,8 +24,8 @@ import (
 // fetches the files, so that the browser needs no CORS, checks the sha256 and
 // sends them like an inline install. The agent enforces granted_capabilities.
 type installMarketplaceRequest struct {
-	PluginID            string                      `json:"plugin_id" binding:"required"`
-	Version             string                      `json:"version" binding:"required"`
+	PluginID            string                      `json:"plugin_id" binding:"required" example:"com.example.disk-monitor"`
+	Version             string                      `json:"version" binding:"required" example:"1.2.0"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 	reviewedBuildJSON
@@ -36,6 +36,14 @@ type reviewedBuildJSON struct {
 	// BuildSHA256 is the build_sha256 of the version as it was shown. If the
 	// marketplace now gives other files, the answer is 409 build_changed.
 	BuildSHA256 string `json:"build_sha256,omitempty"`
+}
+
+// check refuses other files than the reviewed ones.
+func (r reviewedBuildJSON) check(b *operations.PluginBuild) error {
+	if r.BuildSHA256 == "" || r.BuildSHA256 == b.SHA256() {
+		return nil
+	}
+	return operations.Errorf(apierror.CodeBuildChanged, "%s@%s changed since it was reviewed; review it again", b.PluginID, b.Version)
 }
 
 // InstallFromMarketplace handles
@@ -107,9 +115,8 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 		ListedPubkey:        row.PublisherPubkey,
 		Requirements:        req, RequirementsErr: reqErr,
 	}
-	if body.BuildSHA256 != "" && body.BuildSHA256 != b.SHA256() {
-		return nil, operations.Errorf(apierror.CodeBuildChanged,
-			"%s@%s changed in the marketplace since it was reviewed; review it again", body.PluginID, body.Version)
+	if err := body.check(b); err != nil {
+		return nil, err
 	}
 	return b, nil
 }
@@ -131,8 +138,8 @@ type marketplaceBuildInfo struct {
 // @ID          inspect_marketplace_plugin
 // @Tags        plugins
 // @Produce     json
-// @Param       id      path string true "Plugin ID"
-// @Param       version path string true "Version"
+// @Param       id      path string true "Plugin ID" example(com.example.disk-monitor)
+// @Param       version path string true "Version" example(1.2.0)
 // @Success     200 {object} marketplaceBuildInfo
 // @Failure     400 {object} errorJSON "the signature or the manifest is not valid"
 // @Failure     404 {object} errorJSON "no such version"
@@ -141,7 +148,7 @@ type marketplaceBuildInfo struct {
 // @Security    BearerAuth
 // @Router      /api/v1/marketplace/plugins/{id}/versions/{version} [get]
 func (h *AgentPluginsHandler) InspectMarketplace(c *gin.Context) {
-	b, err := h.marketplaceResolver(c.Param("id"), c.Param("version"), "")(c.Request.Context())
+	b, err := h.marketplaceBuildFrom(c.Request.Context(), &installMarketplaceRequest{PluginID: c.Param("id"), Version: c.Param("version")})
 	if err != nil {
 		writeError(c, err)
 		return

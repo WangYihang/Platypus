@@ -22,6 +22,7 @@ import FormDialog from "@/components/FormDialog";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Field from "@/components/Field";
 import { useT } from "@/i18n";
+import { keyLabel } from "@/lib/shortcuts";
 
 interface Props {
     profile: ServerProfile;
@@ -61,13 +62,7 @@ export default function SortableServerRow({
         setRenameOpen(false);
     };
 
-    const shortcut =
-        index < 9
-            ? (typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
-                  ? "⌘"
-                  : /* i18n-ignore: a key */ "Ctrl") +
-              (index + 1)
-            : null;
+    const shortcut = index < 9 && keyLabel("general.server").replace("1–9", String(index + 1));
 
     const rowStyle: CSSProperties = {
         transform: DndCSS.Transform.toString(transform),
@@ -155,12 +150,16 @@ export default function SortableServerRow({
                                 </span>
                             )}
                         </span>
-                        <span className="truncate font-mono text-xs text-text-muted">
+                        <span
+                            title={profile.url}
+                            className="truncate font-mono text-xs text-text-muted pointer-coarse:wrap-anywhere pointer-coarse:whitespace-normal"
+                        >
                             {profile.url}
                         </span>
                     </span>
                 </button>
-                <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-within:opacity-100">
+                {/* Hidden, the buttons take no room from the name, but the keyboard still reaches them. */}
+                <span className="flex w-0 items-center gap-0.5 overflow-hidden group-hover:w-auto focus-within:w-auto pointer-coarse:w-auto">
                     <Button
                         type="button"
                         size="icon-sm"
@@ -205,7 +204,7 @@ export default function SortableServerRow({
                     </Button>
                 </span>
                 {shortcut && (
-                    <span className="font-mono text-xs text-text-muted">
+                    <span className="font-mono text-xs text-text-muted pointer-coarse:hidden">
                         {shortcut}
                     </span>
                 )}

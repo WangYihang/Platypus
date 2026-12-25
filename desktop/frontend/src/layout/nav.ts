@@ -126,6 +126,7 @@ export const PROJECT_NAV = named([
             { path: "settings/members", label: "layout:nav.members", keywords: "team roles users" },
             { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
             { path: "settings/port-forwarding", label: "layout:nav.portForwarding", keywords: "tunnels socks proxy targets" },
+            { path: "settings/remote-desktop", label: "layout:nav.remoteDesktop", keywords: "vnc rdp screen clipboard" },
         ],
     },
 ]);
@@ -175,8 +176,9 @@ export function alertsHref(slug: string, kind?: string): string {
     return projectHref(slug, kind ? `alerts/list?kind=${kind}` : "alerts");
 }
 
-export function taskHref(slug: string, taskID: string): string {
-    return projectHref(slug, `activity/tasks/${taskID}`);
+// taskHref is a task, or what one host of it (its seq) answered.
+export function taskHref(slug: string, taskID: string, seq?: number): string {
+    return projectHref(slug, `activity/tasks/${taskID}${seq === undefined ? "" : `?host=${seq}`}`);
 }
 
 const SCRIPTS = "activity/scripts";
@@ -184,6 +186,9 @@ const SCRIPTS = "activity/scripts";
 export function scriptHref(slug: string, id?: string, page?: "edit"): string {
     return projectHref(slug, [SCRIPTS, id, page].filter(Boolean).join("/"));
 }
+
+/** The scripts that come with the server. */
+export const readyScriptsHref = (slug: string) => scriptHref(slug, "ready");
 
 /** The form of a new script, filled in from another one. */
 export function newScriptHref(slug: string, from?: string): string {

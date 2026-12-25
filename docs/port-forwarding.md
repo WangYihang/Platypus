@@ -205,8 +205,8 @@ its routes.
   permission, the token is revoked, or port forwarding is turned off.
 - With a code: signing out of the browser session that made it. The session
   itself ends 24 hours after you last used the web UI and at the latest 30
-  days after you signed in; an open tunnel does not count as use. With a
-  token: the token's end.
+  days after you signed in. An open terminal or desktop counts
+  as use, an open tunnel does not. With a token: the token's end.
 - The limits of the server: by default a tunnel ends after 30 minutes
   without a connection, and a connection after 30 minutes without a byte.
   A longest life can be set; by default there is none.

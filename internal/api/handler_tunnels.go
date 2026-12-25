@@ -22,7 +22,7 @@ import (
 // Port forwarding: the operations decide, and serve the WebSocket.
 
 type openTunnelRequest struct {
-	Host string `json:"host" binding:"required"` // its id, or its name if no other host has it
+	Host string `json:"host" binding:"required" example:"web-1"` // its id, or its name if no other host has it
 	Mode string `json:"mode" binding:"required" enums:"ports,socks"`
 }
 
@@ -44,7 +44,7 @@ type tunnelResponse struct {
 
 type tunnelPolicyRequest struct {
 	Enabled *bool     `json:"enabled" binding:"required"`
-	Targets *[]string `json:"targets" binding:"required"`
+	Targets *[]string `json:"targets" binding:"required" example:"host:80,db.internal:5432"`
 }
 
 type tunnelPolicyResponse struct {
@@ -290,10 +290,9 @@ func tunnelCloseCode(reason string) websocket.StatusCode {
 // RegisterV1TunnelRoutes mounts port forwarding. Every open tunnel of this
 // server is in ts.
 func RegisterV1TunnelRoutes(engine *gin.Engine, rbac *RBAC, ts *operations.Tunnels) {
-	h := &tunnelsHandler{connects: newThrottle(tunnelConnectRateConfig), ops: operations.New(operations.Deps{
-		DB: rbac.storage, Limiter: rbac.RPCThrottle(), Tunnels: ts,
-		Refresh: refreshPrincipal(rbac.verifier), AccessRecheck: rbac.accessRecheck,
-	})}
+	deps := rbac.deps(nil)
+	deps.Tunnels = ts
+	h := &tunnelsHandler{connects: newThrottle(tunnelConnectRateConfig), ops: operations.New(deps)}
 	grp := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	grp.POST("/tunnels", h.open)
 	grp.GET("/tunnels", h.list)
@@ -303,15 +302,15 @@ func RegisterV1TunnelRoutes(engine *gin.Engine, rbac *RBAC, ts *operations.Tunne
 	engine.GET("/api/v1/tunnels/:id/ws", h.connect)
 }
 
-// RecheckTunnels has the open tunnels checked at once when somebody's
-// sign-in or role ends, or a setting of port forwarding changes.
+// RecheckTunnels has the open tunnels and desktops checked at once when
+// somebody's sign-in or role ends, or one of their settings changes.
 func RecheckTunnels(ts *operations.Tunnels, v *TokenVerifier, reg *settings.Registry) {
 	recheck := func(string) { ts.Recheck() }
 	v.OnInvalidate(recheck)
 	v.OnInvalidateUser(recheck)
 	v.OnInvalidateRole(recheck)
 	reg.OnChange(func(key string) {
-		if settings.IsTunnelKey(key) || key == settings.KeyAuthRequireSecondFactor {
+		if settings.IsTunnelKey(key) || settings.IsDesktopKey(key) || key == settings.KeyAuthRequireSecondFactor {
 			ts.Recheck()
 		}
 	})

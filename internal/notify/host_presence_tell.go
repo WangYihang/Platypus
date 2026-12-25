@@ -3,7 +3,6 @@ package notify
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 const (
@@ -43,7 +43,7 @@ func (m *HostPresenceMonitor) tell(ctx context.Context, changed []transition, no
 		changed = changed[n:]
 		// Templates are for one host.
 		if n >= presenceTogether && !m.templates.own {
-			m.send(ctx, presenceSummary(same, now, m.webURL), same[0].host)
+			m.send(ctx, presenceSummary(m.templates.language, same, now, m.webURL), same[0].host)
 			continue
 		}
 		for _, tr := range same {
@@ -74,23 +74,22 @@ func (m *HostPresenceMonitor) send(ctx context.Context, n Notification, h storag
 	}
 }
 
-// presenceSummary is one message about hosts of a project, in Chinese as
-// the built-in templates are.
-func presenceSummary(same []transition, now time.Time, webURL string) Notification {
+// presenceSummary is one message about hosts of a project.
+func presenceSummary(l translate.Language, same []transition, now time.Time, webURL string) Notification {
 	first := same[0]
-	n := Notification{Event: EventHostOffline, Title: fmt.Sprintf("[Platypus] %d 台主机下线", len(same)), Plain: true, At: now.UTC()}
+	n := Notification{Event: EventHostOffline, Title: hostsOffline.In(l, len(same)), Plain: true, LinkText: viewHosts.In(l), At: now.UTC()}
 	if first.online {
-		n.Event, n.Title = EventHostOnline, fmt.Sprintf("[Platypus] %d 台主机上线", len(same))
+		n.Event, n.Title = EventHostOnline, hostsOnline.In(l, len(same))
 	}
 	var names []string
 	for _, tr := range same[:min(len(same), presenceNamed)] {
 		names = append(names, hostPresenceName(tr.host))
 	}
-	hosts := strings.Join(names, "、")
+	hosts := strings.Join(names, betweenHosts.In(l))
 	if len(same) > len(names) {
-		hosts += fmt.Sprintf(" 等 %d 台", len(same))
+		hosts = hostsAndOthers.In(l, hosts, len(same), len(same)-len(names))
 	}
-	n.Body = fmt.Sprintf("主机: %s\n项目: %s\n时间: %s", hosts, hostPresenceProject(first.host), formatNotifyTime(now))
+	n.Body = hostsBody.In(l, hosts, hostPresenceProject(first.host), formatNotifyTime(now))
 	if webURL != "" && first.host.ProjectSlug != "" {
 		n.URL = webURL + "/projects/" + url.PathEscape(first.host.ProjectSlug) + "/hosts"
 	}

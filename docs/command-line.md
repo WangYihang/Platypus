@@ -164,6 +164,9 @@ A file name with a colon needs a slash in front, such as `./a:b`.
 code. The server records it like a [terminal in the web UI](terminal.md), if that
 is turned on.
 
+`--container shop-web` opens it [in a container](inventory/software.md#container-terminal) of the
+host, by its name or full ID: `bash`, or else `sh`.
+
 `sz` and `rz` do not work in it: use `cp`.
 
 ## In scripts
@@ -242,5 +245,5 @@ Commands, options and names of hosts:
 | fish | `~/.config/fish/config.fish` | `platypus-cli completion fish \| source` |
 | PowerShell | `$PROFILE` | `platypus-cli completion powershell \| Out-String \| Invoke-Expression` |
 
-For programs of your own, there is also a client for
-[Go](../sdk/go/README.md), [Python](../sdk/python/README.md) and [TypeScript](../sdk/typescript/README.md).
+For programs of your own, there are
+[SDKs for Python, Go and TypeScript](sdk.md).

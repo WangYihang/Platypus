@@ -18,7 +18,7 @@ describe("RecordingPolicyNotice", () => {
 
     it("says recording is off", () => {
         render(<RecordingPolicyNotice policy={{ recording_enabled: false, retention_days: 0 }} />);
-        expect(screen.getByText("Terminal recording is turned off")).toBeInTheDocument();
+        expect(screen.getByText("Recording is turned off")).toBeInTheDocument();
         expect(screen.getByText(/New terminal sessions are not recorded/)).toBeInTheDocument();
         expect(screen.queryByText(/deleted automatically/)).not.toBeInTheDocument();
     });

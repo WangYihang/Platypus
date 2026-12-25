@@ -482,7 +482,7 @@ func (s *Service) alertView(ctx context.Context, a *storage.Alert, names map[str
 		v.Texts = &a.Texts
 	}
 	if a.HostID == "" {
-		v.ScriptID = a.Subject
+		v.ScriptID = alerts.ScriptOf(a.Subject)
 	}
 	if a.State == storage.AlertResolved {
 		v.ResolvedAtMs = a.FinishedAt

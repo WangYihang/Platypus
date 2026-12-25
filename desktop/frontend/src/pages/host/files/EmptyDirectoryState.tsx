@@ -2,6 +2,7 @@ import { FilePlus, FolderPlus, FolderX, SearchX, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
+import type { CreateActions } from "./AddMenu";
 
 interface Props {
     // hasFilter narrows the empty state from "this directory has no
@@ -12,7 +13,7 @@ interface Props {
     hasFilter: boolean;
     onClearFilter: () => void;
     // Undefined when the caller may not add files.
-    create?: { onNewFile: () => void; onNewFolder: () => void; onUploadHere: () => void };
+    create?: CreateActions;
 }
 
 export default function EmptyDirectoryState({

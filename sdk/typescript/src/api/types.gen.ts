@@ -290,6 +290,11 @@ export interface AlertChannelCreateRequest {
     /** HostEvents has the channel told of hosts that go online or offline. */
     host_events?: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
+    /**
+     * Language is that of the messages, en-US for a new channel that names
+     * none. json has no other: it is for programs.
+     */
+    language?: "en-US" | "zh-CN" | (string & {});
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
@@ -336,6 +341,11 @@ export interface AlertChannelFields {
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
     /** HostEvents has the channel told of hosts that go online or offline. */
     host_events?: boolean;
+    /**
+     * Language is that of the messages, en-US for a new channel that names
+     * none. json has no other: it is for programs.
+     */
+    language?: "en-US" | "zh-CN" | (string & {});
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
@@ -365,6 +375,8 @@ export interface AlertChannelView {
     host_events: boolean;
     id: string;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
+    /** Language is that of its messages. Those of json are always in English. */
+    language: "en-US" | "zh-CN" | (string & {});
     /**
      * LastError is why the last message did not arrive, absent once one
      * arrived again.
@@ -1759,6 +1771,8 @@ export interface BulkTaskView {
     id: string;
     kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | (string & {});
     max_concurrency: number;
+    /** NewHosts: it runs the script on hosts because they are new. */
+    new_hosts?: boolean;
     project_id: string;
     /**
      * Request is what was asked for, on a single task only. For a
@@ -2333,6 +2347,25 @@ export interface DeniedJSON {
     /** Error says what went wrong, for people. It may change. */
     error: string;
     permission?: string;
+}
+
+export interface DesktopPolicyRequest {
+    clipboard: boolean;
+    enabled: boolean;
+    ports: string[];
+}
+
+export interface DesktopPolicyResponse {
+    clipboard: boolean;
+    enabled: boolean;
+    ports: string[];
+    /**
+     * Recorded: a desktop that is opened now is recorded with all input. It is not
+     * if a server admin has turned recording off.
+     */
+    recorded: boolean;
+    /** ServerEnabled is the switch of the server; both must be on. */
+    server_enabled: boolean;
 }
 
 export interface DirState {
@@ -3825,6 +3858,11 @@ export interface HostsByTagResult {
     host_ids: string[];
 }
 
+export interface InBothLanguages {
+    en: string;
+    zh: string;
+}
+
 export interface IncompatibleJSON {
     /** Code says it for programs, and is stable. */
     code: Code;
@@ -4200,8 +4238,16 @@ export interface InstallResponse {
 }
 
 export interface InstallSystemRequest {
+    /** ConfirmScopeChange approves the change. */
+    confirm_scope_change?: boolean;
     granted_capabilities?: CapabilityID[];
     plugin_id: string;
+    /**
+     * ScopeDigest, when set, approves only the change with this digest
+     * (scope_change.digest of the refusal or the preview). Required
+     * with confirm_scope_change in bulk calls.
+     */
+    scope_digest?: string;
     version: string;
 }
 
@@ -4977,6 +5023,26 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewHostRunView {
+    code?: string;
+    finished_at_ms?: number;
+    script_id: string;
+    script_name: string;
+    seq: number;
+    started_at_ms: number;
+    state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown" | (string & {});
+    /** SucceededLater: a later run of the script did succeed there. */
+    succeeded_later?: boolean;
+    /** TaskID and Seq name its result: the host Seq of that bulk task. */
+    task_id: string;
+    /** Waiting: nothing was sent to the host, and it is tried again. */
+    waiting?: boolean;
+}
+
+export interface NewHostRuns {
+    runs: NewHostRunView[];
+}
+
 export interface NewSecondFactor {
     secret: string;
     /** URI is what the QR code holds. */
@@ -5357,6 +5423,10 @@ export interface PluginPublishersJSON {
     publishers: PluginPublisherView[];
 }
 
+export interface PluginReports {
+    plugins: ReportingPlugin[];
+}
+
 export interface PluginRow {
     author: string;
     capabilities: string[] | null;
@@ -5432,8 +5502,9 @@ export interface PluginUpdate {
     /** Installed are the versions the hosts run, newest first. */
     installed: PluginInstalledVersion[];
     /**
-     * LatestVersion is the newest version the marketplace index lists
-     * signed by PublisherKeyID; empty when it lists none.
+     * LatestVersion is the newest version signed by PublisherKeyID that the
+     * marketplace index lists, or that comes with the server for a plugin
+     * that not every host has; empty when there is none.
      */
     latest_version?: string;
     /**
@@ -5471,7 +5542,7 @@ export interface PluginUpgradePreview {
     incompatible?: IncompatibleVerdict;
     /**
      * NeedsApproval: the upgrade must send confirm_scope_change (the
-     * change widens the scope and the publisher is not the system).
+     * change widens the scope, and it is no plugin that every host has).
      */
     needs_approval: boolean;
     plugin_id: string;
@@ -5751,6 +5822,22 @@ export interface ReadHostListsBody {
     section: string;
 }
 
+export interface ReadyScript {
+    /** About says what it does and what it changes on the host. */
+    about: InBothLanguages;
+    id: string;
+    name: InBothLanguages;
+    /** Settings: it does nothing useful before its first lines are filled in. */
+    settings?: boolean;
+    /** Systems are those it was tried on. */
+    systems: string[];
+    text: string;
+}
+
+export interface ReadyScripts {
+    scripts: ReadyScript[];
+}
+
 export interface ReauditRequest {
     auditor_ids?: string[];
     categories?: string[];
@@ -5789,6 +5876,7 @@ export interface RecordingView {
     host_hostname?: string;
     host_id: string;
     id: string;
+    kind: "terminal" | "desktop" | (string & {});
     project_id: string;
     rows: number;
     shell?: string;
@@ -6124,6 +6212,11 @@ export interface ReportSection {
 }
 
 export type ReportState = "included" | "not_collected" | "not_permitted" | "left_out" | "failed" | (string & {});
+
+export interface ReportingPlugin {
+    id: string;
+    name: string;
+}
 
 export interface RescanRequest {
     categories?: string[];
@@ -6515,6 +6608,11 @@ export interface ScriptChange {
     interpreter?: "sh" | "bash" | "python3" | "powershell" | (string & {});
     name?: string;
     /**
+     * NewHosts runs it once on each host in scope that is approved after it was
+     * turned on, when the host is online.
+     */
+    new_hosts?: boolean;
+    /**
      * Revision is that of the script the change was made on. When it is not
      * the present one, nothing is changed.
      */
@@ -6535,6 +6633,11 @@ export interface ScriptFields {
      */
     interpreter?: "sh" | "bash" | "python3" | "powershell" | (string & {});
     name?: string;
+    /**
+     * NewHosts runs it once on each host in scope that is approved after it was
+     * turned on, when the host is online.
+     */
+    new_hosts?: boolean;
     /** Schedule is {} to run it only by hand. */
     schedule?: Schedule;
     scope?: AlertScope;
@@ -6566,6 +6669,11 @@ export interface ScriptView {
     /** LastRun is absent before the first. */
     last_run?: BulkTaskView;
     name: string;
+    /**
+     * NewHosts: it also runs once on each host that is approved from now on,
+     * with the same right.
+     */
+    new_hosts?: boolean;
     next_run_at_ms?: number;
     project_id: string;
     /** Revision goes up with every save; a change names the one it is made on. */
@@ -6584,7 +6692,7 @@ export interface ScriptView {
     skipped?: "overlap" | "late" | "no_hosts" | "error" | (string & {});
     skipped_at_ms?: number;
     /**
-     * StoppedAtMs is when the schedule turned itself off, because who saved
+     * StoppedAtMs is when it stopped to run by itself, because who saved
      * the script last may no longer run commands. Saving it starts it again.
      */
     stopped_at_ms?: number;
@@ -7098,6 +7206,8 @@ export interface SystemPluginInfo {
     id: string;
     license?: string;
     name: string;
+    /** Optional: a host has it only if somebody chose it. */
+    optional: boolean;
     /**
      * OSTargets / ArchTargets mirror manifest.runtime.os_targets /
      * arch_targets. Empty slice = all platforms. Surfaced to the
@@ -7106,6 +7216,8 @@ export interface SystemPluginInfo {
      * to skip incompatible plugins for an already-enrolled agent.
      */
     os_targets?: string[];
+    /** Scopes says what each of them reaches: paths, commands, hosts. */
+    scopes: CapabilityScope[];
     /**
      * Streams reflects which v2pb.StreamType values this plugin
      * claims. Useful for the picker to surface "this plugin owns

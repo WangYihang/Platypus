@@ -2,10 +2,8 @@ import type { ComponentType } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import ConfigTab from "../ConfigTab";
-import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
 import LogsTab from "../logs/LogsTab";
-import PluginsTab from "../PluginsTab";
 import ProcessesTab from "../ProcessesTab";
 import ReportsTab from "../ReportsTab";
 import SecurityTab from "../SecurityTab";
@@ -38,11 +36,15 @@ import { systemOf } from "@/lib/hostSystem";
 import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
-const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport"));
+const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport", "plugins"));
+const DesktopTab = lazyPart(withTexts(() => import("../DesktopTab"), "desktop"));
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));
-// A large view that few open: not part of every page of a host.
+// Large views that not every visit opens: not part of every page of a host.
+const loadFiles = withTexts(() => import("../FilesTab"), "files", "host", "transfers");
+const FilesTab = lazyPart(loadFiles);
+const PluginsTab = lazyPart(withTexts(() => import("../PluginsTab"), "host", "logs", "plugins"));
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
 const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "hosts", "inventory", "plugins", "problems", "security", "services", "system"));
 const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "findings", "host", "hosts", "inventory", "plugins", "problems", "system"));
@@ -64,6 +66,12 @@ export interface PluginUIProps {
     active: boolean;
 }
 
+/** Asks for the file browser while the page still asks for the host. */
+export function prepareView(view: string) {
+    // A failure shows when the view does.
+    if (view === "files") loadFiles().catch(() => undefined);
+}
+
 /** The plugins of the host, or what one of them found. */
 function PluginsView(props: PluginUIProps) {
     const report = useSearchParams()[0].get("report");
@@ -76,6 +84,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     timeline: TimelineTab,
     usage: UsageTab,
     reports: ReportsTab,
+    desktop: DesktopTab,
     files: FilesTab,
     processes: ProcessesTab,
     services: (p) => (systemOf(p.hostOS).linux ? <LinuxServices {...p} /> : <Services {...p} />),

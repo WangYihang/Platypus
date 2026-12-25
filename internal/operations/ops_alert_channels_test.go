@@ -220,6 +220,36 @@ func TestAlertChannels(t *testing.T) {
 	}
 }
 
+func TestAlertChannelLanguage(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	create := func(kind string, language *string) (*AlertChannelView, error) {
+		return f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{Project: "A", Kind: kind, AlertChannelFields: AlertChannelFields{
+			Name: new("x"), Language: language, Settings: map[string]string{"url": "https://hooks.example/x"},
+		}})
+	}
+	ch, err := create("slack", nil)
+	if err != nil || ch.Language != "en-US" {
+		t.Fatalf("without a language: %+v, %v", ch, err)
+	}
+	if v, err := create("slack", new("zh-CN")); err != nil || v.Language != "zh-CN" {
+		t.Errorf("in Chinese: %+v, %v", v, err)
+	}
+	if v, err := create("json", new("zh-CN")); KindOf(err) != apierror.CodeInvalidArgument {
+		t.Errorf("JSON in Chinese: %+v, %v", v, err)
+	}
+	for language, code := range map[string]apierror.Code{"zh-CN": "", "fr": apierror.CodeInvalidArgument} {
+		v, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Language: &language}})
+		if (err == nil) != (code == "") || err != nil && KindOf(err) != code || err == nil && v.Language != language {
+			t.Errorf("changed to %s: %+v, %v", language, v, err)
+		}
+	}
+	if stored, err := f.db.Alerts().Channel(ctx, ch.ID); err != nil || stored.Language != "zh-CN" {
+		t.Errorf("stored %+v, %v", stored, err)
+	}
+}
+
 func TestEmailChannels(t *testing.T) {
 	f, _ := alertFixture(t)
 	ctx, admin := context.Background(), f.callers["admin"]
