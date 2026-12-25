@@ -349,7 +349,7 @@ tasks:
         rc=0
         {{.GO_RUN_TOOL}} github.com/google/osv-scanner/v2/cmd/osv-scanner@{{.OSV_SCANNER_VERSION}} scan source -r . || rc=1
         {{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./... || rc=1
-        (cd desktop && {{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./...) || rc=1
+        (cd desktop && {{.GO_RUN_TOOL}} {{.GOVULNCHECK}} -tags {{.WAILS_TAGS}} ./...) || rc=1
         exit $rc
 
   gen:
