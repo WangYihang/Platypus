@@ -270,7 +270,7 @@ the row. Each replica keeps its open tunnels in memory and checks them when:
 | Targets changed | the tunnel stays; connections end that the new list does not allow **where they lead**, whatever name was asked for | |
 | Host archived, rejected, its certificate revoked | its link closes, and with it every connection | 4003 `link_lost` |
 | Agent connected again | the same | 4002 `agent_reconnected` |
-| The server stops | | 1012 `connection_moved` |
+| The server stops, or another replica that has the link of the agent | at once, not when the grace ends | 1012 `connection_moved` |
 
 One event, `tunnel.recheck`, has every replica check all its tunnels at once.
 It has no content: what is true is in the database. The mechanism is that of

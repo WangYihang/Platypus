@@ -66,7 +66,7 @@ type SSH struct {
 
 // connect has the agent begin. named is the user that the person gave to ssh.
 func (s *SSH) connect(ctx context.Context, named string) error {
-	stream, err := core.Streams(s.sess, s.as).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_SSH, nil, "ssh-"+s.agentID)
+	stream, err := core.Streams(s.sess, s.as).OpenContext(link.EndlessStream(ctx), v2pb.StreamType_STREAM_TYPE_SSH, nil, "ssh-"+s.agentID)
 	if err != nil {
 		return streamCut(ctx, err)
 	}

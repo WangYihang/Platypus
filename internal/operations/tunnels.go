@@ -378,7 +378,7 @@ func (t *Tunnel) Serve(ctx context.Context, conn net.Conn, onEnd func(reason str
 	defer moved(nil)
 	go func(ctx context.Context) {
 		select {
-		case <-drain.FromContext(ctx).Expired():
+		case <-drain.FromContext(ctx).Begun():
 			moved(&accessEnd{drain.CloseReason})
 		case <-ctx.Done():
 		}
@@ -609,7 +609,7 @@ func (t *Tunnel) connect(ctx context.Context, c *tunnelConn) (*forward.Conn, str
 		return nil, "", &forward.Refusal{Code: forward.CodeBusy, Message: "the connection cannot be recorded, so it is refused"}
 	}
 	late := time.AfterFunc(tunnelConnectWait, func() { c.cancel(context.DeadlineExceeded) })
-	conn, address, err := forward.Open(ctx, core.Streams(t.sess, authz.AsAgent()), c.host, c.port, grant, "tunnel-"+t.row.ID)
+	conn, address, err := forward.Open(link.EndlessStream(ctx), core.Streams(t.sess, authz.AsAgent()), c.host, c.port, grant, "tunnel-"+t.row.ID)
 	late.Stop()
 	var refusal *forward.Refusal
 	switch {

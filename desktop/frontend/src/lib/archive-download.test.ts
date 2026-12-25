@@ -9,7 +9,11 @@ vi.mock("./auth", () => ({
     getSession: () => ({ serverURL: "https://example.test", sessionToken: "tok" }),
 }));
 
+vi.mock("./transfers", () => ({ listTransfers: vi.fn() }));
+vi.mock("./retryWait", async (original) => ({ ...(await original<object>()), wait: () => Promise.resolve() }));
+
 import { authFetch } from "./auth";
+import { listTransfers } from "./transfers";
 import { downloadArchive } from "./archive-download";
 import { nth } from "@/lib/list";
 
@@ -227,5 +231,47 @@ describe("downloadArchive", () => {
             URL.createObjectURL = origCreate;
             URL.revokeObjectURL = origRevoke;
         }
+    });
+
+    describe("after a broken connection", () => {
+        const opts = { projectId: "p1", agentId: "a1", paths: ["/x"], format: "tar" as const, filename: "x.tar" };
+        const broken = (id: string) =>
+            new Response(
+                new ReadableStream<Uint8Array>({
+                    start: (c) => c.enqueue(new Uint8Array([9, 9])),
+                    pull: (c) => c.error(new TypeError("network error")),
+                }, { highWaterMark: 0 }),
+                { headers: { "X-Transfer-Id": id } },
+            );
+        const listed = (status: string) =>
+            vi.mocked(listTransfers).mockResolvedValue({ items: [{ id: "ft-1", status }] } as Awaited<ReturnType<typeof listTransfers>>);
+
+        it("starts again from the beginning, with nothing of the first try", async () => {
+            const saved = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+            URL.revokeObjectURL = vi.fn();
+            listed("failed");
+            authFetchMock
+                .mockResolvedValueOnce(broken("ft-1"))
+                .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+                .mockResolvedValueOnce(streamFromChunks([new Uint8Array([1, 2, 3])], { "X-Transfer-Id": "ft-2" }));
+            const onWait = vi.fn();
+            expect(await downloadArchive({ ...opts, onWait })).toEqual({ transferId: "ft-2", bytesWritten: 3 });
+            expect((nth(saved.mock.calls, 0)[0] as Blob).size).toBe(3);
+            expect(onWait.mock.calls).toEqual([[true], [false]]);
+        });
+
+        it("does not when somebody canceled it", async () => {
+            listed("canceled");
+            authFetchMock.mockResolvedValueOnce(broken("ft-1"));
+            await expect(downloadArchive(opts)).rejects.toThrow("The download was canceled.");
+            expect(authFetchMock).toHaveBeenCalledOnce();
+        });
+
+        it("gives up after some tries", async () => {
+            listed("failed");
+            authFetchMock.mockImplementation(() => Promise.resolve(broken("ft-1")));
+            await expect(downloadArchive(opts)).rejects.toThrow("network error");
+            expect(authFetchMock).toHaveBeenCalledTimes(4);
+        });
     });
 });

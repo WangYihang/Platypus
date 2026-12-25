@@ -10,6 +10,8 @@ vi.mock("../lib/auth", () => ({
 
 vi.mock("../lib/servers", () => ({ getActiveServerId: () => "s" }));
 
+vi.mock("../lib/transfers", () => ({ listTransfers: vi.fn() }));
+
 import { PickFileToUpload, UploadFile, WriteFile } from "./App.web";
 
 const reply = (bytes: number) => new Response(JSON.stringify({ bytes_written: bytes }), { status: 200 });

@@ -178,7 +178,7 @@ func (d *fileDownload) send(ctx context.Context, file *fileRead, from int64) {
 		}
 		if err != nil {
 			// Before the break, which ends ctx as a client that goes away does.
-			status, reason := statusFromCtx(ctx, storage.TransferStatusFailed), endReason(ctx, err)
+			status, reason := statusFromCtx(ctx, storage.TransferStatusFailed), d.deps.cutReason(ctx, err)
 			breakResponse(c)
 			d.end(c.Request.Context().Err() != nil, status, from, at, reason)
 			return

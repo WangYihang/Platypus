@@ -233,8 +233,8 @@ This is a restart: expect a few seconds of downtime while the new
 container starts (Compose runs one server, so there is nothing to fail
 over to). On `docker compose up` the old container gets SIGTERM and
 drains for up to `PLATYPUS_SHUTDOWN_GRACE` (20 s): in-flight requests
-finish, agents are told to reconnect, and a terminal still open at the
-end is closed with a "connection moved" message (reopen it). Database
+finish and agents are told to reconnect. Open terminals end at once, and
+their tabs offer a new one after the restart. Database
 migrations run at start; `/readyz`, and so the healthcheck, fails until
 they have. Agents reconnect on their own. How to go
 back to an older version, and more, is in [upgrading](upgrading.md).

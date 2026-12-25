@@ -374,6 +374,9 @@ func diskSpaceNeedsUpgrade() *Error {
 func streamCut(ctx context.Context, err error) error {
 	switch cause := context.Cause(ctx); {
 	case cause == nil:
+		if refused := refusal(err); refused != nil {
+			return refused
+		}
 		return &Error{Kind: apierror.CodeUpstream, Msg: "the connection to the agent broke off: " + err.Error(), Err: err}
 	case errors.Is(cause, context.DeadlineExceeded):
 		return &Error{Kind: apierror.CodeTimeout, Msg: "the agent did not answer in time", Err: cause}

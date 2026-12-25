@@ -9,7 +9,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -43,8 +42,8 @@ type HostFiles struct {
 	// call was authorized on.
 	Host    *storage.Host
 	allowed map[v2pb.StreamType]bool
-	sess    *link.Session
-	as      authz.HostUser
+	hostLink
+	as authz.HostUser
 	*hostAccess
 	// StopsOnClose: closing a file or archive stream makes the agent stop
 	// sending at once.
@@ -162,7 +161,7 @@ func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (
 		work = "" // the upload has a row of its own
 	}
 	return &HostFiles{
-		Host: c.Host, allowed: allowed, sess: sess, as: c.hostAs(), hostAccess: s.newHostAccess(c, work),
+		Host: c.Host, allowed: allowed, hostLink: hostLink{s.links, sess, agentID}, as: c.hostAs(), hostAccess: s.newHostAccess(c, work),
 		StopsOnClose: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureFileReadStops),
 	}, nil
 }

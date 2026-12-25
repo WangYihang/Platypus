@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"io"
 	"net/netip"
 	"strings"
@@ -287,13 +288,15 @@ func laterReports(ctx context.Context, stream io.Reader) <-chan *v2pb.DirectRepo
 	return reports
 }
 
+var errAgentGone = errors.New("the agent is gone")
+
 // follow hears the agent until the connection ends, and returns why it did.
 func (r *directRun) follow(ctx context.Context, reports <-chan *v2pb.DirectReport) string {
 	beat := time.NewTicker(directBeat)
 	defer beat.Stop()
 	taken := r.taken // nil for an upload
 	owned := false
-	why, last := "the agent is gone", &v2pb.DirectReport{}
+	why, last := "", &v2pb.DirectReport{}
 	for open := true; open; {
 		select {
 		case rep, ok := <-reports:
@@ -315,8 +318,11 @@ func (r *directRun) follow(ctx context.Context, reports <-chan *v2pb.DirectRepor
 			}
 		}
 	}
-	if last.GetDone() {
+	switch {
+	case last.GetDone():
 		why = "done"
+	case why == "":
+		why = r.deps.cutReason(ctx, errAgentGone)
 	}
 	if r.download {
 		r.finish(ctx, last.GetDone(), why)

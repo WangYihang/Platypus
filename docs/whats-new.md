@@ -48,6 +48,12 @@ Direct copies are off, and tabs appear only once you open a host in one.
   the server. If the direct way breaks, the copy goes on through the server.
 - An admin turns it on, for the server and then for a project. The server still decides who may copy what, and logs each copy.
 
+### Restarts of the server
+
+- A stop no longer waits for open terminals. The tab of a terminal [stays and says why it ended](upgrading.md#what-the-server-does-on-sigterm), and opens a new one
+  once the server and the host are back.
+- [A download in the browser goes on](transfers.md#downloads-that-go-on) after a restart or a broken connection. An archive of a folder starts again.
+
 ## If you know version 1
 
 Version 1 was a reverse shell manager. Version 2 is a different program, for

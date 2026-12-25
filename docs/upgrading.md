@@ -132,22 +132,23 @@ once:
    ends, such as collecting the inventory and installing the system
    plugins, and goes on when they connect again.
 3. It hands its agents over. Each link stops taking new streams, waits
-   for the open ones (an RPC, a terminal, a file transfer) to finish,
+   for the open ones (an RPC, a command, a file transfer) to finish,
    then tells the agent to reconnect within 3 s (a random delay, so a
    replica's agents do not all reconnect at the same moment) and
    closes. Behind a load balancer the agent lands on another replica.
    Requests for an agent in transit wait for it to land instead of
    failing.
-4. In-flight HTTP requests and long-lived streams get up to
+4. What never ends by itself is ended at once: terminals, remote
+   desktops, SSH connections and tunnels, also those that another
+   replica shows for a host of this one. They close with WebSocket code
+   1012 and reason `connection_moved`, and recordings are completed. The
+   tab of a terminal stays, says that the server restarted, and opens a
+   new terminal once the server and the host are back.
+5. In-flight HTTP requests, commands and file transfers get up to
    `--shutdown-grace` (`PLATYPUS_SHUTDOWN_GRACE`, default 20 s) to
-   finish.
-5. Anything still open when the grace ends is closed with a reason. A
-   terminal closes with WebSocket code 1012 and reason
-   `connection_moved`, and the Web UI prints "connection moved: the
-   server is restarting for an upgrade. Reopen the terminal to
-   continue." Reopening it reaches the agent wherever it reconnected.
-   A file transfer cut this way is marked failed with a "connection
-   moved" message; start it again.
+   finish. What is still open then is cut. An upload or download in the
+   browser [goes on](transfers.md#downloads-that-go-on) after the
+   restart, and an archive of a folder starts again.
    Hosts of a [bulk task](hosts.md#bulk-tasks) (a command, an agent
    upgrade, a plugin install) still running then read `unknown`, and a
    retry of the task repeats them; those not started run on another
@@ -180,8 +181,8 @@ sudo systemctl start platypus-server
 ```
 
 Migrations run at start. Agents reconnect within 20 seconds after
-the server answers again. A terminal open during
-the upgrade is closed with the "connection moved" message; reopen it.
+the server answers again. The upgrade ends open terminals; their tabs
+stay, with a button for a new one.
 
 ## From v2.6.0 to v2.7.0
 
@@ -191,6 +192,8 @@ The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one
 
 **Presets and install links** cannot name a secret in `plugin_specs` any more. Take such references out, and fill in the settings of the plugin on the
 host. If a preset still has one, the server makes no install link with it.
+
+**Terminals that are open** can still hold up this upgrade for 20 s, and their tabs close, as v2.6.0 is what stops. From v2.7.0 on they end at once and their tabs stay.
 
 **Direct copies are off.** To use them, turn them on under *Admin → Server settings → Direct copies*, then under *Settings → Direct copies* of the
 project. They need the port of the server open for UDP, [as from v2.5.0](#from-v240-to-v250), or STUN servers in the server settings.

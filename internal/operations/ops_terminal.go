@@ -144,7 +144,7 @@ func (t *Terminal) OpenShell(ctx context.Context, req *v2pb.ProcessOpenRequest) 
 	if err != nil {
 		return nil, err
 	}
-	return core.Streams(t.sess, t.as).OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+t.Host.AgentID)
+	return core.Streams(t.sess, t.as).OpenContext(link.EndlessStream(ctx), v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+t.Host.AgentID)
 }
 
 // hostLink is the link to an agent that a terminal or a desktop runs on.

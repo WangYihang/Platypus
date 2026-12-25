@@ -18,6 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/forward"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/rdp"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -207,7 +208,7 @@ func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter, to Guests) e
 		return &DesktopEnd{Reason: DesktopMistold}
 	}
 	defer d.ds.tunnels.watch(d.poke)()
-	conn, _, err := forward.Open(ctx, core.Streams(d.sess, authz.AsAgent()), "127.0.0.1", d.port, forward.Grant{ThisHost: true}, "desktop-"+d.agentID)
+	conn, _, err := forward.Open(link.EndlessStream(ctx), core.Streams(d.sess, authz.AsAgent()), "127.0.0.1", d.port, forward.Grant{ThisHost: true}, "desktop-"+d.agentID)
 	if err != nil {
 		return d.end(err, err)
 	}

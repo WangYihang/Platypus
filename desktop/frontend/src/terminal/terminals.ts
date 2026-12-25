@@ -19,6 +19,9 @@ export interface ShellContainer {
     name: string;
 }
 
+/** Why a terminal is over whose tab stays. */
+export type Over = "restarted" | "lost" | "notOpened";
+
 export interface ShellEntry {
     id: string;
     projectID: string;
@@ -43,6 +46,10 @@ export interface ShellEntry {
     acts?: ShownAct[];
     /** The user of the host that it runs as, if the role names one. */
     hostUser?: string;
+    /** It has ended, and the tab still shows what it wrote. */
+    over?: Over;
+    /** The id of the first terminal in this tab, if this is a later one. */
+    first?: string;
 }
 
 export interface OpenShellInput {
@@ -94,6 +101,10 @@ interface TerminalsState {
     focus: number;
     openShell: (input: OpenShellInput) => void;
     closeShell: (id: string) => void;
+    // It is over, but its tab stays.
+    endShell: (id: string, over: Over) => void;
+    // Puts a new shell of the same kind into the tab of one that is over.
+    startAgain: (id: string) => void;
     closeAll: () => void;
     activate: (id: string) => void;
     // Shows a part of the dock.
@@ -158,6 +169,15 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
                 maximized: maximized && shows,
             };
         }),
+    endShell: (id, over) => patch(set, id, { over, share: undefined }),
+    startAgain: (id) => {
+        const old = get().shells.find((s) => s.id === id);
+        if (!old?.over) return;
+        const { projectID, host, container, label, shell, first = old.id } = old;
+        const next = `shell-${++counter}`;
+        set(({ shells }) => ({ shells: shells.map((s) => (s === old ? { id: next, first, projectID, host, container, label, shell } : s)) }));
+        get().activate(next);
+    },
     closeAll: () => set({ shells: [], activeID: null, part: "terminal", log: { channel: PREPARATION }, open: false, maximized: false }),
     activate: (id) => set(({ focus }) => ({ activeID: id, part: "terminal", open: true, focus: focus + 1 })),
     // On a phone half of the page would hold six lines.
@@ -195,6 +215,9 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
 function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void, id: string, change: Partial<ShellEntry>) {
     set(({ shells }) => ({ shells: shells.map((s) => (s.id === id ? { ...s, ...change } : s)) }));
 }
+
+/** How many terminals there are to lose. */
+export const running = (s: Pick<TerminalsState, "shells">) => s.shells.filter((shell) => !shell.over).length;
 
 // whyNoTerminal says why the caller cannot open a terminal on host, or
 // nothing when they can.

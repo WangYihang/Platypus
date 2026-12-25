@@ -574,8 +574,8 @@ func TestRollingUpgrade(t *testing.T) {
 	}
 	time.Sleep(300 * time.Millisecond) // steady load before the first replica goes
 
-	// A terminal open on the first replica to go outlives its grace: it
-	// is closed with the "connection moved" reason the UI shows.
+	// A terminal open on the first replica to go is closed with the reason
+	// that the UI has a text for.
 	termClosed := openRUTerminal(t, lb.get(ids[len(ids)-1]), prefix+agents[0].id+"/terminal/ws", token, agents[0].id)
 
 	// Highest ordinal first, as a StatefulSet rolls; each successor must

@@ -86,7 +86,7 @@ func TestOpenContext_CancelledInHeader(t *testing.T) {
 func TestAccept_EndsWithTheSessionOnly(t *testing.T) {
 	client, server := pairedSessions(t)
 	for _, sent := range [][]byte{nil, {0, 0}, {0, 0, 0, 9, 1}, {0xff, 0xff, 0xff, 0xff}, {0, 0, 0, 1, 0xff}} {
-		stream, err := client.OpenRaw()
+		stream, err := client.OpenRaw(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}

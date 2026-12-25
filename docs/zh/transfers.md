@@ -78,8 +78,8 @@
 
 ## 断开后继续下载
 
-用 [Go 客户端](https://github.com/WangYihang/Platypus/blob/main/sdk/go/README.md)下载时，连接中断后会继续下载，在传输列表里仍是同一条记录。
-在浏览器里下载时，中断后只能从头开始。你自己的程序可以这样做：
+用 [Go 客户端](https://github.com/WangYihang/Platypus/blob/main/sdk/go/README.md)下载，或在浏览器里下载单个文件时，
+连接中断或服务端重启后会继续下载，在传输列表里仍是同一条记录。等待期间页面会有提示。文件夹的打包下载会从头开始。你自己的程序可以这样做：
 
 1. 保存第一次响应中的 `X-Transfer-Id` 头。
 2. 连接中断后，再次请求同一个文件，带上这个头和 `Range: bytes=N-`，其中 `N` 是已经收到的字节数。

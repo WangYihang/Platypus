@@ -16,6 +16,7 @@ import { font, palette } from "../layout/theme";
 import { loadFont } from "@/lib/fonts";
 import { cssValue } from "@/lib/cssValue";
 import { readPreference } from "../lib/preferences";
+import { humanizeError } from "../lib/humanizeError";
 import { terminalClosedMessage } from "../lib/terminalClose";
 import { cdCommand, shellName } from "../lib/terminalShells";
 import { touchScroll } from "@/lib/touchScroll";
@@ -51,6 +52,8 @@ interface Props {
     onShellStarted?: (shell: string) => void;
     // onClose gets the close reason (e.g. "shell_failed: …").
     onClose?: (reason?: string) => void;
+    /** There is no terminal, and why is written into its place. */
+    onNotOpened?: () => void;
 }
 
 function gate() {
@@ -62,7 +65,7 @@ function gate() {
 // One <Terminal> per open session tab. Owns the xterm instance and the
 // underlying termID returned from OpenTerminal; reroutes Wails events to
 // xterm.write() and xterm.onData → SendTerminalInput.
-export default function Terminal({ projectID, sessionHash, shellId, focus, host, shell = "", container = "", waits = false, onShellStarted, onClose }: Props) {
+export default function Terminal({ projectID, sessionHash, shellId, focus, host, shell = "", container = "", waits = false, onShellStarted, onClose, onNotOpened }: Props) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const xtermRef = useRef<Xterm | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
@@ -80,6 +83,10 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
     useEffect(() => {
         onShellStartedRef.current = onShellStarted;
     }, [onShellStarted]);
+    const onNotOpenedRef = useRef(onNotOpened);
+    useEffect(() => {
+        onNotOpenedRef.current = onNotOpened;
+    }, [onNotOpened]);
     const { panel, onMessage: onTransfer, stop: stopTransfer, choose: giveToTransfer } = useTransfers(() => xtermRef.current?.focus());
 
     const [ready] = useState(gate);
@@ -236,6 +243,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
                 EventsOn(`terminal:closed:${id}`, (reason?: string) => {
                     stopTransfer();
                     typed.drop();
+                    unfollow?.();
                     xterm.write(terminalClosedMessage(reason));
                     onCloseRef.current?.(reason);
                 });
@@ -257,7 +265,9 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
             })
             .catch((err: unknown) => {
                 typed.drop();
-                xterm.write(`\r\n[${t("terminal:notOpened", { error: String(err) })}]\r\n`);
+                if (cancelled) return;
+                xterm.write(`\r\n[${t("terminal:notOpened", { error: humanizeError(err) })}]\r\n`);
+                onNotOpenedRef.current?.();
             });
 
         return () => {

@@ -85,7 +85,7 @@ func TestShutdownCutsLongStreamsAtTheGrace(t *testing.T) {
 	cut := make(chan time.Duration, 1)
 	start := time.Now()
 	go func() {
-		<-s.Expired() // a terminal closes itself with CloseReason
+		<-s.Expired()
 		cut <- time.Since(start)
 		end()
 	}()
@@ -93,6 +93,23 @@ func TestShutdownCutsLongStreamsAtTheGrace(t *testing.T) {
 	if d := <-cut; d < 300*time.Millisecond || d > 2*time.Second {
 		t.Fatalf("long stream cut after %s; want at the grace", d)
 	}
+}
+
+// A terminal does not end by itself, so nobody waits the grace for it.
+func TestShutdownEndsWhatNeverEndsAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, start := New(), time.Now()
+		end := s.Track()
+		go func() {
+			<-s.Begun()
+			time.Sleep(time.Second) // its recording is closed
+			end()
+		}()
+		s.Shutdown(t.Context(), Plan{Grace: time.Hour})
+		if took := time.Since(start); took < time.Second || took > 2*time.Second {
+			t.Errorf("Shutdown took %s", took)
+		}
+	})
 }
 
 // After a restore the database is closed once Shutdown returns.
@@ -199,6 +216,11 @@ func TestNilStateNeverDrains(t *testing.T) {
 	var s *State
 	s.Begin()
 	s.Expire()
+	select {
+	case <-s.Begun():
+		t.Error("a nil State begins to drain")
+	default:
+	}
 	s.Track()()
 	s.TrackLink()()
 	if s.Draining() || s.IsExpired() || FromContext(context.Background()) != nil {

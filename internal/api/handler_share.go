@@ -265,7 +265,7 @@ func (h *shareHandler) accept(c *gin.Context) (*websocket.Conn, context.Context,
 	ctx, cancel := context.WithCancel(c.Request.Context())
 	dr := drain.FromContext(ctx)
 	untrack := dr.Track()
-	go closeOnDrainExpiry(ctx, ws, dr)
+	go closeOnDrain(ctx, ws, dr)
 	return ws, ctx, func() {
 		cancel()
 		untrack()

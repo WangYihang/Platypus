@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
   "docs/zh/install.md": "6bd4a44f54d8f41b",
   "docs/zh/quickstart.md": "c5bb659d7924b59c",
-  "website/data/changelog.yaml#zh": "d93ef4929a163fb1",
+  "website/data/changelog.yaml#zh": "11e9cd772a8342de",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -166,7 +166,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/configuration.md": {
-    "hash": "226a6bb2540182e6",
+    "hash": "a922cc4269e277ac",
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
@@ -174,11 +174,11 @@
     "date": "2026-12-25"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "df5c2692fd342bdb",
+    "hash": "1b408a1337a69c13",
     "date": "2026-12-25"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "b3e58e9710d7e3d5",
+    "hash": "bc52fdb8cc86f4c8",
     "date": "2026-12-25"
   },
   "docs/zh/hardening.md": {
@@ -302,15 +302,15 @@
     "date": "2026-12-25"
   },
   "docs/zh/transfers.md": {
-    "hash": "7d0bf1388e105e24",
+    "hash": "ac357d03bf312d48",
     "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {
-    "hash": "c4284f824f171106",
+    "hash": "936d830c1e821ba9",
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
-    "hash": "85f393bf0a7750e9",
+    "hash": "c30c70ec36152187",
     "date": "2026-12-25"
   }
 }

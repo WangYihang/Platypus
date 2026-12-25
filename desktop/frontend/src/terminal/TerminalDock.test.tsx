@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -27,7 +28,7 @@ const host = (over: Partial<Host> = {}): Host => ({
     ...over,
 });
 
-const state = vi.hoisted(() => ({ role: "admin" as string | string[], hosts: [] as unknown[], server: "s1", preparation: undefined as unknown, logs: undefined as unknown as (q: HostLogsQuery) => unknown }));
+const state = vi.hoisted(() => ({ role: "admin" as string | string[], hosts: [] as unknown[], server: "s1", line: "connected", onLine: new Set<() => void>(), preparation: undefined as unknown, logs: undefined as unknown as (q: HostLogsQuery) => unknown }));
 vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
     getHost: vi.fn((_: string, id: string) => Promise.resolve(state.hosts.find((h) => (h as Host).id === id) ?? state.hosts[0])),
@@ -50,6 +51,10 @@ vi.mock("@/lib/auth", async (original) => ({
 vi.mock("@/lib/servers", async (original) => ({
     ...(await original<typeof import("@/lib/servers")>()),
     getActiveServerId: () => state.server,
+}));
+vi.mock("@/layout/server-switcher/hooks", async (original) => ({
+    ...(await original<object>()),
+    useConnectionState: () => useSyncExternalStore((fn) => (state.onLine.add(fn), () => state.onLine.delete(fn)), () => state.line),
 }));
 vi.mock("@/layout/ProjectShell", () => {
     const project = { id: "p1", slug: "x", name: "X" };
@@ -106,6 +111,7 @@ beforeEach(() => {
     localStorage.clear();
     events.clear();
     state.role = "admin";
+    state.line = "connected";
     state.hosts = [host()];
     state.preparation = preparation({ state: "none" });
     state.logs = () => logs([]);
@@ -193,6 +199,46 @@ describe("<TerminalDock>", () => {
         expect([...container.querySelectorAll(".xterm")]).toEqual(before);
         expect(CloseTerminal).not.toHaveBeenCalled();
         expect(OpenTerminal).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the tab of a terminal that a restart ended, for a new one once the server is back", async () => {
+        const line = (is: string) =>
+            act(() => {
+                state.line = is;
+                for (const fn of state.onLine) fn();
+            });
+        renderDock();
+        open();
+        await started("t1", "/bin/bash");
+        line("disconnected");
+        act(() => events.get("terminal:closed:t1")?.("connection_moved"));
+        const strip = screen.getByRole("status");
+        expect(strip).toHaveTextContent("The server restarted, which ended this terminal. You can open a new one once the server and the host are back.");
+        const again = within(strip).getByRole("button", { name: "Open a new terminal" });
+        expect(again).toBeDisabled();
+        line("connected");
+        expect(strip).not.toHaveTextContent("once the server");
+
+        fireEvent.click(again);
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(2));
+        expect(screen.getAllByRole("tab", { name: /web-1/ })).toHaveLength(1);
+        expect(screen.queryByRole("status")).toBeNull();
+        // This one breaks without a word, and has nothing to ask about when it is closed.
+        await started("t2", "/bin/bash");
+        act(() => events.get("terminal:closed:t2")?.("connection_lost"));
+        expect(screen.getByRole("status")).toHaveTextContent("The connection to the server broke, which ended this terminal.");
+        await userEvent.click(screen.getByRole("button", { name: "Close terminal web-1" }));
+        expect(useTerminals.getState().shells).toHaveLength(0);
+    });
+
+    it("offers another try when a terminal did not open, and closes the tab of one that ended by itself", async () => {
+        OpenTerminal.mockRejectedValueOnce(new Error("no server"));
+        renderDock();
+        open();
+        fireEvent.click(await screen.findByRole("button", { name: "Open a new terminal" }));
+        await started("t1", "/bin/bash");
+        act(() => events.get("terminal:closed:t1")?.(""));
+        expect(useTerminals.getState().shells).toHaveLength(0);
     });
 
     it("asks before it closes a running shell, and closes when the last one goes", async () => {

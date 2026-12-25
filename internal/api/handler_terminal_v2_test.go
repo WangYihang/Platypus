@@ -654,9 +654,13 @@ func newTerminalOnLink(t *testing.T, agentID string, recheck time.Duration) *ter
 	svc.Register(agentID, agentSess)
 	go func() {
 		for {
-			_, stream, err := peer.Accept()
+			hdr, stream, err := peer.Accept()
 			if err != nil {
 				return
+			}
+			if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LINK_DRAIN {
+				_ = stream.Close()
+				continue
 			}
 			_ = link.WriteFrame(stream, &v2pb.ProcessOpenResponse{Pid: 1}) // then a silent shell
 			go func() {
@@ -694,12 +698,28 @@ func (l *terminalOnLink) wantClose(t *testing.T, code websocket.StatusCode, reas
 	}
 }
 
-// The agent's link is cut while its server drains, before the grace is
-// seen to end: the browser still gets connection_moved, not a dropped
-// connection.
+// A server that stops does not wait for a terminal, and says why it ends.
+func TestTerminalV2_EndsWhenTheServerStops(t *testing.T) {
+	l := newTerminalOnLink(t, "agent-term-stop", time.Hour)
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		l.dr.Shutdown(l.ctx, drain.Plan{Grace: time.Hour, Handover: func(ctx context.Context, by time.Time) {
+			l.svc.Handover(ctx, core.HandoverOptions{IdleBy: by})
+		}})
+	}()
+	l.wantClose(t, drain.CloseCode, drain.CloseReason)
+	<-l.cut
+	<-stopped
+	if l.ctx.Err() != nil {
+		t.Error("the server waited for the terminal")
+	}
+}
+
+// The replica that holds the agent's link stops, not the one with the browser:
+// the browser gets connection_moved, not a dropped connection.
 func TestTerminalV2_LinkCutByDrainSaysMoved(t *testing.T) {
 	l := newTerminalOnLink(t, "agent-term-moved", 10*time.Millisecond)
-	l.dr.Begin()
 	l.sess.BeginMove()
 	_ = l.sess.Close()
 	l.wantClose(t, drain.CloseCode, drain.CloseReason)

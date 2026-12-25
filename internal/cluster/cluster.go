@@ -469,7 +469,9 @@ func (n *Node) agentOpener(agentID string, p storage.AgentPresence) link.StreamO
 }
 
 func (n *Node) openAgentStream(ctx context.Context, addr, agentID string) (io.ReadWriteCloser, error) {
-	st, resp, err := n.pool.open(ctx, addr, request{Op: opAgentStream, AgentID: agentID})
+	st, resp, err := n.pool.open(ctx, addr, request{
+		Op: opAgentStream, AgentID: agentID, Endless: link.IsEndless(ctx), Continuing: link.IsContinuing(ctx),
+	})
 	if err != nil {
 		return nil, err
 	}

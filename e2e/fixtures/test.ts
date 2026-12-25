@@ -106,9 +106,9 @@ function isRecordingOnDisk(m: Capture): boolean {
     return /status of 404/.test(m.text) && /\/recordings\/[^/]+\/download_url$/.test(m.location ?? "");
 }
 
-// Where an upload is, asked before the agent is back.
-function isUploadWaiting(m: Capture): boolean {
-    return /status of 404/.test(m.text) && /\/fs\/uploads\/[^/]+$/.test(m.location ?? "");
+// An upload or a download that goes on, asked for before the agent is back.
+function isTransferWaiting(m: Capture): boolean {
+    return /status of 404/.test(m.text) && /\/fs\/(uploads\/[^/]+$|read\?.*&offset=0&length=0$)/.test(m.location ?? "");
 }
 
 // The checks of a Windows host whose agent is too old for them; the page then
@@ -134,7 +134,7 @@ function isDeletedHost(m: Capture): boolean {
 }
 
 function isIgnored(m: Capture): boolean {
-    return isRecordingOnDisk(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedSettings(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRecordingOnDisk(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isTransferWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedSettings(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

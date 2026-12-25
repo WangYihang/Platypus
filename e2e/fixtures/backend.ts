@@ -26,7 +26,7 @@ const pidFile = (tmpdir: string) => path.join(tmpdir, "e2e-server.pid");
 //   PLATYPUS_DEV           — opts into the on-disk KEK fallback so
 //                             we don't have to mint and feed a real
 //                             one into PLATYPUS_CA_KEK
-export function spawnBackend(tmpdir: string, output: "pipe" | "ignore", stack = STACK): ChildProcess {
+export function spawnBackend(tmpdir: string, output: "pipe" | "ignore", stack = STACK, env: Record<string, string> = {}): ChildProcess {
     const addr = `${BACKEND_HOST}:${backendPort(stack)}`;
     const backend = spawn(SERVER_BINARY, [], {
         cwd: tmpdir,
@@ -40,6 +40,7 @@ export function spawnBackend(tmpdir: string, output: "pipe" | "ignore", stack = 
             PLATYPUS_METRICS_LISTEN: `${BACKEND_HOST}:${9464 + stack}`,
             PLATYPUS_DATA_DIR: tmpdir,
             PLATYPUS_DEV: "1",
+            ...env,
         },
     });
     if (backend.pid) writeFileSync(pidFile(tmpdir), String(backend.pid));
@@ -51,8 +52,23 @@ export function killBackend(tmpdir = process.env.PLATYPUS_E2E_TMPDIR!): void {
     process.kill(Number(readFileSync(pidFile(tmpdir), "utf8")), "SIGKILL");
 }
 
+/** Stops the server as an update does, and says how many milliseconds that took. */
+export async function stopBackend(): Promise<number> {
+    const pid = Number(readFileSync(pidFile(process.env.PLATYPUS_E2E_TMPDIR!), "utf8"));
+    const began = Date.now();
+    process.kill(pid, "SIGTERM");
+    for (;;) {
+        try {
+            process.kill(pid, 0);
+        } catch {
+            return Date.now() - began;
+        }
+        await new Promise((r) => setTimeout(r, 20));
+    }
+}
+
 /** Starts it again on the data it had. */
-export async function restartBackend(): Promise<void> {
-    spawnBackend(process.env.PLATYPUS_E2E_TMPDIR!, "ignore").unref();
+export async function restartBackend(env: Record<string, string> = {}): Promise<void> {
+    spawnBackend(process.env.PLATYPUS_E2E_TMPDIR!, "ignore", STACK, env).unref();
     await waitForBackend(backendURL);
 }

@@ -1,7 +1,12 @@
 // What the pages do with a host's files and terminals, over REST and WebSocket, in the
 // browser and in the desktop app. The session is that of lib/auth.
 
+import { toast } from "sonner";
+
+import { fileBlob } from "@/lib/file-download";
+import { getActiveServerId } from "@/lib/servers";
 import { whileDownloading } from "@/lib/staleCode";
+import { CONNECTION_LOST } from "@/lib/terminalClose";
 import { authFetch, authJSON, getSession } from "../lib/auth";
 import { foreignPage } from "../lib/liveConnections";
 import type { SendTransfer } from "../terminal/transfer";
@@ -127,6 +132,15 @@ export async function DownloadFile(
     return whileDownloading(() => downloadFile(projectID, sessionHash, remotePath, localPath));
 }
 
+/** Says that a download waits for the server, until it goes on or fails. */
+function tellWaiting(text: "common:download.goesOn" | "common:download.startsAgain", name: string) {
+    const id = `download-waits:${++uploadCounter}`;
+    return (waits: boolean) => {
+        if (waits) toast.loading(t(text, { name }), { id });
+        else toast.dismiss(id);
+    };
+}
+
 async function downloadFile(projectID: string, sessionHash: string, remotePath: string, localPath: string): Promise<void> {
     const name = pendingDownloadNames.get(localPath) || "download.bin";
     pendingDownloadNames.delete(localPath);
@@ -135,8 +149,9 @@ async function downloadFile(projectID: string, sessionHash: string, remotePath: 
     // offset=0 & length=0 — the server sets Content-Length on full
     // downloads so the browser gets a proper progress bar.
     const q = new URLSearchParams({ path: remotePath, offset: "0", length: "0" });
-    const r = await apiFetch(fsURL(projectID, sessionHash, `read?${q}`));
-    const blob = await r.blob();
+    const serverId = getActiveServerId();
+    if (!serverId) throw new Error(t("common:error.notLoggedIn"));
+    const blob = await fileBlob(serverId, fsURL(projectID, sessionHash, `read?${q}`), tellWaiting("common:download.goesOn", name));
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -210,6 +225,7 @@ export async function DownloadArchive(
             paths: remotePaths,
             format: normalizeArchiveFormat(requested),
             filename,
+            onWait: tellWaiting("common:download.startsAgain", filename),
         }),
     );
     return transferId;
@@ -747,7 +763,7 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
         terminals.delete(termID);
         // A draining server (#438) closes with 1012 "connection_moved";
         // the reason lets the terminal say so.
-        emitEvent(`terminal:closed:${termID}`, ev.reason);
+        emitEvent(`terminal:closed:${termID}`, ev.reason || (ev.wasClean ? "" : CONNECTION_LOST));
     });
 
     ws.addEventListener("error", () => {

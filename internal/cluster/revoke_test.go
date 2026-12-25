@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -74,10 +75,10 @@ func TestRevocationReachesOtherReplicas(t *testing.T) {
 	other := fakeAgent(t, aLinks, "agent-2")
 
 	bLinks.RevokeAgent("agent-1")
-	if _, err := sess.OpenRaw(); err == nil {
+	if _, err := sess.OpenRaw(context.Background()); err == nil {
 		t.Fatal("agent-1's link on replica a is still open")
 	}
-	if _, err := other.OpenRaw(); err != nil {
+	if _, err := other.OpenRaw(context.Background()); err != nil {
 		t.Fatalf("agent-2's link was closed too: %v", err)
 	}
 }
@@ -93,11 +94,11 @@ func TestCertRevocationReachesOtherReplicas(t *testing.T) {
 	defer untrack()
 
 	bLinks.RevokeCert("p", 8, "agent-1")
-	if _, err := sess.OpenRaw(); err != nil {
+	if _, err := sess.OpenRaw(context.Background()); err != nil {
 		t.Fatalf("revoking serial 8 closed the link that proved serial 7: %v", err)
 	}
 	bLinks.RevokeCert("p", 7, "agent-1")
-	if _, err := sess.OpenRaw(); err == nil {
+	if _, err := sess.OpenRaw(context.Background()); err == nil {
 		t.Fatal("revoking serial 7 left its link open")
 	}
 }
@@ -119,7 +120,7 @@ func TestDisplacedLinkIsKnownOnEveryReplica(t *testing.T) {
 		old := fakeAgent(t, from, "agent-1")
 		time.Sleep(2 * time.Millisecond) // the newer link has a later time
 		fakeAgent(t, to, "agent-1")
-		if _, err := old.OpenRaw(); err == nil {
+		if _, err := old.OpenRaw(context.Background()); err == nil {
 			t.Fatalf("round %d: the older link is still open", i)
 		}
 		for name, links := range all {

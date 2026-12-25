@@ -26,6 +26,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/direct"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -43,6 +44,7 @@ type directEnv struct {
 	srv     *httptest.Server
 	rec     *activity.Recorder
 	cancels *TransferCancelRegistry
+	links   *core.AgentLinkService
 	content []byte
 	dir     string
 	read    atomic.Pointer[v2pb.FileReadRequest] // the last one
@@ -68,6 +70,7 @@ func newDirectEnv(t *testing.T) *directEnv {
 	activity.SetRecorder(e.rec)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 	audit, links := operations.NewTransferAudit(e.rec), core.NewAgentLinkService()
+	e.links = links
 	e.RBAC.accessRecheck = 50 * time.Millisecond
 	e.srv = tlsServer(t, true, func(r *gin.Engine) {
 		RegisterV2FileArchiveRoutes(r, FileArchiveDeps{
@@ -327,6 +330,27 @@ func TestDirectDownloadBreaks(t *testing.T) {
 				t.Error("the connection goes on")
 			}
 		})
+	}
+}
+
+// A server that stops says so, and leaves the download in a state to go on from.
+func TestDirectDownloadWhenTheServerStops(t *testing.T) {
+	e := newDirectEnv(t)
+	id, leave := e.download()
+	i := e.connect("/fs/read/direct?path=/f&transfer=" + id)
+	leave()
+	i.readFrom(t, 0)
+	for !e.cancels.Runs(id) {
+		time.Sleep(time.Millisecond)
+	}
+	sess, _, _ := e.links.GetLocal(e.AgentID)
+	sess.BeginMove()
+	_ = sess.Close()
+	if why := i.ended(t); why != drain.MovedMessage {
+		t.Errorf("the client hears %q", why)
+	}
+	if ft := e.wait(id, storage.TransferStatusFailed); ft.ErrorMessage != drain.MovedMessage {
+		t.Errorf("recorded: %q", ft.ErrorMessage)
 	}
 }
 

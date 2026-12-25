@@ -21,7 +21,7 @@ import {
     reloadWould,
     serverAnswers,
 } from "@/lib/staleCode";
-import { useTerminals } from "@/terminal/terminals";
+import { running, useTerminals } from "@/terminal/terminals";
 import { useT } from "@/i18n";
 
 
@@ -108,7 +108,7 @@ class CodeBoundary extends Component<
 // else says what it would cost.
 function MissingPart({ onRetry, dialog }: { onRetry?: () => void; dialog?: DialogState }) {
     const t = useT();
-    const terminals = useTerminals((s) => s.shells.length);
+    const terminals = useTerminals(running);
     const [waiting, setWaiting] = useState(() => dialog?.open !== false && canReload() && !reloadWould(terminals));
     useEffect(() => {
         if (!waiting) return;
@@ -116,7 +116,7 @@ function MissingPart({ onRetry, dialog }: { onRetry?: () => void; dialog?: Dialo
         void serverAnswers().then((answers) => {
             if (gone) return;
             // Work may have begun in the meantime.
-            if (answers && !reloadWould(useTerminals.getState().shells.length)) reloadForCode();
+            if (answers && !reloadWould(running(useTerminals.getState()))) reloadForCode();
             else setWaiting(false);
         });
         return () => {

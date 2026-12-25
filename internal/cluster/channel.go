@@ -67,6 +67,9 @@ type request struct {
 	Op      string `json:"op"`
 	Origin  string `json:"origin,omitempty"`
 	AgentID string `json:"agent_id,omitempty"`
+	// Endless and Continuing are link.EndlessStream and link.ContinuingStream.
+	Endless    bool `json:"endless,omitempty"`
+	Continuing bool `json:"continuing,omitempty"`
 }
 
 type response struct {
@@ -195,13 +198,17 @@ func (n *Node) serveStream(st net.Conn) {
 
 func (n *Node) serveAgentStream(st net.Conn, req request) {
 	sess, lsid, ok := n.links.GetLocal(req.AgentID)
-	if !ok || sess.Moving() {
+	if !ok || sess.Moving() && !req.Continuing {
 		metrics.ClusterForward("in", "agent_stream", codeNotHere)
 		_ = writeFrame(st, response{Code: codeNotHere, Error: ErrNotHere.Error()})
 		_ = st.Close()
 		return
 	}
-	agent, err := sess.OpenRaw()
+	ctx := context.Background()
+	if req.Continuing {
+		ctx = link.ContinuingStream(ctx)
+	}
+	agent, err := sess.OpenRaw(ctx)
 	if errors.Is(err, link.ErrLinkMoving) {
 		metrics.ClusterForward("in", "agent_stream", codeNotHere)
 		_ = writeFrame(st, response{Code: codeNotHere, Error: ErrNotHere.Error()})
@@ -220,6 +227,18 @@ func (n *Node) serveAgentStream(st net.Conn, req request) {
 		return
 	}
 	metrics.ClusterForward("in", "agent_stream", "ok")
+	done := make(chan struct{})
+	defer close(done)
+	if req.Endless {
+		go func() {
+			select {
+			case <-sess.MoveBegun():
+				link.EndStream(agent)
+				link.EndStream(st)
+			case <-done:
+			}
+		}()
+	}
 	pipe(st, agent)
 }
 
