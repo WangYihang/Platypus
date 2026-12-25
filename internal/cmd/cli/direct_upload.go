@@ -163,15 +163,7 @@ func (u *directUpload) probe(l *directLink, rate float64) bool {
 	}
 	defer func() { _ = s.Close() }()
 	var sent atomic.Int64
-	go func() {
-		zeros := make([]byte, directChunk)
-		for sent.Load() < probeBytes {
-			if n, err := s.Write(zeros); err != nil || n == 0 {
-				return
-			}
-			sent.Add(directChunk)
-		}
-	}()
+	go sendZeros(s, &sent)
 	began, m := time.Now(), meter{}
 	for t := time.NewTicker(directLook); ; {
 		select {
@@ -193,6 +185,17 @@ func (u *directUpload) probe(l *directLink, rate float64) bool {
 		case speed >= 2*direct.Faster*rate || age >= probeSure:
 			return true
 		}
+	}
+}
+
+// sendZeros writes probeBytes to w and counts them.
+func sendZeros(w io.Writer, sent *atomic.Int64) {
+	zeros := make([]byte, directChunk)
+	for sent.Load() < probeBytes {
+		if n, err := w.Write(zeros); err != nil || n == 0 {
+			return
+		}
+		sent.Add(directChunk)
 	}
 }
 

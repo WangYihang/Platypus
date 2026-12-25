@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"crypto/rand"
+	"io"
 	"net/netip"
 	"strings"
 	"sync"
@@ -229,17 +230,7 @@ func (r *directRun) serve(req *v2pb.DirectRequest) {
 		time.AfterFunc(directTakeWait, func() { link.EndStream(stream) })
 	})()
 
-	late := time.AfterFunc(directAgentWait, func() { link.EndStream(stream) })
-	var first v2pb.DirectReport
-	err = link.ReadFrame(stream, &first)
-	late.Stop()
-	if err == nil && first.GetCode() != "" {
-		err = operations.AgentError(first.GetMessage())
-	}
-	var theirs direct.Addresses
-	if err == nil {
-		theirs, err = direct.ParseAddresses(first.GetAddresses().GetSeen(), first.GetAddresses().GetOwn())
-	}
+	first, theirs, err := firstReport(stream)
 	if err != nil {
 		upstreamError(c, "direct connection", err)
 		return
@@ -256,6 +247,28 @@ func (r *directRun) serve(req *v2pb.DirectRequest) {
 	answer.Seen, answer.Own = theirs.For(mine, hostIP).Strings()
 	r.out.send(answer)
 
+	r.deps.directs.add(r)
+	defer r.deps.directs.remove(r)
+	r.out.send(directAnswerJSON{Ended: r.follow(ctx, laterReports(streamCtx, stream))})
+}
+
+// firstReport is what the agent says first: its key and its addresses.
+func firstReport(stream io.ReadWriteCloser) (*v2pb.DirectReport, direct.Addresses, error) {
+	late := time.AfterFunc(directAgentWait, func() { link.EndStream(stream) })
+	defer late.Stop()
+	first := &v2pb.DirectReport{}
+	if err := link.ReadFrame(stream, first); err != nil {
+		return nil, direct.Addresses{}, err
+	}
+	if first.GetCode() != "" {
+		return nil, direct.Addresses{}, operations.AgentError(first.GetMessage())
+	}
+	theirs, err := direct.ParseAddresses(first.GetAddresses().GetSeen(), first.GetAddresses().GetOwn())
+	return first, theirs, err
+}
+
+// laterReports has the reports after the first, and is closed with the stream.
+func laterReports(ctx context.Context, stream io.Reader) <-chan *v2pb.DirectReport {
 	reports := make(chan *v2pb.DirectReport)
 	go func() {
 		defer close(reports)
@@ -266,14 +279,12 @@ func (r *directRun) serve(req *v2pb.DirectRequest) {
 			}
 			select {
 			case reports <- rep:
-			case <-streamCtx.Done():
+			case <-ctx.Done():
 				return
 			}
 		}
 	}()
-	r.deps.directs.add(r)
-	defer r.deps.directs.remove(r)
-	r.out.send(directAnswerJSON{Ended: r.follow(ctx, reports)})
+	return reports
 }
 
 // follow hears the agent until the connection ends, and returns why it did.
@@ -291,15 +302,7 @@ func (r *directRun) follow(ctx context.Context, reports <-chan *v2pb.DirectRepor
 				break
 			}
 			last = rep
-			if to := rep.GetConnected(); to != "" {
-				r.deps.Activity.Access(r.files.Host, "file.direct", r.path, "", map[string]any{"transfer_id": r.id, "address": to})
-			}
-			if rep.GetPosition() > r.at {
-				r.at = rep.GetPosition()
-				if owned {
-					r.progress()
-				}
-			}
+			r.heard(rep, owned)
 			if rep.GetCode() != "" {
 				why = rep.GetMessage()
 			}
@@ -307,12 +310,8 @@ func (r *directRun) follow(ctx context.Context, reports <-chan *v2pb.DirectRepor
 			taken, owned = nil, true
 			r.from = r.ft.BytesTransferred
 		case <-beat.C:
-			if err := r.deps.Direct.Allowed(ctx, r.files.Host); err != nil && ctx.Err() == nil {
+			if err := r.beat(ctx); err != nil {
 				why = err.Error()
-				r.stop()
-			}
-			if ctx.Err() == nil {
-				r.out.send(directAnswerJSON{})
 			}
 		}
 	}
@@ -323,6 +322,34 @@ func (r *directRun) follow(ctx context.Context, reports <-chan *v2pb.DirectRepor
 		r.finish(ctx, last.GetDone(), why)
 	}
 	return why
+}
+
+// heard takes what a report says of the way and of the position.
+func (r *directRun) heard(rep *v2pb.DirectReport, owned bool) {
+	if to := rep.GetConnected(); to != "" {
+		r.deps.Activity.Access(r.files.Host, "file.direct", r.path, "", map[string]any{"transfer_id": r.id, "address": to})
+	}
+	if rep.GetPosition() > r.at {
+		r.at = rep.GetPosition()
+		if owned {
+			r.progress()
+		}
+	}
+}
+
+// beat stops a connection that is no longer allowed, and returns why. Else it
+// shows the client that the server is there.
+func (r *directRun) beat(ctx context.Context) error {
+	err := r.deps.Direct.Allowed(ctx, r.files.Host)
+	if ctx.Err() != nil {
+		return nil
+	}
+	if err != nil {
+		r.stop()
+		return err
+	}
+	r.out.send(directAnswerJSON{})
+	return nil
 }
 
 // progress records how far the download is.

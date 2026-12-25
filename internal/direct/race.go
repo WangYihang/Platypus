@@ -215,12 +215,7 @@ func (r *Race) consider() error {
 	}
 	switch {
 	case r.direct == nil:
-		if s := r.server.speed(Enough); s > 0 {
-			r.rate = s
-		}
-		if r.connected == nil && r.rate > 0 && now.After(r.next) && float64(r.Size-r.At)/r.rate >= Worth.Seconds() {
-			r.try()
-		}
+		r.mayTry(now)
 	case r.server != nil:
 		age, fast := now.Sub(r.direct.began), r.direct.speed(time.Second) >= Faster*r.rate
 		if age >= judge && !fast || age >= raceLimit {
@@ -236,6 +231,16 @@ func (r *Race) consider() error {
 		}
 	}
 	return nil
+}
+
+// mayTry looks for a direct way if the rest takes long enough.
+func (r *Race) mayTry(now time.Time) {
+	if s := r.server.speed(Enough); s > 0 {
+		r.rate = s
+	}
+	if r.connected == nil && r.rate > 0 && now.After(r.next) && float64(r.Size-r.At)/r.rate >= Worth.Seconds() {
+		r.try()
+	}
 }
 
 func (r *Race) try() {

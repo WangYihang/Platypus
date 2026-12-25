@@ -318,6 +318,17 @@ type UploadPart struct {
 	Arrived bool
 }
 
+// fits refuses a part that does not have size bytes, or came directly and has any.
+func (p *UploadPart) fits(size int64) error {
+	switch {
+	case p.Arrived && (p.Length != 0 || p.Digest == nil):
+		return Errorf(apierror.CodeInvalidArgument, "a part that arrived directly has a Content-Digest and no body")
+	case !p.Arrived && p.Length != size:
+		return Errorf(apierror.CodeInvalidArgument, "the part at %d has %d bytes, not %d", p.Offset, size, p.Length)
+	}
+	return nil
+}
+
 // Part takes the part that comes next.
 func (m *FileUploads) Part(ctx context.Context, files *HostFiles, userID string, p UploadPart, body UploadBody) (*UploadStatus, error) {
 	ft, u, err := m.loadOpen(ctx, files.Host, userID, p.ID)
@@ -331,11 +342,8 @@ func (m *FileUploads) Part(ctx context.Context, files *HostFiles, userID string,
 		return nil, wrongPosition(ft, u)
 	}
 	size := min(u.PartSize, ft.TotalBytes-u.Received)
-	if p.Arrived && (p.Length != 0 || p.Digest == nil) {
-		return nil, Errorf(apierror.CodeInvalidArgument, "a part that arrived directly has a Content-Digest and no body")
-	}
-	if !p.Arrived && p.Length != size {
-		return nil, Errorf(apierror.CodeInvalidArgument, "the part at %d has %d bytes, not %d", p.Offset, size, p.Length)
+	if err := p.fits(size); err != nil {
+		return nil, err
 	}
 	chain, err := hex.DecodeString(u.Chain)
 	if err != nil {

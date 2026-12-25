@@ -51,57 +51,69 @@ var ErrNoWay = errors.New("direct: no way between the two networks")
 // many addresses that show only when a packet comes from there.
 const maxTargets = 2 * (maxSeen + maxOwn)
 
+// search is the state of one side while it looks for a way.
+type search struct {
+	*End
+	side   Side
+	secret []byte
+	to     []netip.AddrPort
+	chosen *way // by the client
+}
+
 // punch sends to all addresses until both sides know one way. The packets of
 // one side open its NAT for those of the other.
 func (e *End) punch(ctx context.Context, side Side, m Meeting) (*way, error) {
-	to := m.Peer.all()
-	send := func(kind byte, a netip.AddrPort) { e.send(packet(kind, side, m.Secret), a) }
-	all := func() {
-		for _, a := range to {
-			send(ping, a)
-		}
-	}
-	all()
+	s := &search{End: e, side: side, secret: m.Secret, to: m.Peer.all()}
+	s.pingAll()
 	tick := time.NewTicker(25 * time.Millisecond)
 	defer tick.Stop()
-	var chosen *way // by the client
 	for n := 1; ; {
 		select {
 		case <-ctx.Done():
 			return nil, ErrNoWay
 		case <-tick.C:
-			if chosen != nil {
-				send(use, chosen.to)
+			if s.chosen != nil {
+				s.say(use, s.chosen.to)
 			} else if n < 20 || n%8 == 0 { // fast for half a second, then five a second
-				all()
+				s.pingAll()
 			}
 			n++
 		case p := <-e.in:
 			if !usable(p.from) { // as for the addresses that the server names
 				continue
 			}
-			switch opened(p.b, side, m.Secret) {
-			case ping:
-				send(pong, p.from)
-				if !slices.Contains(to, p.from) && len(to) < maxTargets {
-					to = append(to, p.from)
-					send(ping, p.from)
-				}
-			case pong:
-				if side == Client && chosen == nil {
-					chosen = &way{p.sock, p.from}
-					send(use, p.from)
-				}
-			case use:
-				if side == Host {
-					send(useOK, p.from)
-					return &way{p.sock, p.from}, nil
-				}
-			case useOK:
-				if side == Client {
-					return &way{p.sock, p.from}, nil
-				}
+			if s.hear(opened(p.b, side, m.Secret), p.from, p.sock) {
+				return &way{p.sock, p.from}, nil
 			}
 		}
 	}
+}
+
+func (s *search) say(kind byte, to netip.AddrPort) { s.send(packet(kind, s.side, s.secret), to) }
+
+func (s *search) pingAll() {
+	for _, a := range s.to {
+		s.say(ping, a)
+	}
+}
+
+// hear answers a packet, and reports whether both sides know the way it came.
+func (s *search) hear(kind byte, from netip.AddrPort, sock *socket) bool {
+	switch {
+	case kind == ping:
+		s.say(pong, from)
+		if !slices.Contains(s.to, from) && len(s.to) < maxTargets {
+			s.to = append(s.to, from)
+			s.say(ping, from)
+		}
+	case kind == pong && s.side == Client && s.chosen == nil:
+		s.chosen = &way{sock, from}
+		s.say(use, from)
+	case kind == use && s.side == Host:
+		s.say(useOK, from)
+		return true
+	case kind == useOK && s.side == Client:
+		return true
+	}
+	return false
 }

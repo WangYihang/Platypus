@@ -183,18 +183,7 @@ func (e *End) Addresses(ctx context.Context, servers []string) Addresses {
 func (e *End) askSTUN(ctx context.Context, servers []string) (seen []netip.AddrPort) {
 	ctx, cancel := context.WithTimeout(ctx, stunWait)
 	defer cancel()
-	var to []netip.AddrPort
-	for _, s := range servers {
-		host, port, err := net.SplitHostPort(s)
-		if err != nil {
-			continue
-		}
-		p, _ := net.DefaultResolver.LookupPort(ctx, "udp", port)
-		ips, _ := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-		for _, ip := range ips {
-			to = append(to, netip.AddrPortFrom(ip.Unmap(), uint16(p)))
-		}
-	}
+	to := lookUp(ctx, servers)
 	id, question := stun.Question()
 	open := map[bool]bool{} // by family: asked, and no answer yet
 	for _, a := range to {
@@ -210,16 +199,30 @@ func (e *End) askSTUN(ctx context.Context, servers []string) (seen []netip.AddrP
 				open[a.Addr().Is4()] = false
 			}
 		case <-again.C:
-			for _, a := range to {
-				if open[a.Addr().Is4()] {
-					e.send(question, a)
-				}
+			for _, a := range slices.DeleteFunc(slices.Clone(to), func(a netip.AddrPort) bool { return !open[a.Addr().Is4()] }) {
+				e.send(question, a)
 			}
 		case <-ctx.Done():
 			return seen
 		}
 	}
 	return seen
+}
+
+// lookUp are the addresses of servers, as far as they are known.
+func lookUp(ctx context.Context, servers []string) (to []netip.AddrPort) {
+	for _, s := range servers {
+		host, port, err := net.SplitHostPort(s)
+		if err != nil {
+			continue
+		}
+		p, _ := net.DefaultResolver.LookupPort(ctx, "udp", port)
+		ips, _ := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		for _, ip := range ips {
+			to = append(to, netip.AddrPortFrom(ip.Unmap(), uint16(p)))
+		}
+	}
+	return to
 }
 
 // Conn is a connection between the two sides.

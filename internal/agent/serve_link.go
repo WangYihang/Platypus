@@ -174,24 +174,10 @@ func withLink(ctx, link context.Context) (context.Context, func()) {
 	return ctx, func() { stop(); cancel() }
 }
 
-// dispatchStream handles the server's drain notice, forwarded connections
+// dispatchStream handles the server's notices, forwarded connections, direct ones
 // and the end of the agent, and passes every other stream to dispatchAgentStream.
 func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, deps AgentHandlerDeps) {
-	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LINK_DRAIN && deps.OnDrain != nil {
-		within, reason, err := ReadLinkDrain(hdr, stream)
-		if err != nil {
-			log.Warn("agent: malformed drain notice: %v", err)
-			return
-		}
-		deps.OnDrain(within, reason)
-		return
-	}
-	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS && deps.OnRelayHosts != nil {
-		readNotice(stream, &v2pb.RelayHosts{}, deps.OnRelayHosts)
-		return
-	}
-	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_SERVER_ADDRESSES && deps.OnServerAddresses != nil {
-		readNotice(stream, &v2pb.ServerAddresses{}, func(m *v2pb.ServerAddresses) { deps.OnServerAddresses(m.GetAddresses()) })
+	if takeNotice(hdr, stream, deps) {
 		return
 	}
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_TCP_CONNECT && deps.TCPConnect != nil {
@@ -216,6 +202,26 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 		return
 	}
 	dispatchAgentStream(ctx, hdr, stream, deps)
+}
+
+// takeNotice reads what the server only tells, and reports whether stream was that.
+func takeNotice(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, deps AgentHandlerDeps) bool {
+	switch t := hdr.GetType(); {
+	case t == v2pb.StreamType_STREAM_TYPE_LINK_DRAIN && deps.OnDrain != nil:
+		within, reason, err := ReadLinkDrain(hdr, stream)
+		if err != nil {
+			log.Warn("agent: malformed drain notice: %v", err)
+			return true
+		}
+		deps.OnDrain(within, reason)
+	case t == v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS && deps.OnRelayHosts != nil:
+		readNotice(stream, &v2pb.RelayHosts{}, deps.OnRelayHosts)
+	case t == v2pb.StreamType_STREAM_TYPE_SERVER_ADDRESSES && deps.OnServerAddresses != nil:
+		readNotice(stream, &v2pb.ServerAddresses{}, func(m *v2pb.ServerAddresses) { deps.OnServerAddresses(m.GetAddresses()) })
+	default:
+		return false
+	}
+	return true
 }
 
 // readNotice gives take the message m, the only one of stream.
