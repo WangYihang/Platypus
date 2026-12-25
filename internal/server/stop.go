@@ -16,6 +16,9 @@ import (
 // puts right, as after a crash.
 const (
 	stopRest = 15 * time.Second
+	// logFirst is for the rows that wait at the beginning: nobody else has them,
+	// and the end of hundreds of links leaves little processor time.
+	logFirst = 2 * time.Second
 	// afterDrain is for all behind the drain, which closes the sessions.
 	afterDrain = 5 * time.Second
 	// afterSteps is for the activity log. Its writer works all the time, so it
@@ -32,6 +35,7 @@ const (
 // stopping is what a server does when it stops.
 type stopping struct {
 	grace time.Duration
+	flush func(context.Context) // writes what waits for the activity log
 	drain func(context.Context)
 	steps []func(context.Context) // side by side
 	log   func(context.Context)   // writes the activity log
@@ -45,6 +49,7 @@ func (s stopping) run(start time.Time) {
 		defer cancel()
 		drain.Within(ctx, do)
 	}
+	step(s.grace+stopRest-logFirst, s.flush)
 	step(afterDrain, s.drain)
 	step(afterSteps, func(ctx context.Context) {
 		var wg sync.WaitGroup

@@ -37,7 +37,7 @@ func TestAStopEndsInTime(t *testing.T) {
 				defer state.Track()()
 				defer state.TrackLink()()
 				stopping{
-					grace: grace,
+					grace: grace, flush: turn("activities first"),
 					drain: func(ctx context.Context) {
 						state.Shutdown(ctx, drain.Plan{
 							Grace: grace, Begin: hang, Ended: turn("sessions"),
@@ -52,7 +52,7 @@ func TestAStopEndsInTime(t *testing.T) {
 				}
 				mu.Lock()
 				defer mu.Unlock()
-				for _, name := range []string{"sessions", "recordings", "usage", "activities"} {
+				for _, name := range []string{"activities first", "sessions", "recordings", "usage", "activities"} {
 					if had[name] < 2*time.Second {
 						t.Errorf("%s had %s", name, had[name])
 					}
@@ -68,7 +68,7 @@ func TestALateStopSkipsWhatIsLeft(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 		slow := func(ctx context.Context) { <-ctx.Done() }
-		stopping{drain: slow, steps: []func(context.Context){slow}, log: slow}.run(start.Add(-time.Minute))
+		stopping{flush: slow, drain: slow, steps: []func(context.Context){slow}, log: slow}.run(start.Add(-time.Minute))
 		if took := time.Since(start); took != 0 {
 			t.Errorf("it took %s", took)
 		}

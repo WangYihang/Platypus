@@ -249,6 +249,23 @@ func TestManyRowsWaitForTheDatabase(t *testing.T) {
 	})
 }
 
+func TestFlushWaitsForTheRows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := &store{fails: 3}
+		r := start(s.write, 10, tryFor)
+		record(r, "a", "bad", "b")
+		began := time.Now()
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		defer cancel()
+		if r.Flush(ctx); time.Since(began) != 200*time.Millisecond {
+			t.Errorf("without the rows it took %s", time.Since(began))
+		}
+		r.Flush(t.Context())
+		s.want(t, "a b")
+		r.Close()
+	})
+}
+
 // The end of the server is no reason to lose rows, as long as there is time.
 func TestTheServerEndsWhileTheDatabaseIsAway(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

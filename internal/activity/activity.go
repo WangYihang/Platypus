@@ -71,6 +71,7 @@ type Recorder struct {
 	write     func(context.Context, []*storage.Activity) error // all or none; nil without a database
 	tryFor    time.Duration
 	queue     chan *storage.Activity
+	left      atomic.Int64  // rows that are neither written nor lost
 	closing   chan struct{} // closed by Close: write what is queued, and end
 	closeOnce sync.Once
 	ctx       context.Context // ends when there is no more time to write
@@ -109,6 +110,7 @@ func (r *Recorder) RecordWithContext(ctx context.Context, in Input) {
 		lost(ev, metrics.ActivityServerEnded, nil)
 		return
 	}
+	r.left.Add(1)
 	select {
 	case r.queue <- ev:
 		return
@@ -119,10 +121,13 @@ func (r *Recorder) RecordWithContext(ctx context.Context, in Input) {
 	select {
 	case r.queue <- ev:
 	case <-full.C:
+		r.left.Add(-1)
 		lost(ev, metrics.ActivityQueueFull, nil)
 	case <-ctx.Done():
+		r.left.Add(-1)
 		lost(ev, metrics.ActivityQueueFull, ctx.Err())
 	case <-r.closing:
+		r.left.Add(-1)
 		lost(ev, metrics.ActivityServerEnded, nil)
 	}
 }
@@ -168,6 +173,22 @@ func (r *Recorder) Time(in Input, fn func() error) error {
 	}
 	r.Record(in)
 	return err
+}
+
+// Flush waits until no row is left to write, or ctx ends.
+func (r *Recorder) Flush(ctx context.Context) {
+	if r == nil {
+		return
+	}
+	t := time.NewTicker(25 * time.Millisecond)
+	defer t.Stop()
+	for r.left.Load() > 0 {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // Close writes what is queued and ends the writer. It may be called again.
@@ -249,6 +270,7 @@ func (r *Recorder) persist(evs []*storage.Activity) {
 		n := min(size, len(evs)-first)
 		timeUp, err := r.try(evs[first : first+n])
 		if err == nil {
+			r.left.Add(-int64(n))
 			late = append(late, evs[:first]...)
 			evs = evs[first+n:]
 			if failed -= first + n; failed <= 0 {
@@ -260,6 +282,7 @@ func (r *Recorder) persist(evs []*storage.Activity) {
 		size, failed = max(1, n/4), n
 		if storage.IsRefused(err) {
 			if n == 1 {
+				r.left.Add(-1)
 				lost(evs[first], metrics.ActivityRefused, err)
 				evs, first = slices.Delete(evs, first, first+1), 0
 			}

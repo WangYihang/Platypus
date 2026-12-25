@@ -56,6 +56,7 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 
 - (server) **A stop always ends in time**: within `PLATYPUS_SHUTDOWN_GRACE` and 17 seconds, before Docker Compose and Kubernetes kill the
   server, even if the database or a connection hangs. On a very busy machine it could take over 100 s, and all sessions stayed open.
+  The reads and writes on a link that ended ran in circles until its connection had closed, and took all processor time.
   Each step has its share of the time now. What a server that was killed left open, the next start closes, and it writes the ends
   of these sessions to the activity log, where they were missing.
 - (server) **The activity log keeps up with hundreds of new hosts.** It fell behind by hundreds of rows, for which a stop had no time.

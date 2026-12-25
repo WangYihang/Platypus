@@ -239,8 +239,10 @@ func Run(cfg *config.Options) {
 	// links handed over (to the other replicas with --cluster), and
 	// in-flight requests, terminals and transfers get --shutdown-grace
 	// before what is left is closed with a "connection moved" reason.
+	cl.dr.Begin()
 	stopping{
 		grace: cfg.ShutdownGrace,
+		flush: activity.GetRecorder().Flush,
 		drain: func(ctx context.Context) { cl.shutdown(ctx, httpSrv, cfg.ShutdownGrace) },
 		steps: []func(context.Context){
 			recMgr.Wait, // summaries and uploads that are under way
