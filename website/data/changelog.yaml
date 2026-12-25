@@ -10,6 +10,38 @@ versions:
     slug: next
     en:
       new:
+        - "[How the network changed](docs/hosts.md#the-network-in-the-past): go back in the topology to when hosts went offline, play it, and read in words what happened and why."
+        - "[When a disk will be full](docs/hosts.md#when-a-disk-will-be-full): a host says it for a disk that has grown steadily. A new rule alerts 7 days before, and the weekly summary lists these disks."
+        - "After a stop of the server, the topology shows hosts as reconnecting and not as offline."
+      upgrade:
+        - "Look at Account → Tokens before the upgrade: a few tokens from before v2.0.0 could do more than their permissions say, and now cannot. Add what they need, or revoke them."
+        - "The new rule for disks that fill up is on in all projects and can alert at once. No channel sends it until you choose the rule there. High usage is on in new projects only."
+        - "The hosts stay enrolled, and their agents reconnect by themselves. The past of the network is kept from the upgrade on."
+        - "With several replicas this is a rolling update from v2.3.0. [The steps](docs/upgrading.md#from-v230-to-v240)."
+      breaking:
+        - "`POST /api/v1/auth/token`, which signed in with the secret of the first start, is gone. Use an [access token](docs/api.md#tokens)."
+        - "A token can do only what its permissions say, on every surface. `scopes_enforced` and the warning `scopes_bind` are gone."
+        - "An agent of v2.4.0 does not run plugins whose signature does not cover `plugin.yaml`."
+        - "The settings `auth.access_token_ttl` and `auth.refresh_token_ttl`, which had no effect, are gone."
+    zh:
+      new:
+        - "[过去的网络](docs/hosts.md#the-network-in-the-past)：在拓扑图中回到主机离线的时间，播放当时的变化，并用文字查看发生了什么、原因是什么。"
+        - "[磁盘什么时候写满](docs/hosts.md#when-a-disk-will-be-full)：磁盘用量稳定增长时，主机页面会显示预计写满的时间。新规则提前 7 天告警，每周摘要也会列出这些磁盘。"
+        - "服务端停止运行后，拓扑图将主机显示为“等待重连”，而不是离线。"
+      upgrade:
+        - "请在升级之前查看“账户 → 令牌”：少数在 v2.0.0 之前创建的令牌，实际权限曾超出它们列出的权限，现在不再如此。请加上所需的权限，或者吊销它们。"
+        - "磁盘即将写满的新规则在所有项目中开启，可能立即出现告警。在渠道里选择这条规则之前，任何渠道都不会发送。“用量过高”只在新建的项目中开启。"
+        - "主机不需要重新注册，agent 会自己重新连接。过去的网络从升级时开始记录。"
+        - "有多个副本时，可以从 v2.3.0 滚动升级。见[操作步骤](docs/upgrading.md#from-v230-to-v240)。"
+      breaking:
+        - "用首次启动的密钥登录的接口 `POST /api/v1/auth/token` 已移除，请改用[访问令牌](docs/api.md#tokens)。"
+        - "在所有接口中，令牌只能进行它列出的操作。`scopes_enforced` 字段和 `scopes_bind` 警告已移除。"
+        - "v2.4.0 的 agent 不再运行签名不包含 `plugin.yaml` 的插件。"
+        - "不起作用的设置 `auth.access_token_ttl` 和 `auth.refresh_token_ttl` 已移除。"
+  - heading: v2.3.0
+    slug: v2.3.0
+    en:
+      new:
         - "[See how a new host is prepared](docs/hosts.md#a-new-host): which parts are ready, the current step and the time left. A terminal that you open too early waits and goes on by itself."
         - "[The big screen](docs/big-screen.md) shows a project in large numbers. A [display on a wall](docs/big-screen.md#a-display-on-a-wall) opens it with a link and does not sign in."
         - "[Channels for all projects](docs/alerts.md#for-all-projects): one place for the hosts, events and alerts of the whole server, with every kind of service."

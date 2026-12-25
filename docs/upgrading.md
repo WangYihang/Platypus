@@ -177,6 +177,31 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
+## From v2.3.0 to v2.4.0
+
+The [usual steps](#upgrading-the-server) are enough, also as a rolling update with several replicas. The hosts stay enrolled, and their agents
+reconnect by themselves. **From v2.2.0** the step [to v2.3.0](#from-v220-to-v230) counts as well: stop all replicas first.
+
+**Old access tokens.** In the REST API, a few tokens made before v2.0.0 could do more than their permissions say. Now each token can do what it
+says, and one without permissions reads only what every signed-in user may. Before the upgrade, look at *Account → Tokens*: v2.3.0 calls them older tokens
+there. Add the permissions that a token needs, or revoke it.
+
+**Gone from the API**: signing in with the secret of the first start (`POST /api/v1/auth/token`), the field `scopes_enforced` of a token and the
+warning `scopes_bind`. A script that signs in like this needs an [access token](api.md#tokens). The secret still makes the first administrator.
+
+**A disk that fills up can alert at once.** The new rule [Disk filling up](alerts.md#rules) is on in all projects. No channel sends these alerts until you
+choose the rule in it. *High usage* is on in new projects only; yours keep what they have.
+
+**The network in the past** begins with the upgrade: from then on the server keeps [through whom each host was connected](hosts.md#the-network-in-the-past). When hosts
+were online is known for the time before, too. Why a host took another way is known once its agent has v2.4.0.
+
+**Old plugins**: an agent of v2.4.0 does not run a plugin whose signature does not cover `plugin.yaml`. Only agents that came from v2.0.0-rc.1 can still have
+one. The server replaces those that belong to it; one of somebody else has to be signed and installed again.
+
+**The database**: migration 000147 adds columns to the table of sessions.
+
+**Back to v2.3.0**: start it on the same database. The old tokens can then do as much as before.
+
 ## From v2.2.0 to v2.3.0
 
 The [usual steps](#upgrading-the-server) are enough with one server, and [one command](#with-one-command) does them. The agents go on working as they are.
