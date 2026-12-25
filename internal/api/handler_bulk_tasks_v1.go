@@ -99,7 +99,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore"
+// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       script_id query string false "only the runs of this script"
 // @Param       limit  query int    false "page size (default 50, max 200)"

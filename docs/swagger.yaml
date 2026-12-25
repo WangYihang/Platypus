@@ -6911,6 +6911,8 @@ definitions:
         - ssh_key_add
         - ssh_key_remove
         - ssh_key_restore
+        - file_send
+        - file_restore
         type: string
       user_id:
         type: string
@@ -23955,7 +23957,7 @@ paths:
         x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
       - description: 'only these kinds, separated by commas: exec, connect_check,
           agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install,
-          ssh_key_add, ssh_key_remove, ssh_key_restore'
+          ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore'
         in: query
         name: kind
         type: string

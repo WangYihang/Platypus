@@ -9791,7 +9791,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore",
                         "name": "kind",
                         "in": "query"
                     },
@@ -38206,7 +38206,9 @@
                         "package_install",
                         "ssh_key_add",
                         "ssh_key_remove",
-                        "ssh_key_restore"
+                        "ssh_key_restore",
+                        "file_send",
+                        "file_restore"
                     ]
                 },
                 "user_id": {

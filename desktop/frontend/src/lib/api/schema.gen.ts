@@ -3942,7 +3942,7 @@ export interface HostWorkItem {
     /** TaskID is there only for who may open the task. */
     task_id?: string;
     /** TaskKind is what a task does. */
-    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore";
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore";
     user_id: string;
     /** Username is empty for a user that was deleted. */
     username: string;

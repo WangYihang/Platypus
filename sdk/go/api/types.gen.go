@@ -3752,7 +3752,7 @@ type HostWorkItem struct {
 	// TaskID is there only for who may open the task.
 	TaskID string `json:"task_id,omitzero"`
 	// TaskKind is what a task does.
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
 	TaskKind string `json:"task_kind,omitzero"`
 	UserID   string `json:"user_id"`
 	// Username is empty for a user that was deleted.

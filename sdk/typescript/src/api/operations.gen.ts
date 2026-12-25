@@ -3438,7 +3438,7 @@ export interface BulkTaskHostsQuery {
 
 /** What bulkTaskList can be asked for. */
 export interface BulkTaskListQuery {
-    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore */
+    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore */
     kind?: string;
     /** unfinished tasks only */
     active?: boolean;
