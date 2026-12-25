@@ -94,12 +94,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -108,7 +108,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "4 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -157,13 +157,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "7 % memory"
+          "detail": "10 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "60a4f5eb1965",
       "by": "website/scripts/test-platforms.ts"
     },
     "alpine": {
@@ -226,7 +226,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "2 processes",
+          "detail": "1 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -260,12 +260,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -323,13 +323,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "8 % memory"
+          "detail": "10 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "60a4f5eb1965",
       "by": "website/scripts/test-platforms.ts"
     },
     "rhel": {
@@ -392,7 +392,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "1 processes",
+          "detail": "2 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -426,12 +426,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -450,7 +450,7 @@
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
-          "detail": "43 items",
+          "detail": "75 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-pkg-linux": {
@@ -489,13 +489,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "8 % memory"
+          "detail": "9 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "60a4f5eb1965",
       "by": "website/scripts/test-platforms.ts"
     },
     "fedora": {
@@ -592,12 +592,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -655,13 +655,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "8 % memory"
+          "detail": "9 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "60a4f5eb1965",
       "by": "website/scripts/test-platforms.ts"
     },
     "suse": {
@@ -758,12 +758,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -772,7 +772,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "4 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -826,8 +826,8 @@
       },
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "60a4f5eb1965",
       "by": "website/scripts/test-platforms.ts"
     },
     "ubuntu": {
@@ -924,12 +924,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -938,7 +938,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "3 connections, 1 listeners",
+          "detail": "2 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -948,7 +948,7 @@
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
-          "detail": "12 items",
+          "detail": "14 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-pkg-linux": {
@@ -987,13 +987,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "9 % memory"
+          "detail": "10 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "60a4f5eb1965",
       "by": "website/scripts/test-platforms.ts"
     },
     "arch": {
@@ -1090,12 +1090,12 @@
         "com.platypus.sys-journald-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.1"
+          "version": "1.1.2"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1114,7 +1114,7 @@
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
-          "detail": "22 items",
+          "detail": "24 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-pkg-linux": {
@@ -1158,8 +1158,8 @@
       },
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "a0597125d58d",
+      "date": "2026-12-25",
+      "commit": "60a4f5eb1965",
       "by": "website/scripts/test-platforms.ts"
     },
     "windows": {
