@@ -69,17 +69,33 @@ It needs `alerts:manage`, as the rest of the dialog, and `inventory:read` and `h
 
 ## The PDF of a mail (proposed)
 
-**Status: built; the look and the texts wait for the owner.** A mail has only the numbers, and a PDF has the whole lists. Without the PDF (switched off, a quiet
+**Status: built; the look and the texts wait for the owner.** A mail has only the numbers and the first three tasks, and a PDF has the whole lists. Without the PDF (switched off, a quiet
 week, or it could not be made) the mail stays as it is now. The other kinds of channels stay as they are.
 
 [The sample](weekly-summary/sample.pdf) has made-up data of 18 hosts.
 
 | | |
 |---|---|
-| The mail | ![Short mail](weekly-summary/mail-short.webp) |
 | Cover, contents | ![Cover](weekly-summary/pdf-1-cover.webp) ![Contents](weekly-summary/pdf-2-contents.webp) |
 | What a manager reads | ![Overview](weekly-summary/pdf-3-overview.webp) |
 | Alerts | ![Alerts by day and rule](weekly-summary/pdf-5-alerts.webp) ![Open alerts, offline hosts, hosts without data](weekly-summary/pdf-6-open.webp) |
+
+### The look of the mail
+
+**Status: built as A, waits for the choice of the owner.** The mails about alerts and the test mail have the same frame.
+
+| | 1440 | 390 |
+|---|---|---|
+| A: as the report | ![A](weekly-summary/mail-a-1440.webp) | ![A](weekly-summary/mail-a-390.webp) |
+| A in dark mode | ![A, dark](weekly-summary/mail-a-1440-dark.webp) | ![A, dark](weekly-summary/mail-a-390-dark.webp) |
+| B: dark head, tiles as boxes | ![B](weekly-summary/mail-b-1440.webp) | ![B](weekly-summary/mail-b-390.webp) |
+| An alert, in the frame of A | ![Alert](weekly-summary/mail-alert-1440.webp) | ![Alert](weekly-summary/mail-alert-390.webp) |
+
+- Tables and inline styles; the two pictures come with the mail (15 kB), so nothing is fetched and nobody learns that it was opened. Without
+  pictures nothing is missing. A test refuses other elements, styles and addresses.
+- Outlook on Windows shows square corners, and its own dark colours, as Gmail does. The tiles are cells of a table there.
+
+### The report
 
 - **What to do first** has six tasks at most: critical alerts, disks from 95%, alerts of severity high, hosts that are offline, other full disks, updates.
 - **Changes** need nothing new in the database: the alerts of the week before and the use of a disk 7 days ago are there already.
