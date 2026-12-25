@@ -744,14 +744,6 @@ export class Operations {
     }
 
     /**
-     * Exchange secret for token
-     * First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
-     */
-    exchangeToken(body: t.TokenRequest): Promise<t.TokenResponse> {
-        return this.#http.json("POST", `/api/v1/auth/token`, { body });
-    }
-
-    /**
      * Run a command on a host
      * Runs one command and waits for it. Answers 200 when it ran, with its
      * exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for

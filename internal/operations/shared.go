@@ -194,9 +194,6 @@ func (v *Viewer) typing(ctx context.Context) (*hostAccess, error) {
 	action, kind, rule := v.toType(), storage.WorkSharedTerminal, HostUserRuns
 	if v.work.Kind == storage.WorkDesktop {
 		kind, rule = storage.WorkSharedDesktop, HostUserRefused
-		if err := scopeWritten(&v.caller.Principal, action); err != nil {
-			return nil, err
-		}
 	}
 	as, err := v.s.mayStillUse(ctx, &v.caller, action, v.host)
 	if err != nil {

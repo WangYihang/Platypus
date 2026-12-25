@@ -134,11 +134,6 @@ export interface AccountPATDetail {
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
-    /**
-     * ScopesEnforced is false for an older token, whose scopes count over
-     * MCP only.
-     */
-    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -168,11 +163,6 @@ export interface AccountPATListItem {
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
-    /**
-     * ScopesEnforced is false for an older token, whose scopes count over
-     * MCP only.
-     */
-    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -8175,15 +8165,6 @@ export interface TimelineSource {
     /** SinceUs is how far back it goes, absent when it has nothing. */
     since_us?: number;
     source: "changes" | "logins" | "failed_logins" | "commands" | "connections" | "alerts" | "platypus";
-}
-
-export interface TokenRequest {
-    /** Secret is the value printed at server startup ("API secret: …"). */
-    secret: string;
-}
-
-export interface TokenResponse {
-    token: string;
 }
 
 export interface Tool {

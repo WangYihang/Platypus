@@ -283,8 +283,8 @@ page in memory. Rules:
 - Agents that do not know `order` ignore it and answer in name order
   with a name cursor, without the `order` field. Treat `next_cursor` as
   opaque and loop until it is empty, and the same code works on both,
-  only slower on the old agent. An unchanged cursor is not the end:
-  agents up to 2.0.0-rc.1 give every page the same one. Agents that support it advertise the
+  only slower on the old agent. An unchanged cursor is not the end.
+  Agents that support it advertise the
   `listdir_stream` feature flag; you don't need to require it.
 
 The system plugins' `walk_dir_pages` helper (for example in
@@ -459,7 +459,7 @@ its peer, its process or its file, for days if need be. The limit counts only
 while your method does something other than wait to read or write the stream
 (or relay a process or connection), and starts anew each time data moved. So a
 stream method that computes for `max_invocation_ms` without reading or writing
-is ended. Agents up to v2.0.0-rc.1 ended every stream at `max_invocation_ms`.
+is ended.
 
 **Several instances serve your plugin at once.** The agent compiles
 each plugin once and runs calls and streams on a small pool of wasm

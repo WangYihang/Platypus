@@ -133,9 +133,6 @@ func (s *Service) checkToken(ctx context.Context, c *Call, tokenID string, doc *
 		if err != nil {
 			return err
 		}
-		if !now.ScopesEnforced {
-			out.Warnings = append(out.Warnings, accessdoc.NewProblem("/permissions", accessdoc.CodeScopesBind, ""))
-		}
 		before = rows[0].Document()
 		copied := *now
 		pat = &copied

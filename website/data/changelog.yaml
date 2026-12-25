@@ -245,7 +245,7 @@ versions:
       upgrade:
         - "Back up the database and the key that encrypts the CA (the KEK). There is no way back to the older version without a backup."
         - "Let the first start finish. It changes the database, which took 3 to 8 minutes on SQLite and about 1 minute on PostgreSQL with 1,000 hosts and a year of data."
-        - "Replace the agents of v2.0.0-rc.1 within 30 days of their enrollment. They cannot renew their certificates, and most cannot upgrade themselves. On Linux and macOS, [one command on the host](docs/upgrading.md#agents-of-v200-rc1) does it. On Windows, stop the agent and run a new install command."
+        - "Replace the agents of v2.0.0-rc.1 within 30 days of their enrollment. They cannot renew their certificates, and most cannot upgrade themselves. On Linux and macOS, [one command on the host](/docs/v2.2/upgrading/#agents-of-v200-rc1) does it. On Windows, stop the agent and run a new install command."
         - "If the server is behind a reverse proxy, name the proxy with `--trusted-proxy`. The Helm chart does this when an Ingress or HTTPRoute is enabled."
         - "Sign your own plugins again before you upgrade the server, including those in `<data-dir>/system-plugins/`. `platypus-cli plugin sign` now needs `--manifest`."
         - "If you put your own `cert.pem` in the data directory, check that the server still uses it. The older version could replace it."
@@ -270,7 +270,7 @@ versions:
       upgrade:
         - "请先备份数据库和加密 CA 的密钥（KEK）。升级后如需退回旧版本，只能用备份恢复。"
         - "首次启动期间不要停止服务端，此时会变更数据库：在 1,000 台主机、一年数据的条件下，SQLite 耗时 3 到 8 分钟，PostgreSQL 耗时约 1 分钟。"
-        - "v2.0.0-rc.1 的 agent 必须在注册后 30 天内更换。这些 agent 无法续期证书，大多数也无法自动升级。在 Linux 和 macOS 上，[在主机上执行一条命令](docs/upgrading.md#agents-of-v200-rc1)即可更换；在 Windows 上，先停止 agent，再运行新的安装命令。"
+        - "v2.0.0-rc.1 的 agent 必须在注册后 30 天内更换。这些 agent 无法续期证书，大多数也无法自动升级。在 Linux 和 macOS 上，[在主机上执行一条命令](/zh/docs/v2.2/upgrading/#agents-of-v200-rc1)即可更换；在 Windows 上，先停止 agent，再运行新的安装命令。"
         - "如果服务端位于反向代理后面，请用 `--trusted-proxy` 指定代理的地址。使用 Helm chart 并启用了 Ingress 或 HTTPRoute 时会自动设置。"
         - "自行编写的插件必须在升级服务端之前重新签名，包括 `<data-dir>/system-plugins/` 中的插件。`platypus-cli plugin sign` 现在必须带 `--manifest`。"
         - "如果数据目录中有自行提供的 `cert.pem`，请检查服务端是否仍在使用该证书，旧版本可能已将其替换。"

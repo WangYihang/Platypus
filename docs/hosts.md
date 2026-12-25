@@ -455,8 +455,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 
 ### Upgrade agents
 
-Upgrades the chosen agents to the latest version, four at a time. Agents of v2.0.0-rc.1
-[need another way](upgrading.md#agents-of-v200-rc1), and some others
+Upgrades the chosen agents to the latest version, four at a time. Some
 [cannot be upgraded](agent-link.md#reboot-persistence-and-self-upgrade).
 
 Each downloads about 11 MB, or 25 MB when many do it at once. The

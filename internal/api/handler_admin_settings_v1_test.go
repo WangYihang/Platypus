@@ -69,14 +69,14 @@ func TestAdminSettings_UpdatePersistsAndInvalidatesCache(t *testing.T) {
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
 
-	w := probeReqWithPath(r, "PUT", "/api/v1/admin/settings/"+settings.KeyAuthAccessTokenTTL, tok,
+	w := probeReqWithPath(r, "PUT", "/api/v1/admin/settings/"+settings.KeyAuthPATDefaultTTL, tok,
 		map[string]int{"value": 60})
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
 
 	// Registry should reflect the new value immediately.
-	if got := reg.AccessTokenTTL(); got != 60*time.Second {
+	if got := reg.PATDefaultTTL(); got != 60*time.Second {
 		t.Errorf("registry TTL = %v, want 60s", got)
 	}
 }
@@ -116,7 +116,7 @@ func TestAdminSettings_NonAdminForbidden(t *testing.T) {
 		t.Fatalf("GET status=%d", w.Code)
 	}
 
-	w = probeReqWithPath(r, "PUT", "/api/v1/admin/settings/"+settings.KeyAuthAccessTokenTTL, tok,
+	w = probeReqWithPath(r, "PUT", "/api/v1/admin/settings/"+settings.KeyAuthPATDefaultTTL, tok,
 		map[string]int{"value": 60})
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("PUT status=%d", w.Code)
@@ -137,21 +137,21 @@ func TestAdminSettings_ResetRevertsToDefault(t *testing.T) {
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
 
 	// Seed an override.
-	w := probeReqWithPath(r, "PUT", "/api/v1/admin/settings/"+settings.KeyAuthAccessTokenTTL, tok,
+	w := probeReqWithPath(r, "PUT", "/api/v1/admin/settings/"+settings.KeyAuthPATDefaultTTL, tok,
 		map[string]int{"value": 60})
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("precondition set: %d", w.Code)
 	}
-	if reg.AccessTokenTTL() != 60*time.Second {
+	if reg.PATDefaultTTL() != 60*time.Second {
 		t.Fatal("precondition: registry didn't see the override")
 	}
 
 	// Reset drops it.
-	w = probeReqWithPath(r, "DELETE", "/api/v1/admin/settings/"+settings.KeyAuthAccessTokenTTL, tok, nil)
+	w = probeReqWithPath(r, "DELETE", "/api/v1/admin/settings/"+settings.KeyAuthPATDefaultTTL, tok, nil)
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("reset status=%d body=%s", w.Code, w.Body.String())
 	}
-	if got := reg.AccessTokenTTL(); got != settings.DefaultAccessTokenTTL {
-		t.Errorf("after reset = %v, want default %v", got, settings.DefaultAccessTokenTTL)
+	if got := reg.PATDefaultTTL(); got != settings.DefaultPATDefaultTTL {
+		t.Errorf("after reset = %v, want default %v", got, settings.DefaultPATDefaultTTL)
 	}
 }

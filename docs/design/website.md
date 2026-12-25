@@ -138,7 +138,7 @@ From v2.2 on the server carries these guides and shows them under *Help*: `deskt
 
 ## Corrections to the docs of a release
 
-The docs of a release come from its tag, so they do not change. When something in them turns out to be wrong, correct the guide on main and add an entry to `corrections` in `data/docs.yaml`: the `version`, its `pages`, what is wrong in English (`en`) and Chinese (`zh`), and the section on main that has it right (`link`). Each of these pages then shows it at the top, in both languages when the release has no Chinese page. `pnpm check` fails when the release, a page or the section does not exist.
+The docs of a release come from its tag, so they do not change. When something in them turns out to be wrong, correct the guide on main and add an entry to `corrections` in `data/docs.yaml`: the `version`, its `pages`, what is wrong in English (`en`) and Chinese (`zh`), and the section on main that has it right (`link`), or that of a later release (`in`) when main no longer has it. Each of these pages then shows it at the top, in both languages when the release has no Chinese page. `pnpm check` fails when the release, a page or the section does not exist.
 
 ## Chinese
 

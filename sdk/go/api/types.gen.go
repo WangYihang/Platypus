@@ -117,10 +117,7 @@ type AccountPATDetail struct {
 	Revoked       bool               `json:"revoked"`
 	RevokedAt     string             `json:"revoked_at,omitzero"`
 	Scopes        []string           `json:"scopes"`
-	// ScopesEnforced is false for an older token, whose scopes count over
-	// MCP only.
-	ScopesEnforced bool   `json:"scopes_enforced"`
-	TokenID        string `json:"token_id"`
+	TokenID       string             `json:"token_id"`
 }
 
 type AccountPATListItem struct {
@@ -145,10 +142,7 @@ type AccountPATListItem struct {
 	Revoked   bool           `json:"revoked"`
 	RevokedAt string         `json:"revoked_at,omitzero"`
 	Scopes    []string       `json:"scopes"`
-	// ScopesEnforced is false for an older token, whose scopes count over
-	// MCP only.
-	ScopesEnforced bool   `json:"scopes_enforced"`
-	TokenID        string `json:"token_id"`
+	TokenID   string         `json:"token_id"`
 }
 
 type AcknowledgedAlerts struct {
@@ -7734,15 +7728,6 @@ type TimelineSource struct {
 	SinceUs int64 `json:"since_us,omitzero"`
 	// One of: changes, logins, failed_logins, commands, connections, alerts, platypus
 	Source string `json:"source"`
-}
-
-type TokenRequest struct {
-	// Secret is the value printed at server startup ("API secret: …").
-	Secret string `json:"secret"`
-}
-
-type TokenResponse struct {
-	Token string `json:"token"`
 }
 
 type Tool struct {

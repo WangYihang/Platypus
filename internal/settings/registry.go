@@ -73,25 +73,6 @@ func New(db *storage.DB, cfg *config.Options) *Registry {
 // Each accessor does: cache → DB → YAML → hardcoded default. On a
 // cache miss, a cacheEntry is stored so subsequent reads stay hot.
 
-// AccessTokenTTL is retained for backward compat with the admin
-// settings UI. Phase-2 auth uses opaque session tokens whose
-// lifetimes are server-side constants (SessionIdleWindow /
-// SessionHardTTL) — this getter now just surfaces whatever value
-// is in the DB / YAML for display, with no production effect.
-func (r *Registry) AccessTokenTTL() time.Duration {
-	return r.getDuration(KeyAuthAccessTokenTTL, func() time.Duration {
-		return DefaultAccessTokenTTL
-	})
-}
-
-// RefreshTokenTTL is retained for backward compat with the admin
-// settings UI. The session model has no refresh — see AccessTokenTTL.
-func (r *Registry) RefreshTokenTTL() time.Duration {
-	return r.getDuration(KeyAuthRefreshTokenTTL, func() time.Duration {
-		return DefaultRefreshTokenTTL
-	})
-}
-
 // PATDefaultTTL is the TTL embedded in a newly minted PAT when the
 // admin didn't supply one explicitly at install-artifact mint time.
 // Enrollment consults this via the SettingsProvider interface.

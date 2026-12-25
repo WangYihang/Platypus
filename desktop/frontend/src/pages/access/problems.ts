@@ -17,7 +17,7 @@ export const isUnfilled = (p: AccessProblem) => p.code === "missing" || p.code =
 const CODES = [
     "syntax", "too_large", "unknown_field", "duplicate_field", "missing", "wrong_type", "wrong_version", "wrong_kind",
     "bad_text", "bad_slug", "empty", "out_of_range", "nowhere", "unknown_permission", "bad_pattern", "not_held", "server_permission",
-    "unknown_project", "only_new", "bad_address", "other_slug", "scopes_bind", "not_there", "own_admin_roles",
+    "unknown_project", "only_new", "bad_address", "other_slug", "not_there", "own_admin_roles",
 ] as const;
 
 // Values that are words of the server.

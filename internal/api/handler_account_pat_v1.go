@@ -74,9 +74,6 @@ type accountPATListItem struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description,omitempty"`
 	Scopes      []string `json:"scopes"`
-	// ScopesEnforced is false for an older token, whose scopes count over
-	// MCP only.
-	ScopesEnforced bool `json:"scopes_enforced"`
 	// AllProjects: the token works in every project of its owner; else
 	// only in Projects, by their slugs.
 	AllProjects bool     `json:"all_projects"`
@@ -148,22 +145,21 @@ func toAccountPATDetail(p *operations.PATRow) accountPATDetail {
 
 func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 	return accountPATListItem{
-		TokenID:        p.TokenID,
-		Name:           p.Name,
-		Description:    p.Description,
-		Scopes:         orEmpty(p.Scopes), // an old token may have none
-		ScopesEnforced: p.ScopesEnforced,
-		AllProjects:    p.Projects.All,
-		Projects:       p.ProjectSlugs,
-		Addresses:      p.Addresses,
-		CreatedAt:      p.CreatedAt,
-		ExpiresAt:      p.ExpiresAt,
-		LastUsedAt:     p.LastUsedAt,
-		LastUsedIP:     p.LastUsedIP,
-		Revoked:        p.Revoked,
-		RevokedAt:      p.RevokedAt,
-		MCPClient:      p.MCPClient,
-		OldSecret:      toOldSecretJSON(p.PAT),
+		TokenID:     p.TokenID,
+		Name:        p.Name,
+		Description: p.Description,
+		Scopes:      orEmpty(p.Scopes), // an old token may have none
+		AllProjects: p.Projects.All,
+		Projects:    p.ProjectSlugs,
+		Addresses:   p.Addresses,
+		CreatedAt:   p.CreatedAt,
+		ExpiresAt:   p.ExpiresAt,
+		LastUsedAt:  p.LastUsedAt,
+		LastUsedIP:  p.LastUsedIP,
+		Revoked:     p.Revoked,
+		RevokedAt:   p.RevokedAt,
+		MCPClient:   p.MCPClient,
+		OldSecret:   toOldSecretJSON(p.PAT),
 	}
 }
 

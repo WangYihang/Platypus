@@ -13,7 +13,7 @@ import (
 func TestCORSDoesNotAllowCredentials(t *testing.T) {
 	engine := CreateRESTfulAPIServer()
 
-	req, _ := http.NewRequest("OPTIONS", "/api/v1/auth/token", nil)
+	req, _ := http.NewRequest("OPTIONS", "/api/v1/auth/login", nil)
 	req.Header.Set("Origin", "https://example.com")
 	req.Header.Set("Access-Control-Request-Method", "POST")
 	req.Header.Set("Access-Control-Request-Headers", "Authorization,Content-Type")
@@ -30,7 +30,7 @@ func TestCORSDoesNotAllowCredentials(t *testing.T) {
 func TestCORSAllowsWildcardOrigin(t *testing.T) {
 	engine := CreateRESTfulAPIServer()
 
-	req, _ := http.NewRequest("OPTIONS", "/api/v1/auth/token", nil)
+	req, _ := http.NewRequest("OPTIONS", "/api/v1/auth/login", nil)
 	req.Header.Set("Origin", "https://example.com")
 	req.Header.Set("Access-Control-Request-Method", "POST")
 

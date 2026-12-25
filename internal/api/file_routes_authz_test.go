@@ -234,34 +234,21 @@ func TestTransferRoutes_DenialsMatchMiddleware(t *testing.T) {
 	}
 }
 
-// Where a REST caller's token scopes bind: tokens issued since
-// scopes bind on REST are limited there; older tokens keep their
-// owner's access over REST (scopes on MCP only), and a token with no
-// scopes recorded keeps it everywhere.
-func TestRESTPrincipalScopeModes(t *testing.T) {
-	cases := []struct {
-		name        string
-		p           Principal
-		restLimited bool
-		mcpLimited  bool
+// The scopes of a token limit it, also when there are none.
+func TestTokensAreLimitedToTheirScopes(t *testing.T) {
+	all := storage.TokenProjects{All: true}
+	for name, tc := range map[string]struct {
+		p    Principal
+		want bool
 	}{
-		{"session", Principal{UserID: "u", Kind: PrincipalUser, Scopes: []string{"hosts:read"}}, false, false},
-		{"new token", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, Scopes: []string{"hosts:read"}, ScopesEnforced: true}, true, true},
-		{"pre-#441 token", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, Scopes: []string{"hosts:read"}}, false, true},
-		{"token without scopes", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, ScopesEnforced: true}, false, false},
-	}
-	for _, tc := range cases {
-		for _, viaREST := range []bool{true, false} {
-			p := authzPrincipal(&tc.p)
-			p.BindScopes(viaREST)
-			limited := authz.CheckScope(&p, authz.FilesWrite) != nil
-			want := tc.mcpLimited
-			if viaREST {
-				want = tc.restLimited
-			}
-			if limited != want {
-				t.Errorf("%s (rest=%v): limited=%v, want %v", tc.name, viaREST, limited, want)
-			}
+		"session":         {Principal{UserID: "u", Kind: PrincipalUser, Scopes: []string{"hosts:read"}}, true},
+		"token with it":   {Principal{UserID: "u", Kind: PrincipalPATKind, Projects: all, Scopes: []string{"files:write"}}, true},
+		"token without":   {Principal{UserID: "u", Kind: PrincipalPATKind, Projects: all, Scopes: []string{"hosts:read"}}, false},
+		"token with none": {Principal{UserID: "u", Kind: PrincipalPATKind, Projects: all}, false},
+	} {
+		p := authzPrincipal(&tc.p)
+		if got := authz.CheckScope(&p, authz.FilesWrite) == nil; got != tc.want {
+			t.Errorf("%s: allowed=%v, want %v", name, got, tc.want)
 		}
 	}
 }

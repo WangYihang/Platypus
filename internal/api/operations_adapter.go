@@ -26,7 +26,7 @@ func authzPrincipal(p *Principal) authz.Principal {
 		UserID: p.UserID, Username: p.Username, Role: p.Role, TokenID: p.TokenID, MustSetUp: p.MustSetUp,
 	}
 	if p.Kind == PrincipalPATKind {
-		out.SetToken(p.TokenID, p.Scopes, p.ScopesEnforced, p.Projects)
+		out.SetToken(p.TokenID, p.Scopes, p.Projects)
 		out.Secret = p.Secret
 		return out
 	}

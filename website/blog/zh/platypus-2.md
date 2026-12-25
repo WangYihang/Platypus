@@ -40,7 +40,7 @@ Linux 主机还提供[资产清单](../../../docs/host-inventory.md)，包括软
 
 - 先备份数据库和加密 CA 的密钥。没有备份则无法退回 rc.1。
 - 先升级服务端。首次启动时会变更数据库，期间不要停止服务端。在 1,000 台主机、一年数据的测试中，SQLite 耗时 3 到 8 分钟，PostgreSQL 耗时约 1 分钟。
-- 每个 agent 必须在注册后 30 天内更换。rc.1 的 agent 证书有效期仅 30 天且无法续期，而且大多数 agent 在网页上升级（**升级…**）会失败。Linux 和 macOS 可用[升级指南中的命令](../../../docs/upgrading.md#agents-of-v200-rc1)更换；Windows 需先停止 agent，再运行新的安装命令。
+- 每个 agent 必须在注册后 30 天内更换。rc.1 的 agent 证书有效期仅 30 天且无法续期，而且大多数 agent 在网页上升级（**升级…**）会失败。Linux 和 macOS 可用[升级指南中的命令](/zh/docs/v2.2/upgrading/#agents-of-v200-rc1)更换；Windows 需先停止 agent，再运行新的安装命令。
 - 服务端位于反向代理后面时，需要设置 `--trusted-proxy`。使用 Helm chart 并启用了 Ingress 时会自动设置。
 - 读取主机上的文件现在需要 Operator（操作员）角色，Viewer（只读）不再允许。
 - 自行编写的插件必须在升级服务端之前重新签名。

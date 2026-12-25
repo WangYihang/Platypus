@@ -757,12 +757,6 @@ func (c *Client) ExchangeCliCode(ctx context.Context, body *ExchangeCLICodeReque
 	return call[ExchangeCLICodeResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/cli-codes/exchange", body: body})
 }
 
-// ExchangeToken: Exchange secret for token
-// First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
-func (c *Client) ExchangeToken(ctx context.Context, body *TokenRequest) (*TokenResponse, error) {
-	return call[TokenResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/token", body: body})
-}
-
 // Exec: Run a command on a host
 // Runs one command and waits for it. Answers 200 when it ran, with its
 // exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for

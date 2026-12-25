@@ -150,9 +150,8 @@ If somebody may have the secret, let it end at once, or press *End the old secre
 (`DELETE /api/v1/account/pat/{id}/old_secret`). What was opened with it ends too, such as
 a terminal or a tunnel; a bulk task goes on. Two weeks before a token ends, its page
 says so. To renew it, choose another end with the new secret, or send `expires_in_days`,
-1 to 365 from now. Without it the end stays. The old secret never works longer than it
-would have. An [older token](permissions.md#older-tokens), whose scopes do not count everywhere yet, gets a new end only
-after you have saved its permissions once.
+1 to 365 from now. Without it the end stays. A token without permissions gets no new end. The old secret never works longer than it
+would have.
 
 During a rolling update, what the old secret has open on a server of the version before,
 such as `/notify`, stays open until that server is replaced. After a leak, revoke the token.
@@ -331,17 +330,17 @@ long on one host is a *resumable job* (`resumable-jobs`): poll it the same way.
 
 ## What stays stable
 
-The API has the version of the server, which follows
-[semantic versioning](https://semver.org). Within a major version (2.x):
+The API has the version of the server. **As long as version 2 is young, parts of
+the API may go in a minor version**, such as 2.4. The
+[changelog](../CHANGELOG.md) names each of them under *Removed*: read it before
+you upgrade. Apart from what it names:
 
 * A route, its `operationId`, a field, a query parameter or an error code is not
   removed, renamed or given another meaning, and a code keeps its status.
 * A request that works keeps working: a new parameter is optional.
 * There may be **more** at any time: routes, fields, error codes, values of a
   field such as `state`. Ignore what you do not know.
-* What we plan to remove is marked as deprecated in the
-  [changelog](../CHANGELOG.md) and in the API description first, and removed in
-  a later major version at the earliest.
+* A patch version, such as 2.4.1, removes nothing.
 
 **Not promised:** the text in `error` and other text for people, the order of
 JSON fields, the content of a cursor, limits and defaults, the routes that only

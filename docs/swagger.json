@@ -817,7 +817,7 @@
                         }
                     },
                     "409": {
-                        "description": "the token is revoked or expired, or an older one (scopes_enforced is false) was to get a new end",
+                        "description": "the token is revoked or expired",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3553,62 +3553,6 @@
                 ],
                 "x-session-only": true,
                 "x-web-ui": true
-            }
-        },
-        "/api/v1/auth/token": {
-            "post": {
-                "description": "First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "auth"
-                ],
-                "summary": "Exchange secret for token",
-                "operationId": "exchange_token",
-                "parameters": [
-                    {
-                        "description": "Server secret",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tokenRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tokenResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "410": {
-                        "description": "Gone",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    }
-                },
-                "x-example": {
-                    "secret": "the-secret-from-the-data-directory"
-                }
             }
         },
         "/api/v1/display": {
@@ -48658,7 +48602,6 @@
                 "name",
                 "revoked",
                 "scopes",
-                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
@@ -48732,10 +48675,6 @@
                         "type": "string"
                     }
                 },
-                "scopes_enforced": {
-                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
-                    "type": "boolean"
-                },
                 "token_id": {
                     "type": "string"
                 }
@@ -48750,7 +48689,6 @@
                 "name",
                 "revoked",
                 "scopes",
-                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
@@ -48812,10 +48750,6 @@
                     "items": {
                         "type": "string"
                     }
-                },
-                "scopes_enforced": {
-                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
-                    "type": "boolean"
                 },
                 "token_id": {
                     "type": "string"
@@ -53564,30 +53498,6 @@
                 },
                 "target": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget"
-                }
-            }
-        },
-        "internal_api.tokenRequest": {
-            "type": "object",
-            "required": [
-                "secret"
-            ],
-            "properties": {
-                "secret": {
-                    "description": "Secret is the value printed at server startup (\"API secret: …\").",
-                    "type": "string",
-                    "example": "the-secret-from-the-data-directory"
-                }
-            }
-        },
-        "internal_api.tokenResponse": {
-            "type": "object",
-            "required": [
-                "token"
-            ],
-            "properties": {
-                "token": {
-                    "type": "string"
                 }
             }
         },

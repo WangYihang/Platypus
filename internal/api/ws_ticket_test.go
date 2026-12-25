@@ -13,11 +13,11 @@ import (
 // app context. Returns the engine, an Auth, and a valid Bearer token.
 func setupWSRouter(t *testing.T) (*gin.Engine, *Auth, string) {
 	t.Helper()
-	auth := NewAuth()
+	auth, verifier, token := authWithSession(t)
 	r := gin.New()
 	RegisterV1Routes(r, auth)
-	RegisterWebSocketRoutes(r, auth, NewNotifyHub(nil, nil))
-	return r, auth, auth.CreateToken()
+	RegisterWebSocketRoutes(r, auth, NewNotifyHub(nil, verifier.Refresh))
+	return r, auth, token
 }
 
 // TestWSTicketEndpoint_RequiresBearer ensures the ticket-issuing endpoint
@@ -76,8 +76,12 @@ func TestWebSocketAuth_AcceptsBearer(t *testing.T) {
 }
 
 func TestWebSocketAuth_AcceptsValidTicketOnce(t *testing.T) {
-	r, auth, _ := setupWSRouter(t)
-	tk := auth.IssueWSTicket()
+	r, auth, tok := setupWSRouter(t)
+	p, _, err := auth.verifier.Verify(t.Context(), tok, "192.0.2.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk := wsTicketFor(t, auth, p)
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/notify?ticket="+tk, nil)
@@ -103,4 +107,13 @@ func TestWebSocketAuth_RejectsBogusTicket(t *testing.T) {
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("bogus ticket → %d; want 401", w.Code)
 	}
+}
+
+func wsTicketFor(t *testing.T, auth *Auth, p *Principal) string {
+	t.Helper()
+	ticket, err := auth.IssueWSTicketFor(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ticket
 }

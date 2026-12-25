@@ -31,12 +31,8 @@ var (
 	ErrSignatureMismatch = errors.New("plugin: the signature does not match the wasm, or was changed")
 	// ErrManifestChanged: the signature covers another plugin.yaml.
 	ErrManifestChanged = errors.New("plugin: the signature is for another plugin.yaml")
-	// ErrManifestNotSigned: signed the old way, over the wasm only. The
-	// caller decides; VerifyPackage returns the manifest with it.
-	ErrManifestNotSigned = errors.New("plugin: the signature does not cover plugin.yaml")
-	// ErrCommandsNotSigned: the same, for a manifest with fixed commands.
-	// Nobody signed the command lines, so such a package never runs.
-	ErrCommandsNotSigned = errors.New("plugin: the signature does not cover plugin.yaml, which has fixed commands")
+	// ErrManifestNotSigned: signed the old way, over the wasm only.
+	ErrManifestNotSigned = errors.New("plugin: the signature does not cover plugin.yaml; the publisher has to sign the plugin again")
 )
 
 // PackageErrorCode is the install error code of a VerifyPackage error.
@@ -48,7 +44,7 @@ func PackageErrorCode(err error) string {
 		return "signature_mismatch"
 	case errors.Is(err, ErrManifestChanged):
 		return "manifest_changed"
-	case errors.Is(err, ErrManifestNotSigned), errors.Is(err, ErrCommandsNotSigned):
+	case errors.Is(err, ErrManifestNotSigned):
 		return "manifest_not_signed"
 	}
 	return "manifest_invalid"
@@ -71,8 +67,7 @@ func packageComment(m *Manifest, raw []byte) string {
 // VerifyPackage is the one check of a plugin package, for the CLI, the
 // server, the agent and the website: signature (a .minisig file) is by
 // pk and covers both wasm and manifest, and manifest is valid and names
-// pk. A package signed the old way gives its manifest and
-// ErrManifestNotSigned.
+// pk.
 func VerifyPackage(pk minisign.PublicKey, manifest, wasm, signature []byte) (*Manifest, error) {
 	sig, err := LoadSignatureFromBytes(signature)
 	if err != nil {
@@ -87,16 +82,11 @@ func VerifyPackage(pk minisign.PublicKey, manifest, wasm, signature []byte) (*Ma
 	}
 	comment := strings.TrimPrefix(sig.TrustedComment, trustedCommentPrefix)
 	if !strings.HasPrefix(comment, packageCommentPrefix) {
-		if len(m.Capabilities.Commands) > 0 {
-			return nil, ErrCommandsNotSigned
-		}
-		return m, ErrManifestNotSigned
+		return nil, ErrManifestNotSigned
 	}
 	if want := packageComment(m, manifest); comment != want {
 		return nil, fmt.Errorf("%w: it says %q, this file needs %q", ErrManifestChanged, comment, want)
 	}
-	// Not asked of the old way: agents never checked it, and what they
-	// have installed keeps loading.
 	if !KeyIDMatches(m.Signature.KeyID, pk) {
 		return nil, fmt.Errorf("%w: the manifest names %q, the public key is %s", ErrPublisherKeyIDMismatch, m.Signature.KeyID, HumanKeyID(pk))
 	}

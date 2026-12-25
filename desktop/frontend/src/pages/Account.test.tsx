@@ -111,11 +111,11 @@ describe("<Account>", () => {
 
     it("lists where a token works, and links to change it unless it is over", async () => {
         const user = userEvent.setup();
-        const token = { scopes: ["hosts:read"], scopes_enforced: true, all_projects: false, created_at: "2026-04-28T00:00:00Z", expires_at: "2099-01-01T00:00:00Z", revoked: false };
+        const token = { scopes: ["hosts:read"], all_projects: false, created_at: "2026-04-28T00:00:00Z", expires_at: "2099-01-01T00:00:00Z", revoked: false };
         listAccountPATs.mockResolvedValueOnce([
             { ...token, token_id: "pat_a", name: "deploy", projects: ["web", "shop"] },
             { ...token, token_id: "pat_b", name: "lost" },
-            { ...token, token_id: "pat_c", name: "old", all_projects: true, scopes_enforced: false, revoked: true },
+            { ...token, token_id: "pat_c", name: "old", scopes: [], all_projects: true, revoked: true },
         ]);
         renderInRouter(<Account />);
         await user.click(screen.getByRole("tab", { name: /tokens/i }));
@@ -124,7 +124,7 @@ describe("<Account>", () => {
         expect((await row("deploy")).getByRole("link", { name: "Edit deploy" })).toHaveAttribute("href", "/account/tokens/pat_a");
         expect((await row("lost")).getByText("None")).toBeInTheDocument();
         expect((await row("old")).getByText("All")).toBeInTheDocument();
-        expect((await row("old")).getByText(/only over MCP/)).toBeInTheDocument();
+        expect((await row("old")).getByText(/only what every signed-in user may/)).toBeInTheDocument();
         expect((await row("old")).queryByRole("link")).toBeNull();
         expect(screen.getByRole("link", { name: /issue token/i })).toHaveAttribute("href", "/account/tokens/new");
     });

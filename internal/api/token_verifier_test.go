@@ -263,8 +263,6 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 		Projects:   storage.TokenProjects{All: true},
 		CreatedAt:  now,
 		ExpiresAt:  now.Add(24 * time.Hour),
-		// Issued since scopes bind on REST too.
-		ScopesEnforced: true,
 	}
 	if err := db.AuthTokens().CreatePAT(context.Background(), pat); err != nil {
 		t.Fatalf("CreatePAT: %v", err)
@@ -296,11 +294,7 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	if !optoken.HasScope(p.Scopes, optoken.ScopeHostsExec) {
 		t.Errorf("stored scopes not carried: %v", p.Scopes)
 	}
-	if !p.ScopesEnforced {
-		t.Errorf("new PAT not marked ScopesEnforced")
-	}
 	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes, Limits: &p.Projects}
-	ap.BindScopes(true)
 	az := authz.New(db)
 	if _, err := az.Authorize(context.Background(), &ap, authz.HostsExec, authz.Resource{Server: true}); err == nil {
 		t.Errorf("demoted-user PAT still allowed hosts:exec")
@@ -379,7 +373,6 @@ func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 		t.Fatalf("Verify after role edit: reason=%q err=%v p=%v", reason, err, p)
 	}
 	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes, Limits: &p.Projects}
-	ap.BindScopes(false)
 	az := authz.New(db)
 	if _, err := az.Authorize(context.Background(), &ap, authz.RPCInvoke, authz.Resource{Server: true}); err == nil {
 		t.Errorf("PAT still allowed rpc:invoke after role lost it")
