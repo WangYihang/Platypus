@@ -365,6 +365,8 @@ always checked, and a server without STARTTLS gets no mail with `starttls`.
 - Each recipient counts as one mail, and tests count too. At the limit the channel shows until when it waits;
   the alerts come in the next mail.
 - Recipients see each other and are not asked before.
+- **The addresses do not follow the members of the project.** Somebody who leaves it keeps getting the mails, with the PDF of the
+  weekly summary, until an admin removes the address from the channel.
 
 ### Addresses
 
