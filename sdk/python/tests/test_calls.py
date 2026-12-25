@@ -2,6 +2,8 @@
 has to pass."""
 
 import json
+import subprocess
+import sys
 import os
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
@@ -148,3 +150,7 @@ def test_one_tag_is_no_list_of_letters(fake: Fake) -> None:
 
 def test_a_result_does_not_show_the_token(fake: Fake) -> None:
     assert "client" not in repr(host(fake.client)) and "client" not in repr(task(fake.client))
+
+
+def test_the_import_warns_of_nothing() -> None:
+    subprocess.run([sys.executable, "-W", "error", "-c", "import platypus_client"], check=True)
