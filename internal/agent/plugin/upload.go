@@ -184,9 +184,6 @@ func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUp
 	}
 	dir := filepath.Dir(target)
 	d, err := r.startUploadDir(target, req, allow)
-	if req.GetExact() && leadsElsewhere(err) {
-		return nil, errNotExact(target)
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -204,10 +201,7 @@ func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUp
 		PartFile: filepath.Join(dir, ".platypus-upload-"+randomHex()+".part"),
 		Size:     req.GetSize(), PartSize: req.GetPartSize(),
 		Mode: req.GetMode() & uint32(fs.ModePerm), KeepSecs: keepSeconds(req.GetKeepSeconds()),
-		Exact: req.GetExact(), SetMode: req.SetMode,
-	}
-	if o := req.GetOwner(); o != nil {
-		u.SetOwner = &fileOwnerIDs{UID: o.GetUid(), GID: o.GetGid()}
+		Exact: req.GetExact(), SetOwner: ownerIDs(req.GetOwner()), SetMode: req.SetMode,
 	}
 	if u.Mode == 0 {
 		u.Mode = 0o644
@@ -228,7 +222,7 @@ func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUp
 
 // startUploadDir opens the folder of target, and makes it if the upload may.
 func (r *Registry) startUploadDir(target string, req *v2pb.FileUploadOpen, allow allowFunc) (*uploadDir, error) {
-	d, err := openUploadDir(target, allow)
+	d, err := openTargetDir(target, req.GetExact(), allow)
 	if !errors.Is(err, fs.ErrNotExist) || !req.GetMkdirs() {
 		return d, err
 	}
@@ -240,7 +234,16 @@ func (r *Registry) startUploadDir(target string, req *v2pb.FileUploadOpen, allow
 	if err := mkdirChecked(dir, 0o750, true, allow); err != nil {
 		return nil, err
 	}
-	return openUploadDir(target, allow)
+	return openTargetDir(target, req.GetExact(), allow)
+}
+
+// openTargetDir is openUploadDir that says so when exact is what fails.
+func openTargetDir(target string, exact bool, allow allowFunc) (*uploadDir, error) {
+	d, err := openUploadDir(target, allow)
+	if exact && leadsElsewhere(err) {
+		return nil, errNotExact(target)
+	}
+	return d, err
 }
 
 // replaceable is statTarget for the start of an upload: a file that is
@@ -330,6 +333,13 @@ func (u *upload) takeAccess(d *uploadDir, f *os.File, info, old fs.FileInfo) err
 	return nil
 }
 
+func ownerIDs(o *v2pb.FileUploadOwner) *fileOwnerIDs {
+	if o == nil {
+		return nil
+	}
+	return &fileOwnerIDs{UID: o.GetUid(), GID: o.GetGid()}
+}
+
 // ownerOf is nil where there is no file, or the system does not say.
 func ownerOf(info fs.FileInfo) *fileOwnerIDs {
 	if info == nil {
@@ -414,9 +424,7 @@ func (r *Registry) openForStep(id string) (*openUpload, error) {
 	if target != u.Target {
 		return nil, uploadErr("denied", "%s leads to another place now", u.Path)
 	}
-	if o.dir, err = openUploadDir(target, allow); u.Exact && leadsElsewhere(err) {
-		return nil, errNotExact(target)
-	} else if err != nil {
+	if o.dir, err = openTargetDir(target, u.Exact, allow); err != nil {
 		return nil, err
 	}
 	o.part, o.info, err = u.openPart(o.dir)
