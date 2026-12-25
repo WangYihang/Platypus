@@ -2,9 +2,9 @@
 has to pass."""
 
 import json
+import os
 import subprocess
 import sys
-import os
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
