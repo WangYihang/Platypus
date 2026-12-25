@@ -14,7 +14,9 @@ const (
 	// stillFor is how long input may come without a picture.
 	stillFor = 5 * time.Second
 	// takesWithin is how long input then waits for a browser that takes nothing.
-	takesWithin = 30 * time.Second
+	// After a laptop has slept, TCP may take two minutes to send again, and on a
+	// slow line a full buffer takes as long.
+	takesWithin = 5 * time.Minute
 )
 
 // Viewer is a browser that may stop taking what it is sent.

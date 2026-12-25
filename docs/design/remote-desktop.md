@@ -368,7 +368,7 @@ done, before it writes Client Info. The server refuses a Client Info that has on
   0.8 of a processor, with the recording.
 - **Pictures as new as the input** (VNC too), also with a changed browser: with VNC every request
   is for the whole screen, and the server asks itself when input had no picture for 5
-  seconds. When the browser has taken nothing for 5 seconds, input waits; after 30 more the desktop ends.
+  seconds. When the browser has taken nothing for 5 seconds, input waits; after 5 minutes more the desktop ends.
 - **What the server does not understand ends the desktop**: input of an unknown kind, a
   message in parts, a channel, a program to start. Otherwise it would be missing in the
   recording.

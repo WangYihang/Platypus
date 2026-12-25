@@ -30,7 +30,7 @@ func watching(t *testing.T, f func(browser, desktop net.Conn, over <-chan error)
 func gets(t *testing.T, c net.Conn, want ...byte) {
 	t.Helper()
 	got := make([]byte, len(want))
-	_ = c.SetReadDeadline(time.Now().Add(time.Minute))
+	_ = c.SetReadDeadline(time.Now().Add(10 * time.Minute))
 	if _, err := io.ReadFull(c, got); err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("got % x (%v), want % x", got, err, want)
 	}
@@ -75,17 +75,18 @@ func TestInputHasPictures(t *testing.T) {
 	})
 }
 
-// Input waits for a browser that takes no pictures, and then ends it.
+// Input waits for a browser that takes no pictures, also after a laptop has slept,
+// and then ends it.
 func TestInputWaitsForTheBrowser(t *testing.T) {
 	picture := updateOf(rectangle(0, 0, 1, 1, encRaw, 1, 2, 3, 4))
 	watching(t, func(browser, desktop net.Conn, _ <-chan error) {
 		puts(t, desktop, picture...)
 		time.Sleep(stillFor + time.Second)
 		puts(t, browser, pressA...)
-		go func() { time.Sleep(10 * time.Second); gets(t, browser, picture...) }()
+		go func() { time.Sleep(4 * time.Minute); gets(t, browser, picture...) }()
 		begin := time.Now()
 		gets(t, desktop, pressA...)
-		if d := time.Since(begin); d != 10*time.Second {
+		if d := time.Since(begin); d != 4*time.Minute {
 			t.Error("the key waited", d)
 		}
 	})
