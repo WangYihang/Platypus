@@ -18,6 +18,7 @@ const place = (city: string, lon: number, lat: number, hosts: number, online = h
     lat,
     hosts,
     online,
+    alerts: 0,
 });
 // Round numbers around the real places.
 const PLACES = placed([
@@ -37,6 +38,17 @@ describe("the views", () => {
             expect(Math.abs(x)).toBeLessThanOrEqual(size.width / 2);
             expect(Math.abs(y)).toBeLessThanOrEqual(size.height / 2);
         }
+    });
+
+    it("comes close enough to tell apart two places that are near each other", () => {
+        const near = placed([place("Hefei", 117.23, 31.82, 1), place("Wuhu", 118.43, 31.35, 2)]);
+        const view = fit(near.map((p) => ({ at: p.at, weight: p.hosts })), size, false);
+        expect(cluster(near, view.scale)).toHaveLength(2);
+        // In a world of places a chosen one is moved away from its neighbours too.
+        const from = fit(weighted, size, false);
+        const all = PLACES.map((p) => p.at);
+        expect(cluster(PLACES, from.scale)).toHaveLength(3);
+        expect(cluster(PLACES, focus([nth(PLACES, 1).at], from, size, false, all).scale)).toHaveLength(4);
     });
 
     it("turns the globe to where most hosts are, with the far side out of sight", () => {

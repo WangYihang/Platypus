@@ -1,23 +1,24 @@
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { MapPinOff } from "lucide-react";
 
 import { placed } from "@/components/hostmap/cluster";
 import StateView from "@/components/StateView";
-import { Button } from "@/components/ui/button";
-import type { HostPlaces, Project } from "@/lib/api";
-
-import { PlacesList, PlacesLoaded, PlacesMap, type Shown } from "@/pages/fleet/HostPlaces";
 import { t, useT } from "@/i18n";
+import type { HostPlaces, Project } from "@/lib/api";
+import { PlacesLoaded, PlacesMap, type Shown } from "@/pages/fleet/HostPlaces";
+
+import PlacesBeside from "./PlacesBeside";
 
 interface Props {
     project: Project;
+    kind: "flat" | "globe";
     /** Offered where there is no map to show. */
     instead: ReactNode;
 }
 
-// OverviewMap is the map of the hosts in the Overview's card. The list of
-// places is closed until a marker, or the count below the map, opens it.
-export default function OverviewMap({ project, instead }: Props) {
+// OverviewMap is the map of the hosts in the Overview's card, with the places
+// beside it, or below it on a phone.
+export default function OverviewMap({ project, kind, instead }: Props) {
     const t = useT();
     return (
         <PlacesLoaded projectID={project.id} action={instead}>
@@ -31,7 +32,7 @@ export default function OverviewMap({ project, instead }: Props) {
                         action={instead}
                     />
                 ) : (
-                    <MapWithList project={project} data={data} pollMs={pollMs} />
+                    <MapWithList project={project} kind={kind} data={data} pollMs={pollMs} />
                 )
             }
         </PlacesLoaded>
@@ -46,43 +47,21 @@ function whyNowhere({ no_address, unknown }: HostPlaces): string {
     return why.filter(Boolean).join(t("common:space"));
 }
 
-function MapWithList({ project, data, pollMs }: { project: Project; data: HostPlaces; pollMs: number }) {
+function MapWithList({ project, kind, data, pollMs }: { project: Project; kind: "flat" | "globe"; data: HostPlaces; pollMs: number }) {
     const t = useT();
     const places = useMemo(() => placed(data.places), [data.places]);
-    const [shown, setShown] = useState<Shown | null>(null);
-    const map = useRef<HTMLDivElement>(null);
-    const nowhere = data.no_address.hosts + data.unknown.hosts;
-    const close = () => {
-        setShown(null);
-        map.current?.querySelector<HTMLElement>("[role=group]")?.focus();
-    };
+    const [shown, setShown] = useState<Shown>("all");
     return (
-        <div className="relative flex h-full">
-            <div className="flex min-w-0 flex-1 flex-col bg-rail">
-                <div ref={map} className="min-h-0 flex-1">
-                    <PlacesMap places={places} shown={shown ?? "all"} onShow={setShown} pageScrolls />
+        <div className="flex h-full flex-col sm:flex-row">
+            <div className="flex h-68 min-w-0 shrink-0 flex-col bg-rail sm:h-auto sm:flex-1">
+                <div className="min-h-0 flex-1">
+                    <PlacesMap places={places} shown={shown} onShow={setShown} kind={kind} pageScrolls />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5 text-xs text-text-muted">
-                    <span>{t("overview:map.source")}</span>
-                    <Button variant="link" size="xs" className="px-0" onClick={() => setShown("all")}>
-                        {t("overview:map.places", { count: places.length })}
-                        {nowhere > 0 && t("overview:map.nowhere", { count: nowhere })}
-                    </Button>
-                </div>
+                <p className="px-3 py-1.5 text-xs text-text-muted">{t("overview:map.source")}</p>
             </div>
-            {/* Beside the map, or over it on a phone: the card keeps its size. */}
-            {shown && (
-                <PlacesList
-                    project={project}
-                    data={data}
-                    places={places}
-                    pollMs={pollMs}
-                    shown={shown}
-                    onShow={setShown}
-                    onClose={close}
-                    className="absolute inset-0 z-10 overflow-y-auto bg-main sm:static sm:w-72 sm:shrink-0 sm:border-l sm:border-border"
-                />
-            )}
+            <div className="border-t border-border sm:w-76 sm:shrink-0 sm:overflow-y-auto sm:border-t-0 sm:border-l">
+                <PlacesBeside project={project} data={data} places={places} pollMs={pollMs} shown={shown} onShow={setShown} />
+            </div>
         </div>
     );
 }

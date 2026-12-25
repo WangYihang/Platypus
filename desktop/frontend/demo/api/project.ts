@@ -7,6 +7,7 @@ import { world } from "../world/current";
 import { drift, unrest } from "../world/rhythm";
 import { fleet, hostsIn } from "../world/world";
 import { USER, VERSION } from "./about";
+import { current } from "./alerts";
 import { joined } from "./hosts";
 import { HELD, PERMISSIONS } from "./permissions";
 import { places } from "./places";
@@ -69,7 +70,7 @@ export const projectRoutes: Routes = {
     "GET /api/v1/transfers": (): api.TransferListResponse => ({ items: [] }),
     [`GET ${P}/transfers`]: (): api.TransferListResponse => ({ items: [] }),
     [`GET ${P}/hosts/summary`]: ({ at }) => summary(hostsIn(at.project)),
-    [`GET ${P}/hosts/places`]: ({ at }) => places(hostsIn(at.project)),
+    [`GET ${P}/hosts/places`]: ({ at }) => places(hostsIn(at.project), current(at.project).filter((a) => a.state === "open")),
     [`GET ${P}/hosts/pending/count`]: () => ({ pending: 0 }),
     [`GET ${P}/hosts/pending`]: () => ({ hosts: [] }),
     [`GET ${P}/topology`]: topology,

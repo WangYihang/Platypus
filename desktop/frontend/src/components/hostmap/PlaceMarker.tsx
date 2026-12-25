@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
-import { palette } from "@/layout/theme";
+import { markColor, palette } from "@/layout/theme";
 import { cn } from "@/lib/cn";
+import { severityRank, severityTone } from "@/lib/severity";
 
 import type { Cluster } from "./cluster";
 import type { MapEngine } from "./engine";
 import { LABEL_GAP } from "./labels";
-import { hostCount, listed, placeName, placePrecision } from "./placeName";
+import { hostCount, listed, placeName, openAlerts, placePrecision } from "./placeName";
 import { t, useT } from "@/i18n";
 
 /** Pixels across, by the number of hosts. */
@@ -16,14 +17,16 @@ const sizeOf = (hosts: number) => (hosts === 1 ? 14 : Math.min(26 + 4 * Math.log
 export function clusterName(c: Cluster): string {
     const others = c.places.length - 1;
     const place = placeName(c.main);
-    if (others > 0) return listed(t, t("topology:places.andMore", { count: others, place }), hostCount(c));
-    return listed(t, place, placePrecision(c.main), hostCount(c));
+    if (others > 0) return listed(t, t("topology:places.andMore", { count: others, place }), hostCount(c), openAlerts(c));
+    return listed(t, place, placePrecision(c.main), hostCount(c), openAlerts(c));
 }
 
 /**
  * PlaceMarker is a place, or several close together, at its position on
  * the map: a ring that is green for the share of the hosts online and grey
- * for the rest, around their number. The engine moves it.
+ * for the rest, around their number. A badge counts the open alerts, in the
+ * colour of the worst, which the ring has too from medium upwards. The engine
+ * moves it.
  */
 export default function PlaceMarker({
     engine,
@@ -40,9 +43,13 @@ export default function PlaceMarker({
     useT();
     const element = useRef<HTMLDivElement>(null);
     const label = useRef<HTMLSpanElement>(null);
-    const { main, hosts, online } = cluster;
+    const { main, hosts, online, alerts, worst_alert } = cluster;
     const [lon, lat] = main.at;
     const size = sizeOf(hosts);
+    // Further out on a small marker, which it would cover.
+    const badge = hosts === 1 ? 2 : 7;
+    const tone = severityTone(worst_alert ?? "info");
+    const ring = severityRank(worst_alert) >= severityRank("medium") ? markColor(tone) : palette.success;
     useEffect(
         () => engine.add({ at: [lon, lat], element: element.current!, label: label.current!, size, hosts }),
         [engine, lon, lat, size, hosts],
@@ -61,7 +68,7 @@ export default function PlaceMarker({
             )}
             {online > 0 && (
                 <span aria-hidden className="absolute -translate-1/2 motion-reduce:hidden">
-                    <span className="map-pulse block rounded-pill bg-success/40" style={{ width: size, height: size }} />
+                    <span className="map-pulse block rounded-pill opacity-40" style={{ width: size, height: size, background: ring }} />
                 </span>
             )}
             <Button
@@ -77,19 +84,30 @@ export default function PlaceMarker({
                     style={{
                         width: size,
                         height: size,
-                        background: `conic-gradient(${palette.success} ${share}%, ${palette.textMuted} 0)`,
+                        background: `conic-gradient(${ring} ${share}%, ${palette.textMuted} 0)`,
                     }}
                 >
                     <span
                         className={cn(
                             "flex size-full items-center justify-center rounded-pill text-xs font-semibold tabular-nums",
-                            hosts === 1 && online === 1 ? "bg-success" : "bg-main",
+                            hosts === 1 && online === 1 ? "bg-transparent" : "bg-main",
                             online > 0 ? "text-text-primary" : "text-text-muted",
                         )}
                     >
                         {hosts > 1 && hosts}
                     </span>
                 </span>
+                {alerts > 0 && (
+                    <span
+                        className={cn(
+                            "absolute box-content flex h-4 min-w-4 items-center justify-center rounded-pill border-2 border-main px-0.5 text-xs leading-none font-semibold tabular-nums",
+                            tone === "critical" ? "text-on-solid" : "text-brand-fg",
+                        )}
+                        style={{ left: `calc(50% + ${size / 2 - badge}px)`, bottom: `calc(50% + ${size / 2 - badge - 2}px)`, background: markColor(tone) }}
+                    >
+                        {alerts}
+                    </span>
+                )}
             </Button>
             {/* The engine shows it where it has room. */}
             <span

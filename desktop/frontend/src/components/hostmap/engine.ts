@@ -1,7 +1,7 @@
 import { geoInterpolate } from "d3-geo";
 
 import { type Colors, colors, draw } from "./draw";
-import { type Labelled, visibleLabels } from "./labels";
+import { type Labelled, labelTop, visibleLabels } from "./labels";
 import {
     clamp,
     degrees,
@@ -23,6 +23,14 @@ const TURN = radians(4);
 const MOVE_MS = 700;
 /** How often the names are chosen anew while the map moves. */
 const LABEL_MS = 250;
+
+/** Where on the canvas something is already, from its middle. */
+export interface Taken {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+}
 
 /** A marker the engine keeps at its place. */
 export interface Marker {
@@ -50,7 +58,7 @@ export class MapEngine {
     private last = 0;
     private labelling = 0;
     /** The width of the names, measured once. */
-    private readonly widths = new WeakMap<HTMLElement, number>();
+    private readonly widths = new WeakMap<HTMLElement, { text: string; width: number }>();
     private readonly markers = new Set<Marker>();
     private readonly colors: Colors = colors();
     private readonly ctx: CanvasRenderingContext2D | null;
@@ -59,6 +67,8 @@ export class MapEngine {
         private readonly canvas: HTMLCanvasElement,
         private readonly still: boolean,
         private readonly onScale: (scale: number) => void,
+        /** Draws names on the land, where no marker or its name is. */
+        private readonly drawNames?: (ctx: CanvasRenderingContext2D, view: View, size: Size, colors: Colors, taken: Taken[]) => void,
     ) {
         this.ctx = canvas.getContext("2d");
         document.addEventListener("visibilitychange", this.wake);
@@ -82,7 +92,8 @@ export class MapEngine {
     /** add keeps a marker at its place until the returned function runs. */
     add(marker: Marker): () => void {
         this.markers.add(marker);
-        this.place(marker);
+        // The names of the cities make room for it.
+        this.render();
         this.labelSoon(0);
         return () => {
             this.markers.delete(marker);
@@ -138,9 +149,31 @@ export class MapEngine {
 
     private render() {
         if (this.size.width === 0) return;
-        if (this.ctx) draw(this.ctx, this.view, this.size, this.colors);
         for (const m of this.markers) this.place(m);
+        if (this.ctx) {
+            draw(this.ctx, this.view, this.size, this.colors);
+            this.drawNames?.(this.ctx, this.view, this.size, this.colors, this.taken());
+        }
         this.labelSoon(LABEL_MS);
+    }
+
+    /** Where markers and their names are or may be, which the names of cities leave free. */
+    private taken() {
+        return [...this.markers].filter((m) => !m.element.hidden).map(({ at, label, size }) => {
+            const { x, y } = project(this.view, at);
+            const half = Math.max(size, this.measure(label)) / 2;
+            return { left: x - half, right: x + half, top: y + labelTop(size, "above"), bottom: y - labelTop(size, "above") };
+        });
+    }
+
+    /** The width of a name, which changes with its text only. */
+    private measure(label: HTMLElement): number {
+        const text = label.textContent;
+        const known = this.widths.get(label);
+        if (known?.text === text) return known.width;
+        const width = label.offsetWidth;
+        this.widths.set(label, { text, width });
+        return width;
     }
 
     private labelSoon(ms: number) {
@@ -154,13 +187,15 @@ export class MapEngine {
         const inSight: (Labelled & { label: HTMLElement })[] = [];
         for (const { at, element, label, size, hosts } of this.markers) {
             if (element.hidden) continue;
-            const width = this.widths.get(label) ?? label.offsetWidth;
-            this.widths.set(label, width);
             const { x, y } = project(this.view, at);
-            inSight.push({ x, y, size, hosts, width, label, shown: label.style.opacity === "1" });
+            inSight.push({ x, y, size, hosts, width: this.measure(label), label, shown: label.style.opacity === "1" });
         }
         const visible = visibleLabels(inSight);
-        for (const m of inSight) if (m.shown !== visible.has(m)) m.label.style.opacity = m.shown ? "" : "1";
+        for (const m of inSight) {
+            const side = visible.get(m);
+            if (side) m.label.style.top = `${labelTop(m.size, side)}px`;
+            if (m.shown !== !!side) m.label.style.opacity = m.shown ? "" : "1";
+        }
     }
 
     /** place puts a marker where its place is. One that is out of sight is

@@ -9,7 +9,7 @@ import { severityTone, worstSeverity } from "@/lib/severity";
 import { useLiveQueries } from "./live";
 
 const reloadAlerts = (client: QueryClient, projectID: string) =>
-    client.invalidateQueries({ queryKey: qk.alerts(projectID) });
+    Promise.all([qk.alerts(projectID), qk.hostPlaces(projectID)].map((queryKey) => client.invalidateQueries({ queryKey })));
 
 /** useLiveAlerts keeps all that is shown of a project's alerts current. */
 export function useLiveAlerts(projectID: string | undefined) {

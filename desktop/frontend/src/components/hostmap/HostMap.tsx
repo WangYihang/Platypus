@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { usePreference } from "@/lib/preferences";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
+import { drawCities } from "./cities";
 import { type Cluster, cluster, clusterScale, type PlacedHosts } from "./cluster";
 import { MapEngine } from "./engine";
 import PlaceMarker from "./PlaceMarker";
@@ -20,21 +21,25 @@ import { pressed, useOffered } from "@/lib/shortcuts";
  * the places that are open: the map moves to them. onOpen gets the places
  * of the marker that was pressed. With pageScrolls the map is part of a page
  * that scrolls: the wheel zooms it only with ctrl or cmd, and a finger moves
- * it only sideways.
+ * it only sideways. With kind the caller chooses between the two and offers
+ * the choice itself.
  */
 export default function HostMap({
     places,
     selected,
     onOpen,
     pageScrolls = false,
+    kind: given,
 }: {
     places: readonly PlacedHosts[];
     selected: readonly string[];
     onOpen: (places: PlacedHosts[]) => void;
     pageScrolls?: boolean;
+    kind?: "flat" | "globe";
 }) {
     const t = useT();
-    const [kind, setKind] = usePreference("ui.hosts.map");
+    const [preferred, setKind] = usePreference("ui.hosts.map");
+    const kind = given ?? preferred;
     const globe = kind === "globe";
     const still = useMediaQuery("(prefers-reduced-motion: reduce)");
     const frame = useRef<HTMLDivElement>(null);
@@ -48,7 +53,7 @@ export default function HostMap({
     });
 
     useEffect(() => {
-        const e = new MapEngine(canvas.current!, still, (s) => setScale(clusterScale(s)));
+        const e = new MapEngine(canvas.current!, still, (s) => setScale(clusterScale(s)), drawCities);
         const show = ({ width, height }: { width: number; height: number }) => {
             if (width === 0 || height === 0) return;
             const first = e.size.width === 0;
@@ -76,9 +81,10 @@ export default function HostMap({
         if (!engine || (was.open === open && was.globe === globe)) return;
         const all = latest.current.places;
         const points = all.filter((p) => open.split("\n").includes(p.id)).map((p) => p.at);
-        if (points.length > 0) engine.flyTo(focus(points, engine.view, engine.size, globe));
-        else if (was.globe !== globe) engine.flyTo(fit(weighted(all), engine.size, globe));
-    }, [engine, open, globe]);
+        if (points.length > 0) engine.flyTo(focus(points, engine.view, engine.size, globe, all.map((p) => p.at)));
+        // In a small map one would not find back to the others.
+        else if (was.globe !== globe || pageScrolls) engine.flyTo(fit(weighted(all), engine.size, globe));
+    }, [engine, open, globe, pageScrolls]);
 
     const clusters = useMemo(() => cluster(places, scale), [places, scale]);
     useOffered("map.move", "map.zoomIn", "map.zoomOut", "map.whole");
@@ -119,24 +125,26 @@ export default function HostMap({
                         />
                     ))}
             </div>
-            <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
-                aria-label={t("topology:map.projection")}
-                className="absolute top-3 left-3 bg-main"
-                value={kind}
-                onValueChange={(v) => v && setKind(v as typeof kind)}
-            >
-                <ToggleGroupItem value="flat">
-                    <MapIcon />
-                    {t("topology:map.flat")}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="globe">
-                    <Globe />
-                    {t("topology:map.globe")}
-                </ToggleGroupItem>
-            </ToggleGroup>
+            {!given && (
+                <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    aria-label={t("topology:map.projection")}
+                    className="absolute top-3 left-3 bg-main"
+                    value={kind}
+                    onValueChange={(v) => v && setKind(v as typeof kind)}
+                >
+                    <ToggleGroupItem value="flat">
+                        <MapIcon />
+                        {t("topology:map.flat")}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="globe">
+                        <Globe />
+                        {t("topology:map.globe")}
+                    </ToggleGroupItem>
+                </ToggleGroup>
+            )}
             <ZoomButtons
                 all={t("topology:map.showAll")}
                 onZoom={zoomBy}

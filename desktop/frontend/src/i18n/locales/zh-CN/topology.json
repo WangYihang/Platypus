@@ -33,7 +33,8 @@
         "countryOnly": "只能确定国家",
         "cityUnknown": "城市未知",
         "hosts_other": "{{count}} 台主机，{{online}} 台在线",
-        "andMore_other": "{{place}}和另外 {{count}} 个地点"
+        "andMore_other": "{{place}}和另外 {{count}} 个地点",
+        "alerts_other": "{{count}} 条未确认告警，最高级别为{{worst}}"
     },
     "graph": {
         "server": "服务端",
