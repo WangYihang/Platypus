@@ -266,7 +266,8 @@ host then runs as this user, or not at all.
 - **Files on Linux, as the user**: list, read, download, upload, edit, rename and
   delete what the user may, also with `platypus cp` and MCP. New files belong to the user.
 - **Refused**: files on macOS and BSD (`sz` and `rz` in a terminal work there);
-  what changed in watched files, and the space on a disk; services; SSH keys and files to many hosts; saving scripts; plugin methods that do such things.
+  what changed in watched files, and the space on a disk; services; SSH keys and files to many hosts; saving scripts; plugin methods that do such things, the system log, and calls
+  of plugins that are not system plugins.
   `sudo systemctl` in a terminal works if the host allows it.
 - **As without it**: port forwarding, VPN mode, remote desktops, reports, the
   inventory and alerts. Global admins too: their own role counts.

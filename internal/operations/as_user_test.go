@@ -286,11 +286,14 @@ func TestSchedulesRunAsWhoeverSetThem(t *testing.T) {
 }
 
 // With a user of the hosts nobody makes a generic call of a plugin that runs a
-// program or opens a file.
+// program, opens a file or reads the system log, nor one of a plugin that this
+// server does not know.
 func TestPluginCallsWithAHostUser(t *testing.T) {
 	f := newUserAgents(t)
 	for method, refused := range map[string]bool{
 		"sys-process exec": true, "sys-files-read list_dir": true, "sys-systemd-linux unit_action": true, "sys-pkg-linux list_installed": false,
+		"sys-journald-linux query": true, "sys-log-darwin query": true, "sys-log-windows query": true, "disk-monitor read": true,
+		"sys-cron-linux list_cron_jobs": false, "sys-users-linux list_users": false, "sys-net-linux list_listeners": false, "sys-firewall-linux list_firewall_rules": false,
 	} {
 		plugin, m, _ := strings.Cut(method, " ")
 		_, err := f.svc.BulkPluginCall.Do(t.Context(), f.li, &BulkPluginCallRequest{BulkRequest: BulkRequest{Project: "A", Agents: agentsOf(f.hosts)}, PluginID: "com.platypus." + plugin, Method: m})

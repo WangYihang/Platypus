@@ -11,7 +11,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   hosts in its JSON, such as `"host_user": "deploy"`. Terminals, commands, scripts, container actions, package updates and files of
   its people then work as that user, or not at all: a host without the user, or with an
   older agent, refuses (`host_user_unavailable`, `needs_agent_upgrade`). Files on macOS and BSD, starting and stopping services, disk space, SSH keys on many hosts
-  and generic calls of plugins that do such things are refused with such a role, and *manage plugins* does not count. Port
+  and generic calls of plugins that do such things, or are no system plugins, are refused with such a role, and *manage plugins* does not count. Port
   forwarding, desktops and reports work as before. Nothing changes for roles without a user, and global admins are not affected.
   Upgrade all servers before a role names a user. For Linux; macOS and BSD are built, not tried; Windows refuses. Migration 000137.
 - (users) **Invite somebody with a link** (#657): *New user* makes a link, and
