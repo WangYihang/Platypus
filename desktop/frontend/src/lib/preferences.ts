@@ -16,6 +16,8 @@ export interface PreferenceDefs {
     "ui.tables.columns": Record<string, Record<string, boolean>>;
     // The map of the hosts: flat, or a globe.
     "ui.hosts.map": "flat" | "globe";
+    // How much of the width the left one of two hosts side by side has, in percent.
+    "ui.hosts.pairWidth": number;
     // What the Overview shows of the hosts; auto is by where they are. Up to
     // v2.2 it was "map" or "topology"; "map" is read as auto.
     "ui.overview.hosts": "auto" | "map" | "flat" | "globe" | "topology";
@@ -80,6 +82,7 @@ const DEFAULTS: PreferenceDefs = {
     "ui.density": "compact",
     "ui.tables.columns": {},
     "ui.hosts.map": "flat",
+    "ui.hosts.pairWidth": 50,
     "ui.overview.hosts": "auto",
     "ui.codeLanguage": "",
     "ui.activities.defaultRange": "7d",

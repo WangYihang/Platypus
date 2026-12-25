@@ -34,6 +34,10 @@ const LIST = {
     "map.zoomIn": { keys: ["+", "="] },
     "map.zoomOut": { keys: ["-"] },
     "map.whole": { keys: ["0"] },
+    // Browsers have Ctrl with these for their own tabs.
+    "tabs.previous": { keys: ["Alt+PageUp"], reach: "fields" },
+    "tabs.next": { keys: ["Alt+PageDown"], reach: "fields" },
+    "tabs.close": { keys: ["Alt+W"] },
     "general.overview": { keys: ["?"] },
     "general.palette": { keys: ["Mod+K"], reach: "fields" },
     "general.search": { keys: ["/"] },

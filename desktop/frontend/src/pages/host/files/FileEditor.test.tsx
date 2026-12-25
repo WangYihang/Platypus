@@ -4,9 +4,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 const WriteFile = vi.fn();
 vi.mock("@/platform/App.web", () => ({ WriteFile: (...args: unknown[]) => WriteFile(...args) }));
 
-const text = "old";
+const file = vi.hoisted(() => ({ text: "old" as string | null, isFetching: false }));
 vi.mock("./remoteFile", () => ({
-    useRemoteFileText: () => ({ text, error: null, isFetching: false, refetch: vi.fn() }),
+    useRemoteFileText: () => ({ ...file, error: null, refetch: vi.fn() }),
 }));
 vi.mock("./languageExtension", () => ({ useLanguageExtension: () => null }));
 vi.mock("@uiw/react-codemirror", () => ({
@@ -20,6 +20,7 @@ import { nth } from "@/lib/list";
 
 beforeEach(() => {
     WriteFile.mockReset();
+    Object.assign(file, { text: "old", isFetching: false });
 });
 
 async function save(content: string) {
@@ -42,4 +43,14 @@ it("says that the host's file may be cut when a save fails, and keeps the text",
     expect(await screen.findByText(/may be incomplete until you save again/)).toBeTruthy();
     expect((screen.getByLabelText("text") as HTMLTextAreaElement).value).toBe("new text");
     expect(screen.getByText("unsaved")).toBeTruthy();
+});
+
+it("keeps what was edited when the file is read again (#681)", async () => {
+    const { rerender } = render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+    fireEvent.change(screen.getByLabelText("text"), { target: { value: "new text" } });
+    for (const now of [{ isFetching: true }, { text: null }, { text: "changed on the host" }]) {
+        Object.assign(file, now);
+        rerender(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+        expect(screen.getByLabelText("text")).toHaveValue("new text");
+    }
 });

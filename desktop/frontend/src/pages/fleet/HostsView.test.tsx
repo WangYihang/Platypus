@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../../layout/ProjectShell", () => ({
     useCurrentProject: () => ({ id: "p1", slug: "shop", name: "Shop" }),
+    useShell: () => ({ projects: [], project: { id: "p1" } }),
 }));
 vi.mock("@/lib/useAccess", async () => {
     const { accessAs } = await import("@/testing/access");

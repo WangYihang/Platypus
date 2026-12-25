@@ -5,6 +5,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.7.0)
+
+- (hosts) **Several hosts open in tabs, and two of them side by side** (#681). There are no tabs until somebody asks for them: select hosts in
+  the list and click *Open*, choose *Open in a tab* in `Ctrl+K`, or *Keep … in a tab* in the menu beside the name of the host. From then on every host
+  that is opened gets a tab. A tab keeps its page, its filters and its remote desktop, and shows whether the host is offline and its open alerts.
+  *Show side by side* needs a window of 1280 pixels; both hosts show the same page, and charts have the same scale and mark the same moment.
+  `Alt+PageUp`, `Alt+PageDown` and `Alt+W` go to other tabs and close one. The tabs belong to one browser window. Only the web UI changed. See [the guide](docs/hosts.md#several-hosts-at-once).
+
+## v2.5.0 (Unreleased)
+
 ### Added (v2.5.0)
 
 - (hosts) **The public address of a host without asking websites first** (#679): it is the address that the agent

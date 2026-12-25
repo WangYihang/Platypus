@@ -138,6 +138,17 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     const share = page.getByRole("button", { name: "Share", exact: true });
     await expect(share).toBeVisible(); // the page has its second connection
 
+    // In a tab it goes on while another page is open (#681).
+    await page.getByTestId("host-switcher-trigger").click();
+    await page.getByRole("button", { name: /^Keep .* in a tab$/ }).click();
+    await page.getByRole("link", { name: "Activity" }).first().click();
+    await expect(desktop).toBeHidden();
+    await page.waitForTimeout(1000);
+    await page.getByRole("navigation", { name: "Open hosts" }).getByRole("link").click();
+    await expect(desktop).toBeVisible();
+    expect(await page.evaluate(() => (window as WithDesktop).desktop!.readyState)).toBe(1); // open
+    await expect.poll(() => color(page)).toEqual([255, 0, 0]);
+
     await page.evaluate(() => (window as WithDesktop).desktop!.close()); // as a lost connection, without a reason
     await expect(page.getByText("The connection to the server was lost. What was open on the host is still there")).toBeVisible();
     await page.getByRole("button", { name: "Connect", exact: true }).click();

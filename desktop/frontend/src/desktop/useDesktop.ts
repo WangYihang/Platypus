@@ -3,6 +3,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { writeText } from "@/lib/clipboard";
 import { humanizeError } from "@/lib/humanizeError";
 
+import { useKeepWorking } from "@/hosttabs/useKeepWorking";
 import { type OwnShare, followGuests } from "@/share/owner";
 
 import { endText, hostWentAway } from "./end";
@@ -26,6 +27,7 @@ async function open(at: HTMLElement, desktop: Desktop, quality: Quality, on: Eve
 export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quality) {
     const viewer = useRef<Viewer | null>(null);
     const [state, setState] = useState<State>({ at: "idle" });
+    useKeepWorking(state.at !== "idle");
     const [silent, setSilent] = useState(false);
     const [shareID, setShareID] = useState<string>();
     const [share, setShare] = useState<OwnShare>();

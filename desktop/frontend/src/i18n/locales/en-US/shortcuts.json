@@ -5,6 +5,7 @@
         "list": "Lists",
         "files": "Files",
         "map": "Map",
+        "tabs": "Host tabs",
         "general": "Everywhere"
     },
     "names": {
@@ -33,6 +34,11 @@
             "zoomIn": "Zoom in",
             "zoomOut": "Zoom out",
             "whole": "Show all hosts"
+        },
+        "tabs": {
+            "previous": "Previous tab",
+            "next": "Next tab",
+            "close": "Close the tab"
         },
         "general": {
             "overview": "Keyboard shortcuts",

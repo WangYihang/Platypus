@@ -26,7 +26,7 @@ export function NavCount({ of }: { of: NavPage["count"] }) {
         <CountBadge
             count={alerts.open}
             label={t("layout:openAlerts", { count: alerts.open })}
-            tone={alertsTone(alerts)}
+            tone={alertsTone(alerts.by_severity)}
         />
     );
 }

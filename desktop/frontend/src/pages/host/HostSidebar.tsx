@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import CountBadge from "@/components/CountBadge";
@@ -38,6 +38,7 @@ const LINK =
 // plugins: who may ask for one may not see the plugins themselves.
 export default function HostSidebar({ os, access, active, reports, ...item }: Props) {
     const t = useT();
+    const own = useId();
     const [folded, setFolded] = useState<readonly string[]>([]);
     // A view reached some other way (a link, the palette) shows where it is.
     useOnValueChange(active?.key, () => setFolded((f) => f.filter((g) => g !== active?.group)));
@@ -48,7 +49,7 @@ export default function HostSidebar({ os, access, active, reports, ...item }: Pr
         <nav aria-label={t("host:sidebar.label")} className="flex flex-col gap-4">
             {VIEW_GROUPS.map((group) => {
                 const open = !folded.includes(group);
-                const id = `host-views-${group}`;
+                const id = `${own}-${group}`;
                 return (
                     <div key={group}>
                         <Button

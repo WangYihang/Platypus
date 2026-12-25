@@ -1,11 +1,12 @@
 import { useMemo } from "react";
-import { Columns3, FileSearch, Monitor } from "lucide-react";
+import { AppWindow, Columns3, FileSearch, Monitor } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import DataTable from "@/components/DataTable";
 import { PageBody } from "@/components/PageShell";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
+import { useTabActions } from "@/hosttabs/useOpenHosts";
 import { compareHref, hostHref, logSearchHref } from "@/layout/nav";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import {
@@ -58,6 +59,7 @@ function HostsTable() {
     const project = useCurrentProject();
     const { can } = useAccess(project.id);
     const navigate = useNavigate();
+    const { openInTabs } = useTabActions();
     const pollMs = useFleetPollMs();
     const state = useTableState(HOST_FILTERS, HOSTS_BY_NAME);
     const { filters, toggleFilter } = state;
@@ -94,6 +96,10 @@ function HostsTable() {
                     label: hostName,
                     actions: (hosts) => (
                         <>
+                            <Button size="sm" variant="outline" title={t("layout:hostTabs.openAllHint")} onClick={() => openInTabs(hosts)}>
+                                <AppWindow />
+                                {t("layout:hostTabs.openAll")}
+                            </Button>
                             <CompareButton slug={project.slug} hosts={hosts} />
                             {can("files:read") && (
                                 <Button size="sm" variant="outline" disabled={hosts.length > MAX_LOG_SEARCH_HOSTS} onClick={() => void navigate(logSearchHref(project.slug, hosts.map(hostID)))}>

@@ -9,7 +9,7 @@ export function useShownTab<E extends HTMLElement>(chosen: string | undefined) {
     const list = useRef<E>(null);
     useEffect(() => {
         const row = list.current;
-        const tab = row?.querySelector("[data-state=active], [aria-current=page]");
+        const tab = row?.querySelector("[data-front=true], [data-state=active], [aria-current=page]");
         if (!row || !tab) return;
         // Not scrollIntoView: it would scroll the page to the tabs too.
         const [r, t] = [row.getBoundingClientRect(), tab.getBoundingClientRect()];

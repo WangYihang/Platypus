@@ -188,6 +188,7 @@ function Viewer({
     }
     return (
         <FileEditor
+            key={fullPath}
             projectID={projectID}
             sessionHash={sessionHash}
             path={fullPath}

@@ -54,7 +54,7 @@ export function useRunningMutes(projectID: string, hostID?: string) {
 }
 
 /** alertsTone is the tone of open alerts: red only from high upwards. */
-export function alertsTone(summary: AlertsSummary) {
-    const tone = severityTone(worstSeverity(summary.by_severity) ?? "info");
+export function alertsTone(bySeverity: AlertsSummary["by_severity"]) {
+    const tone = severityTone(worstSeverity(bySeverity) ?? "info");
     return tone === "critical" ? ("danger" as const) : tone;
 }

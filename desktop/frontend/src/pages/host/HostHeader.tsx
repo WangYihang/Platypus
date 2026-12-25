@@ -17,6 +17,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useHostTabs } from "@/hosttabs/tabs";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref } from "@/layout/nav";
 import { type Host, archiveHost, getRelayPolicy, setHostRelay } from "@/lib/api";
@@ -206,6 +207,7 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
         ]) {
             void queryClient.invalidateQueries({ queryKey });
         }
+        useHostTabs.getState().forget(host.id);
         void navigate(projectHref(project.slug, "hosts"));
     }
 

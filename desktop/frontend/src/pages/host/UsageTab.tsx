@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import InlineError from "@/components/InlineError";
@@ -10,6 +10,7 @@ import ViewTabs from "@/components/ViewTabs";
 import TimeChart from "@/components/charts/TimeChart";
 import { FORMAT, type Series, type Unit } from "@/components/charts/timeSeries";
 import { Alert } from "@/components/ui/alert";
+import { usePairState } from "@/hosttabs/pair";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref } from "@/layout/nav";
 import { palette } from "@/layout/theme";
@@ -88,7 +89,7 @@ function allCharts(t: T, os?: string): Chart[] {
 export default function UsageTab({ active }: { active: boolean }) {
     const t = useT();
     const { host, hostID } = useHostContext();
-    const [range, setRange] = useState<Range>("24h");
+    const [range, setRange] = usePairState<Range>("usage.range", "24h");
     const query = useQuery({
         queryKey: qk.hostMetrics(host.project_id, hostID, range),
         queryFn: () => getHostMetrics(host.project_id, hostID, RANGES.find((r) => r.value === range)!.seconds),
@@ -147,7 +148,7 @@ function Charts({ data }: { data: HostMetrics }) {
     const has = (s: PointSeries) => points.some((p) => s.value(p) !== undefined);
     const charts = allCharts(t, host.os).map((c) => ({ ...c, series: c.series.filter(has) })).filter((c) => c.series.length > 0);
     return (
-        <div className="grid gap-x-10 gap-y-7 lg:grid-cols-2">
+        <div className="grid gap-x-10 gap-y-7 @min-[792px]:grid-cols-2">
             {charts.map(({ id, services, ...c }) => (
                 <Section key={id} title={c.title} aside={id === "pressure" && t("host:usage.pressureHint")}>
                     <TimeChart

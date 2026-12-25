@@ -1,4 +1,4 @@
-import { Plus, Search } from "lucide-react";
+import { AppWindow, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -6,6 +6,8 @@ import Keys from "@/components/Keys";
 import RefreshButton from "@/components/RefreshButton";
 import StatusDot from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
+import { useHostTabs } from "@/hosttabs/tabs";
+import { useTabActions } from "@/hosttabs/useOpenHosts";
 import type { Host, Project } from "@/lib/api";
 import type { SessionUser } from "@/lib/auth";
 import { hostName } from "@/lib/hostName";
@@ -154,6 +156,8 @@ function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
     const [open, setOpen] = useState(false);
     const [typed, setTyped] = useState("");
     const { hosts, more } = useHostSuggestions(project.id, typed, open);
+    const inTabs = useHostTabs((s) => s.tabs.length > 0);
+    const { keep } = useTabActions();
     return (
         <SwitchCrumb
             what="host"
@@ -169,6 +173,23 @@ function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
                 setTyped("");
             }}
             data-testid="host-switcher-trigger"
+            footer={(close) =>
+                !inTabs &&
+                host && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full justify-start px-2 font-normal"
+                        onClick={() => {
+                            close();
+                            keep();
+                        }}
+                    >
+                        <AppWindow />
+                        <span className="truncate">{t("layout:hostTabs.keep", { host: hostName(host) })}</span>
+                    </Button>
+                )
+            }
         />
     );
 }
