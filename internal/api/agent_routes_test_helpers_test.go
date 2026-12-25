@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -29,11 +30,7 @@ type agentRouteFixture struct {
 func newAgentRouteFixture(t *testing.T, agentID string) *agentRouteFixture {
 	t.Helper()
 
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatalf("storage.Open: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := storagetest.OpenDB(t)
 
 	cache := optoken.NewCache(64, 30*time.Second)
 	verifier := NewTokenVerifier(db, cache)
