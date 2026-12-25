@@ -347,3 +347,34 @@ func TestFilesAsUser_NotTheAgentsProc(t *testing.T) {
 		t.Errorf("another process: %v", r)
 	}
 }
+
+// A folder that becomes a link during an upload leads the user nowhere they
+// could not go, and an upload that asks for the exact folder stops there.
+func TestFilesAsUser_FolderBecomesALink(t *testing.T) {
+	f := newFilesAsUser(t)
+	for i, exact := range []bool{false, true} {
+		id, dir := "swap-"+strconv.Itoa(i), f.at("mine/d"+strconv.Itoa(i))
+		if err := errors.Join(os.Mkdir(dir, 0o700), os.Chown(dir, f.uid, f.uid)); err != nil {
+			t.Fatal(err)
+		}
+		if r := f.upload(&v2pb.FileUploadRequest{UploadId: id, Step: &v2pb.FileUploadRequest_Open{
+			Open: &v2pb.FileUploadOpen{Path: dir + "/f2", Size: 1, PartSize: 1, Exact: exact},
+		}}); r.GetError() != "" {
+			t.Fatal(r)
+		}
+		if err := errors.Join(os.Rename(dir, dir+"-away"), os.Symlink(f.at("locked"), dir)); err != nil {
+			t.Fatal(err)
+		}
+		r := f.upload(&v2pb.FileUploadRequest{UploadId: id, Step: &v2pb.FileUploadRequest_Part{Part: &v2pb.FileUploadPart{}}},
+			&v2pb.FileChunk{Data: []byte("x")}, &v2pb.FileChunk{Eof: true})
+		if r.GetError() == "" {
+			t.Errorf("exact %v: the part was taken", exact)
+		}
+		if r := f.uploadAll(id+"-new", dir+"/f2", "x"); r.GetError() == "" {
+			t.Errorf("exact %v: written through the link", exact)
+		}
+	}
+	if left, err := os.ReadDir(f.at("locked")); err != nil || len(left) != 1 {
+		t.Errorf("in the closed folder: %v, %v", left, err)
+	}
+}

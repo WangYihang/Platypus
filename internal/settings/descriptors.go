@@ -46,20 +46,6 @@ type descriptorMeta struct {
 
 var allDescriptors = []descriptorMeta{
 	{
-		Key:         KeyAuthAccessTokenTTL,
-		Type:        typeDurationSeconds,
-		Section:     "auth",
-		Label:       "Access token TTL",
-		Description: "Lifetime of an issued access JWT, in seconds.",
-	},
-	{
-		Key:         KeyAuthRefreshTokenTTL,
-		Type:        typeDurationSeconds,
-		Section:     "auth",
-		Label:       "Refresh token TTL",
-		Description: "Lifetime of an issued refresh JWT, in seconds.",
-	},
-	{
 		Key:         KeyAuthPATDefaultTTL,
 		Type:        typeDurationSeconds,
 		Section:     "auth",
@@ -313,11 +299,32 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete hourly usage older than this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyServerAddresses,
+		Type:        typeStringList,
+		Section:     "server",
+		Label:       "Addresses of this server",
+		Description: "HOST:PORT, one per line. New install commands use the first, and agents may use every one. The address of --external-addr always works.",
+	},
+	{
 		Key:         KeyRelayEnabled,
 		Type:        typeBool,
 		Section:     "relay",
 		Label:       "Reach hosts through other hosts",
 		Description: "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off, and join keys without the server's address stop working.",
+	},
+	{
+		Key:         KeyPublicAddressWebsites,
+		Type:        typeBool,
+		Section:     "public_address",
+		Label:       "Ask websites",
+		Description: "Agents ask api.ipify.org, else ident.me, for the public address of their host if neither the connection to the server nor STUN tells it. Turning it off can leave hosts without a public address.",
+	},
+	{
+		Key:         KeyPublicAddressSTUNServers,
+		Type:        typeStringList,
+		Section:     "public_address",
+		Label:       "Other STUN servers",
+		Description: "Agents also ask these for their public address over UDP, for example stun.example.com:3478. At most 5, one per line. They see the addresses of the hosts.",
 	},
 	{
 		Key:         KeyTunnelsEnabled,
@@ -491,6 +498,7 @@ var boolDefaults = map[string]bool{
 	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
 	KeyDesktopsEnabled:               DefaultDesktopsEnabled,
 	KeyRelayEnabled:                  DefaultRelayEnabled,
+	KeyPublicAddressWebsites:         DefaultPublicAddressWebsites,
 	KeyVulnerabilitiesEnabled:        DefaultVulnerabilitiesEnabled,
 	KeyVulnerabilitiesDownload:       DefaultVulnerabilitiesDownload,
 }
@@ -509,10 +517,8 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return b
 	}
 	switch m.Key {
-	case KeyAuthAccessTokenTTL:
-		return int64(DefaultAccessTokenTTL.Seconds())
-	case KeyAuthRefreshTokenTTL:
-		return int64(DefaultRefreshTokenTTL.Seconds())
+	case KeyPublicAddressSTUNServers:
+		return []string{}
 	case KeyAuthPATDefaultTTL:
 		return int64(DefaultPATDefaultTTL.Seconds())
 	case KeyAuthRequireSecondFactor:
@@ -521,6 +527,11 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return DefaultDistributorChannel
 	case KeyAlertTimeZone:
 		return ""
+	case KeyServerAddresses:
+		if r.cfg == nil || r.cfg.ExternalAddr == "" {
+			return []string{}
+		}
+		return []string{r.cfg.ExternalAddr}
 	case KeyDistributorPresignedTTL:
 		return int64(DefaultPresignedTTL.Seconds())
 	}
@@ -583,10 +594,11 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return r.getBool(m.Key, func() bool { return b })
 	}
 	switch m.Key {
-	case KeyAuthAccessTokenTTL:
-		return int64(r.AccessTokenTTL().Seconds())
-	case KeyAuthRefreshTokenTTL:
-		return int64(r.RefreshTokenTTL().Seconds())
+	case KeyPublicAddressSTUNServers:
+		if p, err := r.PublicAddress(context.Background()); err == nil && p.STUNServers != nil {
+			return p.STUNServers
+		}
+		return []string{}
 	case KeyAuthPATDefaultTTL:
 		return int64(r.PATDefaultTTL().Seconds())
 	case KeyAuthRequireSecondFactor:
@@ -597,6 +609,8 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return r.DistributorChannel()
 	case KeyAlertTimeZone:
 		return r.AlertTimeZone()
+	case KeyServerAddresses:
+		return r.Addresses(context.Background())
 	case KeyDistributorPresignedTTL:
 		return int64(r.DistributorPresignedTTL().Seconds())
 	}

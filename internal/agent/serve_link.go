@@ -23,12 +23,20 @@ type AgentHandlerDeps struct {
 	Upgrade    UpgradeHandler
 	PluginMgmt PluginMgmtHandler
 	DiskSpace  DiskSpaceHandler
+	DropPlace  DropPlaceHandler
 	End        EndHandler
 
 	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding:
 	// (*forward.Connector).Serve. Its ctx also ends with the link. Nil
 	// (--no-forwarding) rejects the stream type.
 	TCPConnect func(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error
+
+	// SSH serves STREAM_TYPE_SSH, see sshserve.Host. Its ctx also ends with
+	// the link. An error is why it did not begin.
+	SSH func(ctx context.Context, stream io.ReadWriteCloser) error
+	// Terminals reports whether the host has terminals. Without them it has no
+	// SSH either: who took the plugin away wants no shell here.
+	Terminals func() bool
 
 	// PluginStream is asked first; if it handled the stream, the switch below
 	// is skipped. Without it (nil) the types of the plugins are rejected.
@@ -41,6 +49,9 @@ type AgentHandlerDeps struct {
 
 	// OnRelayHosts hears STREAM_TYPE_RELAY_HOSTS (#595). Nil rejects it.
 	OnRelayHosts func(*v2pb.RelayHosts)
+
+	// OnServerAddresses hears STREAM_TYPE_SERVER_ADDRESSES. Nil rejects it.
+	OnServerAddresses func([]string)
 
 	// Open, when set, counts the streams of the server that are open:
 	// terminals, transfers, tunnels, requests.
@@ -67,6 +78,10 @@ type PluginMgmtHandler func(ctx context.Context, stream io.ReadWriteCloser, req 
 // DiskSpaceHandler processes one STREAM_TYPE_DISK_SPACE stream. Production
 // impl: (*diskspace.Searcher).Handle in internal/agent/diskspace.
 type DiskSpaceHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.DiskSpaceRequest) error
+
+// DropPlaceHandler processes one STREAM_TYPE_DROP_PLACE stream, see
+// (drop.Finder).Handle.
+type DropPlaceHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.DropPlaceRequest) error
 
 // EndHandler processes STREAM_TYPE_AGENT_END, see (*ending.Ender).Handle.
 type EndHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.AgentEndRequest) error
@@ -103,6 +118,13 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 			ctx, cancel := withLink(ctx, linkCtx)
 			defer cancel()
 			return serve(ctx, t, stream, metadata)
+		}
+	}
+	if serve := deps.SSH; serve != nil {
+		deps.SSH = func(ctx context.Context, stream io.ReadWriteCloser) error {
+			ctx, cancel := withLink(ctx, linkCtx)
+			defer cancel()
+			return serve(ctx, stream)
 		}
 	}
 
@@ -162,13 +184,11 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 		return
 	}
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS && deps.OnRelayHosts != nil {
-		defer func() { _ = stream.Close() }()
-		var hosts v2pb.RelayHosts
-		if err := link.ReadFrame(stream, &hosts); err != nil {
-			log.Warn("agent: malformed relay hosts: %v", err)
-			return
-		}
-		deps.OnRelayHosts(&hosts)
+		readNotice(stream, &v2pb.RelayHosts{}, deps.OnRelayHosts)
+		return
+	}
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_SERVER_ADDRESSES && deps.OnServerAddresses != nil {
+		readNotice(stream, &v2pb.ServerAddresses{}, func(m *v2pb.ServerAddresses) { deps.OnServerAddresses(m.GetAddresses()) })
 		return
 	}
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_TCP_CONNECT && deps.TCPConnect != nil {
@@ -189,6 +209,16 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 		return
 	}
 	dispatchAgentStream(ctx, hdr, stream, deps)
+}
+
+// readNotice gives take the message m, the only one of stream.
+func readNotice[M proto.Message](stream io.ReadCloser, m M, take func(M)) {
+	defer func() { _ = stream.Close() }()
+	if err := link.ReadFrame(stream, m); err != nil {
+		log.Warn("agent: malformed %s: %v", m.ProtoReflect().Descriptor().Name(), err)
+		return
+	}
+	take(m)
 }
 
 // dispatchAgentStream picks the handler for hdr.Type. Unknown
@@ -238,6 +268,10 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 		serveRequest(ctx, hdr, stream, "plugin-mgmt", deps.PluginMgmt)
 	case v2pb.StreamType_STREAM_TYPE_DISK_SPACE:
 		serveRequest(ctx, hdr, stream, "disk-space", deps.DiskSpace)
+	case v2pb.StreamType_STREAM_TYPE_SSH:
+		serveSSH(ctx, stream, deps)
+	case v2pb.StreamType_STREAM_TYPE_DROP_PLACE:
+		serveRequest(ctx, hdr, stream, "drop-place", deps.DropPlace)
 	case v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN:
 		rejectWithoutPlugin(stream, "com.platypus.sys-process")
 	case v2pb.StreamType_STREAM_TYPE_FILE_READ, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE:
@@ -246,6 +280,21 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 		rejectWithoutPlugin(stream, "com.platypus.sys-files-write")
 	default:
 		rejectStream(stream, "unsupported_type", fmt.Sprintf("no handler for %s", hdr.Type))
+	}
+}
+
+func serveSSH(ctx context.Context, stream io.ReadWriteCloser, deps AgentHandlerDeps) {
+	switch {
+	case deps.SSH == nil:
+		rejectStream(stream, "unsupported_type", "ssh handler not registered")
+		return
+	case deps.Terminals != nil && !deps.Terminals():
+		rejectWithoutPlugin(stream, "com.platypus.sys-process")
+		return
+	}
+	if err := deps.SSH(ctx, stream); err != nil {
+		log.Warn("agent: %v", err)
+		rejectStream(stream, "ssh_failed", err.Error())
 	}
 }
 

@@ -13,18 +13,21 @@
 3. **开启第二步验证**：先给自己设置，再要求所有管理员使用（见[下文](#第二步验证)）。
 4. **使用浏览器能验证的证书**（见[下文](#tls)）。
 5. **限制谁能访问 9443 端口。** agent 和浏览器共用这个端口。如果所有主机都在同一个网络或 VPN 里，就只在那里开放
-   （`--listen 10.0.0.5:9443`、Compose 的 `PLATYPUS_BIND`、Helm 的 `networkPolicy.ingressFrom`，或防火墙）。
+   （`--listen 10.0.0.5:9443`、Compose 的 `PLATYPUS_BIND`、Helm 的 `networkPolicy.ingressFrom`，或防火墙）。对主机所在的网络，也请开放这个端口的 UDP：服务端只通过它告诉 agent
+   [自己的公网地址](hosts.md#公网地址)。
 
 ## 默认设置
 
 | | 默认 | 你要做的 |
 |---|---|---|
 | 9443 端口 | 监听所有网卡，TLS 1.2 或更新版本 | 按上面的方法限制访问 |
+| 9443 端口的 UDP（STUN） | 只告诉询问者它自己的来源地址。回答不会比询问更长，每个地址每秒最多得到 50 个回答 | 不需要时设置 `--stun-listen=off` |
 | 运维端口 9464（指标、pprof、健康检查；不需要登录） | 单个文件：127.0.0.1。Compose：只在自己的网络内。Helm：本命名空间和 `networkPolicy.metricsFrom` | 绝不要对外发布 |
 | 运行用户 | `install`：非特权的系统用户，并有沙箱限制。镜像：uid 65532，没有任何 capability，根文件系统只读 | 不要用 root 直接运行 `platypus-server` |
 | 文件 | 数据目录创建时权限为 0700；密钥文件和首次登录用的密钥为 0600 | 恢复备份时保持数据目录的权限 |
 | 新主机 | 等待管理员批准 | 保持*需要管理员批准*开启 |
 | Compose 可观测性 profile 里的 Grafana | `127.0.0.1:3000`，`admin` / `admin` | 第一次启动之前，在 `.env` 里设置 `GRAFANA_ADMIN_PASSWORD` |
+| agent 对外访问 | 服务端；用其他方式得不到主机的[公网地址](hosts.md#公网地址)时，还会访问 `api.ipify.org` 或 `ident.me` | 在*管理 → 服务端设置*里关闭*向网站查询* |
 | 对外访问 | 从 github.com 下载 agent 和地理位置数据，并用发布公钥验证 | `PLATYPUS_RELEASE_URL=off`，或使用镜像站 |
 
 ## 第二步验证

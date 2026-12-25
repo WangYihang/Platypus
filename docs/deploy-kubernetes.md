@@ -119,6 +119,7 @@ unknown keys and wrong types. The main values:
 | `objectStorage.backend`, `objectStorage.s3.*`, `objectStorage.presignTTL` | `local` | Keep recordings, agent binaries and plugin artefacts in an S3-compatible bucket; credentials from `objectStorage.s3.existingSecret` or the pod's AWS role. See [object storage](object-storage.md). |
 | `persistence.size`, `.storageClass`, `.existingClaim` | `10Gi` | The data volume. Its claim is kept when the StatefulSet is deleted (`persistence.retentionPolicy`). |
 | `service.type` | `ClusterIP` | `LoadBalancer` exposes the server directly. |
+| `service.stun` | `false` | Open the port for UDP too, where agents learn their [public address](hosts.md#the-public-address). For `NodePort`, and for `LoadBalancer` if yours takes TCP and UDP in one Service; set `service.externalTrafficPolicy: Local` with it, or the server may see a node instead of the host. An Ingress carries no UDP. |
 | `ingress.*`, `httpRoute.*` | off | See [Exposing the server](#exposing-the-server). |
 | `resources` | 100m CPU and 256Mi requested, 2Gi memory limit | |
 | `networkPolicy.enabled` | `true` | The main port is open to anyone, or to `networkPolicy.ingressFrom`. The ops port is open to this namespace and to `networkPolicy.metricsFrom`. Egress is open unless `networkPolicy.egress` is set. |
@@ -160,9 +161,10 @@ only Noise ciphertext. One hostname, one ordinary Ingress and one
 certificate are enough: no TLS passthrough and no second port.
 
 Agents dial `externalAddr`, which defaults to `<hostname>:443`. The
-server refuses link handshakes and install tokens for any other name;
-add aliases to `agentHostnames`. If you change the address later, you
-have to reinstall the agents enrolled against the old one.
+server refuses link handshakes for any name it does not know; add
+aliases to `agentHostnames` or in the settings of the server. If you
+change the address later, see
+[The server gets a new address](agent-link.md#the-server-gets-a-new-address).
 
 ### TLS termination
 

@@ -68,13 +68,13 @@ func newEnd(days *int, now time.Time) (time.Time, error) {
 	return now.Add(time.Duration(*days) * 24 * time.Hour).UTC(), nil
 }
 
-// mayGetEnd refuses a new end for an older token that can do more than its
-// scopes say: that is not to go on for another year.
+// mayGetEnd refuses a new end for a token without permissions: a server of
+// v2.3.0 that is put back would let it do all that its owner can.
 func mayGetEnd(p *storage.PAT) error {
-	if err := patUsable(p); err != nil || p.ScopesEnforced {
+	if err := patUsable(p); err != nil || len(p.Scopes) > 0 {
 		return err
 	}
-	return Errorf(apierror.CodeConflict, "an older token gets a new end only after its permissions were saved once; it can get a new secret without expires_in_days")
+	return Errorf(apierror.CodeConflict, "a token without permissions gets no new end: give it permissions first, or revoke it; without expires_in_days it can get a new secret")
 }
 
 func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRequest) (*NewPAT, error) {

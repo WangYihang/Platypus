@@ -113,7 +113,7 @@ func TestInspectionHiddenChecks(t *testing.T) {
 	f, i, run := inspected(t)
 	ctx := context.Background()
 	limited := *f.callers["admin"]
-	limited.Token, limited.EnforceScopes, limited.Limits = true, true, &storage.TokenProjects{All: true}
+	limited.Token, limited.Limits = true, &storage.TokenProjects{All: true}
 	limited.Scopes = []string{string(authz.HostsRead), string(authz.AlertsManage)}
 
 	for _, tc := range []struct {

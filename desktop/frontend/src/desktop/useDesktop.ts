@@ -89,5 +89,5 @@ export function useDesktop(screen: RefObject<HTMLElement | null>, quality: Quali
             ended(humanizeError(e));
         }
     }
-    return { state, silent, viewer, start, stop, share };
+    return { state, silent, viewer, start, stop, share, id: shareID };
 }

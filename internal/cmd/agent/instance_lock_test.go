@@ -4,16 +4,21 @@ package agent
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/joinkey"
+	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // The lock is between processes, so these tests run this test binary as
@@ -26,9 +31,28 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	case "main": // the agent itself
 		os.Exit(Main())
+	case "lock": // the start of the agent
+		opts, err := options.InitOptions()
+		if err != nil {
+			panic(err)
+		}
+		lockInstance(quietLogger(), opts)
 	case "idle": // an agent without the lock
 		fmt.Println("ready")
 		time.Sleep(time.Minute)
+	case "take": // an agent that takes a new address
+		dir := os.Args[len(os.Args)-1]
+		l := newInstanceLock(quietLogger(), dir)
+		if err := l.acquire(0); err != nil {
+			os.Exit(1)
+		}
+		s := knownServers(quietLogger(), &options.Options{}, dir)
+		fmt.Println("ready")
+		watchNewServer(context.Background(), quietLogger(), s, func() (func(), bool) { return func() {}, true }, func() error {
+			rememberServer(quietLogger(), serverOpts(s.current()), dir)
+			return nil
+		})
+		runtime.KeepAlive(l)
 	case "hold", "reexec":
 		l := newInstanceLock(quietLogger(), os.Args[len(os.Args)-1])
 		if err := l.acquire(0); err != nil {
@@ -64,8 +88,11 @@ func startHelper(t *testing.T, role string, env []string, args ...string) *exec.
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	if line, _ := bufio.NewReader(out).ReadString('\n'); line != "ready\n" {
+	line, _ := bufio.NewReader(out).ReadString('\n')
+	ended := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(ended) }() // at once, or it stays as a zombie
+	t.Cleanup(func() { _ = cmd.Process.Kill(); <-ended })
+	if line != "ready\n" {
 		t.Fatalf("helper %s said %q", role, line)
 	}
 	return cmd
@@ -146,6 +173,80 @@ func TestSecondAgentIsRefused(t *testing.T) {
 			}
 			if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) != 1 {
 				t.Errorf("the refused agent left %v", left)
+			}
+		})
+	}
+}
+
+// The install command of the same server gives a running agent its address, an
+// old one is replaced, and one that a service started is left alone.
+func TestInstallCommandOnAHostWithAnAgent(t *testing.T) {
+	for name, c := range map[string]struct {
+		role string
+		env  []string
+		key  string
+		exit int
+		say  string
+	}{
+		"takes it":          {role: "take", key: "key", say: "now uses the address new.test:443"},
+		"old, of systemd":   {role: "hold", key: "key", exit: 1, say: "too old to take the new address new.test:443"},
+		"old, detached":     {role: "hold", env: []string{daemonChildEnv + "=1"}, key: "key", say: "replacing the older agent"},
+		"of another server": {role: "take", key: "other", exit: 1, say: "already runs"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if name == "old, detached" && runtime.GOOS != "linux" {
+				t.Skip("only Linux tells how a process was started")
+			}
+			dir := enrolledDir(t, "key")
+			startHelper(t, c.role, c.env, dir)
+			cmd := exec.Command(os.Args[0], "--data-dir", dir, "--server", "new.test:443", "--server-key="+c.key, "token") //nolint:gosec // G204: this test binary
+			cmd.Env = append(os.Environ(), helperEnv+"=lock")
+			out, err := cmd.CombinedOutput()
+			if cmd.ProcessState.ExitCode() != c.exit || !strings.Contains(string(out), c.say) {
+				t.Fatalf("exit %v: %s; want %d and %q", err, out, c.exit, c.say)
+			}
+			want := []string(nil)
+			if c.role == "take" && c.exit == 0 {
+				want = []string{"new.test:443"}
+			}
+			if got := readServers(dir); !slices.Equal(got, want) {
+				t.Errorf("servers = %q, want %q", got, want)
+			}
+			if _, err := os.Stat(filepath.Join(dir, newServerFile)); err == nil {
+				t.Error("the file for the agent is still there")
+			}
+		})
+	}
+}
+
+// The same with a join key: this host is not enrolled a second time.
+func TestJoinOnAHostWithAnAgent(t *testing.T) {
+	key, other := testJoinKey(t), testJoinKey(t)
+	withServer := *key
+	withServer.Server = "new.test:443"
+	for name, c := range map[string]struct {
+		key     *joinkey.Key
+		exit    int
+		say     string
+		servers []string
+	}{
+		"with an address":   {key: &withServer, say: "The join key was not used", servers: []string{"new.test:443"}},
+		"without one":       {key: key, say: "Nothing was changed"},
+		"of another server": {key: other, exit: 1, say: "already runs"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := enrolledDir(t, key.ServerKey)
+			startHelper(t, "take", nil, dir)
+			cmd := exec.Command(os.Args[0], "join", c.key.Text(), "--data-dir", dir) //nolint:gosec // G204: this test binary
+			cmd.Env = append(os.Environ(), helperEnv+"=lock")
+			out, err := cmd.CombinedOutput()
+			if cmd.ProcessState.ExitCode() != c.exit || !strings.Contains(string(out), c.say) {
+				t.Fatalf("exit %v: %s; want %d and %q", err, out, c.exit, c.say)
+			}
+			if got := readServers(dir); !slices.Equal(got, c.servers) {
+				t.Errorf("servers = %q, want %q", got, c.servers)
 			}
 		})
 	}

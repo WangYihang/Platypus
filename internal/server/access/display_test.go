@@ -101,7 +101,6 @@ func TestDisplaySecretOpensNothingElse(t *testing.T) {
 		{http.MethodGet, "/api/v1/install/" + secret, ""},
 		{http.MethodPost, "/api/v1/auth/link", `{"secret":"` + secret + `"}`},
 		{http.MethodPost, "/api/v1/auth/cli-codes/exchange", `{"code":"` + secret + `"}`},
-		{http.MethodPost, "/api/v1/auth/token", `{"secret":"` + secret + `"}`},
 	} {
 		for _, bearer := range []string{"", secret} {
 			if w := s.do(c.method, c.path, bearer, c.body); w.Code < 400 {

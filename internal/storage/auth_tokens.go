@@ -21,10 +21,6 @@ type PAT struct {
 	Name        string
 	Description string
 	Scopes      []string
-	// ScopesEnforced marks a token whose scopes bind on every surface
-	// (issued since #441); false is a token issued before, whose
-	// scopes bind over MCP only (auth_tokens.scopes_enforced).
-	ScopesEnforced bool
 	// Projects is where the token works. Creating one without any project
 	// is an error; it has none once the last one was deleted.
 	Projects TokenProjects
@@ -91,13 +87,14 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	// scopes_enforced is for a server before v2.4.0 on the same database.
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO auth_tokens (
 			token_id, kind, secret_hash, user_id,
 			name, description,
 			created_at, expires_at,
 			scopes, scopes_enforced, mcp_client, all_projects, addresses
-		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
 		p.TokenID,
 		p.mark().Put(p.SecretHash),
 		p.UserID,
@@ -106,7 +103,6 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 		p.CreatedAt.UTC(),
 		p.ExpiresAt.UTC(),
 		optoken.FormatList(p.Scopes),
-		boolToInt(p.ScopesEnforced),
 		p.MCPClient,
 		boolToInt(p.Projects.All),
 		optoken.FormatList(p.Addresses),
@@ -491,7 +487,7 @@ const baseSelect = `
 	       last_used_at, last_used_ip, user_agent,
 	       revoked_at, revoked_by_user, revoked_reason,
 	       project_id, role, scopes,
-	       idle_expires_at, scopes_enforced, mcp_client, all_projects, addresses,
+	       idle_expires_at, mcp_client, all_projects, addresses,
 	       old_secret_hash, old_secret_until, old_secret_used_at,
 	       (SELECT string_agg(project_id, ' ') FROM token_projects WHERE token_projects.token_id = auth_tokens.token_id)
 	  FROM auth_tokens`
@@ -516,7 +512,6 @@ type authTokenRow struct {
 	revokedReason                 sql.NullString
 	projectID, roleStr, scopesStr sql.NullString
 	idleExpiresAt                 sql.NullTime
-	scopesEnforced                int64
 	mcpClient                     sql.NullString
 	allProjects                   bool
 	addresses                     string
@@ -534,7 +529,7 @@ func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
 		&r.lastUsedAt, &r.lastUsedIP, &r.userAgent,
 		&r.revokedAt, &r.revokedByUser, &r.revokedReason,
 		&r.projectID, &r.roleStr, &r.scopesStr,
-		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient, &r.allProjects, &r.addresses,
+		&r.idleExpiresAt, &r.mcpClient, &r.allProjects, &r.addresses,
 		&r.oldHash, &r.oldUntil, &r.oldUsedAt, &r.projects,
 	)
 	if err != nil {
@@ -565,23 +560,22 @@ func (r *authTokenRow) oldSecret() optoken.OldSecret {
 
 func rowToPAT(r *authTokenRow) *PAT {
 	p := &PAT{
-		TokenID:        r.tokenID,
-		SecretHash:     r.secretHash,
-		UserID:         r.userID,
-		Name:           r.name.String,
-		Description:    r.description.String,
-		Scopes:         optoken.ParseList(r.scopesStr.String),
-		ScopesEnforced: r.scopesEnforced != 0,
-		Projects:       TokenProjects{All: r.allProjects, IDs: r.projectIDs()},
-		Addresses:      optoken.ParseList(r.addresses),
-		Old:            r.oldSecret(),
-		CreatedAt:      r.createdAt,
-		ExpiresAt:      r.expiresAt,
-		LastUsedIP:     r.lastUsedIP.String,
-		UserAgent:      r.userAgent.String,
-		Revoked:        r.revokedAt.Valid,
-		RevokedByUser:  r.revokedByUser.String,
-		RevokedReason:  r.revokedReason.String,
+		TokenID:       r.tokenID,
+		SecretHash:    r.secretHash,
+		UserID:        r.userID,
+		Name:          r.name.String,
+		Description:   r.description.String,
+		Scopes:        optoken.ParseList(r.scopesStr.String),
+		Projects:      TokenProjects{All: r.allProjects, IDs: r.projectIDs()},
+		Addresses:     optoken.ParseList(r.addresses),
+		Old:           r.oldSecret(),
+		CreatedAt:     r.createdAt,
+		ExpiresAt:     r.expiresAt,
+		LastUsedIP:    r.lastUsedIP.String,
+		UserAgent:     r.userAgent.String,
+		Revoked:       r.revokedAt.Valid,
+		RevokedByUser: r.revokedByUser.String,
+		RevokedReason: r.revokedReason.String,
 	}
 	if r.oldUsedAt > 0 {
 		p.OldUsedAt = time.UnixMilli(r.oldUsedAt).UTC()
@@ -632,19 +626,18 @@ func rowToSession(r *authTokenRow) *UserSession {
 // a Principal source and as a cache value.
 func rowToVerified(r *authTokenRow) *optoken.Verified {
 	v := &optoken.Verified{
-		TokenID:        r.tokenID,
-		Kind:           optoken.Kind(r.kind),
-		Hash:           r.secretHash,
-		Old:            r.oldSecret(),
-		UserID:         r.userID,
-		Role:           user.Role(r.roleStr.String),
-		Scopes:         optoken.ParseList(r.scopesStr.String),
-		ProjectID:      r.projectID.String,
-		ExpiresAt:      r.expiresAt,
-		ScopesEnforced: r.scopesEnforced != 0,
-		AllProjects:    r.allProjects,
-		Addresses:      optoken.ParseList(r.addresses),
-		ProjectIDs:     r.projectIDs(),
+		TokenID:     r.tokenID,
+		Kind:        optoken.Kind(r.kind),
+		Hash:        r.secretHash,
+		Old:         r.oldSecret(),
+		UserID:      r.userID,
+		Role:        user.Role(r.roleStr.String),
+		Scopes:      optoken.ParseList(r.scopesStr.String),
+		ProjectID:   r.projectID.String,
+		ExpiresAt:   r.expiresAt,
+		AllProjects: r.allProjects,
+		Addresses:   optoken.ParseList(r.addresses),
+		ProjectIDs:  r.projectIDs(),
 	}
 	if r.idleExpiresAt.Valid {
 		v.IdleExpiresAt = r.idleExpiresAt.Time

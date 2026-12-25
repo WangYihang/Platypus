@@ -60,6 +60,21 @@ func enrollTestIdentity(t *testing.T, root string, notAfter time.Time) ed25519.P
 	return priv
 }
 
+// enrolledDir is the data directory of an agent that pins serverKey.
+func enrolledDir(t *testing.T, serverKey string) string {
+	t.Helper()
+	root := t.TempDir()
+	enrollTestIdentity(t, root, time.Now().Add(time.Hour))
+	id, err := agent.LoadActiveIdentity(root)
+	if err == nil {
+		err = agent.SaveServerTrust(id.Dir, []string{serverKey}, nil)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func newTestGuard(t *testing.T) (*expiryGuard, string) {
 	root := t.TempDir()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))

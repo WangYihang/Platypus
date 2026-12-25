@@ -53,13 +53,16 @@ type Host struct {
 	BootTimeUnix    int64
 
 	// EgressIP is the address that the server saw the link come from.
-	// PublicIPv4 and PublicIPv6 are what the agent found out about itself, one
-	// per family; PublicIP is one of the two, for older readers. They can
-	// differ from EgressIP behind a relay. All are optional.
+	// PublicIPv4 and PublicIPv6 are the host's own, one per family; PublicIP is
+	// one of the two, for older readers. They can differ from EgressIP, as
+	// behind a relay. All are optional.
 	EgressIP   string
 	PublicIP   string
 	PublicIPv4 string
 	PublicIPv6 string
+	// PublicAddresses are all that the agent found, with how; the two above
+	// are the first of their family. Empty with an agent from before v2.3.
+	PublicAddresses []PublicAddress
 
 	// The build of the agent, from the enrollment and each SysInfo. It is only
 	// information: nothing about security may depend on it. ProtocolVersion is
@@ -188,6 +191,8 @@ type HostIdentity struct {
 	PublicIP   string
 	PublicIPv4 string
 	PublicIPv6 string
+	// PublicAddresses replace the stored ones if one of the two is set.
+	PublicAddresses []PublicAddress
 
 	BuildVersion    string
 	BuildCommit     string
@@ -214,10 +219,11 @@ type HostIdentity struct {
 	InitialApproval HostApprovalStatus
 }
 
-func (db *DB) Hosts() *HostRepo { return &HostRepo{db: db.DB} }
+func (db *DB) Hosts() *HostRepo { return &HostRepo{db: db.DB, of: db} }
 
 type HostRepo struct {
 	db *sql.DB
+	of *DB // knows which agents are connected
 }
 
 // hostAllCols are the columns that scanHostRow reads, in its order.
@@ -227,7 +233,7 @@ var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback
        kernel_version, cpu_model, num_cpu, mem_total_bytes,
        "current_user", timezone, primary_ip, primary_mac,
        boot_time_unix,
-       egress_ip, public_ip, public_ipv4, public_ipv6,
+       egress_ip, public_ip, public_ipv4, public_ipv6, public_addresses,
        build_version, build_commit, build_date, protocol_version,
        machine_type, chassis_type, product_vendor, product_name,
        bios_vendor, bios_version, gpu_summary,
@@ -411,7 +417,7 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		       num_cpu = ?, mem_total_bytes = ?, "current_user" = ?,
 		       timezone = ?, primary_ip = ?, primary_mac = ?,
 		       boot_time_unix = ?,
-		       egress_ip = ?, public_ip = ?, public_ipv4 = ?, public_ipv6 = ?,
+		       egress_ip = ?, public_ip = ?, public_ipv4 = ?, public_ipv6 = ?, public_addresses = ?,
 		       build_version = ?, build_commit = ?, build_date = ?,
 		       protocol_version = ?,
 		       machine_type = ?, chassis_type = ?, product_vendor = ?,
@@ -443,7 +449,7 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		nullIfEmpty(merged.PrimaryIP), nullIfEmpty(merged.PrimaryMAC),
 		nullIfInt64(merged.BootTimeUnix),
 		nullIfEmpty(merged.EgressIP), nullIfEmpty(merged.PublicIP),
-		nullIfEmpty(merged.PublicIPv4), nullIfEmpty(merged.PublicIPv6),
+		nullIfEmpty(merged.PublicIPv4), nullIfEmpty(merged.PublicIPv6), publicAddressesJSON(merged.PublicAddresses),
 		nullIfEmpty(merged.BuildVersion), nullIfEmpty(merged.BuildCommit),
 		nullIfEmpty(merged.BuildDate), nullIfUint32(merged.ProtocolVersion),
 		nullIfEmpty(merged.MachineType), nullIfEmpty(merged.ChassisType),
@@ -517,6 +523,7 @@ func newHostFromIdentity(ident *HostIdentity) *Host {
 		PublicIP:            ident.PublicIP,
 		PublicIPv4:          ident.PublicIPv4,
 		PublicIPv6:          ident.PublicIPv6,
+		PublicAddresses:     ident.PublicAddresses,
 		BuildVersion:        ident.BuildVersion,
 		BuildCommit:         ident.BuildCommit,
 		BuildDate:           ident.BuildDate,
@@ -556,7 +563,7 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		   kernel_version, cpu_model, num_cpu, mem_total_bytes,
 		   "current_user", timezone, primary_ip, primary_mac,
 		   boot_time_unix,
-		   egress_ip, public_ip, public_ipv4, public_ipv6,
+		   egress_ip, public_ip, public_ipv4, public_ipv6, public_addresses,
 		   build_version, build_commit, build_date, protocol_version,
 		   machine_type, chassis_type, product_vendor, product_name,
 		   bios_vendor, bios_version, gpu_summary,
@@ -566,7 +573,7 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		        ?,
-		        ?, ?, ?, ?,
+		        ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?,
 		        ?, ?, ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?,
@@ -583,7 +590,7 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		nullIfEmpty(h.PrimaryIP), nullIfEmpty(h.PrimaryMAC),
 		nullIfInt64(h.BootTimeUnix),
 		nullIfEmpty(h.EgressIP), nullIfEmpty(h.PublicIP),
-		nullIfEmpty(h.PublicIPv4), nullIfEmpty(h.PublicIPv6),
+		nullIfEmpty(h.PublicIPv4), nullIfEmpty(h.PublicIPv6), publicAddressesJSON(h.PublicAddresses),
 		nullIfEmpty(h.BuildVersion), nullIfEmpty(h.BuildCommit),
 		nullIfEmpty(h.BuildDate), nullIfUint32(h.ProtocolVersion),
 		nullIfEmpty(h.MachineType), nullIfEmpty(h.ChassisType),
@@ -654,12 +661,7 @@ func mergeHost(existing *Host, ident *HostIdentity) *Host {
 	if ident.PublicIP != "" {
 		h.PublicIP = ident.PublicIP
 	}
-	if ident.PublicIPv4 != "" {
-		h.PublicIPv4 = ident.PublicIPv4
-	}
-	if ident.PublicIPv6 != "" {
-		h.PublicIPv6 = ident.PublicIPv6
-	}
+	h.mergePublicAddresses(ident)
 	// Keep the legacy single-family column in sync with the dual-stack
 	// pair so callers that still read PublicIP get something sensible
 	// even when the agent only set the new fields. Prefer v4 for parity
@@ -739,6 +741,7 @@ func (r *HostRepo) ByIDs(ctx context.Context, ids []string) ([]*Host, error) {
 }
 
 func (r *HostRepo) query(ctx context.Context, q string, args ...any) ([]*Host, error) {
+	heard := r.of.heard(ctx)
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -747,7 +750,7 @@ func (r *HostRepo) query(ctx context.Context, q string, args ...any) ([]*Host, e
 
 	out := []*Host{}
 	for rows.Next() {
-		h, err := scanHostRow(rows)
+		h, err := heard.scan(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -757,7 +760,7 @@ func (r *HostRepo) query(ctx context.Context, q string, args ...any) ([]*Host, e
 }
 
 func (r *HostRepo) GetByID(ctx context.Context, id string) (*Host, error) {
-	h, err := scanHostSingle(r.db.QueryRowContext(ctx, `
+	h, err := r.of.heard(ctx).scan(r.db.QueryRowContext(ctx, `
 		SELECT `+hostAllCols+` FROM hosts WHERE id = ?`, id))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -772,7 +775,7 @@ func (r *HostRepo) GetByID(ctx context.Context, id string) (*Host, error) {
 // ErrNotFound when no row has claimed that agent (yet) — callers
 // typically fall back to the Upsert path.
 func (r *HostRepo) GetByAgentID(ctx context.Context, agentID string) (*Host, error) {
-	h, err := scanHostSingle(r.db.QueryRowContext(ctx, `
+	h, err := r.of.heard(ctx).scan(r.db.QueryRowContext(ctx, `
 		SELECT `+hostAllCols+` FROM hosts WHERE agent_id = ?`, agentID))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -883,7 +886,7 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&kernelVersion, &cpuModel, &numCPU, &memTotalBytes,
 		&currentUser, &timezone, &primaryIP, &primaryMAC,
 		&bootTimeUnix,
-		&egressIP, &publicIP, &publicIPv4, &publicIPv6,
+		&egressIP, &publicIP, &publicIPv4, &publicIPv6, (*publicAddressList)(&h.PublicAddresses),
 		&buildVersion, &buildCommit, &buildDate, &protocolVersion,
 		&machineType, &chassisType, &productVendor, &productName,
 		&biosVendor, &biosVersion, &gpuSummary,

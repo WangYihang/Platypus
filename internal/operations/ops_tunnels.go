@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"math"
-	"slices"
 	"strings"
 	"time"
 
@@ -130,21 +129,9 @@ func (s *Service) needTunnels() (*Tunnels, error) {
 	return s.tunnels, nil
 }
 
-// scopeWritten refuses a token whose scopes do not name action. Older tokens
-// may do elsewhere what their owner may: this action came after them.
-func scopeWritten(p *authz.Principal, action authz.Action) error {
-	if !p.Token || slices.Contains(p.Scopes, string(action)) {
-		return nil
-	}
-	return fromAuthz(&authz.Denied{Kind: authz.ErrForbidden, Msg: "the token needs the scope " + string(action), Permission: action})
-}
-
 func (s *Service) openTunnel(ctx context.Context, c *Call, req *OpenTunnelRequest) (*NewTunnel, error) {
 	ts, err := s.needTunnels()
 	if err != nil {
-		return nil, err
-	}
-	if err := scopeWritten(&c.Caller.Principal, authz.TunnelsOpen); err != nil {
 		return nil, err
 	}
 	if req.Mode != TunnelModePorts && req.Mode != TunnelModeSOCKS {

@@ -46,15 +46,21 @@ type shareHandler struct {
 	ops  *operations.Service
 	hub  *share.Hub
 	node ReplicaForwarder // nil without --cluster
+	// signer signs the tickets of dropPlace.
+	signer *PreviewSigner
 }
 
 // RegisterV1ShareRoutes mounts the terminals of hub for others than who opened
-// them. node is nil without --cluster.
-func RegisterV1ShareRoutes(engine *gin.Engine, rbac *RBAC, hub *share.Hub, node ReplicaForwarder) {
-	h := &shareHandler{ops: operations.New(rbac.deps(nil)), hub: hub, node: node}
+// them, and what drop_ticket of the uploads in files is from. node is nil
+// without --cluster.
+func RegisterV1ShareRoutes(engine *gin.Engine, rbac *RBAC, hub *share.Hub, node ReplicaForwarder, files FileArchiveDeps) {
+	h := &shareHandler{ops: operations.New(rbac.deps(files.Service)), hub: hub, node: node, signer: files.PreviewSigner}
 	g := engine.Group("/api/v1/projects/:pid/shared/:id")
 	g.GET("/ws", rbac.RequireAuthWS(), h.elsewhere, h.lookOn)
 	g.DELETE("", rbac.RequireAuth(), h.elsewhere, h.end)
+	if h.signer != nil {
+		g.POST("/drop", rbac.RequireAuth(), h.elsewhere, h.dropPlace)
+	}
 	engine.GET("/api/v1/shared/:id/owner/ws", rbac.RequireAuthWS(), h.elsewhere, h.own)
 }
 
@@ -184,15 +190,8 @@ func (h *shareHandler) lookOn(c *gin.Context) {
 // @Security    BearerAuth
 // @Router      /api/v1/shared/{id}/owner/ws [get]
 func (h *shareHandler) own(c *gin.Context) {
-	caller := restCaller(c)
-	if _, err := h.ops.ShareTerminal.Do(c.Request.Context(), caller, &operations.SharedOwnerRequest{ID: c.Param("id")}); err != nil {
-		writeError(c, err)
-		return
-	}
-	sh := h.hub.Get(c.Param("id"))
-	// Another sign-in or a token of the same user may do less than this one.
-	if sh == nil || sh.SignIn != caller.TokenID {
-		writeCode(c, apierror.CodeNotFound, "it is not open with this sign-in")
+	sh := h.owned(c, restCaller(c))
+	if sh == nil {
 		return
 	}
 	ws, ctx, end := h.accept(c)

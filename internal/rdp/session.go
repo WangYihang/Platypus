@@ -27,6 +27,7 @@ type Session struct {
 	inside    net.Conn // what is inside TLS with the desktop, which ends here
 	fromD     *bufio.Reader
 	checkCert func(context.Context, *x509.Certificate) error
+	client    string // the name that the desktop gets for the computer of the browser
 
 	connect  []byte // the first message after the sign-in, for the desktop
 	size     rfb.Screen
@@ -42,10 +43,11 @@ type Session struct {
 }
 
 // NewSession is a session with a desktop whose certificate check accepts. Its
-// error ends the session as it is.
-func NewSession(browser io.ReadWriter, desktop io.ReadWriteCloser, check func(context.Context, *x509.Certificate) error) *Session {
+// error ends the session as it is. The desktop gets client as the name of the
+// computer that is connected.
+func NewSession(browser io.ReadWriter, desktop io.ReadWriteCloser, client string, check func(context.Context, *x509.Certificate) error) *Session {
 	return &Session{
-		browser: rfb.NewViewer(browser), fromB: bufio.NewReader(browser), desktop: desktop, checkCert: check,
+		browser: rfb.NewViewer(browser), fromB: bufio.NewReader(browser), desktop: desktop, checkCert: check, client: client,
 		owner: hands{keys: keyboard{numLock: true}}, ownerTypes: rfb.NewTyping(), guestTypes: rfb.NewTyping(),
 	}
 }

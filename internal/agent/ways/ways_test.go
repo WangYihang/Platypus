@@ -38,6 +38,7 @@ import (
 
 // lab is a server and a project. Its hosts are agents without plugins.
 type lab struct {
+	heard chan string // when set, gets the addresses that hosts hear
 	t     *testing.T
 	ca    *x509.Certificate
 	caKey ed25519.PrivateKey
@@ -188,6 +189,13 @@ func (l *lab) next(name string) (string, bool) {
 	return h.hello.Relay.Next, err == nil
 }
 
+// said is what a host said of its way.
+func (l *lab) said(name string) link.HelloRelay {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return *l.hosts[name].hello.Relay
+}
+
 type host struct {
 	*Ways
 	root string
@@ -232,6 +240,14 @@ func (l *lab) startIn(root, name string, port int, direct *atomic.Bool, through 
 		}})
 	if err != nil {
 		l.t.Fatal(err)
+	}
+	if l.heard != nil {
+		h.OnServer(func(addr string) {
+			select {
+			case l.heard <- addr:
+			default:
+			}
+		})
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -284,6 +300,34 @@ func freePort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
+// A host that finds its way only through another learns by which address that
+// one reaches the server.
+func TestServerAddressIsHeard(t *testing.T) {
+	l := newLab(t)
+	yes, no := new(atomic.Bool), new(atomic.Bool)
+	yes.Store(true)
+	portG := freePort(t)
+	addrs := []string{net.JoinHostPort("127.0.0.1", strconv.Itoa(portG))}
+	l.list = &v2pb.RelayHosts{On: true, Carry: true, Hosts: []*v2pb.RelayHost{{AgentId: "g", Addrs: addrs}}}
+	g := l.start("g", portG, yes)
+	a := l.start("a", freePort(t), yes)
+	until(t, "a knows the other host", func() bool { _, err := os.Stat(filepath.Join(a.root, stateFile)); return err == nil })
+	a.stop()
+
+	_, port, _ := net.SplitHostPort(l.addr)
+	g.Use("new.test:" + port)
+	l.heard = make(chan string, 1)
+	l.startIn(a.root, "a", freePort(t), no, "")
+	select {
+	case got := <-l.heard:
+		if got != "new.test:"+port {
+			t.Fatalf("heard %q", got)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("heard nothing")
+	}
+}
+
 func TestWays(t *testing.T) {
 	l := newLab(t)
 	yes, lineOfA := new(atomic.Bool), new(atomic.Bool)
@@ -325,6 +369,9 @@ func TestWays(t *testing.T) {
 	a.stop()
 	l.startIn(a.root, "a", portA, lineOfA, "")
 	until(t, "a goes through g", func() bool { by, ok := l.next("a"); return ok && by == "g" })
+	if said := l.said("a"); said.Why != link.LeftStarted || said.QuietMS != 0 {
+		t.Errorf("a has just started, but says %+v", said)
+	}
 
 	// A new host enrolls through a, so over two hosts, and stays connected.
 	ticket := &v2pb.RelayTicket{Hash: relay.TicketHash("t"), SecondsLeft: 3600}
@@ -364,6 +411,9 @@ func TestWays(t *testing.T) {
 	// On again brings a back, and with a line of its own it forgets all too.
 	l.tell(list)
 	until(t, "a is back through g", func() bool { by, ok := l.next("a"); return ok && by == "g" })
+	if said := l.said("a"); said.Why != link.LeftEnded || said.QuietMS == 0 {
+		t.Errorf("the link of a ended a while ago, but it says %+v", said)
+	}
 	l.tell(&v2pb.RelayHosts{})
 	until(t, "a is cut off again", func() bool { _, ok := l.next("a"); return !ok })
 	lineOfA.Store(true)

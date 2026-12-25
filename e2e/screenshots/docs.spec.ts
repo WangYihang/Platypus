@@ -7,6 +7,7 @@ import sharp from "sharp";
 
 import { fakeAlerts } from "../fixtures/alerts";
 import { loginWithForm } from "../fixtures/auth";
+import { dragOver } from "../fixtures/drag";
 import { SCREENSHOT_DIR, ZH_SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
@@ -137,6 +138,27 @@ test("host terminal", async ({ page }) => {
     await shoot(page, "host-terminal", page.getByText("systemctl is-active nginx").first());
 });
 
+test("files over a terminal", async ({ page }) => {
+    await page.routeWebSocket(/\/terminal\/ws/, (ws) => {
+        let started = false;
+        ws.onMessage(() => {
+            if (started) return;
+            started = true;
+            ws.send(Buffer.from("4bash"));
+            ws.send(Buffer.from('7{"id":"t1"}'));
+            ws.send(Buffer.from("0\x1b[32mdeploy@web-fra-01\x1b[0m:\x1b[34m/srv/shop\x1b[0m$ "));
+        });
+    });
+    await page.routeWebSocket(/\/owner\/ws/, () => {}); // nobody looks on
+    const place = { agent_id: "host-web", os: "linux", sure: true, folder: "/srv/shop", user: "deploy", drop_ticket: "" };
+    await page.route("**/shared/t1/drop", (r) => r.fulfill({ json: place }));
+    await page.goto(`${HOST}/network`);
+    await page.getByRole("button", { name: "Open terminal", exact: true }).click();
+    await expect(page.locator(".xterm-rows")).toContainText("deploy@");
+    await dragOver(page.locator(".xterm-screen"), [path.join(SCREENSHOT_DIR, "hosts-list.webp")]);
+    await shoot(page, "drop-terminal", page.getByText("The files will belong to deploy"));
+});
+
 test("host info", async ({ page }) => {
     await page.goto(`${HOST}/info`);
     await shoot(page, "host-info", page.getByText("/var is the fullest mount"), page.getByText("Drain it there"));
@@ -238,6 +260,26 @@ test("port forwarding", async ({ page }) => {
     await page.getByRole("textbox", { name: "Target" }).fill("db.internal:5432");
     await page.getByRole("button", { name: "Get a code" }).click();
     await shoot(page, "port-forwarding-host", page.getByTestId("one-time-code"), page.getByText("omar"));
+});
+
+test("SSH tools", async ({ page }) => {
+    const event = (id: number, minutes: number, action: string, more: object, duration_ms?: number) => ({
+        id, action, category: "session", outcome: "success", count: 1, actor_type: "user", actor_user: "u-vera", actor_name: "vera", duration_ms,
+        ...Object.fromEntries(["at", "first_at", "last_at"].map((k) => [k, new Date(Date.now() - minutes * 60_000).toISOString()])),
+        target_type: "agent", target_id: "agent-web", meta: { host_user: "deploy", ...more },
+    });
+    const items = [
+        event(5, 3, "ssh.command", { command: "rsync --server -logDtpre.iLsfxCIvu . /srv/shop/" }),
+        event(4, 5, "ssh.connect", { target: "localhost:8080" }),
+        event(3, 12, "ssh.close", { reason: "closed" }, 14 * 60_000),
+        event(2, 26, "ssh.shell", { shell: "/bin/bash", terminal: true, recorded: true }),
+        event(1, 26, "ssh.open", {}),
+    ];
+    await page.route("**/ssh_policy", (r) => r.fulfill({ json: { enabled: true, recorded: true } }));
+    await page.route("**/activities?*", (r) => r.fulfill({ json: { items } }));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${HOST}/ssh-tools`);
+    await shoot(page, "ssh-tools-host", page.getByText("ssh web-fra-01", { exact: true }), page.getByText("localhost:8080"));
 });
 
 test("transfers on a phone", async ({ page }) => {

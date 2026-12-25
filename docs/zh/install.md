@@ -62,7 +62,7 @@ sudo rm -rf /etc/systemd/system/platypus-server.service /etc/platypus /var/lib/p
 
 ```bash
 docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
-  -p 9443:9443 -v platypus_data:/app/data \
+  -p 9443:9443 -p 9443:9443/udp -v platypus_data:/app/data \
   -e PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 \
   ghcr.io/wangyihang/platypus-server:v2.2.0
 ```

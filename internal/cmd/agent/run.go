@@ -12,10 +12,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
 	"github.com/WangYihang/Platypus/internal/agent/diskspace"
+	"github.com/WangYihang/Platypus/internal/agent/drop"
 	"github.com/WangYihang/Platypus/internal/agent/ending"
 	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/agent/publicip"
+	"github.com/WangYihang/Platypus/internal/agent/sshserve"
 	"github.com/WangYihang/Platypus/internal/agent/usage"
 	"github.com/WangYihang/Platypus/internal/agent/ways"
 	"github.com/WangYihang/Platypus/internal/forward"
@@ -56,10 +59,6 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	}
 	// One agent per data dir, before anything there is written.
 	lock := lockInstance(logger, opts)
-	// Persist (and, for a bootstrap temp binary, install a local copy
-	// of) the agent before --self-delete unlinks the temp file.
-	installedBin := persistRebootCommand(logger, opts)
-	maybeSelfDelete(logger, opts.SelfDelete)
 	// On Android/Termux pure-Go binaries have no /etc/resolv.conf and
 	// Go's resolver falls back to localhost:53. Route lookups through
 	// netd's dnsproxyd socket before any network activity (enrollment,
@@ -78,7 +77,6 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	prepareInstallToken(logger, opts)
 
 	identityDir := agent.ResolveIdentityDir(opts.DataDir)
-
 	// Migrate any pre-multi-CA flat layout so the active pointer
 	// becomes meaningful before we read it.
 	if err := agent.MigrateLegacyIdentity(identityDir); err != nil {
@@ -92,7 +90,11 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 		printUsage(err)
 		os.Exit(1)
 	}
-	recallServer(opts, identityDir)
+	servers := knownServers(logger, opts, identityDir)
+	// Persist (and, for a bootstrap temp binary, install a local copy
+	// of) the agent before --self-delete unlinks the temp file.
+	installedBin := persistRebootCommand(logger, opts)
+	maybeSelfDelete(logger, opts.SelfDelete)
 	if err := checkInputs(opts, identityDir, agent.HasPersistedIdentity); err != nil {
 		printUsage(err)
 		os.Exit(1)
@@ -101,7 +103,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	limitHeapGrowth()
 
 	promoteAgentID(identityDir)
-	endpoint := fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
+	endpoint := servers.current()
 	// Never the token itself: this line is forwarded to the server
 	// when the project forwards info.
 	logger.Info("starting agent",
@@ -155,12 +157,15 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 
 	reach := newWays(opts, identityDir, endpoint, tlsCAPEM, logger)
 	reconnect.Wait = reach.Wait
+	reach.OnServer(servers.hear)
+	addresses := publicip.New(servers.current, reach.Direct)
 
-	upgrades := newUpgradeRunner(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin, reach)
+	upgrades := newUpgradeRunner(logger, opts, func() string { return "https://" + servers.current() }, tlsCAPEM, installedBin, reach)
 	end := newEnder(opts, identityDir, installedBin, stop)
 	end.HoldUpgrades, end.DropUploads = upgrades.Hold, pluginRegistry.DropUploads
 	end.FreezePlugins = pluginRegistry.Freeze
 	end.Lock = lock.info()
+	go watchNewServer(ctx, logger, servers, upgrades.Hold, restartSelf(opts, installedBin))
 	end.CloseFiles = func() { lock.close(); closeLogs(logTo) }
 
 	var connectAttempt int
@@ -173,6 +178,9 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 			return 0, agent.Permanent(err)
 		}
 		connectAttempt++
+		endpoint = servers.use(opts)
+		expiry.endpoint = endpoint
+		reach.Use(endpoint)
 		dialStart := time.Now()
 		logger.Info("agent connect (v2)",
 			slog.String("endpoint", endpoint),
@@ -190,10 +198,11 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 		sess, err := agent.BootstrapV2(ctx, bootstrap)
 		expiry.attempted(err)
 		if err != nil {
+			servers.failed(err)
 			return 0, expiry.failed(err, connectAttempt, time.Since(dialStart))
 		}
 		defer sess.Close()
-		rememberServer(logger, opts, identityDir)
+		rememberLinked(logger, opts, servers)
 		promoteAgentID(identityDir)
 		stopLogShipping := startLogShipping(ctx, sess, logShipper)
 		defer stopLogShipping()
@@ -224,7 +233,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 				Rename:             pluginbridge.Rename(pluginRegistry),
 				Mkdir:              pluginbridge.Mkdir(pluginRegistry),
 				Chmod:              pluginbridge.Chmod(pluginRegistry),
-				SysInfo:            agent.SysInfoOfHost(pluginbridge.SysInfo(pluginRegistry)),
+				SysInfo:            agent.SysInfoOfHost(addresses.Find, pluginbridge.SysInfo(pluginRegistry)),
 				ProcessList:        pluginbridge.ProcessList(pluginRegistry),
 				SecurityScan:       pluginbridge.SecurityScan(pluginRegistry),
 				ListSecurityChecks: pluginbridge.ListSecurityChecks(pluginRegistry),
@@ -234,14 +243,18 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 				ConnectCheck:       forward.NewConnector().Check,
 				PluginCall:         pluginRegistry.Invoke,
 			},
-			Upgrade:      upgradeHandler(upgrades),
-			PluginMgmt:   pluginRegistry.HandleMgmt,
-			PluginStream: pluginRegistry.DispatchStream,
-			TCPConnect:   forwarding(opts),
-			DiskSpace:    disks.Handle,
-			End:          end.Handle,
-			OnRelayHosts: reach.Take,
-			Open:         open,
+			Upgrade:           upgradeHandler(upgrades),
+			PluginMgmt:        pluginRegistry.HandleMgmt,
+			PluginStream:      pluginRegistry.DispatchStream,
+			TCPConnect:        forwarding(opts),
+			SSH:               sshserve.Host{Data: identityDir, NoForwarding: opts.NoForwarding}.Serve,
+			Terminals:         pluginRegistry.HasTerminals,
+			DiskSpace:         disks.Handle,
+			DropPlace:         drop.Finder{InFront: pluginrt.InFront}.Handle,
+			End:               end.Handle,
+			OnRelayHosts:      reach.Take,
+			OnServerAddresses: servers.told,
+			Open:              open,
 			OnDrain: func(within time.Duration, reason string) {
 				logger.Info("server is draining; reconnecting after a random delay",
 					slog.String("reason", reason), slog.Duration("within", within))

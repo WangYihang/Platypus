@@ -82,6 +82,7 @@ function hosts(): FakeHost[] {
         approval_status: "approved",
         online: true,
         forwards_ports: true,
+        serves_ssh: true,
         takes_files: true,
         last_seen_at: iso(2),
     };
@@ -1254,6 +1255,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             return reply(route, {
                 approved: approved.length,
                 online: approved.length - offline.length,
+                waiting: 0,
                 offline: offline.length,
                 recently_offline: offline.length,
                 recently_offline_days: 7,

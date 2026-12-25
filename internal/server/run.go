@@ -118,7 +118,6 @@ func Run(cfg *config.Options) {
 		log.Error("bootstrap provisioning: %v", err)
 		os.Exit(1)
 	}
-	core.SetBootstrapInstall(cfg.BootstrapEnrollmentToken, cfg.ExternalAddr)
 
 	// Close the sessions that a crashed server left open in the database, for
 	// the history. Who is connected is known by AgentLinkService alone. With
@@ -139,8 +138,6 @@ func Run(cfg *config.Options) {
 	linkKeys := setupLinkKeys(ctx, db)
 
 	ingressAddr := cfg.Listen
-	publicAddr := cfg.ExternalAddr
-	api.PublicAddr = publicAddr
 
 	// pkiSvc is constructed here (rather than inside NewEngine)
 	// so openIngress can issue the server's own certificate from the
@@ -151,13 +148,16 @@ func Run(cfg *config.Options) {
 	// settingsReg is the live policy-config layer: admin edits to token
 	// TTLs and distributor channel / presigned_ttl take effect on the
 	// next hot-path read without a restart.
-	settingsReg := settings.New(db, cfg)
+	settingsReg := openSettings(ctx, db, cfg)
+	removeOldSettings(ctx, settingsReg)
+	api.PublicAddr = settingsReg.Address
+	core.SetBootstrapInstall(cfg.BootstrapEnrollmentToken, settingsReg.Address)
 
 	// Public listener: the server's own TLS by default, plain HTTP
 	// behind a TLS-terminating proxy with --listen-plain. Install
 	// commands carry the pinned link key plus, when the server's own
 	// certificate needs one, an extra TLS anchor.
-	ingressLn := openIngress(ctx, cfg, pkiSvc, db)
+	ingressLn := openIngress(ctx, cfg, pkiSvc, db, settingsReg)
 	core.SetInstallTrust(core.InstallTrust{
 		ServerKey: func(ctx context.Context) (string, error) {
 			k, err := linkKeys.Primary(ctx)
@@ -165,6 +165,8 @@ func Run(cfg *config.Options) {
 		},
 		TLSCAPEM: ingressLn.installTLSCA,
 	})
+
+	core.SetSTUN(startSTUN(ctx, cfg))
 
 	objects := openObjects(ctx, cfg)
 	restores := backup.NewIncoming(cfg)
@@ -189,6 +191,8 @@ func Run(cfg *config.Options) {
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
 	newVersions := &releaseCheck{db: db, settings: settingsReg, releaseURL: cfg.ReleaseURL, running: version.Version, now: time.Now}
 	cl.elector.Add("release-check", newVersions.Run)
+	disks := &diskWatch{db: db, disks: ownDisks(cfg).Now, now: time.Now}
+	cl.elector.Add("disk-watch", disks.Run)
 	cl.Start(ctx, rest)
 
 	httpSrv := &http.Server{
@@ -206,7 +210,8 @@ func Run(cfg *config.Options) {
 
 	log.L.Info("ingress_ready",
 		"listen", ingressAddr,
-		"external_addr", publicAddr,
+		"external_addr", cfg.ExternalAddr,
+		"addresses", settingsReg.Addresses(ctx),
 		"custom_tls", ingressLn.customCert,
 		"plain_http", cfg.ListenPlain,
 	)
@@ -216,7 +221,7 @@ func Run(cfg *config.Options) {
 	operations.RecordServerEvent(context.Background(), "server.start", map[string]any{
 		"version":  version.Version,
 		"listen":   ingressAddr,
-		"external": publicAddr,
+		"external": cfg.ExternalAddr,
 		"data_dir": cfg.DataDir,
 	})
 	recordRestored(restores)
@@ -272,7 +277,7 @@ func openStorage(ctx context.Context, cfg *config.Options) (*storage.DB, error) 
 	storage.SecureSQLiteFiles(dsn)
 	db, err := storage.OpenURL(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("open database: %w", err)
+		return nil, fmt.Errorf("open database: %w", explainOpen(cfg, err))
 	}
 	db.LimitConnections(cfg.DatabaseMaxConnections)
 	n, err := operations.MaskStoredConfigAudits(ctx, db)
@@ -320,4 +325,30 @@ func ConfigureKEK(cfg *config.Options) error {
 		return errors.New("no key configured; set PLATYPUS_CA_KEK or PLATYPUS_CA_KEK_FILE")
 	}
 	return cryptobox.Check()
+}
+
+// removeOldSettings forgets stored settings that are gone, and says so once. It
+// is no reason not to start.
+func removeOldSettings(ctx context.Context, reg *settings.Registry) {
+	keys, err := reg.RemoveOld(ctx)
+	if len(keys) > 0 {
+		log.L.Warn("old_settings_removed", "settings", keys, "hint", "they had no effect and are gone since v2.4.0")
+	}
+	if err != nil {
+		log.L.Warn("old_settings_remove_failed", "error", err.Error())
+	}
+}
+
+// openSettings returns the settings, with the address of --external-addr as the
+// current one if it was changed. The server starts also when that cannot be
+// stored, as on a full disk: agents may use the address anyway.
+func openSettings(ctx context.Context, db *storage.DB, cfg *config.Options) *settings.Registry {
+	reg := settings.New(db, cfg)
+	if cfg.ExternalAddrDefaulted() {
+		return reg
+	}
+	if err := reg.ExternalAddrGiven(ctx); err != nil {
+		log.L.Warn("external_addr_not_stored", "external_addr", cfg.ExternalAddr, "error", err.Error())
+	}
+	return reg
 }

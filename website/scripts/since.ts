@@ -28,6 +28,7 @@ const CORE: Record<string, Need> = {
     usage: { file: "internal/agent/usage/usage.go" },
     reboot: { methods: { "sys-cron-reboot-linux": ["install_reboot"] } },
     "disk-space": { file: "internal/agent/diskspace/diskspace.go" },
+    "ssh-tools": { file: "internal/agent/sshserve/serve.go" },
     "port-forwarding": { file: "internal/forward/dial.go" },
     backups: { methods: { "sys-files-read": ["newest_files"] } },
     "file-integrity": { methods: { "sys-files-read": ["hash_files", "file_contents"] } },

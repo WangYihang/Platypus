@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -284,11 +285,25 @@ func (s *Service) revokeEnrollmentToken(ctx context.Context, c *Call, req *Enrol
 	return &Done{}, nil
 }
 
-// errAgentHost is the refusal of an install link whose server endpoint
-// agents could not reach this server on.
-func errAgentHost(host string) error {
-	return Errorf(apierror.CodeInvalidArgument, "server_endpoint host %s is not a hostname this server answers agents on; "+
-		"use the host of --external-addr or add it with --agent-hostname", host)
+// knowAddress lets agents use the address of an install link. One that is new
+// to the server is added to its settings, for a caller who may change them.
+func (s *Service) knowAddress(ctx context.Context, c *Call, addr string) error {
+	if s.agentHostAllowed == nil || s.agentHostAllowed(link.NormalizeHost(addr)) {
+		return nil
+	}
+	unknown := Errorf(apierror.CodeInvalidArgument, "server_endpoint: this server does not know the address %s. "+
+		"An administrator who may change the settings of the server (%s) can add it: "+
+		"with an install command for it, or in the settings of the server under Addresses", addr, authz.AdminSettings)
+	if s.settings == nil {
+		return unknown
+	}
+	_, err := s.SetSetting.Do(ctx, c.Caller, &SetSettingRequest{
+		Key: settings.KeyServerAddresses, Value: s.settings.RememberedAddresses(ctx, addr),
+	})
+	if Refused(err) {
+		return unknown
+	}
+	return err
 }
 
 func checkServerEndpoint(endpoint string) error {
@@ -306,10 +321,8 @@ func (s *Service) issueInstallArtifact(ctx context.Context, c *Call, req *IssueI
 	if err := nameFits("pat_description", req.PATDescription); err != nil {
 		return nil, err
 	}
-	if s.agentHostAllowed != nil {
-		if host := link.NormalizeHost(req.ServerEndpoint); !s.agentHostAllowed(host) {
-			return nil, errAgentHost(host)
-		}
+	if err := s.knowAddress(ctx, c, req.ServerEndpoint); err != nil {
+		return nil, err
 	}
 	svc, err := s.needEnrollment()
 	if err != nil {

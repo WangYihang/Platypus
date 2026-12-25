@@ -263,6 +263,10 @@
         "usedMost": "用得最多的",
         "lessFull": "使用率较低的："
     },
+    "forecast": {
+        "inDays_other": "按最近 17 天的增长，<mono>{{mount}}</mono> <soon>约 {{count}} 天后写满</soon><date>（{{date}}前后）。</date>",
+        "now": "按最近 17 天的增长，<mono>{{mount}}</mono> <soon>预计一天内写满</soon>。"
+    },
     "info": {
         "cores_other": "{{count}} 个逻辑核",
         "load1": "负载（1 分钟）",
@@ -270,6 +274,12 @@
         "fullest": "使用率最高的是 <mount/>",
         "uptime": "运行时间",
         "booted": "{{day}}启动",
+        "foundBy": {
+            "link": "服务端看到的地址",
+            "server": "STUN（本服务端）",
+            "stun": "STUN {{by}}",
+            "website": "网站 {{by}}"
+        },
         "label": {
             "platform": "平台",
             "architecture": "架构",
@@ -348,7 +358,7 @@
             "missing": {
                 "container": "无：容器不上报下面那台机器的 ID",
                 "no_permission": "未知：agent 不是以 root 运行。重装系统后无法识别出这台机器。",
-                "none": "固件没有提供",
+                "none": "无：固件没有提供可用的值",
                 "not_reported": "未上报。新版本的 agent 会上报。"
             }
         }

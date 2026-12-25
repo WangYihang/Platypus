@@ -5,8 +5,8 @@
         "src/desktop/rdp.ts": 227,
         "src/desktop/vnc.ts": 227,
         "src/pages/access/JSONEditor.tsx": 150,
-        "src/pages/fleet/HostTopology.tsx": 115,
-        "src/pages/fleet/TopologyPanel.tsx": 117,
+        "src/pages/overview/OverviewTopology.tsx": 115,
+        "src/pages/fleet/TopologyPanel.tsx": 142,
         "src/pages/host/DesktopTab.tsx": 188,
         "src/pages/host/FilesTab.tsx": 217,
         "src/pages/host/PluginReport.tsx": 168,
@@ -14,9 +14,10 @@
         "src/pages/host/PortForwardingTab.tsx": 172,
         "src/pages/host/ReachabilityView.tsx": 174,
         "src/pages/host/ReportDialog.tsx": 170,
+        "src/pages/host/SSHToolsTab.tsx": 170,
         "src/pages/host/UsageTab.tsx": 292,
         "src/pages/host/diskspace/DiskSpaceView.tsx": 172,
-        "src/pages/host/files/FileEditor.tsx": 354,
+        "src/pages/host/files/FileEditor.tsx": 372,
         "src/pages/host/files/FileViewerPaged.tsx": 354,
         "src/pages/host/files/ImageViewer.tsx": 218,
         "src/pages/host/files/MarkdownViewer.tsx": 262,
@@ -27,6 +28,7 @@
         "src/pages/host/plugins/sys-hardware/HardwareView.tsx": 175,
         "src/pages/host/plugins/sys-pkg/VulnerabilitiesView.tsx": 173,
         "src/pages/host/plugins/sys-systemd-linux/ServicesView.tsx": 171,
-        "src/routes/HostViewRoute.tsx": 167
+        "src/routes/HostViewRoute.tsx": 167,
+        "src/terminal/OpenTerminal.tsx": 103
     }
 }

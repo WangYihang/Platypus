@@ -84,6 +84,8 @@ type AgentLinkHandler struct {
 	draining func() bool
 
 	// ops is built on the first link, after the With* wiring.
+	plain bool // --listen-plain
+
 	opsOnce sync.Once
 	ops     *operations.Service
 }
@@ -147,6 +149,13 @@ func (h *AgentLinkHandler) WithLogHub(hub *logingest.Hub) *AgentLinkHandler {
 // into hub.
 func (h *AgentLinkHandler) WithMetricsHub(hub *hostmetrics.Hub) *AgentLinkHandler {
 	h.metrics = hub
+	return h
+}
+
+// WithPlain says that the listener is plain HTTP (--listen-plain), so whoever
+// connects is a proxy.
+func (h *AgentLinkHandler) WithPlain(plain bool) *AgentLinkHandler {
+	h.plain = plain
 	return h
 }
 
@@ -236,9 +245,23 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		RemoteAddr:  c.Request.RemoteAddr,
 		ClientIP:    c.ClientIP(),
 		UserAgent:   c.Request.UserAgent(),
-		IngressAddr: PublicAddr,
+		Seen:        hostAddress(c.Request, c.ClientIP(), h.plain),
+		IngressAddr: h.dialled(c.Request.Context(), peer.Host),
 		Start:       linkStart,
 	})
+}
+
+// dialled is the address with the host that the agent dialled: the handshake
+// tells no port.
+func (h *AgentLinkHandler) dialled(ctx context.Context, host string) string {
+	if h.settings != nil {
+		for _, addr := range h.settings.Addresses(ctx) {
+			if link.NormalizeHost(addr) == host {
+				return addr
+			}
+		}
+	}
+	return host
 }
 
 // accept authenticates the agent of a peer whose handshake completed
@@ -261,7 +284,7 @@ func (h *AgentLinkHandler) accept(c *gin.Context, peer *link.Peer) (authz.Agent,
 		RequestID: c.GetString("request_id"),
 	}
 	l, err := h.operations().AcceptAgentLink.Do(ctx, caller,
-		&operations.AcceptAgentLinkRequest{Project: agent.ProjectID, AgentID: agent.AgentID, Cert: peer.Hello.Cert, Relay: peer.Hello.Relay})
+		&operations.AcceptAgentLinkRequest{Project: agent.ProjectID, AgentID: agent.AgentID, Cert: peer.Hello.Cert, Relay: peer.Hello.Relay, Addresses: peer.Hello.Addresses})
 	switch {
 	case operations.Refused(err):
 		return agent, nil, link.Welcome{Status: link.WelcomeDenied, Message: err.Error()}

@@ -32,7 +32,8 @@ export const continueLeft = (it: TransferItem, file?: File) =>
     whileUploading(async () => continueUpload({ ...(await contextOf(it)), file }, it.id));
 
 export async function startAgain(it: TransferItem, file: File): Promise<boolean> {
-    return uploadFile({ ...(await contextOf(it)), file });
+    // One that was dropped keeps the user of the host.
+    return uploadFile({ ...(await contextOf(it)), file, again: it.origin && it.id });
 }
 
 /** Cancels any transfer. A paused upload of this page learns it at once. */

@@ -2,17 +2,18 @@ package api
 
 import (
 	"github.com/gin-gonic/gin"
+
+	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// RegisterV1Routes mounts the exchange of the bootstrap secret, the version,
+// RegisterV1Routes mounts the version,
 // the server's info and the WebSocket tickets.
 func RegisterV1Routes(engine *gin.Engine, auth *Auth) {
-	// Public: token endpoint + build trio. /version is the strict
+	// Public: /version is the strict
 	// subset of /info that's safe to leak to unauthenticated callers
 	// (no uptime, no public_addr, no session count) so dashboards and
-	// upgrade banners can read the running build without trading for
-	// a token first.
-	engine.POST("/api/v1/auth/token", auth.TokenEndpoint())
+	// upgrade banners can read the running build without a token.
 	engine.GET("/api/v1/version", GetVersionV1)
 
 	v1 := engine.Group("/api/v1")
@@ -43,6 +44,11 @@ func IssueWSTicket(auth *Auth) gin.HandlerFunc {
 		// The ticket carries the caller's identity so /notify can
 		// scope per-project events to what this user may read.
 		p, _ := PrincipalFromContext(c)
-		c.JSON(200, gin.H{"ticket": auth.IssueWSTicketFor(p)})
+		ticket, err := auth.IssueWSTicketFor(p)
+		if err != nil {
+			writeError(c, &operations.Error{Kind: apierror.CodeInternal, Msg: "issue a ticket", Err: err})
+			return
+		}
+		c.JSON(200, gin.H{"ticket": ticket})
 	}
 }

@@ -131,6 +131,9 @@ The new host asks its own network segment with a multicast packet, `239.255.74.2
   said to the server. Other machines in the network only see that somebody looks for Platypus.
 - **Remove or reject a host, and revoke its key too**: whoever has a key that is still good can delete the data of the agent and join again. The dialogs that remove or archive a host offer it.
 - If the certificate of a host has expired because it was off for long, it joins again at its next start if its key is still good.
+- On a host that already has an agent of this server, `platypus-agent join` does not add the host again. The agent only takes the address in the key.
+- **When the server gets a [new address](agent-link.md#the-server-gets-a-new-address)**, hosts that have joined are told. An image whose key has only the old
+  address still works where a host of the project answers in the network. Elsewhere make a new key and replace it in the image.
 - With a [new server key](agent-link.md#rotating-the-server-key), make new join keys.
 - Turning it off in the project stops all of its keys. They work again when it is on.
 

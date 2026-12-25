@@ -34,6 +34,8 @@ export interface TransferItem {
     error_message?: string;
     started_at: string;
     finished_at?: string;
+    /** Where the file of an upload was dropped. */
+    origin?: "terminal" | "desktop";
     /** Of an upload in parts that has not ended. */
     upload?: TransferUpload;
 }

@@ -20,6 +20,7 @@ const (
 	WorkDownload      = "download"
 	WorkUpload        = "upload"
 	WorkCommand       = "command"
+	WorkSSH           = "ssh"
 	WorkTunnel        = "tunnel"
 	WorkTask          = "task"
 )
@@ -75,11 +76,11 @@ func (r *HostWorkRepo) Get(ctx context.Context, reach HostReach, id string) (*Ho
 }
 
 // OthersInSessions returns the hosts of a project where somebody else than the
-// user has a terminal or a desktop open.
+// user has a terminal, a desktop or SSH open.
 func (r *HostWorkRepo) OthersInSessions(ctx context.Context, projectID, userID string) (map[string]bool, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT DISTINCT host_id FROM host_work
-		 WHERE project_id = ? AND user_id <> ? AND kind IN ('`+WorkTerminal+`', '`+WorkDesktop+`')`, projectID, userID)
+		 WHERE project_id = ? AND user_id <> ? AND kind IN ('`+WorkTerminal+`', '`+WorkDesktop+`', '`+WorkSSH+`')`, projectID, userID)
 	if err != nil {
 		return nil, err
 	}

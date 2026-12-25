@@ -533,7 +533,7 @@ func TestBulkAuthorizedAgainPerHost(t *testing.T) {
 		op := *f.callers["operator"]
 		op.Token, op.TokenID, op.Origin = true, "pat-1", OriginREST
 		if err := f.db.AuthTokens().CreatePAT(ctx, &storage.PAT{
-			TokenID: "pat-1", SecretHash: []byte("x"), UserID: op.UserID, Name: "n", Scopes: scopes, ScopesEnforced: true, Projects: storage.TokenProjects{All: true},
+			TokenID: "pat-1", SecretHash: []byte("x"), UserID: op.UserID, Name: "n", Scopes: scopes, Projects: storage.TokenProjects{All: true},
 			CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 		}); err != nil {
 			t.Fatal(err)

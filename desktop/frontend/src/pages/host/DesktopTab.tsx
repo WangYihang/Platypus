@@ -1,4 +1,4 @@
-import { type ComponentProps, type RefObject, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CircleDot, CircleOff } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -18,6 +18,9 @@ import SilentNotice from "@/desktop/SilentNotice";
 import { type State, useDesktop } from "@/desktop/useDesktop";
 import { useTyping } from "@/desktop/useTyping";
 import type { Quality } from "@/desktop/viewer";
+import DropZone from "@/drop/DropZone";
+import { pickFor } from "@/drop/pickers";
+import { findPlace } from "@/drop/place";
 import { useT } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref, sharedHref } from "@/layout/nav";
@@ -100,13 +103,23 @@ interface ScreenProps {
 }
 
 /** What is on the page until the desktop is. */
-function Opening({ state, rdp, onCancel }: { state: State; rdp: boolean; onCancel: () => void }) {
+function Opening({ state, rdp, onCancel, onAccount }: { state: State; rdp: boolean; onCancel: () => void; onAccount: (name: string) => void }) {
     const t = useT();
     switch (state.at) {
         case "connecting":
             return <StateView state="loading" text={t("desktop:open.connecting")} />;
         case "signIn":
-            return <SignIn needs={state.needs} rdp={rdp} onSubmit={(credentials) => state.answer(credentials)} onCancel={onCancel} />;
+            return (
+                <SignIn
+                    needs={state.needs}
+                    rdp={rdp}
+                    onSubmit={(credentials) => {
+                        onAccount(credentials.username);
+                        state.answer(credentials);
+                    }}
+                    onCancel={onCancel}
+                />
+            );
         case "certificate":
             return <CertificateQuestion certificate={state.certificate} onAccept={state.accept} onCancel={onCancel} />;
         default:
@@ -164,7 +177,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const picture = useRef<HTMLDivElement>(null);
     const [quality, setQuality] = useState<Quality>("balanced");
     const [which, choose] = useChosenPort(agentID, policy.ports);
-    const { state, silent, viewer, start, stop, share } = useDesktop(picture, quality);
+    const { state, silent, viewer, start, stop, share, id } = useDesktop(picture, quality);
     const typing = useTyping(viewer);
     const [acts, forgetActs] = useActsOn(host.id, state.at === "open");
     const strips = useTerminals((s) => (s.open ? s.shells.find((shell) => shell.id === s.activeID && shell.host.id === host.id)?.acts : undefined));
@@ -195,7 +208,10 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
         viewer.current?.setQuality?.(next);
     }
     const paste = pastes ? () => void pasteInto(viewer.current) : undefined;
-    const back = () => viewer.current?.focus();
+    const back = useCallback(() => viewer.current?.focus(), [viewer]);
+    // Who sits there is only asked of the host; this is a proposal.
+    const [account, setAccount] = useState("");
+    const findDropPlace = useCallback(() => findPlace(projectID, id ?? ""), [projectID, id]);
 
     return (
         <div className="grid gap-3">
@@ -214,7 +230,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                     </div>
                 </>
             )}
-            <Opening state={state} rdp={!vnc} onCancel={stop} />
+            <Opening state={state} rdp={!vnc} onCancel={stop} onAccount={setAccount} />
             <div ref={whole} className={state.at === "open" ? "flex flex-col gap-2 bg-background" : "hidden"}>
                 <DesktopBar
                     recorded={recorded}
@@ -230,21 +246,24 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                     }}
                     onPaste={paste}
                     share={share && <ShareButton what="desktop" className="h-8" share={share} link={pageAddress() + sharedHref(slug, share.id)} onDone={back} />}
+                    onUpload={() => pickFor(`desktop ${host.id}`)}
                     onFullScreen={() => void whole.current?.requestFullscreen()}
                     onDisconnect={stop}
                 />
                 {share && <ShareBar what="desktop" share={share} onDone={back} />}
                 <ActStrips acts={acts} onClose={() => { forgetActs(); back(); }} />
                 <div className="relative h-[70vh] min-h-80 w-full overflow-hidden rounded-lg bg-surface in-[:fullscreen]:h-auto in-[:fullscreen]:flex-1">
-                    <div
-                        ref={picture}
-                        role="application"
-                        aria-label={t("desktop:bar.screen", { host: host.hostname ?? "" })}
-                        className="size-full"
-                        inert={typing.busy}
-                        onKeyDownCapture={paste && pasteKey(paste)}
-                    />
-                    <GuestPointer screen={picture} share={share} />
+                    <DropZone desktop id={`desktop ${host.id}`} projectId={projectID} host={host.hostname ?? ""} find={findDropPlace} account={account} onLeave={back}>
+                        <div
+                            ref={picture}
+                            role="application"
+                            aria-label={t("desktop:bar.screen", { host: host.hostname ?? "" })}
+                            className="size-full"
+                            inert={typing.busy}
+                            onKeyDownCapture={paste && pasteKey(paste)}
+                        />
+                        <GuestPointer screen={picture} share={share} />
+                    </DropZone>
                     {silent && <SilentNotice text={t("desktop:bar.silent")} />}
                 </div>
             </div>

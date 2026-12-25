@@ -185,6 +185,9 @@ func (s *Service) createJoinKey(ctx context.Context, c *Call, req *CreateJoinKey
 	if in.Join.WritesTags, err = s.joinTagsAllowed(ctx, c, in.Join.Tags); err != nil {
 		return nil, err
 	}
+	if err := s.knowAddress(ctx, c, in.Join.ServerEndpoint); err != nil {
+		return nil, err
+	}
 	in.ProjectID, in.IssuedByUser = c.Resource.ProjectID, c.Caller.UserID
 	if in.ServerKey, err = core.InstallServerKey(ctx); err != nil {
 		return nil, &Error{Kind: apierror.CodeNotConfigured, Msg: "the server's key is not available", Err: err}
@@ -238,9 +241,6 @@ func (s *Service) joinKeyInput(req *CreateJoinKeyRequest) (*enrollment.MintJoinK
 	}
 	if err := checkServerEndpoint(in.Join.ServerEndpoint); err != nil {
 		return nil, err
-	}
-	if host := link.NormalizeHost(in.Join.ServerEndpoint); s.agentHostAllowed != nil && !s.agentHostAllowed(host) {
-		return nil, errAgentHost(host)
 	}
 	var err error
 	if in.Join.Addrs, err = joinHosts(req.Hosts); err != nil {
@@ -406,6 +406,18 @@ func setJoinTags(ctx context.Context, db *storage.DB, red *enrollment.RedeemResu
 			log.L.Warn("join key: tag not set", "agent_id", red.AgentID, "tag", t[0], "error", err.Error())
 		}
 	}
+}
+
+// AddressNow is addr, or the current address of the server if agents can use
+// addr no more: a join key in an image may be older than a change.
+func (s *Service) AddressNow(ctx context.Context, addr string) string {
+	if s.settings == nil || s.agentHostAllowed == nil || s.agentHostAllowed(link.NormalizeHost(addr)) {
+		return addr
+	}
+	if now := s.settings.Addresses(ctx); len(now) > 0 {
+		return now[0]
+	}
+	return addr
 }
 
 // joinDoorsFor is what a host that carries others is told of join keys.

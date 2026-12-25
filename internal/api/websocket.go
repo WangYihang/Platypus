@@ -22,15 +22,15 @@ func RegisterWebSocketRoutes(engine *gin.Engine, auth *Auth, hub *NotifyHub) {
 }
 
 // wsAuthMiddleware lets a WebSocket in with a bearer header or a one-time
-// ?ticket=, and answers 401 before the upgrade otherwise. The token of the
-// bootstrap secret names no user, so NotifyHub sends such a connection no data
-// of projects.
+// ?ticket=, and answers 401 before the upgrade otherwise.
 func wsAuthMiddleware(auth *Auth) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		p, reason := auth.socketPrincipal(c)
 		switch reason {
 		case "success":
-			wsAuthenticated(c, p)
+			if admit(c, p) {
+				c.Next()
+			}
 		case authn.WrongAddress:
 			refuseToken(c, reason)
 		default:
@@ -51,17 +51,11 @@ func (a *Auth) socketPrincipal(c *gin.Context) (p *Principal, reason string) {
 	switch {
 	case !ok:
 		return nil, "unknown"
-	case p != nil && !optoken.AllowsFrom(p.Addresses, c.ClientIP()):
-		a.opaqueVerifier.NoteWrongAddress(c.Request.Context(), p.TokenID, p.UserID, c.ClientIP())
+	case !optoken.AllowsFrom(p.Addresses, c.ClientIP()):
+		a.verifier.NoteWrongAddress(c.Request.Context(), p.TokenID, p.UserID, c.ClientIP())
 		return nil, authn.WrongAddress
 	}
 	return p, "success"
-}
-
-func wsAuthenticated(c *gin.Context, p *Principal) {
-	if p == nil || admit(c, p) {
-		c.Next()
-	}
 }
 
 const (

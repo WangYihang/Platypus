@@ -22,6 +22,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -43,6 +44,7 @@ const accountPassword = storagetest.Password
 type accessServer struct {
 	db     *storage.DB
 	engine *gin.Engine
+	links  *core.AgentLinkService
 	dir    string
 	root   *user.User
 	// here is the project the callers of a test have a role in; there is
@@ -119,7 +121,7 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	})
 	_, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
-	s.engine, s.dir = engine, dir
+	s.engine, s.links, s.dir = engine, links, dir
 	if cfg.Cluster {
 		cl.Start(ctx, engine)
 		t.Cleanup(func() { cl.Close(context.Background()) })
@@ -375,7 +377,7 @@ func (s *accessServer) tokenFor(t *testing.T, userID string, projects storage.To
 	must(t, err)
 	now := time.Now().UTC()
 	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true, Projects: projects,
+		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, Projects: projects,
 		CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 	}))
 	return token

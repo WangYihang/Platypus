@@ -75,7 +75,7 @@ for (const [label, size] of SIZES) {
         });
         // The event bubbles from the empty directory's button to the listing.
         await page.getByRole("button", { name: "Upload", exact: true }).dispatchEvent("drop", { dataTransfer });
-        await expect(page.getByText("Upload finished")).toBeVisible({ timeout: 45_000 });
+        await expect(page.getByRole("dialog", { name: "Upload files" })).toContainText("Uploaded to", { timeout: 45_000 });
         expect(sha256(path.join(remote, "drop.bin"))).toBe(sha256(src));
     });
 }

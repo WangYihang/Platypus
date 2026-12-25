@@ -2,7 +2,7 @@
 """New hosts join by themselves with a join key (#680), in containers.
 
     scripts/task build -- go
-    python3 scripts/join_nettest/run.py [one clones refusals strangers middle cloud] [--keep]
+    python3 scripts/join_nettest/run.py [one clones refusals strangers middle cloud address] [--keep]
 
 One server and one host g, which is also in a second network. All new hosts are
 only in the second one, from where nothing reaches the server but through g.
@@ -314,8 +314,31 @@ def cloud(p):
     drop("direct")
 
 
+def address(p):
+    """The server's address changes after the image was made, and the command
+    is run again on a host that has an agent."""
+    known = "/admin/settings/server.addresses"
+    p.call("PUT", known, {"value": ["server:9443", "old.example:9443"]})
+    text, key = p.key(include_server=True, server_endpoint="old.example:9443")
+    p.call("PUT", known, {"value": ["server:9443"]})
+    image(text)
+    new("moved")
+    say(f"an image with an address that the server no longer has: online through g after {p.joined('moved'):.1f} s")
+    has = lambda: docker("exec", "pjoin-moved", "cat", "/agent/servers").split()
+    wait("the address now", lambda: "server:9443" in has())
+    say(f"  it knows {has()}")
+    r = subprocess.run(["docker", "exec", "pjoin-moved", "/usr/local/bin/platypus-agent", "join", p.key()[0], "--data-dir", "/agent"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "Nothing was changed" in r.stderr, r
+    r = subprocess.run(["docker", "exec", "-u", "1000", "-e", "HOME=/tmp", "pjoin-moved", "/usr/local/bin/platypus-agent", "join", text], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 1 and "already has an agent, of root" in r.stderr, r
+    p.joined("moved")
+    assert p.uses(key) == 1, p.uses(key)
+    say("  'join' again there, as root and as an ordinary user: not enrolled again, in words")
+    drop("moved")
+
+
 def main():
-    parts = [f for f in (one, clones, refusals, strangers, middle, cloud) if f.__name__ in sys.argv[1:]] or (one, clones, refusals, strangers, middle, cloud)
+    parts = [f for f in (one, clones, refusals, strangers, middle, cloud, address) if f.__name__ in sys.argv[1:]] or (one, clones, refusals, strangers, middle, cloud, address)
     cleanup()
     with tempfile.TemporaryDirectory() as data:
         try:

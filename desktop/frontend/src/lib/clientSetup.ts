@@ -20,3 +20,9 @@ export const codeWithServer = (code: string): string => `${new URL(pageAddress()
 
 export const loginCommand = (info: Pick<MCPInfo, "ca_pem">): string =>
     `platypus-cli login ${pageAddress()}${info.ca_pem ? ` --ca ${CA_FILE}` : ""}`;
+
+/** Writes the hosts of a project into the SSH configuration (#669). */
+export const sshSetupCommand = (projectSlug: string): string => `platypus-cli ssh setup --project ${projectSlug}`;
+
+/** ssh to a host by its name, or nothing if setup leaves that out. */
+export const sshCommand = (host: string): string | undefined => (/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(host) ? `ssh ${host}` : undefined);

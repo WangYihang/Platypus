@@ -1,5 +1,6 @@
 // A group that makes pumps and valves, invented: docs/design/browser-demo.md.
 
+import { outageOf } from "../../world/clock";
 import type { ProjectData, World } from "../../world/contract";
 import { known, machine } from "../../world/machines";
 import { NIGHTLY } from "../../world/parts/backup";
@@ -47,6 +48,7 @@ const centre: ProjectData = {
 
 const plant: ProjectData = {
     id: "plant", name: "生产基地", people: [CHEN, LI, ZHAO, ZHOU], hosts: PLANT, visits: PLANT_VISITS,
+    relayed: { through: "mes-01", instead: "files-01", ...outageOf(office), hosts: ["line-01", "line-02", "qc-01"], only: ["qc-01"] },
     network: { dns: "10.10.1.5", ntp: "10.20.1.1", office: "10.20.0.0/16", servers: "10.20.1.0/24" },
     watched: [{ path: "/etc/nginx/conf.d", severity: "medium" }], former: {},
     backups: [

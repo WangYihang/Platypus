@@ -55,9 +55,8 @@ func BulkTaskScope(pid, taskID string) NotifyScope {
 }
 
 // NoProjectDataScope delivers an event to every live /notify
-// connection, legacy server-secret connections included. Only for
-// payloads that carry no project data: Publish refuses one whose data
-// has a "project_id" field.
+// connection. Only for payloads that carry no project data: Publish
+// refuses one whose data has a "project_id" field.
 func NoProjectDataScope() NotifyScope { return NotifyScope{noProjectData: true} }
 
 func (s NotifyScope) valid() bool { return (s.projectID != "") != s.noProjectData }
@@ -89,8 +88,7 @@ type NotifyPublisher interface {
 type PrincipalRefresher func(ctx context.Context, p *Principal) (*Principal, bool)
 
 // notifyPrincipalKey is the melody session key holding the *Principal
-// a /notify connection authenticated as. Absent for the legacy
-// single-secret token, which names no user.
+// a /notify connection authenticated as.
 const notifyPrincipalKey = "platypus.notify.principal"
 
 // notifyClientKey holds the address that the connection came from.
@@ -194,18 +192,18 @@ func NewNotifyHub(canRead ProjectReadCheck, refresh PrincipalRefresher) *NotifyH
 func (h *NotifyHub) Len() int { return h.ws.Len() }
 
 // handle upgrades an authenticated request (wsAuthMiddleware ran)
-// and remembers its principal, if any.
+// and remembers its principal.
 func (h *NotifyHub) handle(c *gin.Context) {
-	var keys map[string]any
-	if p, ok := PrincipalFromContext(c); ok && p != nil {
+	p, ok := PrincipalFromContext(c)
+	if ok {
 		// Its ticket may be older than what ended the access.
-		if _, ok := h.current(c.Request.Context(), p); !ok {
-			writeCode(c, apierror.CodeUnauthenticated, "sign in again")
-			return
-		}
-		keys = map[string]any{notifyPrincipalKey: p, notifyClientKey: c.ClientIP()}
+		_, ok = h.current(c.Request.Context(), p)
 	}
-	_ = h.ws.HandleRequestWithKeys(c.Writer, c.Request, keys)
+	if !ok {
+		writeCode(c, apierror.CodeUnauthenticated, "sign in again")
+		return
+	}
+	_ = h.ws.HandleRequestWithKeys(c.Writer, c.Request, map[string]any{notifyPrincipalKey: p, notifyClientKey: c.ClientIP()})
 }
 
 // CloseMoved closes every /notify socket with the drain close reason
@@ -300,14 +298,13 @@ func carriesProjectID(msg []byte) bool {
 	return ok
 }
 
-// allowed decides one delivery. A legacy (user-less) connection gets
-// only NoProjectDataScope events; a user's connection must still hold
-// a live session (else it is closed) and, for a project event, the
-// event's permission need in the project.
+// allowed decides one delivery. The connection must still hold a live
+// session (else it is closed) and, for a project event, the event's
+// permission need in the project.
 func (h *NotifyHub) allowed(ctx context.Context, s *melody.Session, scope NotifyScope, need authz.Action, decided map[*Principal]bool) bool {
 	p := notifySessionPrincipal(s)
 	if p == nil {
-		return scope.noProjectData
+		return false
 	}
 	cur := h.stillOpen(ctx, s, p)
 	if cur == nil {

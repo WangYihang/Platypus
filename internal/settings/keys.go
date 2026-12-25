@@ -28,10 +28,6 @@ import "time"
 // a typed accessor on Registry, a default constant, and a descriptor
 // row in allDescriptors.
 const (
-	// The two below name token *lifetimes*; gosec's G101 heuristic
-	// sees "token" in a string constant and assumes a credential.
-	KeyAuthAccessTokenTTL         = "auth.access_token_ttl"  //nolint:gosec // G101: setting key, not a credential
-	KeyAuthRefreshTokenTTL        = "auth.refresh_token_ttl" //nolint:gosec // G101: setting key, not a credential
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
 	KeyAuthRequireSecondFactor    = "auth.require_second_factor"
 	KeyDistributorChannel         = "distributor.channel"
@@ -99,6 +95,13 @@ const (
 
 	KeyRelayEnabled = "relay.enabled"
 
+	// How agents find the public address of their host.
+	KeyPublicAddressWebsites    = "public_address.websites"
+	KeyPublicAddressSTUNServers = "public_address.stun_servers"
+
+	// KeyServerAddresses: see Registry.Addresses.
+	KeyServerAddresses = "server.addresses"
+
 	// Known vulnerabilities of installed packages.
 	KeyVulnerabilitiesEnabled  = "vulnerabilities.enabled"
 	KeyVulnerabilitiesDownload = "vulnerabilities.download"
@@ -108,8 +111,6 @@ const (
 // match (or be sensible replacements for) the historical YAML
 // defaults so behaviour is unchanged when no override is present.
 const (
-	DefaultAccessTokenTTL     = 15 * time.Minute
-	DefaultRefreshTokenTTL    = 14 * 24 * time.Hour
 	DefaultPATDefaultTTL      = time.Hour
 	DefaultDistributorChannel = "stable"
 	DefaultPresignedTTL       = 5 * time.Minute
@@ -163,6 +164,7 @@ const (
 	DefaultTunnelsEnabled               = false
 	DefaultDesktopsEnabled              = false
 	DefaultRelayEnabled                 = false
+	DefaultPublicAddressWebsites        = true
 	DefaultTunnelsMaxPerUser            = 5
 	DefaultTunnelsMaxPerHost            = 10
 	DefaultTunnelsMaxPerServer          = 100

@@ -82,6 +82,7 @@ Taken from the first page and the features page of the website and from the navi
 |---|---|---|
 | Overview | Overview | All |
 | Map, globe, topology | Hosts | Four places; pi-store behind NAT |
+| The network in the past | Hosts, Topology | Last night at 03:12 (before 04:00 at another time of the last 24 hours, so that it can always be seen) files-01, a way for three hosts, was lost for half an hour; two of them found db-02 (`relayed` of a project) |
 | Tags and notes | Hosts, a host's header | Story 5 |
 | Terminal | Every host | Stories 1 to 3 |
 | Recording and playback | Activity, Recordings | ben changes nginx on web-01 |

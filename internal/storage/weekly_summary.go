@@ -20,6 +20,8 @@ type WeeklySummary struct {
 	// Hosts are the approved ones that are not archived.
 	Hosts           int          `json:"hosts"`
 	DisksNearlyFull SummaryHosts `json:"disks_nearly_full"`
+	// DisksFilling are full within 14 days. They are not among those above.
+	DisksFilling    SummaryHosts `json:"disks_filling"`
 	SecurityUpdates SummaryHosts `json:"security_updates"`
 	Alerts          WeekAlerts   `json:"alerts"`
 	// Offline ones are in none of the other lists.
@@ -30,7 +32,7 @@ type WeeklySummary struct {
 
 // Quiet reports whether there is nothing to tell.
 func (s *WeeklySummary) Quiet() bool {
-	return s.DisksNearlyFull.Count+s.SecurityUpdates.Count+s.Alerts.Opened+s.Offline.Count+s.WithoutData.Count == 0
+	return s.DisksNearlyFull.Count+s.DisksFilling.Count+s.SecurityUpdates.Count+s.Alerts.Opened+s.Offline.Count+s.WithoutData.Count == 0
 }
 
 // SummaryHosts counts hosts and has the first of them.
@@ -41,10 +43,12 @@ type SummaryHosts struct {
 
 // SummaryHost has, besides its name, the field of the list that it is in.
 type SummaryHost struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	Disk       string     `json:"disk,omitempty"`
-	Percent    int        `json:"percent,omitempty"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Disk    string `json:"disk,omitempty"`
+	Percent int    `json:"percent,omitempty"`
+	// FullOn is the day around which the disk will be full, as 2026-12-31.
+	FullOn     string     `json:"full_on,omitempty"`
 	Updates    int        `json:"updates,omitempty"`
 	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
 }

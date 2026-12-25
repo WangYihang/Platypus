@@ -334,7 +334,7 @@ func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, 
 			return nil, err
 		}
 	} else {
-		cur.Scopes, cur.ScopesEnforced, cur.Projects, cur.Addresses = pat.Scopes, pat.ScopesEnforced, pat.Projects, pat.Addresses
+		cur.Scopes, cur.Projects, cur.Addresses = pat.Scopes, pat.Projects, pat.Addresses
 	}
 	return &cur, nil
 }

@@ -86,7 +86,12 @@ func (r *Reaper) sweep(ctx context.Context) {
 		return r.db.ResumableJobs().DeleteFinishedOlderThan(ctx, cutoff.UnixMilli())
 	})
 	r.purge("session", r.settings.ClosedSessionRetentionDays(), func(cutoff time.Time) (int64, error) {
-		return r.db.Sessions().DeleteClosedOlderThan(ctx, cutoff)
+		old, err := r.db.Sessions().DeleteClosedOlderThan(ctx, cutoff)
+		if err != nil {
+			return old, err
+		}
+		many, err := r.db.Sessions().DeleteClosedBeyond(ctx, storage.MaxSessionsOfHost)
+		return old + many, err
 	})
 	r.purge("bulk_task", r.settings.BulkTaskRetentionDays(), func(cutoff time.Time) (int64, error) {
 		return r.db.BulkTasks().DeleteFinishedOlderThan(ctx, cutoff)

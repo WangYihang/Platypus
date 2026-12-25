@@ -169,6 +169,8 @@ spec:
           env:
             - name: PLATYPUS_LISTEN
               value: "0.0.0.0:9443"
+            - name: PLATYPUS_STUN_LISTEN
+              value: "off"
             - name: PLATYPUS_LISTEN_PLAIN
               value: "1"
             - name: PLATYPUS_TRUSTED_PROXIES

@@ -93,7 +93,7 @@ func newTestHost(t *testing.T, sup supervisor) *testHost {
 	}
 	h.write(t, "x", data+"active", data+"server", data+"agent.lock", data+agentLog, data+"server.tmp", data+"relay-hosts.json", data+"relay-hosts.json.new",
 		data+id+"/client.key", data+id+"/client.crt", data+id+"/project_ca.crt", data+id+"/server_keys",
-		data+"bin/platypus-agent", data+"bin/platypus-agent.bak", data+"bin/platypus-agent.123.new",
+		data+"bin/platypus-agent", data+"bin/platypus-agent.bak", data+"bin/platypus-agent.123.new", data+"ssh/sshd.exe",
 		data+"plugins/catalog.json", data+"plugins/publishers/k.pub", data+"plugins/uploads/u.json",
 		data+"plugins/installed/a.b/1.0.0/plugin.yaml", data+"plugins/installed/a.b/1.0.0/a.wasm",
 		data+"plugins/installed/a.b/1.0.0/a.wasm.minisig", data+"plugins/installed/a.b/state/kv/key",

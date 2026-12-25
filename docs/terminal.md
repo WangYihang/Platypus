@@ -97,6 +97,10 @@ and the activity log has a row `shell.unrecorded`. If the server cannot write fo
 later on, the player has a mark on the time line where something is missing, and the
 details of the recording say for how long.
 
+A shell of [your own `ssh`](ssh-tools.md) is recorded too, by the same
+rules. [What is not recorded there](ssh-tools.md#what-is-recorded-and-what-is-not):
+VS Code, `scp`, and commands without a terminal.
+
 ### What was typed
 
 What was typed can hold passwords that the terminal did not show, so it has a
@@ -111,6 +115,11 @@ hides them. Each look at the input, played or downloaded, is in the activity log
 
 In the API, `GET .../recordings/{id}/cast` is the screen, for everybody, and
 `GET .../recordings/{id}/cast_with_input` the complete file.
+
+## Dropping files
+
+Drag files or folders onto a terminal: they go to the folder that its shell is in. See
+[Drag files in](transfers.md#drag-files-in).
 
 ## Sending files with rz and sz
 

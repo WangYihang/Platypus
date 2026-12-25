@@ -209,8 +209,8 @@ func writeFileAtomic0600(path string, data []byte) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil { //nolint:gosec // G703: path is the agent's own identity dir, not user input
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	if err := os.Rename(tmp, path); err != nil { //nolint:gosec // G703: the agent's own directory
+		_ = os.Remove(tmp) //nolint:gosec // G703: the agent's own directory
 		return err
 	}
 	return nil

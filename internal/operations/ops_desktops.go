@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"crypto/rand"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/rdp"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -86,9 +88,6 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 	if err != nil {
 		return nil, err
 	}
-	if err := scopeWritten(&c.Caller.Principal, authz.DesktopsOpen); err != nil {
-		return nil, err
-	}
 	protocol, port, err := parseDesktopPort(req.Protocol + ":" + req.Port)
 	if err != nil {
 		return nil, err
@@ -124,10 +123,16 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 	d := &Desktop{
 		hostLink: hostLink{ds.links, sess, agentID}, Host: c.Host, ds: ds, protocol: protocol, port: port,
 		clipboard: rules.project.Clipboard, caller: *c.Caller, opened: time.Now(), poke: newPoke(), recorded: recorded, told: req.Recorded,
-		accepts: req.Certificate,
+		accepts: req.Certificate, client: desktopClient(),
 	}
 	d.hostAccess = d.watched(s.newUsedAccess(c, storage.WorkDesktop))
 	return d, nil
+}
+
+// desktopClient names one connection. The agent finds the session of Windows by
+// it, so nobody may guess it.
+func desktopClient() string {
+	return "platypus-" + strings.ToLower(rand.Text()[:rdp.MaxClientName-len("platypus-")])
 }
 
 func (s *Service) getDesktopPolicy(ctx context.Context, c *Call, _ *ProjectRequest) (*DesktopPolicyView, error) {

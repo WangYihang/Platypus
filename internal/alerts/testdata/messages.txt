@@ -82,6 +82,18 @@ Production：1 条新告警，1 条告警已结束
 [已结束] web-01：磁盘 /var 已用 93%。降到了 71%。
 (查看告警)
 
+## alert disk_filling
+
+1 new alert, 1 alert is over in Production
+[medium] web-01: Disk /var/lib/pgsql will be full around 2026-12-31. 87% used, and 2.1 percentage points more each day over the last 17 days.
+[over] web-01: Disk /var/lib/pgsql will be full around 2026-12-31. At 64%, and no longer expected to be full soon.
+(Open alerts)
+
+Production：1 条新告警，1 条告警已结束
+[中] web-01：磁盘 /var/lib/pgsql 预计在 2026-12-31 前后写满。已用 87%，最近 17 天平均每天增加 2.1 个百分点。
+[已结束] web-01：磁盘 /var/lib/pgsql 预计在 2026-12-31 前后写满。已用 64%，预计近期不会写满。
+(查看告警)
+
 ## alert host_health
 
 1 new alert, 1 alert is over in Production
@@ -442,12 +454,28 @@ Production：2 次巡检已结束
 [巡检已结束] Baseline：12 台主机中有 2 台未通过，没有检查完所有主机就放弃了，05:12
 (查看活动)
 
+## event server.disk_low
+
+2 disks almost full in Production
+[disk of the server almost full] /data has 3.0 GB free of 40.0 GB, 05:12 (UTC)
+[disk of the server almost full] /data has 180 MB free of 40.0 GB, 05:12
+(Open activity)
+
+Production：2 个磁盘空间不足
+[服务端磁盘空间不足] /data 剩余 3.0 GB，共 40.0 GB，05:12（UTC）
+[服务端磁盘空间不足] /data 剩余 180 MB，共 40.0 GB，05:12
+(查看活动)
+
 ## weekly summary
 
 Production: weekly summary, Dec 15 to Dec 22
 Disks nearly full: 2 hosts
-db-fra-01: /var is 96% full
+db-fra-01: /var is 96% full, full around Dec 24
 web-fra-01: / is 91% full
+https://platypus.example.com/projects/production/hosts
+
+Disks full within 14 days: 1 host
+mes-01: /var/lib/pgsql is 87% full, full around Dec 28
 https://platypus.example.com/projects/production/hosts
 
 Security updates not installed: 5 hosts
@@ -472,8 +500,12 @@ build-mac-01, ci-ams-03
 
 Production：12月15日至12月22日的每周摘要
 磁盘将满：2 台主机
-db-fra-01：/var 已用 96%
+db-fra-01：/var 已用 96%，预计12月24日前后写满
 web-fra-01：/ 已用 91%
+https://platypus.example.com/projects/production/hosts
+
+磁盘预计 14 天内写满：1 台主机
+mes-01：/var/lib/pgsql 已用 87%，预计12月28日前后写满
 https://platypus.example.com/projects/production/hosts
 
 安全更新未安装：5 台主机
@@ -542,6 +574,7 @@ Production：12月15日至12月22日的每周摘要
 
 Production: weekly summary, Dec 15 to Dec 22
 Disks nearly full: 2 hosts
+Disks full within 14 days: 1 host
 Security updates not installed: 5 hosts
 Alerts of the week: 14, still active: 3
 Offline for more than a day: 1 host
@@ -550,6 +583,7 @@ No data on disks or updates: 2 of 18 hosts
 
 Production：12月15日至12月22日的每周摘要
 磁盘将满：2 台主机
+磁盘预计 14 天内写满：1 台主机
 安全更新未安装：5 台主机
 本周告警：14 条，其中 3 条仍未结束
 离线超过 1 天：1 台主机

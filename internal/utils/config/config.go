@@ -25,6 +25,7 @@ package config
 //go:generate go run ./gendoc -o ../../../docs/configuration.md
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
@@ -59,6 +60,8 @@ type Options struct {
 	// --- Network ------------------------------------------------------
 
 	Listen string `name:"listen" env:"PLATYPUS_LISTEN" placeholder:"HOST:PORT" help:"Bind address. Defaults to 0.0.0.0:<port-of-external-addr>."`
+
+	STUNListen string `name:"stun-listen" env:"PLATYPUS_STUN_LISTEN" placeholder:"HOST:PORT" help:"UDP address where the server tells agents their public address (STUN). Empty (the default) uses the address and port of --listen; off disables it. Open the port for UDP as well as for TCP. Without it, or if the port is in use, nothing else is missing: agents find their address in another way. See docs/hosts.md."`
 
 	ListenPlain bool `name:"listen-plain" env:"PLATYPUS_LISTEN_PLAIN" help:"Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Only bind it where nothing but the proxy can connect."`
 
@@ -260,6 +263,14 @@ func (o *Options) MetricsAddr() string {
 		return ""
 	}
 	return o.MetricsListen
+}
+
+// STUNAddr is where the server answers STUN, "" when it does not.
+func (o *Options) STUNAddr() string {
+	if o.STUNListen == "off" {
+		return ""
+	}
+	return cmp.Or(o.STUNListen, o.Listen)
 }
 
 // Profiling is the Pyroscope push configuration for this server.

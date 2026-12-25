@@ -61,6 +61,8 @@ export interface PreferenceDefs {
     "ui.confirmDelete": boolean;
     // Whether "/" and "?" do something on every page. Who dictates may press them unawares.
     "ui.singleKeys": boolean;
+    // Addresses of a server that its administrator uses and agents are not to.
+    "ui.otherServerAddresses": string[];
 
     // --- Notifications
     // Show a browser desktop notification when an approved host comes
@@ -94,6 +96,7 @@ const DEFAULTS: PreferenceDefs = {
     "terminal.dockHeight": 244,
     "ui.confirmDelete": true,
     "ui.singleKeys": true,
+    "ui.otherServerAddresses": [],
     "notifications.hostOnline": false,
 };
 

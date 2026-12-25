@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
+	"github.com/WangYihang/Platypus/internal/utils/config"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -211,5 +212,38 @@ func TestJoinKeys_Tags(t *testing.T) {
 	}
 	if got := give(true, f.dbA.ID); !slices.Equal(got, []string{"env", "role"}) {
 		t.Errorf("tags of a key made with projects:settings: %v", got)
+	}
+}
+
+// A join key follows the addresses of the server as an install command does,
+// and who joins with an old one is told the current one.
+func TestJoinKeys_Addresses(t *testing.T) {
+	f, ctx := newFixture(t), t.Context()
+	core.SetInstallTrust(core.InstallTrust{ServerKey: func(context.Context) (string, error) { return testServerKey, nil }})
+	t.Cleanup(func() { core.SetInstallTrust(core.InstallTrust{}) })
+	reg := settings.New(f.db, &config.Options{ExternalAddr: "now.test:443"})
+	f.svc = New(Deps{DB: f.db, Settings: reg, Enrollment: enrollment.New(f.db), AgentHostAllowed: func(host string) bool {
+		return host == "inside" || slices.ContainsFunc(reg.Addresses(ctx), func(a string) bool { return link.NormalizeHost(a) == host })
+	}})
+	if err := f.db.Projects().SetJoinEnabled(ctx, "A", true); err != nil {
+		t.Fatal(err)
+	}
+	create := func(caller, addr string) error {
+		_, err := f.svc.CreateJoinKey.Do(ctx, f.callers[caller], &CreateJoinKeyRequest{Project: "A", ServerEndpoint: addr, IncludeServer: true})
+		return err
+	}
+	if err := create("admin", "new.test:443"); KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "admin:settings") {
+		t.Errorf("a new address from an administrator of the project: %v", err)
+	}
+	for addr, want := range map[string]string{"new.test:443": "now.test:443", "now.test:443": "now.test:443", "inside:9443": "inside:9443"} {
+		if got := f.svc.AddressNow(ctx, addr); got != want {
+			t.Errorf("who joins with %s is told %s, want %s", addr, got, want)
+		}
+	}
+	if err := create("global-admin", "new.test:443"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.svc.AddressNow(ctx, "new.test:443"); got != "new.test:443" {
+		t.Errorf("remembered, but who joins is told %s", got)
 	}
 }

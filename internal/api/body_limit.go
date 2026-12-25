@@ -60,7 +60,6 @@ var bodyRules = map[string]bodyRule{
 	"POST /api/v1/auth/login":              {limit: signInBodyLimit},
 	"POST /api/v1/auth/bootstrap":          {limit: signInBodyLimit},
 	"POST /api/v1/auth/refresh":            {limit: signInBodyLimit},
-	"POST /api/v1/auth/token":              {limit: signInBodyLimit},
 	"POST /api/v1/auth/cli-codes/exchange": {limit: signInBodyLimit},
 	"POST /api/v1/auth/link":               {limit: signInBodyLimit},
 	"POST /api/v1/auth/link/account":       {limit: signInBodyLimit},

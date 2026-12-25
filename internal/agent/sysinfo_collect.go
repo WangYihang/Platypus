@@ -4,14 +4,12 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"os"
 	"os/user"
 	"runtime"
+	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	cpuinfo "github.com/shirou/gopsutil/v4/cpu"
@@ -100,7 +98,6 @@ func collectHostFacts(ctx context.Context) (*v2pb.SysInfoResponse, *hostinfo.Inf
 	collectUsers(ctx, resp)
 
 	resp.DefaultGateway = detectDefaultGateway()
-	fillPublicIPs(ctx, resp)
 
 	return resp, hostStat
 }
@@ -372,115 +369,18 @@ func detectDefaultGateway() string {
 	return ""
 }
 
-// publicIPProbeEndpoints tell the host its public address. Each has a name
-// with only A and one with only AAAA records, which picks the family; the
-// second pair is of another provider, for when the first is down or blocked.
-//
-// HTTP and not a DNS name such as o-o.myaddr.l.google.com: that returns the
-// address of the resolver, which in a large network is not where the host's
-// traffic leaves.
-var publicIPProbeEndpoints = []struct {
-	v4URL string
-	v6URL string
-}{
-	{v4URL: "https://api.ipify.org", v6URL: "https://api6.ipify.org"},
-	{v4URL: "https://v4.ident.me", v6URL: "https://v6.ident.me"},
-}
-
-// detectPublicIPs returns the public addresses, each empty if the family has
-// no way out. The families are asked at the same time, the providers of one in
-// turn, all within 1500 ms.
-func detectPublicIPs(ctx context.Context) (v4, v6 string) {
-	c, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
-	defer cancel()
-
-	type result struct {
-		family string
-		ip     string
-	}
-	out := make(chan result, 2)
-
-	probe := func(family string) {
-		urls := make([]string, 0, len(publicIPProbeEndpoints))
-		for _, ep := range publicIPProbeEndpoints {
-			if family == "v4" {
-				urls = append(urls, ep.v4URL)
-			} else {
-				urls = append(urls, ep.v6URL)
-			}
-		}
-		for _, u := range urls {
-			if ip := fetchPublicIP(c, u, family); ip != "" {
-				out <- result{family: family, ip: ip}
-				return
-			}
-		}
-		out <- result{family: family}
-	}
-
-	go probe("v4")
-	go probe("v6")
-
-	for range 2 {
-		r := <-out
-		switch r.family {
-		case "v4":
-			v4 = r.ip
-		case "v6":
-			v6 = r.ip
-		}
-	}
-	return v4, v6
-}
-
-// PublicIPs returns the agent's apparent public IPv4 / IPv6 addresses
-// (the NAT-translated egress addresses when the host sits behind NAT),
-// cached briefly so periodic SysInfo refreshes don't probe the HTTP
-// echo endpoints on every call.
-func PublicIPs(ctx context.Context) (string, string) {
-	publicIPCache.mu.Lock()
-	if !publicIPCache.fetchedAt.IsZero() && time.Since(publicIPCache.fetchedAt) < publicIPCache.ttl {
-		v4, v6 := publicIPCache.v4, publicIPCache.v6
-		publicIPCache.mu.Unlock()
-		return v4, v6
-	}
-	publicIPCache.mu.Unlock()
-
-	v4, v6 := detectPublicIPs(ctx)
-	publicIPCache.mu.Lock()
-	if v4 != "" {
-		publicIPCache.v4 = v4
-	}
-	if v6 != "" {
-		publicIPCache.v6 = v6
-	}
-	publicIPCache.ttl = 5 * time.Minute
-	if v4 == "" && v6 == "" {
-		// Retry sooner when a probe failed (offline / blocked network)
-		// but keep the cache populated so a burst of refreshes doesn't
-		// stall on repeated 1.5s probe timeouts.
-		publicIPCache.ttl = 30 * time.Second
-	}
-	publicIPCache.fetchedAt = time.Now()
-	v4, v6 = publicIPCache.v4, publicIPCache.v6
-	publicIPCache.mu.Unlock()
-	return v4, v6
-}
-
-var publicIPCache struct {
-	mu        sync.Mutex
-	v4, v6    string
-	fetchedAt time.Time
-	ttl       time.Duration
-}
+// FindPublicIPs is publicip.Finder.Find.
+type FindPublicIPs func(context.Context, *v2pb.PublicAddressSources) []*v2pb.PublicAddress
 
 // SysInfoOfHost adds what the sys-info plugin cannot tell from its sandbox:
 // the public addresses, which the server uses for the location, and the
 // network interfaces, by which it knows the host among the neighbours of
 // others. Off Linux that is nearly everything, as the plugin reads /proc and
-// /etc.
-func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
+// /etc. The addresses are looked for meanwhile, as that waits for the network.
+func SysInfoOfHost(find FindPublicIPs, next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 	return func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
+		found := make(chan []*v2pb.PublicAddress, 1)
+		go func() { found <- find(ctx, req.GetPublicAddress()) }()
 		resp := next(ctx, req)
 		if resp == nil {
 			return nil
@@ -489,35 +389,28 @@ func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInf
 			facts, _ := collectHostFacts(ctx)
 			resp = fillGaps(resp, facts)
 		}
-		fillPublicIPs(ctx, resp)
 		if len(resp.Interfaces) == 0 {
 			resp.Interfaces = networkInterfaces()
 		}
 		fillUsageSnapshot(ctx, resp)
 		resp.Hardware = MachineHardware(ctx)
+		fillPublicIPs(resp, <-found)
 		return resp
 	}
 }
 
-// fillPublicIPs adds the public addresses that resp does not have yet.
-func fillPublicIPs(ctx context.Context, resp *v2pb.SysInfoResponse) {
-	v4, v6 := PublicIPs(ctx)
-	if resp.PublicIpv4 == "" {
-		resp.PublicIpv4 = v4
-	}
-	if resp.PublicIpv6 == "" {
-		resp.PublicIpv6 = v6
-	}
-	// Backfill the legacy single-family field so a server running an
-	// older build still gets something. Prefer v4 (current schema's
-	// previous behaviour); fall through to v6.
-	if resp.PublicIp == "" {
-		if resp.PublicIpv4 != "" {
-			resp.PublicIp = resp.PublicIpv4
+// fillPublicIPs adds the addresses that were found.
+func fillPublicIPs(resp *v2pb.SysInfoResponse, found []*v2pb.PublicAddress) {
+	resp.PublicAddresses = found
+	for _, a := range slices.Backward(found) { // the first of a family stays
+		if strings.Contains(a.GetIp(), ":") {
+			resp.PublicIpv6 = a.GetIp()
 		} else {
-			resp.PublicIp = resp.PublicIpv6
+			resp.PublicIpv4 = a.GetIp()
 		}
 	}
+	// For older servers.
+	resp.PublicIp = cmp.Or(resp.PublicIp, resp.PublicIpv4, resp.PublicIpv6)
 }
 
 // fillGaps returns facts with everything that resp says on top.
@@ -573,58 +466,4 @@ func sampleCPUPercent(ctx context.Context) float64 {
 		return 0
 	}
 	return percents[0]
-}
-
-// fetchPublicIP asks one provider and returns the address, or "" when it gave
-// none of that family. The dialer is pinned to the family, so that a name with
-// both cannot answer for the other.
-func fetchPublicIP(ctx context.Context, url, family string) string {
-	network := "tcp4"
-	if family == "v6" {
-		network = "tcp6"
-	}
-	transport := &http.Transport{
-		// Match the family on every layer of the dial — the resolver
-		// step (LookupIP) honours the requested network, and the
-		// final TCP connect uses the same network so a misconfigured
-		// dual-stack provider can't sneak a wrong-family answer past
-		// us.
-		DialContext: func(dctx context.Context, _, address string) (net.Conn, error) {
-			d := net.Dialer{Timeout: 800 * time.Millisecond}
-			return d.DialContext(dctx, network, address)
-		},
-		TLSHandshakeTimeout:   800 * time.Millisecond,
-		ResponseHeaderTimeout: 800 * time.Millisecond,
-		DisableKeepAlives:     true,
-	}
-	client := &http.Client{Transport: transport}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return ""
-	}
-	req.Header.Set("User-Agent", "platypus-agent/public-ip-probe")
-	resp, err := client.Do(req)
-	if err != nil {
-		return ""
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return ""
-	}
-	// Bodies are tiny (an IP literal). Cap the read so a misbehaving
-	// provider can't trick us into buffering megabytes.
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 128))
-	if err != nil {
-		return ""
-	}
-	ip := net.ParseIP(strings.TrimSpace(string(body)))
-	if ip == nil {
-		return ""
-	}
-	isV4 := ip.To4() != nil
-	if (family == "v4" && !isV4) || (family == "v6" && isV4) {
-		return ""
-	}
-	return ip.String()
 }

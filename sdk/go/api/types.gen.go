@@ -117,10 +117,7 @@ type AccountPATDetail struct {
 	Revoked       bool               `json:"revoked"`
 	RevokedAt     string             `json:"revoked_at,omitzero"`
 	Scopes        []string           `json:"scopes"`
-	// ScopesEnforced is false for an older token, whose scopes count over
-	// MCP only.
-	ScopesEnforced bool   `json:"scopes_enforced"`
-	TokenID        string `json:"token_id"`
+	TokenID       string             `json:"token_id"`
 }
 
 type AccountPATListItem struct {
@@ -145,10 +142,7 @@ type AccountPATListItem struct {
 	Revoked   bool           `json:"revoked"`
 	RevokedAt string         `json:"revoked_at,omitzero"`
 	Scopes    []string       `json:"scopes"`
-	// ScopesEnforced is false for an older token, whose scopes count over
-	// MCP only.
-	ScopesEnforced bool   `json:"scopes_enforced"`
-	TokenID        string `json:"token_id"`
+	TokenID   string         `json:"token_id"`
 }
 
 type AcknowledgedAlerts struct {
@@ -562,7 +556,7 @@ type AlertRuleCreateRequest struct {
 	// Enabled turns the rule on, for what happens from now on, or off,
 	// which resolves its active alerts.
 	Enabled *bool `json:"enabled,omitzero"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string  `json:"kind"`
 	Name *string `json:"name,omitzero"`
 	// Params and Scope are replaced as a whole.
@@ -592,7 +586,7 @@ type AlertRuleFields struct {
 }
 
 type AlertRulePreviewRequest struct {
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind   string      `json:"kind"`
 	Params *Params     `json:"params,omitzero"`
 	Scope  *AlertScope `json:"scope,omitzero"`
@@ -612,7 +606,7 @@ type AlertRuleView struct {
 	DefaultName bool   `json:"default_name,omitzero"`
 	Enabled     bool   `json:"enabled"`
 	ID          string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string `json:"kind"`
 	// LastAlertAtMs is when its latest alert was last seen; absent
 	// without one.
@@ -677,7 +671,7 @@ type AlertView struct {
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	ID       string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind         string `json:"kind"`
 	LastSeenAtMs int64  `json:"last_seen_at_ms"`
 	// LastTime is the newest earlier alert of the same rule about the same thing
@@ -1820,6 +1814,16 @@ type CaResponse struct {
 	SerialCounter int64  `json:"serial_counter"`
 }
 
+type CannotSave struct {
+	// FreeBytes and TotalBytes are of the disk of the database, for who has
+	// admin:settings; absent if the database is PostgreSQL.
+	FreeBytes int64 `json:"free_bytes,omitzero"`
+	// One of: disk_full, read_only, io_error
+	Problem    string `json:"problem"`
+	Since      string `json:"since"`
+	TotalBytes int64  `json:"total_bytes,omitzero"`
+}
+
 type CapabilityID string
 
 // The values of CapabilityID. A newer server may send others.
@@ -1986,6 +1990,7 @@ const (
 	CodeWouldDelete               Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
 	CodeUploadPosition            Code = "upload_position"              // The upload is at another place (upload).
 	CodeNoSpace                   Code = "no_space"                     // The host's disk has no room for it.
+	CodeCannotSave                Code = "cannot_save"                  // The server cannot store anything: its disk is full, or its database cannot be written.
 	CodeHostUserUnavailable       Code = "host_user_unavailable"        // The host cannot run it as the user that the role names. It did not run.
 	CodeSecondFactorRequired      Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
 	CodeSecondFactorSetupRequired Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
@@ -2484,6 +2489,14 @@ type Disk struct {
 	Vendor      string      `json:"vendor,omitzero"`
 }
 
+type DiskForecast struct {
+	// FullOn is a date and no time: the same one for all readers.
+	FullOn       string  `json:"full_on"`
+	GrowthPerDay float64 `json:"growth_per_day"`
+	Mountpoint   string  `json:"mountpoint"`
+	UsedPercent  float64 `json:"used_percent"`
+}
+
 type DiskPartition struct {
 	Device string `json:"device,omitzero"`
 	Fstype string `json:"fstype,omitzero"`
@@ -2700,6 +2713,35 @@ type DocProblem struct {
 	// Suggestion is what was probably meant.
 	Suggestion string `json:"suggestion,omitzero"`
 	Value      string `json:"value,omitzero"`
+}
+
+type DropPlaceJSON struct {
+	// For fs_upload_start: it writes as this user.
+	DropTicket string `json:"drop_ticket"`
+	// Empty if it is not known: ask for it.
+	Folder string `json:"folder"`
+	// Empty if the files will be of the user of the agent, or of whom the role names.
+	User string `json:"user"`
+}
+
+type DropPlacesJSON struct {
+	AgentID string `json:"agent_id"`
+	// For fs_upload_start: it writes as this user.
+	DropTicket string `json:"drop_ticket"`
+	// Empty if it is not known: ask for it.
+	Folder string `json:"folder"`
+	OS     string `json:"os"`
+	// Who is signed in at a desktop, to choose from.
+	People []DropPlaceJSON `json:"people,omitzero"`
+	// What runs in the terminal instead of a shell.
+	Program string `json:"program,omitzero"`
+	// False: ask the person for the folder.
+	Sure bool `json:"sure"`
+	// Empty if the files will be of the user of the agent, or of whom the role names.
+	User string `json:"user"`
+	// Why it is not sure: program, container, folder, folder_gone, windows,
+	// system, server_of_system, signed_out, old_agent, other_user.
+	Why string `json:"why,omitzero"`
 }
 
 type Effective struct {
@@ -2994,6 +3036,7 @@ type FileState struct {
 
 type FileSystemSpace struct {
 	Device     string             `json:"device"`
+	Forecast   *DiskForecast      `json:"forecast,omitzero"`
 	Inodes     int64              `json:"inodes"`
 	InodesUsed int64              `json:"inodes_used"`
 	LastSearch *DiskSpaceSearched `json:"last_search,omitzero"`
@@ -3524,6 +3567,9 @@ type HostFacet struct {
 }
 
 type HostFacets struct {
+	// LastAddress is the address of the server that the host which connected
+	// last had used, while none is online.
+	LastAddress string      `json:"last_address,omitzero"`
 	MachineType []HostFacet `json:"machine_type"`
 	// Machines is how many machines the hosts run on, as far as they are known
 	// by their hardware; a container counts for none. SharedMachine is how many
@@ -3533,6 +3579,9 @@ type HostFacets struct {
 	SharedMachine int64       `json:"shared_machine"`
 	Status        []HostFacet `json:"status"`
 	Tag           []HostFacet `json:"tag"`
+	// Windows is how many hosts run Windows, while none is online: they need
+	// another install command. OS has names like "Microsoft Windows 11 Pro".
+	Windows int64 `json:"windows,omitzero"`
 }
 
 type HostFact struct {
@@ -3655,12 +3704,14 @@ type HostMachineView struct {
 }
 
 type HostMetrics struct {
-	HostID      string             `json:"host_id"`
-	OomKills    []OomKill          `json:"oom_kills"`
-	Points      []HostMetricsPoint `json:"points"`
-	Recording   bool               `json:"recording"`
-	Since       int64              `json:"since"`
-	StepSeconds int64              `json:"step_seconds"`
+	// DiskForecasts is about now, whatever since and until are.
+	DiskForecasts []DiskForecast     `json:"disk_forecasts"`
+	HostID        string             `json:"host_id"`
+	OomKills      []OomKill          `json:"oom_kills"`
+	Points        []HostMetricsPoint `json:"points"`
+	Recording     bool               `json:"recording"`
+	Since         int64              `json:"since"`
+	StepSeconds   int64              `json:"step_seconds"`
 	// Supported: the host's agent can measure. Recording: it is asked to.
 	Supported bool  `json:"supported"`
 	Until     int64 `json:"until"`
@@ -3781,6 +3832,16 @@ type HostPreview struct {
 	Top string `json:"top"`
 }
 
+type HostPublicAddress struct {
+	// The STUN server or website; absent for the Platypus server.
+	By   string `json:"by,omitzero"`
+	Info Info   `json:"info"`
+	IP   string `json:"ip"`
+	// The server saw it, a STUN server or a website said it.
+	// One of: link, stun, website
+	Source string `json:"source"`
+}
+
 type HostRelayRequest struct {
 	// Never: the host carries nobody.
 	Never bool `json:"never"`
@@ -3893,8 +3954,8 @@ type HostResponse struct {
 	// twice, or a copied data directory) and have kept cutting each other's
 	// link in the last minutes. Single host only, not in the list.
 	DuplicateAgent bool `json:"duplicate_agent,omitzero"`
-	// What the server saw as the peer of the agent's connection. public_ipv4
-	// and public_ipv6 are what the agent found out by itself.
+	// The address that the link of the agent comes from, which can be that of
+	// another host or a proxy. public_ipv4 and public_ipv6 are the host's own.
 	EgressIP            string `json:"egress_ip,omitzero"`
 	EgressIPInfo        *Info  `json:"egress_ip_info,omitzero"`
 	Fingerprint         string `json:"fingerprint"`
@@ -3945,6 +4006,9 @@ type HostResponse struct {
 	ProductVendor   string         `json:"product_vendor,omitzero"`
 	ProjectID       string         `json:"project_id"`
 	ProtocolVersion int64          `json:"protocol_version,omitzero"`
+	// All public addresses with how they were found; the first of a family is
+	// the one above. Absent for agents from before v2.3.
+	PublicAddresses []HostPublicAddress `json:"public_addresses,omitzero"`
 	// legacy single-family field
 	PublicIP              string `json:"public_ip,omitzero"`
 	PublicIPInfo          *Info  `json:"public_ip_info,omitzero"`
@@ -3959,6 +4023,9 @@ type HostResponse struct {
 	// been scanned; UI distinguishes that from "scanned, all clean"
 	// (counts present, all zero).
 	SecuritySeverityCounts *SeverityCounts `json:"security_severity_counts,omitzero"`
+	// ServesSSH: the agent is new enough for ssh, scp and the like. Its
+	// terminals plugin has to be there too.
+	ServesSSH bool `json:"serves_ssh"`
 	// Tags are the host's tags, ordered by key (list only).
 	Tags []HostTagView `json:"tags,omitzero"`
 	// TakesFiles: a file can be sent to it with others (files_send): it runs
@@ -3969,6 +4036,9 @@ type HostResponse struct {
 	// old as LatencyMS in the list. Absent while the host is offline or
 	// its usage is not recorded.
 	Usage *HostUsageNow `json:"usage,omitzero"`
+	// Waiting: it has not connected again since the server stopped, and still
+	// may. A minute after the first host is back it is offline.
+	Waiting bool `json:"waiting,omitzero"`
 }
 
 type HostSSHAudit struct {
@@ -4023,7 +4093,7 @@ type HostSSHKeys struct {
 func (p *HostSSHKeys) nextCursor() string { return p.NextCursor }
 
 type HostSummary struct {
-	// Approved = Online + Offline.
+	// Approved = Online + Waiting + Offline.
 	Approved int64 `json:"approved"`
 	Offline  int64 `json:"offline"`
 	Online   int64 `json:"online"`
@@ -4038,6 +4108,8 @@ type HostSummary struct {
 	// RecentlyOfflineHosts names the first of them, the longest away
 	// first.
 	RecentlyOfflineHosts []StorageHostRef `json:"recently_offline_hosts"`
+	// Waiting have not connected again since the server stopped, and still may.
+	Waiting int64 `json:"waiting"`
 }
 
 type HostTagView struct {
@@ -4103,7 +4175,7 @@ type HostWorkItem struct {
 	HostUser string `json:"host_user,omitzero"`
 	// ID tells the entries apart.
 	ID string `json:"id"`
-	// One of: terminal, shared_terminal, desktop, shared_desktop, download, upload, command, tunnel, task
+	// One of: terminal, shared_terminal, desktop, shared_desktop, download, upload, command, ssh, tunnel, task
 	Kind        string `json:"kind"`
 	Mine        bool   `json:"mine"`
 	StartedAtMs int64  `json:"started_at_ms"`
@@ -5659,6 +5731,8 @@ type Params struct {
 	// OfflineMin is how many minutes a host must be offline.
 	OfflineMin *int64 `json:"offline_min,omitzero"`
 	WindowMin  *int64 `json:"window_min,omitzero"`
+	// WithinDays is how many days ahead a disk must be full.
+	WithinDays *int64 `json:"within_days,omitzero"`
 }
 
 type Part struct {
@@ -5682,6 +5756,29 @@ type Part struct {
 type Partition struct {
 	Name      string `json:"name"`
 	SizeBytes int64  `json:"size_bytes,omitzero"`
+}
+
+type PastLink struct {
+	End string `json:"end,omitzero"`
+	// EndedBy says how End is known: peer, the connection was closed; agent, it
+	// said so later; notice, the server noticed a silence, up to a minute late;
+	// server, the server stopped.
+	// One of: peer, agent, notice, server
+	EndedBy string `json:"ended_by,omitzero"`
+	HostID  string `json:"host_id"`
+	// RTTMS is a round trip in milliseconds, at the end or soon after the start.
+	RttMs int64  `json:"rtt_ms,omitzero"`
+	Start string `json:"start"`
+	Via   string `json:"via,omitzero"`
+	// Way is how the host reached the server: directly, through the host via,
+	// through another one that you do not see or that is gone, or unknown, for
+	// links from before v2.4.0.
+	// One of: direct, host, another, unknown
+	Way string `json:"way"`
+	// Why the agent made this link: it had started, the old link had ended or was
+	// silent, or the new way was better. Absent if it did not say.
+	// One of: started, ended, silent, faster, slow, shorter, lighter, follow, direct
+	Why string `json:"why,omitzero"`
 }
 
 type Patch struct {
@@ -6005,7 +6102,7 @@ type Preview struct {
 	Examples []PreviewExample `json:"examples"`
 	// Found counts the alerts a login rule would have opened since
 	// FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
-	// the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+	// the limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last
 	// two are the baseline: only later ones open alerts.
 	Found int64 `json:"found"`
 	// FromMs is set for the login kinds and oom_kill.
@@ -6213,6 +6310,14 @@ type ProofBody struct {
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
+}
+
+type PublicAddress struct {
+	// The STUN server or website that said so; "" for the Platypus server.
+	By string `json:"by,omitzero"`
+	IP string `json:"ip,omitzero"`
+	// "link", "stun" or "website".
+	Source string `json:"source,omitzero"`
 }
 
 type PublisherRefusedJSON struct {
@@ -7250,8 +7355,23 @@ type ServerChannelView struct {
 	Name          string `json:"name"`
 }
 
+type ServerDisk struct {
+	FreeBytes int64    `json:"free_bytes"`
+	Holds     []string `json:"holds"`
+	// Level is empty while there is enough room.
+	// One of: , low, critical
+	Level string `json:"level"`
+	// Path is a directory of the server on it.
+	Path       string `json:"path"`
+	TotalBytes int64  `json:"total_bytes"`
+	// WarnBelowBytes is the free space below which level is low.
+	WarnBelowBytes int64 `json:"warn_below_bytes"`
+}
+
 type ServerInfoResponse struct {
-	Commit string `json:"commit"`
+	// CannotSave is absent while all is well.
+	CannotSave *CannotSave `json:"cannot_save,omitzero"`
+	Commit     string      `json:"commit"`
 	// Of one core: above 100 several are busy.
 	CPUPercent float64 `json:"cpu_percent"`
 	Date       string  `json:"date"`
@@ -7278,6 +7398,12 @@ type ServerInfoResponse struct {
 	TotalSessionCount int64  `json:"total_session_count,omitzero"`
 	// Build metadata.
 	Version string `json:"version"`
+}
+
+type ServerStorage struct {
+	Disks []ServerDisk `json:"disks"`
+	// Parts are what is in the data directory, the largest first.
+	Parts []StoragePart `json:"parts"`
 }
 
 type Service struct {
@@ -7435,6 +7561,17 @@ type SeverityCounts struct {
 	Medium   int64 `json:"medium"`
 }
 
+type SshPolicyRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+type SshPolicyResponse struct {
+	Enabled bool `json:"enabled"`
+	// Recorded: a terminal of ssh that is opened now is recorded, as the terminals
+	// of the web UI are.
+	Recorded bool `json:"recorded"`
+}
+
 type SshauditFile struct {
 	GID    int64  `json:"gid,omitzero"`
 	Mode   int64  `json:"mode"`
@@ -7510,6 +7647,13 @@ type StorageHostRef struct {
 	Hostname   string `json:"hostname"`
 	ID         string `json:"id"`
 	LastSeenAt string `json:"last_seen_at"`
+}
+
+type StoragePart struct {
+	Bytes int64 `json:"bytes"`
+	// Name: files are those of bulk tasks, agents the downloads for hosts.
+	// One of: database, recordings, backups, agents, plugins, files, other
+	Name string `json:"name"`
 }
 
 type SupervisedJSON struct {
@@ -7609,16 +7753,12 @@ type SysInfoResponse struct {
 	ProductVendor string `json:"product_vendor,omitzero"`
 	// mirrors EnrollRequest.protocol_version
 	ProtocolVersion int64 `json:"protocol_version,omitzero"`
+	// All public addresses found, the two above first of their family.
+	PublicAddresses []PublicAddress `json:"public_addresses,omitzero"`
 	// legacy single-family probe; kept for older agents
 	PublicIP string `json:"public_ip,omitzero"`
-	// Dual-stack public-IP probes. Each is the agent's apparent address
-	// as observed by an external resolver over the corresponding
-	// transport, so both can be populated when the host has working v4
-	// and v6 egress (different addresses, different geo). Empty when the
-	// family has no usable egress or the probe failed within the tight
-	// timeout. New agents fill these instead of public_ip; the server
-	// backfills public_ip as a copy of whichever is set so older clients
-	// still get something.
+	// The public address of each family, "" if none was found. A new agent
+	// fills these; the server copies one of them to public_ip.
 	PublicIPv4 string `json:"public_ipv4,omitzero"`
 	PublicIPv6 string `json:"public_ipv6,omitzero"`
 	// When the snapshot was captured, agent-side wall clock.
@@ -7767,15 +7907,6 @@ type TimelineSource struct {
 	Source string `json:"source"`
 }
 
-type TokenRequest struct {
-	// Secret is the value printed at server startup ("API secret: …").
-	Secret string `json:"secret"`
-}
-
-type TokenResponse struct {
-	Token string `json:"token"`
-}
-
 type Tool struct {
 	Arch string `json:"arch,omitzero"`
 	// Default: the plain name of the tool leads here, unless a shell
@@ -7790,6 +7921,22 @@ type Tool struct {
 	User           string `json:"user"`
 	// Version is empty when no file says it.
 	Version string `json:"version"`
+}
+
+type TopologyHistory struct {
+	// Counts is set if more than 5000 links began: how many in each of 300 equal
+	// parts of the time. Links has only those from before then; ask for less time.
+	Counts []int64 `json:"counts,omitzero"`
+	// Cut are the hosts that began more than 200 links in the time. Links has only
+	// the newest 200 of each, and nothing of these hosts from before.
+	Cut  []string `json:"cut,omitzero"`
+	From string   `json:"from"`
+	// Links are the last one that each host had begun before from, and those that
+	// began until to, by host and then by time.
+	Links []PastLink `json:"links"`
+	// Networks are those of the hosts now, by host id, as far as known.
+	Networks map[string]string `json:"networks"`
+	To       string            `json:"to"`
 }
 
 type TopologyLink struct {
@@ -7830,6 +7977,9 @@ type TopologyMachine struct {
 	// Usage is what the host uses now. Absent while it is offline and when
 	// its usage is not recorded.
 	Usage *HostUsageNow `json:"usage,omitzero"`
+	// Waiting: it is not online as the server had stopped, and has a minute to
+	// connect again from when the first host was back.
+	Waiting bool `json:"waiting,omitzero"`
 }
 
 type TopologyNode struct {
@@ -7883,20 +8033,22 @@ type TopologyTraffic struct {
 }
 
 type TransferItem struct {
-	BytesTransferred int64    `json:"bytes_transferred"`
-	Direction        string   `json:"direction"`
-	ErrorMessage     string   `json:"error_message,omitzero"`
-	FinishedAt       string   `json:"finished_at,omitzero"`
-	Format           string   `json:"format"`
-	HostID           string   `json:"host_id"`
-	HostName         string   `json:"host_name,omitzero"`
-	ID               string   `json:"id"`
-	Kind             string   `json:"kind"`
-	Paths            []string `json:"paths"`
-	ProjectID        string   `json:"project_id"`
-	StartedAt        string   `json:"started_at"`
-	Status           string   `json:"status"`
-	TotalBytes       int64    `json:"total_bytes"`
+	BytesTransferred int64  `json:"bytes_transferred"`
+	Direction        string `json:"direction"`
+	ErrorMessage     string `json:"error_message,omitzero"`
+	FinishedAt       string `json:"finished_at,omitzero"`
+	Format           string `json:"format"`
+	HostID           string `json:"host_id"`
+	HostName         string `json:"host_name,omitzero"`
+	ID               string `json:"id"`
+	Kind             string `json:"kind"`
+	// Origin is terminal or desktop for a file that was dropped there.
+	Origin     string   `json:"origin,omitzero"`
+	Paths      []string `json:"paths"`
+	ProjectID  string   `json:"project_id"`
+	StartedAt  string   `json:"started_at"`
+	Status     string   `json:"status"`
+	TotalBytes int64    `json:"total_bytes"`
 	// Upload is set for an upload in parts that has not ended.
 	Upload    *TransferUpload `json:"upload,omitzero"`
 	UserID    string          `json:"user_id"`
@@ -8152,10 +8304,19 @@ type UploadPositionJSON struct {
 }
 
 type UploadStartBody struct {
+	// Instead of path: the transfer ID of your upload that has ended. This one is
+	// for the same path and the same user of the host.
+	Again *string `json:"again,omitzero"`
+	// From drop_place: writes as the user of the host that it is for.
+	DropTicket *string `json:"drop_ticket,omitzero"`
 	// Name of the file on your side, to recognise it when you go on.
 	FileName *string `json:"file_name,omitzero"`
+	// Instead of path: a folder on the host, and the file in it, with / between
+	// folders. The names in it are checked.
+	Folder *string `json:"folder,omitzero"`
 	// Create missing directories.
-	Mkdirs *bool `json:"mkdirs,omitzero"`
+	Mkdirs *bool   `json:"mkdirs,omitzero"`
+	Name   *string `json:"name,omitzero"`
 	// Absolute path on the host.
 	Path string `json:"path"`
 	// Replace the file if there is one.

@@ -17,7 +17,6 @@ platypus-server restore platypus.tar.gz.age
 * [恢复](#恢复)
 * [PostgreSQL 和 S3](#postgresql-和-s3)
 * [不用 Platypus 打开备份](#不用-platypus-打开备份)
-* [没有这条命令的版本](#没有这条命令的版本)
 
 ## 里面有什么
 
@@ -161,8 +160,7 @@ sudo systemctl start platypus-server
 
 **Kubernetes**：见 [Helm 指南](deploy-kubernetes.md#备份和恢复)。
 
-服务端的地址不变时，agent 会自己重新连接。如果地址变了，见[配置参考](configuration.md)里的
-`--external-addr`，并重新安装 agent。
+服务端的地址不变时，agent 会自己重新连接。如果地址变了，见[服务端的地址变更](agent-link.md#服务端的地址变更)。
 
 备份之后发生的事情都会丢失：
 
@@ -223,7 +221,3 @@ sha256sum -c SHA256SUMS
 
 `backup.json` 里有版本、时间和没有包含的内容；`platypus.db` 是 SQLite 数据库，`files/` 是数据目录，
 `keys/` 是 KEK 和 TLS 密钥。
-
-## 没有这条命令的版本
-
-v2.0.0 和更早的版本没有 `backup`，请[手动备份](upgrading.md#手动备份-v200)。

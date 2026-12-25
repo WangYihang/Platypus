@@ -49,7 +49,7 @@ type AlertChannelView struct {
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool `json:"host_events"`
 	// Events are the other events it is told of.
-	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
+	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low"`
 	// HostTemplate has its words for the message about one host, absent for the
 	// built-in ones.
 	HostTemplate *storage.HostTemplate `json:"host_template,omitempty"`
@@ -183,7 +183,7 @@ type AlertChannelFields struct {
 	// Events are the other events the channel is told of, [] for none. To
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
-	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
+	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low"`
 	// HostTemplate has the words of messages about one or two hosts that went
 	// online or offline, in place of the built-in ones; {} for those. Title and
 	// text are templates as in Go, with fields, if, and, or, not, eq and ne; the
@@ -482,6 +482,9 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 		if !slices.Contains(storage.ChannelEvents, event) {
 			return Errorf(apierror.CodeInvalidArgument, "events: no such event; there are %s", strings.Join(storage.ChannelEvents, ", "))
 		}
+		if event == storage.EventServerDiskLow && !c.Resource.Server {
+			return Errorf(apierror.CodeInvalidArgument, "events: %s is only for the channels of the server", event)
+		}
 		if err := s.mayTell(ctx, c, "the event "+event, eventNeeds(event)); err != nil {
 			return err
 		}
@@ -562,6 +565,10 @@ func channelStoreError(err error, msg string) error {
 
 func (s *Service) createAlertChannel(ctx context.Context, c *Call, req *CreateAlertChannelRequest) (*AlertChannelView, error) {
 	w := &storage.AlertChannel{ProjectID: c.Resource.ProjectID, Kind: req.Kind, Enabled: true, Language: translate.English}
+	if c.Resource.Server && req.Events == nil {
+		// Few messages, and nothing works any more once the disk is full.
+		req.Events = &[]string{storage.EventServerDiskLow}
+	}
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}

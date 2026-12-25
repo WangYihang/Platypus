@@ -45,6 +45,11 @@ $env:PLATYPUS_AGENT_NO_FORWARDING = 'true'
 
 The service keeps the option when you run a later install command without it.
 
+**The ports of the host itself stay reachable by `ssh`.** Whoever may open a terminal can use
+`ssh -L` of [their own SSH tools](ssh-tools.md#ports-of-the-host) to `localhost` of the host, also where port forwarding
+is off for the project or the server: a shell there reaches those ports anyway. An agent with `--no-forwarding` refuses
+this too, and VS Code then does not work with the host. The switch for it is *Settings → SSH tools* in the project. No other address can be reached in this way.
+
 ## Allowed targets
 
 An entry is an address or a name, and its ports:
@@ -145,8 +150,7 @@ the host and leave out the code:
 platypus-cli forward -L 5432:db.internal:5432 --host app-1
 ```
 
-Scripts use a personal access token. The scope `tunnels:open` has to be written
-in it: a token without scopes is refused.
+Scripts use a personal access token. It needs the scope `tunnels:open`.
 
 ```bash
 export PLATYPUS_SERVER=https://platypus.example.com

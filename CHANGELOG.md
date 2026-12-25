@@ -5,6 +5,93 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.5.0)
+
+- (hosts) **The public address of a host without asking websites first** (#679): it is the address that the agent
+  connects from if nothing is between, else what the server tells the agent over STUN, else what `api.ipify.org` or `ident.me`
+  say, for IPv4 and IPv6 separately. *Info* shows how each address was found, and all of them when they differ.
+  An admin can turn the websites off and add STUN servers (*Admin → Server settings → Public address of hosts*). Open the port
+  of the server, 9443, **for UDP too**: add `"9443:9443/udp"` to `ports` of your Compose file, or set `service.stun` in the
+  Helm chart. Without it hosts keep working as before. `--stun-listen` (`PLATYPUS_STUN_LISTEN`) chooses another
+  address or `off`. API: `public_addresses` of a host. See [the guide](docs/hosts.md#the-public-address). Migration 000148.
+- (ssh) **Your own SSH tools** (#669): after `platypus-cli ssh setup`, `ssh web-01`, `scp`, `sftp`, `rsync`, `git` and
+  VS Code Remote-SSH work with every host of the project, also Windows hosts, as the user that the role names. The host needs no SSH
+  server and no open port, and nobody a key: the agent answers the connection. `ssh -L` and `-D` reach the ports of the host itself only,
+  also where port forwarding is off for the project; an agent with `--no-forwarding` refuses them, and VS Code does not work there. Needs `hosts:exec`, a new `platypus-cli` and a new agent.
+  A shell and a command with a terminal are recorded where terminals are, by the same rules; VS Code, `scp` and
+  commands without a terminal are not recorded. The activity log has `ssh.open`, `ssh.close`, `ssh.shell`, `ssh.command`, `ssh.files`
+  and `ssh.connect`. **It is on in every project**; *Settings → SSH tools* turns it off and ends open connections. API: `serves_ssh` of a
+  host, `GET` and `PUT /api/v1/projects/{pid}/ssh_policy`, and the WebSocket `/api/v1/projects/{pid}/agents/{agent_id}/ssh/ws`.
+  See [the guide](docs/ssh-tools.md). Migration 000149.
+- (terminal, desktop, files) **Drag files and folders onto a terminal, a remote desktop or *Files*** (#674), or use *Upload files*
+  above the first two. They go to the folder of the shell, or to the downloads folder of who is signed in at the desktop, and
+  belong to that user; the page shows both before you let go. Where the place is not sure, it asks: another program than a shell, a container, a
+  terminal on Windows, macOS. Up to 1,000 files at once. Needs `files:write`; guests of a shared terminal or desktop cannot drop.
+  `upload.file` in the activity log has `host_user` and `origin`. API: `POST /api/v1/projects/{pid}/shared/{id}/drop`, and `folder`, `name`,
+  `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade all servers, then the agents: with an older agent the page asks for
+  the folder. If a typed folder does not exist, the page says so before the upload creates it. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
+
+### Changed (v2.5.0)
+
+- (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
+- (agent) An agent looks for its public address once it is connected, no longer while it enrolls (#679).
+
+### Fixed (v2.5.0)
+
+- (hosts) *Hardware ID* no longer says that a newer agent is needed when the firmware only gives a value that counts for nothing, such as
+  `Default string` or the serial number of a virtual machine. It says that there is none, once the agent has connected again.
+
+## v2.4.0 (Unreleased)
+
+### Removed (v2.4.0)
+
+Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agents of v2.1.0 or later come back by themselves.
+
+- (api) **The promise about the API is shorter.** As long as version 2 is young, a minor version may remove parts of it; this
+  changelog names each under *Removed*. See [What stays stable](docs/api.md#what-stays-stable).
+- (auth) **Signing in with the secret of the first start**, `POST /api/v1/auth/token` (operation `exchange_token`). It worked
+  only while the server had no user. The secret still makes the first administrator: `POST /api/v1/auth/bootstrap`, or the page that
+  the server names when it starts. A program signs in with an [access token](docs/api.md). Whoever calls the API is now always a user.
+- (tokens) **Tokens that can do more than they say.** The permissions of a few tokens made before v2.0.0 counted only over MCP: in the REST API they
+  could do all that their owner can, and one without permissions could do so everywhere. Now a token can do what it says, on every
+  surface; one without permissions reads only what every signed-in user may, and gets no new end. **If you still use such a token, add the
+  permissions it needs under *Account → Tokens*; if not, revoke it.** Up to v2.3.0 that page calls it an older token. With several replicas,
+  such tokens keep their old rights until the last replica of v2.3.0 has stopped. In the API the field `scopes_enforced` of a token and the warning `scopes_bind` are gone.
+- (plugins) **Plugins whose signature does not cover `plugin.yaml`** do not run any more on an agent of v2.4.0. They could not be installed since
+  v2.0.0; only what an agent of v2.0.0-rc.1 had installed went on running. The server sends the plugins that belong to it again by itself, within the
+  first minutes after the upgrade of the agent. A plugin of somebody else has to be signed again by its author, and installed again;
+  the log of the agent names it.
+- (settings) **The settings *Access token TTL* and *Refresh token TTL*** (`auth.access_token_ttl`, `auth.refresh_token_ttl`) had no
+  effect since v2.0.0: a sign-in ends after 24 hours without use, and after 30 days at the latest. A stored value is deleted at the first start, with one
+  line in the log of the server.
+- (docs) **The guides for v2.0.0 and its release candidates**: the ways from them, backing up v2.0.0 by hand, and agents of v2.0.0-rc.1, with
+  the note about these in the upgrade dialogs. From such a version, upgrade to v2.2.0 first, with
+  [the guide of that version](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/upgrading.md).
+
+### Added (v2.4.0)
+
+- (hosts) **How the network changed** (#678): under *Hosts → Topology* a bar shows when hosts went offline, came
+  back or took another way. Drag it to see the network at that time, play it, or read the changes in words, with their
+  reason. In the topology of now, a host that takes another way moves there and is lit for a moment, and an offline host stays
+  behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
+  known from the upgrade of the server on, and why they changed from that of their agents on. After a stop of the
+  server the topology, the host list and the overview say *Reconnecting* and not offline, until a minute after the first host is back. See
+  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`; hosts have `waiting`, and `hosts/summary` counts them there and no longer in `offline`. Migration 000147.
+- (hosts, alerts) **When a disk will be full** (#670): *Usage* and *Disk space* of a host say it for a disk that has grown
+  steadily for 17 days and will be full within 14. The new built-in rule *Disk filling up* (`disk_filling`) is **on** in all projects: it
+  looks once a day and alerts 7 days before (`within_days`, 1 to 14). After the upgrade such disks can alert at once; no channel gets it until you choose one in the rule.
+  The weekly summary, its mail and its PDF have the disks and the dates. API: `disk_forecasts` in the usage of a host, `forecast` of a file system in its
+  disk space, `disks_filling` and `full_on` in the webhook of the summary. No migration. See [the guide](docs/hosts.md#when-a-disk-will-be-full).
+
+### Changed (v2.4.0)
+
+- (alerts) **Hosts that go offline together are one message**, such as a site that loses its connection; it was one every 30 seconds
+  while the server noticed them. The message waits while more hosts are silent, for up to 90 seconds. A host that goes alone is told as
+  soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
+- (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
+
+## v2.3.0 (Unreleased)
+
 ### Upgrading (v2.3.0)
 
 - **Not a rolling upgrade**: migrations 000142 and 000144 are contract migrations. With several replicas, stop those of v2.2.0 first. To go back, restore the
@@ -12,6 +99,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.3.0)
 
+- (server) **The server can get a new address**, for example behind a tunnel whose name changes. The web UI, opened at an address the server does
+  not know, asks an administrator whether to use it from now on, and *Hosts* says when all hosts are offline because they know only the old one.
+  The install command, run on a host that has an agent of this server, gives it the new address; the host keeps its record and the token is not used.
+  The server tells its agents every address in the new setting `server.addresses`, and an agent that cannot reach one tries the next. A host that
+  connects through another learns the address from it. An install command for an unknown address adds it, with `admin:settings`. The agents
+  need v2.3.0 for this; an older one in the background is replaced by the install command. API: `last_address` of `hosts/filters`. See
+  [the guide](docs/agent-link.md#the-server-gets-a-new-address).
+- (server) **The server warns before its own disk is full**: below a tenth free (1 to 10 GB), and again below 200 MB. Administrators see it in the
+  status bar, and server-wide channels are told with the new event `server.disk_low`, which is on in a new channel. *Server status* and
+  `GET /api/v1/admin/storage` show the free space and what takes the space in the data directory: database, recordings, backups and more.
+  A recording can be deleted while the disk is full. See [the guide](docs/database.md#when-the-disk-of-the-server-is-full).
 - (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a
   new host, its page has a bar with the parts that are ready, the current step and the time
   left, the list of hosts says *Preparing*, and the add-host dialog stays open and goes on to
@@ -85,6 +183,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.3.0)
 
+- (server) **A full disk of the server no longer shows every host as offline**: a host whose agent is connected is online
+  whether the database takes writes or not, and nobody is told that hosts went offline because the server could not write. The web UI
+  says on every page that the disk is full, to administrators with how much is free and what to do. The log has one line for it,
+  `database.cannot_save`; `/readyz` has the new check `database_writes` and stays 200 with the status `degraded`, also when
+  the disk of the data directory is full, so that nothing takes the server away or restarts it; calls that cannot be saved, such as a sign-in, answer 507 with the new code
+  `cannot_save` instead of 500; `GET /api/v1/info` has `cannot_save`. The same holds for a PostgreSQL that is full or read-only. See
+  [the guide](docs/database.md#when-the-disk-of-the-server-is-full).
 - (ui) Screen readers read the name of the downloader in the dialog that adds a host, and the terminals in the panel as a list of tabs only.
 - (server) **A server with hundreds of hosts stops within its grace period.** With 272 hosts it took up to 107 s, longer than
   Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of
@@ -1899,7 +2004,7 @@ What to do before you upgrade, and what is new, in short:
   none.
 - (web, docs) **Agents of `v2.0.0-rc.1` need one command on their host**
   within 30 days of their enrolment; most cannot upgrade themselves. The
-  upgrade dialogs and [upgrading](docs/upgrading.md#agents-of-v200-rc1) name
+  upgrade dialogs and [upgrading](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/upgrading.md#agents-of-v200-rc1) name
   it.
 - (server) An enrollment that failed on the server used up the install
   token, so that the host could not try again. The token stays valid now,

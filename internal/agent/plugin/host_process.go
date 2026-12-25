@@ -12,10 +12,10 @@ import (
 	"os/exec"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	extism "github.com/extism/go-sdk"
 
+	"github.com/WangYihang/Platypus/internal/agent/ptyproc"
 	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -62,7 +62,7 @@ type processHandleRelayResponse struct {
 type processHandle struct {
 	id         uint32
 	cmd        *exec.Cmd
-	pty        ptySession
+	pty        ptyproc.Session
 	stdin      io.WriteCloser
 	stdoutPipe io.ReadCloser
 	stderrPipe io.ReadCloser
@@ -123,12 +123,13 @@ func (pctx *pluginCtx) hostProcessSpawn(ctx context.Context, p *extism.CurrentPl
 
 	h := &processHandle{}
 	if req.Pty {
-		sess, perr := startPTY(cmd, runas.From(ctx), ptyDim(req.Cols), ptyDim(req.Rows))
+		sess, perr := ptyproc.Start(cmd, runas.From(ctx), ptyDim(req.Cols), ptyDim(req.Rows))
 		if perr != nil {
 			returnEnvelope(p, stack, failed("spawn_pty: "+perr.Error()))
 			return
 		}
 		h.pty = sess
+		noteTerminal(sess)
 	} else {
 		stdin, perr := cmd.StdinPipe()
 		if perr != nil {
@@ -272,22 +273,6 @@ func relayProcess(ctx context.Context, wire io.ReadWriter, h *processHandle) pro
 	return relayPipes(ctx, wire, h)
 }
 
-// ptyDrainGrace is how long relayPTY lets the reader drain the
-// terminal after the child exits before it closes the terminal.
-const ptyDrainGrace = 300 * time.Millisecond
-
-// closePTYAfterDrain closes s once the child has exited, and first gives its
-// reader a moment: on Unix, closing the master discards unread output. On
-// Windows the reader ends only after Close, so this waits for the whole
-// moment.
-func closePTYAfterDrain(s ptySession, readerDone <-chan struct{}) error {
-	select {
-	case <-readerDone:
-	case <-time.After(ptyDrainGrace):
-	}
-	return s.Close()
-}
-
 func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle, exited func() bool) processHandleRelayResponse {
 	var writeMu sync.Mutex
 	write := func(f *v2pb.ProcessFrame) error {
@@ -341,7 +326,8 @@ func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle, exited 
 	code, _ := h.pty.Wait()
 	exited()
 
-	_ = closePTYAfterDrain(h.pty, ptyDone)
+	forgetTerminal(h.pty)
+	_ = ptyproc.CloseAfterDrain(h.pty, ptyDone)
 	select {
 	case <-ptyDone:
 	case <-ctx.Done():
@@ -498,6 +484,7 @@ func (pctx *pluginCtx) reapProcessHandles() {
 					return
 				}
 				_, _ = h.pty.Wait()
+				forgetTerminal(h.pty)
 				_ = h.pty.Close()
 			}()
 		}

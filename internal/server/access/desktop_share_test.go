@@ -163,6 +163,18 @@ func TestSharedDesktop(t *testing.T) {
 			act(g, keyA)
 			act(g, "\x05\x00\x00\x05\x00\x06")
 			owner.until(t, `"type":"pointer"`, `"name":"lina"`, `"x":5`)
+			// Files are for who opened it, also while a guest types (#674).
+			drop := s.project + "/shared/" + id + "/drop"
+			if w := s.do(http.MethodPost, drop, lina, ""); w.Code != http.StatusNotFound {
+				t.Errorf("a guest drops files: %d %s", w.Code, w.Body)
+			}
+			if w := s.do(http.MethodPost, drop, s.member, ""); w.Code != http.StatusForbidden {
+				t.Errorf("without files:write: %d %s", w.Code, w.Body)
+			}
+			s.set(t, http.MethodPatch, "/api/v1/admin/roles/viewer-of-desktops", `{"permissions":["projects:read","hosts:read","desktops:open","files:write"]}`)
+			if w := s.do(http.MethodPost, drop, s.member, ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), fmt.Sprintf(`"folder":"/vnc/%d","user":"anna"`, s.port)) {
+				t.Errorf("who opened it: %d %s", w.Code, w.Body)
+			}
 			owner.says(t, `{"type":"take_back"}`)
 			g.until(t, `"you":"looks"`)
 			act(desk, paste)

@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -76,7 +78,7 @@ func hostLatencyTick(seen []storage.HostSeen, now time.Time) int64 {
 // hostListUnchanged sends the ETag of an answer made from the project's host
 // list, and reports whether the client has it already; it has then answered
 // 304, or an error. The tag also covers the latency tick, which hosts the caller
-// may see, the path and the query.
+// may see and which of them wait for the server, the path and the query.
 func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
 	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
 	if err != nil {
@@ -85,7 +87,8 @@ func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done b
 	}
 	now := time.Now()
 	tick := strconv.FormatInt(hostLatencyTick(rev.Seen, now), 10)
-	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, now) + "|" + tick + "|" + rev.Reach + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
+	waiting := strings.Join(slices.Sorted(maps.Keys(rev.Waiting)), ",")
+	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, now) + "|" + tick + "|" + waiting + "|" + rev.Reach + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
 	return notModified(c, `"hl-`+hex.EncodeToString(sum[:12])+`"`)
 }
 
@@ -149,9 +152,7 @@ type HostListNotifier struct {
 type ProjectReadCheck func(ctx context.Context, p *Principal, scope NotifyScope, action authz.Action) bool
 
 // NotifyVisibility is the production ProjectReadCheck: authz's
-// visibility answer (authz.CanSee), with the
-// principal's token scopes bound as on any REST call. A nil principal,
-// or one bound to another project, sees nothing.
+// visibility answer (authz.CanSee). A nil principal, or one bound to another project, sees nothing.
 func NotifyVisibility(db *storage.DB) ProjectReadCheck {
 	a := authz.New(db)
 	return func(ctx context.Context, p *Principal, scope NotifyScope, action authz.Action) bool {
@@ -159,7 +160,6 @@ func NotifyVisibility(db *storage.DB) ProjectReadCheck {
 			return false
 		}
 		ap := authzPrincipal(p)
-		ap.BindScopes(true)
 		res := authz.Resource{ProjectID: scope.projectID}
 		if scope.hostID != "" {
 			res.Hosts = []authz.Host{{ID: scope.hostID, ProjectID: scope.projectID}}

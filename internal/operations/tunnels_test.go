@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/forward"
@@ -343,16 +342,14 @@ func TestOpenTunnel_Refusals(t *testing.T) {
 	admin := *f.callers["admin"]
 	for name, c := range map[string]struct {
 		scopes []string
-		mode   authz.ScopeMode
 		ok     bool
 	}{
-		"no scopes":     {nil, authz.ScopesNone, false},
-		"others only":   {[]string{"hosts:read", "hosts:exec"}, authz.ScopesEverywhere, false},
-		"over MCP only": {[]string{"hosts:read"}, authz.ScopesMCPOnly, false},
-		"written":       {[]string{"tunnels:open"}, authz.ScopesEverywhere, true},
+		"no scopes":   {nil, false},
+		"others only": {[]string{"hosts:read", "hosts:exec"}, false},
+		"written":     {[]string{"tunnels:open"}, true},
 	} {
 		token := admin
-		token.Origin, token.Token, token.TokenID, token.Scopes, token.ScopeMode = OriginREST, true, "tok", c.scopes, c.mode
+		token.Origin, token.Token, token.TokenID, token.Scopes = OriginREST, true, "tok", c.scopes
 		token.Limits = &storage.TokenProjects{All: true}
 		f.callers["token"] = &token
 		if _, err := f.request("token"); (err == nil) != c.ok || (!c.ok && KindOf(err) != apierror.CodeForbidden) {
@@ -420,7 +417,7 @@ func TestTunnels_ListAndEnd(t *testing.T) {
 	// A token of the same user ends it only with a permission for it.
 	for scope, ok := range map[string]bool{"projects:read": false, "projects:read,projects:settings": true, "projects:read,tunnels:open": true} {
 		id, token := f.open(t, "admin").row.ID, *f.callers["admin"]
-		token.Origin, token.Token, token.TokenID, token.Scopes, token.ScopeMode = OriginREST, true, "tok", strings.Split(scope, ","), authz.ScopesEverywhere
+		token.Origin, token.Token, token.TokenID, token.Scopes = OriginREST, true, "tok", strings.Split(scope, ",")
 		token.Limits = &storage.TokenProjects{All: true}
 		f.callers["token"] = &token
 		if err := end("token", "A", id); (err == nil) != ok || !ok && KindOf(err) != apierror.CodeForbidden {

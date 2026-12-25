@@ -8,10 +8,9 @@ import { drift, unrest } from "../world/rhythm";
 import { fleet, hostsIn } from "../world/world";
 import { USER, VERSION } from "./about";
 import { current } from "./alerts";
-import { joined } from "./hosts";
 import { HELD, PERMISSIONS } from "./permissions";
 import { places } from "./places";
-import { type Call, P, type Routes } from "./server";
+import { P, type Routes } from "./server";
 import { sessions } from "./sessions";
 
 /** When the project was made, and when its server was last started. */
@@ -37,23 +36,8 @@ function serverInfo(): api.ServerInfoResponse {
 function summary(hosts: Host[]): api.HostSummary {
     const away = hosts.filter((h) => !h.online).map(ref);
     return {
-        approved: hosts.length, online: online(hosts).length, offline: away.length, recently_offline: away.length, recently_offline_days: 7,
+        approved: hosts.length, online: online(hosts).length, waiting: 0, offline: away.length, recently_offline: away.length, recently_offline_days: 7,
         recently_offline_hosts: away, pending: 0, pending_hosts: [],
-    };
-}
-
-function topology({ at: { project: project_id = "" } }: Call): api.TopologySnapshot {
-    const hosts = hostsIn(project_id);
-    const at = iso(now());
-    return {
-        project_id, generated_at: at,
-        mesh_nodes: [{ node_id: "server", kind: "self" }, ...online(hosts).map((h): api.TopologyNode => ({ node_id: h.agentID, kind: "agent", host_id: h.id, project_id }))],
-        links: online(hosts).map((h) => ({ a: "server", b: h.agentID, up: true, rtt_ns: Math.round(h.latency() * 1e6) })),
-        machines: hosts.map((h) => ({
-            project_id, host_id: h.id, hostname: h.facts.name, fingerprint: "", approval_status: "approved" as const, os: h.os, online: h.online,
-            first_seen_at: iso(joined(h)), last_seen_at: iso(h.lastSeen()),
-            sessions: sessions.filter((s) => s.host_id === h.id && !s.disconnected_at).map((s) => ({ id: s.id, active: true, connected_at: s.connected_at, remote_addr: s.remote_addr, user: s.user, version: s.version })),
-        })),
     };
 }
 
@@ -73,8 +57,6 @@ export const projectRoutes: Routes = {
     [`GET ${P}/hosts/places`]: ({ at }) => places(hostsIn(at.project), current(at.project).filter((a) => a.state === "open")),
     [`GET ${P}/hosts/pending/count`]: () => ({ pending: 0 }),
     [`GET ${P}/hosts/pending`]: () => ({ hosts: [] }),
-    [`GET ${P}/topology`]: topology,
-    [`GET ${P}/topology/traffic`]: ({ at }): api.TopologyTraffic => ({ known: true, links: online(hostsIn(at.project)).map((h) => ({ node_id: h.agentID, from_host: Math.round(3800 * unrest(h.seed, now())), to_host: Math.round(620 * unrest(h.seed + 500, now())) })) }),
     [`GET ${P}/agent_upgrades/summary`]: (): api.UpgradeSummary => ({
         latest_agent_version: VERSION, affected_hosts: 0, online_affected_hosts: 0, held_back_hosts: 0, outdated_hosts: 0, held_back_plugin_count: 0, held_back_plugins: [], hosts: [],
     }),

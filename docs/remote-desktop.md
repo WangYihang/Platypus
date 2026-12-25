@@ -81,6 +81,9 @@ Platypus does not store it.
   1 MiB at once. QEMU shares its clipboard only if it runs with `qemu-vdagent` and the guest
   with `spice-vdagent`.
 
+- **Files**: drag them onto the picture, and they go to the downloads folder of who is signed in there. See
+  [Drag files in](transfers.md#drag-files-in).
+
 For a whole day of work a VNC program of your own is better: open a tunnel with
 [port forwarding](port-forwarding.md).
 

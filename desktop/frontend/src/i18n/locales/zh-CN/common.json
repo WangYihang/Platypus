@@ -54,6 +54,7 @@
         "pending": "待批准",
         "online": "在线",
         "offline": "离线",
+        "waiting": "等待重连",
         "isOffline": "主机离线",
         "choose": "选择主机",
         "find": "查找主机"
@@ -287,9 +288,19 @@
         "connecting": "正在连接 {{server}}",
         "connected": "已连接<to> {{server}}</to>",
         "answerTime": "服务端的响应时间",
+        "diskLow": "服务端磁盘仅剩 {{free}}",
         "backupDue": "该备份服务端了",
         "newVersion": "{{version}} 已发布",
         "securityFix": "{{version}}：安全更新"
+    },
+    "cannotSave": {
+        "diskFull": "服务端磁盘已满，暂时不能保存新的数据",
+        "notWritable": "服务端的数据库不能写入，暂时不能保存新的数据",
+        "forOthers": "主机仍然保持连接，但暂时无法更改设置、登录和上传文件。请通知管理员。",
+        "free": "数据库所在的磁盘剩余 {{free}}，共 {{total}}。",
+        "effect": "主机仍然保持连接，终端、命令和下载可以继续使用。暂时无法更改设置、登录和上传文件，录像和用量记录也不会保存。活动日志的记录暂存在内存中，恢复后写入。",
+        "makeRoom": "请在服务端的磁盘上腾出空间，之后会自动恢复。不要删除 platypus.db 和 platypus.db-wal，它们就是数据库。",
+        "checkDatabase": "请检查数据库和它所在的磁盘，原因见服务端日志。恢复写入后，服务端会自动继续。"
     },
     "missingPart": {
         "title": "页面的一部分无法加载",
@@ -426,6 +437,7 @@
         "manifest_not_signed": "插件的签名没有覆盖 plugin.yaml。",
         "needs_agent_upgrade": "agent 版本太旧，请先升级。",
         "no_space": "主机的磁盘空间不足。",
+        "cannot_save": "服务端暂时不能保存新的数据：磁盘已满，或者数据库不能写入。",
         "request_timeout": "请求没有及时送达。请重试。",
         "too_large": "请求超过了服务端接受的大小。",
         "unsupported_plugin": "没有 agent 能运行这个插件。",

@@ -98,10 +98,9 @@ func join(a, b any) ([]byte, error) {
 	return append(append(first[:len(first)-1], ','), second[1:]...), nil
 }
 
-// ETag changes with the document. extra is what else must not have changed.
-func (d Document) ETag(extra ...string) string {
+// ETag changes with the document.
+func (d Document) ETag() string {
 	h := sha256.New()
 	_ = json.NewEncoder(h).Encode(d)
-	_ = json.NewEncoder(h).Encode(extra)
 	return `"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
 }

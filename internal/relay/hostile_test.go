@@ -26,7 +26,7 @@ import (
 func (h *host) lie(how string) {
 	w := h.w
 	cert := w.ca.cert(h.name)
-	r := New(Config{Name: h.name, Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+	r := New(Config{Name: h.name, Server: atServer, Roots: w.ca.pool, NameOf: commonName,
 		Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(h)})
 	h.relay = r
 	l := &simListener{conns: make(chan net.Conn), done: make(chan struct{})}
@@ -379,7 +379,7 @@ func TestLimits(t *testing.T) {
 		cert := w.ca.cert("a1")
 		g.start()
 		w.settle(time.Minute, "a1")
-		a.relay = New(Config{Name: "a1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+		a.relay = New(Config{Name: "a1", Server: atServer, Roots: w.ca.pool, NameOf: commonName,
 			Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(a)})
 		var open []net.Conn
 		for {
@@ -416,7 +416,7 @@ func TestLimits(t *testing.T) {
 		}
 		b := w.add("b1", "a")
 		own := w.ca.cert("b1")
-		b.relay = New(Config{Name: "b1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+		b.relay = New(Config{Name: "b1", Server: atServer, Roots: w.ca.pool, NameOf: commonName,
 			Certificate: func() (*tls.Certificate, error) { return &own, nil }, Dial: w.dialFrom(b)})
 		if _, err := b.relay.ask(context.Background(), "g1:7420", 0); err != nil {
 			t.Errorf("one address keeps another out: %v", err)
@@ -449,7 +449,7 @@ func TestFairShares(t *testing.T) {
 		x, b := w.add("x", "b"), w.add("b1", "b")
 		w.settle(time.Minute, "x", "b1")
 		cert := w.ca.cert("x")
-		liar := New(Config{Name: "x", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+		liar := New(Config{Name: "x", Server: atServer, Roots: w.ca.pool, NameOf: commonName,
 			Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(x)})
 		var open []net.Conn
 		for _, n := range []string{"a1", "a2", "a3", "a4"} {
@@ -489,10 +489,10 @@ func (w *world) offersOf(answer string) []offer {
 func (w *world) offersOfRaw(response string) []offer {
 	a, bad := w.add("a1", "a"), w.add("bad", "a")
 	cert, own := w.ca.cert("bad"), w.ca.cert("a1")
-	a.relay = New(Config{Name: "a1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+	a.relay = New(Config{Name: "a1", Server: atServer, Roots: w.ca.pool, NameOf: commonName,
 		Certificate: func() (*tls.Certificate, error) { return &own, nil }, Dial: w.dialFrom(a)})
 	a.relay.Learn(w.list())
-	bad.relay = New(Config{Name: "bad", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+	bad.relay = New(Config{Name: "bad", Server: atServer, Roots: w.ca.pool, NameOf: commonName,
 		Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(bad)})
 	bad.listen = &simListener{conns: make(chan net.Conn), done: make(chan struct{})}
 	go func() {
@@ -570,7 +570,7 @@ func TestRest(t *testing.T) {
 		var asked atomic.Int64
 		state := filepath.Join(t.TempDir(), "hosts")
 		start := func() *Relay {
-			return New(Config{Name: "a", Server: serverAddr, State: state, Certificate: func() (*tls.Certificate, error) { return nil, ErrNoWay },
+			return New(Config{Name: "a", Server: atServer, State: state, Certificate: func() (*tls.Certificate, error) { return nil, ErrNoWay },
 				Dial: func(_ context.Context, addr string) (net.Conn, error) {
 					if addr != serverAddr {
 						asked.Add(1)
@@ -670,7 +670,7 @@ func FuzzRequest(f *testing.F) {
 		if err != nil {
 			return
 		}
-		r := New(Config{Name: "g1", Server: serverAddr, Dial: func(context.Context, string) (net.Conn, error) {
+		r := New(Config{Name: "g1", Server: atServer, Dial: func(context.Context, string) (net.Conn, error) {
 			return nil, errors.New("nothing here")
 		}})
 		r.up(Way{})

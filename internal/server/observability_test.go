@@ -189,3 +189,25 @@ func httpGet(t *testing.T, url string, want int) string {
 	}
 	return string(b)
 }
+
+// A server that can no longer save stays ready and says so. One that starts
+// then is not ready.
+func TestReadyzWhenNothingCanBeSaved(t *testing.T) {
+	dir := t.TempDir()
+	db := openObsDB(t, dir)
+	db.LimitConnections(1)
+	running := probeEngine(t, dir, db)
+	check := func(h http.Handler, code int, status string) {
+		t.Helper()
+		got, rep := getReport(t, h, "/readyz")
+		if got != code || rep.Status != status || rep.Checks["database_writes"].Status != status || rep.Checks["database"].Status != ops.StatusOK {
+			t.Errorf("/readyz = %d %+v; want %d %s", got, rep, code, status)
+		}
+	}
+	check(running, http.StatusOK, ops.StatusOK)
+	if _, err := db.ExecContext(t.Context(), `PRAGMA query_only = ON`); err != nil {
+		t.Fatal(err)
+	}
+	check(probeEngine(t, dir, db), http.StatusServiceUnavailable, ops.StatusFail)
+	check(running, http.StatusOK, ops.StatusDegraded)
+}

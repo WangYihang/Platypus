@@ -18,6 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -47,6 +48,7 @@ type EnrollV2Handler struct {
 	// means "always require approval unless the PAT carried
 	// auto_approve" — this is the safer default for tests.
 	approvalPolicy ApprovalPolicy
+	settings       *settings.Registry
 	ops            *operations.Service
 }
 
@@ -72,6 +74,7 @@ func (h *EnrollV2Handler) newOps() *operations.Service {
 	return operations.New(operations.Deps{
 		DB: h.db, Enrollment: h.enroll, PKI: h.pki,
 		AgentLinks: operations.AgentLinkDeps{Approval: h.approvalPolicy},
+		Settings:   h.settings, AgentHostAllowed: h.allowHost,
 	})
 }
 
@@ -79,6 +82,15 @@ func (h *EnrollV2Handler) newOps() *operations.Service {
 // the sealed request.
 func (h *EnrollV2Handler) WithAllowedHosts(allow func(string) bool) *EnrollV2Handler {
 	h.allowHost = allow
+	h.ops = h.newOps()
+	return h
+}
+
+// WithSettings tells the addresses of the server, for hosts that join with a
+// key.
+func (h *EnrollV2Handler) WithSettings(reg *settings.Registry) *EnrollV2Handler {
+	h.settings = reg
+	h.ops = h.newOps()
 	return h
 }
 
@@ -231,7 +243,7 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 		CertExpiresUnix: out.Cert.NotAfter.Unix(),
 	}
 	if redeemed.Join != nil {
-		resp.ServerEndpoint, resp.TlsCaPem = redeemed.Join.ServerEndpoint, core.InstallTLSCA()
+		resp.ServerEndpoint, resp.TlsCaPem = h.ops.AddressNow(c.Request.Context(), redeemed.Join.ServerEndpoint), core.InstallTLSCA()
 	}
 	return resp, nil
 }

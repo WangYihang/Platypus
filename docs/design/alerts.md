@@ -67,7 +67,8 @@ are.
 | `login_failures` | At least N logins fail on a host within W minutes, over all addresses | N (50), W (10) | medium | no |
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
 | `host_indirect` (#595, later) | A host has not reached the server directly for 10 minutes, but through another one | none | low | no |
-| `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
+| `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | **yes**, in projects made with v2.4.0 or later (#670) |
+| `disk_filling` (#670, later) | At the rate of the last 17 days a disk will be full within D days ([design](disk-forecast.md)) | D (7) | medium | **yes** |
 | `host_health` | A thing on a host gets a problem of at least severity S that the collection of `hardware` finds, one alert for each thing (#581) | S (high) | the problem's | **yes** |
 | `service_failed` (#583) | A service or timed job fails, or restarts by itself 3 times within 15 minutes, of at least severity S, one alert for each | S (medium) | the problem's | **yes** |
 | `backup_problem` (#585) | A backup check finds that a backup is missing, too old, empty or much smaller, of at least severity S, one alert for each check and host, also at its first look | S (medium) | the problem's | **yes** |
@@ -373,6 +374,7 @@ off until then:
 | `plugin.installed`, `plugin.upgraded` | A host confirms the plugin a person sent to it | host, plugin id, version, `from_version` |
 | `enrollment_token.created` | An enrollment token or install command is created | its id, `type` |
 | `inspection.ended` | A run of an inspection ended (#470) | inspection id, run id, name, `result`, counts of hosts and changes |
+| `server.disk_low` | A disk of the server is low, then critical. Of no project, so only for channels of the server; on in a new one, since few messages come and after them none can | directory, `level`, free and total bytes |
 
 - *Common fields:* `id`, `event`, `at`, `actor` (type, id, name) and `url`.
 - *Never in an event:* commands, output, the shell, tokens, reasons and

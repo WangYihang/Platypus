@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/changes"
@@ -50,6 +51,8 @@ type Engine struct {
 	// offlineFrom is when hosts may first be called offline.
 	offlineFrom time.Time
 	failed      map[storage.AlertSource]time.Time
+	// looked is the last look at the disks by each disk_filling rule.
+	looked map[string]diskLook
 	// changed are the projects OnChange still has to hear about.
 	changed map[string]bool
 }
@@ -61,7 +64,7 @@ func NewEngine(db *storage.DB, logger *slog.Logger) *Engine {
 	}
 	return &Engine{
 		db: db, logger: logger.With(slog.String("component", "alerts")), now: time.Now,
-		failed: map[storage.AlertSource]time.Time{}, changed: map[string]bool{},
+		failed: map[storage.AlertSource]time.Time{}, changed: map[string]bool{}, looked: map[string]diskLook{},
 	}
 }
 
@@ -95,7 +98,7 @@ func (e *Engine) report(ctx context.Context, what string, err error) {
 		}
 	}
 	clear(e.changed)
-	if err != nil && ctx.Err() == nil {
+	if err != nil && ctx.Err() == nil && !storage.SaidOnce(err) {
 		e.logger.Warn("evaluation failed", slog.String("step", what), slog.String("error", err.Error()))
 	}
 }
@@ -155,6 +158,9 @@ func (e *Engine) source(ctx context.Context, src storage.AlertSource, rules []ru
 		return
 	}
 	e.failed[src] = e.now().Add(retryFailed)
+	if storage.SaidOnce(err) {
+		return
+	}
 	e.logger.Warn("source not evaluated",
 		slog.String("host_id", src.HostID), slog.String("source", src.Source), slog.String("error", err.Error()))
 }
@@ -361,8 +367,8 @@ func (e *Engine) inScope(ctx context.Context, host *storage.Host, rules []rule) 
 }
 
 // Timer does what no write of a source starts: the built-in rules of new
-// projects, hosts that went offline or came back, usage above a limit,
-// memory that did not run out again, scheduled scripts, and the alerts of
+// projects, hosts that went offline or came back, usage above a limit, disks
+// that fill up, memory that did not run out again, scheduled scripts, and the alerts of
 // archived hosts.
 func (e *Engine) Timer(ctx context.Context) error {
 	repo := e.db.Alerts()
@@ -390,6 +396,8 @@ func (e *Engine) Timer(ctx context.Context) error {
 				err = e.indirect(ctx, r)
 			case storage.AlertUsageHigh:
 				err = e.usage(ctx, r)
+			case storage.AlertDiskFilling:
+				err = e.filling(ctx, r, rules)
 			case storage.AlertOomKill:
 				err = e.oomOver(ctx, r)
 			case storage.AlertScriptFailed:
@@ -401,6 +409,13 @@ func (e *Engine) Timer(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// offlineUnsure reports that a host that was not seen may be connected all the
+// same: the agents had no time yet to reconnect to a new leader, or the
+// database did not take their heartbeats.
+func (e *Engine) offlineUnsure(now time.Time) bool {
+	return now.Before(e.offlineFrom) || e.db.LastSeenUnsure()
 }
 
 // returned resolves the alerts of hosts that are back.
@@ -434,7 +449,7 @@ func (r rule) offline(h storage.OfflineHost, behind int) storage.AlertRaise {
 // turned on.
 func (e *Engine) offline(ctx context.Context, r rule) error {
 	now := e.now()
-	if now.Before(e.offlineFrom) {
+	if e.offlineUnsure(now) {
 		return nil
 	}
 	from := time.UnixMilli(r.ActiveFrom).Add(-onlineWindow)
@@ -443,22 +458,53 @@ func (e *Engine) offline(ctx context.Context, r rule) error {
 	if err != nil {
 		return err
 	}
-	for after := ""; ; {
-		hosts, err := e.db.Alerts().OfflineHosts(ctx, r.AlertRule, from, before, after, batch)
-		if err != nil || len(hosts) == 0 {
-			return err
-		}
+	hosts, err := e.lostHosts(ctx, r, from, before.Add(timerInterval), lost)
+	if err != nil || moreToCome(hosts, before) {
+		return err
+	}
+	for some := range slices.Chunk(hosts, batch) {
 		var changes storage.AlertChanges
-		for _, h := range hosts {
-			if lost.with[h.ID] == "" {
+		for _, h := range some {
+			if h.LastSeenAt.Before(before) {
 				changes.Raise = append(changes.Raise, r.offline(h, lost.count[h.ID]))
 			}
 		}
 		if err := e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now)); err != nil {
 			return err
 		}
-		after = hosts[len(hosts)-1].ID
 	}
+	return nil
+}
+
+// lostHosts are the hosts without an alert of r that were last seen in [from,
+// before), but for those that are gone with another.
+func (e *Engine) lostHosts(ctx context.Context, r rule, from, before time.Time, lost lost) ([]storage.OfflineHost, error) {
+	var out []storage.OfflineHost
+	for after := ""; ; {
+		hosts, err := e.db.Alerts().OfflineHosts(ctx, r.AlertRule, from, before, after, batch)
+		if err != nil || len(hosts) == 0 {
+			return out, err
+		}
+		after = hosts[len(hosts)-1].ID
+		for _, h := range hosts {
+			if lost.with[h.ID] == "" {
+				out = append(out, h)
+			}
+		}
+	}
+}
+
+// moreToCome: some of hosts reach the limit before the next round, and none
+// has waited for others as long as it may. So a site gives one message.
+func moreToCome(hosts []storage.OfflineHost, limit time.Time) bool {
+	more := false
+	for _, h := range hosts {
+		if h.LastSeenAt.Before(limit.Add(-storage.HostsTogether)) {
+			return false
+		}
+		more = more || !h.LastSeenAt.Before(limit)
+	}
+	return more
 }
 
 const utcFormat = "2006-01-02 15:04 UTC"

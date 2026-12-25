@@ -25,7 +25,7 @@ const more = await guideLinks(related[file] ?? [], lang, v);
 // Mistakes in this page of a release: in both languages, if there is no Chinese page.
 const inBoth = en && !isTranslated(urlOf(v, file));
 const notices = await Promise.all(corrections.filter((c) => c.version === v.id && c.pages.includes(file)).map(async (c) =>
-  Promise.all((inBoth ? (["en", ZH] as const) : [lang]).map(async (l) => ({ lang: l, title: ui(l).correction, text: l === ZH ? c.zh : c.en, links: (await guideLinks([c.link], l)).map((x) => ({ ...x, href: x.href.replace(/^[^#]*/, (url) => inLang(l, url)) })) })))));
+  Promise.all((inBoth ? (["en", ZH] as const) : [lang]).map(async (l) => ({ lang: l, title: ui(l).correction, text: l === ZH ? c.zh : c.en, links: (await guideLinks([c.link], l, versions.find((x) => x.id === c.in))).map((x) => ({ ...x, href: x.href.replace(/^[^#]*/, (url) => inLang(l, url)) })) })))));
 const outdated = !en && outdatedSince(file, v);
 ---
 <Docs title={title} description={page.data.description} lang={lang} version={v} file={file} toc={toc} inVersion={(x) => closest(x, file)}>

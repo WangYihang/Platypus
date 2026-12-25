@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"strings"
 	"time"
 
@@ -58,6 +59,8 @@ type Terminal struct {
 	// shell is the command that actually started, set by the handler
 	// so the shell.close row records it; empty until then.
 	shell string
+	// pid is the shell's on the host, 0 in a container.
+	pid int64
 	// recording is its id, once it began.
 	recording string
 	*hostAccess
@@ -71,6 +74,18 @@ func (t *Terminal) HostUser() string { return t.as.Name() }
 // shell.close audit row.
 func (t *Terminal) Started(shell string) { t.shell = shell }
 
+// StartedAs notes the process of the shell on the host.
+func (t *Terminal) StartedAs(pid int64) { t.pid = pid }
+
+// Drop names the terminal to the agent for files that are dropped on it, nil in
+// a container.
+func (t *Terminal) Drop() *v2pb.DropPlaceRequest {
+	if t.pid <= 0 || t.pid > math.MaxInt32 {
+		return nil
+	}
+	return &v2pb.DropPlaceRequest{On: &v2pb.DropPlaceRequest_TerminalPid{TerminalPid: int32(t.pid)}}
+}
+
 // Recorded notes the recording for the shell.close row: its id, or "" if
 // recording is off. A recording that cannot begin does not end the terminal, so
 // that has a row of its own.
@@ -79,7 +94,11 @@ func (t *Terminal) Recorded(id string, err error) {
 	if err == nil {
 		return
 	}
-	in := t.row("shell.unrecorded")
+	unrecorded(t.row("shell.unrecorded"))
+}
+
+// unrecorded writes the row in, that a shell goes on without its recording.
+func unrecorded(in activity.Input) {
 	in.Outcome, in.Error = storage.OutcomeError, "the recording cannot be written"
 	activity.Record(in)
 }

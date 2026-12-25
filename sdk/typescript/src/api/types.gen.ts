@@ -134,11 +134,6 @@ export interface AccountPATDetail {
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
-    /**
-     * ScopesEnforced is false for an older token, whose scopes count over
-     * MCP only.
-     */
-    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -168,11 +163,6 @@ export interface AccountPATListItem {
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
-    /**
-     * ScopesEnforced is false for an older token, whose scopes count over
-     * MCP only.
-     */
-    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -310,7 +300,7 @@ export interface AlertChannelCreateRequest {
      * add one also needs activity:read, and enrollment_token.created
      * hosts:enroll.
      */
-    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
     /**
      * HostEvents has the channel told of hosts that go online or offline, with
      * what is known of them. To turn it on also needs hosts:read and
@@ -403,7 +393,7 @@ export interface AlertChannelFields {
      * add one also needs activity:read, and enrollment_token.created
      * hosts:enroll.
      */
-    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
     /**
      * HostEvents has the channel told of hosts that go online or offline, with
      * what is known of them. To turn it on also needs hosts:read and
@@ -469,7 +459,7 @@ export interface AlertChannelView {
     created_at_ms: number;
     enabled: boolean;
     /** Events are the other events it is told of. */
-    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
     /** HostEvents: it is told of hosts that go online or offline. */
     host_events: boolean;
     /**
@@ -649,7 +639,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed" | (string & {});
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed" | (string & {});
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -684,7 +674,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed" | (string & {});
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed" | (string & {});
     params?: Params;
     scope?: AlertScope;
 }
@@ -705,7 +695,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed" | (string & {});
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed" | (string & {});
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -776,7 +766,7 @@ export interface AlertView {
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed" | (string & {});
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "disk_filling" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | "script_failed" | (string & {});
     last_seen_at_ms: number;
     /**
      * LastTime is the newest earlier alert of the same rule about the same thing
@@ -2033,6 +2023,17 @@ export interface CaResponse {
     serial_counter: number;
 }
 
+export interface CannotSave {
+    /**
+     * FreeBytes and TotalBytes are of the disk of the database, for who has
+     * admin:settings; absent if the database is PostgreSQL.
+     */
+    free_bytes?: number;
+    problem: "disk_full" | "read_only" | "io_error" | (string & {});
+    since: string;
+    total_bytes?: number;
+}
+
 export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "commands" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen" | (string & {});
 
 export interface CapabilityScope {
@@ -2144,7 +2145,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "host_preparing" | "not_run" | "would_delete" | "upload_position" | "no_space" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | "display_ended" | (string & {});
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "host_preparing" | "not_run" | "would_delete" | "upload_position" | "no_space" | "cannot_save" | "host_user_unavailable" | "second_factor_required" | "second_factor_setup_required" | "display_ended" | (string & {});
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2658,6 +2659,14 @@ export interface Disk {
     vendor?: string;
 }
 
+export interface DiskForecast {
+    /** FullOn is a date and no time: the same one for all readers. */
+    full_on: string;
+    growth_per_day: number;
+    mountpoint: string;
+    used_percent: number;
+}
+
 export interface DiskPartition {
     device?: string;
     fstype?: string;
@@ -2873,6 +2882,37 @@ export interface DocProblem {
     /** Suggestion is what was probably meant. */
     suggestion?: string;
     value?: string;
+}
+
+export interface DropPlaceJSON {
+    /** For fs_upload_start: it writes as this user. */
+    drop_ticket: string;
+    /** Empty if it is not known: ask for it. */
+    folder: string;
+    /** Empty if the files will be of the user of the agent, or of whom the role names. */
+    user: string;
+}
+
+export interface DropPlacesJSON {
+    agent_id: string;
+    /** For fs_upload_start: it writes as this user. */
+    drop_ticket: string;
+    /** Empty if it is not known: ask for it. */
+    folder: string;
+    os: string;
+    /** Who is signed in at a desktop, to choose from. */
+    people?: DropPlaceJSON[];
+    /** What runs in the terminal instead of a shell. */
+    program?: string;
+    /** False: ask the person for the folder. */
+    sure: boolean;
+    /** Empty if the files will be of the user of the agent, or of whom the role names. */
+    user: string;
+    /**
+     * Why it is not sure: program, container, folder, folder_gone, windows,
+     * system, server_of_system, signed_out, old_agent, other_user.
+     */
+    why?: string;
 }
 
 export interface Effective {
@@ -3173,6 +3213,7 @@ export interface FileState {
 
 export interface FileSystemSpace {
     device: string;
+    forecast?: DiskForecast;
     inodes: number;
     inodes_used: number;
     last_search?: DiskSpaceSearched;
@@ -3722,6 +3763,11 @@ export interface HostFacet {
 }
 
 export interface HostFacets {
+    /**
+     * LastAddress is the address of the server that the host which connected
+     * last had used, while none is online.
+     */
+    last_address?: string;
     machine_type: HostFacet[];
     /**
      * Machines is how many machines the hosts run on, as far as they are known
@@ -3733,6 +3779,11 @@ export interface HostFacets {
     shared_machine: number;
     status: HostFacet[];
     tag: HostFacet[];
+    /**
+     * Windows is how many hosts run Windows, while none is online: they need
+     * another install command. OS has names like "Microsoft Windows 11 Pro".
+     */
+    windows?: number;
 }
 
 export interface HostFact {
@@ -3860,6 +3911,8 @@ export interface HostMachineView {
 }
 
 export interface HostMetrics {
+    /** DiskForecasts is about now, whatever since and until are. */
+    disk_forecasts: DiskForecast[];
     host_id: string;
     oom_kills: OomKill[];
     points: HostMetricsPoint[];
@@ -3992,6 +4045,15 @@ export interface HostPreview {
     top: string;
 }
 
+export interface HostPublicAddress {
+    /** The STUN server or website; absent for the Platypus server. */
+    by?: string;
+    info: Info;
+    ip: string;
+    /** The server saw it, a STUN server or a website said it. */
+    source: "link" | "stun" | "website" | (string & {});
+}
+
 export interface HostRelayRequest {
     /** Never: the host carries nobody. */
     never: boolean;
@@ -4109,8 +4171,8 @@ export interface HostResponse {
      */
     duplicate_agent?: boolean;
     /**
-     * What the server saw as the peer of the agent's connection. public_ipv4
-     * and public_ipv6 are what the agent found out by itself.
+     * The address that the link of the agent comes from, which can be that of
+     * another host or a proxy. public_ipv4 and public_ipv6 are the host's own.
      */
     egress_ip?: string;
     egress_ip_info?: Info;
@@ -4174,6 +4236,11 @@ export interface HostResponse {
     product_vendor?: string;
     project_id: string;
     protocol_version?: number;
+    /**
+     * All public addresses with how they were found; the first of a family is
+     * the one above. Absent for agents from before v2.3.
+     */
+    public_addresses?: HostPublicAddress[];
     /** legacy single-family field */
     public_ip?: string;
     public_ip_info?: Info;
@@ -4190,6 +4257,11 @@ export interface HostResponse {
      * (counts present, all zero).
      */
     security_severity_counts?: SeverityCounts;
+    /**
+     * ServesSSH: the agent is new enough for ssh, scp and the like. Its
+     * terminals plugin has to be there too.
+     */
+    serves_ssh: boolean;
     /** Tags are the host's tags, ordered by key (list only). */
     tags?: HostTagView[];
     /**
@@ -4204,6 +4276,11 @@ export interface HostResponse {
      * its usage is not recorded.
      */
     usage?: HostUsageNow;
+    /**
+     * Waiting: it has not connected again since the server stopped, and still
+     * may. A minute after the first host is back it is offline.
+     */
+    waiting?: boolean;
 }
 
 export interface HostSSHAudit {
@@ -4261,7 +4338,7 @@ export interface HostSSHKeys {
 }
 
 export interface HostSummary {
-    /** Approved = Online + Offline. */
+    /** Approved = Online + Waiting + Offline. */
     approved: number;
     offline: number;
     online: number;
@@ -4280,6 +4357,8 @@ export interface HostSummary {
      * first.
      */
     recently_offline_hosts: StorageHostRef[];
+    /** Waiting have not connected again since the server stopped, and still may. */
+    waiting: number;
 }
 
 export interface HostTagView {
@@ -4348,7 +4427,7 @@ export interface HostWorkItem {
     host_user?: string;
     /** ID tells the entries apart. */
     id: string;
-    kind: "terminal" | "shared_terminal" | "desktop" | "shared_desktop" | "download" | "upload" | "command" | "tunnel" | "task" | (string & {});
+    kind: "terminal" | "shared_terminal" | "desktop" | "shared_desktop" | "download" | "upload" | "command" | "ssh" | "tunnel" | "task" | (string & {});
     mine: boolean;
     started_at_ms: number;
     /** TaskID is there only for who may open the task. */
@@ -5993,6 +6072,8 @@ export interface Params {
     /** OfflineMin is how many minutes a host must be offline. */
     offline_min?: number;
     window_min?: number;
+    /** WithinDays is how many days ahead a disk must be full. */
+    within_days?: number;
 }
 
 export interface Part {
@@ -6015,6 +6096,32 @@ export interface Part {
 export interface Partition {
     name: string;
     size_bytes?: number;
+}
+
+export interface PastLink {
+    end?: string;
+    /**
+     * EndedBy says how End is known: peer, the connection was closed; agent, it
+     * said so later; notice, the server noticed a silence, up to a minute late;
+     * server, the server stopped.
+     */
+    ended_by?: "peer" | "agent" | "notice" | "server" | (string & {});
+    host_id: string;
+    /** RTTMS is a round trip in milliseconds, at the end or soon after the start. */
+    rtt_ms?: number;
+    start: string;
+    via?: string;
+    /**
+     * Way is how the host reached the server: directly, through the host via,
+     * through another one that you do not see or that is gone, or unknown, for
+     * links from before v2.4.0.
+     */
+    way: "direct" | "host" | "another" | "unknown" | (string & {});
+    /**
+     * Why the agent made this link: it had started, the old link had ended or was
+     * silent, or the new way was better. Absent if it did not say.
+     */
+    why?: "started" | "ended" | "silent" | "faster" | "slow" | "shorter" | "lighter" | "follow" | "direct" | (string & {});
 }
 
 export interface Patch {
@@ -6355,7 +6462,7 @@ export interface Preview {
     /**
      * Found counts the alerts a login rule would have opened since
      * FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
-     * the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+     * the limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last
      * two are the baseline: only later ones open alerts.
      */
     found: number;
@@ -6571,6 +6678,14 @@ export interface ProofBody {
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+}
+
+export interface PublicAddress {
+    /** The STUN server or website that said so; "" for the Platypus server. */
+    by?: string;
+    ip?: string;
+    /** "link", "stun" or "website". */
+    source?: string;
 }
 
 export interface PublisherRefusedJSON {
@@ -7649,14 +7764,28 @@ export interface ServerBackupJSON {
 }
 
 export interface ServerChannelView {
-    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
     host_events: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
     least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     name: string;
 }
 
+export interface ServerDisk {
+    free_bytes: number;
+    holds: ("data" | "database" | "recordings" | (string & {}))[];
+    /** Level is empty while there is enough room. */
+    level: "" | "low" | "critical" | (string & {});
+    /** Path is a directory of the server on it. */
+    path: string;
+    total_bytes: number;
+    /** WarnBelowBytes is the free space below which level is low. */
+    warn_below_bytes: number;
+}
+
 export interface ServerInfoResponse {
+    /** CannotSave is absent while all is well. */
+    cannot_save?: CannotSave;
     commit: string;
     /** Of one core: above 100 several are busy. */
     cpu_percent: number;
@@ -7686,6 +7815,12 @@ export interface ServerInfoResponse {
     total_session_count?: number;
     /** Build metadata. */
     version: string;
+}
+
+export interface ServerStorage {
+    disks: ServerDisk[];
+    /** Parts are what is in the data directory, the largest first. */
+    parts: StoragePart[];
 }
 
 export interface Service {
@@ -7849,6 +7984,19 @@ export interface SeverityCounts {
     medium: number;
 }
 
+export interface SshPolicyRequest {
+    enabled: boolean;
+}
+
+export interface SshPolicyResponse {
+    enabled: boolean;
+    /**
+     * Recorded: a terminal of ssh that is opened now is recorded, as the terminals
+     * of the web UI are.
+     */
+    recorded: boolean;
+}
+
 export interface SshauditFile {
     gid?: number;
     mode: number;
@@ -7926,6 +8074,12 @@ export interface StorageHostRef {
     hostname: string;
     id: string;
     last_seen_at: string;
+}
+
+export interface StoragePart {
+    bytes: number;
+    /** Name: files are those of bulk tasks, agents the downloads for hosts. */
+    name: "database" | "recordings" | "backups" | "agents" | "plugins" | "files" | "other" | (string & {});
 }
 
 export interface SupervisedJSON {
@@ -8039,17 +8193,13 @@ export interface SysInfoResponse {
     product_vendor?: string;
     /** mirrors EnrollRequest.protocol_version */
     protocol_version?: number;
+    /** All public addresses found, the two above first of their family. */
+    public_addresses?: PublicAddress[];
     /** legacy single-family probe; kept for older agents */
     public_ip?: string;
     /**
-     * Dual-stack public-IP probes. Each is the agent's apparent address
-     * as observed by an external resolver over the corresponding
-     * transport, so both can be populated when the host has working v4
-     * and v6 egress (different addresses, different geo). Empty when the
-     * family has no usable egress or the probe failed within the tight
-     * timeout. New agents fill these instead of public_ip; the server
-     * backfills public_ip as a copy of whichever is set so older clients
-     * still get something.
+     * The public address of each family, "" if none was found. A new agent
+     * fills these; the server copies one of them to public_ip.
      */
     public_ipv4?: string;
     public_ipv6?: string;
@@ -8206,15 +8356,6 @@ export interface TimelineSource {
     source: "changes" | "logins" | "failed_logins" | "commands" | "connections" | "alerts" | "platypus" | (string & {});
 }
 
-export interface TokenRequest {
-    /** Secret is the value printed at server startup ("API secret: …"). */
-    secret: string;
-}
-
-export interface TokenResponse {
-    token: string;
-}
-
 export interface Tool {
     arch?: string;
     /**
@@ -8231,6 +8372,28 @@ export interface Tool {
     user: string;
     /** Version is empty when no file says it. */
     version: string;
+}
+
+export interface TopologyHistory {
+    /**
+     * Counts is set if more than 5000 links began: how many in each of 300 equal
+     * parts of the time. Links has only those from before then; ask for less time.
+     */
+    counts?: number[];
+    /**
+     * Cut are the hosts that began more than 200 links in the time. Links has only
+     * the newest 200 of each, and nothing of these hosts from before.
+     */
+    cut?: string[];
+    from: string;
+    /**
+     * Links are the last one that each host had begun before from, and those that
+     * began until to, by host and then by time.
+     */
+    links: PastLink[];
+    /** Networks are those of the hosts now, by host id, as far as known. */
+    networks: Record<string, string>;
+    to: string;
 }
 
 export interface TopologyLink {
@@ -8274,6 +8437,11 @@ export interface TopologyMachine {
      * its usage is not recorded.
      */
     usage?: HostUsageNow;
+    /**
+     * Waiting: it is not online as the server had stopped, and has a minute to
+     * connect again from when the first host was back.
+     */
+    waiting?: boolean;
 }
 
 export interface TopologyNode {
@@ -8337,6 +8505,8 @@ export interface TransferItem {
     host_name?: string;
     id: string;
     kind: string;
+    /** Origin is terminal or desktop for a file that was dropped there. */
+    origin?: string;
     paths: string[];
     project_id: string;
     started_at: string;
@@ -8604,10 +8774,23 @@ export interface UploadPositionJSON {
 }
 
 export interface UploadStartBody {
+    /**
+     * Instead of path: the transfer ID of your upload that has ended. This one is
+     * for the same path and the same user of the host.
+     */
+    again?: string;
+    /** From drop_place: writes as the user of the host that it is for. */
+    drop_ticket?: string;
     /** Name of the file on your side, to recognise it when you go on. */
     file_name?: string;
+    /**
+     * Instead of path: a folder on the host, and the file in it, with / between
+     * folders. The names in it are checked.
+     */
+    folder?: string;
     /** Create missing directories. */
     mkdirs?: boolean;
+    name?: string;
     /** Absolute path on the host. */
     path: string;
     /** Replace the file if there is one. */

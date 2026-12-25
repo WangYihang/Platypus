@@ -1,0 +1,46 @@
+{
+    "policy": {
+        "title": "SSH tools",
+        "switch": "Allow SSH tools",
+        "what": "Members use their own ssh, scp, rsync, git and VS Code with the hosts of this project, by way of platypus-cli. Turning it off ends every open connection of the project.",
+        "who": "Who can connect",
+        "whoText": "Every member who may open a terminal: the permission hosts:exec. They work as the user that their role names on the host, and see only the hosts that they see here. Who connected where is in the activity log.",
+        "on": "SSH tools are on",
+        "off": "SSH tools are off",
+        "turnOff": "Turn off SSH tools?",
+        "turnOffText": "Every open connection of this project ends now, with the shells, commands and copies in it. Terminals of the web UI stay open.",
+        "turnOffButton": "Turn off"
+    },
+    "use": {
+        "title": "Your own SSH tools",
+        "what": "Use ssh, scp, rsync, git and VS Code on your computer. The host needs no SSH server, and you need no key. You are the same user there as in a terminal of Platypus.",
+        "stepSetup": "1. Once on each computer: write the hosts into your SSH configuration",
+        "signIn": "platypus-cli has to be <cli>signed in</cli>. Run it again when there are new hosts.",
+        "stepConnect": "2. Connect",
+        "also": "In the same way: scp file {{host}}:folder/, or {{host}} in the list of VS Code Remote-SSH.",
+        "alsoNoPorts": "In the same way: scp file {{host}}:folder/. VS Code and ssh -L do not work here: the agent of this host runs with --no-forwarding.",
+        "name": "SSH cannot take the name {{host}}, so platypus-cli leaves this host out. An SSH name has letters, digits, dots, - and _ only: give the host such an alias.",
+        "recorded": "Recorded, picture and input, by the same rules as terminals here: shells, and commands with a terminal. Not recorded: VS Code, scp, and commands without a terminal. The activity log has those, but not the names of files or what is done in VS Code.",
+        "notRecorded": "Not recorded: a server administrator has turned recording off. The activity log has connections, commands and forwarded ports, but not what is typed in a shell, the names of files or what is done in VS Code.",
+        "agent": "The agent of this host is too old for SSH tools. An admin can upgrade it.",
+        "projectOff": "SSH tools are off in this project. A project admin can turn them on in the project's settings.",
+        "settings": "Project settings"
+    },
+    "recent": {
+        "title": "Recent SSH activity",
+        "none": "Nobody has connected by SSH yet",
+        "at": "Time",
+        "who": "User",
+        "hostUser": "User on the host",
+        "what": "What",
+        "open": "Connected",
+        "close": "Disconnected after {{time}}",
+        "shell": "Opened a shell",
+        "command": "Ran <code>{{command}}</code>",
+        "files": "Opened a file transfer (SFTP)",
+        "connect": "Forwarded a port to <code>{{target}}</code>",
+        "recorded": ", recorded",
+        "notRecorded": ", not recorded",
+        "failed": "It failed"
+    }
+}

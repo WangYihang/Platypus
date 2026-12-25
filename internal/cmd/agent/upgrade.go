@@ -23,7 +23,7 @@ func upgradeHandler(runner *agent.UpgradeRunner) agent.UpgradeHandler {
 // binary cannot do them safely: it has no signing key, or its own path is
 // unknown. Both are logged once at the start, and the server gets
 // "unsupported_type".
-func newUpgradeRunner(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string, reach agent.Reach) *agent.UpgradeRunner {
+func newUpgradeRunner(logger *slog.Logger, opts *options.Options, distributorBaseURL func() string, tlsCAPEM []byte, installedBin string, reach agent.Reach) *agent.UpgradeRunner {
 	if agent.SigningPublicKey == "" {
 		logger.Warn("self-upgrade disabled: AGENT_SIGNING_PUBKEY not baked into this build (build with -ldflags '-X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=<base64-pubkey>')")
 		return nil
@@ -49,6 +49,19 @@ func newUpgradeRunner(logger *slog.Logger, opts *options.Options, distributorBas
 		Restart:             restartFn(opts, binPath),
 		CurrentVersion:      version.Version,
 	}
+}
+
+// restartSelf is restartFn for the binary that runs, nil if nothing would start
+// it again.
+func restartSelf(opts *options.Options, installedBin string) func() error {
+	bin := installedBin
+	if bin == "" {
+		var err error
+		if bin, err = agent.ResolveBinaryPath(); err != nil || bin == "" {
+			return nil
+		}
+	}
+	return restartFn(opts, bin)
 }
 
 // newDistributorHTTPClient returns the client for downloads of an upgrade. It

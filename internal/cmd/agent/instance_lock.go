@@ -10,10 +10,12 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/ending"
+	"github.com/WangYihang/Platypus/internal/agent/sshserve"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
@@ -26,6 +28,8 @@ const (
 	// still exiting.
 	instanceLockWait = 5 * time.Second
 	instanceLockPoll = 100 * time.Millisecond
+	// replaceWait is how long an agent has to end.
+	replaceWait = 15 * time.Second
 )
 
 // errLockHeld is lockFile's answer when another process has the lock;
@@ -53,6 +57,9 @@ func newInstanceLock(logger *slog.Logger, identityDir string) *instanceLock {
 type duplicateAgentError struct {
 	dir string
 	pid int // 0 when unknown
+	// to is the address it should be given, "" if it is not an agent of the
+	// server that the new one is for.
+	to string
 }
 
 func (e *duplicateAgentError) Error() string {
@@ -64,6 +71,11 @@ func (e *duplicateAgentError) Error() string {
 			kill = fmt.Sprintf("taskkill /F /PID %d", e.pid)
 		}
 		stop = fmt.Sprintf("stop pid %d (%s, or stop its service)", e.pid, kill)
+	}
+	if e.to != "" {
+		return fmt.Sprintf("%s of this server already runs with the data directory %s. It is too old to take the new address %s by itself, and "+
+			"something other than the install command starts it, so nothing was changed. If its service or container sets PLATYPUS_SERVER, set it to the new address there. "+
+			"If not, write the address into %s. Then restart it.", who, e.dir, e.to, filepath.Join(e.dir, serverAddrFile))
 	}
 	return fmt.Sprintf("%s already runs with the data directory %s, so this one did not start and changed nothing. "+
 		"To replace the running agent, %s and start this one again. To upgrade it, use the web UI. "+
@@ -178,11 +190,61 @@ func readPID(f io.ReaderAt) int {
 // temporary binary.
 func lockInstance(logger *slog.Logger, opts *options.Options) *instanceLock {
 	l := newInstanceLock(logger, agent.ResolveIdentityDir(opts.DataDir))
-	if err := l.acquire(instanceLockWait); err != nil {
+	handedOver, err := false, besideAgentOfSystem(opts)
+	if err == nil {
+		handedOver, err = l.acquireOrHandOver(opts)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-agent: "+err.Error())
+	}
+	if err != nil || handedOver {
 		maybeSelfDelete(slog.New(slog.DiscardHandler), opts.SelfDelete)
+	}
+	if err != nil {
 		os.Exit(1)
 	}
-	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, joinKeyFile, rebootCommandFile, legacyRebootCAFile, installedBinDir, serviceLogDir, ending.StoppedFile)
+	if handedOver {
+		os.Exit(0)
+	}
+	agent.RestrictState(logger, l.dir, instanceLockFile, serverAddrFile, serversFile, newServerFile, joinKeyFile, rebootCommandFile, legacyRebootCAFile, installedBinDir, sshserve.Dir, serviceLogDir, ending.StoppedFile)
 	return l
+}
+
+// acquireOrHandOver takes the lock, unless an agent of the server of opts has
+// it. That one is given the address, if there is one, or if it is too old for
+// that, replaced.
+func (l *instanceLock) acquireOrHandOver(opts *options.Options) (handedOver bool, err error) {
+	o, same := forSameServer(opts, l.dir)
+	if !same {
+		return false, l.acquire(instanceLockWait)
+	}
+	err = l.acquire(0)
+	dup, ok := errors.AsType[*duplicateAgentError](err)
+	if !ok {
+		return false, err
+	}
+	if serverOf(&o) == "" {
+		fmt.Fprintf(os.Stderr, "platypus-agent: this host already has an agent of this server (pid %d). Nothing was changed.\n", dup.pid)
+		return true, nil
+	}
+	taken, err := handOver(&o, l.dir)
+	if err != nil {
+		return false, fmt.Errorf("give the running agent the new address: %w", err)
+	}
+	if taken {
+		sayHandedOver(dup.pid, l.dir, serverOf(&o), given(&o))
+		return true, nil
+	}
+	wait := time.Duration(0) // it had time to end while the address waited for it
+	if replaceable(dup.pid) {
+		wait = replaceWait
+		fmt.Fprintf(os.Stderr, "platypus-agent: replacing the older agent (pid %d) of this server; the host keeps its record\n", dup.pid)
+		if p, err := os.FindProcess(dup.pid); err == nil {
+			_ = p.Signal(syscall.SIGTERM)
+		}
+	}
+	if err = l.acquire(wait); errors.As(err, &dup) {
+		dup.to = serverOf(&o)
+	}
+	return false, err
 }

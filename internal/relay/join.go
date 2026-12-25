@@ -151,7 +151,7 @@ func (r *Relay) join(in *tls.Conn, leave func()) {
 	if err != nil {
 		return
 	}
-	if reply(in, http.StatusOK, http.Header{joinkey.HeaderProof: {proof}, joinkey.HeaderServer: {r.cfg.Server}}, nil) != nil {
+	if reply(in, http.StatusOK, http.Header{joinkey.HeaderProof: {proof}, joinkey.HeaderServer: {r.cfg.Server()}}, nil) != nil {
 		return
 	}
 	lim.N = joinAskMost

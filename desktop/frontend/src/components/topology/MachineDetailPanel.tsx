@@ -64,8 +64,8 @@ export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLi
                         <SheetHeader>
                             <SheetTitle className="wrap-anywhere">{host.name}</SheetTitle>
                             <SheetDescription className="flex items-center gap-2">
-                                <StatusDot tone={hostState(machine).tone} />
-                                {hostState(machine).label}
+                                <StatusDot tone={hostState(host.machine).tone} />
+                                {hostState(host.machine).label}
                             </SheetDescription>
                         </SheetHeader>
 

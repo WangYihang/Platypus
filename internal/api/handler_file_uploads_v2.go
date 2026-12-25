@@ -30,6 +30,15 @@ var uploadIdle = 60 * time.Second
 type uploadStartBody struct {
 	// Absolute path on the host.
 	Path string `json:"path" example:"/srv/backup/site.tar"`
+	// Instead of path: a folder on the host, and the file in it, with / between
+	// folders. The names in it are checked.
+	Folder string `json:"folder,omitempty" example:"/srv/app"`
+	Name   string `json:"name,omitempty" example:"photos/cat.jpg"`
+	// From drop_place: writes as the user of the host that it is for.
+	DropTicket string `json:"drop_ticket,omitempty"`
+	// Instead of path: the transfer ID of your upload that has ended. This one is
+	// for the same path and the same user of the host.
+	Again string `json:"again,omitempty"`
 	// Size of the file in bytes.
 	Size int64 `json:"size" example:"10485760"`
 	// Name of the file on your side, to recognise it when you go on.
@@ -114,15 +123,39 @@ func startFileUpload(deps FileArchiveDeps) gin.HandlerFunc {
 			badRequest(c, "invalid body: %s", err)
 			return
 		}
-		st, err := deps.Uploads.Start(c.Request.Context(), files, caller.UserID, operations.UploadStart{
-			ID: deps.IDGenerator(), Path: req.Path, FileName: req.FileName, Size: req.Size, Mkdirs: req.Mkdirs, Replace: req.Replace,
-		})
+		start, err := req.start(deps, files.Host, caller.UserID)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+		st, err := deps.Uploads.Start(c.Request.Context(), files, caller.UserID, *start)
 		if err != nil {
 			writeCutError(c, err)
 			return
 		}
 		c.JSON(http.StatusCreated, st)
 	}
+}
+
+// start is what the body asks for.
+func (b *uploadStartBody) start(deps FileArchiveDeps, host *storage.Host, userID string) (*operations.UploadStart, error) {
+	out := &operations.UploadStart{
+		ID: deps.IDGenerator(), Path: b.Path, FileName: b.FileName, Size: b.Size, Mkdirs: b.Mkdirs, Replace: b.Replace, Again: b.Again,
+	}
+	var err error
+	if b.Folder != "" || b.Name != "" {
+		if out.Path, err = operations.PathInFolder(host.OS, b.Folder, b.Name); err != nil {
+			return nil, err
+		}
+	}
+	if b.DropTicket != "" && deps.PreviewSigner != nil {
+		t, err := deps.PreviewSigner.readDrop(b.DropTicket, host.ProjectID, host.AgentID, userID)
+		if err != nil {
+			return nil, err
+		}
+		out.Dropped = t.dropped(b.Folder)
+	}
+	return out, nil
 }
 
 // fileUploadStatus handles GET /fs/uploads/{id}.

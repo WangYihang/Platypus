@@ -10,6 +10,62 @@ versions:
     slug: next
     en:
       new:
+        - "[Your own SSH tools](docs/ssh-tools.md): `ssh`, `scp`, `rsync`, `git` and VS Code work with every host of a project, Windows hosts too. The host needs no SSH server and no open port, and you need no key."
+        - "[Drag files and folders](docs/transfers.md#drag-files-in) onto a terminal, a remote desktop or *Files*. They go to the folder that the shell is in, or to the downloads folder, and belong to the user who works there."
+        - "[The public address of a host](docs/hosts.md#the-public-address) comes from the connection of its agent or from your own server where possible, and the page says how it was found. You can turn off that agents ask websites."
+      upgrade:
+        - "SSH tools are on in every project. A shell is recorded like a terminal, but `scp`, VS Code and commands without a terminal [are not](docs/ssh-tools.md#what-is-recorded-and-what-is-not). *Settings → SSH tools* turns them off."
+        - "[Open the port of the server for UDP too](docs/upgrading.md#from-v240-to-v250), 9443 by default. If it stays closed, hosts work as before."
+        - "Upgrade the agents after the server. The ones you have go on working, but the new features need new ones."
+      breaking:
+        - "Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is its own address, no longer that of the proxy."
+    zh:
+      new:
+        - "[用自己的 SSH 工具](docs/ssh-tools.md)：`ssh`、`scp`、`rsync`、`git` 和 VS Code 可以用于项目里的所有主机，包括 Windows 主机。主机不需要 SSH 服务，也不需要开放端口；你也不需要密钥。"
+        - "[把文件和文件夹拖到](docs/transfers.md#drag-files-in)终端、远程桌面或*文件*页面上即可上传。文件传到 shell 当前所在的文件夹，或桌面用户的下载文件夹，并属于正在那里操作的用户。"
+        - "[主机的公网地址](docs/hosts.md#the-public-address)优先从 agent 的连接或你自己的服务端得到，页面会说明是怎样得到的。可以禁止 agent 询问网站。"
+      upgrade:
+        - "所有项目都会开启 SSH 工具。shell 会像终端一样录像，`scp`、VS Code 和不带终端的命令[不会录像](docs/ssh-tools.md#what-is-recorded-and-what-is-not)。可以在*设置 → SSH 工具*里关闭。"
+        - "[服务端端口还需要开放 UDP](docs/upgrading.md#from-v240-to-v250)，默认 9443。不开放时，主机仍和以前一样工作。"
+        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用，但新功能需要新版 agent。"
+      breaking:
+        - "服务端前面有 `--trusted-proxy` 里的代理时，主机的 `egress_ip` 是主机自己的地址，不再是代理的地址。"
+  - heading: v2.4.0
+    slug: v2.4.0
+    en:
+      new:
+        - "[How the network changed](docs/hosts.md#the-network-in-the-past): go back in the topology to when hosts went offline, play it, and read in words what happened and why."
+        - "[When a disk will be full](docs/hosts.md#when-a-disk-will-be-full): a host says it for a disk that has grown steadily. A new rule alerts 7 days before, and the weekly summary lists these disks."
+        - "After a stop of the server, the topology, the host list and the overview show hosts as reconnecting and not as offline."
+      upgrade:
+        - "Look at Account → Tokens before the upgrade: a few tokens from before v2.0.0 could do more than their permissions say, and now cannot. Add what they need, or revoke them."
+        - "The new rule for disks that fill up is on in all projects and can alert at once. No channel sends it until you choose the rule there. High usage is on in new projects only."
+        - "The hosts stay enrolled, and their agents reconnect by themselves. The past of the network is kept from the upgrade on."
+        - "With several replicas this is a rolling update from v2.3.0. [The steps](docs/upgrading.md#from-v230-to-v240)."
+      breaking:
+        - "`POST /api/v1/auth/token`, which signed in with the secret of the first start, is gone. Use an [access token](docs/api.md#tokens)."
+        - "A token can do only what its permissions say, on every surface. `scopes_enforced` and the warning `scopes_bind` are gone."
+        - "An agent of v2.4.0 does not run plugins whose signature does not cover `plugin.yaml`."
+        - "The settings `auth.access_token_ttl` and `auth.refresh_token_ttl`, which had no effect, are gone."
+    zh:
+      new:
+        - "[过去的网络](docs/hosts.md#the-network-in-the-past)：在拓扑图中回到主机离线的时间，播放当时的变化，并用文字查看发生了什么、原因是什么。"
+        - "[磁盘什么时候写满](docs/hosts.md#when-a-disk-will-be-full)：磁盘用量稳定增长时，主机页面会显示预计写满的时间。新规则提前 7 天告警，每周摘要也会列出这些磁盘。"
+        - "服务端停止运行后，拓扑图、主机列表和概览将主机显示为“等待重连”，而不是离线。"
+      upgrade:
+        - "请在升级之前查看“账户 → 令牌”：少数在 v2.0.0 之前创建的令牌，实际权限曾超出它们列出的权限，现在不再如此。请加上所需的权限，或者吊销它们。"
+        - "磁盘即将写满的新规则在所有项目中开启，可能立即出现告警。在渠道里选择这条规则之前，任何渠道都不会发送。“用量过高”只在新建的项目中开启。"
+        - "主机不需要重新注册，agent 会自己重新连接。过去的网络从升级时开始记录。"
+        - "有多个副本时，可以从 v2.3.0 滚动升级。见[操作步骤](docs/upgrading.md#from-v230-to-v240)。"
+      breaking:
+        - "用首次启动的密钥登录的接口 `POST /api/v1/auth/token` 已移除，请改用[访问令牌](docs/api.md#tokens)。"
+        - "在所有接口中，令牌只能进行它列出的操作。`scopes_enforced` 字段和 `scopes_bind` 警告已移除。"
+        - "v2.4.0 的 agent 不再运行签名不包含 `plugin.yaml` 的插件。"
+        - "不起作用的设置 `auth.access_token_ttl` 和 `auth.refresh_token_ttl` 已移除。"
+  - heading: v2.3.0
+    slug: v2.3.0
+    en:
+      new:
         - "[See how a new host is prepared](docs/hosts.md#a-new-host): which parts are ready, the current step and the time left. A terminal that you open too early waits and goes on by itself."
         - "[The big screen](docs/big-screen.md) shows a project in large numbers. A [display on a wall](docs/big-screen.md#a-display-on-a-wall) opens it with a link and does not sign in."
         - "[Channels for all projects](docs/alerts.md#for-all-projects): one place for the hosts, events and alerts of the whole server, with every kind of service."
@@ -245,7 +301,7 @@ versions:
       upgrade:
         - "Back up the database and the key that encrypts the CA (the KEK). There is no way back to the older version without a backup."
         - "Let the first start finish. It changes the database, which took 3 to 8 minutes on SQLite and about 1 minute on PostgreSQL with 1,000 hosts and a year of data."
-        - "Replace the agents of v2.0.0-rc.1 within 30 days of their enrollment. They cannot renew their certificates, and most cannot upgrade themselves. On Linux and macOS, [one command on the host](docs/upgrading.md#agents-of-v200-rc1) does it. On Windows, stop the agent and run a new install command."
+        - "Replace the agents of v2.0.0-rc.1 within 30 days of their enrollment. They cannot renew their certificates, and most cannot upgrade themselves. On Linux and macOS, [one command on the host](/docs/v2.2/upgrading/#agents-of-v200-rc1) does it. On Windows, stop the agent and run a new install command."
         - "If the server is behind a reverse proxy, name the proxy with `--trusted-proxy`. The Helm chart does this when an Ingress or HTTPRoute is enabled."
         - "Sign your own plugins again before you upgrade the server, including those in `<data-dir>/system-plugins/`. `platypus-cli plugin sign` now needs `--manifest`."
         - "If you put your own `cert.pem` in the data directory, check that the server still uses it. The older version could replace it."
@@ -270,7 +326,7 @@ versions:
       upgrade:
         - "请先备份数据库和加密 CA 的密钥（KEK）。升级后如需退回旧版本，只能用备份恢复。"
         - "首次启动期间不要停止服务端，此时会变更数据库：在 1,000 台主机、一年数据的条件下，SQLite 耗时 3 到 8 分钟，PostgreSQL 耗时约 1 分钟。"
-        - "v2.0.0-rc.1 的 agent 必须在注册后 30 天内更换。这些 agent 无法续期证书，大多数也无法自动升级。在 Linux 和 macOS 上，[在主机上执行一条命令](docs/upgrading.md#agents-of-v200-rc1)即可更换；在 Windows 上，先停止 agent，再运行新的安装命令。"
+        - "v2.0.0-rc.1 的 agent 必须在注册后 30 天内更换。这些 agent 无法续期证书，大多数也无法自动升级。在 Linux 和 macOS 上，[在主机上执行一条命令](/zh/docs/v2.2/upgrading/#agents-of-v200-rc1)即可更换；在 Windows 上，先停止 agent，再运行新的安装命令。"
         - "如果服务端位于反向代理后面，请用 `--trusted-proxy` 指定代理的地址。使用 Helm chart 并启用了 Ingress 或 HTTPRoute 时会自动设置。"
         - "自行编写的插件必须在升级服务端之前重新签名，包括 `<data-dir>/system-plugins/` 中的插件。`platypus-cli plugin sign` 现在必须带 `--manifest`。"
         - "如果数据目录中有自行提供的 `cert.pem`，请检查服务端是否仍在使用该证书，旧版本可能已将其替换。"

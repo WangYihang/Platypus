@@ -8,13 +8,14 @@
   "website/src/i18n/plugins.zh.yaml": "39931f6cc0002178",
   "website/src/i18n/pages.zh.yaml": "23ed40fda5a466cc",
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
-  "docs/zh/install.md": "559ceb964d5a7f0b",
+  "docs/zh/install.md": "6bd4a44f54d8f41b",
   "docs/zh/quickstart.md": "c5bb659d7924b59c",
-  "website/data/changelog.yaml#zh": "e3c3af3833dab8dc",
+  "website/data/changelog.yaml#zh": "5e458499ef6a1d06",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
   "website/src/i18n/directory.zh.yaml#features/terminal": "5e774941c5b58768",
+  "website/src/i18n/directory.zh.yaml#features/ssh-tools": "dc1d8103cd7de618",
   "website/src/i18n/directory.zh.yaml#features/exec": "84e2f6815ad419d4",
   "website/src/i18n/directory.zh.yaml#features/files": "10149c34ea786fa2",
   "website/src/i18n/directory.zh.yaml#features/reboot": "2bdb63593f356443",
@@ -74,6 +75,7 @@
   "website/src/i18n/directory.zh.yaml#limits/sys-security": "576a95a8b87b9d05",
   "website/src/i18n/directory.zh.yaml#limits/sys-services-darwin": "3b0dd5e0b40f75ee",
   "website/src/i18n/directory.zh.yaml#limits/terminal": "6966a8506ae8aac4",
+  "website/src/i18n/directory.zh.yaml#limits/ssh-tools": "e7246c7d8f8ed4ba",
   "website/src/i18n/directory.zh.yaml#limits/upgrade": "353e38fb2e5d7832",
   "website/src/i18n/directory.zh.yaml#limits/usage": "bbd1fa07d072e478",
   "website/src/i18n/directory.zh.yaml#limits/file-caps": "2910448419fbe201",
@@ -136,23 +138,23 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "1618b92f340e7daf",
+    "hash": "8d8b783f816b2fa6",
     "date": "2026-12-25"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "8f3b1b2d7856bb37",
+    "hash": "7dc533e843f5d1aa",
     "date": "2026-12-25"
   },
   "docs/zh/alerts.md": {
-    "hash": "2d2befaac0c96292",
+    "hash": "cd0d5b0f7085157c",
     "date": "2026-12-25"
   },
   "docs/zh/api.md": {
-    "hash": "e52e327a9ef911df",
+    "hash": "5bf1fe35233e33e1",
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
-    "hash": "f56ed71bb3b74ed3",
+    "hash": "6bd34a1279b60856",
     "date": "2026-12-25"
   },
   "docs/zh/big-screen.md": {
@@ -160,27 +162,27 @@
     "date": "2026-12-25"
   },
   "docs/zh/command-line.md": {
-    "hash": "f6e31f7db5445a42",
+    "hash": "2653f3f94a124a4c",
     "date": "2026-12-25"
   },
   "docs/zh/configuration.md": {
-    "hash": "ee62e00d95dafc6f",
+    "hash": "cf7f369eb4e9b8b7",
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
-    "hash": "9fbe41fc4659c03a",
-    "date": "2026-12-24"
+    "hash": "b52de1622925fc45",
+    "date": "2026-12-25"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "384e5c55e4fa69e4",
+    "hash": "df5c2692fd342bdb",
     "date": "2026-12-25"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "990f029d82115552",
+    "hash": "b3e58e9710d7e3d5",
     "date": "2026-12-25"
   },
   "docs/zh/hardening.md": {
-    "hash": "bd9a02abaa6bc63d",
+    "hash": "cf1d0a580498c0dd",
     "date": "2026-12-25"
   },
   "docs/zh/host-inventory.md": {
@@ -196,11 +198,11 @@
     "date": "2026-12-25"
   },
   "docs/zh/hosts-behind-hosts.md": {
-    "hash": "d6bb93c157630321",
+    "hash": "d4e4ad5e0f203411",
     "date": "2026-12-25"
   },
   "docs/zh/hosts.md": {
-    "hash": "9c78215e3a7412b0",
+    "hash": "00a8b69b989348e7",
     "date": "2026-12-25"
   },
   "docs/zh/inspections.md": {
@@ -232,7 +234,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/join-key.md": {
-    "hash": "e18d634362e81673",
+    "hash": "723c7f52b82ed429",
     "date": "2026-12-25"
   },
   "docs/zh/keyboard.md": {
@@ -252,15 +254,15 @@
     "date": "2026-12-25"
   },
   "docs/zh/observability.md": {
-    "hash": "f28cdf1e12e913aa",
+    "hash": "f19373299a1200be",
     "date": "2026-12-25"
   },
   "docs/zh/performance.md": {
-    "hash": "131744fdc05501bd",
-    "date": "2026-12-24"
+    "hash": "97541b52436b15aa",
+    "date": "2026-12-25"
   },
   "docs/zh/permissions.md": {
-    "hash": "e683d05043fea285",
+    "hash": "d442d1bbc9f2964f",
     "date": "2026-12-25"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -268,11 +270,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
-    "hash": "68eca3d3388f0b67",
+    "hash": "8f566b6a256ef15f",
     "date": "2026-12-25"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "ee9cc02ea828379b",
+    "hash": "ee4f8b2b4bb21f28",
     "date": "2026-12-25"
   },
   "docs/zh/plugins/WEB_SERVERS.md": {
@@ -280,11 +282,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/port-forwarding.md": {
-    "hash": "2b82e855374f7f57",
-    "date": "2026-12-24"
+    "hash": "0f8a83625b5bd520",
+    "date": "2026-12-25"
   },
   "docs/zh/remote-desktop.md": {
-    "hash": "502d24d3cf31e5c1",
+    "hash": "c8aa69a69fc23f3a",
     "date": "2026-12-25"
   },
   "docs/zh/scripts.md": {
@@ -295,20 +297,24 @@
     "hash": "c58bcfed6118c0be",
     "date": "2026-12-24"
   },
+  "docs/zh/ssh-tools.md": {
+    "hash": "23df4643ea2992da",
+    "date": "2026-12-25"
+  },
   "docs/zh/terminal.md": {
-    "hash": "5cbb7a6ff57df1d7",
+    "hash": "3399006bfc9e3d8b",
     "date": "2026-12-25"
   },
   "docs/zh/transfers.md": {
-    "hash": "5a91e7a94b904d4d",
+    "hash": "7d0bf1388e105e24",
     "date": "2026-12-25"
   },
   "docs/zh/upgrading.md": {
-    "hash": "f80728071d5f1b7e",
+    "hash": "011ea6f13a8df6d8",
     "date": "2026-12-25"
   },
   "docs/zh/whats-new.md": {
-    "hash": "a7fe6733a9feb3dc",
+    "hash": "1536e69c3bffcac8",
     "date": "2026-12-25"
   }
 }

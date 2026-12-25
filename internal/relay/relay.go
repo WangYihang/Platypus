@@ -39,8 +39,11 @@ const (
 
 // Config is what a Relay needs from its agent.
 type Config struct {
-	Name   string // of this host, as in its certificate
-	Server string // host:port, the only address anything is carried to
+	Name   string        // of this host, as in its certificate
+	Server func() string // host:port, the only address anything is carried to
+	// Heard, when set, is told the address by which a neighbour with a way
+	// reached the server, if it is another. It is only that host's word.
+	Heard func(server string)
 
 	// Certificate is the present one of this host, issued by its project.
 	Certificate func() (*tls.Certificate, error)
@@ -67,6 +70,9 @@ type Way struct {
 	Path []string      `json:"path"` // hosts on it, the next one first
 	RTT  time.Duration `json:"rtt"`  // to the server
 	Load int           `json:"load"` // connections carried by the busiest host on it
+	// Server is the address by which the host that offers this reached the
+	// server, "" from hosts older than this.
+	Server string `json:"server,omitempty"`
 
 	addr string // of the next host, "" is the server itself
 }

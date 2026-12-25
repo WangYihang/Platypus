@@ -35,7 +35,7 @@ export const CENTRE = behind("203.0.113.34", [
 
 /** 生产基地 */
 export const PLANT = behind("203.0.113.38", [
-    { name: "mes-01", role: "mes", env: "prod", hardened: true, system: ANOLIS, place: WUHU, ip: "10.20.1.11", cores: 8, memoryGB: 32, latency: 5, installed: [533, "09:22:14"], booted: [81, "13:07:39"], rootGB: 100, data: ["/var/lib/pgsql", 500, 0.8], updatesByHand: true },
+    { name: "mes-01", role: "mes", env: "prod", hardened: true, system: ANOLIS, place: WUHU, ip: "10.20.1.11", cores: 8, memoryGB: 32, latency: 5, installed: [533, "09:22:14"], booted: [81, "13:07:39"], rootGB: 100, data: ["/var/lib/pgsql", 283, 6.8], updatesByHand: true },
     { name: "files-01", role: "files", env: "prod", system: ANOLIS, place: WUHU, ip: "10.20.1.21", cores: 4, memoryGB: 8, latency: 5, installed: [547, "10:49:51"], booted: [81, "13:31:05"], rootGB: 60, data: ["/srv", 500, 0.9], updatesByHand: true, mds: {} },
     { name: "line-01", role: "line", env: "workshop", system: WORKSHOP, place: WUHU, ip: "10.20.8.11", cores: 4, memoryGB: 8, latency: 6, installed: [318, "13:44:20"], booted: [34, "12:21:58"], rootGB: 200, hardware: PC },
     { name: "line-02", role: "line", env: "workshop", system: WORKSHOP_PATCHED, patched: true, autologon: "operator", place: WUHU, ip: "10.20.8.12", cores: 4, memoryGB: 8, latency: 6, installed: [311, "15:09:46"], booted: LINE_02_STARTED, rootGB: 200, hardware: PC },

@@ -20,9 +20,6 @@ type Verified struct {
 	Username string // populated for user sessions; empty for token kinds that don't carry it
 	Role     user.Role
 	Scopes   []string
-	// ScopesEnforced: a personal access token whose scopes bind on
-	// every surface, not over MCP only (see storage.PAT).
-	ScopesEnforced bool
 	// AllProjects: a personal access token that works in every project of
 	// its owner; else only in those of ProjectIDs.
 	AllProjects bool

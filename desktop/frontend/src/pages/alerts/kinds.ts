@@ -84,6 +84,12 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { metric: "disk", ...METRICS.disk.limits },
         severity: "medium",
     },
+    disk_filling: {
+        view: "usage",
+        when: ({ within_days = 0 }) => t("alerts:when.disk_filling", { count: within_days }),
+        params: { within_days: 7 },
+        severity: "medium",
+    },
     oom_kill: {
         view: "usage",
         when: () => t("alerts:when.oom_kill"),
@@ -143,6 +149,9 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
 /** The kinds to choose from. */
 export const alertKindOptions = () => (Object.keys(ALERT_KINDS) as AlertKind[]).map((value) => ({ value, label: t(`alerts:kind.${value}`) }));
 
+/** Only for channels of the server, and on in a new one. */
+export const SERVER_DISK_LOW = "server.disk_low" satisfies ChannelEvent;
+
 /** What a channel can be told of beside alerts. */
 export const CHANNEL_EVENTS: readonly ChannelEvent[] = [
     "host.pending",
@@ -153,6 +162,7 @@ export const CHANNEL_EVENTS: readonly ChannelEvent[] = [
     "plugin.upgraded",
     "enrollment_token.created",
     "inspection.ended",
+    SERVER_DISK_LOW,
 ];
 
 /** An event in the words of the form; a newer server may have others. */

@@ -5,6 +5,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/rfb"
 	"github.com/WangYihang/Platypus/internal/share"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // Guests is how others get to an open desktop (docs/design/share-terminal.md).
@@ -43,6 +44,9 @@ func (d *Desktop) openToGuests(s desktopSession, rec *recording.DesktopSession, 
 	sd := &sharedDesktop{desktopSession: s, rec: rec}
 	sd.guests = to.Hub.Open(share.Config{
 		ID: d.WorkID, SignIn: d.caller.TokenID, Stream: sd, InPictures: true, End: to.End, Toggled: d.shared, Answers: d.Answers,
+		AgentID: d.agentID, Drop: &v2pb.DropPlaceRequest{On: &v2pb.DropPlaceRequest_Desktop{
+			Desktop: &v2pb.DropDesktop{Protocol: d.protocol, Port: uint32(d.port), ClientName: d.client},
+		}},
 		About: func() any {
 			return aboutDesktop{
 				Type: "about", Owner: d.caller.Username, HostID: d.Host.ID, Host: d.Host.Hostname, Protocol: d.protocol, Port: d.port,

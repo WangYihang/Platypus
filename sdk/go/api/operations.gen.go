@@ -718,6 +718,14 @@ func (c *Client) DiffFileChange(ctx context.Context, pid string, hid string, id 
 	return call[FileDiff](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/file-integrity/changes/" + url.PathEscape(id) + "/diff", query: query(q)})
 }
 
+// DropPlace: Find where files belong that you drop on your terminal or desktop
+// The folder of the shell in front of the terminal, or the download folder of who is
+// signed in at the desktop. Only for the sign-in that opened it: guests cannot. Upload with fs_upload_start, with
+// folder, name and drop_ticket. Needs files:write.
+func (c *Client) DropPlace(ctx context.Context, pid string, id string) (*DropPlacesJSON, error) {
+	return call[DropPlacesJSON](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/shared/" + url.PathEscape(id) + "/drop"})
+}
+
 // EnablePluginAnswer is the answer of EnablePlugin.
 type EnablePluginAnswer struct {
 	Enabled  bool   `json:"enabled,omitzero"`
@@ -763,12 +771,6 @@ func (c *Client) EndTunnel(ctx context.Context, pid string, id string) error {
 // has a personal access token, shown only this once.
 func (c *Client) ExchangeCliCode(ctx context.Context, body *ExchangeCLICodeRequest) (*ExchangeCLICodeResponse, error) {
 	return call[ExchangeCLICodeResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/cli-codes/exchange", body: body})
-}
-
-// ExchangeToken: Exchange secret for token
-// First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
-func (c *Client) ExchangeToken(ctx context.Context, body *TokenRequest) (*TokenResponse, error) {
-	return call[TokenResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/token", body: body})
 }
 
 // Exec: Run a command on a host
@@ -1704,9 +1706,22 @@ func (c *Client) GetServerBackup(ctx context.Context) (*ServerBackupJSON, error)
 }
 
 // GetServerInfo: Get server info
-// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
+// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.
 func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error) {
 	return call[ServerInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/info"})
+}
+
+// GetServerStorage: Get the disks of the server and what takes the space
+// The disks that the server writes to, with their free space, and the sizes of what is in
+// its data directory, which can be a minute old. With several servers they are of the one that
+// answers. Needs admin:settings.
+func (c *Client) GetServerStorage(ctx context.Context) (*ServerStorage, error) {
+	return call[ServerStorage](ctx, c, request{method: "GET", path: "/api/v1/admin/storage"})
+}
+
+// GetSSHPolicy: Read whether ssh is on in a project
+func (c *Client) GetSSHPolicy(ctx context.Context, pid string) (*SshPolicyResponse, error) {
+	return call[SshPolicyResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_policy"})
 }
 
 // GetTunnelPolicy: Read the port forwarding settings of a project
@@ -1855,7 +1870,8 @@ func (c *Client) IssueEnrollmentToken(ctx context.Context, pid string, body *Iss
 
 // IssueInstallArtifact: Create an install link
 // Answers commands to paste on a host: they download the agent, install it
-// and enroll it. The link is shown only this once. Needs hosts:enroll.
+// and enroll it. The link is shown only this once. Needs hosts:enroll,
+// and admin:settings for a server_endpoint that is new to the server, which then remembers it.
 func (c *Client) IssueInstallArtifact(ctx context.Context, pid string, body *IssueInstallRequest) (*IssueInstallResponse, error) {
 	return call[IssueInstallResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/install-artifacts", body: body})
 }
@@ -2002,7 +2018,7 @@ type ListAlertsQuery struct {
 	State string `url:"state"`
 	// only these severities, separated by commas: critical, high, medium, low, info
 	Severity string `url:"severity"`
-	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string `url:"kind"`
 	// only alerts about this host
 	HostID string `url:"host_id"`
@@ -3731,6 +3747,28 @@ func (c *Client) OpenRecordingCastWithInput(ctx context.Context, pid string, id 
 	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/cast_with_input"})
 }
 
+// OpenSSHQuery is what OpenSSH can be asked for.
+type OpenSSHQuery struct {
+	// The user that was given to ssh. Another one than the role decides is refused
+	User string `url:"user"`
+}
+
+// OpenSSH: Open an SSH connection to a host
+// A WebSocket that speaks SSH in binary messages, with the agent as the SSH server.
+// It is what "platypus-cli ssh proxy" gives to ssh, scp, rsync and editors. SSH asks
+// for no key and no password. Shells, commands and files are those of the user that
+// the role of the caller names on the host. Ports can be forwarded to localhost of
+// the host only.
+// Close codes: 1000 it ended, 1012 the server restarts, 4002 the agent connected
+// again, 4003 the connection to the host was lost, 4004 the access ended, with the
+// reason "turned_off" if a project admin turned ssh off.
+// The activity log has the connection, each command, and that a shell, files or a port
+// were opened. What has a terminal is recorded if the server records terminals; if
+// the recording cannot begin, it does not start. Needs hosts:exec.
+func (c *Client) OpenSSH(ctx context.Context, pid string, agentID string, q *OpenSSHQuery) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/ssh/ws", query: query(q)})
+}
+
 // OpenTunnel: Open a tunnel
 // Forwards ports through a host. The answer has a code that connects the
 // tunnel once, within a minute, at /api/v1/tunnels/{id}/ws. Needs tunnels:open.
@@ -4532,6 +4570,12 @@ func (c *Client) SetSetting(ctx context.Context, key string, body *SetSettingBod
 	return c.none(ctx, request{method: "PUT", path: "/api/v1/admin/settings/" + url.PathEscape(key), body: body})
 }
 
+// SetSSHPolicy: Turn ssh on or off in a project
+// Off ends the open connections. It is on by default. Needs projects:settings.
+func (c *Client) SetSSHPolicy(ctx context.Context, pid string, body *SshPolicyRequest) (*SshPolicyResponse, error) {
+	return call[SshPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ssh_policy", body: body})
+}
+
 // SetTunnelPolicy: Change the port forwarding settings of a project
 // Replaces the switch and the targets, also for open tunnels. A target is
 // ports with an address range (10.0.3.0/24:443,8000-8100), a name
@@ -4650,6 +4694,21 @@ func (c *Client) TestServerChannel(ctx context.Context, id string) (*AlertChanne
 // stored. Needs hosts:read.
 func (c *Client) Topology(ctx context.Context, pid string) (*TopologySnapshot, error) {
 	return call[TopologySnapshot](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/topology"})
+}
+
+// TopologyHistoryQuery is what TopologyHistory can be asked for.
+type TopologyHistoryQuery struct {
+	// RFC3339; default: a day before to
+	From string `url:"from"`
+	// RFC3339; default: now. At most 400 days after from
+	To string `url:"to"`
+}
+
+// TopologyHistory: Get how a project's hosts were connected
+// The links of the hosts in a time, with the way that each took. Needs
+// hosts:read.
+func (c *Client) TopologyHistory(ctx context.Context, pid string, q *TopologyHistoryQuery) (*TopologyHistory, error) {
+	return call[TopologyHistory](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/topology/history", query: query(q)})
 }
 
 // TrustPluginPublisher: Trust a plugin publisher key

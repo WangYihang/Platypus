@@ -27,6 +27,8 @@ func serveAsUser(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWrit
 	switch t := req.GetType(); {
 	case t == v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, isFileStream(t):
 		only.PluginStream = deps.PluginStream
+	case t == v2pb.StreamType_STREAM_TYPE_SSH:
+		only.SSH, only.Terminals = deps.SSH, deps.Terminals
 	case t == v2pb.StreamType_STREAM_TYPE_RPC:
 		h := deps.RPC
 		only.RPC = AgentRPCHandlers{Exec: h.Exec, ListDir: h.ListDir, Stat: h.Stat, Delete: h.Delete, Rename: h.Rename, Mkdir: h.Mkdir, Chmod: h.Chmod}
@@ -34,7 +36,15 @@ func serveAsUser(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWrit
 		rejectStream(stream, "unsupported_type", req.GetType().String()+" is not done as a user of the host")
 		return
 	}
-	u, err := runas.Lookup(ctx, req.GetUser())
+	find := runas.Lookup
+	if req.GetSignedIn() {
+		if req.GetType() != v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD {
+			rejectStream(stream, "unsupported_type", req.GetType().String()+" is not done as who is signed in")
+			return
+		}
+		find = runas.SignedIn
+	}
+	u, err := find(ctx, req.GetUser())
 	if err == nil && isFileStream(req.GetType()) {
 		err = u.Do(func() {}) // whether it can
 	}

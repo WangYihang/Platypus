@@ -149,6 +149,7 @@ type Desktop struct {
 	recorded  bool   // decided when it was opened
 	told      string // what the page said of that: "true", "false" or nothing
 	recording string // its id, once it began
+	client    string // the name of the connection for the desktop, see DropDesktop
 	accepts   string // the certificate that the user accepts, or ""
 	// certificate is the one that the desktop has.
 	certificate atomic.Pointer[desktopCertificate]
@@ -232,7 +233,7 @@ func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter, to Guests) e
 
 func (d *Desktop) newSession(browser io.ReadWriter, host io.ReadWriteCloser) desktopSession {
 	if d.protocol == DesktopRDP {
-		return rdp.NewSession(browser, host, d.checkCertificate)
+		return rdp.NewSession(browser, host, d.client, d.checkCertificate)
 	}
 	return rfb.NewSession(browser, host, d.clipboard)
 }

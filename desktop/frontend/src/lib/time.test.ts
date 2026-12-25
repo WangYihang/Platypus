@@ -83,5 +83,6 @@ describe("host presence", () => {
         ];
         expect(hostCounts(hosts)).toEqual({ online: 1, offline: 1, pending: 1 });
         expect(hosts.map((h) => hostState(h).tone)).toEqual(["success", "neutral", "warning"]);
+        expect(hostState({ approval_status: "approved", online: false, waiting: true })).toEqual({ tone: "info", label: "Reconnecting" });
     });
 });

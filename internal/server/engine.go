@@ -94,6 +94,9 @@ func newAlertChannels(cfg *config.Options, db *storage.DB, settingsReg *settings
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress)
 	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
 	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
+	if cfg.WebURL == cfg.DefaultWebURL() {
+		channels.WebURL = func() string { return "https://" + settingsReg.Address(context.Background()) }
+	}
 	channels.Proxies, channels.OldBot, channels.TelegramAPI = proxies, cfg.OldBotSettings(), cfg.TelegramAPIURL
 	channels.SMTP, channels.MailsPerHour = cfg.SMTP(), cfg.SMTPHourlyLimit
 	channels.AlertDays, channels.DefaultZone = settingsReg.AlertRetentionDays, settingsReg.AlertTimeZone
@@ -158,7 +161,6 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	auth.SetOpaqueVerifier(tokenVerifier)
 	api.RequireSecondFactor(tokenVerifier, settingsReg)
 
-	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
 		OnBootstrapped(func() { removeBootstrapSecret(cfg) }).
 		WithRestores(restores).
@@ -196,16 +198,12 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	accessDocumentsH := api.NewAccessDocumentsHandler(db)
 	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole).WithPasswords(authH.PasswordThrottle())
 
-	// /api/v1/install/<token> and /v1/manifest/* now live on the same
-	// gin engine — no dedicated distributor port. distributorBase is
-	// the public HTTPS origin the server is reachable at so
-	// admin-minted install links copy straight into `curl -k ... | sh`.
-	distributorBase := "https://" + api.PublicAddr
-	allowAgentHost := agentHostAllowlist(cfg)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
+	allowAgentHost := agentHostAllowlist(cfg, settingsReg.Addresses)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).
+		WithSettings(settingsReg).
 		WithApprovalPolicy(settingsReg)
 
 	// The system plugins of <data-dir>/system-plugins/ if it has a
@@ -228,6 +226,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// project-dispatch.
 	agentLinkH := api.NewAgentLinkHandler(agentLinkSvc, caPool.ProjectCAFn(), linkKeys.Resolve).
 		WithSettings(settingsReg).
+		WithPlain(cfg.ListenPlain).
 		WithAllowedHosts(allowAgentHost).
 		WithAnnouncedKeys(linkKeys.Live).
 		WithDB(db).
@@ -254,7 +253,9 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
 	go notifyHub.Run(ctx)
 	go db.PermissionUses().Run(ctx, func(err error) {
-		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+		if !storage.SaidOnce(err) {
+			log.L.Warn("permission_uses.write_failed", "error", err.Error())
+		}
 	})
 	go func() { // a draining server closes /notify once its grace ends (#438)
 		<-cl.dr.Expired()
@@ -430,9 +431,10 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
 	shared := share.NewHub()
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, shared, api.WithTerminalTransfers(fileTransfers))
-	api.RegisterV1ShareRoutes(rest, rbac, shared, cl.forwarder())
+	api.RegisterV1ShareRoutes(rest, rbac, shared, cl.forwarder(), fileTransfers)
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
 	api.RegisterV1DesktopRoutes(rest, rbac, operations.NewDesktops(db, agentLinkSvc, settingsReg, tunnels, recMgr), shared)
+	api.RegisterV1SSHRoutes(rest, rbac, operations.NewSSHHosts(agentLinkSvc, tunnels, recMgr))
 	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
 	api.RegisterV1JoinKeyRoutes(rest, rbac, api.JoinKeyDeps{DB: db, Enrollment: enrollSvc, Settings: settingsReg, AllowedHosts: allowAgentHost})
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
@@ -455,7 +457,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
 	api.RegisterV1IPInfoRoutes(rest, api.NewIPInfoHandler(), rbac)
-	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg), rbac)
+	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)), rbac)
 	api.RegisterSwaggerRoutes(rest)
 
 	// Frontend bundle. Must be the last registration so explicit API
@@ -473,6 +475,11 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// on the dashboard is also counted in live_host_count.
 	api.Counts = countsFor(db, 60*time.Second)
 
+	room := databaseRoom(cfg)
+	api.CannotSave = func(ctx context.Context, caller *operations.Caller) *operations.CannotSave {
+		return operations.CannotSaveOf(ctx, db, caller, room)
+	}
+
 	// Measure the CPU of the server in the background, as gopsutil blocks for
 	// a second. If that cannot start, the info shows none.
 	if cpu, err := api.NewCPUSampler(); err != nil {
@@ -487,7 +494,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	handleBootstrapSecret(ctx, cfg, db, auth.GetSecret())
 	log.L.Info("api_ready",
 		"bootstrap_secret", "<redacted; see bootstrap.secret in data dir on first run>",
-		"public_base", "https://"+api.PublicAddr,
+		"public_base", "https://"+settingsReg.Address(ctx),
 	)
 
 	// recMgr escapes so the shutdown path can drain in-flight

@@ -92,7 +92,7 @@ test("requiring it leads others to the setup, and an administrator helps after a
     };
     const save = async () => {
         const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith("/auth.require_second_factor"));
-        await page.getByRole("button", { name: "Save" }).first().click();
+        await page.locator("[data-slot=card]").filter({ has: setting }).getByRole("button", { name: "Save" }).click();
         expect((await saved).status()).toBe(204);
     };
 

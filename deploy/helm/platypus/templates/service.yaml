@@ -36,6 +36,16 @@ spec:
       {{- if and .Values.service.nodePort (ne .Values.service.type "ClusterIP") }}
       nodePort: {{ .Values.service.nodePort }}
       {{- end }}
+    {{- if .Values.service.stun }}
+    # Tells agents their public address.
+    - name: stun
+      port: {{ .Values.service.port }}
+      targetPort: stun
+      protocol: UDP
+      {{- if and .Values.service.nodePort (ne .Values.service.type "ClusterIP") }}
+      nodePort: {{ .Values.service.nodePort }}
+      {{- end }}
+    {{- end }}
 ---
 # The ops listener (/metrics, /debug/pprof/, probes): cluster-internal,
 # never exposed. Headless; also the StatefulSet's governing Service.

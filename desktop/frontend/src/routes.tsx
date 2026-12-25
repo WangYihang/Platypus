@@ -75,6 +75,7 @@ const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
 const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
+const SSHToolsSettings = page(() => import("./pages/settings/SSHToolsSettings"), "sshTools");
 const Displays = page(() => import("./pages/settings/Displays"), "settings");
 const RemoteDesktopSettings = page(() => import("./pages/settings/RemoteDesktopSettings"), "desktop");
 const HelpPage = page(() => import("./pages/help/HelpPage"), "help");
@@ -303,6 +304,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "collection", ...CollectionSettings },
                                     { path: "port-forwarding", ...PortForwardingSettings },
                                     { path: "remote-desktop", ...RemoteDesktopSettings },
+                                    { path: "ssh-tools", ...SSHToolsSettings },
                                     { path: "displays", ...Displays },
                                 ],
                             },

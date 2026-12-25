@@ -11,7 +11,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
-import RC1AgentNote from "./RC1AgentNote";
 import { useAgentUpgradeSummary } from "./agentUpgrades";
 import { upgradeReasons } from "./upgradeTexts";
 import { Badge } from "@/components/ui/badge";
@@ -106,7 +105,6 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                         {t("hosts:upgrades.steps")}
                         {t("common:space")}
                         {t("hosts:upgrades.then")}
-                        <RC1AgentNote builds={summary.hosts.map((h) => h.build_version)} />
                     </>
                 }
                 confirmLabel={t("hosts:upgrades.do")}

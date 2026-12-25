@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { fetchTopologySnapshot, fetchTopologyTraffic } from "../../lib/api";
+import { WAITING_MS } from "../../lib/queries/hosts";
 import { qk } from "../../lib/queryKeys";
 
 /** What the hosts use is recorded once a minute. */
@@ -12,7 +13,7 @@ export function useTopology(projectId: string) {
     return useQuery({
         queryKey: qk.topology(projectId),
         queryFn: () => fetchTopologySnapshot(projectId),
-        refetchInterval: USAGE_MS,
+        refetchInterval: ({ state: { data } }) => (data?.machines.some((m) => m.waiting) ? WAITING_MS : USAGE_MS),
         refetchOnWindowFocus: false,
     });
 }

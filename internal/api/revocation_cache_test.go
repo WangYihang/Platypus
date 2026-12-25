@@ -205,8 +205,7 @@ func TestRevocation_DropsWSTickets(t *testing.T) {
 	}
 	other := &Principal{TokenID: "other", UserID: "someone-else"}
 
-	byToken, byUser, kept := e.auth.IssueWSTicketFor(p), e.auth.IssueWSTicketFor(p), e.auth.IssueWSTicketFor(other)
-	legacy := e.auth.IssueWSTicket()
+	byToken, byUser, kept := wsTicketFor(t, e.auth, p), wsTicketFor(t, e.auth, p), wsTicketFor(t, e.auth, other)
 
 	e.verifier.Invalidate(p.TokenID)
 	if _, ok := e.auth.ConsumeWSTicketPrincipal(byToken); ok {
@@ -218,9 +217,6 @@ func TestRevocation_DropsWSTickets(t *testing.T) {
 	}
 	if _, ok := e.auth.ConsumeWSTicketPrincipal(kept); !ok {
 		t.Fatal("another user's ticket was dropped")
-	}
-	if !e.auth.ConsumeWSTicket(legacy) {
-		t.Fatal("legacy ticket was dropped")
 	}
 }
 

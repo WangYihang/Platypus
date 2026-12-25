@@ -21,6 +21,10 @@ spec:
     - ports:
         - port: {{ ternary "http" "https" $plain }}
           protocol: TCP
+        {{- if .Values.service.stun }}
+        - port: stun
+          protocol: UDP
+        {{- end }}
       {{- with .Values.networkPolicy.ingressFrom }}
       from:
         {{- toYaml . | nindent 8 }}

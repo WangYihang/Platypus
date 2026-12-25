@@ -26,9 +26,9 @@ import PanelTabs, { PanelDivider, showPart, useDockParts } from "./PanelTabs";
 import { type DockPart, logHost, useTerminals, whyNoTerminal } from "./terminals";
 
 // Most visits open no terminal, and see only the bar.
-const loadTabs = withTexts(() => import("./DockTabs"), "share", "terminal");
+const loadTabs = withTexts(() => import("./DockTabs"), "drop", "share", "terminal");
 const DockTabs = lazyPart(loadTabs);
-const loadOpen = withTexts(() => import("./OpenTerminal"), "terminal", "transfers");
+const loadOpen = withTexts(() => import("./OpenTerminal"), "drop", "terminal", "transfers");
 const loadTerminal = () => Promise.all([loadTabs(), loadOpen()]);
 const DockOffer = lazyPart(withTexts(() => import("./DockOffer"), "terminal"));
 const LogPart = lazyPart(withTexts(() => import("./log/LogPart"), "hostLog", "logs", "plugins", "prepare", "terminal"));

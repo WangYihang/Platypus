@@ -33,7 +33,8 @@ type world struct {
 	// Links of the server, by host.
 	links map[string]*simLink
 	ups   map[string]int
-	away  bool // the server
+	left  []Left // why links ended, but for those that just closed
+	away  bool   // the server
 	// Requests of new hosts that hosts passed on.
 	enrolled atomic.Int64
 }
@@ -395,7 +396,7 @@ func (h *host) start() {
 func (h *host) startWith(cert tls.Certificate, l List) {
 	w := h.w
 	h.relay = New(Config{
-		Name: h.name, Server: serverAddr, Roots: w.ca.pool, NameOf: commonName, Probe: simProbe,
+		Name: h.name, Server: atServer, Roots: w.ca.pool, NameOf: commonName, Probe: simProbe,
 		Certificate: func() (*tls.Certificate, error) { return &cert, nil },
 		Log:         slog.New(slog.NewTextHandler(w.t.Output(), nil)).With("on", h.name),
 		Dial:        w.dialFrom(h),
@@ -431,8 +432,14 @@ func (h *host) agent(ctx context.Context) {
 		h.w.links[h.name] = l
 		h.w.ups[h.name]++
 		h.w.mu.Unlock()
-		_ = h.relay.Watch(ctx, way, l)
+		err = h.relay.Watch(ctx, way, l)
 		h.w.mu.Lock()
+		if why := (*Left)(nil); errors.As(err, &why) {
+			h.w.left = append(h.w.left, *why)
+			if quiet := time.Since(why.Alive); why.Why == "" || quiet < 0 || quiet > time.Minute {
+				h.w.t.Errorf("%s left with %+v", h.name, why)
+			}
+		}
 		delete(h.w.links, h.name)
 		h.w.mu.Unlock()
 		_ = c.Close()
@@ -567,3 +574,5 @@ func (p *project) cert(name string) tls.Certificate {
 }
 
 func commonName(c *x509.Certificate) (string, error) { return c.Subject.CommonName, nil }
+
+func atServer() string { return serverAddr }

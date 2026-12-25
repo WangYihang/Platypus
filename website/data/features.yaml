@@ -33,6 +33,17 @@ groups:
         limits:
           - on: [windows]
             text: Runs on ConPTY, which needs Windows 10 1809 or Server 2019. sz and rz do not work there.
+      - id: ssh-tools
+        title: Use your own ssh, scp and VS Code
+        guide: ssh-tools.md
+        part: terminal
+        os: [linux, darwin, windows]
+        reads: The agent speaks SSH for each connection, as the user that a terminal has. Of the network it reaches only the ports of the host itself.
+        limits:
+          - on: [darwin]
+            text: Built, not tried yet.
+          - on: [windows]
+            text: The shell is PowerShell. rsync has to be installed there. A role that names a user of the hosts is refused.
       - id: exec
         title: Run a command
         guide: hosts.md#run-a-command

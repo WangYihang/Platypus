@@ -58,13 +58,12 @@
             "one": "Edit {{name}}",
             "saved": "Token changed",
             "over": "This token is revoked or expired, so it cannot be changed.",
-            "soon": "This token ends <time/>. With a new secret you can also give it a later end.",
-            "soonOlder": "This token ends <time/>. Save its permissions once, then you can give it a later end with a new secret."
+            "soon": "This token ends <time/>. With a new secret you can also give it a later end."
         },
         "projects": "Projects",
         "everyProject": "All",
         "noProject": "None",
-        "older": "Older token: its scopes count only over MCP.",
+        "noScopes": "None: it reads only what every signed-in user may. Add permissions or revoke it.",
         "template": {
             "title": "Start from a template",
             "note": "You can change everything after",
@@ -92,7 +91,6 @@
             "add": "Add {{range}}",
             "only": "only from {{addresses}}"
         },
-        "olderAll": "Older token: it can do all that you can.",
         "use": {
             "title": "What it uses",
             "since": "Since {{date}}",
@@ -131,8 +129,7 @@
             "ended": "The old secret has ended",
             "tokenEnds": "When the token ends",
             "keepEnd": "As now: {{date}}",
-            "changeEnd": "Another end",
-            "olderEnd": "The token ends on {{date}} as before. It is an older token that can do more than its permissions say. Save them once, then you can choose another end here."
+            "changeEnd": "Another end"
         }
     },
     "cli": {

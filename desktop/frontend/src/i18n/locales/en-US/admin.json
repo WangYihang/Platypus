@@ -145,6 +145,23 @@
         "hide": "Hide for this version",
         "hideFailed": "Could not hide the notice: {{error}}"
     },
+    "storage": {
+        "title": "Storage",
+        "failed": "Could not load the storage of the server",
+        "low": "The disk of {{path}} has only {{free}} free. When it is full, the server cannot save anything: <guide>how to make room safely</guide>.",
+        "disk": "Disk of {{path}}",
+        "free": "{{free}} free of {{total}}",
+        "parts": "In the data directory",
+        "part": {
+            "database": "Database",
+            "recordings": "Recordings",
+            "backups": "Backups",
+            "agents": "Agent downloads",
+            "plugins": "Plugins",
+            "files": "Files of tasks",
+            "other": "Other"
+        }
+    },
     "backup": {
         "title": "Backup",
         "failed": "Could not load the last backup",
@@ -272,7 +289,9 @@
             "tunnels": "Port forwarding",
             "vulnerabilities": "Known vulnerabilities",
             "desktops": "Remote desktop",
+            "server": "Addresses of the server",
             "relay": "Hosts behind hosts",
+            "public_address": "Public address of hosts",
             "backup": "Backup",
             "updates": "New versions"
         },
@@ -289,8 +308,6 @@
             "allHave": "Everybody this asks has one already."
         },
         "label": {
-            "auth.access_token_ttl": "Access token TTL",
-            "auth.refresh_token_ttl": "Refresh token TTL",
             "auth.pat_default_ttl": "PAT default TTL",
             "auth.require_second_factor": "Require a second factor",
             "distributor.channel": "Default release channel",
@@ -327,7 +344,10 @@
             "metrics.minutes_retention_days": "Detailed usage retention (days)",
             "metrics.hours_retention_days": "Hourly usage retention (days)",
             "desktops.enabled": "Remote desktop",
+            "server.addresses": "Addresses that agents may use",
             "relay.enabled": "Reach hosts through other hosts",
+            "public_address.websites": "Ask websites",
+            "public_address.stun_servers": "Other STUN servers",
             "tunnels.enabled": "Port forwarding",
             "tunnels.max_per_user": "Tunnels per user",
             "tunnels.max_per_host": "Tunnels per host",
@@ -340,8 +360,6 @@
             "updates.notice": "Tell administrators about new versions"
         },
         "description": {
-            "auth.access_token_ttl": "Lifetime of an issued access JWT, in seconds.",
-            "auth.refresh_token_ttl": "Lifetime of an issued refresh JWT, in seconds.",
             "auth.pat_default_ttl": "Default lifetime of a minted PAT when the admin doesn't specify one, in seconds.",
             "auth.require_second_factor": "Who must have a second factor. Somebody without one can only set one up after signing in. It applies at once. Administrators are those with the role admin or another global role with an admin: permission.",
             "distributor.channel": "Channel shipped in agent install scripts (e.g. stable, beta, dev).",
@@ -378,7 +396,10 @@
             "metrics.minutes_retention_days": "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
             "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever.",
             "desktops.enabled": "Lets projects that turn it on show the desktops of their hosts in the browser. Turning it off ends every open desktop.",
+            "server.addresses": "HOST:PORT, one per line. New install commands use the first; agents are accepted at every one. The address in --external-addr is always accepted. When another address takes the place of a Cloudflare quick tunnel (trycloudflare.com), that one is removed: its name does not come back and may go to somebody else. Hosts that know only an address you remove lose the server at their next connection.",
             "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off, and join keys without the server's address stop working.",
+            "public_address.websites": "Agents ask api.ipify.org, else ident.me, for the public address of their host if neither the connection to the server nor STUN tells it. Turning it off can leave hosts without a public address.",
+            "public_address.stun_servers": "Agents also ask these for their public address over UDP, for example stun.example.com:3478. At most 5, one per line. They see the addresses of the hosts.",
             "tunnels.enabled": "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
             "tunnels.max_per_user": "How many tunnels a user may have open. 0 = no limit.",
             "tunnels.max_per_host": "How many tunnels may be open through one host. 0 = no limit.",

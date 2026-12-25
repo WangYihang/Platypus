@@ -37,20 +37,21 @@ import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
 const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport", "plugins"));
-const DesktopTab = lazyPart(withTexts(() => import("../DesktopTab"), "desktop", "share", "tasks", "work"));
+const DesktopTab = lazyPart(withTexts(() => import("../DesktopTab"), "desktop", "drop", "share", "tasks", "work"));
+const SSHToolsTab = lazyPart(withTexts(() => import("../SSHToolsTab"), "activities", "sshTools"));
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));
 // Large views that not every visit opens: not part of every page of a host.
-export const loadFiles = withTexts(() => import("../FilesTab"), "files", "host", "transfers");
+export const loadFiles = withTexts(() => import("../FilesTab"), "drop", "files", "host", "transfers");
 const FilesTab = lazyPart(loadFiles);
 const PluginsTab = lazyPart(withTexts(() => import("../PluginsTab"), "host", "plugins"));
-const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
-const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "hosts", "inventory", "plugins", "problems", "security", "services", "system"));
-const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "findings", "host", "hosts", "inventory", "plugins", "problems", "system"));
-const VulnerabilitiesView = lazyPart(withTexts(() => import("./sys-pkg/VulnerabilitiesView"), "host", "hosts", "inventory", "plugins", "problems", "security", "system", "vulnerabilities"));
-const ContainersView = lazyPart(withTexts(() => import("./sys-containers/ContainersView"), "collected", "findings", "host", "hosts", "inventory", "plugins", "security", "system"));
-const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "findings", "hardware", "host", "hosts", "inventory", "logs", "plugins", "prepare", "security", "system"));
+const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "host", "system"));
+const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "inventory", "plugins", "problems", "security", "services", "system"));
+const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "findings", "host", "inventory", "plugins", "problems", "system"));
+const VulnerabilitiesView = lazyPart(withTexts(() => import("./sys-pkg/VulnerabilitiesView"), "host", "inventory", "plugins", "problems", "security", "system", "vulnerabilities"));
+const ContainersView = lazyPart(withTexts(() => import("./sys-containers/ContainersView"), "collected", "findings", "host", "inventory", "plugins", "security", "system"));
+const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "findings", "hardware", "host", "inventory", "logs", "plugins", "prepare", "security", "system"));
 
 // PluginUIProps is what every host view receives. A view that needs the
 // host itself reads HostContext.
@@ -85,6 +86,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     usage: UsageTab,
     reports: ReportsTab,
     desktop: DesktopTab,
+    "ssh-tools": SSHToolsTab,
     files: FilesTab,
     processes: ProcessesTab,
     services: (p) => (systemOf(p.hostOS).linux ? <LinuxServices {...p} /> : <Services {...p} />),

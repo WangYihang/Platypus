@@ -817,7 +817,7 @@
                         }
                     },
                     "409": {
-                        "description": "the token is revoked or expired, or an older one (scopes_enforced is false) was to get a new end",
+                        "description": "the token is revoked or expired",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3007,6 +3007,47 @@
                 ]
             }
         },
+        "/api/v1/admin/storage": {
+            "get": {
+                "description": "The disks that the server writes to, with their free space, and the sizes of what is in\nits data directory, which can be a minute old. With several servers they are of the one that\nanswers. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the disks of the server and what takes the space",
+                "operationId": "get_server_storage",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerStorage"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
         "/api/v1/auth/bootstrap": {
             "post": {
                 "description": "Works once, on a server without users, with the secret from its data\ndirectory. Signs the new administrator in.",
@@ -3555,62 +3596,6 @@
                 "x-web-ui": true
             }
         },
-        "/api/v1/auth/token": {
-            "post": {
-                "description": "First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "auth"
-                ],
-                "summary": "Exchange secret for token",
-                "operationId": "exchange_token",
-                "parameters": [
-                    {
-                        "description": "Server secret",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tokenRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tokenResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "410": {
-                        "description": "Gone",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    }
-                },
-                "x-example": {
-                    "secret": "the-secret-from-the-data-directory"
-                }
-            }
-        },
         "/api/v1/display": {
             "get": {
                 "description": "The bearer token is the secret of a link for a display (create_display). The hosts\nare named only if the link says so. The code display_ended says that the link does\nnot work, or not any more; every other error may pass. A link may ask 30 times a minute.",
@@ -3646,7 +3631,7 @@
         },
         "/api/v1/info": {
             "get": {
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -7126,6 +7111,8 @@
                     }
                 ],
                 "x-example": {
+                    "folder": "/srv/app",
+                    "name": "photos/cat.jpg",
                     "path": "/srv/backup/site.tar",
                     "size": 10485760
                 },
@@ -8567,6 +8554,77 @@
                 },
                 "x-permissions": [
                     "plugins:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/ssh/ws": {
+            "get": {
+                "description": "A WebSocket that speaks SSH in binary messages, with the agent as the SSH server.\nIt is what \"platypus-cli ssh proxy\" gives to ssh, scp, rsync and editors. SSH asks\nfor no key and no password. Shells, commands and files are those of the user that\nthe role of the caller names on the host. Ports can be forwarded to localhost of\nthe host only.\nClose codes: 1000 it ended, 1012 the server restarts, 4002 the agent connected\nagain, 4003 the connection to the host was lost, 4004 the access ended, with the\nreason \"turned_off\" if a project admin turned ssh off.\nThe activity log has the connection, each command, and that a shell, files or a port\nwere opened. What has a terminal is recorded if the server records terminals; if\nthe recording cannot begin, it does not start. Needs hosts:exec.",
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "Open an SSH connection to a host",
+                "operationId": "open_ssh",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The user that was given to ssh. Another one than the role decides is refused",
+                        "name": "user",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket, or another user",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "ssh is off in the project, or the agent is too old or cannot become the user",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:exec"
                 ]
             }
         },
@@ -10106,7 +10164,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -22297,7 +22355,7 @@
                 ]
             },
             "post": {
-                "description": "Answers commands to paste on a host: they download the agent, install it\nand enroll it. The link is shown only this once. Needs hosts:enroll.",
+                "description": "Answers commands to paste on a host: they download the agent, install it\nand enroll it. The link is shown only this once. Needs hosts:enroll,\nand admin:settings for a server_endpoint that is new to the server, which then remembers it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -22336,7 +22394,7 @@
                         }
                     },
                     "400": {
-                        "description": "invalid body, or a server_endpoint this server does not answer agents on",
+                        "description": "invalid body, or a server_endpoint this server does not know",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -28842,6 +28900,68 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/shared/{id}/drop": {
+            "post": {
+                "description": "The folder of the shell in front of the terminal, or the download folder of who is\nsigned in at the desktop. Only for the sign-in that opened it: guests cannot. Upload with fs_upload_start, with\nfolder, name and drop_ticket. Needs files:write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Find where files belong that you drop on your terminal or desktop",
+                "operationId": "drop_place",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the terminal or desktop",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.dropPlacesJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "you have not opened it, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/shared/{id}/ws": {
             "get": {
                 "description": "A WebSocket for the web UI, with the token as for open_terminal. A binary message\nfrom the server is output, first the screen as it is; one to the server is what\nthe guest types, which is dropped unless the owner allowed it. A text message is\nJSON: the server sends \"about\" (whose terminal it is), \"size\" and \"state\" (who\ntypes, and what you may do); the guest sends {\"type\": \"ask\"} to ask to type and\n{\"type\": \"stop\"} to give that back, and {\"type\": \"redraw\"} for the whole screen\nagain. It closes with code 4010 and the reason\n\"ended\", \"unshared\", \"behind\" (you read too slowly) or \"unseen\" (you were not\ninvited, and the page of the owner is gone), and with 4004 when your access ends.\nWithout a WebSocket it says why you may not look on.\nOf a desktop, a binary message is one update of the picture: messages of RFB,\neach after its length in 32 bits (little-endian), as one frame of zstd. What the\nguest sends is input in RFB or in the fast path of RDP, whichever \"about\" names;\n{\"type\": \"pointer\"} is where the owner's pointer is, or that of the guest \"name\", and\n{\"type\": \"alive\"} comes every 5 seconds as long as the agent answers.\nNeeds hosts:read and recordings:read, and with uninvited=true projects:settings.\nTo type needs hosts:exec too, and at a desktop desktops:open instead.",
@@ -29069,6 +29189,114 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/ssh_policy": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "Read whether ssh is on in a project",
+                "operationId": "get_ssh_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.sshPolicyResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "projects:read"
+                ]
+            },
+            "put": {
+                "description": "Off ends the open connections. It is on by default. Needs projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh"
+                ],
+                "summary": "Turn ssh on or off in a project",
+                "operationId": "set_ssh_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The switch",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.sshPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.sshPolicyResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "enabled": true
+                },
+                "x-permissions": [
+                    "projects:settings"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/topology": {
             "get": {
                 "description": "The hosts of the project and how they are connected, live and as last\nstored. Needs hosts:read.",
@@ -29095,6 +29323,75 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.topologySnapshot"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/topology/history": {
+            "get": {
+                "description": "The links of the hosts in a time, with the way that each took. Needs\nhosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "topology"
+                ],
+                "summary": "Get how a project's hosts were connected",
+                "operationId": "topology_history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339; default: a day before to",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339; default: now. At most 400 days after from",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.topologyHistory"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
@@ -31111,6 +31408,10 @@
                 },
                 "window_min": {
                     "type": "integer"
+                },
+                "within_days": {
+                    "description": "WithinDays is how many days ahead a disk must be full.",
+                    "type": "integer"
                 }
             }
         },
@@ -31132,7 +31433,7 @@
                     }
                 },
                 "found": {
-                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above\nthe limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
+                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above\nthe limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
                     "type": "integer"
                 },
                 "from_ms": {
@@ -31330,6 +31631,7 @@
                 "would_delete",
                 "upload_position",
                 "no_space",
+                "cannot_save",
                 "host_user_unavailable",
                 "second_factor_required",
                 "second_factor_setup_required",
@@ -31340,6 +31642,7 @@
                 "CodeAlreadyRunning": "Such a job is running already (active_job_id).",
                 "CodeBuildChanged": "The marketplace now gives other files than those approved (build_sha256).",
                 "CodeCanceled": "Somebody canceled the transfer.",
+                "CodeCannotSave": "The server cannot store anything: its disk is full, or its database cannot be written.",
                 "CodeChangedMeanwhile": "Somebody saved it after it was read (If-Match).",
                 "CodeConfirmationRequired": "The password of the account, or a code of its second factor, is missing or wrong (reason).",
                 "CodeConflict": "The current state does not allow this.",
@@ -31414,6 +31717,7 @@
                 "A stop would delete this container. Send it again with delete.",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it.",
+                "The server cannot store anything: its disk is full, or its database cannot be written.",
                 "The host cannot run it as the user that the role names. It did not run.",
                 "The password is right; a code of the second factor is needed too (methods, reason).",
                 "The user must set up a second factor before anything else.",
@@ -31456,6 +31760,7 @@
                 "CodeWouldDelete",
                 "CodeUploadPosition",
                 "CodeNoSpace",
+                "CodeCannotSave",
                 "CodeHostUser",
                 "CodeSecondFactorRequired",
                 "CodeSecondFactorSetup",
@@ -34601,7 +34906,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -34711,7 +35017,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -35238,6 +35545,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -35397,6 +35705,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -37070,6 +37379,33 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.CannotSave": {
+            "type": "object",
+            "required": [
+                "problem",
+                "since"
+            ],
+            "properties": {
+                "free_bytes": {
+                    "description": "FreeBytes and TotalBytes are of the disk of the database, for who has\nadmin:settings; absent if the database is PostgreSQL.",
+                    "type": "integer"
+                },
+                "problem": {
+                    "type": "string",
+                    "enum": [
+                        "disk_full",
+                        "read_only",
+                        "io_error"
+                    ]
+                },
+                "since": {
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.CheckedAddress": {
             "type": "object",
             "required": [
@@ -37731,6 +38067,30 @@
             "properties": {
                 "deleted": {
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DiskForecast": {
+            "type": "object",
+            "required": [
+                "full_on",
+                "growth_per_day",
+                "mountpoint",
+                "used_percent"
+            ],
+            "properties": {
+                "full_on": {
+                    "description": "FullOn is a date and no time: the same one for all readers.",
+                    "type": "string"
+                },
+                "growth_per_day": {
+                    "type": "number"
+                },
+                "mountpoint": {
+                    "type": "string"
+                },
+                "used_percent": {
+                    "type": "number"
                 }
             }
         },
@@ -38706,6 +39066,9 @@
             "properties": {
                 "device": {
                     "type": "string"
+                },
+                "forecast": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskForecast"
                 },
                 "inodes": {
                     "type": "integer"
@@ -40092,6 +40455,7 @@
         "github_com_WangYihang_Platypus_internal_operations.HostMetrics": {
             "type": "object",
             "required": [
+                "disk_forecasts",
                 "host_id",
                 "oom_kills",
                 "points",
@@ -40102,6 +40466,13 @@
                 "until"
             ],
             "properties": {
+                "disk_forecasts": {
+                    "description": "DiskForecasts is about now, whatever since and until are.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskForecast"
+                    }
+                },
                 "host_id": {
                     "type": "string"
                 },
@@ -40830,11 +41201,12 @@
                 "pending_hosts",
                 "recently_offline",
                 "recently_offline_days",
-                "recently_offline_hosts"
+                "recently_offline_hosts",
+                "waiting"
             ],
             "properties": {
                 "approved": {
-                    "description": "Approved = Online + Offline.",
+                    "description": "Approved = Online + Waiting + Offline.",
                     "type": "integer"
                 },
                 "offline": {
@@ -40867,6 +41239,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostRef"
                     }
+                },
+                "waiting": {
+                    "description": "Waiting have not connected again since the server stopped, and still may.",
+                    "type": "integer"
                 }
             }
         },
@@ -41045,6 +41421,7 @@
                         "download",
                         "upload",
                         "command",
+                        "ssh",
                         "tunnel",
                         "task"
                     ]
@@ -45293,7 +45670,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -45328,6 +45706,75 @@
                 },
                 "name": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerDisk": {
+            "type": "object",
+            "required": [
+                "free_bytes",
+                "holds",
+                "level",
+                "path",
+                "total_bytes",
+                "warn_below_bytes"
+            ],
+            "properties": {
+                "free_bytes": {
+                    "type": "integer"
+                },
+                "holds": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "data",
+                            "database",
+                            "recordings"
+                        ]
+                    }
+                },
+                "level": {
+                    "description": "Level is empty while there is enough room.",
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "low",
+                        "critical"
+                    ]
+                },
+                "path": {
+                    "description": "Path is a directory of the server on it.",
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "warn_below_bytes": {
+                    "description": "WarnBelowBytes is the free space below which level is low.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerStorage": {
+            "type": "object",
+            "required": [
+                "disks",
+                "parts"
+            ],
+            "properties": {
+                "disks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerDisk"
+                    }
+                },
+                "parts": {
+                    "description": "Parts are what is in the data directory, the largest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.StoragePart"
+                    }
                 }
             }
         },
@@ -45533,6 +45980,31 @@
                 "start_command": {
                     "description": "StartCommand is run on the host, by the user RunAs.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.StoragePart": {
+            "type": "object",
+            "required": [
+                "bytes",
+                "name"
+            ],
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "name": {
+                    "description": "Name: files are those of bulk tasks, agents the downloads for hosts.",
+                    "type": "string",
+                    "enum": [
+                        "database",
+                        "recordings",
+                        "backups",
+                        "agents",
+                        "plugins",
+                        "files",
+                        "other"
+                    ]
                 }
             }
         },
@@ -47283,6 +47755,11 @@
                 "tag"
             ],
             "properties": {
+                "last_address": {
+                    "description": "LastAddress is the address of the server that the host which connected\nlast had used, while none is online.",
+                    "type": "string",
+                    "example": "platypus.example.com:443"
+                },
                 "machine_type": {
                     "type": "array",
                     "items": {
@@ -47313,6 +47790,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
                     }
+                },
+                "windows": {
+                    "description": "Windows is how many hosts run Windows, while none is online: they need\nanother install command. OS has names like \"Microsoft Windows 11 Pro\".",
+                    "type": "integer"
                 }
             }
         },
@@ -47695,7 +48176,8 @@
                             "plugin.installed",
                             "plugin.upgraded",
                             "enrollment_token.created",
-                            "inspection.ended"
+                            "inspection.ended",
+                            "server.disk_low"
                         ]
                     }
                 },
@@ -47797,6 +48279,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -47851,6 +48334,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -49009,7 +49493,6 @@
                 "name",
                 "revoked",
                 "scopes",
-                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
@@ -49083,10 +49566,6 @@
                         "type": "string"
                     }
                 },
-                "scopes_enforced": {
-                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
-                    "type": "boolean"
-                },
                 "token_id": {
                     "type": "string"
                 }
@@ -49101,7 +49580,6 @@
                 "name",
                 "revoked",
                 "scopes",
-                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
@@ -49163,10 +49641,6 @@
                     "items": {
                         "type": "string"
                     }
-                },
-                "scopes_enforced": {
-                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
-                    "type": "boolean"
                 },
                 "token_id": {
                     "type": "string"
@@ -50191,6 +50665,83 @@
                 }
             }
         },
+        "internal_api.dropPlaceJSON": {
+            "type": "object",
+            "required": [
+                "drop_ticket",
+                "folder",
+                "user"
+            ],
+            "properties": {
+                "drop_ticket": {
+                    "description": "For fs_upload_start: it writes as this user.",
+                    "type": "string"
+                },
+                "folder": {
+                    "description": "Empty if it is not known: ask for it.",
+                    "type": "string",
+                    "example": "/srv/app"
+                },
+                "user": {
+                    "description": "Empty if the files will be of the user of the agent, or of whom the role names.",
+                    "type": "string",
+                    "example": "deploy"
+                }
+            }
+        },
+        "internal_api.dropPlacesJSON": {
+            "type": "object",
+            "required": [
+                "agent_id",
+                "drop_ticket",
+                "folder",
+                "os",
+                "sure",
+                "user"
+            ],
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "drop_ticket": {
+                    "description": "For fs_upload_start: it writes as this user.",
+                    "type": "string"
+                },
+                "folder": {
+                    "description": "Empty if it is not known: ask for it.",
+                    "type": "string",
+                    "example": "/srv/app"
+                },
+                "os": {
+                    "type": "string",
+                    "example": "linux"
+                },
+                "people": {
+                    "description": "Who is signed in at a desktop, to choose from.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.dropPlaceJSON"
+                    }
+                },
+                "program": {
+                    "description": "What runs in the terminal instead of a shell.",
+                    "type": "string"
+                },
+                "sure": {
+                    "description": "False: ask the person for the folder.",
+                    "type": "boolean"
+                },
+                "user": {
+                    "description": "Empty if the files will be of the user of the agent, or of whom the role names.",
+                    "type": "string",
+                    "example": "deploy"
+                },
+                "why": {
+                    "description": "Why it is not sure: program, container, folder, folder_gone, windows,\nsystem, server_of_system, signed_out, old_agent, other_user.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.enableRequest": {
             "type": "object",
             "required": [
@@ -50684,6 +51235,35 @@
                 }
             }
         },
+        "internal_api.hostPublicAddress": {
+            "type": "object",
+            "required": [
+                "info",
+                "ip",
+                "source"
+            ],
+            "properties": {
+                "by": {
+                    "description": "The STUN server or website; absent for the Platypus server.",
+                    "type": "string"
+                },
+                "info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "The server saw it, a STUN server or a website said it.",
+                    "type": "string",
+                    "enum": [
+                        "link",
+                        "stun",
+                        "website"
+                    ]
+                }
+            }
+        },
         "internal_api.hostRelayRequest": {
             "type": "object",
             "required": [
@@ -50708,6 +51288,7 @@
                 "last_seen_at",
                 "online",
                 "project_id",
+                "serves_ssh",
                 "takes_files"
             ],
             "properties": {
@@ -50790,7 +51371,7 @@
                     "type": "boolean"
                 },
                 "egress_ip": {
-                    "description": "What the server saw as the peer of the agent's connection. public_ipv4\nand public_ipv6 are what the agent found out by itself.",
+                    "description": "The address that the link of the agent comes from, which can be that of\nanother host or a proxy. public_ipv4 and public_ipv6 are the host's own.",
                     "type": "string"
                 },
                 "egress_ip_info": {
@@ -50900,6 +51481,13 @@
                 "protocol_version": {
                     "type": "integer"
                 },
+                "public_addresses": {
+                    "description": "All public addresses with how they were found; the first of a family is\nthe one above. Absent for agents from before v2.3.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.hostPublicAddress"
+                    }
+                },
                 "public_ip": {
                     "description": "legacy single-family field",
                     "type": "string"
@@ -50930,6 +51518,10 @@
                         }
                     ]
                 },
+                "serves_ssh": {
+                    "description": "ServesSSH: the agent is new enough for ssh, scp and the like. Its\nterminals plugin has to be there too.",
+                    "type": "boolean"
+                },
                 "tags": {
                     "description": "Tags are the host's tags, ordered by key (list only).",
                     "type": "array",
@@ -50951,6 +51543,10 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
                         }
                     ]
+                },
+                "waiting": {
+                    "description": "Waiting: it has not connected again since the server stopped, and still\nmay. A minute after the first host is back it is offline.",
+                    "type": "boolean"
                 }
             }
         },
@@ -52691,6 +53287,67 @@
                 }
             }
         },
+        "internal_api.pastLink": {
+            "type": "object",
+            "required": [
+                "host_id",
+                "start",
+                "way"
+            ],
+            "properties": {
+                "end": {
+                    "type": "string"
+                },
+                "ended_by": {
+                    "description": "EndedBy says how End is known: peer, the connection was closed; agent, it\nsaid so later; notice, the server noticed a silence, up to a minute late;\nserver, the server stopped.",
+                    "type": "string",
+                    "enum": [
+                        "peer",
+                        "agent",
+                        "notice",
+                        "server"
+                    ]
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "rtt_ms": {
+                    "description": "RTTMS is a round trip in milliseconds, at the end or soon after the start.",
+                    "type": "integer"
+                },
+                "start": {
+                    "type": "string"
+                },
+                "via": {
+                    "type": "string"
+                },
+                "way": {
+                    "description": "Way is how the host reached the server: directly, through the host via,\nthrough another one that you do not see or that is gone, or unknown, for\nlinks from before v2.4.0.",
+                    "type": "string",
+                    "enum": [
+                        "direct",
+                        "host",
+                        "another",
+                        "unknown"
+                    ]
+                },
+                "why": {
+                    "description": "Why the agent made this link: it had started, the old link had ended or was\nsilent, or the new way was better. Absent if it did not say.",
+                    "type": "string",
+                    "enum": [
+                        "started",
+                        "ended",
+                        "silent",
+                        "faster",
+                        "slow",
+                        "shorter",
+                        "lighter",
+                        "follow",
+                        "direct"
+                    ]
+                }
+            }
+        },
         "internal_api.permissionAccess": {
             "type": "object",
             "required": [
@@ -53684,6 +54341,14 @@
                 "version"
             ],
             "properties": {
+                "cannot_save": {
+                    "description": "CannotSave is absent while all is well.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CannotSave"
+                        }
+                    ]
+                },
                 "commit": {
                     "type": "string"
                 },
@@ -53789,6 +54454,33 @@
                 "secret": {
                     "type": "string",
                     "example": "JBSWY3DPEHPK3PXP"
+                }
+            }
+        },
+        "internal_api.sshPolicyRequest": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.sshPolicyResponse": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "recorded"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "recorded": {
+                    "description": "Recorded: a terminal of ssh that is opened now is recorded, as the terminals\nof the web UI are.",
+                    "type": "boolean"
                 }
             }
         },
@@ -53965,26 +54657,47 @@
                 }
             }
         },
-        "internal_api.tokenRequest": {
+        "internal_api.topologyHistory": {
             "type": "object",
             "required": [
-                "secret"
+                "from",
+                "links",
+                "networks",
+                "to"
             ],
             "properties": {
-                "secret": {
-                    "description": "Secret is the value printed at server startup (\"API secret: …\").",
-                    "type": "string",
-                    "example": "the-secret-from-the-data-directory"
-                }
-            }
-        },
-        "internal_api.tokenResponse": {
-            "type": "object",
-            "required": [
-                "token"
-            ],
-            "properties": {
-                "token": {
+                "counts": {
+                    "description": "Counts is set if more than 5000 links began: how many in each of 300 equal\nparts of the time. Links has only those from before then; ask for less time.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "cut": {
+                    "description": "Cut are the hosts that began more than 200 links in the time. Links has only\nthe newest 200 of each, and nothing of these hosts from before.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "from": {
+                    "type": "string"
+                },
+                "links": {
+                    "description": "Links are the last one that each host had begun before from, and those that\nbegan until to, by host and then by time.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.pastLink"
+                    }
+                },
+                "networks": {
+                    "description": "Networks are those of the hosts now, by host id, as far as known.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "to": {
                     "type": "string"
                 }
             }
@@ -54105,6 +54818,10 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
                         }
                     ]
+                },
+                "waiting": {
+                    "description": "Waiting: it is not online as the server had stopped, and has a minute to\nconnect again from when the first host was back.",
+                    "type": "boolean"
                 }
             }
         },
@@ -54306,6 +55023,10 @@
                     "type": "string"
                 },
                 "kind": {
+                    "type": "string"
+                },
+                "origin": {
+                    "description": "Origin is terminal or desktop for a file that was dropped there.",
                     "type": "string"
                 },
                 "paths": {
@@ -54686,13 +55407,30 @@
                 "size"
             ],
             "properties": {
+                "again": {
+                    "description": "Instead of path: the transfer ID of your upload that has ended. This one is\nfor the same path and the same user of the host.",
+                    "type": "string"
+                },
+                "drop_ticket": {
+                    "description": "From drop_place: writes as the user of the host that it is for.",
+                    "type": "string"
+                },
                 "file_name": {
                     "description": "Name of the file on your side, to recognise it when you go on.",
                     "type": "string"
                 },
+                "folder": {
+                    "description": "Instead of path: a folder on the host, and the file in it, with / between\nfolders. The names in it are checked.",
+                    "type": "string",
+                    "example": "/srv/app"
+                },
                 "mkdirs": {
                     "description": "Create missing directories.",
                     "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "photos/cat.jpg"
                 },
                 "path": {
                     "description": "Absolute path on the host.",
@@ -55155,6 +55893,22 @@
                 }
             }
         },
+        "v2pb.PublicAddress": {
+            "type": "object",
+            "properties": {
+                "by": {
+                    "description": "The STUN server or website that said so; \"\" for the Platypus server.",
+                    "type": "string"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "\"link\", \"stun\" or \"website\".",
+                    "type": "string"
+                }
+            }
+        },
         "v2pb.SysInfoResponse": {
             "type": "object",
             "properties": {
@@ -55343,12 +56097,19 @@
                     "description": "mirrors EnrollRequest.protocol_version",
                     "type": "integer"
                 },
+                "public_addresses": {
+                    "description": "All public addresses found, the two above first of their family.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/v2pb.PublicAddress"
+                    }
+                },
                 "public_ip": {
                     "description": "legacy single-family probe; kept for older agents",
                     "type": "string"
                 },
                 "public_ipv4": {
-                    "description": "Dual-stack public-IP probes. Each is the agent's apparent address\nas observed by an external resolver over the corresponding\ntransport, so both can be populated when the host has working v4\nand v6 egress (different addresses, different geo). Empty when the\nfamily has no usable egress or the probe failed within the tight\ntimeout. New agents fill these instead of public_ip; the server\nbackfills public_ip as a copy of whichever is set so older clients\nstill get something.",
+                    "description": "The public address of each family, \"\" if none was found. A new agent\nfills these; the server copies one of them to public_ip.",
                     "type": "string"
                 },
                 "public_ipv6": {
@@ -55480,6 +56241,11 @@
             "description": "Remote desktops: who may open which, and opening one.",
             "name": "desktops",
             "x-title": "Remote desktops"
+        },
+        {
+            "description": "Hosts for your own ssh, scp, rsync and editors, and whether a project allows that.",
+            "name": "ssh",
+            "x-title": "SSH"
         },
         {
             "description": "Recorded terminals and desktops.",

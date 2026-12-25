@@ -417,7 +417,7 @@ The names and values are those of the host in the [API](api.md).
 | `os`, `platform`, `platform_version`, `arch`, `kernel_version` | The system |
 | `cpu_model`, `num_cpu`, `mem_total_bytes` | Processor and memory |
 | `primary_ip`, `primary_mac` | The address in its own network |
-| `public_ip`, `public_ipv4`, `public_ipv6` | The address on the internet, as the agent found it out |
+| `public_ip`, `public_ipv4`, `public_ipv6` | The [public address](hosts.md#the-public-address) |
 | `tags` | A list of `key` and `value`, without `value` for a tag that has none |
 | `build_version` | The version of the agent |
 | `first_seen_at`, `last_seen_at` | First and last contact |
@@ -475,6 +475,7 @@ the lists rather than this field:
 | `plugin` (`id`, `version`, `from_version`) | `plugin.*` |
 | `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token`, `install_command` or `join_key` |
 | `inspection` (`id`, `run_id`, `name`, `result`, `hosts`, `hosts_failed`, `newly_failed`, `fixed`) | `inspection.ended`. `result` is `finished`, or `failed` when the run was given up before the last host. `newly_failed` and `fixed` count checks on hosts against the run before |
+| `disk` (`path`, `level`, `free_bytes`, `total_bytes`) | `server.disk_low`. `path` is a directory of the server, `level` is `low` or `critical`. The event has no `project` |
 
 ### Weekly summary
 
@@ -485,7 +486,7 @@ A [weekly summary](alerts.md#weekly-summary) is a message of its own with the `e
 |---|---|
 | `from`, `to`, `time_zone` | The week it is about, and the time zone of the channel |
 | `hosts` | The number of hosts of the project |
-| `disks_nearly_full`, `security_updates`, `offline`, `without_data` | `count`, and in `first` up to three hosts with `id` and `name`, and with `disk` and `percent`, `updates` or `last_seen_at` |
+| `disks_nearly_full`, `disks_filling`, `security_updates`, `offline`, `without_data` | `count`, and in `first` up to three hosts with `id` and `name`, and with `disk`, `percent` and `full_on`, `updates` or `last_seen_at`. `full_on` is the date on which the disk will be full, such as `2026-12-31`; a disk that is nearly full may have none |
 | `alerts` | `opened`, `active` (not resolved yet), `by_severity` and `most_frequent` (`name`, `kind` and `count` of a rule) |
 
 *Example of a message* in the dialog of the channel shows a whole one.

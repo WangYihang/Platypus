@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/schedule"
@@ -28,6 +29,17 @@ type Registry struct {
 	// so we don't retry the DB lookup on every read when nothing is
 	// overridden.
 	cache sync.Map // string → *cacheEntry
+
+	// addresses is what Addresses last read.
+	addresses atomic.Pointer[[]string]
+	// notStored: --external-addr is new, but could not be stored.
+	notStored atomic.Bool
+	// told is what AddressesForAgents answers.
+	told struct {
+		sync.Mutex
+		at   time.Time
+		list []string
+	}
 
 	// onChange hears every Set / Reset after the write, so the cluster
 	// bus can drop the key from the other replicas' caches.
@@ -72,25 +84,6 @@ func New(db *storage.DB, cfg *config.Options) *Registry {
 //
 // Each accessor does: cache → DB → YAML → hardcoded default. On a
 // cache miss, a cacheEntry is stored so subsequent reads stay hot.
-
-// AccessTokenTTL is retained for backward compat with the admin
-// settings UI. Phase-2 auth uses opaque session tokens whose
-// lifetimes are server-side constants (SessionIdleWindow /
-// SessionHardTTL) — this getter now just surfaces whatever value
-// is in the DB / YAML for display, with no production effect.
-func (r *Registry) AccessTokenTTL() time.Duration {
-	return r.getDuration(KeyAuthAccessTokenTTL, func() time.Duration {
-		return DefaultAccessTokenTTL
-	})
-}
-
-// RefreshTokenTTL is retained for backward compat with the admin
-// settings UI. The session model has no refresh — see AccessTokenTTL.
-func (r *Registry) RefreshTokenTTL() time.Duration {
-	return r.getDuration(KeyAuthRefreshTokenTTL, func() time.Duration {
-		return DefaultRefreshTokenTTL
-	})
-}
 
 // PATDefaultTTL is the TTL embedded in a newly minted PAT when the
 // admin didn't supply one explicitly at install-artifact mint time.
@@ -509,17 +502,28 @@ func validate(key, rawJSON string) error {
 	case typeChoice:
 		return validateChoice(d.Options, rawJSON)
 	case typeStringList:
-		var l []string
-		if err := json.Unmarshal([]byte(rawJSON), &l); err != nil {
-			return fmt.Errorf("%w: expected string array: %v", ErrBadValue, err)
-		}
-		for i, s := range l {
-			if s == "" {
-				return fmt.Errorf("%w: list entry %d is empty", ErrBadValue, i)
-			}
-		}
+		return validateList(key, rawJSON)
 	default:
 		return fmt.Errorf("%w: unknown descriptor type %q", ErrBadValue, d.Type)
+	}
+	return nil
+}
+
+func validateList(key, rawJSON string) error {
+	var l []string
+	if err := json.Unmarshal([]byte(rawJSON), &l); err != nil {
+		return fmt.Errorf("%w: expected string array: %v", ErrBadValue, err)
+	}
+	for i, s := range l {
+		if s == "" {
+			return fmt.Errorf("%w: list entry %d is empty", ErrBadValue, i)
+		}
+	}
+	switch key {
+	case KeyPublicAddressSTUNServers:
+		return validateSTUNServers(l)
+	case KeyServerAddresses:
+		return validateAddresses(l)
 	}
 	return nil
 }

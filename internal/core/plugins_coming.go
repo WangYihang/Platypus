@@ -43,6 +43,7 @@ var streamsOfPlugins = []v2pb.StreamType{
 	v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN,
 	v2pb.StreamType_STREAM_TYPE_FILE_READ, v2pb.StreamType_STREAM_TYPE_FILE_SCAN, v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE,
 	v2pb.StreamType_STREAM_TYPE_FILE_WRITE,
+	v2pb.StreamType_STREAM_TYPE_SSH, // refused where a terminal is
 }
 
 // lacksPlugin says that the agent did not do a call, for want of a plugin.

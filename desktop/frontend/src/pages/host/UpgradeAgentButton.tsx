@@ -2,7 +2,6 @@ import { useState } from "react";
 
 import { useAgentUpgradeMutation } from "./useAgentUpgrade";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import RC1AgentNote from "../fleet/RC1AgentNote";
 import { HostActionButton } from "./HostContext";
 import { OthersAtWork } from "./work/later";
 import { compareVersions } from "./plugins/pluginVersions";
@@ -61,7 +60,6 @@ export function UpgradeAgentButton({
                         {t("host:upgrade.what")}
                         {t("common:space")}
                         {currentVersion ? t("host:upgrade.current", { version: currentVersion }) : t("host:upgrade.currentUnknown")}
-                        <RC1AgentNote builds={[currentVersion]} />
                     </>
                 }
                 confirmLabel={t("host:upgrade.do")}

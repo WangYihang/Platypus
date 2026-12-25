@@ -702,6 +702,16 @@ export class Operations {
     }
 
     /**
+     * Find where files belong that you drop on your terminal or desktop
+     * The folder of the shell in front of the terminal, or the download folder of who is
+     * signed in at the desktop. Only for the sign-in that opened it: guests cannot. Upload with fs_upload_start, with
+     * folder, name and drop_ticket. Needs files:write.
+     */
+    dropPlace(pid: string, id: string): Promise<t.DropPlacesJSON> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/shared/${encodeURIComponent(id)}/drop`);
+    }
+
+    /**
      * Turn a plugin on or off
      * A plugin that is off stays installed. Needs plugins:manage.
      */
@@ -751,14 +761,6 @@ export class Operations {
      */
     exchangeCliCode(body: t.ExchangeCLICodeRequest): Promise<t.ExchangeCLICodeResponse> {
         return this.#http.json("POST", `/api/v1/auth/cli-codes/exchange`, { body });
-    }
-
-    /**
-     * Exchange secret for token
-     * First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
-     */
-    exchangeToken(body: t.TokenRequest): Promise<t.TokenResponse> {
-        return this.#http.json("POST", `/api/v1/auth/token`, { body });
     }
 
     /**
@@ -1493,10 +1495,25 @@ export class Operations {
 
     /**
      * Get server info
-     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. Intended for 1 Hz status-bar polling.
+     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.
      */
     getServerInfo(): Promise<t.ServerInfoResponse> {
         return this.#http.json("GET", `/api/v1/info`);
+    }
+
+    /**
+     * Get the disks of the server and what takes the space
+     * The disks that the server writes to, with their free space, and the sizes of what is in
+     * its data directory, which can be a minute old. With several servers they are of the one that
+     * answers. Needs admin:settings.
+     */
+    getServerStorage(): Promise<t.ServerStorage> {
+        return this.#http.json("GET", `/api/v1/admin/storage`);
+    }
+
+    /** Read whether ssh is on in a project */
+    getSshPolicy(pid: string): Promise<t.SshPolicyResponse> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_policy`);
     }
 
     /**
@@ -1646,7 +1663,8 @@ export class Operations {
     /**
      * Create an install link
      * Answers commands to paste on a host: they download the agent, install it
-     * and enroll it. The link is shown only this once. Needs hosts:enroll.
+     * and enroll it. The link is shown only this once. Needs hosts:enroll,
+     * and admin:settings for a server_endpoint that is new to the server, which then remembers it.
      */
     issueInstallArtifact(pid: string, body: t.IssueInstallRequest): Promise<t.IssueInstallResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/install-artifacts`, { body });
@@ -2620,6 +2638,24 @@ export class Operations {
     }
 
     /**
+     * Open an SSH connection to a host
+     * A WebSocket that speaks SSH in binary messages, with the agent as the SSH server.
+     * It is what "platypus-cli ssh proxy" gives to ssh, scp, rsync and editors. SSH asks
+     * for no key and no password. Shells, commands and files are those of the user that
+     * the role of the caller names on the host. Ports can be forwarded to localhost of
+     * the host only.
+     * Close codes: 1000 it ended, 1012 the server restarts, 4002 the agent connected
+     * again, 4003 the connection to the host was lost, 4004 the access ended, with the
+     * reason "turned_off" if a project admin turned ssh off.
+     * The activity log has the connection, each command, and that a shell, files or a port
+     * were opened. What has a terminal is recorded if the server records terminals; if
+     * the recording cannot begin, it does not start. Needs hosts:exec.
+     */
+    openSsh(pid: string, agentId: string, query?: OpenSshQuery): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/ssh/ws`, { query });
+    }
+
+    /**
      * Open a tunnel
      * Forwards ports through a host. The answer has a code that connects the
      * tunnel once, within a minute, at /api/v1/tunnels/{id}/ws. Needs tunnels:open.
@@ -3391,6 +3427,14 @@ export class Operations {
     }
 
     /**
+     * Turn ssh on or off in a project
+     * Off ends the open connections. It is on by default. Needs projects:settings.
+     */
+    setSshPolicy(pid: string, body: t.SshPolicyRequest): Promise<t.SshPolicyResponse> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_policy`, { body });
+    }
+
+    /**
      * Change the port forwarding settings of a project
      * Replaces the switch and the targets, also for open tunnels. A target is
      * ports with an address range (10.0.3.0/24:443,8000-8100), a name
@@ -3528,6 +3572,15 @@ export class Operations {
      */
     topology(pid: string): Promise<t.TopologySnapshot> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/topology`);
+    }
+
+    /**
+     * Get how a project's hosts were connected
+     * The links of the hosts in a time, with the way that each took. Needs
+     * hosts:read.
+     */
+    topologyHistory(pid: string, query?: TopologyHistoryQuery): Promise<t.TopologyHistory> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/topology/history`, { query });
     }
 
     /**
@@ -4196,7 +4249,7 @@ export interface ListAlertsQuery {
     state?: string;
     /** only these severities, separated by commas: critical, high, medium, low, info */
     severity?: string;
-    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed */
+    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed */
     kind?: string;
     /** only alerts about this host */
     host_id?: string;
@@ -5034,6 +5087,12 @@ export interface OpenDesktopQuery {
     certificate?: string;
 }
 
+/** What openSsh can be asked for. */
+export interface OpenSshQuery {
+    /** The user that was given to ssh. Another one than the role decides is refused */
+    user?: string;
+}
+
 /** What pluginLogs can be asked for. */
 export interface PluginLogsQuery {
     /** Only this many of the newest entries; 0 for all */
@@ -5188,6 +5247,14 @@ export interface SearchSshKeysQuery {
 export interface StopContainerQuery {
     /** Stop it even if that deletes it */
     delete?: boolean;
+}
+
+/** What topologyHistory can be asked for. */
+export interface TopologyHistoryQuery {
+    /** RFC3339; default: a day before to */
+    from?: string;
+    /** RFC3339; default: now. At most 400 days after from */
+    to?: string;
 }
 
 /** What unexpectProblem can be asked for. */

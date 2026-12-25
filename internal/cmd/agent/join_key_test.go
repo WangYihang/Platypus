@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,5 +77,31 @@ func TestLeaveJoinKey(t *testing.T) {
 	}
 	if k, err := readJoinKey(&options.Options{}, dir); k != nil || err != nil {
 		t.Errorf("after it joined: %v, %v", k, err)
+	}
+}
+
+// An agent that stopped takes the address of the key, as of an install command,
+// and tries those it knows after it.
+func TestJoinAgainTakesTheAddress(t *testing.T) {
+	key := testJoinKey(t)
+	dir := enrolledDir(t, key.ServerKey)
+	if err := os.WriteFile(filepath.Join(dir, serversFile), []byte("old.test:443\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		server string
+		want   []string
+	}{
+		{"", []string{"old.test:443"}},
+		{"new.test:443", []string{"new.test:443", "old.test:443"}},
+	} {
+		key.Server = c.server
+		opts := &options.Options{DataDir: dir, JoinKey: key.Text()}
+		if err := joinFirst(t.Context(), slog.New(slog.DiscardHandler), opts, dir); err != nil {
+			t.Fatal(err)
+		}
+		if got := knownServers(slog.New(slog.DiscardHandler), opts, dir).all(); !slices.Equal(got, c.want) {
+			t.Errorf("with %q it tries %q, want %q", c.server, got, c.want)
+		}
 	}
 }

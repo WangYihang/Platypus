@@ -22,12 +22,15 @@ const (
 	EventPluginUpgraded         = "plugin.upgraded"
 	EventEnrollmentTokenCreated = "enrollment_token.created"
 	EventInspectionEnded        = "inspection.ended"
+	// EventServerDiskLow is only for channels of the server.
+	EventServerDiskLow = "server.disk_low"
 )
 
 // ChannelEvents lists them.
 var ChannelEvents = []string{
 	EventHostPending, EventHostApproved, EventBulkTaskEnded, EventTerminalOpened,
 	EventPluginInstalled, EventPluginUpgraded, EventEnrollmentTokenCreated, EventInspectionEnded,
+	EventServerDiskLow,
 }
 
 // maxMessageEvents is how many events a message has. The next ones follow
@@ -37,8 +40,8 @@ const maxMessageEvents = 50
 // ChannelEvent is an event in a message.
 type ChannelEvent struct {
 	ID string // the same for every channel and attempt
-	// ProjectID is "" for one of an older server, which is of the project of
-	// its channel.
+	// ProjectID is "" for one of the server itself, and for one of an older
+	// server, which is of the project of its channel.
 	ProjectID string
 	Event     string
 	At        int64 // Unix milliseconds
@@ -60,6 +63,7 @@ type EventData struct {
 	Token     *EventToken  `json:"token,omitempty"`
 
 	Inspection *EventInspection `json:"inspection,omitempty"`
+	Disk       *EventDisk       `json:"disk,omitempty"`
 }
 
 // EventActor is who did it: a "user", also with an access token, an
@@ -115,6 +119,15 @@ type EventInspection struct {
 	Fixed       int `json:"fixed"`
 }
 
+// EventDisk is a disk that the server writes to.
+type EventDisk struct {
+	// Path is a directory of the server on it.
+	Path       string `json:"path"`
+	Level      string `json:"level"` // low or critical
+	FreeBytes  uint64 `json:"free_bytes"`
+	TotalBytes uint64 `json:"total_bytes"`
+}
+
 // activityEvent returns the event that an activity row stands for, "" for
 // none. Its data lack the names, and the host is only its agent.
 func activityEvent(a *Activity) (event string, data EventData, agentID string) {
@@ -129,7 +142,7 @@ func activityEvent(a *Activity) (event string, data EventData, agentID string) {
 		return "", data, ""
 	}
 	switch a.Action {
-	case "shell.open":
+	case "shell.open", "ssh.shell":
 		return EventTerminalOpened, data, a.TargetID
 	case "plugin.install", "plugin.upgrade":
 		event, data.Plugin = pluginEvent(a)
@@ -324,6 +337,21 @@ func noteInspection(ctx context.Context, tx *sql.Tx, runID string, at time.Time)
 			data.Actor, err = userActor(ctx, tx, run.StartedBy)
 		}
 		return data, err
+	})
+}
+
+// NoteDisks tells the channels of the server of disks that get full, and stores
+// told as StateDisksTold.
+func (db *DB) NoteDisks(ctx context.Context, told any, disks []EventDisk, at time.Time) error {
+	return inTx(ctx, db.DB, func(tx *sql.Tx) error {
+		for _, d := range disks {
+			if err := noteEvent(ctx, tx, "", EventServerDiskLow, at, func() (EventData, error) {
+				return EventData{Actor: EventActor{Type: "system"}, Disk: &d}, nil
+			}); err != nil {
+				return err
+			}
+		}
+		return setState(ctx, tx, StateDisksTold, told)
 	})
 }
 

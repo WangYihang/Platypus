@@ -38,6 +38,7 @@ The hosts, users and findings in the pictures are examples.
 - [Inspections](./docs/inspections.md): a set of checks for many hosts, with the results of each run kept
 - [Alerts](./docs/alerts.md) by Slack, Telegram, email, phone push or webhook
 - [Bulk actions](./docs/hosts.md#bulk-actions) on many hosts: commands, [saved scripts](./docs/scripts.md) by hand or on a schedule, [updates](./docs/inventory/software.md#installing-updates), agent upgrades and plugins
+- [Your own SSH tools](./docs/ssh-tools.md): `ssh`, `scp`, `rsync` and VS Code, without an SSH server on the host
 - [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, or to [all of that network as with a VPN](./docs/port-forwarding.md#a-whole-network-as-with-a-vpn), and [hosts that reach the server only through another host](./docs/hosts-behind-hosts.md)
 - The [remote desktop](./docs/remote-desktop.md) of a host in the browser, over RDP or VNC
 - [Plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { toast } from "sonner";
@@ -24,6 +24,8 @@ import { tellPaneSize } from "@/terminal/paneSize";
 import { useTerminals } from "../terminal/terminals";
 import { xtermTheme } from "../terminal/theme";
 import { useTransfers } from "../terminal/useTransfers";
+import DropZone from "@/drop/DropZone";
+import { findPlace } from "@/drop/place";
 import { followGuests } from "@/share/owner";
 import { t } from "@/i18n";
 
@@ -39,6 +41,8 @@ interface Props {
     // shell is the shell to start ("" or omitted = the server's per-OS
     // default, see lib/terminalShells).
     shell?: string;
+    // The name of the host.
+    host: string;
     // The ID of the container to start it in, instead of the host itself.
     container?: string;
     // The host cannot start a shell yet. What is typed is kept until then.
@@ -58,11 +62,13 @@ function gate() {
 // One <Terminal> per open session tab. Owns the xterm instance and the
 // underlying termID returned from OpenTerminal; reroutes Wails events to
 // xterm.write() and xterm.onData → SendTerminalInput.
-export default function Terminal({ projectID, sessionHash, shellId, focus, shell = "", container = "", waits = false, onShellStarted, onClose }: Props) {
+export default function Terminal({ projectID, sessionHash, shellId, focus, host, shell = "", container = "", waits = false, onShellStarted, onClose }: Props) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const xtermRef = useRef<Xterm | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
     const termIDRef = useRef<string>("");
+    // The server's ID of it.
+    const openID = useRef("");
     // onClose is forwarded through a ref so re-renders that only change the
     // callback identity (e.g. parent state updates) don't re-run the xterm
     // setup effect and tear down the WebSocket.
@@ -74,7 +80,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
     useEffect(() => {
         onShellStartedRef.current = onShellStarted;
     }, [onShellStarted]);
-    const { panel, onMessage: onTransfer, stop: stopTransfer } = useTransfers(() => xtermRef.current?.focus());
+    const { panel, onMessage: onTransfer, stop: stopTransfer, choose: giveToTransfer } = useTransfers(() => xtermRef.current?.focus());
 
     const [ready] = useState(gate);
     useEffect(() => {
@@ -219,6 +225,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                     const { id: shareID, screen } = message;
                     if (screen) void snapshot?.screenOf(xterm).then((data) => SendTerminalScreen(id, screen, data));
                     if (shareID) {
+                        openID.current = shareID;
                         import("../terminal/snapshot").then((loaded) => (snapshot = loaded)).catch(() => {}); // the guest is told that it is not there
                         unfollow = followGuests(shareID, (share) => useTerminals.getState().setShare(shellId, share));
                     }
@@ -269,13 +276,16 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
         if (focus > 0) xtermRef.current?.focus();
     }, [focus]);
 
+    const findDropPlace = useCallback(() => findPlace(projectID, openID.current), [projectID]);
+    const back = useCallback(() => xtermRef.current?.focus(), []);
+
     return (
-        <div className="relative size-full">
+        <DropZone id={shellId} projectId={projectID} host={host} find={findDropPlace} give={giveToTransfer} onLeave={back}>
             <div
                 ref={containerRef}
                 style={{ height: "100%", width: "100%", background: palette.main }}
             />
             {panel}
-        </div>
+        </DropZone>
     );
 }

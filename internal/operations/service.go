@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/datadisk"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/hostuser"
 	"github.com/WangYihang/Platypus/internal/logfwd"
@@ -50,6 +51,8 @@ type Deps struct {
 	Tunnels *Tunnels
 	// Desktops are the open desktops of this replica. Nil disables them.
 	Desktops *Desktops
+	// SSH are the open SSH connections of this replica. Nil disables them.
+	SSH *SSHHosts
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
@@ -144,6 +147,9 @@ type Deps struct {
 	// Backups makes backups of the server from the web UI. Nil makes those
 	// operations unavailable.
 	Backups *ServerBackups
+	// Disks are those the server writes to. Nil makes asking for them
+	// unavailable.
+	Disks *datadisk.Disks
 	// Restores takes a backup that a new server restores. Nil refuses those
 	// operations.
 	Restores *backup.Incoming
@@ -196,6 +202,7 @@ type Service struct {
 	uploads     *FileUploads
 	tunnels     *Tunnels
 	desktops    *Desktops
+	ssh         *SSHHosts
 	jobs        HostJobCanceller
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
@@ -242,11 +249,14 @@ type Service struct {
 	settings         *settings.Registry
 	agentLinks       AgentLinkDeps
 	backups          *ServerBackups
+	disks            *datadisk.Disks
 	restores         *backup.Incoming
 	chain            []Interceptor
 	specs            []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
+	// started is since when this server runs.
+	started time.Time
 
 	ListProjects *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts    *Op[ListHostsRequest, ListHostsResult]
@@ -276,6 +286,7 @@ type Service struct {
 	FsScan         *Op[HostFilesRequest, HostFiles]
 	FsUpload       *Op[HostFilesRequest, HostFiles]
 	FsPreviewToken *Op[HostFilesRequest, HostGrant]
+	DropPlace      *Op[DropRequest, DropPlaces]
 
 	// What uses the space of a file system.
 	GetHostDiskSpace    *Op[HostDiskSpaceRequest, HostDiskSpace]
@@ -315,9 +326,11 @@ type Service struct {
 	GetControlProof    *Op[GetHostRequest, ControlProofResult]
 	RotateControlProof *Op[GetHostRequest, ControlProofResult]
 
-	Topology    *Op[ProjectRequest, TopologyResult]
-	LinkTraffic *Op[ProjectRequest, LinkTrafficResult]
-	HostMetrics *Op[HostMetricsRequest, HostMetrics]
+	Topology *Op[ProjectRequest, TopologyResult]
+	// TopologyHistory is in ops_topology_history.go.
+	TopologyHistory *Op[TopologyHistoryRequest, TopologyHistoryResult]
+	LinkTraffic     *Op[ProjectRequest, LinkTrafficResult]
+	HostMetrics     *Op[HostMetricsRequest, HostMetrics]
 
 	UpgradeAgent      *Op[UpgradeAgentRequest, UpgradeOutcome]
 	UpgradeSummary    *Op[ProjectRequest, UpgradeSummary]
@@ -548,12 +561,16 @@ type Service struct {
 	OpenDesktop      *Op[DesktopRequest, Desktop]
 	GetDesktopPolicy *Op[ProjectRequest, DesktopPolicyView]
 	SetDesktopPolicy *Op[SetDesktopPolicyRequest, DesktopPolicyView]
-	OpenTunnel       *Op[OpenTunnelRequest, NewTunnel]
-	ConnectTunnel    *Op[ConnectTunnelRequest, Tunnel]
-	ListTunnels      *Op[ProjectRequest, TunnelList]
-	EndTunnel        *Op[TunnelRequest, Done]
-	GetTunnelPolicy  *Op[ProjectRequest, TunnelPolicyView]
-	SetTunnelPolicy  *Op[SetTunnelPolicyRequest, TunnelPolicyView]
+
+	OpenSSH         *Op[SSHRequest, SSH]
+	GetSSHPolicy    *Op[ProjectRequest, SSHPolicyView]
+	SetSSHPolicy    *Op[SetSSHPolicyRequest, SSHPolicyView]
+	OpenTunnel      *Op[OpenTunnelRequest, NewTunnel]
+	ConnectTunnel   *Op[ConnectTunnelRequest, Tunnel]
+	ListTunnels     *Op[ProjectRequest, TunnelList]
+	EndTunnel       *Op[TunnelRequest, Done]
+	GetTunnelPolicy *Op[ProjectRequest, TunnelPolicyView]
+	SetTunnelPolicy *Op[SetTunnelPolicyRequest, TunnelPolicyView]
 
 	GetRelayPolicy *Op[ProjectRequest, RelayPolicy]
 	SetRelayPolicy *Op[SetRelayPolicyRequest, RelayPolicy]
@@ -715,6 +732,8 @@ type Service struct {
 	UnlockRestore     *Op[UnlockRestoreRequest, backup.IncomingStatus]
 	ConfirmRestore    *Op[RestoreRequest, backup.IncomingStatus]
 	CancelRestore     *Op[RestoreRequest, Done]
+	// ops_server_storage.go.
+	GetServerStorage *Op[SettingsRequest, ServerStorage]
 	// ops_new_version.go.
 	GetNewVersion  *Op[SettingsRequest, NewVersion]
 	HideNewVersion *Op[HideNewVersionRequest, Done]
@@ -732,14 +751,14 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), hostActs: d.HostActs, limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
+		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, ssh: d.SSH, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
@@ -753,6 +772,7 @@ func New(d Deps) *Service {
 	s.registerFiles()
 	s.registerFileRPCs()
 	s.registerFileStreams()
+	s.registerDropPlace()
 	s.registerDiskSpace()
 	s.registerLogSearch()
 	s.registerTransfers()
@@ -812,6 +832,7 @@ func New(d Deps) *Service {
 	s.registerShared()
 	s.registerDesktops()
 	s.registerTunnels()
+	s.registerSSH()
 	s.registerRelay()
 	s.registerJoinKeys()
 	s.registerRecordings()

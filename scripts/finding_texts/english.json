@@ -1198,8 +1198,17 @@
         "direct_again": {
             "text": "The host reaches the server directly again."
         },
+        "disk_filling": {
+            "text": "Disk {{disk}} will be full around {{date}}"
+        },
         "disk_full": {
             "text": "Disk {{disk}} is {{percent}}% full"
+        },
+        "disk_growth": {
+            "text": "{{percent}}% used, and {{points}} percentage points more each day over the last {{days}} days."
+        },
+        "disk_not_filling": {
+            "text": "At {{percent}}%, and no longer expected to be full soon."
         },
         "down_to": {
             "text": "Down to {{percent}}%."

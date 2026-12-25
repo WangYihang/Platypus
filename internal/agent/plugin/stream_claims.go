@@ -62,6 +62,12 @@ func (r *Registry) StreamClaim(t v2pb.StreamType) (claim StreamClaim, ok bool) {
 	return StreamClaim{}, false
 }
 
+// HasTerminals reports whether a plugin gives this host terminals.
+func (r *Registry) HasTerminals() bool {
+	_, ok := r.StreamClaim(v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN)
+	return ok
+}
+
 // DispatchStream gives a stream to the plugin that claims its type. It returns
 // false if there is none; with true, the error is that of the plugin or its
 // dispatch.

@@ -16,6 +16,7 @@ features:
   file-integrity: { title: 发现重要文件的变化, reads: sys-files-read 读取账号、sudo、SSH、PAM、定时任务、服务和管理员添加的路径。密码文件和私钥的内容不会离开主机。 }
   reboot: { title: 主机重启后自动启动 agent, reads: "/etc/cron.d 中的一个 @reboot 任务，用来启动已安装的 agent。没有 cron 服务时不起作用。" }
   terminal: { title: 打开网页终端, reads: 主机上的交互式 shell，可以调整窗口大小。主机上装有 lrzsz 软件包时，可以用 sz 和 rz 传文件。 }
+  ssh-tools: { title: 使用自己的 ssh、scp 和 VS Code, reads: 每次连接都由 agent 提供 SSH 服务，使用的用户与终端相同。在网络上只能访问主机自己的端口。 }
   exec: { title: 执行命令, reads: 在一台或多台主机上执行一条命令，并显示退出码和输出。 }
   files: { title: 浏览和传输文件, reads: 列出、读取、写入、上传、下载、重命名和删除文件，权限与运行 agent 的用户相同。上传超过 8 MiB 的文件时，支持断线续传。 }
   host-info: { title: 查看系统信息 }
@@ -72,6 +73,7 @@ limits:
   sys-security: [检查项是为 Linux 编写的。在 macOS 上，读取 /proc 或 /sys 的检查项不会返回任何内容。, 所有检查项读取的均为 Linux 路径。]
   sys-services-darwin: [只能控制系统域的任务，不能控制用户的任务。]
   terminal: [使用 ConPTY，需要 Windows 10 1809 或 Server 2019。不能使用 sz 和 rz。]
+  ssh-tools: [已实现，尚未测试。, shell 是 PowerShell。rsync 需要自己安装。指定了主机用户的角色会被拒绝。]
   usage: [没有平均负载。]
   upgrade: [只有作为服务运行的 agent 才能自动升级，安装命令会把它设为服务。手动启动的 agent 会拒绝升级。]
   file-caps: [文件的 capabilities 是 Linux 的功能。]

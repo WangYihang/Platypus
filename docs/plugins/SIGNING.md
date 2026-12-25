@@ -37,14 +37,10 @@ changed, with the same key:
 `scripts/task plugins:index -- -check` verifies the index that is there, without
 the key.
 
-## Signatures from before
+## Signatures over the wasm only
 
-Up to v2.0.0-rc.1 a signature did not cover `plugin.yaml`. The server, the
-agent and the CLI refuse to install such a plugin (#568). Hosts keep the
-unchanged plugins they have with the old signature. Those run on, also after a
-restart or after somebody turns them off and on.
-
-So never commit a bundle that is signed the old way: the server would leave it
+The server, the agent and the CLI refuse a plugin whose signature does not
+cover `plugin.yaml` (#568). So never commit such a bundle: the server would leave it
 out. `TestPrebuiltPackagesVerify` finds it. The server's log says how many it
 leaves out when the first host connects.
 

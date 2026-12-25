@@ -123,6 +123,10 @@ type UploadStart struct {
 	Size     int64
 	Mkdirs   bool
 	Replace  bool
+	// Again is an upload that has ended, for the same file as the same user: Path
+	// and Dropped are then those of it.
+	Again string
+	storage.Dropped
 }
 
 func (m *FileUploads) checkStart(ctx context.Context, files *HostFiles, userID string, req *UploadStart) error {
@@ -157,6 +161,13 @@ func uploadDBError(err error) error {
 // Start opens an upload on the host. The agent comes first: if the
 // server stops in between, the agent deletes the empty file by itself.
 func (m *FileUploads) Start(ctx context.Context, files *HostFiles, userID string, req UploadStart) (*UploadStatus, error) {
+	if err := m.startAgain(ctx, files.Host, userID, &req); err != nil {
+		return nil, err
+	}
+	files, err := files.asDropped(&req.Dropped)
+	if err != nil {
+		return nil, err
+	}
 	if err := m.checkStart(ctx, files, userID, &req); err != nil {
 		return nil, err
 	}
@@ -164,12 +175,12 @@ func (m *FileUploads) Start(ctx context.Context, files *HostFiles, userID string
 		ID: req.ID, ProjectID: files.Host.ProjectID, HostID: files.Host.ID, UserID: userID,
 		Direction: storage.TransferDirectionUpload, Kind: storage.TransferKindFile,
 		PathsJSON: TransferPath(req.Path), Status: storage.TransferStatusRunning,
-		TotalBytes: req.Size, StartedAt: m.now().UTC(),
+		TotalBytes: req.Size, StartedAt: m.now().UTC(), Dropped: req.Dropped,
 	}
 	keep := m.policy.UploadKeep()
-	_, err := uploadStep(ctx, files, &v2pb.FileUploadRequest{UploadId: ft.ID, Step: &v2pb.FileUploadRequest_Open{
+	_, err = uploadStep(ctx, files, &v2pb.FileUploadRequest{UploadId: ft.ID, Step: &v2pb.FileUploadRequest_Open{
 		Open: &v2pb.FileUploadOpen{Path: req.Path, Size: req.Size, PartSize: UploadPartSize,
-			Mkdirs: req.Mkdirs, Replace: req.Replace, KeepSeconds: int64(keep / time.Second)},
+			Mkdirs: req.Mkdirs, Replace: req.Replace, Exact: req.Exact, KeepSeconds: int64(keep / time.Second)},
 	}})
 	if err != nil {
 		return nil, m.startFailed(ctx, files, ft, err)
@@ -294,6 +305,9 @@ func (m *FileUploads) Part(ctx context.Context, files *HostFiles, userID string,
 	if err != nil {
 		return nil, err
 	}
+	if files, err = files.asDropped(&ft.Dropped); err != nil {
+		return nil, err
+	}
 	if u.State != storage.UploadOpen || p.Offset != u.Received || !strings.EqualFold(p.Chain, u.Chain) || u.Received >= ft.TotalBytes {
 		return nil, wrongPosition(ft, u)
 	}
@@ -379,6 +393,9 @@ func (m *FileUploads) Finish(ctx context.Context, files *HostFiles, userID, id s
 	}
 	if u.Received != ft.TotalBytes {
 		return nil, wrongPosition(ft, u)
+	}
+	if files, err = files.asDropped(&ft.Dropped); err != nil {
+		return nil, err
 	}
 	chain, err := hex.DecodeString(u.Chain)
 	if err != nil {

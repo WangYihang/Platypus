@@ -32,7 +32,7 @@ func TestEnds(t *testing.T) {
 		{"cut off", onChannel(mcsFromDesktop, shared(dataEnd, 0, []byte{1})), errShort},
 	} {
 		for _, recorded := range []bool{true, false} {
-			s := NewSession(endless{nil, io.Discard}, nil, nil)
+			s := NewSession(endless{nil, io.Discard}, nil, "", nil)
 			if recorded {
 				s.Record(&watcher{t: t})
 			}

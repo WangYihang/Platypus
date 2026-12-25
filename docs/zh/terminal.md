@@ -73,6 +73,9 @@ Windows 上的终端使用 ConPTY，需要 Windows 10 1809 或 Windows Server 20
 会有一条 `shell.unrecorded`。如果之后服务端有一段时间无法写入，播放器的时间轴上会标出缺少内容的位置，录像的
 详细信息里会写明缺了多久。
 
+[自己的 `ssh`](ssh-tools.md) 打开的 shell 也会录像，规则相同。
+[不会录像的内容](ssh-tools.md#哪些会录像哪些不会)有：VS Code、`scp` 和不带终端的命令。
+
 ### 输入的内容
 
 输入的内容里可能有终端没有显示的密码，所以它有单独的权限 `recordings:read-input`。默认只有 Admin 有这个权限，
@@ -83,6 +86,10 @@ Windows 上的终端使用 ConPTY，需要 Windows 10 1809 或 Windows Server 20
 每次查看输入的内容，不管是播放还是下载，都会以 `recording.input_read` 记入活动日志，被拒绝的也一样。其他人只能看到屏幕内容。
 
 在 API 里，`GET .../recordings/{id}/cast` 对所有人都只返回屏幕内容，`GET .../recordings/{id}/cast_with_input` 返回完整的文件。
+
+## 拖入文件
+
+把文件或文件夹拖到终端上，就会传到 shell 当前所在的文件夹。详见[拖入文件](transfers.md#拖入文件)。
 
 ## 用 rz 和 sz 传文件
 

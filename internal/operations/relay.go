@@ -123,7 +123,7 @@ func (s *Service) lookAtRelays(ctx context.Context, projectID string) (*storage.
 func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session, seen string) {
 	var said storage.RelayReport
 	if l.relay != nil {
-		said.Addrs, said.Next = relayReported(l.relay, seen)
+		said.Addrs, said.Next = l.reported(seen)
 		said.Refuses = l.relay.Refuses
 	}
 	if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, said, time.Now()); err != nil && ctx.Err() == nil {
@@ -197,7 +197,7 @@ func (r *relayTold) tell(ctx context.Context) error {
 	}
 	hosts := relayHostsFor(p, r.l.agent.AgentID, r.addrs)
 	if r.sent == nil || !proto.Equal(r.sent, hosts) {
-		if err := sendRelayHosts(r.sess, hosts); err != nil {
+		if err := sendFrame(r.sess, v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS, hosts); err != nil {
 			return err
 		}
 	}
@@ -208,14 +208,15 @@ func (r *relayTold) tell(ctx context.Context) error {
 	return nil
 }
 
-func sendRelayHosts(sess *link.Session, hosts *v2pb.RelayHosts) error {
-	st, err := core.Streams(sess, authz.AsAgent()).OpenContext(context.Background(), v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS, nil, "")
+// sendFrame opens a stream of type t, whose content is m.
+func sendFrame(sess *link.Session, t v2pb.StreamType, m proto.Message) error {
+	st, err := core.Streams(sess, authz.AsAgent()).OpenContext(context.Background(), t, nil, "")
 	if err != nil {
 		return err
 	}
 	defer func() { _ = st.Close() }()
 	defer time.AfterFunc(relaySendIn, func() { _ = st.Close() }).Stop()
-	return link.WriteFrame(st, hosts)
+	return link.WriteFrame(st, m)
 }
 
 // enrollThrough gives an install command a ticket for the hosts that carry
@@ -234,6 +235,16 @@ func (s *Service) enrollThrough(ctx context.Context, projectID, downloadID strin
 		return nil, err
 	}
 	return t, nil
+}
+
+// reported is relayReported of what this agent said. That it is behind itself
+// counts as not said.
+func (l *AgentLink) reported(seen string) (addrs []string, next string) {
+	said := *l.relay
+	if said.Next == l.agent.AgentID {
+		said.Next = ""
+	}
+	return relayReported(&said, seen)
 }
 
 // relayReported returns what is to be believed of an agent's word, as others

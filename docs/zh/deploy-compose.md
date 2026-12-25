@@ -6,7 +6,7 @@
 
 | 服务 | Profile | 对外端口 | 用途 |
 |---|---|---|---|
-| `platypus-server` | 始终运行 | `${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}` | 网页界面、API、agent 连接、安装脚本（TLS） |
+| `platypus-server` | 始终运行 | `${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}`，TCP 和 UDP | 网页界面、API、agent 连接、安装脚本（TLS）；UDP 只用来告诉 agent [主机的公网地址](hosts.md#公网地址) |
 | `prometheus`、`loki`、`tempo`、`pyroscope` | `observability` | 无 | 指标、日志、链路追踪、性能剖析 |
 | `grafana` | `observability` | `127.0.0.1:${GRAFANA_PORT:-3000}` | 仪表盘 |
 | `caddy` | `proxy` | `80`、`443` | 用公开受信任的证书提供 TLS |
@@ -195,7 +195,7 @@ secrets:
    docker compose up -d --wait
    ```
 
-4. [升级 agent](upgrading.md#升级-agent)。v2.0.0-rc.1 的 agent 必须在注册后 30 天内升级。
+4. [升级 agent](upgrading.md#升级-agent)。
 
 升级就是一次重启。Compose 只运行一个服务端，没有别的可以接替，所以新容器启动期间会中断几秒。
 执行 `docker compose up` 时，旧容器收到 SIGTERM，最多用 `PLATYPUS_SHUTDOWN_GRACE`（20 秒）收尾：
@@ -275,7 +275,10 @@ PLATYPUS_EXTERNAL_ADDR=platypus.example.com:443
 PLATYPUS_BIND=127.0.0.1        # the server's own port stays private
 ```
 
-修改以后生成的安装命令会使用新地址。用旧地址注册的 agent 需要重新安装。
+Caddy 不转发 UDP 443，所以 agent 只能根据连接（需要按下文设置可信代理）或通过网站得到
+[公网地址](hosts.md#公网地址)。
+
+修改以后生成的安装命令会使用新地址。已有的 agent 见[服务端的地址变更](#服务端的地址变更)。
 
 服务端默认不信任任何代理的 `X-Forwarded-For` 请求头。所以有 Caddy 时，所有请求看起来都来自 Caddy 的地址，
 登录限速和活动日志无法区分不同的客户端。要记录客户端的真实地址，在覆盖文件里给 Caddy 指定一个 Compose
@@ -304,3 +307,12 @@ PLATYPUS_BIND=127.0.0.1
 Caddy 在 Compose 网络内用 TLS 连接服务端，证书是服务端自己签的，Caddy 不验证它
 （`deploy/compose/config/Caddyfile`）。如果这一段不想用 TLS，在覆盖文件里给服务端设置
 `PLATYPUS_LISTEN_PLAIN: "1"`，并把 `reverse_proxy` 的目标改成 `http://platypus-server:9443`。
+
+## 服务端的地址变更
+
+1. 把 `.env` 里的 `PLATYPUS_EXTERNAL_ADDR` 改为新的 `host:port`，然后执行 `docker compose up -d`。旧地址仍然有效。
+2. 把新地址告诉 agent，见[服务端的地址变更](agent-link.md#服务端的地址变更)。
+
+如果省略第一步，用新地址打开网页界面时，会询问管理员是否使用该地址。对 agent 和安装命令而言，这样已经足够。
+
+每次启动 `cloudflared`，Cloudflare 快速隧道的名称都会变化。请使用命名隧道，或者为服务端配置第二个地址，使主机保持连接。

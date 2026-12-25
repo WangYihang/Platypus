@@ -69,6 +69,7 @@ could then read the token.
 | `exec` | [Run a command](#run-a-command) on one host or many |
 | `cp` | [Copy files](#copy-files) |
 | `terminal HOST` | [Open a terminal](#open-a-terminal) |
+| `ssh setup` | [Use your own `ssh`, `scp`, `rsync` and VS Code](ssh-tools.md) |
 | `task list`, `show`, `follow`, `cancel`, `retry` | What runs on many hosts |
 | `alert list`, `show`, `ack`, `take` | [Alerts](alerts.md) |
 | `problem list` | What is broken on hosts now |
@@ -167,7 +168,8 @@ is turned on.
 `--container shop-web` opens it [in a container](inventory/software.md#container-terminal) of the
 host, by its name or full ID: `bash`, or else `sh`.
 
-`sz` and `rz` do not work in it: use `cp`.
+`sz` and `rz` do not work in it: use `cp`. To work with your own `ssh`, `scp` or VS Code
+instead, run [`platypus-cli ssh setup`](ssh-tools.md) once.
 
 ## In scripts
 

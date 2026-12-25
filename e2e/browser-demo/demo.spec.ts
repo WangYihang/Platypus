@@ -47,8 +47,10 @@ test("shows a file that was uploaded in the terminal", async ({ page, demo }) =>
         return data;
     });
     for (const event of ["dragenter", "dragover", "drop"]) await files.getByText("Modified").dispatchEvent(event, { dataTransfer: dropped });
-    await expect(files.getByText("hello.txt")).toBeVisible();
-    await page.getByTestId("transfers-drawer").getByRole("button", { name: "Close" }).click();
+    await expect(files.getByRole("table").getByText("hello.txt")).toBeVisible();
+    const upload = page.getByRole("dialog", { name: "Upload files" });
+    await expect(upload.getByText("Uploaded to /home")).toBeVisible();
+    await upload.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Open terminal", exact: true }).click();
     await expect(page.locator(".xterm-rows")).toContainText("root@web-01:~#");
     await command(page, "cat /home/hello.txt");
@@ -190,11 +192,11 @@ const PAGES = [
     "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "alerts/rules", "alerts/channels", "alerts/mutes", "vulnerabilities", "inventory/vulnerabilities", "hosts/host-ci-01/info", "hosts/host-db-02/hardware",
     ...["", "/problems", "/backups", "/compare?host=host-web-01&host=host-web-02", "/file-changes", "/machines"].map((v) => `inventory${v}`),
     ...["sessions", "events", "logs", "recordings", "tasks", "scripts", "scripts/new", "scripts/ready", "scripts/script-1", "scripts/script-2/edit", "transfers"].map((v) => `activity/${v}`), "security", "security/inspections", "hosts/archived",
-    ...["approvals", "install", "tokens"].map((v) => `hosts/enrollment/${v}`), ...["general", "members", "collection", "port-forwarding", "remote-desktop", "displays"].map((v) => `settings/${v}`),
+    ...["approvals", "install", "tokens"].map((v) => `hosts/enrollment/${v}`), ...["general", "members", "collection", "port-forwarding", "remote-desktop", "displays", "ssh-tools"].map((v) => `settings/${v}`),
     ...["account/tokens", "account/tokens/new", "account/ai-agents", "account/ai-agents/connect", "marketplace", "help", "help/terminal", "help/api", ...["users", "access-control", "access-control/new-role", "access-control/roles/operator", "settings", "channels", "plugin-publishers", "server"].map((v) => `admin/${v}`)].map((v) => `/${v}`),
-    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "vulnerabilities", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours", "reports", "port-forwarding", "desktop"].map((v) => `hosts/host-web-01/${v}`),
-    ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "package-audit", "tasks", "users", "disks", "environment", "security", "network", "port-forwarding", "firewall", "logs", "history", "plugins"].map((v) => `hosts/host-win-office/${v}`),
-    ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "users", "disks", "mounts", "environment", "security", "network", "port-forwarding", "firewall", "config", "logs", "history", "plugins"].map((v) => `hosts/host-mac-design/${v}`),
+    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "vulnerabilities", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours", "reports", "port-forwarding", "desktop", "ssh-tools"].map((v) => `hosts/host-web-01/${v}`),
+    ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "package-audit", "tasks", "users", "disks", "environment", "security", "network", "port-forwarding", "ssh-tools", "firewall", "logs", "history", "plugins"].map((v) => `hosts/host-win-office/${v}`),
+    ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "users", "disks", "mounts", "environment", "security", "network", "port-forwarding", "ssh-tools", "firewall", "config", "logs", "history", "plugins"].map((v) => `hosts/host-mac-design/${v}`),
 ];
 for (const at of PAGES) {
     test(`has data for ${at}`, async ({ page, demo }) => {

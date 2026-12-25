@@ -389,7 +389,7 @@ webhook 用 `POST` 发送每条消息：
 | `os`、`platform`、`platform_version`、`arch`、`kernel_version` | 系统 |
 | `cpu_model`、`num_cpu`、`mem_total_bytes` | 处理器和内存 |
 | `primary_ip`、`primary_mac` | 主机在自己网络里的地址 |
-| `public_ip`、`public_ipv4`、`public_ipv6` | 公网地址，由 agent 自己查到 |
+| `public_ip`、`public_ipv4`、`public_ipv6` | [公网地址](hosts.md#公网地址) |
 | `tags` | 标签列表，每个有 `key` 和 `value`；没有值的标签没有 `value` |
 | `build_version` | agent 的版本 |
 | `first_seen_at`、`last_seen_at` | 第一次和最近一次联系服务端的时间 |
@@ -442,6 +442,7 @@ webhook 用 `POST` 发送每条消息：
 | `plugin`（`id`、`version`、`from_version`） | `plugin.*` |
 | `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token`、`install_command` 或 `join_key` |
 | `inspection`（`id`、`run_id`、`name`、`result`、`hosts`、`hosts_failed`、`newly_failed`、`fixed`） | `inspection.ended`。`result` 是 `finished`；如果没等到最后一台主机完成就放弃了，则是 `failed`。`newly_failed` 和 `fixed` 是和上一次运行相比，新失败和已修复的检查数，每台主机上的每个检查项算一个 |
+| `disk`（`path`、`level`、`free_bytes`、`total_bytes`） | `server.disk_low`。`path` 是服务端的一个目录，`level` 是 `low` 或 `critical`。这个事件没有 `project` |
 
 ### 每周摘要
 
@@ -451,7 +452,7 @@ webhook 用 `POST` 发送每条消息：
 |---|---|
 | `from`、`to`、`time_zone` | 摘要涵盖的一周，以及渠道的时区 |
 | `hosts` | 项目的主机数 |
-| `disks_nearly_full`、`security_updates`、`offline`、`without_data` | `count` 是数量，`first` 里最多有三台主机，带有 `id` 和 `name`，并按种类带有 `disk` 和 `percent`、`updates` 或 `last_seen_at` |
+| `disks_nearly_full`、`disks_filling`、`security_updates`、`offline`、`without_data` | `count` 是数量，`first` 里最多有三台主机，带有 `id` 和 `name`，并按种类带有 `disk`、`percent` 和 `full_on`，`updates`，或 `last_seen_at`。`full_on` 是磁盘预计写满的日期，例如 `2026-12-31`；将满的磁盘可能没有这一项 |
 | `alerts` | `opened`、`active`（仍未结束）、`by_severity` 和 `most_frequent`（规则的 `name`、`kind` 和 `count`） |
 
 渠道对话框里的*消息示例*可以显示一条完整的消息。

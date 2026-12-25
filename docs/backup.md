@@ -19,7 +19,6 @@ platypus-server restore platypus.tar.gz.age
 * [Restore](#restore)
 * [PostgreSQL and S3](#postgresql-and-s3)
 * [Open a backup without Platypus](#open-a-backup-without-platypus)
-* [Versions without the command](#versions-without-the-command)
 
 ## What is in it
 
@@ -189,8 +188,7 @@ sudo systemctl start platypus-server
 **Kubernetes**: see [the Helm guide](deploy-kubernetes.md#backup-and-restore).
 
 Agents reconnect by themselves if the server has the same address as before. For
-another address, see `--external-addr` in the [configuration](configuration.md) and
-install the agents again.
+another address, see [The server gets a new address](agent-link.md#the-server-gets-a-new-address).
 
 What happened after the backup is gone:
 
@@ -268,7 +266,3 @@ sha256sum -c SHA256SUMS
 `backup.json` has the version, the time and what was left out; `platypus.db` is the
 SQLite database, `files/` the data directory, and `keys/` the KEK and the
 TLS key.
-
-## Versions without the command
-
-v2.0.0 and older have no `backup`: [back up by hand](upgrading.md#back-up-v200-by-hand).

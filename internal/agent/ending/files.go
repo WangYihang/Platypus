@@ -26,13 +26,14 @@ var identity = strings.Repeat("[0-9a-f]", 16)
 // stays on the host and is reported as not the agent's: whoever adds a file
 // to the agent adds it here.
 var made = []string{
-	"active", "server", "join-key", "reboot-command", "reboot-ca.crt", "relay-hosts.json", "relay-hosts.json.new",
+	"active", "server", "servers", "new-server", "join-key", "reboot-command", "reboot-ca.crt", "relay-hosts.json", "relay-hosts.json.new",
 	// The identity. The first versions had it in the data directory itself; it
 	// is moved before the agent connects, so what is there now is not ours.
 	identity + "/client.key", identity + "/client.crt", identity + "/project_ca.crt",
 	identity + "/server_keys", identity + "/tls_ca.crt",
 	"bin/platypus-agent", "bin/platypus-agent.bak", "bin/platypus-agent.new", "bin/platypus-agent.[0-9]*.new",
 	"bin/platypus-agent.exe", "bin/platypus-agent.exe.bak", "bin/platypus-agent.exe.new", "bin/platypus-agent.exe.[0-9]*.new",
+	"ssh/sshd.exe", // see sshserve
 	"plugins/catalog.json", "plugins/publishers/*.pub",
 	"plugins/installed/*/*/plugin.yaml", "plugins/installed/*/*/*.wasm", "plugins/installed/*/*/*.wasm.minisig",
 	"plugins/installed/*/state/kv/*", "plugins/quarantine/*/*",

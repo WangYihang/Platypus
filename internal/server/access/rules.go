@@ -37,7 +37,6 @@ nothing
 	POST /api/v1/auth/link/password
 	POST /api/v1/auth/login
 	POST /api/v1/auth/refresh
-	POST /api/v1/auth/token
 	GET /api/v1/display
 	GET /api/v1/install/:token
 	DELETE /api/v1/setup/restore
@@ -60,6 +59,7 @@ nothing
 	GET /v1/manifest/:channel/signature
 signed in
 	GET /api/v1/shared/:id/owner/ws
+	POST /api/v1/projects/:pid/shared/:id/drop
 	POST /api/v1/access/check
 	GET /api/v1/access/levels
 	GET /api/v1/access/schema.json
@@ -135,6 +135,7 @@ admin:roles
 admin:settings
 	GET /api/v1/admin/backup
 	GET /api/v1/admin/new-version
+	GET /api/v1/admin/storage
 	POST /api/v1/admin/new-version/:version/hide
 	GET /api/v1/admin/second-factor
 	GET /api/v1/admin/settings
@@ -244,6 +245,7 @@ desktops:open
 	GET /api/v1/projects/:pid/agents/:agent_id/desktop/ws
 hosts:exec
 	POST /api/v1/projects/:pid/agents/:agent_id/exec
+	GET /api/v1/projects/:pid/agents/:agent_id/ssh/ws
 	GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws
 	POST /api/v1/projects/:pid/agents/bulk/connect
 	POST /api/v1/projects/:pid/agents/bulk/exec
@@ -331,6 +333,7 @@ hosts:read
 	GET /api/v1/projects/:pid/sessions
 	GET /api/v1/projects/:pid/sessions/stats
 	GET /api/v1/projects/:pid/topology
+	GET /api/v1/projects/:pid/topology/history
 	GET /api/v1/projects/:pid/topology/traffic
 	GET /api/v1/projects/:pid/hosts/:hid/metrics
 	GET /api/v1/projects/:pid/hosts/:hid/timeline
@@ -463,6 +466,7 @@ projects:read
 	GET /api/v1/projects/:pid/join_policy
 	GET /api/v1/projects/:pid/relay_policy
 	GET /api/v1/projects/:pid/roles
+	GET /api/v1/projects/:pid/ssh_policy
 	GET /api/v1/projects/:pid/tunnel_policy
 	GET /api/v1/projects/:pid/tunnels
 projects:read projects:settings
@@ -484,6 +488,7 @@ projects:settings
 	PUT /api/v1/projects/:pid/join_policy
 	PUT /api/v1/projects/:pid/relay_policy
 	PUT /api/v1/projects/:pid/desktop_policy
+	PUT /api/v1/projects/:pid/ssh_policy
 	PUT /api/v1/projects/:pid/tunnel_policy
 recordings:manage
 	DELETE /api/v1/projects/:pid/recordings/:id

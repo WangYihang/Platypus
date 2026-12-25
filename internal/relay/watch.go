@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 	"slices"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/link"
 )
 
 // Link is the agent's link to the server.
@@ -22,6 +24,27 @@ var (
 	ErrSilent = errors.New("relay: the server does not answer")
 	ErrBetter = errors.New("relay: there is a better way")
 )
+
+// Left is the error of Watch: why, and what else is to be told of it.
+type Left struct {
+	Why   string    // one of link.Left…
+	Alive time.Time // when the server was heard last
+	err   error
+}
+
+func (l *Left) Error() string { return l.err.Error() }
+func (l *Left) Unwrap() error { return l.err }
+
+// left makes err a Left. better is why the new way is, if it is ErrBetter.
+func left(err error, alive time.Time, better string) error {
+	switch {
+	case errors.Is(err, ErrBetter):
+		return &Left{better, time.Now(), err}
+	case errors.Is(err, ErrSilent):
+		return &Left{link.LeftSilent, alive, err}
+	}
+	return err
+}
 
 const (
 	beat     = 2 * time.Second // between questions to the server
@@ -61,25 +84,28 @@ type watcher struct {
 	looking bool
 	looked  time.Time
 	saw     chan seen
-	better  int // looks in a row that found a better way
+	better  int    // looks in a row that found a better way
+	why     string // the one that it goes over to is
 }
 
 // Watch lets others use the way of the link while it is up, and returns when
-// the link should end. w is what Dial returned with the connection of link.
-func (r *Relay) Watch(ctx context.Context, w Way, link Link) error {
-	rtt, err := firstPing(ctx, link)
+// the link should end. w is what Dial returned with the connection of l.
+func (r *Relay) Watch(ctx context.Context, w Way, l Link) error {
+	begin := time.Now()
+	rtt, err := firstPing(ctx, l)
 	if err != nil {
 		r.strike(w.next(), "no link through it")
-		return err
+		return left(err, begin, "")
 	}
 	w.RTT = rtt
-	h := &watcher{r: r, way: w, link: link, begin: time.Now(), rtt: rtt, slowest: rtt, alive: time.Now(), found: make(chan *Way, 1), saw: make(chan seen, 1)}
+	h := &watcher{r: r, way: w, link: l, begin: time.Now(), rtt: rtt, slowest: rtt, alive: time.Now(), found: make(chan *Way, 1), saw: make(chan seen, 1)}
 	r.log.Info("relay: up", "path", w.Path, "rtt", rtt)
 	r.up(w)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	err = h.run(ctx)
 	r.log.Info("relay: down", "path", w.Path, "why", err)
+	err = left(err, h.alive, h.why)
 	if errors.Is(err, ErrBetter) {
 		// What is carried goes on by the old way, that works.
 		r.leaveWay()
@@ -92,10 +118,10 @@ func (r *Relay) Watch(ctx context.Context, w Way, link Link) error {
 	return err
 }
 
-func firstPing(ctx context.Context, link Link) (time.Duration, error) {
+func firstPing(ctx context.Context, l Link) (time.Duration, error) {
 	got := make(chan time.Duration, 1)
 	go func() {
-		if rtt, err := link.Ping(); err == nil {
+		if rtt, err := l.Ping(); err == nil {
 			got <- rtt
 		}
 	}()
@@ -104,7 +130,7 @@ func firstPing(ctx context.Context, link Link) (time.Duration, error) {
 		return rtt, nil
 	case <-ctx.Done():
 		return 0, ctx.Err()
-	case <-link.Done():
+	case <-l.Done():
 		return 0, ErrEnded
 	case <-time.After(pipeTimeout):
 		return 0, ErrSilent
@@ -288,6 +314,7 @@ func (h *watcher) change(s seen) bool {
 	if s.now == nil || !h.link.Idle() {
 		return false
 	}
+	h.why = s.why
 	h.r.choseNext(s.now)
 	return true
 }
@@ -309,6 +336,7 @@ func (v view) alike() time.Duration { return cost(v.rtt*13/10, v.way.Path) + 2*h
 // that is if the next look finds one too.
 type seen struct {
 	now, twice *Way
+	why        string // one of link.Left…
 }
 
 // reload asks the next host how many its way carries now, for v and for those
@@ -338,12 +366,12 @@ func (r *Relay) reload(ctx context.Context, v *view) *offer {
 // look looks for a way worth a change, and proves it.
 func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 	if w := r.proveDirect(ctx); w != nil {
-		return seen{twice: w}
+		return seen{twice: w, why: link.LeftDirect}
 	}
 	// The next host left the old way for a reason.
 	if follow != nil && r.usable(*follow) && follow.cost() <= v.alike() {
 		if w, err := r.prove(ctx, follow.Way, pipeTimeout); err == nil && cost(w.RTT, w.Path) <= v.alike() {
-			return seen{now: &w}
+			return seen{now: &w, why: link.LeftFollow}
 		}
 	}
 	for _, o := range r.offers(ctx, askTimeout) {
@@ -370,14 +398,14 @@ func (r *Relay) compare(ctx context.Context, v view, o offer) seen {
 		r.strike(o.next(), "not as good as it said")
 	case w.RTT < v.rtt && v.slow && faster:
 		r.strike(v.way.next(), "it became slow")
-		return seen{now: &w}
+		return seen{now: &w, why: link.LeftSlow}
 	case cost(w.RTT, w.Path) > v.alike(): // its hosts and load are only a word, this is measured
 	case shorter:
-		return seen{twice: &w}
+		return seen{twice: &w, why: link.LeftShorter}
 	case !faster:
-		return seen{now: &w}
+		return seen{now: &w, why: link.LeftLighter}
 	case cost(w.RTT, w.Path) < v.cost():
-		return seen{twice: &w}
+		return seen{twice: &w, why: link.LeftFaster}
 	}
 	return seen{}
 }

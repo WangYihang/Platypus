@@ -129,7 +129,7 @@ test("the real server previews, adds and deletes a rule", async ({ page }) => {
     await expect(page.getByRole("switch", { name: "Quiet hosts" })).toBeChecked();
     await page.getByRole("button", { name: "Delete Quiet hosts" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
-    await expect(page.getByRole("switch")).toHaveCount(16);
+    await expect(page.getByRole("switch")).toHaveCount(17);
 });
 
 test("channels: a failed message is seen and sent again; one is added, tested and turned off", async ({ page }) => {
@@ -201,6 +201,7 @@ test("the real server keeps the URL of a channel to itself", async ({ page }) =>
     await dialog.getByRole("button", { name: "Add channel" }).click();
     await expect(page.getByTestId("alert-channels-table")).toContainText("Telegram · -1001234567890");
     await expect(page.locator("body")).not.toContainText("made-up-token");
+    await page.mouse.move(0, 0); // The message that it was added covers the button, and stays while the mouse is on it.
     await page.getByRole("button", { name: "Edit Chat" }).click();
     await expect(dialog.getByRole("combobox", { name: "Language of the messages" })).toHaveText("简体中文");
     await page.keyboard.press("Escape");
@@ -225,11 +226,11 @@ test("a viewer reads, and is told who may change", async ({ page }) => {
     await expect(page.getByRole("switch", { name: "New SSH key" })).toBeDisabled();
 });
 
-test("the real server has sixteen rules and no alert", async ({ page }) => {
+test("the real server has seventeen rules and no alert", async ({ page }) => {
     await loginAsAdmin(page);
     await page.goto(`${URL}/rules`);
-    await expect(page.getByRole("switch")).toHaveCount(16);
-    await expect(page.getByRole("switch", { checked: true })).toHaveCount(10);
+    await expect(page.getByRole("switch")).toHaveCount(17);
+    await expect(page.getByRole("switch", { checked: true })).toHaveCount(12);
     await page.getByRole("link", { name: /^Alerts/ }).last().click();
     await expect(page.getByTestId("alerts-table")).toContainText(/No open alerts|Acknowledge/);
 });

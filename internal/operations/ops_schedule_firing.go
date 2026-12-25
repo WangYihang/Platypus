@@ -95,8 +95,7 @@ func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, o
 	if err != nil || pat.Revoked || pat.UserID != userID || (!pat.ExpiresAt.IsZero() && !time.Now().Before(pat.ExpiresAt)) {
 		return nil, &authz.Denied{Kind: authz.ErrForbidden, Msg: "the access token is revoked or expired"}
 	}
-	c.SetToken(tokenID, pat.Scopes, pat.ScopesEnforced, pat.Projects)
-	c.BindScopes(origin == OriginREST)
+	c.SetToken(tokenID, pat.Scopes, pat.Projects)
 	return c, nil
 }
 

@@ -145,6 +145,23 @@
         "hide": "不再提示这个版本",
         "hideFailed": "无法隐藏提示：{{error}}"
     },
+    "storage": {
+        "title": "存储空间",
+        "failed": "无法加载服务端的存储空间",
+        "low": "{{path}} 所在的磁盘仅剩 {{free}}。磁盘写满后，服务端不能保存任何数据：<guide>如何安全地腾出空间</guide>。",
+        "disk": "{{path}} 所在磁盘",
+        "free": "剩余 {{free}}，共 {{total}}",
+        "parts": "数据目录中的内容",
+        "part": {
+            "database": "数据库",
+            "recordings": "录像",
+            "backups": "备份",
+            "agents": "agent 安装包",
+            "plugins": "插件",
+            "files": "任务文件",
+            "other": "其他"
+        }
+    },
     "backup": {
         "title": "备份",
         "failed": "无法加载上次备份的信息",
@@ -271,7 +288,9 @@
             "tunnels": "端口转发",
             "vulnerabilities": "已知漏洞",
             "desktops": "远程桌面",
+            "server": "服务端地址",
             "relay": "经由其他主机连接",
+            "public_address": "主机的公网地址",
             "backup": "备份",
             "updates": "新版本"
         },
@@ -287,8 +306,6 @@
             "allHave": "需要设置的用户都已经设置好了。"
         },
         "label": {
-            "auth.access_token_ttl": "访问令牌有效期",
-            "auth.refresh_token_ttl": "刷新令牌有效期",
             "auth.pat_default_ttl": "个人访问令牌的默认有效期",
             "auth.require_second_factor": "要求第二步验证",
             "distributor.channel": "默认发布渠道",
@@ -325,7 +342,10 @@
             "metrics.minutes_retention_days": "详细用量保留时间（天）",
             "metrics.hours_retention_days": "每小时用量保留时间（天）",
             "desktops.enabled": "远程桌面",
+            "server.addresses": "agent 可以使用的地址",
             "relay.enabled": "通过其他主机连接主机",
+            "public_address.websites": "向网站查询",
+            "public_address.stun_servers": "其他 STUN 服务器",
             "tunnels.enabled": "端口转发",
             "tunnels.max_per_user": "每个用户的隧道数",
             "tunnels.max_per_host": "每台主机的隧道数",
@@ -338,8 +358,6 @@
             "updates.notice": "有新版本时提醒管理员"
         },
         "description": {
-            "auth.access_token_ttl": "签发的访问 JWT 的有效期，单位是秒。",
-            "auth.refresh_token_ttl": "签发的刷新 JWT 的有效期，单位是秒。",
             "auth.pat_default_ttl": "创建个人访问令牌时没有指定有效期，就用这个值，单位是秒。",
             "auth.require_second_factor": "谁必须使用第二步验证。没有设置的人登录后只能先设置。修改后立即生效。管理员是指全局角色为 admin，或全局角色带有 admin: 权限的用户。",
             "distributor.channel": "agent 安装脚本使用的发布渠道，例如 stable、beta、dev。",
@@ -376,7 +394,10 @@
             "metrics.minutes_retention_days": "过了这么多天，每小时只保留一个平均值和一个最大值。0 = 全部永久保留。",
             "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。",
             "desktops.enabled": "允许已开启此功能的项目在浏览器中显示主机的桌面。关闭后，所有打开的桌面都会结束。",
+            "server.addresses": "每行一个 HOST:PORT。新的安装命令使用第一个地址，agent 可以通过其中任意一个地址连接。--external-addr 中的地址始终有效。Cloudflare 快速隧道（trycloudflare.com）的地址被其他地址取代后会自动移除，因为该名称不会再次分配给这台服务端，但可能分配给他人。移除某个地址后，只记录了该地址的主机在下次连接时将无法连接服务端。",
             "relay.enabled": "允许已开启此功能的项目中的主机，为无法连接服务端的主机转接。关闭后，这些主机会离线，不包含服务端地址的加入密钥也会停止生效。",
+            "public_address.websites": "无法从 agent 的连接或通过 STUN 得到主机的公网地址时，agent 会向 api.ipify.org 查询，失败后再向 ident.me 查询。关闭后，部分主机可能没有公网地址。",
+            "public_address.stun_servers": "agent 还会通过 UDP 向这些服务器查询公网地址，例如 stun.example.com:3478。每行一个，最多 5 个。这些服务器会看到主机的地址。",
             "tunnels.enabled": "开启了端口转发的项目，可以通过自己的主机转发到项目允许的目标。关闭后，所有打开的隧道都会结束。",
             "tunnels.max_per_user": "每个用户最多能同时打开多少条隧道。0 = 不限。",
             "tunnels.max_per_host": "通过一台主机最多能同时打开多少条隧道。0 = 不限。",

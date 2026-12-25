@@ -50,6 +50,16 @@ func readJoinKey(opts *options.Options, identityDir string) (*joinkey.Key, error
 	return key, nil
 }
 
+func givesJoinKey(opts *options.Options) bool { return opts.JoinKey != "" || opts.JoinKeyFile != "" }
+
+// useServerOf sets the server of opts to that in key, if opts names none and
+// key has one.
+func useServerOf(opts *options.Options, key *joinkey.Key) {
+	if host, port, err := splitBundleHostPort(key.Server); serverOf(opts) == "" && err == nil {
+		opts.RemoteHost, opts.RemotePort = host, port
+	}
+}
+
 // joinFirst gives this host an identity with its join key, if it has one and
 // no good identity. It goes on until that works or ctx ends.
 func joinFirst(ctx context.Context, logger *slog.Logger, opts *options.Options, identityDir string) error {
@@ -61,7 +71,12 @@ func joinFirst(ctx context.Context, logger *slog.Logger, opts *options.Options, 
 	}
 	if has && !expired {
 		// The key may be gone, or be another one by now.
-		if id, loadErr := agent.LoadActiveIdentity(identityDir); err == nil && key != nil && loadErr == nil && !id.PinsServerKey(key.ServerKey) {
+		id, loadErr := agent.LoadActiveIdentity(identityDir)
+		switch {
+		case err != nil || key == nil || loadErr != nil:
+		case id.PinsServerKey(key.ServerKey):
+			useServerOf(opts, key)
+		default:
 			logger.Warn("the join key is of another server; this host stays with the one that it joined. To move it, delete its data directory",
 				slog.String("data_dir", identityDir))
 		}
@@ -70,10 +85,7 @@ func joinFirst(ctx context.Context, logger *slog.Logger, opts *options.Options, 
 	if err != nil || key == nil {
 		return err
 	}
-	server := ""
-	if opts.RemoteHost != "" {
-		server = fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
-	}
+	server := serverOf(opts)
 	if expired {
 		logger.Warn("the certificate of this host has expired; it joins anew with the join key")
 	}
@@ -85,8 +97,11 @@ func joinFirst(ctx context.Context, logger *slog.Logger, opts *options.Options, 
 			if err := os.MkdirAll(identityDir, 0o700); err != nil {
 				return err
 			}
-			if err := writeFileAtomic0600(filepath.Join(identityDir, serverAddrFile), []byte(server)); err != nil {
-				return err
+			// In place of all that were known: they may be of another server.
+			for _, name := range []string{serversFile, serverAddrFile} {
+				if err := writeFileAtomic0600(filepath.Join(identityDir, name), []byte(server)); err != nil {
+					return err
+				}
 			}
 			return ways.Prepare(identityDir, through)
 		},
@@ -101,7 +116,7 @@ func joinFirst(ctx context.Context, logger *slog.Logger, opts *options.Options, 
 // identityDir, and tells whether the service has to join: installing must not
 // fail because nobody answers just now.
 func leaveJoinKey(opts *options.Options, identityDir string) (bool, error) {
-	if opts.JoinKey == "" && opts.JoinKeyFile == "" {
+	if !givesJoinKey(opts) {
 		return false, nil
 	}
 	if _, expired := agent.IdentityExpired(identityDir, time.Now()); agent.HasPersistedIdentity(identityDir) && !expired {
@@ -111,8 +126,8 @@ func leaveJoinKey(opts *options.Options, identityDir string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if opts.RemoteHost != "" { // given here, and the service has no such option
-		key.Server = fmt.Sprintf("%s:%d", opts.RemoteHost, opts.RemotePort)
+	if server := serverOf(opts); server != "" { // given here, and the service has no such option
+		key.Server = server
 	}
 	return true, writeFileAtomic0600(filepath.Join(identityDir, joinKeyFile), []byte(key.Text()))
 }

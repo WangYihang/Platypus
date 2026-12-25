@@ -77,13 +77,27 @@ func manageService(opts *options.Options) error {
 // installService makes the service and starts it. The directories come
 // first, then an identity that has linked to the server once, so that a
 // token or an address that is wrong is reported here and leaves no service.
-func installService(m *mgr.Mgr, opts *options.Options, program, data string) error {
+func installService(m *mgr.Mgr, opts *options.Options, program, data string) (err error) {
 	for _, dir := range []string{filepath.Dir(data), data, program} {
 		if err := agent.PrivateDir(dir); err != nil {
 			return err
 		}
 	}
 	lock := newInstanceLock(log.L, data)
+	o, same := forSameServer(opts, data)
+	if same {
+		opts = &o
+		// It runs, and gets the new address by being installed again.
+		if err := stopInstalled(m); err != nil {
+			return err
+		}
+		defer func() {
+			if err != nil { // as it was
+				lock.release()
+				startInstalled(m)
+			}
+		}()
+	}
 	if err := lock.acquire(instanceLockWait); err != nil {
 		return err
 	}
@@ -106,7 +120,7 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 	pending := false
 	joins, err := leaveJoinKey(opts, data)
 	if err == nil && !joins {
-		pending, err = enrollForService(opts, data, func() { taken = false })
+		pending, err = enrollForService(opts, data, func() { taken, same = false, false })
 	}
 	if err != nil {
 		if taken {
@@ -153,6 +167,9 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 	if joins {
 		fmt.Println("platypus-agent: the service joins with the join key now, and goes on until that works. Its log says what it tries")
 	}
+	if same {
+		fmt.Printf("platypus-agent: this host already had an agent of this server. It keeps its record and now uses the address %s. The %s was not used.\n", serverOf(opts), given(opts))
+	}
 	if pending {
 		fmt.Println("platypus-agent: an administrator has to approve this host in the web UI")
 	}
@@ -160,6 +177,18 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 		fmt.Printf("platypus-agent: this is the same host as before. The service does not use %s; delete it once the host is online in the web UI\n", old)
 	}
 	return nil
+}
+
+// startInstalled starts the service, if there is one.
+func startInstalled(m *mgr.Mgr) {
+	s, err := m.OpenService(serviceName)
+	if err != nil {
+		return
+	}
+	defer func() { _ = s.Close() }()
+	if err := startService(s); err != nil {
+		fmt.Printf("platypus-agent: the service %s does not start again: %v\n", serviceName, err)
+	}
 }
 
 // stopInstalled stops the service, if there is one.
@@ -216,7 +245,7 @@ func enrollForService(opts *options.Options, data string, enrolled func()) (pend
 		return false, err
 	}
 	prepareInstallToken(log.L, opts)
-	recallServer(opts, data)
+	servers := knownServers(log.L, opts, data)
 	if err := checkInputs(opts, data, agent.HasPersistedIdentity); err != nil {
 		return false, err
 	}
@@ -233,7 +262,8 @@ func enrollForService(opts *options.Options, data string, enrolled func()) (pend
 		_ = sess.Close()
 	}
 	rememberServer(log.L, opts, data)
-	return pending, nil
+	servers.linked()
+	return pending, agent.AddTLSCA(data, opts.TLSCAPEM)
 }
 
 // registerService creates the service, or opens the one that is there: its

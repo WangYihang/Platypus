@@ -69,7 +69,7 @@ func runNode(args []string) error {
 		return err
 	}
 	r := ways.New(ways.Config{
-		Name: n.id, Server: n.server, Roots: n.roots, State: n.state, Dial: n.dial, Probe: probe,
+		Name: n.id, Server: func() string { return n.server }, Roots: n.roots, State: n.state, Dial: n.dial, Probe: probe,
 		Certificate: func() (*tls.Certificate, error) { return &n.cert, nil },
 		NameOf:      func(c *x509.Certificate) (string, error) { return c.Subject.CommonName, nil },
 		Log:         slog.New(slog.NewTextHandler(os.Stderr, nil)),

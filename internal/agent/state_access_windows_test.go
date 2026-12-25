@@ -113,3 +113,67 @@ func TestPrivateDir(t *testing.T) {
 		t.Error("followed a junction")
 	}
 }
+
+func TestOwnDir(t *testing.T) {
+	parent := t.TempDir()
+	openToAll(t, parent)
+	dir := filepath.Join(parent, "ssh")
+	file := filepath.Join(dir, "sshd.exe")
+	write := func() {
+		t.Helper()
+		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := OwnDir(dir); err != nil || !restricted(t, dir) {
+		t.Fatalf("a new one: %v", err)
+	}
+	write()
+	if err := OwnDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); err != nil || !restricted(t, file) {
+		t.Errorf("our own file: %v", err)
+	}
+	// What others could write is gone.
+	openToAll(t, dir)
+	if err := OwnDir(dir); err != nil || !restricted(t, dir) {
+		t.Fatalf("one open to all: %v", err)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("the file of others is still there: %v", err)
+	}
+	// A junction goes, and what it leads to stays.
+	other := filepath.Join(parent, "other")
+	if err := os.Rename(dir, other); err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(other, "kept")
+	if err := os.WriteFile(kept, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", dir, other).CombinedOutput(); err != nil {
+		t.Fatalf("mklink: %v %s", err, out)
+	}
+	if err := OwnDir(dir); err != nil || !restricted(t, dir) {
+		t.Fatalf("a junction: %v", err)
+	}
+	write()
+	if left, _ := os.ReadDir(other); len(left) != 1 {
+		t.Errorf("the target of the junction has %v", left)
+	}
+	// One that cannot be deleted is refused.
+	openToAll(t, dir)
+	held, err := windows.UTF16PtrFromString(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := windows.CreateFile(held, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = windows.CloseHandle(h) }()
+	if err := OwnDir(dir); err == nil {
+		t.Error("took a directory of others that it cannot delete")
+	}
+}

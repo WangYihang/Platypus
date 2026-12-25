@@ -28,8 +28,6 @@ type loaded struct {
 	stateDir string
 	dir      string // where the package is, never changes
 	logs     *logBuffer
-	// manifestNotSigned: signed the old way, over the wasm only.
-	manifestNotSigned bool
 
 	// pctx is the plugin-wide host context the compiled host
 	// functions are bound to; each instance gets its own copy
@@ -94,7 +92,7 @@ func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (com
 	// trusts the agent must also trust that nothing edited the files
 	// out from under it between installs.
 	_, wasm, err := verifyInstalled(l.pubKey, l.dir)
-	if err != nil && !errors.Is(err, pluginbundle.ErrManifestNotSigned) {
+	if err != nil {
 		return nil, fmt.Errorf("plugin: re-verify on load: %w", err)
 	}
 
@@ -194,7 +192,6 @@ func (l *loaded) close(ctx context.Context) {
 // prevent the agent from booting.
 func LoadAll(ctx context.Context, paths Paths, cat *Catalog, pubResolver PublisherResolver, opts LoadOptions) []*loaded {
 	out := make([]*loaded, 0, 8)
-	var unsigned []string // manifests the signature does not cover
 	for _, e := range cat.All() {
 		l, err := loadOne(ctx, paths, e, pubResolver, opts)
 		if err != nil {
@@ -202,23 +199,14 @@ func LoadAll(ctx context.Context, paths Paths, cat *Catalog, pubResolver Publish
 			continue
 		}
 		out = append(out, l)
-		if l.manifestNotSigned {
-			unsigned = append(unsigned, e.ID)
-		}
 		log.L.Info("plugin.load.ok", "plugin_id", e.ID, "version", e.Version,
 			"granted_capabilities", e.GrantedCapabilities)
-	}
-	if len(unsigned) > 0 {
-		// Once per start, not per plugin: after an upgrade it is most of
-		// them, until each gets its next version.
-		log.L.Warn("plugin.load.manifest_not_signed", "count", len(unsigned), "plugin_ids", unsigned)
 	}
 	return out
 }
 
 // verifyInstalled checks the package in dir and returns its manifest
-// and the wasm that was checked. Like VerifyPackage it returns them
-// with ErrManifestNotSigned too: what was installed keeps running.
+// and the wasm that was checked.
 func verifyInstalled(pk minisign.PublicKey, dir string) (*pluginbundle.Manifest, []byte, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, "plugin.yaml"))
 	if err != nil {
@@ -303,8 +291,7 @@ func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve Publisher
 
 	dir := paths.VersionDir(e.ID, e.Version)
 	m, _, err := verifyInstalled(pk, dir)
-	notSigned := errors.Is(err, pluginbundle.ErrManifestNotSigned)
-	if err != nil && !notSigned {
+	if err != nil {
 		return nil, err
 	}
 	if m.ID != e.ID || m.Version != e.Version {
@@ -330,8 +317,6 @@ func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve Publisher
 		stateDir: stateDir,
 		dir:      dir,
 		logs:     newLogBuffer(opts.LogBufferLines),
-
-		manifestNotSigned: notSigned,
 	}
 	l.initRuntime(granted, opts)
 	return l, nil

@@ -39,7 +39,7 @@ const offAfter = 10 * time.Second
 // Options of an agent.
 type Options struct {
 	Root     string // of the identity
-	Server   string // host:port, as in the URLs that are asked for
+	Server   string // host:port, as in the URLs that are asked for, until Use
 	TLSCAPEM []byte
 	Port     int
 	NoCarry  bool // carries nobody, whatever the server says
@@ -56,7 +56,9 @@ type Options struct {
 
 // Ways is safe for concurrent use. It implements agent.Reach.
 type Ways struct {
-	o Options
+	o      Options
+	server atomic.Pointer[string]
+	heard  atomic.Pointer[func(string)]
 
 	mu   sync.Mutex
 	join *relay.Guest // for enrolling, nil when that is done
@@ -64,6 +66,8 @@ type Ways struct {
 	link *linked      // nil without a link
 	way  relay.Way
 	soon bool // the link ended for a better way
+	// left is about the last link: why it ended, and when the server was heard last.
+	left relay.Left
 	// reached: the way was there, but there is no link since. hurried: the last
 	// wait was cut short, and there is no link since.
 	reached, hurried bool
@@ -94,7 +98,8 @@ func New(o Options) (*Ways, error) {
 	if o.OffAfter == 0 {
 		o.OffAfter = offAfter
 	}
-	w := &Ways{o: o}
+	w := &Ways{o: o, left: relay.Left{Why: link.LeftStarted}}
+	w.Use(o.Server)
 	if o.Through != "" {
 		var err error
 		if w.join, err = relay.ParseProxyURL(o.Through); err != nil {
@@ -109,17 +114,33 @@ func New(o Options) (*Ways, error) {
 	return w, nil
 }
 
+// Use makes addr the address of the server.
+func (w *Ways) Use(addr string) { w.server.Store(&addr) }
+
+// OnServer sets who hears of another address by which a neighbour reached the
+// server. Nothing but a link proves that it is the server's.
+func (w *Ways) OnServer(f func(addr string)) { w.heard.Store(&f) }
+
+func (w *Ways) addr() string { return *w.server.Load() }
+
 func (w *Ways) state() string { return filepath.Join(w.o.Root, stateFile) }
 
 // proxied: with a proxy in its environment a host has a way, and could carry
 // nobody by it.
 func (w *Ways) proxied() bool {
-	req, err := http.NewRequest(http.MethodGet, "https://"+w.o.Server, http.NoBody)
+	req, err := http.NewRequest(http.MethodGet, "https://"+w.addr(), http.NoBody)
 	if err != nil {
 		return true
 	}
 	p, err := http.ProxyFromEnvironment(req)
 	return err != nil || p != nil
+}
+
+// Direct tells whether the link goes from this host to the server by itself.
+func (w *Ways) Direct() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.way.Path) == 0 && !w.proxied()
 }
 
 // Transport implements agent.Reach. Without a link it is for enrolling.
@@ -155,7 +176,7 @@ func (w *Ways) transport(cfg *tls.Config, by func(way relay.Way, reached bool)) 
 			w.mu.Lock()
 			on := w.on
 			w.mu.Unlock()
-			if on == nil || addr != w.o.Server {
+			if on == nil || addr != w.addr() {
 				c, err := w.o.Dial(ctx, addr)
 				by(relay.Way{}, err == nil)
 				return c, err
@@ -181,6 +202,9 @@ func (w *Ways) Hello() *link.HelloRelay {
 	if len(w.way.Path) > 0 {
 		h.Next = w.way.Path[0]
 	}
+	if h.Why = w.left.Why; !w.left.Alive.IsZero() {
+		h.QuietMS = time.Since(w.left.Alive).Milliseconds()
+	}
 	return h
 }
 
@@ -192,6 +216,7 @@ func (w *Ways) Linked(ctx context.Context, sess *link.Session, open *atomic.Int6
 	defer w.mu.Unlock()
 	l := &linked{ctx, sess, open}
 	w.link, w.soon, w.reached, w.hurried = l, false, false, false
+	w.left = relay.Left{}
 	w.watch()
 	return func() {
 		cancel()
@@ -199,6 +224,9 @@ func (w *Ways) Linked(ctx context.Context, sess *link.Session, open *atomic.Int6
 		defer w.mu.Unlock()
 		if w.link == l {
 			w.link = nil
+			if w.left.Why == "" {
+				w.left = relay.Left{Why: link.LeftEnded, Alive: time.Now()}
+			}
 		}
 	}
 }
@@ -216,6 +244,10 @@ func (w *Ways) watch() {
 		}
 		w.mu.Lock()
 		w.soon = errors.Is(err, relay.ErrBetter)
+		var why *relay.Left
+		if errors.As(err, &why) && w.link == l {
+			w.left = *why
+		}
 		w.mu.Unlock()
 		_ = l.sess.Close()
 	}()
@@ -394,14 +426,20 @@ func (w *Ways) start() bool {
 		w.o.Log.Warn("relay: not started", "error", err)
 		return false
 	}
-	tlsCfg.ServerName, _, _ = net.SplitHostPort(w.o.Server)
 	ctx, cancel := context.WithCancel(context.Background())
 	w.on = &running{ctx: ctx, cancel: cancel, relay: relay.New(relay.Config{
-		Name: c.name, Server: w.o.Server, Roots: c.roots, NameOf: nameOf, Certificate: c.get,
+		Name: c.name, Server: w.addr, Roots: c.roots, NameOf: nameOf, Certificate: c.get,
 		State: w.state(), Log: w.o.Log, Dial: w.o.Dial, Rest: w.o.Rest,
+		Heard: func(addr string) {
+			if f := w.heard.Load(); f != nil {
+				(*f)(addr)
+			}
+		},
 		Probe: func(ctx context.Context, c net.Conn) (time.Duration, error) {
+			cfg := tlsCfg.Clone()
+			cfg.ServerName, _, _ = net.SplitHostPort(w.addr())
 			begin := time.Now()
-			err := tls.Client(c, tlsCfg).HandshakeContext(ctx)
+			err := tls.Client(c, cfg).HandshakeContext(ctx)
 			return time.Since(begin), err
 		},
 		Enroll: func(ctx context.Context, sealed []byte) (int, []byte, error) {

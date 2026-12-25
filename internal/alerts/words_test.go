@@ -62,6 +62,7 @@ func alertExamples() map[string][3][]string {
 		storage.AlertHostOffline:        {{"offline"}, {"last_seen", "time", at}, {"back_online"}},
 		storage.AlertHostIndirect:       {{"indirect"}, {"indirect_through", "host", "gateway-01"}, {"direct_again"}},
 		storage.AlertUsageHigh:          {{"disk_full", "disk", "/var", "percent", "93"}, {"usage_since", "limit", "90", "minutes", "15", "time", at}, {"down_to", "percent", "71"}},
+		storage.AlertDiskFilling:        {{"disk_filling", "disk", "/var/lib/pgsql", "date", "2026-12-31"}, {"disk_growth", "percent", "87", "points", "2.1", "days", "17"}, {"disk_not_filling", "percent", "64"}},
 		storage.AlertHostHealth:         {{"problem_of", "finding", "hardware.disk_unreadable_sectors", "name", "sda"}, {"problem_detail", "detail", "sda WD40EFRX: 12 sectors cannot be read (4 before)"}, {"finding_gone"}},
 		storage.AlertServiceFailed:      {{"problems_new", "count", "4"}, {"and_more", "names", "nginx, redis, cron", "more", "1"}, {"problems_gone"}},
 		storage.AlertBackupProblem:      {{"problem_of", "finding", "backups.backup_old", "name", "restic"}, {"problem_detail", "detail", "The last change of the newest, /backup/db.gz, was at 2026-12-19 05:12 UTC, more than 26 hours ago"}, {"problem_expected"}},
@@ -182,6 +183,10 @@ func bothExamples(t *testing.T) []oneMessage {
 		storage.EventInspectionEnded: {
 			{Inspection: &storage.EventInspection{Name: "Baseline", Result: "finished", Hosts: 40, HostsFailed: 2, NewlyFailed: 1, Fixed: 3}},
 			{Inspection: &storage.EventInspection{Name: "Baseline", Result: "failed", Hosts: 12, HostsFailed: 2}},
+		},
+		storage.EventServerDiskLow: {
+			{Disk: &storage.EventDisk{Path: "/data", Level: "low", FreeBytes: 3 << 30, TotalBytes: 40 << 30}},
+			{Disk: &storage.EventDisk{Path: "/data", Level: "critical", FreeBytes: 180 << 20, TotalBytes: 40 << 30}},
 		},
 	}
 	for _, event := range storage.ChannelEvents {

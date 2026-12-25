@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"slices"
@@ -416,6 +418,16 @@ func TestRelayReported(t *testing.T) {
 	}
 }
 
+// An agent that says it is behind itself has not said behind whom.
+func TestReported_BehindItself(t *testing.T) {
+	for next, want := range map[string]string{"me": "", "other": "other"} {
+		l := &AgentLink{agent: authz.Agent{AgentID: "me"}, relay: &link.HelloRelay{Next: next}}
+		if _, got := l.reported(""); got != want || l.way().Through != want {
+			t.Errorf("next %q is %q, and %q in the past; want %q", next, got, l.way().Through, want)
+		}
+	}
+}
+
 // Of many hosts an agent is told of those near it, those in use and some more.
 func TestRelayHostsFor_Many(t *testing.T) {
 	p := &storage.RelayProject{}
@@ -441,5 +453,37 @@ func TestRelayHostsFor_Many(t *testing.T) {
 	}
 	if n := len(relayHostsFor(p, "h2999", nil).GetHosts()); n != relayMost {
 		t.Errorf("%d hosts without addresses", n)
+	}
+}
+
+// What an agent says of its way is kept with the session of the link.
+func TestLinkKeepsItsWay(t *testing.T) {
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	f.svc = New(Deps{DB: f.db, Links: newLinks(), Settings: settings.New(f.db, nil)})
+	linkedAs(t, f.svc, "ag-db-a", &link.HelloRelay{Next: "ag-web-a", Why: link.LeftSilent, QuietMS: 7000})
+	linkedAs(t, f.svc, "ag-web-a", &link.HelloRelay{Why: "made up"})
+	row := func(agent string) (via, why string, rtt *int64) {
+		err := f.db.QueryRow(`SELECT COALESCE(v.agent_id, ''), s.why, s.rtt_ms FROM sessions s
+			JOIN hosts h ON h.id = s.host_id LEFT JOIN hosts v ON v.id = s.via_host_id
+			WHERE h.agent_id = ? AND s.disconnected_at IS NULL`, agent).Scan(&via, &why, &rtt)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			t.Fatal(err)
+		}
+		return via, why, rtt
+	}
+	for begin := time.Now(); ; time.Sleep(10 * time.Millisecond) {
+		_, _, a := row("ag-db-a")
+		if _, _, b := row("ag-web-a"); a != nil && b != nil {
+			break
+		}
+		if time.Since(begin) > 20*time.Second {
+			t.Fatal("no round trip is stored")
+		}
+	}
+	if via, why, _ := row("ag-db-a"); via != "ag-web-a" || why != link.LeftSilent {
+		t.Errorf("db is through %q as %q", via, why)
+	}
+	if via, why, _ := row("ag-web-a"); via != "" || why != "" {
+		t.Errorf("web is through %q as %q", via, why)
 	}
 }

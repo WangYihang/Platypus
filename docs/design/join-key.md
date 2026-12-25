@@ -128,6 +128,17 @@ The agent says what it tried and what to check, and goes on. Pauses begin at 2 s
 and all of it, so that 50 machines do not ask together. The answers of a round are tried in random order, 8 at most. A refusal of the server (revoked, expired, used
 up, wrong network, switched off) is said in words. It is tried again all the same, see above.
 
+## The server's address changes, and hosts that have an agent
+
+The same rules as for the [install command](server-addresses.md):
+
+- A key for an address that the server does not know adds it to the server's list. This needs `admin:settings`; others are told who can do it.
+- The sealed answer has the address of the key, or the current one if the server gave the old one up. So **a key with an old
+  address still works where a host of the project answers**. Where only the address leads to the server, the image needs a new key.
+- After that the host is told all addresses, as every host.
+- On a host whose agent belongs to the server of the key, `join` enrolls nothing. The agent gets the address in the key; without one nothing
+  is changed. An ordinary user beside an agent of root or the Windows service is refused, as they would enroll the host a second time.
+
 ## Limits, honestly
 
 - **One network segment only.** The question is a multicast packet for IPv4 that no router passes on. **AWS, Azure and Google
@@ -155,7 +166,7 @@ up, wrong network, switched off) is said in words. It is tried again all the sam
 | `internal/relay/joiner.go` | The new host: the search, the proof, the way for the request |
 | `internal/agent/join` | The new host: rounds, pauses, what it says |
 | `internal/cmd/agent/join_key.go` | Where the key comes from; before anything else at the start |
-| `storage/join_keys.go`, migration 000155 | `join_keys`, `join_uses`, `projects.join_enabled` |
+| `storage/join_keys.go`, migration 000151 | `join_keys`, `join_uses`, `projects.join_enabled` |
 | `operations/ops_join_keys.go` | Make, list, revoke, the switch |
 
 ## Tried
@@ -171,6 +182,8 @@ up, wrong network, switched off) is said in words. It is tried again all the sam
 | A stranger floods a host: 1.4 million packets and 28,000 connections in 60 s | Five hosts join meanwhile, within a second. The host stays online with 51 MB, and answered 112 times |
 | Revoked, expired, switched off, used up, wrong network | Not joined. The first three get no answer, as in an empty network; the others are told why |
 | Killed three times while joining, 12 hosts | All online after the last start |
+| The server gave up the address in the image | Joined through a host, and knows the current address |
+| `join` on a host with an agent, as root and as an ordinary user | Not enrolled again; it says so |
 | No multicast | It says what to check. With the address of a host in the key it joins |
 
 Not tried: real Windows and macOS machines (compiled and vetted only), real clouds, IPv6 only.

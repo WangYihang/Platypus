@@ -130,6 +130,7 @@ func handOver(ctx context.Context, tx *sql.Tx, h, target *Host, onlineSince time
 	}
 	for _, move := range []string{
 		`UPDATE sessions SET host_id = ? WHERE host_id = ?`,
+		`UPDATE sessions SET via_host_id = ? WHERE via_host_id = ?`,
 		`UPDATE terminal_recordings SET host_id = ? WHERE host_id = ?`,
 		`UPDATE file_transfers SET host_id = ? WHERE host_id = ?`,
 		`UPDATE resumable_jobs SET host_id = ? WHERE host_id = ?`,

@@ -35,7 +35,7 @@ func setupEnrollmentAuthzEnv(t *testing.T) (e *hostAuthzEnv, otherPreset string)
 	rbac := e.fixture.RBAC
 	RegisterV1EnrollmentTokenRoutes(r, NewEnrollmentTokensHandler(db, enroll), rbac)
 	RegisterV1EnrollmentPresetRoutes(r, NewEnrollmentPresetsHandler(db, nil), rbac)
-	RegisterV1InstallTokenRoutes(r, NewInstallTokensHandler(db, enroll, "http://dist.test", nil), rbac)
+	RegisterV1InstallTokenRoutes(r, NewInstallTokensHandler(db, enroll, nil), rbac)
 	RegisterV1CARoutes(r, NewCAHandler(db, pkiSvc), rbac)
 	RegisterV1AccountPATRoutes(r, NewAccountPATHandler(db, rbac.verifier), rbac)
 	RegisterV1AuthRoutes(r, NewAuthHandler(db, rbac.verifier, "boot-secret"), NewUsersHandler(db), rbac)

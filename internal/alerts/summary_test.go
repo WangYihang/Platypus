@@ -142,7 +142,7 @@ func TestWeeklySummaryMarkup(t *testing.T) {
 	s.DisksNearlyFull.First[0].Name = "<b>@all_x"
 	m := message{language: translate.English, summary: s, project: &storage.Project{Name: "P"}, web: "https://p.example/projects/p", now: now}
 	const link = "\nhttps://p.example/projects/p/hosts\n"
-	if got := m.telegram(); !strings.Contains(got, "<code>&lt;b&gt;@all_x: /var is 96% full</code>") || !strings.Contains(got, link) {
+	if got := m.telegram(); !strings.Contains(got, "<code>&lt;b&gt;@all_x: /var is 96% full, full around Dec 24</code>") || !strings.Contains(got, link) {
 		t.Errorf("Telegram:\n%s", got)
 	}
 	if got := m.discord(); !strings.Contains(got, `\<b\>`) || strings.Contains(got, "```") || !strings.Contains(got, link) {
@@ -151,7 +151,7 @@ func TestWeeklySummaryMarkup(t *testing.T) {
 	if got, err := m.emailHTML(); err != nil || !strings.Contains(got, `href="https://p.example/projects/p/security"`) || strings.Contains(got, "<b>@") {
 		t.Errorf("mail:\n%s", got)
 	}
-	if got := m.text(300, plain); strings.Contains(got, "https://") || strings.Count(got, "\n") != 4 {
+	if got := m.text(300, plain); strings.Contains(got, "https://") || strings.Count(got, "\n") != 5 {
 		t.Errorf("without room for all:\n%s", got)
 	}
 	if ntfyPriority.of(m) != 2 || barkLevel.of(m) != "passive" {

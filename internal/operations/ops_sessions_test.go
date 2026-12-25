@@ -345,7 +345,7 @@ func TestSessionStatsAndSearch(t *testing.T) {
 			t.Fatal(err)
 		}
 		if i > 0 {
-			if err := f.db.Sessions().MarkDisconnected(ctx, id); err != nil {
+			if err := f.db.Sessions().End(ctx, id, storage.EndedByPeer, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

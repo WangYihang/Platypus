@@ -62,9 +62,10 @@ func TestWhatIsNotUsedIsNotNeeded(t *testing.T) {
 			t.Errorf("%s: only %v noted, but with these: %s", name, used, few)
 		}
 		// can_edit and its like only tell a page what to offer. These two are about the
-		// token itself, the activities soon have these calls too, and some answers
+		// token itself, the activities soon have these calls too, the disk of the server
+		// has another free space each time, and some answers
 		// differ each time. The second may change between two calls, too.
-		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || strings.Contains(name, "/activities") {
+		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || name == "GET /api/v1/admin/storage" || strings.Contains(name, "/activities") {
 			continue
 		}
 		body, again, few = canFlag.ReplaceAllString(body, ""), canFlag.ReplaceAllString(again, ""), canFlag.ReplaceAllString(few, "")
@@ -159,16 +160,12 @@ func TestGlobalRowsOfAnExportAreAUse(t *testing.T) {
 // notes of all tokens from being written.
 func TestUnknownPermissionsAreNotNoted(t *testing.T) {
 	s := newAccessServer(t)
-	enforced := s.token(t, s.root.ID, "admin:roles")
-	older := s.token(t, s.root.ID, "admin:roles")
-	must(t, discard(s.db.ExecContext(t.Context(), `UPDATE auth_tokens SET scopes_enforced = 0 WHERE token_id = ?`, tokenIDOf(t, older))))
-	for _, token := range []string{enforced, older} {
-		for _, perm := range []string{"made:up", `a\u0000b`} {
-			s.do(http.MethodPost, "/api/v1/admin/roles", token, `{"slug":"x","name":"x","is_global":true,"permissions":["`+perm+`"]}`)
-		}
-		if used, refused := s.uses(t, token); slices.ContainsFunc(used, func(p string) bool { return p != "admin:roles" }) || len(refused) != 0 {
-			t.Errorf("used %q, refused %v", used, refused)
-		}
+	token := s.token(t, s.root.ID, "admin:roles")
+	for _, perm := range []string{"made:up", `a\u0000b`} {
+		s.do(http.MethodPost, "/api/v1/admin/roles", token, `{"slug":"x","name":"x","is_global":true,"permissions":["`+perm+`"]}`)
+	}
+	if used, refused := s.uses(t, token); slices.ContainsFunc(used, func(p string) bool { return p != "admin:roles" }) || len(refused) != 0 {
+		t.Errorf("used %q, refused %v", used, refused)
 	}
 }
 

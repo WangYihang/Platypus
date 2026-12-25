@@ -1,8 +1,6 @@
 import { getServerInfo } from "../../lib/api";
 import { getSession } from "../../lib/auth";
-
-// A URL leaves out the usual port, but agents need one.
-const withPort = (u: URL) => `${u.hostname}:${u.port || "443"}`;
+import { withPort } from "../../lib/serverAddress";
 
 // usualEndpoint is where agents reach the server: what it says itself, else the address one
 // signed in at. That of the page is no use: the desktop app's is no server. "" if unknown.

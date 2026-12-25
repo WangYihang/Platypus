@@ -16,10 +16,34 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/hostuser"
 )
 
 // Supported says whether the agent can become a user on this system.
 const Supported = true
+
+// User is a user of the host. Only Lookup makes one.
+type User struct {
+	name     string
+	uid, gid uint32
+	groups   []uint32 // the primary one first
+	home     string
+	shell    string
+	// self: the agent runs as this user already.
+	self bool
+}
+
+// Home is the home of the user as the host has it.
+func (u *User) Home() string { return u.home }
+
+// checkName refuses what is no name.
+func checkName(name string) *Error {
+	if !hostuser.ValidName(name) {
+		return refuse(CodeBadName, "%.64q is not the name of a user", name)
+	}
+	return nil
+}
 
 const (
 	lookupTimeout = 10 * time.Second
@@ -82,6 +106,31 @@ func account(ctx context.Context, name string) (*User, error) {
 		return nil, refuse(CodeLookupFailed, "look up the user %s: %v", name, err)
 	}
 	return newUser(name, found.Uid, found.Gid, found.HomeDir, "")
+}
+
+// NameOf is the name of the user with this uid.
+func NameOf(ctx context.Context, uid uint32) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+	defer cancel()
+	id := strconv.FormatUint(uint64(uid), 10)
+	line, known, err := getent(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if known {
+		name, _, _ := strings.Cut(line, ":")
+		return name, nil
+	}
+	found, err := user.LookupId(id)
+	if err != nil {
+		return "", noSuchUser(id)
+	}
+	return found.Username, nil
+}
+
+// SignedIn is only for Windows: elsewhere the agent becomes any user.
+func SignedIn(context.Context, string) (*User, error) {
+	return nil, refuse(CodeCannotSwitch, "only on Windows does the agent work as who is signed in")
 }
 
 func noSuchUser(name string) *Error {
@@ -203,6 +252,20 @@ func (u *User) Prepare(cmd *exec.Cmd, env map[string]string) error {
 		cmd.Dir = u.startDir()
 	}
 	return nil
+}
+
+// PrepareToBecome is Prepare for a program that becomes u by itself, as the user
+// may not be allowed to start it: it starts as the agent. ids are the uid, the
+// gid and the groups, or nothing if the agent is u already.
+func (u *User) PrepareToBecome(cmd *exec.Cmd) (ids []string, err error) {
+	if err := u.Prepare(cmd, nil); err != nil || u.self {
+		return nil, err
+	}
+	cmd.SysProcAttr.Credential = nil
+	for _, id := range append([]uint32{u.uid, u.gid}, u.groups...) {
+		ids = append(ids, strconv.FormatUint(uint64(id), 10))
+	}
+	return ids, nil
 }
 
 // startDir is the home, or / when the user cannot enter it: some accounts

@@ -30,13 +30,15 @@ To move a host to another server or replace the agent by hand, stop the running
 agent first (`kill <pid>`, or stop its service), then run the new command. A
 second agent with the same data directory waits five seconds, says which
 process runs, and exits with code 1. It changes nothing and uses no token.
+Only the install command of the same server does more: it gives the running agent
+[the new address](#the-server-gets-a-new-address).
+
+If the host has the Windows service or, on Linux, an agent of root, the install
+command of a user without these rights changes nothing and says so. Run a new
+one as administrator or root: each run counts as a use of the command.
 
 Upgrades from the web UI need none of this. For a second agent on purpose, use
 `--data-dir`.
-
-Agents up to v2.0.0-rc.1 are noticed only on Linux. Elsewhere two agents can
-run, and the server
-[notices](terminal.md#when-a-terminal-closes-by-itself).
 
 ### Reboot persistence and self-upgrade
 
@@ -131,8 +133,7 @@ To remove the service, its data and its program:
 **To make a service of an agent that was started by hand** or by a scheduled
 task:
 
-1. Stop it, and its task. An agent from before v2.0.0-rc.2 is not noticed if
-   you forget.
+1. Stop it, and its task.
 2. Run a new install command as administrator. The host stays the same: the
    identity is copied from `.platypus\agent` in your profile. If the data is
    elsewhere, run the program with
@@ -151,13 +152,6 @@ longer must be [enrolled again](#recovering-an-agent-whose-certificate-expired).
 
 When you revoke a certificate, or reject, archive or [remove](#stopping-an-agent-or-removing-a-host) a host, its connection is
 closed at once. All certificates of the same agent and key are revoked with it.
-
-### Agents enrolled by v2.0.0-rc.1
-
-**Replace them before their certificates expire**, as in
-[upgrading](upgrading.md#agents-of-v200-rc1). Their certificates last 30 days
-and are not renewed, and those that the install command started cannot upgrade
-themselves.
 
 ### Recovering an agent whose certificate expired
 
@@ -232,7 +226,7 @@ about the approval, the agent is not told of it, and only a person can replace a
   copy, or a value that a vendor gives to all its machines.
 - **No values**: from an agent on Linux that does not run as root, in a container (it
   would be the ID of the machine below), and on VMs whose hypervisor gives none, such as QEMU without
-  `-uuid`. The page of the host says why.
+  `-uuid`. Values that vendors leave unset, such as `Default string`, count as none. The page of the host says why.
 - **The agent reports them when it enrolls**, so that whoever approves sees the hint.
   *Reject* deletes them.
 - To see them, or search for them, you need `inventory:secrets`.
@@ -330,10 +324,51 @@ each agent its own copy.
    `--listen-plain` (`PLATYPUS_LISTEN_PLAIN=1`) and set `--listen` to an address
    that **only the proxy can reach**: the web UI and API then have no TLS of
    their own.
-3. Set `--external-addr` to the public `host:port`. Add other names that agents
-   use with `--agent-hostname` (repeatable; `PLATYPUS_AGENT_HOSTNAMES`, with
-   commas). Agents and tokens with any other name are refused.
-4. Make new install commands and install the agents again.
+3. Set `--external-addr` to the public `host:port`. Add other addresses under
+   *Admin → Server settings → Addresses of the server*, or other names with
+   `--agent-hostname` (repeatable; `PLATYPUS_AGENT_HOSTNAMES`, with commas).
+   Agents that use any other name are refused.
+4. Give the agents that are there [the new address](#the-server-gets-a-new-address).
+
+## The server gets a new address
+
+Hosts that know only the old address go offline. They keep their records:
+
+1. Open the web UI at the new address and sign in as an administrator. Above the
+   page it asks whether the address has changed. Choose *Use … from now on*. If
+   you set the new `--external-addr` and start the server again, it does not ask.
+2. If all hosts are offline, *Hosts* says so and has *Make the command*. Run that
+   command on each host, as the user the agent runs as. Any new install command
+   does the same.
+
+The agent on the host takes the new address and connects within seconds. The
+command says so, and does not use up its install token. If the agent belongs to another
+server, nothing is changed.
+
+| The agent runs | What to do |
+|---|---|
+| in the background, from the install command | run the command. On macOS an agent of v2.2.0 or older says what to change instead |
+| as a systemd service | run the command. An agent of v2.2.0 or older says what to change instead |
+| as the Windows service | run the command for Windows as administrator |
+| in a container | set `PLATYPUS_SERVER` of the container to the new address and create it again |
+| behind [another host](hosts-behind-hosts.md) | nothing, once that host is back, if both have v2.3.0 or later |
+
+**With two addresses** nothing has to be done when one is lost. Under *Admin →
+Server settings → Addresses of the server*, enter one per line, for example that of a
+tunnel and that in your own network. The server tells them to every connected
+agent of v2.3.0 or later, and an agent that cannot reach one tries the next. New
+install commands use the first. **Remove an address that is no longer yours**: the
+hosts would go on trying it.
+
+**Cloudflare quick tunnels** (`trycloudflare.com`) get a new random name each time
+`cloudflared` starts. When another address takes the place of such a name, the
+server removes the old one from its list, as it may go to somebody else; other
+addresses stay until you remove them. For a name that stays, use a named tunnel with a domain of
+your own: `cloudflared tunnel create`, then `cloudflared tunnel route dns`. See
+[Cloudflare's guide](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/).
+
+What an address means for security is in the
+[design](design/server-addresses.md#what-an-address-can-do-for-an-attacker).
 
 ## Keys
 
