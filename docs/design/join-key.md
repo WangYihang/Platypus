@@ -196,9 +196,10 @@ The same rules as for the [install command](server-addresses.md):
 | The server moves while the answering host runs | That host goes on to pass new hosts on, to the new address |
 | No multicast | It says what to check. With the address of a host in the key it joins |
 
-On a real Windows machine: the service installed with a key; the service given a new address by `--service install`; `join` by an ordinary user beside
-it, which is refused; `join` as administrator, which added the host a second time at 3d1acf36. The repair of that is compiled and vetted for Windows, and
-tried on Linux only.
+On a real Windows machine, at 00f118c3, beside the service: `join` as administrator with and without an address in the key, and an install command without
+`--service`, add no second host; with a key of another server nothing is changed; a stopped service is installed again; a service whose addresses are all dead gets
+the new one from a key file; one with a revoked key takes a good one and joins; an ordinary user is refused. Since then an agent that is given the address
+it uses does not start again; that is not tried there yet, nor is an expired certificate.
 
 Not tried yet: macOS, real clouds, IPv6 only.
 
