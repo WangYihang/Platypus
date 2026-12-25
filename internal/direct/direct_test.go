@@ -74,8 +74,10 @@ func TestConnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = s.Write(file[:mib])
-	_ = s.Close()
+	go func() { // while it reads: else both sides may wait for room
+		_, _ = s.Write(file[:mib])
+		_ = s.Close()
+	}()
 	if got, err := io.ReadAll(s); err != nil || !bytes.Equal(got, file[:mib]) {
 		t.Errorf("%d bytes, %v", len(got), err)
 	}
