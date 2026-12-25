@@ -110,14 +110,18 @@ func Prepare(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	return p, nil
 }
 
-// endSessions signs everybody out: a session that ended since the backup would
-// be valid again.
+// endSessions signs everybody out and ends the links to join or for a new
+// password: what ended or was used since the backup would work again.
 func (p *Prepared) endSessions(ctx context.Context) error {
 	db, err := storage.OpenExisting(filepath.Join(p.work, databaseName))
 	if err != nil {
 		return err
 	}
-	return errors.Join(db.AuthTokens().RevokeAllSessions(ctx, "restored from a backup", time.Now()), db.Close())
+	return errors.Join(
+		db.AuthTokens().RevokeAllSessions(ctx, "restored from a backup", time.Now()),
+		db.AccountLinks().DeleteAll(ctx),
+		db.Close(),
+	)
 }
 
 // Discard deletes what was unpacked and not applied.

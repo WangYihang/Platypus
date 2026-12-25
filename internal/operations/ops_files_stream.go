@@ -64,6 +64,13 @@ var streamTypes = map[authz.Action][]v2pb.StreamType{
 	},
 }
 
+// transferWork is what a file operation shows as while it runs.
+var transferWork = map[string]string{
+	"fs_download": storage.WorkDownload,
+	"fs_archive":  storage.WorkDownload,
+	"fs_upload":   storage.WorkUpload,
+}
+
 // OpenContext opens an agent stream of type typ on the handle's host; it
 // ends with ctx. A type the authorized action does not cover is refused.
 func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta []byte, tag string) (io.ReadWriteCloser, error) {
@@ -146,8 +153,12 @@ func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (
 	for _, t := range streamTypes[c.Spec.Action] {
 		allowed[t] = true
 	}
+	work := transferWork[c.Spec.Name]
+	if req.GoesOn {
+		work = "" // the upload has a row of its own
+	}
 	return &HostFiles{
-		Host: c.Host, allowed: allowed, sess: sess, hostAccess: s.newHostAccess(c),
+		Host: c.Host, allowed: allowed, sess: sess, hostAccess: s.newHostAccess(c, work),
 		StopsOnClose: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureFileReadStops),
 	}, nil
 }

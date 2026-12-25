@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 // loaded — Suspense below paints a full-viewport spinner while the
 // page chunk streams in, which on LAN / same-origin is a 50-200ms blip.
 const LoginRoute = page(() => import("./routes/LoginRoute"), "login", "onboarding");
+const AccountLink = page(() => import("./pages/AccountLink"), "login");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
 const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
 const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "findings", "hosts", "overview", "plugins", "problems");
@@ -142,6 +143,11 @@ export const routeTree: RouteObject[] = [
     {
         path: "/login",
         ...LoginRoute,
+        errorElement: <RootErrorBoundary />,
+    },
+    {
+        path: "/link",
+        ...AccountLink,
         errorElement: <RootErrorBoundary />,
     },
     {

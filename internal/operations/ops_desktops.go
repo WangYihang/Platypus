@@ -126,7 +126,7 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 		clipboard: rules.project.Clipboard, caller: *c.Caller, opened: time.Now(), poke: newPoke(), recorded: recorded, told: req.Recorded,
 		accepts: req.Certificate,
 	}
-	d.hostAccess = d.watched(s.newUsedAccess(c))
+	d.hostAccess = d.watched(s.newUsedAccess(c, storage.WorkDesktop))
 	return d, nil
 }
 

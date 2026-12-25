@@ -8,6 +8,7 @@ import { type Container, type ContainerAction, runContainerAction } from "@/lib/
 import { ApiError } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { OthersAtWork } from "@/pages/host/work/later";
 
 /** What can be done with a container now, the usual first. */
 export function actionsFor(c: Container): readonly ContainerAction[] {
@@ -74,7 +75,9 @@ export function useContainerActions(projectID: string, hostID: string, done: (co
                 confirmLabel={t(`collected:containers.actions.${asked.deletes ? "deleteLabel" : asked.action}`)}
                 destructive
                 onConfirm={() => confirm(asked)}
-            />
+            >
+                <OthersAtWork projectID={projectID} hostIDs={[hostID]} />
+            </ConfirmDialog>
         ),
     };
 }

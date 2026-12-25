@@ -39,6 +39,7 @@ export const adminRoutes: Routes = {
     "GET /api/v1/account/second-factor": (): api.SecondFactorStatus => ({ enabled: false, recovery_codes_left: 0, required: false }),
     [`GET ${P}/relay_policy`]: (): api.RelayPolicy => ({ server_enabled: false, enabled: false, never_hosts: [], refusing_hosts: [] }),
     "GET /api/v1/users": () => ({ users: users() }),
+    "GET /api/v1/account-links": () => ({ links: [] }),
     "GET /api/v1/users/roles": choices,
     [`GET ${P}/roles`]: choices,
     [`GET ${P}/members`]: ({ at }) => ({ members: projectOf(at.project).people.map((p): api.MemberResponse => ({ user_id: p.id, username: p.name, role: p.role })) }),

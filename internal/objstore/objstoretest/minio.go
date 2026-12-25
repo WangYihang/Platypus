@@ -12,6 +12,7 @@
 package objstoretest
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -175,11 +176,15 @@ func startMinIO() (*s3Target, error) {
 	if image == "" {
 		image = MinIOImage
 	}
-	out, err := exec.CommandContext(ctx, "docker", "run", "-d", "--rm", "-p", "127.0.0.1::9000", //nolint:gosec // G204: fixed args + pinned image
+	// Only stdout is the id: the progress of a download goes to stderr.
+	var stderr bytes.Buffer
+	run := exec.CommandContext(ctx, "docker", "run", "-d", "--rm", "-p", "127.0.0.1::9000", //nolint:gosec // G204: fixed args + pinned image
 		"-e", "MINIO_ROOT_USER="+testUser, "-e", "MINIO_ROOT_PASSWORD="+testSecret,
-		image, "server", "/data").CombinedOutput()
+		image, "server", "/data")
+	run.Stderr = &stderr
+	out, err := run.Output()
 	if err != nil {
-		return nil, fmt.Errorf("docker run %s: %s", image, firstLine(out, err))
+		return nil, fmt.Errorf("docker run %s: %s", image, firstLine(stderr.Bytes(), err))
 	}
 	container = strings.TrimSpace(string(out))
 	out, err = exec.CommandContext(ctx, "docker", "port", container, "9000/tcp").Output() //nolint:gosec // G204: id from docker run

@@ -55,7 +55,7 @@ func routeOrder(rules map[string]string) []string {
 // others are the parts of a route that name something outside a project.
 // "ghost" does not exist.
 var others = map[string]string{
-	"users/:id": "ghost", "roles/:slug": "ghost", "settings/:key": "ghost", "publishers/:key_id": "ghost", "pat/:tid": "ghost",
+	"users/:id": "ghost", "account-links/:id": "ghost", "roles/:slug": "ghost", "settings/:key": "ghost", "publishers/:key_id": "ghost", "pat/:tid": "ghost",
 	"sessions/:sid": "ghost", "plugins/:id": "ghost", "versions/:version": "1.0.0", "new-version/:version": "v9.0.0", "install/:token": "ghost", "artifacts/:os": "linux", ":os/:arch": "amd64",
 	":arch/*ref": "v1.0.0", "download/:key": "ghost", "manifest/:channel": "stable", "swagger/*any": "ghost", "assets/*filepath": "ghost",
 }
@@ -133,6 +133,8 @@ func TestRoutesNeedTheirPermission(t *testing.T) {
 	s := newAccessServer(t)
 	rules := parseRules(t, routeRules)
 	callersFor := s.callers(t)
+	// That of somebody else would need alerts:manage.
+	s.here.objects["comments/:cid"] = "gone"
 	for _, name := range routeOrder(rules) {
 		need := rules[name]
 		if code, body := s.call(t, name, s.here.id, s.here.objects, ""); (code == http.StatusUnauthorized) == (need == needNothing) {

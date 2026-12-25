@@ -20,7 +20,7 @@
   },
   "alert_state": {
    "acknowledged": "已确认",
-   "open": "未处理",
+   "open": "未确认",
    "resolved": "已恢复"
   },
   "autostart_flag": {
@@ -132,7 +132,10 @@
    "package_check": "检查更新",
    "package_install": "安装更新",
    "plugin_install": "插件安装",
-   "plugin_upgrade": "插件升级"
+   "plugin_upgrade": "插件升级",
+   "ssh_key_add": "添加 SSH 公钥",
+   "ssh_key_remove": "移除 SSH 公钥",
+   "ssh_key_restore": "恢复 SSH 公钥文件"
   },
   "task_outcome": {
    "cancelled": "已取消",

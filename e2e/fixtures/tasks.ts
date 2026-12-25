@@ -195,9 +195,48 @@ function view({ rows, ...t }: FakeTask) {
 const json = (route: Route, body: unknown, status = 200) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-/** Answers the task routes of every project; retries is what was sent. */
+interface KeyChange {
+    agent_ids: string[];
+    user?: string;
+    keys?: string[];
+    fingerprints?: string[];
+    last_way_in?: boolean;
+}
+
+// keyTask is what adding or removing SSH keys did: nobody could sign in on the
+// first host without them, so removing waits there until somebody approves.
+function keyTask(id: string, what: string, body: KeyChange): FakeTask {
+    const file = { user: "ada", path: "/home/ada/.ssh/authorized_keys", keys: 1 };
+    const changed = { ...file, state: "changed", copy: "/home/ada/.ssh/.authorized_keys.platypus-20261224-120000~" };
+    const waits = what === "remove" && !body.last_way_in;
+    return {
+        id,
+        kind: `ssh_key_${what}`,
+        title: "ada@laptop",
+        request: { user: body.user, fingerprints: body.fingerprints },
+        created_at_ms: Date.now(),
+        finished_at_ms: Date.now(),
+        rows: hosts(
+            Date.now(),
+            ...body.agent_ids.map((agent_id, i) =>
+                waits && i === 0
+                    ? { state: "failed" as const, code: "needs_approval", agent_id, ssh_keys: { files: [{ ...file, state: "waiting" }] } }
+                    : { state: "succeeded" as const, agent_id, ssh_keys: { files: [changed] } },
+            ),
+        ),
+    };
+}
+
+/** Answers the task routes of every project; retries and keyChanges are what was sent. */
 export async function fakeTasks(page: Page) {
     const all = tasks();
+    const keyChanges: KeyChange[] = [];
+    await page.route(/\/api\/v1\/projects\/[^/]+\/ssh_keys\/(add|remove)$/, (route) => {
+        const body = route.request().postDataJSON() as KeyChange;
+        const task = keyTask(`task-keys-${keyChanges.push(body)}`, route.request().url().split("/").pop()!, body);
+        all.unshift(task);
+        return json(route, view(task), 202);
+    });
     const retries: { states?: string[]; confirm_scope_change?: boolean; scope_digest?: string }[] = [];
     await page.route(/\/api\/v1\/projects\/[^/]+\/bulk_tasks(\/|\?|$)/, async (route) => {
         const url = new URL(route.request().url());
@@ -251,5 +290,5 @@ export async function fakeTasks(page: Page) {
             }
         }
     });
-    return { retries };
+    return { retries, keyChanges };
 }

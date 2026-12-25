@@ -8,9 +8,12 @@ import DeliveryRow from "./DeliveryRow";
 import { t, useT } from "@/i18n";
 
 function contents(d: ChannelDelivery): string {
+    if (d.weekly_summary) return t("alerts:message.weeklySummary");
     const parts = [
         d.opened > 0 && t("alerts:message.opened", { count: d.opened }),
         d.resolved > 0 && t("alerts:message.resolved", { count: d.resolved }),
+        d.taken > 0 && t("alerts:message.taken", { count: d.taken }),
+        d.released > 0 && t("alerts:message.released", { count: d.released }),
         d.hosts_offline > 0 && t("alerts:message.offline", { count: d.hosts_offline }),
         d.hosts_online > 0 && t("alerts:message.online", { count: d.hosts_online }),
         d.events > 0 && t("alerts:message.events", { count: d.events }),

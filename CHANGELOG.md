@@ -7,6 +7,45 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.2.0)
 
+- (users) **Invite somebody with a link** (#657): *New user* makes a link, and
+  whoever opens it chooses their user name and password. *Reset password* makes one
+  for a forgotten password. A link works once, for 7 days or 24 hours, and gives only
+  what its maker may still give when it is used. *Admin → Users* lists the open ones.
+  Routes `/api/v1/account-links`, `/api/v1/users/{id}/password-link` and
+  `/api/v1/auth/link`. Migrations 000132 and 000134.
+- (users) A new user name cannot have characters that nobody sees, such as a
+  zero-width space, or differ from another one only in upper and lower case: it
+  would look like the name of somebody else. Names that exist stay as they are.
+- (projects) **Access that ends by itself** (#653): a member of a project can have an
+  end, set in *New user*, in an invitation, in *Add member* and with *Change end*. From
+  then on they and their tokens are refused in this project, and what they have
+  open there closes. Whoever has an end gives nobody more time than that, and a
+  project keeps an admin without one. In the API `ends_at` and `no_end`. During a
+  rolling update no end can be set until every server is upgraded. Migration 000133.
+- (inventory, hosts) **SSH keys on many hosts** (#650): *Inventory → SSH keys → Remove keys…* removes
+  keys from every account of every host, *Hosts → Add SSH keys…* adds them for one user. A host
+  where nobody who can become root could sign in by SSH afterwards waits for an approval. The old files stay on the
+  hosts, and *Restore…* puts them back. For Linux hosts; needs `hosts:exec`. API: `POST ssh_keys/add`,
+  `ssh_keys/remove` and `bulk_tasks/{id}/restore` of a project. See
+  [the guide](docs/inventory/access.md#adding-and-removing-keys).
+- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
+  and staged.
+- (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
+  tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
+  a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
+  `GET /api/v1/projects/{pid}/host_work`; MCP: `list_host_work`. See
+  [the guide](docs/hosts.md#who-works-on-a-host). Migration 000135.
+- (alerts) **Who works on an alert, and comments** (#655): *Take* shows the others your name in place of the state,
+  *Take over* and *Give back* are in the details. Comments say what was wrong and what was done, and are shown again
+  when the same happens on that host. A channel that told of the alert also tells when it is taken, silently, and
+  when it is given back. **The JSON of a webhook has two new values of an alert's `event`, `taken` and `released`**, and
+  `taken_by`. In Chinese the open state is now 未确认. API: `POST alerts/take`, `alerts/release` and
+  `alerts/{id}/comments`; command line: `alert take`. During a rolling update a server that is not upgraded yet can send such a
+  message without its proper text. See [the guide](docs/alerts.md#who-works-on-an-alert). Migration 000136.
+- (alerts) **A weekly summary to a channel** (#654): disks that are nearly full, security updates that are not installed,
+  the alerts of the week and hosts that are gone, at a weekday and time of your choice and in the language of the channel.
+  Off at first. A webhook gets the `event` `weekly_summary`. API: `weekly_summary` of a channel. See
+  [the guide](docs/alerts.md#weekly-summary). Migration 000138.
 - (ui) **A browser no longer offers to add a second server**, which its page may not
   connect to. It says to open the address of the other server instead; the desktop app
   still connects to several, and `Alt+1` to `Alt+9` belong to it.

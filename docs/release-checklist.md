@@ -26,6 +26,9 @@ gh auth status                              # "Logged in to github.com", scope r
 2. **`dev` is in your `main`, and the slow tests pass** here. For a release of
    fixes only, leave out the merge, and look at `--branch main` in step 1:
 
+   After an update of `ironrdp-connector`, look at `desktop/rdp-client/osv-scanner.toml`: its
+   exceptions may no longer be needed.
+
    ```bash
    git fetch && git switch main && git merge --ff-only origin/main
    git merge origin/dev    # a fast-forward if all fixes of main are in dev

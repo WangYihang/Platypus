@@ -195,6 +195,11 @@ type ActivityView struct {
 }
 
 type AddMemberRequest struct {
+	// EndsAt is when the access ends by itself. Without it, a member keeps the
+	// end they have, and a new one has none.
+	EndsAt *string `json:"ends_at,omitzero"`
+	// NoEnd takes the end away.
+	NoEnd    *bool   `json:"no_end,omitzero"`
 	Role     string  `json:"role"`
 	UserID   *string `json:"user_id,omitzero"`
 	Username *string `json:"username,omitzero"`
@@ -269,6 +274,11 @@ type AlertChannelCreateRequest struct {
 	// bark device_key, and email recipients, separated by commas. In a
 	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// WeeklySummary has the channel told once a week of disks that are
+	// nearly full, security updates, alerts and hosts that are gone; every is
+	// week, {} for never. To turn it on also needs hosts:read and
+	// inventory:read.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelDeliveriesPage struct {
@@ -289,11 +299,16 @@ type AlertChannelDelivery struct {
 	ID           string `json:"id"`
 	// NextAttemptAtMs is when a pending one is sent, at the earliest.
 	NextAttemptAtMs int64 `json:"next_attempt_at_ms,omitzero"`
-	// Opened and Resolved count alerts, without those deleted since.
+	// Opened, Resolved, Taken and Released count alerts, without those deleted
+	// since. Released ones were given back.
 	Opened   int64 `json:"opened"`
+	Released int64 `json:"released"`
 	Resolved int64 `json:"resolved"`
 	// One of: pending, sent, failed
 	State string `json:"state"`
+	Taken int64  `json:"taken"`
+	// WeeklySummary: it is the weekly summary, which counts none of these.
+	WeeklySummary bool `json:"weekly_summary"`
 }
 
 type AlertChannelFields struct {
@@ -318,6 +333,11 @@ type AlertChannelFields struct {
 	// bark device_key, and email recipients, separated by commas. In a
 	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitzero"`
+	// WeeklySummary has the channel told once a week of disks that are
+	// nearly full, security updates, alerts and hosts that are gone; every is
+	// week, {} for never. To turn it on also needs hosts:read and
+	// inventory:read.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelTest struct {
@@ -355,6 +375,9 @@ type AlertChannelView struct {
 	UpdatedAtMs   int64  `json:"updated_at_ms"`
 	UpdatedBy     string `json:"updated_by,omitzero"`
 	UpdatedByName string `json:"updated_by_name,omitzero"`
+	// WeeklySummary is when it is told what the project needs, absent for
+	// never.
+	WeeklySummary *Schedule `json:"weekly_summary,omitzero"`
 }
 
 type AlertChannelsPage struct {
@@ -375,12 +398,21 @@ type AlertCollecting struct {
 	UntilMs int64    `json:"until_ms"`
 }
 
+type AlertCommentView struct {
+	Body        string `json:"body"`
+	CreatedAtMs int64  `json:"created_at_ms"`
+	ID          string `json:"id"`
+	UserID      string `json:"user_id"`
+	// UserName is absent when the user is deleted.
+	UserName string `json:"user_name,omitzero"`
+}
+
 type AlertDeliveryView struct {
 	Attempts    int64  `json:"attempts"`
 	ChannelID   string `json:"channel_id"`
 	ChannelName string `json:"channel_name"`
 	Error       string `json:"error,omitzero"`
-	// One of: opened, resolved
+	// One of: opened, resolved, taken, released
 	Event        string `json:"event"`
 	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
 	// ID is absent while it waits to join a message.
@@ -389,6 +421,24 @@ type AlertDeliveryView struct {
 	NextAttemptAtMs int64 `json:"next_attempt_at_ms,omitzero"`
 	// One of: pending, sent, failed
 	State string `json:"state"`
+}
+
+type AlertHolder struct {
+	ID      string `json:"id"`
+	TakenBy string `json:"taken_by"`
+	// TakenByName is absent when the user is deleted.
+	TakenByName string `json:"taken_by_name,omitzero"`
+}
+
+type AlertLastTime struct {
+	Comments []AlertCommentView `json:"comments"`
+	// FinishedAtMs is absent while it is not over.
+	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
+	ID           string `json:"id"`
+	LastSeenAtMs int64  `json:"last_seen_at_ms"`
+	OpenedAtMs   int64  `json:"opened_at_ms"`
+	TakenBy      string `json:"taken_by,omitzero"`
+	TakenByName  string `json:"taken_by_name,omitzero"`
 }
 
 type AlertMuteView struct {
@@ -531,6 +581,10 @@ type AlertView struct {
 	AcknowledgedByName string `json:"acknowledged_by_name,omitzero"`
 	// Collecting is set while the alert has its host collected every hour.
 	Collecting *AlertCollecting `json:"collecting,omitzero"`
+	// Comments are what people wrote about it, the oldest first. A list of
+	// alerts has only their number.
+	Comments      []AlertCommentView `json:"comments,omitzero"`
+	CommentsTotal int64              `json:"comments_total,omitzero"`
 	// Count is how often it happened.
 	Count int64 `json:"count"`
 	// DefaultName: the rule had the name that its kind gives it.
@@ -550,6 +604,9 @@ type AlertView struct {
 	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind         string `json:"kind"`
 	LastSeenAtMs int64  `json:"last_seen_at_ms"`
+	// LastTime is the newest earlier alert of the same rule about the same thing
+	// that has comments. A list of alerts leaves it out.
+	LastTime *AlertLastTime `json:"last_time,omitzero"`
 	// MutedUntilMs is set while messages about the alert are held back.
 	MutedUntilMs   int64  `json:"muted_until_ms,omitzero"`
 	OpenedAtMs     int64  `json:"opened_at_ms"`
@@ -566,7 +623,12 @@ type AlertView struct {
 	// State is open until someone acknowledges the alert or what it is
 	// about ends (resolved).
 	// One of: open, acknowledged, resolved
-	State string `json:"state"`
+	State     string `json:"state"`
+	TakenAtMs int64  `json:"taken_at_ms,omitzero"`
+	// TakenBy works on it since TakenAtMs, absent for nobody. Both stay when
+	// the alert ends.
+	TakenBy     string `json:"taken_by,omitzero"`
+	TakenByName string `json:"taken_by_name,omitzero"`
 	// Texts are title, detail and resolved_reason by code, for the web UI in
 	// other languages; absent for an alert that an older server stored.
 	Texts *AlertTexts `json:"texts,omitzero"`
@@ -1523,8 +1585,10 @@ type BulkTaskHostResponse struct {
 	// command.
 	Result *BulkExecResult `json:"result,omitzero"`
 	// Its place in the task.
-	Seq         int64 `json:"seq"`
-	StartedAtMs int64 `json:"started_at_ms,omitzero"`
+	Seq int64 `json:"seq"`
+	// SSHKeys is what an SSH key task changed on the host.
+	SSHKeys     *SSHKeyChanges `json:"ssh_keys,omitzero"`
+	StartedAtMs int64          `json:"started_at_ms,omitzero"`
 	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
 	State string `json:"state"`
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
@@ -1560,8 +1624,10 @@ type BulkTaskHostView struct {
 	// before, and for a host the task did not get to.
 	Plugin *BulkInstallReply `json:"plugin,omitzero"`
 	// Its place in the task.
-	Seq         int64 `json:"seq"`
-	StartedAtMs int64 `json:"started_at_ms,omitzero"`
+	Seq int64 `json:"seq"`
+	// SSHKeys is what an SSH key task changed on the host.
+	SSHKeys     *SSHKeyChanges `json:"ssh_keys,omitzero"`
+	StartedAtMs int64          `json:"started_at_ms,omitzero"`
 	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
 	State string `json:"state"`
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
@@ -1607,7 +1673,7 @@ type BulkTaskView struct {
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	// NewHosts: it runs the script on hosts because they are new.
@@ -1622,7 +1688,9 @@ type BulkTaskView struct {
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
 	// confirm_scope_change and scope_digest. For package updates:
-	// security_only, and for an install check_id and restart.
+	// security_only, and for an install check_id and restart. For SSH keys:
+	// fingerprints and names (their comments), to add them user and keys, to
+	// remove them last_way_in, to restore files of (a task) and of_kind.
 	Request map[string]any `json:"request,omitzero"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string `json:"retry_of,omitzero"`
@@ -1854,6 +1922,11 @@ type CommandHistoryUse struct {
 	LastUnix int64  `json:"last_unix,omitzero"`
 	Shell    string `json:"shell"`
 	Username string `json:"username"`
+}
+
+type CommentAlertRequest struct {
+	// Body is plain text of at most 2,000 characters.
+	Body string `json:"body"`
 }
 
 type CompareState string
@@ -2115,6 +2188,13 @@ type CreateHostReportRequest struct {
 	// Values: include the values of environment variables. Needs
 	// inventory:secrets.
 	Values *bool `json:"values,omitzero"`
+}
+
+type CreateInvitationRequest struct {
+	Projects []UserProjectRole `json:"projects,omitzero"`
+	// Recipient says whom it is for. Only the list and the activity log show it.
+	Recipient string `json:"recipient"`
+	Role      string `json:"role"`
 }
 
 type CreateProjectRequest struct {
@@ -3669,6 +3749,33 @@ type HostVulnerabilityCheck struct {
 	Unknown int64  `json:"unknown"`
 }
 
+type HostWorkItem struct {
+	// Automatic: a schedule or a new host began the task, not a person. The user
+	// is then the one who set it up.
+	Automatic bool   `json:"automatic"`
+	HostID    string `json:"host_id"`
+	// ID tells the entries apart.
+	ID string `json:"id"`
+	// One of: terminal, desktop, download, upload, command, tunnel, task
+	Kind        string `json:"kind"`
+	Mine        bool   `json:"mine"`
+	StartedAtMs int64  `json:"started_at_ms"`
+	// TaskID is there only for who may open the task.
+	TaskID string `json:"task_id,omitzero"`
+	// TaskKind is what a task does.
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
+	TaskKind string `json:"task_kind,omitzero"`
+	UserID   string `json:"user_id"`
+	// Username is empty for a user that was deleted.
+	Username string `json:"username"`
+}
+
+type HostWorkList struct {
+	// Truncated: there is more than the list has.
+	Truncated bool           `json:"truncated"`
+	Work      []HostWorkItem `json:"work"`
+}
+
 type HostauditWarning struct {
 	Code    string `json:"code"`
 	Line    int64  `json:"line,omitzero"`
@@ -4401,6 +4508,11 @@ type IssuedCertItem struct {
 	Serial        int64  `json:"serial"`
 }
 
+type JoinedByLink struct {
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
+}
+
 type Key struct {
 	AllRepositories bool  `json:"all_repositories"`
 	CreatedUnix     int64 `json:"created_unix,omitzero"`
@@ -4461,11 +4573,38 @@ type Line struct {
 	Text string `json:"text"`
 }
 
+type LinkAccountRequest struct {
+	Password string `json:"password"`
+	Secret   string `json:"secret"`
+	Username string `json:"username"`
+}
+
 type LinkBackupRequest struct {
 	// AccountPassword is that of the caller.
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
+}
+
+type LinkPasswordRequest struct {
+	Password string `json:"password"`
+	Secret   string `json:"secret"`
+}
+
+type LinkPurpose struct {
+	ExpiresAt string `json:"expires_at"`
+	// One of: invitation, password
+	Kind string `json:"kind"`
+	// MadeBy is empty when that user was deleted.
+	MadeBy   string        `json:"made_by"`
+	Projects []UserProject `json:"projects"`
+	Role     string        `json:"role,omitzero"`
+	// Username is the user who gets a new password.
+	Username string `json:"username,omitzero"`
+}
+
+type LinkRequest struct {
+	Secret string `json:"secret"`
 }
 
 type ListActivitiesResponse struct {
@@ -4621,6 +4760,8 @@ type McpSettings struct {
 }
 
 type MemberResponse struct {
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt   string `json:"ends_at,omitzero"`
 	Role     string `json:"role"`
 	UserID   string `json:"user_id"`
 	Username string `json:"username"`
@@ -4788,6 +4929,14 @@ type NewHostRuns struct {
 	Runs []NewHostRunView `json:"runs"`
 }
 
+type NewLinkJSON struct {
+	ExpiresAt string `json:"expires_at"`
+	ID        string `json:"id"`
+	// Secret is shown only here. The link is the address of the server with
+	// /link# and the secret.
+	Secret string `json:"secret"`
+}
+
 type NewSecondFactor struct {
 	Secret string `json:"secret"`
 	// URI is what the QR code holds.
@@ -4839,6 +4988,27 @@ type OomKill struct {
 	Service     string `json:"service,omitzero"`
 	// ServiceLimit: the service reached its own limit.
 	ServiceLimit bool `json:"service_limit,omitzero"`
+}
+
+type OpenLinkJSON struct {
+	CreatedAt string `json:"created_at"`
+	ExpiresAt string `json:"expires_at"`
+	ID        string `json:"id"`
+	// One of: invitation, password
+	Kind string `json:"kind"`
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
+	// that the caller cannot see
+	OtherProjects int64         `json:"other_projects"`
+	Projects      []UserProject `json:"projects"`
+	Recipient     string        `json:"recipient,omitzero"`
+	// Refused says why the link would not work now: maker, who made it may not
+	// give this any more; changed, a role, project or user in it is not what it was.
+	// One of: maker, changed
+	Refused string `json:"refused,omitzero"`
+	Role    string `json:"role,omitzero"`
+	// Username is the user who gets a new password.
+	Username string `json:"username,omitzero"`
 }
 
 type OpenTunnelRequest struct {
@@ -5636,6 +5806,15 @@ type RelayPolicyRequest struct {
 	Enabled bool `json:"enabled"`
 }
 
+type ReleaseAlertsRequest struct {
+	// IDs are 1 to 200 alert ids.
+	IDs []string `json:"ids"`
+}
+
+type ReleasedAlerts struct {
+	Released int64 `json:"released"`
+}
+
 type Remote struct {
 	Credential bool   `json:"credential"`
 	Name       string `json:"name"`
@@ -6150,6 +6329,39 @@ type SSHD struct {
 	Version       *string `json:"version"`
 }
 
+type SSHKeyChanges struct {
+	Files []SSHKeyFile `json:"files,omitzero"`
+	// LastKey are the users who have no key left.
+	LastKey []string `json:"last_key,omitzero"`
+	// Unchecked says that the keys were not collected again after removing, so
+	// that only the change itself says that they are gone.
+	Unchecked bool `json:"unchecked,omitzero"`
+	// Unseen are the settings by which sshd may take keys that nobody looked at:
+	// authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
+	// does not say what it is.
+	Unseen []string `json:"unseen,omitzero"`
+}
+
+type SSHKeyFile struct {
+	// Code says why it failed: no_user, no_key_file, not_writable or changed_since;
+	// or of one that waits no_admin: only accounts that cannot become root could
+	// sign in afterwards.
+	Code string `json:"code,omitzero"`
+	// Copy is the old file, beside the new one.
+	Copy  string `json:"copy,omitzero"`
+	Error string `json:"error,omitzero"`
+	// Keys is how many copies were added or removed.
+	Keys int64  `json:"keys,omitzero"`
+	Path string `json:"path,omitzero"`
+	// SHA256 is of the new file: only that one is replaced by the copy again.
+	SHA256 string `json:"sha256,omitzero"`
+	// State is changed, there (the key was there already), waiting (for an
+	// approval), left (the key is there after all) or failed.
+	// One of: changed, there, waiting, left, failed
+	State string `json:"state"`
+	User  string `json:"user"`
+}
+
 type SSHKeyLastLogin struct {
 	HostUs    int64 `json:"host_us,omitzero"`
 	ProjectUs int64 `json:"project_us,omitzero"`
@@ -6190,6 +6402,28 @@ type SSHKeyView struct {
 	// Truncated: the options or the comment were cut.
 	Truncated bool   `json:"truncated,omitzero"`
 	User      string `json:"user,omitzero"`
+}
+
+type SSHKeysAdd struct {
+	AgentIDs []string `json:"agent_ids"`
+	// Keys are lines of .pub files, without options. At most 20.
+	Keys []string `json:"keys"`
+	// Selector is how the hosts were chosen, such as "tag:env=prod". It is
+	// recorded only.
+	Selector *string `json:"selector,omitzero"`
+	// User is the account that the keys let in. It must exist on each host.
+	User string `json:"user"`
+}
+
+type SSHKeysRemove struct {
+	AgentIDs []string `json:"agent_ids"`
+	// Fingerprints are the SHA256 fingerprints of the keys. At most 20.
+	Fingerprints []string `json:"fingerprints"`
+	// LastWayIn removes the keys also where nobody can sign in by SSH
+	// afterwards. Without it such a host stays as it is, with the code
+	// needs_approval.
+	LastWayIn *bool   `json:"last_way_in,omitzero"`
+	Selector  *string `json:"selector,omitzero"`
 }
 
 type SaveBackupCheckRequest struct {
@@ -6879,6 +7113,19 @@ type SystemPluginsResponse struct {
 	Plugins []SystemPluginInfo `json:"plugins"`
 }
 
+type TakeAlertsRequest struct {
+	// IDs are 1 to 200 alert ids.
+	IDs []string `json:"ids"`
+	// TakeOver takes also those that somebody else has.
+	TakeOver *bool `json:"take_over,omitzero"`
+}
+
+type TakenAlerts struct {
+	// Others are those that somebody else has. They stayed as they are.
+	Others []AlertHolder `json:"others"`
+	Taken  int64         `json:"taken"`
+}
+
 type TargetExistsJSON struct {
 	// Code says it for programs, and is stable.
 	Code Code `json:"code"`
@@ -7377,6 +7624,8 @@ type UserBody struct {
 
 type UserListing struct {
 	ID string `json:"id"`
+	// JoinedByLink is there for a user who joined with an invitation link.
+	JoinedByLink *JoinedByLink `json:"joined_by_link,omitzero"`
 	// OtherProjects counts the user's projects the caller cannot see.
 	OtherProjects int64 `json:"other_projects"`
 	// Those the caller can see.
@@ -7388,14 +7637,18 @@ type UserListing struct {
 }
 
 type UserProject struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt string `json:"ends_at,omitzero"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
 }
 
 type UserProjectRole struct {
-	ProjectID string `json:"project_id"`
-	Role      string `json:"role"`
+	// EndsAt is when the access ends by itself. Without it, it has no end.
+	EndsAt    *string `json:"ends_at,omitzero"`
+	ProjectID string  `json:"project_id"`
+	Role      string  `json:"role"`
 }
 
 type UserSession struct {

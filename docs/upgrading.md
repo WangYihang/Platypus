@@ -192,7 +192,18 @@ without a sign-in.
 **Alert channels** stay English until you choose Chinese in the channel. The Feishu bot of the
 server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` makes it English.
 
-**The database**: migrations 000127 to 000131 add columns, tables and indexes, and the permission
+**Webhook (JSON)**: an alert in a message can now also have the `event` `taken` or `released`, when somebody
+[takes it or gives it back](alerts.md#who-works-on-an-alert). Change a program that takes everything but
+`opened` for the end of an alert.
+
+**Viewers see who works on a host**, on its page, because they may read the activity log. To hide it, use a role without
+[`activity:read`](permissions.md).
+
+**With several replicas**, set no [end of access](permissions.md#access-that-ends) and send no
+[link to join](permissions.md#links-to-join-and-for-a-new-password) until all of them are upgraded: an older one ignores the
+end without saying so, and does not know the link.
+
+**The database**: migrations 000127 to 000138 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel
 and scripts for new hosts, and turn on remote desktop, only when all of them are upgraded.
 
@@ -577,7 +588,14 @@ this way so far: compressed environment snapshots
 ([host inventory](host-inventory.md#storage-lifecycle)), and the
 [second factor](hardening.md#a-second-factor): nobody can set one up while a
 replica of a release without it runs. After going back to such a release, the
-password alone is enough to sign in, also for users who have one.
+password alone is enough to sign in, also for users who have one. The same holds for
+[access that ends](permissions.md#access-that-ends): no end can be set while such a
+replica runs, and an older release ignores the ends. Before going back to one, remove
+the members whose access should end.
+
+**While you update several replicas to v2.2.0**, reset no passwords until all of them are new. An
+older replica does not end the [links](permissions.md#links-to-join-and-for-a-new-password) that the
+user made, nor an open link for their password, so they would go on working after the reset.
 
 ## Version skew
 

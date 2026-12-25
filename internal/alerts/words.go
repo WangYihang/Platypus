@@ -21,6 +21,8 @@ func (a amount) in(l translate.Language, n int) string {
 var (
 	newAlerts    = amount{"%d new alert", "%d new alerts", "%d 条新告警"}
 	alertsOver   = amount{"%d alert is over", "%d alerts are over", "%d 条告警已结束"}
+	alertsTaken  = amount{"%d alert taken", "%d alerts taken", "%d 条告警开始处理"}
+	alertsFreed  = amount{"%d alert given back", "%d alerts given back", "%d 条告警无人处理"}
 	hostsOffline = amount{"%d host went offline", "%d hosts went offline", "%d 台主机离线"}
 	hostsOnline  = amount{"%d host came online", "%d hosts came online", "%d 台主机上线"}
 
@@ -83,6 +85,31 @@ var (
 	openAlerts   = translate.Both("Open alerts", "查看告警")
 )
 
+// What only a weekly summary says. The formats of times are those of package time.
+var (
+	titleSummary = translate.Both("%s: weekly summary, %s to %s", "%s：%s至%s的每周摘要")
+	openOverview = translate.Both("Open overview", "查看概览")
+
+	disksFull        = amount{"Disks nearly full: %d host", "Disks nearly full: %d hosts", "磁盘将满：%d 台主机"}
+	updatesMissing   = amount{"Security updates not installed: %d host", "Security updates not installed: %d hosts", "安全更新未安装：%d 台主机"}
+	hostsGone        = amount{"Offline for more than a day: %d host", "Offline for more than a day: %d hosts", "离线超过 1 天：%d 台主机"}
+	allInOrder       = amount{"Everything is in order, %d host checked", "Everything is in order, %d hosts checked", "一切正常，已检查 %d 台主机"}
+	updatesOfHost    = amount{"%d update", "%d updates", "%d 个"}
+	alertsOfWeek     = translate.Both("Alerts of the week: %d, still active: %d", "本周告警：%d 条，其中 %d 条仍未结束")
+	alertsOfWeekOver = translate.Both("Alerts of the week: %d, all of them over", "本周告警：%d 条，均已结束")
+	ofSeverity       = translate.Both("%[2]d %[1]s", "%s %d 条")
+	mostFrequent     = translate.Both("Most frequent: %s, %d", "最多的是“%s”：%d 条")
+	noHosts          = translate.Both("The project has no hosts.", "项目中没有主机。")
+	hostsWithoutData = translate.Both("No data on disks or updates: %d of %d hosts", "没有磁盘或更新数据：%[2]d 台主机中的 %[1]d 台")
+
+	diskUsed  = translate.Both("%s is %d%% full", "%s 已用 %d%%")
+	lastSeen  = translate.Both("last seen %s", "最后在线 %s")
+	moreHosts = translate.Both("and %d more", "另有 %d 台")
+
+	dayFormat     = translate.Both("Jan 2", "1月2日")
+	dayTimeFormat = translate.Both("Jan 2, 15:04", "1月2日 15:04")
+)
+
 // Parts of lines.
 var (
 	comma     = translate.Both(", ", "，")
@@ -91,6 +118,7 @@ var (
 	andOthers = translate.Both("%s and %d more", "%[1]s 等")
 	betweens  = translate.Both(", ", "、")
 	over      = translate.Both("over", "已结束")
+	taken     = translate.Both("taken", "处理中")
 	online    = translate.Both("online", "上线")
 	offline   = translate.Both("offline", "离线")
 
@@ -101,6 +129,9 @@ var (
 	suchAs        = translate.Both("%s, such as: %s", "%s，例如：%s")
 	isOver        = translate.Both("It is over by now.", "现在已经结束。")
 	isOverSince   = translate.Both("It is over since %s.", "已于 %s 结束。")
+	takenBy       = translate.Both("%s is working on it.", "%s 正在处理。")
+	takenByOne    = translate.Both("Somebody is working on it.", "有人正在处理。")
+	nobodyHas     = translate.Both("It was given back: nobody is working on it now.", "处理人已放弃处理，目前无人处理。")
 	theyAre       = translate.Both("They are %s by now.", "现在已经%s。")
 	itIsSince     = translate.Both("It is %s since %s.", "之后在 %[2]s %[1]s。")
 	onlineSince   = translate.Both("[%s] %s: since %s", "[%s] %s，上线时间：%s")
