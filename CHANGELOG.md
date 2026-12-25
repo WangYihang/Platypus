@@ -70,8 +70,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [the guide](docs/hosts.md#search-logs).
 - (inventory) **Secrets in JSON and private keys over several lines are masked** in logs too, and a pattern
   of the policy without `_` also matches names with `_` or `-`.
-- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does. It still has to be signed
-  and staged.
+- (plugins) `sys-ssh-audit-linux` 1.0.4 reads key lines as sshd does.
 - (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
   tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
   a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
@@ -100,9 +99,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) **A slow Docker no longer hides Podman and containerd**: the collection of
   containers takes them in turn, and names each one that the time did not reach.
   A runtime that takes too long is named, and what it had said before is kept. Needs
-  `sys-containers-linux` 1.0.2, which still has to be signed and staged.
+  `sys-containers-linux` 1.0.2.
 - (inventory) **Check files has 4 minutes** instead of 80 seconds, which a desktop with many packages needs, and goes on
-  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1, which still has to be signed and staged.
+  when the browser or a proxy gives up. Needs `sys-pkg-linux` 1.4.1.
 - (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
   message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
@@ -188,10 +187,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   may read. The same holds for a directory where several users can put files, except `/var/log`. Any other file gets the note
   *not read: belongs to another user*, and the collection goes on. Files that you open
   in *Files* are not affected. On Linux, macOS and BSD. See [the rules](docs/plugins/SECURITY.md).
-- (api, cli, sdk, mcp) A command that the host could not run is an error in every case, never a result with
-  `exit_code` 0: `POST …/exec` answers `not_run` (409), or `plugin_not_installed`, in place of a 200 with
-  `error`, and that field is gone. The SDKs still have `NotRun`, now with the code and the status. A session
-  dispatch says it too, where it gave an empty output.
 - (ui) The plugins that come with the server have short names, in English and in Chinese.
   In Chinese, a host report also says why a collection is incomplete in Chinese, for the
   reasons that the server and its plugins write themselves. AlmaLinux, CentOS, openSUSE and
