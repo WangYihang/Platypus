@@ -161,6 +161,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.2.0)
 
+- (server) A browser or proxy that refuses compression as `gzip;Q=0` or `gzip;q=0.` gets an answer without
+  it. Thanks to @basil-k-aji-dev (#671).
 - (containers) **A slow Docker no longer hides Podman**, or the other way round: a page of the collector
   `sys-containers-linux` 1.0.2 has three commands at most, and a runtime that takes too long is named,
   with what it had said before kept. The plugin still has to be signed and staged.
