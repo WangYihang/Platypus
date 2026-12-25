@@ -6,11 +6,11 @@
         "updated": "Password updated — please log in again",
         "error": "change password: {{error}}",
         "title": "Change password",
-        "note": "Updating your password ends your sessions on other devices. Personal access tokens keep working unless you also revoke them below.",
+        "note": "Updating your password ends your sessions on other devices. Personal access tokens, and links you made for people and displays, keep working unless you also end them below.",
         "current": "Current password",
         "new": "New password",
         "confirm": "Confirm new password",
-        "revokeTokens": "Also revoke my personal access tokens",
+        "revokeTokens": "Also end my personal access tokens and the links I made",
         "update": "Update password"
     },
     "signedInAs": "Signed in as {{user}}",

@@ -133,13 +133,33 @@ describe("<ProjectMembers>", () => {
         expect(api.listUsers).not.toHaveBeenCalled();
     });
 
-    it("tells before a removal which displays go dark", async () => {
+    it("tells before a removal, a lesser role and a limit which displays go dark", async () => {
+        as.role = PROJECT_ADMIN;
         api.listDisplays.mockResolvedValue([
             { id: "d1", name: "Hall", made_by_id: "u1" },
             { id: "d2", name: "Stairs", made_by_id: "u3" },
         ]);
         const user = open();
         await user.click((await screen.findAllByRole("button", { name: "Remove" }))[0]!);
+        expect(await screen.findByText(/The display Hall goes dark/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+        const choose = async (role: string) => {
+            await user.click(screen.getByRole("combobox", { name: "Role of ada" }));
+            await user.click(await screen.findByRole("option", { name: new RegExp(`^${role}`) }));
+        };
+        await choose("Admin");
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledTimes(1));
+        await choose("Viewer");
+        const dialog = await screen.findByRole("alertdialog", { name: "A display goes dark" });
+        expect(api.addProjectMember).toHaveBeenCalledTimes(1);
+        await user.click(within(dialog).getByRole("button", { name: "Change role" }));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenLastCalledWith("p1", { user_id: "u1" }, "viewer", undefined, undefined));
+
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+        await user.click(screen.getAllByRole("button", { name: "Change hosts" })[0]!);
+        expect(screen.queryByText(/goes dark/)).toBeNull();
+        await user.click(screen.getByRole("radio", { name: "Only hosts with these tags" }));
         expect(await screen.findByText(/The display Hall goes dark/)).toBeInTheDocument();
     });
 

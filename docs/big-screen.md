@@ -30,7 +30,7 @@ place no map. Moving the mouse pauses the turns and shows the buttons.
 ## A display on a wall
 
 A display does not sign in. It opens a link of its own, which can read the big screen of one project
-and nothing else. To make one you need `projects:settings`:
+and nothing else. To make one you need `projects:settings` and `hosts:read`:
 
 1. Click **Add display** under *Settings → Displays*, and name the place where it is.
 2. Choose whether it shows the **names of hosts**. This is off at first. Without them an alert has only
@@ -46,9 +46,11 @@ Making and removing one is in the activity.
 A link has no fixed end. It stops working when
 
 - somebody **removes** the display,
-- whoever made it **may no longer change the project**, or their account or access ends. The dialog that
-  removes a member says which displays go dark,
-- the password of that person is reset, or a backup of the server is restored,
+- whoever made it **may no longer change the project**, or their account or access ends. It does not come back
+  if they get the access again. Whoever removes a member, lowers their role or limits their hosts is told before
+  which displays go dark,
+- the password of that person is reset, or they change it and also end their tokens and links, or a backup of the
+  server is restored,
 - it was **not used for 90 days**.
 
 The display is then empty within about 15 seconds and says that it has no access any more. Make a new link for it.
@@ -62,6 +64,7 @@ The display is then empty within about 15 seconds and says that it has no access
   not send them to the display.
 
 Whoever has the link sees the same from anywhere, unless you limit the addresses. Treat it like a password.
+The browser that opened a link keeps it, also after you sign out. To try one at your desk, use a private window.
 
 ![The usage with the names of hosts](screenshots/big-screen-usage.webp)
 

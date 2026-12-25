@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 
+import { useDisplaysEnd } from "@/components/DisplaysEnd";
 import EndDialog from "@/components/EndDialog";
 import FormDialog from "@/components/FormDialog";
 import HostsDialog from "@/components/HostsDialog";
@@ -58,6 +59,7 @@ export default function UserProjectsDialog({ user, onClose }: { user: UserRow; o
     if (hostsOf) {
         return (
             <HostsDialog
+                userID={user.id}
                 user={user.username}
                 project={hostsOf}
                 hosts={hostsOf.host_tags}
@@ -105,17 +107,31 @@ function Membership({ user, project, onMoveEnd, onHosts }: { user: UserRow; proj
     const { data: roles } = useProjectRoles(project.id);
     const memberChange = useMemberChange();
     const [busy, setBusy] = useState(false);
+    const { ask, dialog } = useDisplaysEnd();
 
-    async function save(change: Promise<void>, done: string) {
+    async function save(change: () => Promise<void>, done: string) {
         setBusy(true);
         try {
-            await memberChange(project.id, change, done);
+            await memberChange(project.id, change(), done);
         } catch (e) {
             toast.error(humanizeError(e));
         } finally {
             setBusy(false);
         }
     }
+
+    function changeRole(role: string) {
+        const change = () =>
+            save(
+                () => addProjectMember(project.id, { user_id: user.id }, role, project.ends_at, project.host_tags),
+                t("admin:users.projects.roleSaved", { user: user.username, project: project.name }),
+            );
+        return roles?.find((r) => r.slug === role)?.displays ? change() : ask(project.id, user, t("common:displaysEnd.changeRole"), change);
+    }
+    const remove = () =>
+        ask(project.id, user, t("common:actions.remove"), () =>
+            save(() => removeProjectMember(project.id, user.id), t("admin:users.projects.removed", { user: user.username, project: project.name })),
+        );
 
     return (
         <div className={ROW}>
@@ -147,12 +163,7 @@ function Membership({ user, project, onMoveEnd, onHosts }: { user: UserRow; proj
                 disabled={busy}
                 value={project.role}
                 roles={roles}
-                onChange={(role) =>
-                    void save(
-                        addProjectMember(project.id, { user_id: user.id }, role, project.ends_at, project.host_tags),
-                        t("admin:users.projects.roleSaved", { user: user.username, project: project.name }),
-                    )
-                }
+                onChange={(role) => void changeRole(role)}
             />
             <Button
                 type="button"
@@ -160,12 +171,11 @@ function Membership({ user, project, onMoveEnd, onHosts }: { user: UserRow; proj
                 className="text-danger hover:text-danger"
                 aria-label={t("admin:users.projects.removeFrom", { project: project.name })}
                 disabled={busy}
-                onClick={() =>
-                    void save(removeProjectMember(project.id, user.id), t("admin:users.projects.removed", { user: user.username, project: project.name }))
-                }
+                onClick={() => void remove()}
             >
                 {t("common:actions.remove")}
             </Button>
+            {dialog}
         </div>
     );
 }

@@ -603,6 +603,11 @@
         "role": "{{project}}：{{role}}",
         "roleUntil": "{{project}}：{{role}}，到 {{time}}"
     },
+    "displaysEnd": {
+        "title_other": "{{count}} 块大屏将停止显示",
+        "which_other": "以下大屏将停止显示：{{names}}。它们的链接由 {{user}} 创建，更改后立即失效，且不会恢复，需要重新创建。",
+        "changeRole": "修改角色"
+    },
     "hostLimit": {
         "label": "可以访问的主机",
         "column": "主机",

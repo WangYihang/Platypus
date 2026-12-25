@@ -40,7 +40,7 @@ export function useMemberChange() {
         async (projectID: string, change: Promise<void>, done: string) => {
             await change;
             toast.success(done);
-            for (const queryKey of [qk.members(projectID), qk.adminUsers(), ["access"], ["projectRoles"]]) {
+            for (const queryKey of [qk.members(projectID), qk.displays(projectID), qk.adminUsers(), ["access"], ["projectRoles"]]) {
                 void queryClient.invalidateQueries({ queryKey });
             }
         },

@@ -747,6 +747,13 @@
         "role": "{{project}}: {{role}}",
         "roleUntil": "{{project}}: {{role}}, until {{time}}"
     },
+    "displaysEnd": {
+        "title_one": "A display goes dark",
+        "title_other": "{{count}} displays go dark",
+        "which_one": "The display {{names}} goes dark: its link, which {{user}} made, ends for good. Make a new one for it.",
+        "which_other": "These displays go dark: {{names}}. Their links, which {{user}} made, end for good. Make new ones for them.",
+        "changeRole": "Change role"
+    },
     "hostLimit": {
         "label": "Hosts they can access",
         "column": "Hosts",

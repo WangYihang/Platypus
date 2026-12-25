@@ -72,9 +72,7 @@
             "last": "This is the last member of the project — the project will have no explicit members after removal. Global admins can still access it.",
             "admin": "This member is a project admin. Removing them may leave the project without a project-level admin.",
             "title": "Remove {{user}} from {{project}}?",
-            "description": "They lose access to this project. Other projects and their global account are untouched. If a mail channel of the project has their address, they get its mails until the address is removed there.",
-            "displays_one": "The display {{names}} goes dark: its link works only while {{user}} may change the project. Make a new one for it.",
-            "displays_other": "These displays go dark: {{names}}. Their links work only while {{user}} may change the project. Make new ones for them."
+            "description": "They lose access to this project. Other projects and their global account are untouched. If a mail channel of the project has their address, they get its mails until the address is removed there."
         },
         "removed": "{{user}} removed",
         "add": "Add member",
