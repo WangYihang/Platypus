@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,7 +53,7 @@ func (s *Service) noteWork(ctx context.Context, w *storage.HostWork) {
 			log.L.WarnContext(ctx, "host_work.not_noted", "error", err.Error())
 		}
 	}
-	atOnce := w.Kind == storage.WorkTerminal || w.Kind == storage.WorkSharedTerminal
+	atOnce := slices.Contains([]string{storage.WorkTerminal, storage.WorkSharedTerminal, storage.WorkDesktop, storage.WorkSharedDesktop}, w.Kind)
 	if atOnce {
 		begin() // before anybody has a link to it: this row is how it is found
 	}
@@ -102,7 +103,7 @@ type HostWorkItem struct {
 	// ID tells the entries apart.
 	ID     string `json:"id"`
 	HostID string `json:"host_id"`
-	Kind   string `json:"kind" enums:"terminal,shared_terminal,desktop,download,upload,command,tunnel,task" jsonschema:"terminal, shared_terminal (may type in the terminal of somebody else), desktop, download, upload, command, tunnel or task."`
+	Kind   string `json:"kind" enums:"terminal,shared_terminal,desktop,shared_desktop,download,upload,command,tunnel,task" jsonschema:"terminal, shared_terminal (may type in the terminal of somebody else), desktop, shared_desktop, download, upload, command, tunnel or task."`
 	UserID string `json:"user_id"`
 	// Username is empty for a user that was deleted.
 	Username string `json:"username"`

@@ -18,6 +18,8 @@ const (
 type Message struct {
 	Text bool
 	Data []byte
+	// picture: it may be left out if a full one follows.
+	picture bool
 }
 
 func text(v any) Message {
@@ -30,7 +32,8 @@ func text(v any) Message {
 type queue struct {
 	mu      sync.Mutex
 	waiting []Message
-	bytes   int
+	bytes   int // without pictures
+	drawn   int // of pictures
 	// gate is where the reader has to wait for the first screen, or -1.
 	gate   int
 	why    string
@@ -54,6 +57,26 @@ func (q *queue) push(m Message) {
 	}
 	q.waiting = append(q.waiting, m)
 	q.wake()
+}
+
+// pushPicture is push, but a queue that is full loses its pictures instead. One
+// always fits, however large.
+func (q *queue) pushPicture(p []byte) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.closed {
+		return true
+	}
+	size := len(p) + messageCost
+	if q.drawn > 0 && q.drawn+size > maxPictures {
+		q.waiting = slices.DeleteFunc(q.waiting, func(m Message) bool { return m.picture })
+		q.drawn = 0
+		return false
+	}
+	q.drawn += size
+	q.waiting = append(q.waiting, Message{Data: p, picture: true})
+	q.wake()
+	return true
 }
 
 // hold makes the reader wait here until release.
@@ -106,7 +129,11 @@ func (q *queue) Next(ctx context.Context) (m Message, ended string, ok bool) {
 		if len(q.waiting) > 0 && q.gate != 0 {
 			m = q.waiting[0]
 			q.waiting = q.waiting[1:]
-			q.bytes -= len(m.Data) + messageCost
+			if m.picture {
+				q.drawn -= len(m.Data) + messageCost
+			} else {
+				q.bytes -= len(m.Data) + messageCost
+			}
 			if q.gate > 0 {
 				q.gate--
 			}

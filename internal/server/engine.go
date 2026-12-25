@@ -447,11 +447,11 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		Drain:         cl.dr,
 	}, activityRec)
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
-	terminals := share.NewHub()
-	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, terminals, api.WithTerminalTransfers(fileTransfers))
-	api.RegisterV1ShareRoutes(rest, rbac, terminals, cl.forwarder())
+	shared := share.NewHub()
+	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, shared, api.WithTerminalTransfers(fileTransfers))
+	api.RegisterV1ShareRoutes(rest, rbac, shared, cl.forwarder())
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
-	api.RegisterV1DesktopRoutes(rest, rbac, operations.NewDesktops(db, agentLinkSvc, settingsReg, tunnels, recMgr))
+	api.RegisterV1DesktopRoutes(rest, rbac, operations.NewDesktops(db, agentLinkSvc, settingsReg, tunnels, recMgr), shared)
 	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,

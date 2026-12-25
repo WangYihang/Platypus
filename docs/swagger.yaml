@@ -6961,6 +6961,7 @@ definitions:
         - terminal
         - shared_terminal
         - desktop
+        - shared_desktop
         - download
         - upload
         - command
@@ -20319,6 +20320,11 @@ paths:
           it is ends the desktop'
         in: query
         name: recorded
+        type: boolean
+      - description: 'Also send one text message, {id}, with the ID by which the desktop
+          can be shared: see share_terminal'
+        in: query
+        name: tell_id
         type: boolean
       - description: 'For RDP: the SHA-256 in hex of the certificate that the user
           accepts. One that nobody accepted ends the desktop with desktop_certificate:
@@ -36192,7 +36198,7 @@ paths:
         required: true
         type: string
         x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-      - description: ID of the terminal, from list_host_work
+      - description: ID of the terminal or desktop, from list_host_work
         in: path
         name: id
         required: true
@@ -36206,12 +36212,12 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
-          description: no such terminal
+          description: it is not open
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: End the terminal of somebody else
+      summary: End the terminal or desktop of somebody else
       tags:
       - agents
       x-permissions:
@@ -36229,8 +36235,12 @@ paths:
         "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
         invited, and the page of the owner is gone), and with 4004 when your access ends.
         Without a WebSocket it says why you may not look on.
+        Of a desktop, a binary message is one update of the picture: messages of RFB,
+        each after its length in 32 bits (little-endian), as one frame of zstd. What the
+        guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
+        {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
         Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
-        To type needs hosts:exec too.
+        To type needs hosts:exec too, and at a desktop desktops:open instead.
       operationId: look_on_terminal
       parameters:
       - description: Project ID
@@ -36239,7 +36249,7 @@ paths:
         required: true
         type: string
         x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
-      - description: ID of the terminal, from list_host_work
+      - description: ID of the terminal or desktop, from list_host_work
         in: path
         name: id
         required: true
@@ -36261,7 +36271,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
-          description: no such terminal, or it is not shared
+          description: it is not open, or not shared
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
@@ -36271,7 +36281,7 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Look on at a terminal that somebody shares
+      summary: Look on at a terminal or desktop that somebody shares
       tags:
       - agents
       x-permissions:
@@ -37161,14 +37171,14 @@ paths:
   /api/v1/shared/{id}/owner/ws:
     get:
       description: |-
-        A WebSocket for the page of the web UI that opened the terminal, with the same
+        A WebSocket for the page of the web UI that opened the terminal or desktop, with the same
         sign-in. All messages are JSON. The server sends "state": whether it is shared,
         who looks on, asks to type and may type. The page sends {"type": "share"},
         "unshare", "take_back", and "allow" or "refuse" with the "guest". While it is
         not open, nobody else can type.
       operationId: share_terminal
       parameters:
-      - description: ID of the terminal
+      - description: ID of the terminal or desktop
         in: path
         name: id
         required: true
@@ -37182,12 +37192,12 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "404":
-          description: no such terminal of yours
+          description: you have not opened it
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Share your terminal
+      summary: Share your terminal or desktop
       tags:
       - agents
   /api/v1/system-plugins:

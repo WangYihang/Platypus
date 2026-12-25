@@ -55,6 +55,11 @@ type Stream interface {
 	Input(name string, p []byte) error
 }
 
+// Turns is a Stream that must know who may type, before and after their Input.
+type Turns interface {
+	Typing(name string, may bool)
+}
+
 // Person is who a guest is.
 type Person interface {
 	Name() string
@@ -75,6 +80,9 @@ type Config struct {
 	// About is what a guest's page is told first, as JSON.
 	About any
 	Stream
+	// InPictures: it is shown with Share.Pictures, and Begin only asks for a full
+	// one.
+	InPictures bool
 	// End ends it, for by.
 	End func(by string)
 	// Toggled is told when the owner begins and stops sharing.
@@ -119,6 +127,11 @@ type Share struct {
 	guests     []*Guest
 	lastID     int
 	typing     *typing
+	points     [2]point // of the owner and of who may type
+	askedFull  time.Time
+
+	turn   sync.Mutex // taken before mu; held during the Input of Turns
+	acting *typing    // whose turn it is, for Turns
 }
 
 // typing is the right of one guest to type.
@@ -205,7 +218,43 @@ func (s *Share) endTyping(why string) func() {
 	}
 	return func() {
 		t.stop()
+		s.endTurn(t)
 		t.guest.person.TypingEnded(time.Since(t.since), t.bytes.Load(), why)
+	}
+}
+
+// beginTurn tells the stream who types from now on, unless that is over already.
+func (s *Share) beginTurn(t *typing) {
+	turns, ok := s.Stream.(Turns)
+	if !ok {
+		return
+	}
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	s.mu.Lock()
+	now := s.typing
+	s.mu.Unlock()
+	if now != t {
+		return
+	}
+	if s.acting != nil {
+		turns.Typing(s.acting.guest.person.Name(), false)
+	}
+	s.acting = t
+	turns.Typing(t.guest.person.Name(), true)
+}
+
+// endTurn tells it that nothing more of t comes.
+func (s *Share) endTurn(t *typing) {
+	turns, ok := s.Stream.(Turns)
+	if !ok {
+		return
+	}
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	if s.acting == t {
+		s.acting = nil
+		turns.Typing(t.guest.person.Name(), false)
 	}
 }
 

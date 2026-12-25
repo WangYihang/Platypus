@@ -111,7 +111,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1ShareRoutes(r, rbac, share.NewHub(), nil)
 	tunnels := operations.NewTunnels(db, links, settings.New(db, nil))
 	RegisterV1TunnelRoutes(r, rbac, tunnels)
-	RegisterV1DesktopRoutes(r, rbac, operations.NewDesktops(db, links, settings.New(db, nil), tunnels, nil))
+	RegisterV1DesktopRoutes(r, rbac, operations.NewDesktops(db, links, settings.New(db, nil), tunnels, nil), share.NewHub())
 	RegisterV1RelayRoutes(r, rbac, nil)
 	RegisterV1RecordingRoutes(r, NewRecordingsHandler(nil), rbac)
 	RegisterV2FileRoutes(r, links, rbac, nil)

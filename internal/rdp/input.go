@@ -1,5 +1,7 @@
 package rdp
 
+import "github.com/WangYihang/Platypus/internal/rfb"
+
 // Events of the input ([MS-RDPBCGR] 2.2.8.1.2.2).
 const (
 	eventKey         = 0
@@ -36,38 +38,54 @@ const (
 // mouse is where the pointer is and which buttons are down.
 type mouse struct{ x, y, buttons int }
 
-// input reads all events of a message. One that it does not know ends the
-// session: it would be missing in the recording.
-func (s *Session) input(f frame) error {
-	r := reader{p: f.body}
-	events := int(f.raw[0] >> 2 & 0x0f)
-	if events == 0 {
-		events = r.u8()
-	}
-	for range events {
-		head := r.u8()
-		if !s.event(head>>5, head&0x1f, &r) {
-			return broken("the browser sent input of an unknown kind (%d)", head>>5)
-		}
-	}
-	if r.short || len(r.p) > 0 {
-		return broken("the browser sent input whose length is wrong")
-	}
-	return nil
+// hands turn the input of one person into that of a recording. r may be nil.
+type hands struct {
+	r     rfb.Input
+	keys  keyboard
+	mouse mouse
 }
 
-func (s *Session) event(kind, flags int, r *reader) bool {
-	switch kind {
+// event is one of the input, with its numbers.
+type event struct {
+	kind, flags int
+	a, x, y     int // a is the key or the character, or the flags of the mouse
+}
+
+// readInput reads all events of a message. One that it does not know ends the
+// session: it would be missing in the recording.
+func readInput(f frame) ([]event, error) {
+	r := reader{p: f.body}
+	count := int(f.raw[0] >> 2 & 0x0f)
+	if count == 0 {
+		count = r.u8()
+	}
+	events := make([]event, 0, count)
+	for range count {
+		head := r.u8()
+		e := event{kind: head >> 5, flags: head & 0x1f}
+		if !e.read(&r) {
+			return nil, broken("the browser sent input of an unknown kind (%d)", e.kind)
+		}
+		events = append(events, e)
+	}
+	if r.short || len(r.p) > 0 {
+		return nil, broken("the browser sent input whose length is wrong")
+	}
+	return events, nil
+}
+
+// read is false for an unknown one, and for a turn of the wheel with something
+// else, as the recording would have only one of them.
+func (e *event) read(r *reader) bool {
+	switch e.kind {
 	case eventKey:
-		s.key(s.keys.code(r.u8(), flags), flags)
+		e.a = r.u8()
 	case eventCharacter:
-		s.key(s.keys.character(r.u16()), flags)
-	case eventMouse:
-		return s.pointer(r.u16(), r.u16(), r.u16())
-	case eventMouseMore:
-		s.sideButtons(r.u16(), r.u16(), r.u16())
+		e.a = r.u16()
+	case eventMouse, eventMouseMore:
+		e.a, e.x, e.y = r.u16(), r.u16(), r.u16()
+		return e.kind == eventMouseMore || !e.wheel() || e.a&mouseOthers == 0
 	case eventLocks:
-		s.keys.numLock, s.keys.capsLock = flags&lockNum != 0, flags&lockCaps != 0
 	case eventTime:
 		r.take(4)
 	default:
@@ -76,57 +94,77 @@ func (s *Session) event(kind, flags int, r *reader) bool {
 	return true
 }
 
-func (s *Session) key(k key, flags int) {
-	if s.recorder != nil {
-		s.recorder.Key(flags&keyReleased == 0, k.sym, k.scancode, k.text)
+func (e *event) wheel() bool { return e.kind == eventMouse && e.a&(mouseWheel|mouseWheelAcross) != 0 }
+
+// moves: it only moves the mouse, or says the time.
+func (e *event) moves() bool {
+	return e.kind == eventTime || e.kind == eventMouse && !e.wheel() && e.a&0x7000 == 0
+}
+
+// do follows an event, and records it.
+func (h *hands) do(e event) {
+	switch e.kind {
+	case eventKey:
+		h.key(h.keys.code(e.a, e.flags), e.flags)
+	case eventCharacter:
+		h.key(h.keys.character(e.a), e.flags)
+	case eventMouse:
+		if e.wheel() {
+			h.turn(e.a)
+			return
+		}
+		h.mouse.x, h.mouse.y = e.x, e.y
+		h.press(e.a, mainButtons)
+	case eventMouseMore:
+		h.mouse.x, h.mouse.y = e.x, e.y
+		h.press(e.a, sideButtons)
+	case eventLocks:
+		h.keys.numLock, h.keys.capsLock = e.flags&lockNum != 0, e.flags&lockCaps != 0
 	}
 }
 
-// pointer is false for a turn of the wheel with something else, as the recording
-// would have only one of them.
-func (s *Session) pointer(flags, x, y int) bool {
-	if flags&(mouseWheel|mouseWheelAcross) != 0 { // which has no place of its own
-		if flags&mouseOthers != 0 {
-			return false
-		}
-		turn := wheelUp
-		switch {
-		case flags&mouseWheelAcross != 0 && flags&mouseNegative != 0:
-			turn = wheelLeft
-		case flags&mouseWheelAcross != 0:
-			turn = wheelRight
-		case flags&mouseNegative != 0:
-			turn = wheelDown
-		}
-		s.recordPointer(turn)
-		s.recordPointer(0)
-		return true
+func (h *hands) key(k key, flags int) {
+	if h.r != nil {
+		h.r.Key(flags&keyReleased == 0, k.sym, k.scancode, k.text)
 	}
-	s.mouse.x, s.mouse.y = x, y
-	s.press(flags, [][2]int{{0x1000, buttonLeft}, {0x2000, buttonRight}, {0x4000, buttonMiddle}})
-	return true
 }
 
-func (s *Session) sideButtons(flags, x, y int) {
-	s.mouse.x, s.mouse.y = x, y
-	s.press(flags, [][2]int{{1, buttonBack}, {2, buttonForward}})
+// turn is one of the wheel, which has no place of its own.
+func (h *hands) turn(flags int) {
+	turn := wheelUp
+	switch {
+	case flags&mouseWheelAcross != 0 && flags&mouseNegative != 0:
+		turn = wheelLeft
+	case flags&mouseWheelAcross != 0:
+		turn = wheelRight
+	case flags&mouseNegative != 0:
+		turn = wheelDown
+	}
+	h.recordPointer(turn)
+	h.recordPointer(0)
 }
 
-func (s *Session) press(flags int, buttons [][2]int) {
+// The buttons by their flags in the two events of the mouse.
+var (
+	mainButtons = [][2]int{{0x1000, buttonLeft}, {0x2000, buttonRight}, {0x4000, buttonMiddle}}
+	sideButtons = [][2]int{{1, buttonBack}, {2, buttonForward}}
+)
+
+func (h *hands) press(flags int, buttons [][2]int) {
 	for _, b := range buttons {
 		if flags&b[0] == 0 {
 			continue
 		}
-		s.mouse.buttons &^= b[1]
+		h.mouse.buttons &^= b[1]
 		if flags&mouseDown != 0 {
-			s.mouse.buttons |= b[1]
+			h.mouse.buttons |= b[1]
 		}
 	}
-	s.recordPointer(0)
+	h.recordPointer(0)
 }
 
-func (s *Session) recordPointer(turn int) {
-	if s.recorder != nil {
-		s.recorder.Pointer(s.mouse.x, s.mouse.y, s.mouse.buttons|turn)
+func (h *hands) recordPointer(turn int) {
+	if h.r != nil {
+		h.r.Pointer(h.mouse.x, h.mouse.y, h.mouse.buttons|turn)
 	}
 }

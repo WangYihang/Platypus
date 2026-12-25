@@ -23,6 +23,8 @@ type Guest struct {
 	// Under mu of the share.
 	from  bool // gets the output
 	draws bool // Begin runs, or will
+	fell  time.Time
+	falls int // behind the pictures, in a row
 	asks  bool
 	again time.Time // no question before that
 	last  string    // what became of their right to type
@@ -118,6 +120,7 @@ func (o *Owner) Allow(guest int) {
 		return
 	}
 	if err == nil {
+		s.beginTurn(t)
 		context.AfterFunc(may, func() { s.end(t, NoAccess) })
 	}
 }
@@ -166,7 +169,11 @@ func (s *Share) Join(p Person, uninvited bool) (*Guest, error) {
 	s.guests = append(s.guests, g)
 	g.push(text(s.About))
 	s.tell()
-	go s.Begin(g)
+	if s.InPictures {
+		go s.askFull(g)
+	} else {
+		go s.Begin(g)
+	}
 	return g, nil
 }
 
@@ -238,6 +245,13 @@ func (g *Guest) Input(p []byte) error {
 	if !may {
 		return nil
 	}
+	if _, ok := s.Stream.(Turns); ok {
+		s.turn.Lock()
+		defer s.turn.Unlock()
+		if s.acting != t {
+			return nil
+		}
+	}
 	t.bytes.Add(int64(len(p)))
 	return s.Input(g.person.Name(), p)
 }
@@ -264,7 +278,7 @@ func (g *Guest) Start(screen []byte) {
 func (g *Guest) Redraw() {
 	g.share.mu.Lock()
 	defer g.share.mu.Unlock()
-	if g.draws {
+	if g.draws || g.share.InPictures {
 		return
 	}
 	g.draws = true

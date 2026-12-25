@@ -27,6 +27,8 @@ const (
 	// guestReads is how long one message may take. Who is slower is cut, and
 	// their page comes back.
 	guestReads = 30 * time.Second
+	// slowestGuest is in bytes a second: a large picture may take longer.
+	slowestGuest = 64 << 10
 )
 
 // ReplicaForwarder sends a request to another replica. *cluster.Node.
@@ -71,7 +73,7 @@ func sharedRequest(c *gin.Context) *operations.SharedRequest {
 
 // lookOn is the WebSocket of a guest.
 //
-// @Summary     Look on at a terminal that somebody shares
+// @Summary     Look on at a terminal or desktop that somebody shares
 // @Description A WebSocket for the web UI, with the token as for open_terminal. A binary message
 // @Description from the server is output, first the screen as it is; one to the server is what
 // @Description the guest types, which is dropped unless the owner allowed it. A text message is
@@ -82,17 +84,21 @@ func sharedRequest(c *gin.Context) *operations.SharedRequest {
 // @Description "ended", "unshared", "behind" (you read too slowly) or "unseen" (you were not
 // @Description invited, and the page of the owner is gone), and with 4004 when your access ends.
 // @Description Without a WebSocket it says why you may not look on.
+// @Description Of a desktop, a binary message is one update of the picture: messages of RFB,
+// @Description each after its length in 32 bits (little-endian), as one frame of zstd. What the
+// @Description guest sends is input in RFB or in the fast path of RDP, whichever "about" names;
+// @Description {"type": "pointer"} is where the owner's pointer is, or that of the guest "name".
 // @Description Needs hosts:read and recordings:read, and with uninvited=true projects:settings.
-// @Description To type needs hosts:exec too.
+// @Description To type needs hosts:exec too, and at a desktop desktops:open instead.
 // @ID          look_on_terminal
 // @Tags        agents
 // @Param       pid       path  string true  "Project ID"
-// @Param       id        path  string true  "ID of the terminal, from list_host_work"
+// @Param       id        path  string true  "ID of the terminal or desktop, from list_host_work"
 // @Param       uninvited query bool   false "Also if it is not shared; the owner sees your name"
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
 // @Failure     400 {object} errorJSON "not a WebSocket"
 // @Failure     403 {object} deniedJSON "missing hosts:read or recordings:read, or with uninvited projects:settings"
-// @Failure     404 {object} errorJSON "no such terminal, or it is not shared"
+// @Failure     404 {object} errorJSON "it is not open, or not shared"
 // @Failure     409 {object} errorJSON "10 people look on already, or the owner's page cannot show who looks on, as in the CLI"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/shared/{id}/ws [get]
@@ -154,18 +160,18 @@ func (h *shareHandler) lookOn(c *gin.Context) {
 
 // own is the second WebSocket of the page that opened a terminal.
 //
-// @Summary     Share your terminal
-// @Description A WebSocket for the page of the web UI that opened the terminal, with the same
+// @Summary     Share your terminal or desktop
+// @Description A WebSocket for the page of the web UI that opened the terminal or desktop, with the same
 // @Description sign-in. All messages are JSON. The server sends "state": whether it is shared,
 // @Description who looks on, asks to type and may type. The page sends {"type": "share"},
 // @Description "unshare", "take_back", and "allow" or "refuse" with the "guest". While it is
 // @Description not open, nobody else can type.
 // @ID          share_terminal
 // @Tags        agents
-// @Param       id path string true "ID of the terminal"
+// @Param       id path string true "ID of the terminal or desktop"
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
 // @Failure     400 {object} errorJSON "not a WebSocket"
-// @Failure     404 {object} errorJSON "no such terminal of yours"
+// @Failure     404 {object} errorJSON "you have not opened it"
 // @Security    BearerAuth
 // @Router      /api/v1/shared/{id}/owner/ws [get]
 func (h *shareHandler) own(c *gin.Context) {
@@ -177,7 +183,7 @@ func (h *shareHandler) own(c *gin.Context) {
 	sh := h.hub.Get(c.Param("id"))
 	// Another sign-in or a token of the same user may do less than this one.
 	if sh == nil || sh.SignIn != caller.TokenID {
-		writeCode(c, apierror.CodeNotFound, "the terminal is not open with this sign-in")
+		writeCode(c, apierror.CodeNotFound, "it is not open with this sign-in")
 		return
 	}
 	ws, ctx, end := h.accept(c)
@@ -208,15 +214,15 @@ func (h *shareHandler) own(c *gin.Context) {
 
 // end ends the terminal of somebody else.
 //
-// @Summary     End the terminal of somebody else
+// @Summary     End the terminal or desktop of somebody else
 // @Description Who has it open reads your user name. Needs projects:settings.
 // @ID          end_terminal
 // @Tags        agents
 // @Param       pid path string true "Project ID"
-// @Param       id  path string true "ID of the terminal, from list_host_work"
+// @Param       id  path string true "ID of the terminal or desktop, from list_host_work"
 // @Success     204
 // @Failure     403 {object} deniedJSON "missing projects:settings"
-// @Failure     404 {object} errorJSON "no such terminal"
+// @Failure     404 {object} errorJSON "it is not open"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/shared/{id} [delete]
 func (h *shareHandler) end(c *gin.Context) {
@@ -232,7 +238,7 @@ func (h *shareHandler) end(c *gin.Context) {
 }
 
 func notShared(c *gin.Context) {
-	writeCode(c, apierror.CodeNotFound, "the terminal is not shared")
+	writeCode(c, apierror.CodeNotFound, "it is not shared")
 }
 
 // accept turns the request into a WebSocket that ends with the server's grace
@@ -291,7 +297,7 @@ func servePage(ctx context.Context, ws *websocket.Conn, next func(context.Contex
 }
 
 func writePage(ctx context.Context, ws *websocket.Conn, m share.Message) error {
-	ctx, cancel := context.WithTimeout(ctx, guestReads)
+	ctx, cancel := context.WithTimeout(ctx, guestReads+time.Duration(len(m.Data)/slowestGuest)*time.Second)
 	defer cancel()
 	typ := websocket.MessageBinary
 	if m.Text {

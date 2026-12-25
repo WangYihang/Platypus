@@ -183,8 +183,8 @@ const (
 const (
 	PersonalSession = "session"
 	PersonalPAT     = "pat"
-	// PersonalTerminal is a terminal that is open now.
-	PersonalTerminal = "terminal"
+	// PersonalTerminal is a terminal or desktop that is open now.
+	PersonalTerminal = "terminal or desktop"
 )
 
 // objectByID looks up the object ref names and returns the project it

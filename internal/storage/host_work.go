@@ -15,11 +15,13 @@ const (
 	// WorkSharedTerminal: a guest may type in the terminal of somebody else.
 	WorkSharedTerminal = "shared_terminal"
 	WorkDesktop        = "desktop"
-	WorkDownload       = "download"
-	WorkUpload         = "upload"
-	WorkCommand        = "command"
-	WorkTunnel         = "tunnel"
-	WorkTask           = "task"
+	// WorkSharedDesktop is the same at a desktop.
+	WorkSharedDesktop = "shared_desktop"
+	WorkDownload      = "download"
+	WorkUpload        = "upload"
+	WorkCommand       = "command"
+	WorkTunnel        = "tunnel"
+	WorkTask          = "task"
 )
 
 // HostWork is something a user does on a host now.
@@ -71,9 +73,9 @@ func (r *HostWorkRepo) Get(ctx context.Context, id string) (*HostWork, error) {
 	return w, err
 }
 
-// OthersInTerminals returns the hosts of a project where somebody else than the
+// OthersInSessions returns the hosts of a project where somebody else than the
 // user has a terminal or a desktop open.
-func (r *HostWorkRepo) OthersInTerminals(ctx context.Context, projectID, userID string) (map[string]bool, error) {
+func (r *HostWorkRepo) OthersInSessions(ctx context.Context, projectID, userID string) (map[string]bool, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT DISTINCT host_id FROM host_work
 		 WHERE project_id = ? AND user_id <> ? AND kind IN ('`+WorkTerminal+`', '`+WorkDesktop+`')`, projectID, userID)

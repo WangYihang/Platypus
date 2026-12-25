@@ -27,6 +27,8 @@ type Session struct {
 	toDesktop sync.Mutex
 	recorder  Recorder // may be nil
 	watch     watch
+	turns     Turns
+	guest     Input // under the lock of turns
 }
 
 // NewSession is a session that carries the clipboard if it may.

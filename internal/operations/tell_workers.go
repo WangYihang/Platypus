@@ -62,7 +62,7 @@ func tellWorkers(ctx context.Context, db *storage.DB, tell func(HostAct), act Ho
 	}
 	ctx, cancel := context.WithTimeout(ctx, workDBTimeout)
 	defer cancel()
-	others, err := db.HostWork().OthersInTerminals(ctx, act.ProjectID, act.UserID)
+	others, err := db.HostWork().OthersInSessions(ctx, act.ProjectID, act.UserID)
 	if err == nil && len(others) > 0 && act.Username == "" {
 		u, e := db.Users().GetByID(ctx, act.UserID)
 		if err = e; e == nil {
