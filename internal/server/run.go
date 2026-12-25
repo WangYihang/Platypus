@@ -148,13 +148,7 @@ func Run(cfg *config.Options) {
 	// settingsReg is the live policy-config layer: admin edits to token
 	// TTLs and distributor channel / presigned_ttl take effect on the
 	// next hot-path read without a restart.
-	settingsReg := settings.New(db, cfg)
-	if !cfg.ExternalAddrDefaulted() {
-		if err := settingsReg.ExternalAddrGiven(ctx); err != nil {
-			log.Error("--external-addr: %v", err)
-			os.Exit(1)
-		}
-	}
+	settingsReg := openSettings(ctx, db, cfg)
 	api.PublicAddr = settingsReg.Address
 	core.SetBootstrapInstall(cfg.BootstrapEnrollmentToken, settingsReg.Address)
 
@@ -326,4 +320,18 @@ func ConfigureKEK(cfg *config.Options) error {
 		return errors.New("no key configured; set PLATYPUS_CA_KEK or PLATYPUS_CA_KEK_FILE")
 	}
 	return cryptobox.Check()
+}
+
+// openSettings returns the settings, with the address of --external-addr as the
+// current one if it was changed.
+func openSettings(ctx context.Context, db *storage.DB, cfg *config.Options) *settings.Registry {
+	reg := settings.New(db, cfg)
+	if cfg.ExternalAddrDefaulted() {
+		return reg
+	}
+	if err := reg.ExternalAddrGiven(ctx); err != nil {
+		log.Error("--external-addr: %v", err)
+		os.Exit(1)
+	}
+	return reg
 }

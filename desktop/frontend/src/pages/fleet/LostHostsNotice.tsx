@@ -12,6 +12,15 @@ import { useAccess } from "@/lib/useAccess";
 
 const DAY_S = 86_400;
 
+function Command({ what, text }: { what: string; text?: string }) {
+    return text ? (
+        <>
+            <p>{what}</p>
+            <CopyBlock text={text} />
+        </>
+    ) : null;
+}
+
 // LostHostsNotice is for hosts that are all offline because they only know an
 // address that the server had before.
 export default function LostHostsNotice({ projectID, values }: { projectID: string; values?: HostFilterValues }) {
@@ -52,11 +61,9 @@ export default function LostHostsNotice({ projectID, values }: { projectID: stri
             {commands.error && <InlineError error={commands.error} />}
             {commands.data && (
                 <div className="mt-2 grid gap-2">
-                    {commands.data.unix && <p>{t("hosts:lost.run")}</p>}
-                    {commands.data.unix && <CopyBlock text={commands.data.unix} />}
-                    {commands.data.windows && <p>{t("hosts:lost.runWindows")}</p>}
-                    {commands.data.windows && <CopyBlock text={commands.data.windows} />}
-                    <p>{t("hosts:lost.keeps")}</p>
+                    <Command what={t("hosts:lost.run")} text={commands.data.unix} />
+                    <Command what={t("hosts:lost.runWindows")} text={commands.data.windows} />
+                    <p>{t("hosts:lost.keeps", { here })}</p>
                 </div>
             )}
         </Alert>

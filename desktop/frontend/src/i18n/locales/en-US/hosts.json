@@ -120,7 +120,7 @@
         "make": "Make the command",
         "run": "Run this on each host with Linux or macOS, as the user the agent runs as (usually root):",
         "runWindows": "Run this on each host with Windows, in a PowerShell started as administrator:",
-        "keeps": "The hosts keep their records. The command works for one day."
+        "keeps": "The hosts keep their records. The command works for one day. For an agent in a container, set PLATYPUS_SERVER of the container to {{here}} instead."
     },
     "rc1": {
         "note": "An agent of v2.0.0-rc.1 that the install command started cannot upgrade itself. Run this on its Linux or macOS host instead:",

@@ -110,7 +110,7 @@
         "make": "生成命令",
         "run": "在每台 Linux 或 macOS 主机上，以运行 agent 的用户（通常是 root）执行：",
         "runWindows": "在每台 Windows 主机上，以管理员身份打开 PowerShell 后执行：",
-        "keeps": "主机的原有记录会保留。命令一天内有效。"
+        "keeps": "主机的原有记录会保留。命令一天内有效。在容器中运行的 agent 不使用此命令，请将容器的 PLATYPUS_SERVER 改为 {{here}}。"
     },
     "rc1": {
         "note": "由安装命令启动的 v2.0.0-rc.1 agent 无法自我升级。请改为在它所在的 Linux 或 macOS 主机上运行：",
