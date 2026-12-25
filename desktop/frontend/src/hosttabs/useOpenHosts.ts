@@ -5,8 +5,12 @@ import { useShell } from "@/layout/ProjectShell";
 import { useRouteHost } from "@/layout/useRouteHost";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { type HostTab, neighbour, tabHref, useHostTabs } from "./tabs";
+
+/** Two hosts need this width: 1280 px. */
+export const useWideEnough = () => useMediaQuery("(min-width: 1280px)");
 
 export const tabOf = (host: Host): HostTab => ({ id: host.id, projectID: host.project_id, name: hostName(host), path: "info" });
 
@@ -45,11 +49,12 @@ export function useTabActions() {
         if (href) void navigate(href);
     };
     const close = (ids: readonly string[]) => {
-        const { tabs, close } = useHostTabs.getState();
+        const { tabs, pair, close } = useHostTabs.getState();
         const front = inAddress();
         if (front && ids.includes(front)) {
             const left = tabs.filter((t) => !ids.includes(t.id) || t.id === front);
-            go(neighbour(left, front));
+            const other = pair?.includes(front) ? left.find((t) => t.id !== front && pair.includes(t.id)) : undefined;
+            go(other ?? neighbour(left, front));
         }
         close(ids);
     };
@@ -78,5 +83,7 @@ export function useTabActions() {
             const at = tabs.findIndex((t) => t.id === front);
             go(at < 0 ? tabs.at(by === 1 ? 0 : -1) : tabs[(at + by + tabs.length) % tabs.length]);
         },
+        beside: (tab: HostTab) => open && useHostTabs.getState().setPair([open.id, tab.id]),
+        alone: () => useHostTabs.getState().setPair(null),
     };
 }

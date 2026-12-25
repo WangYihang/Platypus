@@ -9,7 +9,7 @@ const paths = () => now().tabs.map((t) => `${t.id}/${t.path}`);
 
 beforeEach(() => {
     sessionStorage.clear();
-    useHostTabs.setState({ of: "", tabs: [], closed: [], working: [] });
+    useHostTabs.setState({ of: "", tabs: [], pair: null, closed: [], working: [] });
     now().begin("s1 u1");
 });
 
@@ -43,18 +43,32 @@ it("moves a tab, and knows which one is next when it is closed", () => {
     expect(neighbour(now().tabs, "a")?.id).toBe("c");
 });
 
+it("shows both of a pair on the same page, each with its own filters", () => {
+    now().add([tab("a", "usage"), tab("b", "files?path=/etc"), tab("c")]);
+    now().setPair(["a", "b"]);
+    expect(paths()).toEqual(["a/usage", "b/usage", "c/info"]);
+    now().visit(tab("b", "files?path=/srv"));
+    now().visit(tab("a", "files?path=/etc"));
+    expect(paths()).toEqual(["a/files?path=/etc", "b/files?path=/srv", "c/info"]);
+    now().close(["b"]);
+    expect(now().pair).toBeNull();
+});
+
 it("survives a reload, for the same user only", () => {
     now().add([tab("a", "usage"), tab("b")]);
+    now().setPair(["a", "b"]);
     now().begin("s1 u2");
-    expect(now().tabs).toEqual([]);
+    expect([now().tabs, now().pair]).toEqual([[], null]);
     now().begin("s1 u1");
-    expect(paths()).toEqual(["a/usage", "b/info"]);
+    expect(paths()).toEqual(["a/usage", "b/usage"]);
+    expect(now().pair).toEqual(["a", "b"]);
 });
 
 it("drops the tabs of a project that the user is no longer in", () => {
     now().add([tab("a"), tab("b", "info", "p2"), tab("c", "info", "p2")]);
+    now().setPair(["a", "b"]);
     now().close(["c"]);
     now().keepProjects(["p1"]);
     expect(paths()).toEqual(["a/info"]);
-    expect(now().closed).toEqual([]);
+    expect([now().pair, now().closed]).toEqual([null, []]);
 });

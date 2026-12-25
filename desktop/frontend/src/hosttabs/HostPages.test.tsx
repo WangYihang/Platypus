@@ -1,23 +1,25 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter, useParams, useSearchParams } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import HostPages from "./HostPages";
+import { usePairState } from "./pair";
 import { useHostTabs } from "./tabs";
 import { useKeepWorking } from "./useKeepWorking";
 
 const projects = [{ id: "p1", slug: "shop" }];
-const held = vi.hoisted(() => ({ asked: [] as string[] }));
+const held = vi.hoisted(() => ({ asked: [] as string[], wide: false }));
 
 vi.mock("@/layout/ProjectShell", () => ({
     useShell: () => ({ projects, project: projects[0], loading: false }),
     ShellOfProject: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/lib/queries/hosts", () => ({ useHost: () => ({}) }));
+vi.mock("@/lib/useMediaQuery", () => ({ useMediaQuery: () => held.wide }));
 vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), getSession: () => ({ serverId: "s1", user: { id: "u1" } }) }));
 vi.mock("./hostPage", () => ({ loadHostPage: async () => ({ default: Page }) }));
 
@@ -26,15 +28,17 @@ function Page() {
     const { hostId = "", view } = useParams();
     const [search, setSearch] = useSearchParams();
     const [count, setCount] = useState(0);
+    const [range, setRange] = usePairState("range", "24h");
     const [working, setWorking] = useState(false);
     useKeepWorking(working);
     const { data } = useQuery({ queryKey: [hostId], queryFn: () => held.asked.push(hostId), refetchInterval: 1000 });
     if (!data) return <section aria-label={hostId}>loading</section>;
     return (
         <section aria-label={hostId}>
-            <p>{`${view} ${search.get("q") ?? ""} ${count}`}</p>
+            <p>{`${view} ${search.get("q") ?? ""} ${count} ${range}`}</p>
             <button onClick={() => setCount(count + 1)}>count</button>
             <button onClick={() => setSearch({ q: "x" })}>filter</button>
+            <button onClick={() => setRange("7d")}>range</button>
             <button onClick={() => setWorking(true)}>work</button>
         </section>
     );
@@ -72,7 +76,8 @@ async function open(...ids: string[]) {
 beforeEach(() => {
     vi.useFakeTimers();
     sessionStorage.clear();
-    useHostTabs.setState({ of: "", tabs: [], closed: [], working: [] });
+    held.wide = false;
+    useHostTabs.setState({ of: "", tabs: [], pair: null, closed: [], working: [] });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -88,7 +93,7 @@ it("keeps a tab as it was left, and asks nothing for it meanwhile", async () => 
     // Longer than what nobody looks at is remembered: it is there at once.
     await act(() => vi.advanceTimersByTimeAsync(600_000));
     await act(() => router.navigate("/projects/shop/hosts/a/usage?q=x"));
-    expect(says("a")).toBe("usage x 1");
+    expect(says("a")).toBe("usage x 1 24h");
     expect(await asks()).toEqual(["a"]);
     // The list of hosts is open.
     await to("");
@@ -101,7 +106,7 @@ it("keeps nothing of a host without a tab", async () => {
     await to("b/usage");
     expect(screen.queryByLabelText("a")).toBeNull();
     await to("a/usage");
-    expect(says("a")).toBe("usage  0");
+    expect(says("a")).toBe("usage  0 24h");
 });
 
 it("lets work go on in a hidden tab, but does not poll", async () => {
@@ -111,4 +116,25 @@ it("lets work go on in a hidden tab, but does not poll", async () => {
     expect(useHostTabs.getState().working).toEqual(["a"]);
     expect(page("a")).not.toBeVisible();
     expect(await asks()).toEqual(["b"]);
+});
+
+it("shows two hosts side by side on the same page, with one address", async () => {
+    held.wide = true;
+    await open("a", "b", "c");
+    await press("a", "range");
+    await act(async () => useHostTabs.getState().setPair(["a", "b"]));
+    await settle();
+    expect([says("a"), says("b")]).toEqual(["usage  0 7d", "usage  0 7d"]);
+    expect(await asks()).toEqual(["a", "b"]);
+
+    // A filter is that of one host, and the address goes with what is used.
+    fireEvent.pointerDown(page("b"));
+    await press("b", "filter");
+    expect(address()).toBe("b/usage?q=x");
+    await to("b/files");
+    expect([says("a"), says("b")]).toEqual(["files  0 7d", "files  0 7d"]);
+
+    await to("c/usage");
+    expect(await asks()).toEqual(["c"]);
+    expect(says("c")).toBe("usage  0 24h");
 });

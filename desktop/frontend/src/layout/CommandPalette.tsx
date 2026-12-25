@@ -4,7 +4,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { tabCommands } from "@/hosttabs/tabCommands";
-import { useTabActions } from "@/hosttabs/useOpenHosts";
+import { useTabActions, useWideEnough } from "@/hosttabs/useOpenHosts";
 import { switchServer } from "@/lib/auth";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
@@ -80,13 +80,14 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
 
     const { pathname } = useLocation();
     const tabActions = useTabActions();
+    const wide = useWideEnough();
 
     const commands = useMemo((): Command[] => {
         const slug = project?.slug;
         const server = t("layout:palette.server");
         const hostCommands = slug ? hosts.map((h) => hostCommand(h, t("layout:nav.hosts"), go(hostHref(slug, h.id)))) : [];
         const near = hosts.filter((h) => h.id === hostID || (query && mentions(h, query))).slice(0, HOSTS_WITH_VIEWS);
-        const inTabs = tabCommands(t, tabActions, near);
+        const inTabs = tabCommands(t, tabActions, near, wide);
         return [
             ...inTabs.tabs,
             ...inTabs.opens,
@@ -169,7 +170,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
         ];
         // The callbacks only change with the shell around them.
         // oxlint-disable-next-line react/exhaustive-deps
-    }, [t, project, projects, access, hosts, elsewhere, hostID, servers, activeServer, query, pathname]);
+    }, [t, project, projects, access, hosts, elsewhere, hostID, servers, activeServer, query, pathname, wide]);
 
     return (
         <CommandMenu

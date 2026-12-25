@@ -22,11 +22,15 @@ interface Props {
     signs: TabSigns;
     /** The address is that of this host. */
     front: boolean;
+    /** Its page is on the screen. */
+    shown: boolean;
     actions: ReturnType<typeof useTabActions>;
+    /** There is room for two hosts. */
+    wide: boolean;
 }
 
 /** One tab. It is a link, so it can be opened in a window of its own too. */
-export default function Tab({ tab, at, project, signs, front, actions }: Props) {
+export default function Tab({ tab, at, project, signs, front, shown, actions, wide }: Props) {
     const t = useT();
     const { tabs, closed, move } = useHostTabs();
     const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.id });
@@ -43,7 +47,7 @@ export default function Tab({ tab, at, project, signs, front, actions }: Props) 
                     style={{ transform: CSS.Translate.toString(transform), transition }}
                     className={cn(
                         "relative flex shrink-0 items-center border-r border-border first:pl-3 md:first:pl-5",
-                        front && "bg-surface",
+                        shown && "bg-surface",
                         isDragging && "z-10 opacity-60",
                     )}
                 >
@@ -73,6 +77,12 @@ export default function Tab({ tab, at, project, signs, front, actions }: Props) 
                 </div>
             </ContextMenuTrigger>
             <ContextMenuContent>
+                {wide && actions.open && !front && (
+                    <>
+                        <ContextMenuItem onSelect={() => actions.beside(tab)}>{t("layout:hostTabs.besideOf", { host: actions.open.name })}</ContextMenuItem>
+                        <ContextMenuSeparator />
+                    </>
+                )}
                 <ContextMenuItem disabled={at === 0} onSelect={() => move(tab.id, at - 1)}>
                     {t("layout:hostTabs.moveLeft")}
                 </ContextMenuItem>

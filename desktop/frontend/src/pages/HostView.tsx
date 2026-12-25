@@ -46,11 +46,13 @@ interface Props {
     hostID: string;
     // The last segment of the URL.
     view: string;
+    // Beside another host, whose menu is for both.
+    bare?: boolean;
 }
 
 // HostView is the page of one host: its views in the sidebar (a disclosure
 // on a phone), its heading, and the view.
-export default function HostView({ projectID, hostID, view: segment }: Props) {
+export default function HostView({ projectID, hostID, view: segment, bare = false }: Props) {
     const t = useT();
     const project = useCurrentProject();
     const access = useAccess(project.id);
@@ -109,10 +111,8 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
         >
             {live && <LoadLater load={loadFiles} />}
             <div className="flex min-h-0 flex-1">
-                <aside className="w-58 shrink-0 overflow-y-auto border-r border-border bg-rail pt-5 pr-4 pb-8 pl-6 max-md:hidden">
-                    {sidebar}
-                </aside>
-                <div {...scroll} className="flex min-w-0 flex-1 flex-col overflow-auto">
+                <SideColumn none={bare}>{sidebar}</SideColumn>
+                <div {...scroll} className="@container flex min-w-0 flex-1 flex-col overflow-auto">
                     {/* The margins are not the scroller's padding: a table's
                         header would stick below that. */}
                     <div className="flex shrink-0 grow flex-col gap-7 px-4 pt-7 pb-12 md:px-8">
@@ -156,6 +156,12 @@ function Moved({ to, source }: { to: string; source?: string }) {
     const next = new URLSearchParams(source === "changes" ? params : [["q", params.get("q") ?? ""]].filter(([, q]) => q));
     next.set("source", source);
     return <Goto to={`${to}?${next}`} />;
+}
+
+// SideColumn is the column of the views, where there is room for it.
+function SideColumn({ none, children }: { none: boolean; children: ReactNode }) {
+    if (none) return null;
+    return <aside className="w-58 shrink-0 overflow-y-auto border-r border-border bg-rail pt-5 pr-4 pb-8 pl-6 max-md:hidden">{children}</aside>;
 }
 
 // useScrollPerView keeps where each view was scrolled to: they share one

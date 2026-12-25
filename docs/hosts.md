@@ -62,6 +62,9 @@ that you open gets one, also from an alert. Without tabs nothing changes.
 - The tabs are those of one browser window and survive a reload. The address is that of the host in front: who gets the link
   sees that host only.
 
+**Show side by side** has two hosts next to each other, on the same page: choose another page or another time range, and both follow.
+Drag the line between them to change their widths; a double click makes them equal again. It needs a window at least 1280 pixels wide.
+
 There are [keys for the tabs](keyboard.md#with-hosts-in-tabs).
 
 ## Searching, filtering and sorting
