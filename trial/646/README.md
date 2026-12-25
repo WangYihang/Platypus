@@ -33,13 +33,28 @@ test only.
 
 ## The laboratory
 
-`lab/lab.py` builds networks of namespaces with nftables on one Linux, as root:
-`lab/lab.py ./direct ./delay "keep+keep"`, with `delay` from `go build ./lab/delay`.
-Without a name it runs all. `lab/extra.py` does speed, processor time, a mapping
-that expires, a change of network and the end of a right. The names of the NATs:
-`keep` has the same port outside as inside, `easy` another one for all targets,
-`address` one for each address, `count` the next one for each target, `random`
-any one for each target.
+`lab/networks.py` builds the networks that people have, of namespaces with
+nftables on one Linux: home router, carrier-grade NAT, phone hotspot, office,
+cloud, VPN, IPv6, and lines with loss, delay, jitter or slow UDP. It needs root,
+Python 3 and `nft`, and `cubic` and `bbr` in the sysctl
+`net.ipv4.tcp_allowed_congestion_control`.
 
-The IPv6 cases need a kernel with IPv6. The machine of the trial had none, so
-they ran in QEMU without hardware help, with `JOBS=1`: their times are too long.
+```bash
+go build -o direct . && go build -o line ./lab/line
+cd lab
+python3 run.py ../direct ../line reach.jsonl reach              # 5 minutes: which pairs go direct
+TCP=cubic python3 run.py ../direct ../line speed.jsonl speed    # half an hour: copies that may and may not
+TCP=bbr python3 run.py ../direct ../line bad.jsonl bad          # an hour: the same on bad lines
+```
+
+A last word chooses cases by a part of the name: `reach "hotspot > home"`. `JOBS`
+is how many run at once; with the server on 100 Mbit/s leave it at 1.
+
+`lab/product.py DIRECTORY ../line product.jsonl` does it with the product itself: it starts
+`platypus-server`, `platypus-agent` and `platypus-cli` from DIRECTORY and compares
+`cp --no-direct` with `cp`, both directions, and every byte (25 minutes).
+
+The IPv6 cases need a kernel with IPv6; `run.py` does only these there. The machine
+of the trial had none, so they ran in QEMU without hardware help: their
+times are too long. `lab.py` and `extra.py`, which made the first table, are in
+the history of the repository.

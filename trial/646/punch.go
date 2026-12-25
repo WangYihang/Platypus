@@ -335,6 +335,7 @@ func pinned(cert tls.Certificate, peer []byte) *tls.Config {
 func quicConfig(o options) *quic.Config {
 	return &quic.Config{
 		HandshakeIdleTimeout:       2 * time.Second,
+		InitialPacketSize:          1200, // the least: a VPN may have a small MTU
 		MaxIdleTimeout:             60 * time.Second,
 		KeepAlivePeriod:            o.keepalive,
 		MaxStreamReceiveWindow:     16 << 20,
