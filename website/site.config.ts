@@ -3,4 +3,4 @@
 export const SITE = (process.env.SITE_URL || "https://platypus.execve.workers.dev").replace(/\/$/, "");
 export const BASE = new URL(SITE).pathname.replace(/\/$/, "");
 export const REPOSITORY = "https://github.com/WangYihang/Platypus";
-export const RELEASE = "v2.0.0";
+export const RELEASE = "v2.1.0";
