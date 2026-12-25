@@ -1432,6 +1432,511 @@
                 ]
             }
         },
+        "/api/v1/admin/alert_channels": {
+            "get": {
+                "description": "Needs admin:settings. These channels are told of all projects. The oldest first, without the values\nof the settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List the alert channels of the server",
+                "operationId": "list_server_channels",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            },
+            "post": {
+                "description": "Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but\nrules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.\nWhat it tells needs the permission in all projects. It has no weekly summary. There may be 20.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Create an alert channel of the server",
+                "operationId": "create_server_channel",
+                "parameters": [
+                    {
+                        "description": "The channel",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AlertChannelCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there are as many channels as there may be",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "host_events": true,
+                    "kind": "json",
+                    "least_severity": "high",
+                    "name": "On call",
+                    "settings": {
+                        "url": "https://hooks.example.com/platypus"
+                    }
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/preview": {
+            "post": {
+                "description": "Needs admin:settings, and with host_id the permissions of the preview of a project's\nchannel in all projects.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Preview a message about a host for a channel of the server",
+                "operationId": "preview_server_host_message",
+                "parameters": [
+                    {
+                        "description": "The channel as it is edited",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.HostPreview"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "language": "zh-CN",
+                    "online": true,
+                    "time_zone": "Asia/Shanghai"
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}": {
+            "delete": {
+                "description": "Needs admin:settings. Its messages are deleted too, also those not sent yet.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Delete an alert channel of the server",
+                "operationId": "delete_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            },
+            "patch": {
+                "description": "Needs admin:settings. Absent fields stay.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Change an alert channel of the server",
+                "operationId": "update_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the stored settings cannot be read: send all of them",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "least_severity": "critical"
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}/deliveries": {
+            "get": {
+                "description": "Needs admin:settings. The latest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List the messages to an alert channel of the server",
+                "operationId": "list_server_channel_deliveries",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_channels/{id}/test": {
+            "post": {
+                "description": "Needs admin:settings. It waits for the answer of the receiver.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Send a test message to an alert channel of the server",
+                "operationId": "test_server_channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
+        "/api/v1/admin/alert_deliveries/{id}/retry": {
+            "post": {
+                "description": "Needs admin:settings. The message goes out within seconds, with all its attempts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Send a failed message of the server again",
+                "operationId": "retry_server_delivery",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Delivery ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such delivery",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "it has not failed, or its channel is off",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
         "/api/v1/admin/backup": {
             "get": {
                 "description": "When platypus-server backup last wrote an encrypted backup, and whether\nthat is longer ago than the setting backup.warn_days. Needs admin:settings.",
@@ -3103,6 +3608,39 @@
                 },
                 "x-example": {
                     "secret": "the-secret-from-the-data-directory"
+                }
+            }
+        },
+        "/api/v1/display": {
+            "get": {
+                "description": "The bearer token is the secret of a link for a display (create_display). The hosts\nare named only if the link says so. The code display_ended says that the link does\nnot work, or not any more; every other error may pass. A link may ask 30 times a minute.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Read what a display on a wall shows",
+                "operationId": "read_display",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Display"
+                        }
+                    },
+                    "403": {
+                        "description": "display_ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
                 }
             }
         },
@@ -7729,7 +8267,7 @@
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/logs": {
             "get": {
-                "description": "What the agent keeps in memory, oldest first. Needs plugins:read.",
+                "description": "What the agent keeps in memory, oldest first. Needs hosts:logs.",
                 "produces": [
                     "application/json"
                 ],
@@ -7792,7 +8330,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing plugins:read",
+                        "description": "missing hosts:logs",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -7816,7 +8354,7 @@
                     }
                 ],
                 "x-permissions": [
-                    "plugins:read"
+                    "hosts:logs"
                 ]
             }
         },
@@ -8429,6 +8967,84 @@
                     "settings": {
                         "url": "https://hooks.example.com/platypus"
                     }
+                },
+                "x-permissions": [
+                    "alerts:manage"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/alert_channels/preview": {
+            "post": {
+                "description": "Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,\nactivity:read. Sends and stores nothing. A template that cannot be used is no error of\nthe request: the answer has the problem with its line. fields are those that a template\nmay have with these settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Preview a message about a host",
+                "operationId": "preview_host_message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The channel as it is edited",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.HostPreview"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "host_template": {
+                        "text": "Last seen: {{.LastSeenText}}",
+                        "title": "{{.Host}} is gone"
+                    },
+                    "language": "en-US",
+                    "online": false,
+                    "time_zone": "UTC"
                 },
                 "x-permissions": [
                     "alerts:manage"
@@ -11269,6 +11885,250 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/display": {
+            "get": {
+                "description": "Its hosts by place, the open alerts and what the hosts use, in one small answer:\nno addresses, no titles of alerts and no people. It counts the hosts and alerts\nthat the caller may see, and is up to 10 seconds old. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Read what a big screen shows of a project",
+                "operationId": "project_display",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Display"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/displays": {
+            "get": {
+                "description": "Needs projects:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "List the links for displays of a project",
+                "operationId": "list_displays",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "displays": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.displayLinkJSON"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "projects:settings"
+                ]
+            },
+            "post": {
+                "description": "Whoever has the link sees the big screen of the project, and nothing else. It works\nwhile the caller may change the project, and ends for good after that or after\n90 days without use. A project can have 20.\nNeeds projects:settings, hosts:read and a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Make a link for a display on a wall",
+                "operationId": "create_display",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Where it is, and what it shows",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createDisplayRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newDisplayJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "session_required, or missing projects:settings or hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the project has 20",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "addresses": [
+                        "203.0.113.0/24"
+                    ],
+                    "name": "Hall, ground floor",
+                    "names": true
+                },
+                "x-permissions": [
+                    "projects:settings"
+                ],
+                "x-session-only": true
+            }
+        },
+        "/api/v1/projects/{pid}/displays/{id}": {
+            "delete": {
+                "description": "Its link stops working, and its screen is empty within 15 seconds. Needs projects:settings.",
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Remove a display",
+                "operationId": "delete_display",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Display ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "projects:settings"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/enrollment-presets": {
             "get": {
                 "description": "Needs hosts:enroll.",
@@ -12488,7 +13348,7 @@
         },
         "/api/v1/projects/{pid}/hosts/places": {
             "get": {
-                "description": "The places of the project's hosts by their public address, those with\nthe most hosts first, for a map. Hosts waiting for approval are left\nout. A place comes from the ip2region database and is approximate:\nprecision says whether its city, province or only country is known, and\na host behind a proxy or VPN is at its exit. The hosts of a place are\nlisted by hosts?place=\u003cid\u003e. no_address counts the hosts without a\npublic address, unknown those with one the database does not place;\ndatabase is false when the server has no location database. Answers\n304 when If-None-Match names the current ETag. Needs hosts:read.",
+                "description": "The places of the project's hosts by their public address, those with\nthe most hosts first, for a map. Hosts waiting for approval are left\nout. A place comes from the ip2region database and is approximate:\nprecision says whether its city, province or only country is known, and\na host behind a proxy or VPN is at its exit. The hosts of a place are\nlisted by hosts?place=\u003cid\u003e. alerts counts the open alerts of the hosts of a\nplace, of the kinds that the caller may read, and worst_alert is their highest\nseverity; a muted alert is open, an acknowledged one is not. through_others counts\nthe hosts that are connected through another one. no_address counts the hosts without a\npublic address, unknown those with one the database does not place;\ndatabase is false when the server has no location database. Answers\n304 when If-None-Match names the current ETag. Needs hosts:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -17120,7 +17980,7 @@
         },
         "/api/v1/projects/{pid}/hosts/{hid}/logs": {
             "get": {
-                "description": "Newest forwarded agent and plugin log lines, oldest first, from the\nserver's in-memory window, plus whether the agent supports and is\ncurrently streaming log forwarding.",
+                "description": "Newest forwarded agent and plugin log lines, oldest first, from the\nserver's in-memory window, how many lines each plugin has there, plus whether the agent supports and is\ncurrently streaming log forwarding.",
                 "produces": [
                     "application/json"
                 ],
@@ -18162,6 +19022,118 @@
                 ],
                 "x-permissions": [
                     "inventory:refresh"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/preparation": {
+            "get": {
+                "description": "The newest round in which the server installed plugins on the host: on a new\nhost all of them, after an upgrade of the server those that changed. With\nplugins:read also the current step, what failed, and the plugins of the last\n5 rounds that changed after the number in after; pass next for the rest.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "How far the plugins of a host are",
+                "operationId": "host_preparation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only plugins that changed after this next",
+                        "name": "after",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPreparationView"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/preparation/retry": {
+            "post": {
+                "description": "Installs the plugins of the server that the host lacks or has in another\nversion, and does not wait for it: GET preparation tells how far it is. Does\nnothing while they are being installed already. Needs plugins:manage.",
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Install the missing plugins of a host again",
+                "operationId": "retry_preparation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "started"
+                    },
+                    "403": {
+                        "description": "missing plugins:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "plugins:manage"
                 ]
             }
         },
@@ -24570,6 +25542,63 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/preparations": {
+            "get": {
+                "description": "The newest round of each host that has one, the last written first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Hosts whose plugins the server installed",
+                "operationId": "list_preparations",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Most hosts (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedHosts"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/problems": {
             "get": {
                 "description": "One page of the problems that the last collections found, one for each thing and what\nis wrong with it, the worst first: a RAID without a disk, for example. coverage says\nof how many hosts nothing is known, which does not mean that they are well. Security\nfindings are not here. Needs inventory:read.",
@@ -29569,6 +30598,106 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_alerts.HostPreview": {
+            "type": "object",
+            "required": [
+                "default",
+                "fields",
+                "title",
+                "top"
+            ],
+            "properties": {
+                "bad": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "buttons": {
+                    "description": "Buttons are the words of the links below, the first one to the host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "default": {
+                    "description": "Default is the built-in template in the language of the channel.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
+                },
+                "fields": {
+                    "description": "Fields are those that a template may have with these settings.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "AgentText",
+                            "ArchText",
+                            "AtText",
+                            "Bad",
+                            "Before",
+                            "CPUSummary",
+                            "CPUText",
+                            "Changes",
+                            "DiskSummary",
+                            "Host",
+                            "Hostname",
+                            "ISP",
+                            "KernelVersion",
+                            "LastSeenText",
+                            "Location",
+                            "MemorySummary",
+                            "MemoryText",
+                            "MetricsTimeText",
+                            "Note",
+                            "OSText",
+                            "OfflineFor",
+                            "Online",
+                            "PrimaryIP",
+                            "PrimaryIPText",
+                            "Project",
+                            "PublicAddress",
+                            "PublicAddressText",
+                            "SystemText",
+                            "URL",
+                            "UptimeText"
+                        ]
+                    }
+                },
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewGroup"
+                    }
+                },
+                "lead": {
+                    "description": "Lead is that the host restarted.",
+                    "type": "string"
+                },
+                "problem": {
+                    "description": "Problem is why the template cannot be used; then there is no text.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.TemplateProblem"
+                        }
+                    ]
+                },
+                "text": {
+                    "description": "Text is that of the channel's own template, in place of what stands from Lead to Groups.",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "top": {
+                    "description": "Top is the line below the title, with the project.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_alerts.Params": {
             "type": "object",
             "properties": {
@@ -29697,6 +30826,90 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_alerts.PreviewGroup": {
+            "type": "object",
+            "required": [
+                "rows",
+                "title"
+            ],
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_alerts.PreviewRow"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_alerts.PreviewRow": {
+            "type": "object",
+            "required": [
+                "label"
+            ],
+            "properties": {
+                "high": {
+                    "description": "High is whether the bar is red.",
+                    "type": "boolean"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "percent": {
+                    "description": "Percent is absent for a fact without a bar.",
+                    "type": "integer"
+                },
+                "text": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_alerts.TemplateProblem": {
+            "type": "object",
+            "required": [
+                "line",
+                "part",
+                "reason",
+                "what"
+            ],
+            "properties": {
+                "line": {
+                    "type": "integer"
+                },
+                "part": {
+                    "type": "string",
+                    "enum": [
+                        "title",
+                        "text"
+                    ]
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "syntax",
+                        "not_allowed",
+                        "unknown_field",
+                        "field_off",
+                        "too_long"
+                    ]
+                },
+                "setting": {
+                    "description": "Setting is the one that field_off needs.",
+                    "type": "string",
+                    "enum": [
+                        "addresses",
+                        "people",
+                        "note"
+                    ]
+                },
+                "what": {
+                    "description": "What is the field, what is not allowed, the most characters, or for syntax\nwhat the parser says, in English.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_apierror.Body": {
             "type": "object",
             "required": [
@@ -29759,7 +30972,8 @@
                 "no_space",
                 "host_user_unavailable",
                 "second_factor_required",
-                "second_factor_setup_required"
+                "second_factor_setup_required",
+                "display_ended"
             ],
             "x-enum-comments": {
                 "CodeAlreadyExists": "The name is taken.",
@@ -29769,6 +30983,7 @@
                 "CodeChangedMeanwhile": "Somebody saved it after it was read (If-Match).",
                 "CodeConfirmationRequired": "The password of the account, or a code of its second factor, is missing or wrong (reason).",
                 "CodeConflict": "The current state does not allow this.",
+                "CodeDisplayEnded": "The link of this display does not work, or not any more.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
                 "CodeHostPreparing": "The host has just connected and its plugins are still being installed. Nothing was done.",
@@ -29841,7 +31056,8 @@
                 "The host's disk has no room for it.",
                 "The host cannot run it as the user that the role names. It did not run.",
                 "The password is right; a code of the second factor is needed too (methods, reason).",
-                "The user must set up a second factor before anything else."
+                "The user must set up a second factor before anything else.",
+                "The link of this display does not work, or not any more."
             ],
             "x-enum-varnames": [
                 "CodeInternal",
@@ -29882,7 +31098,8 @@
                 "CodeNoSpace",
                 "CodeHostUser",
                 "CodeSecondFactorRequired",
-                "CodeSecondFactorSetup"
+                "CodeSecondFactorSetup",
+                "CodeDisplayEnded"
             ]
         },
         "github_com_WangYihang_Platypus_internal_core_plugin.PluginRow": {
@@ -33029,8 +34246,16 @@
                     }
                 },
                 "host_events": {
-                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "description": "HostEvents has the channel told of hosts that go online or offline, with\nwhat is known of them. To turn it on also needs hosts:read and\ninventory:read.",
                     "type": "boolean"
+                },
+                "host_template": {
+                    "description": "HostTemplate has the words of messages about one or two hosts that went\nonline or offline, in place of the built-in ones; {} for those. Title and\ntext are templates as in Go, with fields, if, and, or, not, eq and ne; the\npreview has the fields. json has none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
                 },
                 "language": {
                     "description": "Language is that of the messages, en-US for a new channel that names\nnone. json has no other: it is for programs.",
@@ -33040,18 +34265,33 @@
                         "zh-CN"
                     ]
                 },
+                "least_severity": {
+                    "description": "LeastSeverity is only for channels of the server, which no rule names:\nthey get all alerts from this severity on, \"\" for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. All may have people and note, and all but json addresses:\n\"true\" for messages about a host with the names of the people who worked\non it, its note and its IP addresses; people needs activity:read, the\nothers hosts:read. In json they add to host_details. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in the messages and of the weekly summary,\na name of the IANA database such as Europe/Berlin. A new channel that\nnames none has that of the server.",
+                    "type": "string"
+                },
                 "weekly_summary": {
-                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and\ninventory:read.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
@@ -33086,9 +34326,9 @@
                 "kind",
                 "language",
                 "name",
-                "project_id",
                 "settings",
                 "target",
+                "time_zone",
                 "updated_at_ms"
             ],
             "properties": {
@@ -33118,6 +34358,14 @@
                 "host_events": {
                     "description": "HostEvents: it is told of hosts that go online or offline.",
                     "type": "boolean"
+                },
+                "host_template": {
+                    "description": "HostTemplate has its words for the message about one host, absent for the\nbuilt-in ones.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
                 },
                 "id": {
                     "type": "string"
@@ -33156,11 +34404,30 @@
                 "last_ok_at_ms": {
                     "type": "integer"
                 },
+                "least_severity": {
+                    "description": "LeastSeverity is from which severity on a channel of the server gets\nalerts, absent for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
                 "project_id": {
+                    "description": "ProjectID is absent for a channel of the server.",
                     "type": "string"
+                },
+                "same_address": {
+                    "description": "SameAddress are channels that send to the same address, in the answer to\na change only: of the server for one of a project, else all others.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SameAddress"
+                    }
                 },
                 "settings": {
                     "description": "Settings are the names of the settings that are stored. Their values\nare never returned.",
@@ -33173,6 +34440,10 @@
                     "description": "Target says where it sends to: the host of a URL, a chat id,\nor the recipients of mails.",
                     "type": "string"
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in its messages and of its weekly\nsummary, a name of the IANA database.",
+                    "type": "string"
+                },
                 "updated_at_ms": {
                     "type": "integer"
                 },
@@ -33183,7 +34454,7 @@
                     "type": "string"
                 },
                 "weekly_summary": {
-                    "description": "WeeklySummary is when it is told what the project needs, absent for\nnever.",
+                    "description": "WeeklySummary is when it is told what the project needs, in the time zone of\nthe channel; absent for never.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
@@ -33196,7 +34467,6 @@
             "type": "object",
             "required": [
                 "channels",
-                "server_bot",
                 "unavailable"
             ],
             "properties": {
@@ -33209,9 +34479,23 @@
                 "next_cursor": {
                     "type": "string"
                 },
-                "server_bot": {
-                    "description": "ServerBot: the server has a bot of its own that is told of the hosts\nof all projects.",
-                    "type": "boolean"
+                "old_bot_settings": {
+                    "description": "OldBotSettings, in the list of the server's: these settings of the Feishu\nbot that v2.3.0 removed are still there. They do nothing.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "server_channels": {
+                    "description": "ServerChannels are those of the server that also tell of the project;\nabsent in the list of the server's.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerChannelView"
+                    }
+                },
+                "time_zone": {
+                    "description": "TimeZone is that of a new channel that names none, absent when nobody\nchose one for the server; then it is UTC.",
+                    "type": "string"
                 },
                 "unavailable": {
                     "description": "Unavailable are the kinds this server cannot send to, with the reason.",
@@ -33328,6 +34612,10 @@
                 "next_attempt_at_ms": {
                     "description": "NextAttemptAtMs is when a pending one is sent, at the earliest.",
                     "type": "integer"
+                },
+                "of_server": {
+                    "description": "OfServer is whether the channel is one of the server. Its error is left\nout, as it may say where it sends to.",
+                    "type": "boolean"
                 },
                 "state": {
                     "type": "string",
@@ -36345,6 +37633,224 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.Display": {
+            "type": "object",
+            "required": [
+                "alerts",
+                "at_ms",
+                "elsewhere",
+                "hosts",
+                "names",
+                "online",
+                "places",
+                "project",
+                "usage",
+                "version"
+            ],
+            "properties": {
+                "alerts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAlerts"
+                },
+                "at_ms": {
+                    "description": "AtMs is the time of the server, in Unix milliseconds.",
+                    "type": "integer"
+                },
+                "elsewhere": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "names": {
+                    "description": "Names says that the hosts are named.",
+                    "type": "boolean"
+                },
+                "online": {
+                    "type": "integer"
+                },
+                "places": {
+                    "description": "Places have the most hosts first; Elsewhere counts the hosts without a\nknown place.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace"
+                    }
+                },
+                "project": {
+                    "type": "string"
+                },
+                "usage": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUsage"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayAlert": {
+            "type": "object",
+            "required": [
+                "kind",
+                "opened_at_ms",
+                "severity"
+            ],
+            "properties": {
+                "host": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "opened_at_ms": {
+                    "type": "integer"
+                },
+                "percent": {
+                    "type": "integer"
+                },
+                "place": {
+                    "description": "Place is the id of the place of its host, if that is known.",
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "what": {
+                    "description": "What is cpu, memory or disk and Percent how much of it was used, of an\nalert about that.",
+                    "type": "string",
+                    "enum": [
+                        "cpu",
+                        "memory",
+                        "disk"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayAlerts": {
+            "type": "object",
+            "required": [
+                "by_severity",
+                "open",
+                "worst"
+            ],
+            "properties": {
+                "by_severity": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "open": {
+                    "type": "integer"
+                },
+                "worst": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAlert"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayAverage": {
+            "type": "object",
+            "required": [
+                "at_ms"
+            ],
+            "properties": {
+                "at_ms": {
+                    "type": "integer"
+                },
+                "cpu": {
+                    "type": "number"
+                },
+                "memory": {
+                    "type": "number"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayHostUse": {
+            "type": "object",
+            "required": [
+                "host",
+                "percent"
+            ],
+            "properties": {
+                "host": {
+                    "type": "string"
+                },
+                "percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayUsage": {
+            "type": "object",
+            "required": [
+                "cpu",
+                "disk",
+                "hour",
+                "memory"
+            ],
+            "properties": {
+                "cpu": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse"
+                },
+                "disk": {
+                    "description": "Disk is of the fullest file system of each host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse"
+                        }
+                    ]
+                },
+                "hour": {
+                    "description": "Hour are the averages of the last hour, the oldest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayAverage"
+                    }
+                },
+                "memory": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayUse"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DisplayUse": {
+            "type": "object",
+            "required": [
+                "average",
+                "hosts",
+                "over_80",
+                "over_90",
+                "top"
+            ],
+            "properties": {
+                "average": {
+                    "type": "number"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "over_80": {
+                    "type": "integer"
+                },
+                "over_90": {
+                    "type": "integer"
+                },
+                "top": {
+                    "description": "Top are the hosts that use the most; empty without names.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DisplayHostUse"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.EnvFileSummary": {
             "type": "object",
             "required": [
@@ -37713,15 +39219,31 @@
         "github_com_WangYihang_Platypus_internal_operations.HostCount": {
             "type": "object",
             "required": [
+                "alerts",
                 "hosts",
                 "online"
             ],
             "properties": {
+                "alerts": {
+                    "description": "Alerts counts the open alerts of these hosts, of the kinds that the\ncaller may read. As in alerts_summary, a muted alert is open and an\nacknowledged one is not.",
+                    "type": "integer"
+                },
                 "hosts": {
                     "type": "integer"
                 },
                 "online": {
                     "type": "integer"
+                },
+                "worst_alert": {
+                    "description": "WorstAlert is the highest severity among them; absent without any.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 }
             }
         },
@@ -38260,6 +39782,7 @@
         "github_com_WangYihang_Platypus_internal_operations.HostPlace": {
             "type": "object",
             "required": [
+                "alerts",
                 "country",
                 "country_code",
                 "hosts",
@@ -38270,6 +39793,10 @@
                 "precision"
             ],
             "properties": {
+                "alerts": {
+                    "description": "Alerts counts the open alerts of these hosts, of the kinds that the\ncaller may read. As in alerts_summary, a muted alert is open and an\nacknowledged one is not.",
+                    "type": "integer"
+                },
                 "city": {
                     "type": "string"
                 },
@@ -38305,6 +39832,17 @@
                 },
                 "province": {
                     "type": "string"
+                },
+                "worst_alert": {
+                    "description": "WorstAlert is the highest severity among them; absent without any.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
                 }
             }
         },
@@ -38314,6 +39852,7 @@
                 "database",
                 "no_address",
                 "places",
+                "through_others",
                 "unknown"
             ],
             "properties": {
@@ -38336,8 +39875,129 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPlace"
                     }
                 },
+                "through_others": {
+                    "description": "ThroughOthers counts the hosts of all of these that are connected through\nanother host, or were when they were last online.",
+                    "type": "integer"
+                },
                 "unknown": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostPreparationView": {
+            "type": "object",
+            "required": [
+                "details",
+                "failures",
+                "milestones",
+                "next",
+                "percent",
+                "plugins",
+                "rounds",
+                "state"
+            ],
+            "properties": {
+                "current": {
+                    "description": "Current is the attempt that runs, or the last one that ended.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView"
+                        }
+                    ]
+                },
+                "details": {
+                    "description": "Details: the caller has plugins:read. The rest is absent without it.",
+                    "type": "boolean"
+                },
+                "failures": {
+                    "description": "Failures are the plugins that the newest round could not install.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView"
+                    }
+                },
+                "milestones": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationMilestone"
+                    }
+                },
+                "next": {
+                    "type": "integer"
+                },
+                "percent": {
+                    "description": "Percent is the share of the bytes that are installed.",
+                    "type": "integer"
+                },
+                "plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedPluginView"
+                    }
+                },
+                "round": {
+                    "description": "Round is absent when there is none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound"
+                        }
+                    ]
+                },
+                "rounds": {
+                    "description": "Rounds are all that are kept, the newest first, and Plugins the attempts\nin them that changed after the one asked for, the oldest first. Next is\nwhat to ask for then.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound"
+                    }
+                },
+                "seconds_left": {
+                    "description": "SecondsLeft is absent while nothing can be said.",
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "running",
+                        "interrupted",
+                        "failed",
+                        "done"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostPreparing": {
+            "type": "object",
+            "required": [
+                "done",
+                "failed",
+                "kind",
+                "state",
+                "total"
+            ],
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "first",
+                        "upgrade"
+                    ]
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "failed"
+                    ]
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },
@@ -40899,6 +42559,238 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PreparationMilestone": {
+            "type": "object",
+            "required": [
+                "done",
+                "failed",
+                "group",
+                "percent",
+                "total"
+            ],
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "group": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "files",
+                        "system",
+                        "services",
+                        "security"
+                    ]
+                },
+                "percent": {
+                    "description": "Percent is the share of the bytes when it is reached.",
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparationRound": {
+            "type": "object",
+            "required": [
+                "done",
+                "elapsed_ms",
+                "failed",
+                "id",
+                "kind",
+                "started_at",
+                "state",
+                "total"
+            ],
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "elapsed_ms": {
+                    "description": "ElapsedMS is how long it ran, without the time that the host was away.",
+                    "type": "integer"
+                },
+                "ended_at": {
+                    "type": "integer"
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "first",
+                        "upgrade"
+                    ]
+                },
+                "started_at": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "interrupted",
+                        "failed",
+                        "done"
+                    ]
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparedHost": {
+            "type": "object",
+            "required": [
+                "host_id",
+                "name",
+                "round"
+            ],
+            "properties": {
+                "host_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is the alias of the host, or else its hostname.",
+                    "type": "string"
+                },
+                "round": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparationRound"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparedHosts": {
+            "type": "object",
+            "required": [
+                "hosts"
+            ],
+            "properties": {
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PreparedHost"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreparedPluginView": {
+            "type": "object",
+            "required": [
+                "attempt",
+                "bytes",
+                "group",
+                "plugin_id",
+                "round",
+                "started_at",
+                "state",
+                "version"
+            ],
+            "properties": {
+                "attempt": {
+                    "type": "integer"
+                },
+                "bytes": {
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code says why it failed, for programs; Error is the text of the agent.",
+                    "type": "string"
+                },
+                "ended_at": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "group": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "files",
+                        "system",
+                        "services",
+                        "security"
+                    ]
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "received_at": {
+                    "type": "integer"
+                },
+                "round": {
+                    "type": "string"
+                },
+                "started_at": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "downloading",
+                        "installing",
+                        "installed",
+                        "failed"
+                    ]
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PreviewHostMessageFields": {
+            "type": "object",
+            "required": [
+                "language",
+                "online",
+                "time_zone"
+            ],
+            "properties": {
+                "addresses": {
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "description": "HostID is absent for an example.",
+                    "type": "string"
+                },
+                "host_template": {
+                    "description": "HostTemplate is absent for the built-in message.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
+                },
+                "language": {
+                    "type": "string",
+                    "enum": [
+                        "en-US",
+                        "zh-CN"
+                    ]
+                },
+                "note": {
+                    "type": "boolean"
+                },
+                "online": {
+                    "description": "Online is whether the host goes online or offline in the message.",
+                    "type": "boolean"
+                },
+                "people": {
+                    "type": "boolean"
+                },
+                "time_zone": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.Problem": {
             "type": "object",
             "required": [
@@ -42533,6 +44425,21 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SameAddress": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "project": {
+                    "description": "Project is the name of its project, absent for one of the server.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SaveBackupCheckRequest": {
             "type": "object",
             "required": [
@@ -42899,6 +44806,65 @@
                 "required": {
                     "description": "Required: the server asks for one, so it cannot be turned off.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerChannelView": {
+            "type": "object",
+            "required": [
+                "events",
+                "host_events",
+                "kind",
+                "name"
+            ],
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "host.pending",
+                            "host.approved",
+                            "bulk_task.ended",
+                            "terminal.opened",
+                            "plugin.installed",
+                            "plugin.upgraded",
+                            "enrollment_token.created",
+                            "inspection.ended"
+                        ]
+                    }
+                },
+                "host_events": {
+                    "type": "boolean"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "json",
+                        "slack",
+                        "feishu",
+                        "telegram",
+                        "wecom",
+                        "dingtalk",
+                        "email",
+                        "ntfy",
+                        "gotify",
+                        "bark",
+                        "discord"
+                    ]
+                },
+                "least_severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -44910,6 +46876,21 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_storage.HostTemplate": {
+            "type": "object",
+            "required": [
+                "text",
+                "title"
+            ],
+            "properties": {
+                "text": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_storage.InspectionCheck": {
             "type": "object",
             "required": [
@@ -45256,8 +47237,16 @@
                     }
                 },
                 "host_events": {
-                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "description": "HostEvents has the channel told of hosts that go online or offline, with\nwhat is known of them. To turn it on also needs hosts:read and\ninventory:read.",
                     "type": "boolean"
+                },
+                "host_template": {
+                    "description": "HostTemplate has the words of messages about one or two hosts that went\nonline or offline, in place of the built-in ones; {} for those. Title and\ntext are templates as in Go, with fields, if, and, or, not, eq and ne; the\npreview has the fields. json has none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostTemplate"
+                        }
+                    ]
                 },
                 "kind": {
                     "type": "string",
@@ -45283,18 +47272,33 @@
                         "zh-CN"
                     ]
                 },
+                "least_severity": {
+                    "description": "LeastSeverity is only for channels of the server, which no rule names:\nthey get all alerts from this severity on, \"\" for none.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. All may have people and note, and all but json addresses:\n\"true\" for messages about a host with the names of the people who worked\non it, its note and its IP addresses; people needs activity:read, the\nothers hosts:read. In json they add to host_details. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. email may\nhave weekly_report, \"true\" for a weekly summary with a PDF that names\nall hosts concerned; it needs what weekly_summary needs. In a change \"\"\nremoves one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
+                "time_zone": {
+                    "description": "TimeZone is that of the times in the messages and of the weekly summary,\na name of the IANA database such as Europe/Berlin. A new channel that\nnames none has that of the server.",
+                    "type": "string"
+                },
                 "weekly_summary": {
-                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. To turn it on also needs hosts:read and\ninventory:read.",
+                    "description": "WeeklySummary has the channel told once a week of disks that are\nnearly full, security updates, alerts and hosts that are gone; every is\nweek, {} for never. It has no time_zone: that of the channel counts. To turn it on also needs hosts:read and\ninventory:read.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
@@ -47351,6 +49355,34 @@
                 }
             }
         },
+        "internal_api.createDisplayRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "names"
+            ],
+            "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "203.0.113.0/24"
+                    ]
+                },
+                "name": {
+                    "description": "Name says where the display is. Only the list and the activity show it.",
+                    "type": "string",
+                    "example": "Hall, ground floor"
+                },
+                "names": {
+                    "description": "Names: the display names the hosts.",
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.createInvitationRequest": {
             "type": "object",
             "required": [
@@ -47424,7 +49456,7 @@
                     "type": "string"
                 },
                 "host_user": {
-                    "description": "HostUser is the user of the hosts that people with the role work as,\nwithout it that of the agent; only for a role in projects. It needs\nversion 1 and kind role: a server before 2.3.0 then refuses it, where it\nwould leave a field out that it does not know.",
+                    "description": "HostUser is the user of the hosts that people with the role work as,\nwithout it that of the agent; only for a role in projects. It needs\nversion 1 and kind role: a server before 2.2.0 then refuses it, where it\nwould leave a field out that it does not know.",
                     "type": "string"
                 },
                 "is_global": {
@@ -47622,6 +49654,60 @@
                 "timeout": {
                     "description": "seconds; defaults to 3",
                     "type": "integer"
+                }
+            }
+        },
+        "internal_api.displayLinkJSON": {
+            "type": "object",
+            "required": [
+                "addresses",
+                "created_at",
+                "ends_at",
+                "id",
+                "made_by",
+                "made_by_id",
+                "name",
+                "names"
+            ],
+            "properties": {
+                "addresses": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "ends_at": {
+                    "description": "EndsAt is when the link ends if nobody uses it.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "description": "LastUsedAt can be an hour old; absent before the first use.",
+                    "type": "string"
+                },
+                "last_used_from": {
+                    "type": "string"
+                },
+                "made_by": {
+                    "type": "string"
+                },
+                "made_by_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "names": {
+                    "type": "boolean"
+                },
+                "refused": {
+                    "description": "Refused: who made it may not have it any more, so it does not work.",
+                    "type": "boolean"
                 }
             }
         },
@@ -48090,10 +50176,19 @@
         "internal_api.hostLogsResponse": {
             "type": "object",
             "required": [
+                "counts",
                 "entries",
-                "forwarding"
+                "forwarding",
+                "since"
             ],
             "properties": {
+                "counts": {
+                    "description": "Counts is how many lines the server keeps from each plugin, by its ID,\nand from the agent itself, as \"agent\".",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
                 "entries": {
                     "type": "array",
                     "items": {
@@ -48102,6 +50197,10 @@
                 },
                 "forwarding": {
                     "$ref": "#/definitions/internal_api.hostLogForwarding"
+                },
+                "since": {
+                    "description": "Since is when the server started: it has no line from before.",
+                    "type": "string"
                 }
             }
         },
@@ -48317,6 +50416,14 @@
                 },
                 "platform_version": {
                     "type": "string"
+                },
+                "preparing": {
+                    "description": "Preparing is there while the host gets its plugins, or lacks some that\ncould not be installed. Absent while the host is offline.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostPreparing"
+                        }
+                    ]
                 },
                 "primary_alias": {
                     "type": "string"
@@ -49865,6 +51972,22 @@
                 }
             }
         },
+        "internal_api.newDisplayJSON": {
+            "type": "object",
+            "required": [
+                "id",
+                "secret"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "Secret is shown only here. The link is the address of the server with\n/display# and the secret.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.newLinkJSON": {
             "type": "object",
             "required": [
@@ -50685,6 +52808,7 @@
             "required": [
                 "assignable",
                 "description",
+                "displays",
                 "name",
                 "slug"
             ],
@@ -50695,6 +52819,10 @@
                 },
                 "description": {
                     "type": "string"
+                },
+                "displays": {
+                    "description": "Displays says whether a member with the role may have links for displays.",
+                    "type": "boolean"
                 },
                 "name": {
                     "type": "string"

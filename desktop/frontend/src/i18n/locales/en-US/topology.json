@@ -37,7 +37,9 @@
         "hosts_one": "{{count}} host, {{online}} online",
         "hosts_other": "{{count}} hosts, {{online}} online",
         "andMore_one": "{{place}} and {{count}} more place",
-        "andMore_other": "{{place}} and {{count}} more places"
+        "andMore_other": "{{place}} and {{count}} more places",
+        "alerts_one": "{{count}} open alert, {{worst}}",
+        "alerts_other": "{{count}} open alerts, the worst {{worst}}"
     },
     "graph": {
         "server": "Server",

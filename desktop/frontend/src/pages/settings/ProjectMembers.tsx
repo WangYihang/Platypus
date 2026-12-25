@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 
+import DisplaysEnd, { useDisplaysEnd } from "@/components/DisplaysEnd";
 import EndDialog from "@/components/EndDialog";
 import HostsDialog from "@/components/HostsDialog";
 import HostLimitText from "@/components/HostLimitText";
@@ -131,6 +132,7 @@ export default function ProjectMembers() {
 
             {hostsOf && (
                 <HostsDialog
+                    userID={hostsOf.user_id}
                     user={hostsOf.username}
                     project={project}
                     hosts={hostsOf.host_tags}
@@ -144,7 +146,7 @@ export default function ProjectMembers() {
             <RemoveMemberDialog
                 member={pendingRemove}
                 memberCount={members?.length ?? 0}
-                projectSlug={project.slug}
+                project={project}
                 onClose={() => setPendingRemove(null)}
                 onConfirm={confirmRemove}
             />
@@ -227,6 +229,7 @@ function MemberRole({
 }) {
     const t = useT();
     const memberChange = useMemberChange();
+    const { ask, dialog } = useDisplaysEnd();
     const change = async (role: string) => {
         try {
             await memberChange(
@@ -240,29 +243,36 @@ function MemberRole({
             toast.error(t("settings:members.roleError", { error: humanizeError(e) }));
         }
     };
+    const choose = (role: string) => {
+        if (roles?.find((r) => r.slug === role)?.displays) return change(role);
+        return ask(projectID, { id: member.user_id, username: member.username }, t("common:displaysEnd.changeRole"), () => change(role));
+    };
     return (
-        <RoleSelect
-            held
-            size="sm"
-            className="min-w-32 max-md:max-w-52 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
-            aria-label={t("settings:members.roleOf", { user: member.username })}
-            value={member.role}
-            roles={roles}
-            onChange={(v) => void change(v)}
-        />
+        <>
+            <RoleSelect
+                held
+                size="sm"
+                className="min-w-32 max-md:max-w-52 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+                aria-label={t("settings:members.roleOf", { user: member.username })}
+                value={member.role}
+                roles={roles}
+                onChange={(v) => void choose(v)}
+            />
+            {dialog}
+        </>
     );
 }
 
 function RemoveMemberDialog({
     member,
     memberCount,
-    projectSlug,
+    project,
     onClose,
     onConfirm,
 }: {
     member: ProjectMember | null;
     memberCount: number;
-    projectSlug: string;
+    project: { id: string; slug: string };
     onClose: () => void;
     onConfirm: () => Promise<void>;
 }) {
@@ -272,7 +282,7 @@ function RemoveMemberDialog({
         <ConfirmDialog
             open={member !== null}
             onOpenChange={(o) => !o && onClose()}
-            title={t("settings:members.remove.title", { user: member?.username ?? "", project: projectSlug })}
+            title={t("settings:members.remove.title", { user: member?.username ?? "", project: project.slug })}
             description={t("settings:members.remove.description")}
             confirmLabel={t("common:actions.remove")}
             destructive
@@ -283,6 +293,7 @@ function RemoveMemberDialog({
                     {warning}
                 </Alert>
             )}
+            {member && <DisplaysEnd projectID={project.id} person={{ id: member.user_id, username: member.username }} />}
         </ConfirmDialog>
     );
 }

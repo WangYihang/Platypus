@@ -35,7 +35,7 @@ interface Props {
 // guide that installs it.
 export default function RequiresPlugins({ projectID, agentID, view, children }: Props) {
     const t = useT();
-    const { host, live, installed, access } = useHostContext();
+    const { host, live, installed, preparing, access } = useHostContext();
     const missing = missingPlugins(view, host.os ?? "", installed);
 
     if (view.needs && !access.can(view.needs)) {
@@ -54,8 +54,9 @@ export default function RequiresPlugins({ projectID, agentID, view, children }: 
             />
         );
     }
-    if (live && missing.length > 0 && guidesInstall(view, host.os ?? "")) {
-        return <InstallGuide projectID={projectID} agentID={agentID} missingIDs={missing} />;
+    if (live && missing.length > 0) {
+        if (preparing) return <StateView state="empty" title={t("prepare:waiting.view", { view: view.title })} description={t("prepare:waiting.viewWhy")} />;
+        if (guidesInstall(view, host.os ?? "")) return <InstallGuide projectID={projectID} agentID={agentID} missingIDs={missing} />;
     }
     const limits = viewLimits(view, host.os ?? "");
     return (

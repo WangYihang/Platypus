@@ -1,111 +1,72 @@
-# What is new in 2.2.0
+# What is new in 2.3.0
 
-What v2.2.0 has for you, if you come from v2.1.0. Every change, with its routes and
+What the next release has for you, if you come from v2.2.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From v2.0.0**: read
-  [what v2.1.0 brought](https://github.com/WangYihang/Platypus/blob/v2.1.0/docs/whats-new.md#before-you-upgrade)
+- **From v2.1.0 or older**: read
+  [what v2.2.0 brought](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/whats-new.md#before-you-upgrade)
   as well.
 - **From version 1**: version 2 is a different program, and there is no upgrade. The
   last part of this page is for you.
 
 ## Before you upgrade
 
-[Upgrading](upgrading.md#from-v210-to-v220) has the steps, and how to go back.
+[Upgrading](upgrading.md#from-v220-to-v230) has the steps, and how to go back.
 
-- **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and
-  upgrades the server; with PostgreSQL, make a dump yourself before.
-- **The Swagger UI is gone.** Its address leads to the API reference under *Help*, after a
-  sign-in. Programs still get the description at `/swagger/doc.json`.
-- **Two keys changed in the browser**: a new folder is `Alt+N`, and only `Alt` with a number
-  switches servers. The desktop app takes `Ctrl` as well.
-- **JSON webhooks have new values**: an alert's `event` can also be `taken` or `released`. A program
-  that takes everything but `opened` for the end of an alert has to change.
+- **Do you use `--feishu-webhook`?** The Feishu bot of the server is gone. The server starts with the old settings and only
+  warns about them, and that group gets no messages until you add a channel once, by hand, under *Admin → Server channels*.
+  [The steps](notifications.md#move-to-a-channel) take a few minutes. Have the address of the bot at hand.
+- **Back up first**, always: v2.2.0 cannot use the database afterwards, so the backup is the only way
+  back. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
+- **With several replicas, stop them all first.** This release cannot run beside v2.2.0.
+- **Scripts that set the weekly summary**: its time zone is now `time_zone` of the channel, and `weekly_summary.time_zone` is refused.
+- **Tokens and roles of your own that read the log of a plugin** need `hosts:logs` in place of `plugins:read`.
+- **The agents you have go on working**, with all that is on this page.
 - **No desktop app to download yet.** Use the web UI, or
   [build the app](../desktop/README.md#build) from the source.
-- **Most of this page works with the agents you have.** [A file to many
-  hosts](transfers.md#one-file-to-many-hosts) and roles that name a user of the hosts need new ones. A terminal in a container from the
-  command line needs the new `platypus-cli`.
 
-## What is new since v2.1.0
+### What is different without your doing
 
-### Remote desktop
+No setting of a project has another default, so projects that you have and new ones are alike. But:
 
-- [The desktop of a host in the browser](remote-desktop.md): over RDP on Windows, elsewhere
-  over a VNC server that already runs. An administrator turns it on, for the server and for
-  each project. It was tried with Windows Server 2022, and not with macOS yet.
-- Every desktop is recorded with all input, unless recording is turned off for the server. The
-  player shows the pointer, the clicks and the keys.
+- **Channels that tell of hosts online and offline say more**: usage, failed services, open alerts and what was done through
+  Platypus before. IP addresses, names of people and notes are left out until you switch them on in the channel.
+- **The project overview starts with a flat map** of the area where the hosts are, or with the topology if they are all in one place.
+- **The log of a host is in the panel at the bottom** of its page, no longer on the page *Logs*.
 
-### Terminals
+## What is new since v2.2.0
 
-- The player of [terminal recordings](terminal.md#recordings) shows the keys, for those who may see
-  what was typed.
-- A terminal says whether it is really recorded, also when the recording cannot be written.
-- An open terminal or desktop keeps you signed in, for up to 30 days after you signed in.
+### Hosts
 
-### Users and access
+- [See how a new host is prepared](hosts.md#a-new-host): a bar shows which parts are ready, the current step and the time left.
+  A terminal or page that you open too early waits and goes on by itself. If a plugin cannot be installed, the page says why and has *Retry*.
+- [The log of the agent and of each plugin](observability.md#agent-log-forwarding) is beside the terminals, so you can read it while you work.
+- [The timeline](host-timeline.md) says in words what was done, such as *Open terminal*.
 
-- [Invite somebody with a link](permissions.md#links-to-join-and-for-a-new-password): whoever opens
-  it chooses their own name and password. A forgotten password is set the same way.
-- [Access that ends by itself](permissions.md#access-that-ends), for somebody who helps for a week.
-- [Access to some hosts of a project](permissions.md#only-some-hosts-of-a-project): a member sees only the hosts
-  with the tags that you choose, such as `role=web`.
-- [A role can name a user of the hosts](permissions.md#a-user-of-the-hosts-for-a-role), such as `deploy`: its people then
-  run commands and open files as that user, or not at all.
+### Overview and big screen
+
+- [The big screen](big-screen.md) shows a project in large numbers: the map, the open alerts and the usage in turns.
+- [A display on a wall](big-screen.md#a-display-on-a-wall) opens it with a link and does not sign in. The link reads nothing else, and shows names of
+  hosts only if you choose it.
+- [The project overview](hosts.md#the-project-overview) lists each place beside the map, those with a problem first.
+
+### Messages
+
+- [Messages about a host](alerts.md#hosts-online-and-offline) say what is known of it when it goes offline or comes back.
+- [Channels for all projects](alerts.md#for-all-projects), for every kind of service, also with alerts from a chosen severity on.
+- [A template of your own](alerts.md#a-template-of-your-own) for these messages, with a preview.
+- [A time zone](alerts.md#channels) for each channel.
 
 ### Working together
 
-- [Share a terminal](terminal.md#sharing-a-terminal) or [a desktop](remote-desktop.md#sharing-a-desktop):
-  up to 10 people look on with a link, and one of them types after you allow it.
-- [Who works on a host](hosts.md#who-works-on-a-host): its page shows open terminals, transfers and
-  tasks, and a restart or a stop asks first and names the others.
-- [*Take* an alert](alerts.md#who-works-on-an-alert), so that the others need not look, and write what
-  was wrong. The comment is there again when the same happens on that host.
+- When somebody stops the agent, or restarts or removes the host while your terminal is open, the terminal says who it was.
+- The line about what a colleague does to a host says how it ended, and then goes.
 
-### Many hosts at once
+### Running the server
 
-- [Add or remove keys on many hosts](inventory/access.md#adding-and-removing-keys) at once, for
-  example when somebody leaves. A host that nobody could sign in to afterwards waits for you, and
-  *Restore…* brings the old files back.
-- [Send one file to many hosts](transfers.md#one-file-to-many-hosts), five at a time and none after a
-  failure. The old file is kept beside it.
-- [Search the logs of many hosts](hosts.md#search-logs) for a text: the journal, a file or a container.
-
-### Help and the API
-
-- **Help**, in the user menu, has the guides of the
-  version that runs, in English and Chinese and with a search. It works without internet
-  access.
-- [API reference](https://platypus.overflow.host/docs/api-reference/), in Help and on the
-  website: every route with its parameters, answers and the permission it needs, and an example
-  with curl, the SDKs and `platypus-cli`.
-
-### Work without a mouse
-
-- [Keyboard shortcuts](keyboard.md) for every page: `?` shows those that work there, and
-  `Ctrl+K` also finds sections of the guides.
-- The first page needs less code. On SQLite, a search in a large shell history is about three
-  times as fast.
-
-### Containers
-
-- [A terminal in a container](inventory/software.md#container-terminal) of Docker or Podman, in
-  the web UI and with `platypus-cli`. It is recorded like a terminal on the host.
-
-### Scripts
-
-- [Ready-made scripts](scripts.md#ready-made-scripts) for ten common tasks, such as cleaning old
-  logs, installing Docker or adding a user. What deletes only shows it at first.
-- [Scripts for new hosts](scripts.md#new-hosts): a script runs once on each host that is
-  approved from then on, on all or on those with a tag.
-
-### Alerts
-
-- [Messages in Chinese](alerts.md#channels): each channel has a language, English or Chinese.
-  The channels you have stay English.
-- [A weekly summary](alerts.md#weekly-summary) to a channel: disks that are nearly full, updates that
-  are missing, the alerts of the week and hosts that are gone. A mail has the whole lists as a PDF.
+- A server with hundreds of hosts [stops within its grace period](upgrading.md#what-the-server-does-on-sigterm).
+- Rows of the activity log are written later if the database is busy, and
+  [a metric](observability.md) counts any that are lost.
 
 ## If you know version 1
 

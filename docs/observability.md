@@ -77,6 +77,7 @@ as `other`. If the database does not answer, the metrics that come from it are m
 | `platypus_last_backup_timestamp_seconds` | | When the server was last [backed up](backup.md). Missing before the first time. |
 | `platypus_db_file_size_bytes` | `file` = `db`, `wal` | Size of the SQLite files. |
 | `platypus_db_query_duration_seconds` | `query` | Time of the server's own small queries, a hint how fast the database is. |
+| `platypus_activity_lost_total` | `reason` = `queue_full`, `refused`, `server_ended` | Rows missing in the activity log. The server's log names each one: `activity.lost`. |
 | `platypus_log_ingest_lines_total` | `level`, `source` = `agent`, `plugin` | [Log lines](#agent-log-forwarding) received from agents. |
 | `platypus_log_ingest_bytes_total` | | Their size. |
 | `platypus_log_ingest_dropped_total` | `reason` = `rate_limited`, `below_level`, `batch_too_large` | Lines that the server dropped. |
@@ -150,8 +151,11 @@ Agents send their log, and that of their plugins, to the server over their conne
 The server writes it to its own log. So if you collect the log of the server, you have all
 of them.
 
-The newest lines of a host are on its page under **Logs & plugins → Logs**. They are kept in
-memory only: after a restart of the server they are gone.
+The newest lines of a host are in the panel at the bottom of its page, under **Log**. At the
+right, choose the agent or one plugin; a plugin that wrote something shows how many lines. They
+are kept in memory only: after a restart of the server they are gone. Reading them needs
+`hosts:logs`. The first entry, **Host preparation**, is about [how its plugins were
+installed](hosts.md#a-new-host).
 
 Each project sets which lines are sent, in **Settings → Data collection**:
 

@@ -152,5 +152,9 @@
     "the receiver refused the connection": "接收方拒绝了连接",
     "the receiver's TLS certificate is not valid or not trusted": "接收方的 TLS 证书无效或不受信任",
     "the host name could not be resolved": "无法解析主机名",
-    "the connection failed": "连接失败"
+    "the connection failed": "连接失败",
+    "PowerShell took too long": "PowerShell 用时过长",
+    "powershell exit 1: timed out after 25000 ms": "主机用时过长（超过 25 秒）",
+    "powershell exit 1: timed out after 1500 ms": "主机用时过长（超过 1500 毫秒）",
+    "df exit 1: timed out after 30 s": "主机用时过长（超过 30 秒）"
 }

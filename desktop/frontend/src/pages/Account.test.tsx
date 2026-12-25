@@ -88,7 +88,7 @@ describe("<Account>", () => {
         await user.type(screen.getByLabelText(/^new password$/i), "new-password-1");
         await user.type(screen.getByLabelText(/confirm new password/i), "new-password-1");
         await user.click(
-            screen.getByRole("checkbox", { name: /also revoke my personal access tokens/i }),
+            screen.getByRole("checkbox", { name: /also end my personal access tokens/i }),
         );
         await user.click(screen.getByRole("button", { name: /update password/i }));
         await waitFor(() => {

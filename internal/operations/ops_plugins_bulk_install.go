@@ -308,7 +308,7 @@ func pushFailure(err error) (status, msg string) {
 	switch {
 	case KindOf(err) == apierror.CodeOffline:
 		return BulkInstallOffline, "agent not connected"
-	case KindOf(err) == apierror.CodeUpstream && !errors.As(err, &unsent) && !errors.Is(err, errBuildCutShort):
+	case KindOf(err) == apierror.CodeUpstream && !errors.As(err, &unsent) && !errors.Is(err, ErrBuildCutShort):
 		return BulkInstallUnknown, err.Error()
 	}
 	return BulkInstallFailed, err.Error()

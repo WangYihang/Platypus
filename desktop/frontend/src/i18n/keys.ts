@@ -8,6 +8,7 @@ interface Texts {
     admin: typeof import("./locales/en-US/admin.json");
     alerts: typeof import("./locales/en-US/alerts.json");
     backups: typeof import("./locales/en-US/backups.json");
+    bigScreen: typeof import("./locales/en-US/bigScreen.json");
     collected: typeof import("./locales/en-US/collected.json");
     common: typeof import("./locales/en-US/common.json");
     desktop: typeof import("./locales/en-US/desktop.json");
@@ -17,6 +18,7 @@ interface Texts {
     hardware: typeof import("./locales/en-US/hardware.json");
     help: typeof import("./locales/en-US/help.json");
     host: typeof import("./locales/en-US/host.json");
+    hostLog: typeof import("./locales/en-US/hostLog.json");
     hosts: typeof import("./locales/en-US/hosts.json");
     inspections: typeof import("./locales/en-US/inspections.json");
     inventory: typeof import("./locales/en-US/inventory.json");
@@ -30,6 +32,7 @@ interface Texts {
     pluginReport: typeof import("./locales/en-US/pluginReport.json");
     plugins: typeof import("./locales/en-US/plugins.json");
     preferences: typeof import("./locales/en-US/preferences.json");
+    prepare: typeof import("./locales/en-US/prepare.json");
     problems: typeof import("./locales/en-US/problems.json");
     recordings: typeof import("./locales/en-US/recordings.json");
     scripts: typeof import("./locales/en-US/scripts.json");

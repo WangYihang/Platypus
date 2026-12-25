@@ -55,7 +55,9 @@ test("an admin adds, runs, changes and deletes one", async ({ page }) => {
     await dialog.getByLabel("Allowed ports: ports").fill("22, 53/udp");
     await dialog.getByRole("combobox", { name: "Run it" }).click();
     await page.getByRole("option", { name: "Every week" }).click();
-    await dialog.getByLabel("Time zone").fill("Europe/Berlin");
+    await dialog.getByLabel("Time zone").click();
+    await page.getByPlaceholder("Find a time zone").fill("berlin");
+    await page.keyboard.press("Enter");
     await dialog.getByRole("button", { name: "Add inspection" }).click();
     await expect(dialog).toHaveCount(0);
     const added = JSON.parse(calls[0].slice(calls[0].indexOf("{")));

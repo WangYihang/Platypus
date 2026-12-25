@@ -38,6 +38,7 @@ nothing
 	POST /api/v1/auth/login
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
+	GET /api/v1/display
 	GET /api/v1/install/:token
 	DELETE /api/v1/setup/restore
 	GET /api/v1/setup/restore
@@ -99,6 +100,8 @@ a person
 	POST /api/v1/account/second-factor/new
 	POST /api/v1/account/second-factor/recovery-codes
 	POST /api/v1/account/second-factor/remove
+a person projects:settings
+	POST /api/v1/projects/:pid/displays
 a person who is an administrator
 	GET /api/v1/admin/backup/file
 	POST /api/v1/admin/backup/file
@@ -137,6 +140,14 @@ admin:settings
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key
 	PUT /api/v1/admin/settings/:key
+	GET /api/v1/admin/alert_channels
+	POST /api/v1/admin/alert_channels
+	DELETE /api/v1/admin/alert_channels/:id
+	PATCH /api/v1/admin/alert_channels/:id
+	GET /api/v1/admin/alert_channels/:id/deliveries
+	POST /api/v1/admin/alert_channels/preview
+	POST /api/v1/admin/alert_channels/:id/test
+	POST /api/v1/admin/alert_deliveries/:id/retry
 	GET /api/v1/plugins/publishers
 	DELETE /api/v1/plugins/publishers/:key_id
 	PUT /api/v1/plugins/publishers/:key_id
@@ -166,6 +177,7 @@ alerts:manage
 	DELETE /api/v1/projects/:pid/alert_channels/:id
 	PATCH /api/v1/projects/:pid/alert_channels/:id
 	GET /api/v1/projects/:pid/alert_channels/:id/deliveries
+	POST /api/v1/projects/:pid/alert_channels/preview
 	POST /api/v1/projects/:pid/alert_channels/:id/test
 	POST /api/v1/projects/:pid/alert_deliveries/:id/retry
 	POST /api/v1/projects/:pid/alert_rules
@@ -257,6 +269,7 @@ hosts:exec
 	POST /api/v1/projects/:pid/dispatch
 	POST /api/v1/projects/:pid/hosts/:hid/control-proof/rotate
 hosts:logs
+	GET /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/logs
 	GET /api/v1/projects/:pid/hosts/:hid/logs
 hosts:manage
 	DELETE /api/v1/projects/:pid/hosts/:hid
@@ -282,6 +295,7 @@ hosts:read
 	GET /api/v1/projects/:pid/hosts/:hid/config-auditors
 	GET /api/v1/projects/:pid/hosts/:hid/config-audits
 	GET /api/v1/projects/:pid/hosts/:hid/control-proof
+	GET /api/v1/projects/:pid/hosts/:hid/preparation
 	GET /api/v1/projects/:pid/hosts/:hid/processes
 	GET /api/v1/projects/:pid/hosts/:hid/report/contents
 	GET /api/v1/projects/:pid/hosts/:hid/reports
@@ -298,12 +312,14 @@ hosts:read
 	GET /api/v1/projects/:pid/hosts/pending
 	GET /api/v1/projects/:pid/hosts/pending/count
 	GET /api/v1/projects/:pid/hosts/places
+	GET /api/v1/projects/:pid/display
 	GET /api/v1/projects/:pid/hosts/summary
 	GET /api/v1/projects/:pid/inspection_runs/:id
 	GET /api/v1/projects/:pid/inspection_runs/:id/results
 	GET /api/v1/projects/:pid/inspection_runs/:id/results/export
 	GET /api/v1/projects/:pid/inspections
 	GET /api/v1/projects/:pid/inspections/:id/runs
+	GET /api/v1/projects/:pid/preparations
 	GET /api/v1/projects/:pid/resumable-job-schedules
 	GET /api/v1/projects/:pid/resumable-jobs
 	GET /api/v1/projects/:pid/resumable-jobs/:jid
@@ -421,11 +437,11 @@ plugins:manage
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins/install_system
 	POST /api/v1/projects/:pid/agents/bulk/install_plugin
 	POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin
+	POST /api/v1/projects/:pid/hosts/:hid/preparation/retry
 plugins:read
 	POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview
 	GET /api/v1/projects/:pid/agents/:agent_id/plugin_compat
 	GET /api/v1/projects/:pid/agents/:agent_id/plugins
-	GET /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/logs
 	GET /api/v1/projects/:pid/plugins/updates
 projects:create
 	POST /api/v1/projects
@@ -455,6 +471,8 @@ projects:secrets
 	DELETE /api/v1/projects/:pid/secrets/:sid
 projects:settings
 	PATCH /api/v1/projects/:pid
+	GET /api/v1/projects/:pid/displays
+	DELETE /api/v1/projects/:pid/displays/:id
 	POST /api/v1/projects/:pid/members
 	DELETE /api/v1/projects/:pid/members/:uid
 	DELETE /api/v1/projects/:pid/shared/:id

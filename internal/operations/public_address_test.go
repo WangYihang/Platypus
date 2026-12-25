@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestPublicAddresses(t *testing.T) {
 	l := &AgentLink{s: New(Deps{DB: f.db, Links: links, Settings: reg}), seen: "198.51.100.7", agent: authz.Agent{AgentID: f.hostA.AgentID, ProjectID: "A"}}
 	stored := func() []storage.PublicAddress {
 		t.Helper()
-		l.refreshHost()
+		l.refreshHost(context.Background())
 		h, err := f.db.Hosts().GetByAgentID(t.Context(), f.hostA.AgentID)
 		if err != nil {
 			t.Fatal(err)

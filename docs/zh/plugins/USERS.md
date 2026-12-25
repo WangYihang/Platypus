@@ -412,6 +412,10 @@ Body (optional): { "purge_state": true }
 
 ## 查看插件日志
 
+在主机页面打开底部面板的**日志**，然后选择插件；也可以在插件的菜单里点击**查看日志**。
+这里有插件写的日志，以及服务端安装和升级它的时间。插件通常只在遇到问题时才写日志，所以没有日志不代表一切正常。
+哪些级别的日志会显示，见[日志转发](../observability.md#agent-日志转发)。通过 API 查看需要 `hosts:logs` 权限：
+
 ```
 GET /api/v1/projects/:pid/agents/:agent_id/plugins/com.acme.disk-monitor/logs?tail=100
 ```

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -21,6 +22,8 @@ import (
 type HostLogSource interface {
 	Recent(agentID string, q logingest.Query) []logingest.Entry
 	Status(agentID string) logingest.Status
+	Counts(agentID string) map[string]int
+	Since() time.Time
 }
 
 // HostLogsRequest reads a host's newest forwarded lines, oldest
@@ -45,6 +48,11 @@ type HostLogs struct {
 	// Relayed: Relay served the request; nothing else is set.
 	Relayed bool
 	Entries []logingest.Entry
+	// Counts is how many lines are kept from each plugin, and from the
+	// agent as "", whatever was asked for.
+	Counts map[string]int
+	// Since is when the server that has the lines started.
+	Since time.Time
 	// Supported is false for an agent that does not advertise log
 	// forwarding: its window stays empty.
 	Supported bool
@@ -68,6 +76,8 @@ func (s *Service) hostLogs(ctx context.Context, c *Call, req *HostLogsRequest) (
 	}
 	out := &HostLogs{
 		Entries:   []logingest.Entry{},
+		Counts:    map[string]int{},
+		Since:     s.logs.Since(),
 		Supported: plugincompat.Resolve(host.AgentSupport).HasFeature(plugincompat.FeatureLogForward),
 		Level:     ProjectLogLevel(ctx, s.db, c.Resource.ProjectID),
 	}
@@ -79,6 +89,7 @@ func (s *Service) hostLogs(ctx context.Context, c *Call, req *HostLogsRequest) (
 		Plugin: logfwd.NormalizeLabel(req.Plugin, true),
 		Source: req.Source,
 	})
+	out.Counts = s.logs.Counts(host.AgentID)
 	out.Streaming = s.logs.Status(host.AgentID).Streaming
 	return out, nil
 }

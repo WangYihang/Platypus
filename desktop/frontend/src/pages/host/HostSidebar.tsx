@@ -20,6 +20,8 @@ interface Props {
     active?: HostView;
     href: (key: string) => string;
     installed: ReadonlySet<string> | null;
+    // Plugins are being installed: what is missing may still come.
+    preparing: boolean;
     // The plugins that have a report on this host.
     reports: readonly { id: string; name: string }[];
     liveSessions: number;
@@ -139,11 +141,12 @@ function Mark({
     view,
     os,
     installed,
+    preparing,
     findings,
-}: Pick<Props, "os" | "installed" | "findings"> & { view: HostView }) {
+}: Pick<Props, "os" | "installed" | "preparing" | "findings"> & { view: HostView }) {
     const t = useT();
     if (missingPlugins(view, os, installed).length > 0) {
-        return <span className="text-xs font-normal text-text-muted">{t("host:sidebar.needsPlugin")}</span>;
+        return <span className="text-xs font-normal text-text-muted">{t(preparing ? "prepare:hostState" : "host:sidebar.needsPlugin")}</span>;
     }
     if (view.key === "security") {
         const { count, tone } = openFindings(findings);

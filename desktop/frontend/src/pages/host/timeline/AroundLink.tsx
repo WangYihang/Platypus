@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { hostHref } from "@/layout/nav";
 
-import { around } from "./timeline";
+import { around } from "./around";
 import { useT } from "@/i18n";
 
 interface Props {

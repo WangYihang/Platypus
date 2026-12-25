@@ -95,7 +95,7 @@ func staticCollectors() []prometheus.Collector {
 		agentConnects, agentDisconnects, agentDisplaced,
 		rpcCalls, rpcDuration, pluginCalls, pluginDuration,
 		resumableSegments, resumableFailed, dbQueryDuration,
-	}, append(append(append(logCollectors(), clusterCollectors()...), inventoryCollectors()...), objstore.Collectors()...)...)
+	}, append(append(append(logCollectors(), clusterCollectors()...), append(inventoryCollectors(), activityLost)...), objstore.Collectors()...)...)
 }
 
 // Fixed label sets, pre-created at init so the hot path never builds

@@ -85,9 +85,10 @@ func (s *Service) stopAgent(ctx context.Context, c *Call, req *HostDecisionReque
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
-	s.tellWorkers(ctx, c, ActStopAgent, "")
+	told := s.tellWorkers(ctx, c, ActStopAgent, "")
 	reply, done, err := s.endAgent(ctx, c.Host, v2pb.AgentEndRequest_ACTION_STOP)
 	defer done()
+	told.ended(c.Host.ID, endOf(err))
 	if err != nil {
 		return nil, err
 	}
@@ -107,11 +108,12 @@ func (s *Service) removeHost(ctx context.Context, c *Call, req *HostDecisionRequ
 	}
 	// Not to be left halfway by somebody who closes the page.
 	ctx = context.WithoutCancel(ctx)
-	s.tellWorkers(ctx, c, ActRemoveHost, "")
+	told := s.tellWorkers(ctx, c, ActRemoveHost, "")
 	reply, done, err := s.endAgent(ctx, c.Host, v2pb.AgentEndRequest_ACTION_REMOVE)
 	// After the revocation: then the agent ends.
 	defer done()
 	if KindOf(err) == apierror.CodeAlreadyRunning {
+		told.ended(c.Host.ID, ActFailed)
 		return nil, err
 	}
 	out := &RemovedHost{Agent: "removed", Left: []AgentLeftover{}}
@@ -137,7 +139,9 @@ func (s *Service) removeHost(ctx context.Context, c *Call, req *HostDecisionRequ
 		}
 		c.setMeta("left", TruncateForAudit(strings.Join(paths, "\n"), 1024))
 	}
-	if err := s.decide(ctx, c, req, "remove", s.db.Hosts().Remove); err != nil {
+	err = s.decide(ctx, c, req, "remove", s.db.Hosts().Remove)
+	told.ended(c.Host.ID, endOf(err))
+	if err != nil {
 		return nil, err
 	}
 	s.cancelHostJobs(ctx, c.Host, resumable.ReasonHostArchived)

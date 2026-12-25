@@ -60,20 +60,34 @@ type ItemOfHost struct {
 // OneOfEach returns the item of typ, of which a host has one, of each host of
 // a project whose collection is from since or later, by host id.
 func (r *HostAuditsRepo) OneOfEach(ctx context.Context, projectID, typ string, since time.Time) (map[string]ItemOfHost, error) {
+	return r.items(ctx, "project_id", projectID, typ, since)
+}
+
+// One is OneOfEach for one host, nil when it has none.
+func (r *HostAuditsRepo) One(ctx context.Context, hostID, typ string, since time.Time) (*ItemOfHost, error) {
+	items, err := r.items(ctx, "host_id", hostID, typ, since)
+	if item, ok := items[hostID]; ok {
+		return &item, err
+	}
+	return nil, err
+}
+
+func (r *HostAuditsRepo) items(ctx context.Context, col, id, typ string, since time.Time) (map[string]ItemOfHost, error) {
+	//nolint:gosec // G202: col is a constant
 	rows, err := r.db.QueryContext(ctx, `SELECT i.host_id, i.details, a.collected_at_unix FROM host_audits a JOIN host_audit_items i ON i.host_id = a.host_id AND i.kind = a.kind
-		WHERE a.project_id = ? AND a.kind = ? AND i.type = ? AND a.collected_at_unix >= ?`, projectID, r.kind, typ, since.Unix())
+		WHERE a.`+col+` = ? AND a.kind = ? AND i.type = ? AND a.collected_at_unix >= ?`, id, r.kind, typ, since.Unix())
 	if err != nil {
-		return nil, fmt.Errorf("host_audit_items: of each host: %w", err)
+		return nil, fmt.Errorf("host_audit_items: one of a type: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	out := map[string]ItemOfHost{}
 	for rows.Next() {
-		var id, raw string
+		var host, raw string
 		var at int64
-		if err := rows.Scan(&id, &raw, &at); err != nil {
+		if err := rows.Scan(&host, &raw, &at); err != nil {
 			return nil, err
 		}
-		out[id] = ItemOfHost{Item: json.RawMessage(raw), CollectedAt: time.Unix(at, 0)}
+		out[host] = ItemOfHost{Item: json.RawMessage(raw), CollectedAt: time.Unix(at, 0)}
 	}
 	return out, rows.Err()
 }

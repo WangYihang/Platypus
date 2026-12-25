@@ -94,7 +94,7 @@ def handle(message):
     for alert in message.get("alerts", []):
         if TOKEN and alert["event"] == "opened":
             for kind in COLLECT.get(alert["kind"], []):
-                collect(message["project"]["id"], alert["host"], kind)
+                collect((alert.get("project") or message["project"])["id"], alert["host"], kind)
 
 
 def register(host):
@@ -273,7 +273,8 @@ webhook 用 `POST` 发送每条消息：
 
 告警的 `event` 是 `opened`、`resolved`，或者[有人开始处理或放弃处理](alerts.md#谁在处理告警)时的 `taken`、`released`。
 有后两种时，消息里用 `taken` 和 `released` 写明数量。`taken_by` 是处理人的用户名。告警里还可能有 `detail`；已经结束的告警还有 `resolved_at` 和 `resolved_reason`。测试消息里是
-`"event": "test"`，没有告警。`total` 可能大于列表中的条数。链接使用 `--web-url`。
+`"event": "test"`，没有告警。`total` 可能大于列表中的条数。
+[用于所有项目的渠道](alerts.md#用于所有项目的渠道)没有顶层的 `project`，每条告警、每台主机和每个事件各有自己的 `project`。链接使用 `--web-url`。
 关于[脚本](scripts.md)的告警（`script_failed`）不属于某一台主机，它的 `host` 里 `id` 和 `name` 是空的。
 
 ### 主机
@@ -329,7 +330,47 @@ webhook 用 `POST` 发送每条消息：
         ],
         "build_version": "2.0.0",
         "first_seen_at": "2026-12-22T05:10:09Z",
-        "last_seen_at": "2026-12-22T05:12:06Z"
+        "last_seen_at": "2026-12-22T05:12:06Z",
+        "offline_from": "2026-12-22T05:06:06Z",
+        "restarted_at": "2026-12-22T05:11:26Z",
+        "usage": {
+          "at": "2026-12-22T05:12:06Z",
+          "cpu_percent": 8.2,
+          "load1": 0.4,
+          "memory_percent": 31.5,
+          "file_systems_percent": {
+            "/": 41,
+            "/var": 96
+          }
+        },
+        "failed_services": [
+          {
+            "name": "nginx.service",
+            "seen_at": "2026-12-22T05:12:06Z"
+          }
+        ],
+        "open_alerts": [
+          {
+            "severity": "high",
+            "count": 1,
+            "taken": true
+          }
+        ],
+        "changes": [
+          {
+            "field": "kernel_version",
+            "before": "6.12.48+deb13-amd64",
+            "now": "6.12.57+deb13-amd64"
+          }
+        ],
+        "done_before": [
+          {
+            "at": "2026-12-22T05:03:06Z",
+            "kind": "task",
+            "task": "package_install"
+          }
+        ],
+        "security_updates": 3
       }
     }
   ]
@@ -356,6 +397,21 @@ webhook 用 `POST` 发送每条消息：
 - **不知道的字段不会出现**，使用前请先检查。新主机注册时就会报告系统、硬件和自己的地址；公网地址要等它连接之后才有，
   所以 `host.pending` 里没有。标签要等有人设置之后才有。
 - 内容是发送消息时服务端知道的情况，之后的变化不会再通知。如果主机在此期间被删除，就没有 `details`。
+一条消息只涉及一两台上线或离线的主机时，还有下面这些字段。不知道的不会出现，消息最多为此等待两秒：
+
+| 字段 | |
+|---|---|
+| `offline_from`、`restarted_at` | 恢复在线的主机：之前最后一次联系的时间；如果之后重新启动过，还有开机时间 |
+| `usage` | `at`、`cpu_percent`、`load1`、`memory_percent`、`swap_percent`，以及按路径列出的 `file_systems_percent`。离线的主机是最后一次上报的数值 |
+| `oom_kills` | 因内存不足被结束的进程数，离线前一小时内或恢复之后 |
+| `failed_services` | `name`、`seen_at`；反复重启的服务还有 `restarting` |
+| `open_alerts` | 每个 `severity` 的数量 `count`；有人处理时有 `taken`；`taken_by` 需要打开*附带人员姓名* |
+| `changes` | 与离线前不同的内容：`field`、`before` 和 `now` |
+| `done_before` | 离线前 30 分钟内通过 Platypus 进行的操作，最多三项：`at`、`kind`（`terminal`、`desktop`、`task`、`stop`、`upgrade`）、`task`、`automatic`；`user` 和 `script` 需要打开*附带人员姓名* |
+| `containers` | `running` 和 `read_at` |
+| `security_updates` | 未安装的安全更新数量 |
+| `note` | 主机备注，需要打开*附带主机备注* |
+
 - 其中从来没有命令、输出、环境变量的值和密钥。
 
 ### 其他事件

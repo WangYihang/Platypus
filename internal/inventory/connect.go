@@ -11,14 +11,14 @@ import (
 )
 
 // CollectOnConnect runs the collectors after an agent link connects, each
-// one through turn, which waits for its turn and returns false once the
-// link has ended. What was collected within its interval is left out: a host
+// one through turn, which waits for its turn and returns false once ctx, the
+// link's, has ended. What was collected within its interval is left out: a host
 // behind others changes its link with its way. It is best effort: a missing plugin, an offline agent
 // or a policy that disables collection never affects the link itself.
-func CollectOnConnect(db *storage.DB, svc *core.AgentLinkService, s ScheduleSettings, agentID, projectID string, turn func(do func()) bool) {
+func CollectOnConnect(ctx context.Context, db *storage.DB, svc *core.AgentLinkService, s ScheduleSettings, agentID, projectID string, turn func(do func()) bool) {
 	defer onConnect.begin(agentID)()
 	for _, kind := range Kinds {
-		if !turn(func() { collectOnConnect(db, svc, s, agentID, projectID, kind) }) {
+		if !turn(func() { collectOnConnect(ctx, db, svc, s, agentID, projectID, kind) }) {
 			return
 		}
 	}
@@ -26,12 +26,12 @@ func CollectOnConnect(db *storage.DB, svc *core.AgentLinkService, s ScheduleSett
 
 // collectOnConnect reads the policy only at its turn, as it can change during
 // the wait. A missing plugin is not an error here, the status says so.
-func collectOnConnect(db *storage.DB, svc *core.AgentLinkService, s ScheduleSettings, agentID, projectID, kind string) {
-	host, pol := connectTarget(db, agentID, projectID)
+func collectOnConnect(ctx context.Context, db *storage.DB, svc *core.AgentLinkService, s ScheduleSettings, agentID, projectID, kind string) {
+	host, pol := connectTarget(ctx, db, agentID, projectID)
 	if host == nil || !pol.AutoCollects(kind) || !canAsk(kind, host.OS) {
 		return
 	}
-	ctx, stop := context.WithTimeout(context.Background(), Timeout)
+	ctx, stop := context.WithTimeout(ctx, Timeout)
 	defer stop()
 	if !Wanted(ctx, db, host.ID, kind) {
 		return
@@ -41,7 +41,7 @@ func collectOnConnect(db *storage.DB, svc *core.AgentLinkService, s ScheduleSett
 	} else if err != nil {
 		log.L.Warn("host inventory: cannot tell when "+kind+" was collected", "host_id", host.ID, "error", err.Error())
 	}
-	if err := Refresh(ctx, svc, db, host, kind, storage.InventoryTriggerConnect); err != nil && !PluginUnavailable(err) {
+	if err := Refresh(ctx, svc, db, host, kind, storage.InventoryTriggerConnect); err != nil && !PluginUnavailable(err) && !givenUp(ctx) {
 		log.L.Warn("host inventory: "+kind+" collection failed",
 			"host_id", host.ID, "agent_id", agentID, "error", err.Error())
 	}
@@ -50,8 +50,8 @@ func collectOnConnect(db *storage.DB, svc *core.AgentLinkService, s ScheduleSett
 // connectTarget returns the host behind agentID and its effective
 // policy when the host belongs to projectID and the policy allows
 // collection, else a nil host.
-func connectTarget(db *storage.DB, agentID, projectID string) (*storage.Host, *storage.InventoryPolicy) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+func connectTarget(ctx context.Context, db *storage.DB, agentID, projectID string) (*storage.Host, *storage.InventoryPolicy) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	host, err := db.Hosts().GetByAgentID(ctx, agentID)
 	if err != nil {

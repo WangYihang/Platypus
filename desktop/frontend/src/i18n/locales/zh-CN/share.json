@@ -56,6 +56,32 @@
         "remove_host": "<name/> 正在移除这台主机，连接会断开（{{time}}）",
         "archive_host": "<name/> 正在归档这台主机，连接会断开（{{time}}）"
     },
+    "actDone": {
+        "restart_service": "<name/> 已重启服务 <target/>（{{time}}）",
+        "stop_service": "<name/> 已停止服务 <target/>（{{time}}）",
+        "restart_container": "<name/> 已重启容器 <target/>（{{time}}）",
+        "stop_container": "<name/> 已停止容器 <target/>（{{time}}）",
+        "delete_container": "<name/> 已删除容器 <target/>（{{time}}）",
+        "install_updates": "<name/> 已安装更新（{{time}}）",
+        "restart_host": "<name/> 已重启这台主机（{{time}}）",
+        "upgrade_agent": "<name/> 已升级 agent（{{time}}）",
+        "stop_agent": "<name/> 已停止 agent（{{time}}）",
+        "remove_host": "<name/> 已移除这台主机（{{time}}）",
+        "archive_host": "<name/> 已归档这台主机（{{time}}）"
+    },
+    "actFailed": {
+        "restart_service": "<name/> 重启服务 <target/> 失败（{{time}}）",
+        "stop_service": "<name/> 停止服务 <target/> 失败（{{time}}）",
+        "restart_container": "<name/> 重启容器 <target/> 失败（{{time}}）",
+        "stop_container": "<name/> 停止容器 <target/> 失败（{{time}}）",
+        "delete_container": "<name/> 删除容器 <target/> 失败（{{time}}）",
+        "install_updates": "<name/> 安装更新失败（{{time}}）",
+        "restart_host": "<name/> 重启这台主机失败（{{time}}）",
+        "upgrade_agent": "<name/> 升级 agent 失败（{{time}}）",
+        "stop_agent": "<name/> 停止 agent 失败（{{time}}）",
+        "remove_host": "<name/> 移除这台主机失败（{{time}}）",
+        "archive_host": "<name/> 归档这台主机失败（{{time}}）"
+    },
     "actClose": "关闭这条提示",
     "actHidden": "有人正在操作 {{host}}",
     "guest": {

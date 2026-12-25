@@ -71,6 +71,7 @@
 | `platypus_last_backup_timestamp_seconds` | | 上次[备份](backup.md)服务端的时间。第一次备份之前没有这个指标。 |
 | `platypus_db_file_size_bytes` | `file` = `db`、`wal` | SQLite 文件的大小。 |
 | `platypus_db_query_duration_seconds` | `query` | 服务端自己的小查询用了多久，可以大致看出数据库有多快。 |
+| `platypus_activity_lost_total` | `reason` = `queue_full`、`refused`、`server_ended` | 未能写入活动日志的记录数。每一条都在服务端日志中注明：`activity.lost`。 |
 | `platypus_log_ingest_lines_total` | `level`、`source` = `agent`、`plugin` | 从 agent 收到的[日志行数](#agent-日志转发)。 |
 | `platypus_log_ingest_bytes_total` | | 它们的大小。 |
 | `platypus_log_ingest_dropped_total` | `reason` = `rate_limited`、`below_level`、`batch_too_large` | 服务端丢弃的行数。 |
@@ -140,7 +141,9 @@ agent 的 `--log-level` 不影响它发给服务端的内容。
 
 agent 通过它的连接，把自己和插件的日志发给服务端，服务端再写进自己的日志。所以只要采集服务端的日志，就有了所有日志。
 
-主机页面的**日志和插件 → 日志**里能看到这台主机最近的日志。它们只保存在内存里，服务端重启后就没有了。
+主机页面底部面板的**日志**里能看到这台主机最近的日志。在右侧选择 agent 或某个插件，有日志的插件会显示行数。
+这些日志只保存在内存里，服务端重启后就没有了。查看它们需要 `hosts:logs` 权限。
+列表里的第一项**准备主机**记录[插件的安装过程](hosts.md#新主机)。
 
 每个项目在**设置 → 数据采集**里决定发送哪些日志：
 

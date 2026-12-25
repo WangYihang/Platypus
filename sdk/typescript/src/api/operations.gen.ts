@@ -437,6 +437,17 @@ export class Operations {
     }
 
     /**
+     * Make a link for a display on a wall
+     * Whoever has the link sees the big screen of the project, and nothing else. It works
+     * while the caller may change the project, and ends for good after that or after
+     * 90 days without use. A project can have 20.
+     * Needs projects:settings, hosts:read and a signed-in session.
+     */
+    createDisplay(pid: string, body: t.CreateDisplayRequest): Promise<t.NewDisplayJSON> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/displays`, { body });
+    }
+
+    /**
      * Make a report on a host
      * Stores one document with what the server has stored about the host, and answers
      * with its entry in the list. Nothing is read from the agent, so it works for an
@@ -522,6 +533,16 @@ export class Operations {
     }
 
     /**
+     * Create an alert channel of the server
+     * Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
+     * rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
+     * What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+     */
+    createServerChannel(body: t.AlertChannelCreateRequest): Promise<t.AlertChannelView> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels`, { body });
+    }
+
+    /**
      * Create a user
      * role is the role on the server. projects gives roles in projects in the same
      * step, and needs projects:settings in each. The caller must hold every
@@ -572,6 +593,14 @@ export class Operations {
      */
     deleteBackupCheck(pid: string, cid: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/backup-checks/${encodeURIComponent(cid)}`);
+    }
+
+    /**
+     * Remove a display
+     * Its link stops working, and its screen is empty within 15 seconds. Needs projects:settings.
+     */
+    deleteDisplay(pid: string, id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/displays/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -632,6 +661,14 @@ export class Operations {
      */
     deleteRole(slug: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/admin/roles/${encodeURIComponent(slug)}`);
+    }
+
+    /**
+     * Delete an alert channel of the server
+     * Needs admin:settings. Its messages are deleted too, also those not sent yet.
+     */
+    deleteServerChannel(id: string): Promise<t.DeletedAlertChannel> {
+        return this.#http.json("DELETE", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -1484,7 +1521,7 @@ export class Operations {
     /**
      * Recent log lines a host's agent forwarded
      * Newest forwarded agent and plugin log lines, oldest first, from the
-     * server's in-memory window, plus whether the agent supports and is
+     * server's in-memory window, how many lines each plugin has there, plus whether the agent supports and is
      * currently streaming log forwarding.
      */
     hostLogs(pid: string, hid: string, query?: HostLogsQuery): Promise<t.HostLogsResponse> {
@@ -1500,6 +1537,17 @@ export class Operations {
      */
     hostMetrics(pid: string, hid: string, query?: HostMetricsQuery): Promise<t.HostMetrics> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/metrics`, { query });
+    }
+
+    /**
+     * How far the plugins of a host are
+     * The newest round in which the server installed plugins on the host: on a new
+     * host all of them, after an upgrade of the server those that changed. With
+     * plugins:read also the current step, what failed, and the plugins of the last
+     * 5 rounds that changed after the number in after; pass next for the rest.
+     */
+    hostPreparation(pid: string, hid: string, query?: HostPreparationQuery): Promise<t.HostPreparationView> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/preparation`, { query });
     }
 
     /**
@@ -1745,6 +1793,14 @@ export class Operations {
      */
     listConfigAudits(pid: string, hid: string, query?: ListConfigAuditsQuery): Promise<{ audits?: t.AuditSummaryResponse[] }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/config-audits`, { query });
+    }
+
+    /**
+     * List the links for displays of a project
+     * Needs projects:settings.
+     */
+    listDisplays(pid: string): Promise<{ displays?: t.DisplayLinkJSON[] }> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/displays`);
     }
 
     /**
@@ -2139,6 +2195,14 @@ export class Operations {
     }
 
     /**
+     * Hosts whose plugins the server installed
+     * The newest round of each host that has one, the last written first.
+     */
+    listPreparations(pid: string, query?: ListPreparationsQuery): Promise<t.PreparedHosts> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/preparations`, { query });
+    }
+
+    /**
      * What is broken on a project's hosts
      * One page of the problems that the last collections found, one for each thing and what
      * is wrong with it, the worst first: a RAID without a disk, for example. coverage says
@@ -2250,6 +2314,23 @@ export class Operations {
      */
     listSecurityScans(pid: string, hid: string, query?: ListSecurityScansQuery): Promise<{ scans?: t.ScanSummaryResponse[] }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/security-scans`, { query });
+    }
+
+    /**
+     * List the messages to an alert channel of the server
+     * Needs admin:settings. The latest first.
+     */
+    listServerChannelDeliveries(id: string, query?: ListServerChannelDeliveriesQuery): Promise<t.AlertChannelDeliveriesPage> {
+        return this.#http.json("GET", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}/deliveries`, { query });
+    }
+
+    /**
+     * List the alert channels of the server
+     * Needs admin:settings. These channels are told of all projects. The oldest first, without the values
+     * of the settings.
+     */
+    listServerChannels(query?: ListServerChannelsQuery): Promise<t.AlertChannelsPage> {
+        return this.#http.json("GET", `/api/v1/admin/alert_channels`, { query });
     }
 
     /**
@@ -2551,7 +2632,7 @@ export class Operations {
 
     /**
      * Read the log of a plugin
-     * What the agent keeps in memory, oldest first. Needs plugins:read.
+     * What the agent keeps in memory, oldest first. Needs hosts:logs.
      */
     pluginLogs(pid: string, agentId: string, pluginId: string, query?: PluginLogsQuery): Promise<{ entries?: t.PluginLogEntryJSON[] }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/logs`, { query });
@@ -2594,12 +2675,52 @@ export class Operations {
     }
 
     /**
+     * Preview a message about a host
+     * Needs alerts:manage, and with host_id also hosts:read, inventory:read and, for people,
+     * activity:read. Sends and stores nothing. A template that cannot be used is no error of
+     * the request: the answer has the problem with its line. fields are those that a template
+     * may have with these settings.
+     */
+    previewHostMessage(pid: string, body: t.PreviewHostMessageFields): Promise<t.HostPreview> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alert_channels/preview`, { body });
+    }
+
+    /**
+     * Preview a message about a host for a channel of the server
+     * Needs admin:settings, and with host_id the permissions of the preview of a project's
+     * channel in all projects.
+     */
+    previewServerHostMessage(body: t.PreviewHostMessageFields): Promise<t.HostPreview> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels/preview`, { body });
+    }
+
+    /**
+     * Read what a big screen shows of a project
+     * Its hosts by place, the open alerts and what the hosts use, in one small answer:
+     * no addresses, no titles of alerts and no people. It counts the hosts and alerts
+     * that the caller may see, and is up to 10 seconds old. Needs hosts:read.
+     */
+    projectDisplay(pid: string): Promise<t.Display> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/display`);
+    }
+
+    /**
      * Change which files a project watches
      * Replaces the project's own paths, at most 50, and the defaults that are off. The
      * next scan of each host uses it. Needs inventory:policy.
      */
     putFileWatch(pid: string, body: t.PutFileWatchRequest): Promise<t.FileWatchView> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/file-watch`, { body });
+    }
+
+    /**
+     * Read what a display on a wall shows
+     * The bearer token is the secret of a link for a display (create_display). The hosts
+     * are named only if the link says so. The code display_ended says that the link does
+     * not work, or not any more; every other error may pass. A link may ask 30 times a minute.
+     */
+    readDisplay(): Promise<t.Display> {
+        return this.#http.json("GET", `/api/v1/display`);
     }
 
     /**
@@ -2901,6 +3022,24 @@ export class Operations {
      */
     retryAlertDelivery(pid: string, id: string): Promise<t.RetriedAlertDelivery> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alert_deliveries/${encodeURIComponent(id)}/retry`);
+    }
+
+    /**
+     * Install the missing plugins of a host again
+     * Installs the plugins of the server that the host lacks or has in another
+     * version, and does not wait for it: GET preparation tells how far it is. Does
+     * nothing while they are being installed already. Needs plugins:manage.
+     */
+    retryPreparation(pid: string, hid: string): Promise<void> {
+        return this.#http.none("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/preparation/retry`);
+    }
+
+    /**
+     * Send a failed message of the server again
+     * Needs admin:settings. The message goes out within seconds, with all its attempts.
+     */
+    retryServerDelivery(id: string): Promise<t.RetriedAlertDelivery> {
+        return this.#http.json("POST", `/api/v1/admin/alert_deliveries/${encodeURIComponent(id)}/retry`);
     }
 
     /**
@@ -3331,6 +3470,14 @@ export class Operations {
     }
 
     /**
+     * Send a test message to an alert channel of the server
+     * Needs admin:settings. It waits for the answer of the receiver.
+     */
+    testServerChannel(id: string): Promise<t.AlertChannelTest> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}/test`);
+    }
+
+    /**
      * Get a project's topology
      * The hosts of the project and how they are connected, live and as last
      * stored. Needs hosts:read.
@@ -3464,6 +3611,14 @@ export class Operations {
      */
     updateRole(slug: string, body: t.UpdateRoleRequest): Promise<t.RoleDetail> {
         return this.#http.json("PATCH", `/api/v1/admin/roles/${encodeURIComponent(slug)}`, { body });
+    }
+
+    /**
+     * Change an alert channel of the server
+     * Needs admin:settings. Absent fields stay.
+     */
+    updateServerChannel(id: string, body: t.AlertChannelFields): Promise<t.AlertChannelView> {
+        return this.#http.json("PATCH", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}`, { body });
     }
 
     /**
@@ -3909,6 +4064,12 @@ export interface HostMetricsQuery {
     until?: number;
     /** Points at most (default 500, max 2000) */
     max?: number;
+}
+
+/** What hostPreparation can be asked for. */
+export interface HostPreparationQuery {
+    /** Only plugins that changed after this next */
+    after?: number;
 }
 
 /** What listActivities can be asked for. */
@@ -4579,6 +4740,12 @@ export interface ListPluginPublishersQuery {
     cursor?: string;
 }
 
+/** What listPreparations can be asked for. */
+export interface ListPreparationsQuery {
+    /** Most hosts (default 50, max 200) */
+    limit?: number;
+}
+
 /** What listProblems can be asked for. */
 export interface ListProblemsQuery {
     /** Only those of this host */
@@ -4689,6 +4856,22 @@ export interface ListSecurityFindingsQuery {
 export interface ListSecurityScansQuery {
     /** At most this many (default 10, max 50) */
     limit?: number;
+}
+
+/** What listServerChannelDeliveries can be asked for. */
+export interface ListServerChannelDeliveriesQuery {
+    /** page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
+}
+
+/** What listServerChannels can be asked for. */
+export interface ListServerChannelsQuery {
+    /** page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
 }
 
 /** What listSessions can be asked for. */

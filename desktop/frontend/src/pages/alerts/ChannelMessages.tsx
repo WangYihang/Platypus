@@ -32,7 +32,7 @@ export default function ChannelMessages({ projectID, channelID }: { projectID: s
         <>
             <ul className="grid gap-1.5 text-sm" aria-label={t("alerts:message.list")}>
                 {page.items.map((d) => (
-                    <DeliveryRow key={d.id} delivery={d}>
+                    <DeliveryRow key={d.id} projectID={projectID} delivery={d}>
                         {contents(d)}
                     </DeliveryRow>
                 ))}

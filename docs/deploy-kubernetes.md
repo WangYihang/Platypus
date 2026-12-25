@@ -78,7 +78,7 @@ You need:
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
-     --version 2.1.0 -n platypus -f platypus-values.yaml
+     --version 2.2.0 -n platypus -f platypus-values.yaml
    kubectl -n platypus rollout status statefulset/platypus
    ```
 
@@ -410,7 +410,8 @@ agent links, hands the leader role over, and hands its agents over to
 the others (each link once its open streams finished), while in-flight
 requests get up to `server.shutdownGraceSeconds` to finish. Replacing
 the replicas one at a time is therefore a rolling upgrade with no
-downtime ([upgrading](upgrading.md#kubernetes)).
+downtime ([upgrading](upgrading.md#kubernetes)), except
+[to v2.3.0](upgrading.md#from-v220-to-v230).
 
 To go from one replica to several:
 
@@ -423,7 +424,8 @@ Agents need no change.
 ## Upgrading
 
 1. Read the [changelog](../CHANGELOG.md), and
-   [back up](#backup-and-restore) the volume and the KEK.
+   [back up](#backup-and-restore) the volume and the KEK. With several
+   replicas, [stop them all before v2.3.0](upgrading.md#from-v220-to-v230).
 2. Upgrade to the chart of the new release. Its default image is that
    release:
 

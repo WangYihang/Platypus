@@ -16,8 +16,9 @@ export interface PreferenceDefs {
     "ui.tables.columns": Record<string, Record<string, boolean>>;
     // The map of the hosts: flat, or a globe.
     "ui.hosts.map": "flat" | "globe";
-    // What the Overview shows of the hosts.
-    "ui.overview.hosts": "map" | "topology";
+    // What the Overview shows of the hosts; auto is by where they are. Up to
+    // v2.2 it was "map" or "topology"; "map" is read as auto.
+    "ui.overview.hosts": "auto" | "map" | "flat" | "globe" | "topology";
     // Which tab Help shows of code in several languages; the first until one is chosen.
     "ui.codeLanguage": string;
     "ui.activities.defaultRange": "24h" | "7d" | "30d" | "all";
@@ -77,7 +78,7 @@ const DEFAULTS: PreferenceDefs = {
     "ui.density": "compact",
     "ui.tables.columns": {},
     "ui.hosts.map": "flat",
-    "ui.overview.hosts": "map",
+    "ui.overview.hosts": "auto",
     "ui.codeLanguage": "",
     "ui.activities.defaultRange": "7d",
     "ui.files.viewMode": "list",

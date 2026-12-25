@@ -1,13 +1,8 @@
 import CopyBlock from "@/components/CopyBlock";
 import type { ActivityItem } from "@/lib/api";
-import { shellLine } from "@/lib/shellWord";
 import { useT } from "@/i18n";
 
-// The command in the metadata, which the server shortens if it is long.
-function shortCommand({ meta }: ActivityItem): string | undefined {
-    if (typeof meta !== "object" || typeof meta.command !== "string") return undefined;
-    return shellLine(meta.command, Array.isArray(meta.args) ? meta.args.map(String) : []);
-}
+import { shortCommand } from "./shortCommand";
 
 // CommandText is the command an event ran: all of it, or its start and why.
 export default function CommandText({ item }: { item: ActivityItem }) {

@@ -423,18 +423,21 @@ func (b *BulkTasks) execute(ctx context.Context, t *storage.BulkTask, work *bulk
 	if ctx.Err() != nil || b.probe(bulkPointSend) != nil {
 		return notSent("the server was too slow to send it")
 	}
+	var told toldWorkers
 	if act := b.kinds[t.Kind].act; act != "" {
-		b.tellWorkers(ctx, t, act, host)
+		told = b.tellWorkers(ctx, t, act, host)
 	}
 	ctx, cancelRun := context.WithTimeout(ctx, work.timeout)
 	defer cancelRun()
-	return work.run(ctx, host, as, func(result string) {
+	out := work.run(ctx, host, as, func(result string) {
 		if err := b.db.BulkTasks().SaveProgress(ctx, h, result); err != nil {
 			log.L.WarnContext(ctx, "bulk_task.progress_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
 			return
 		}
 		b.changed(t)
 	})
+	told.ended(host.ID, endOfTask(out.state))
+	return out
 }
 
 func notSent(why string) bulkOutcome {

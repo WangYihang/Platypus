@@ -1,11 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import * as path from "node:path";
 
-import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { fakeAlerts } from "../fixtures/alerts";
 import { loginAsAdmin } from "../fixtures/auth";
+import { barriers } from "../fixtures/axe";
 import { BASELINE_HOST_ID, FRONTEND_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { fakeInspections } from "../fixtures/inspections";
@@ -34,14 +34,9 @@ const TERMS = `
     host port vnc rdp db internal cli stable beta dev pending auto_approve true enabled http pat Authorization mcp
     KiB MiB GiB TiB Web Model Context Protocol Copilot Grok Build Anthropic React Flow attribution Ubuntu debian Debian Alpine git
     default staging operator viewer vm node home data platypus keys password permission denied Example Internal Rocky clean oncall runner plt backup postgres
-    osv vulnerabilities storage googleapis com security metadata canonical raid sql gz
+    Asia Shanghai osv vulnerabilities storage googleapis com security metadata canonical raid sql gz
     api ipify org ident me stun example
 `;
-
-/** WCAG 2.2 A and AA, and good practice. */
-const AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-/** Still tried out by axe: it takes hidden initials and numbers for the name. */
-const UNSURE = ["label-content-name-mismatch"];
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -123,8 +118,7 @@ class Walk {
             const words = english(text, data);
             if (words.length > 0) this.wrong.push(`${where}: ${words.join(" ")}   in "${text.slice(0, 120)}"`);
         }
-        const axe = await new AxeBuilder({ page: this.page }).withTags(AXE).disableRules(UNSURE).exclude(".tsqd-parent-container").analyze();
-        for (const { id, nodes } of axe.violations) this.wrong.push(...nodes.map((n) => `${where}: ${id}   in ${n.html.slice(0, 160)}`));
+        this.wrong.push(...(await barriers(this.page)).map((b) => `${where}: ${b}`));
         await this.page.setViewportSize({ width: 390, height: 844 });
         const width = await this.page.evaluate(() => document.documentElement.scrollWidth);
         if (width > 390) this.wrong.push(`${where}: ${width} px wide on a phone`);
@@ -223,6 +217,7 @@ test("the pages of the server and of the user", async ({ page }) => {
         "/admin/access-control/new-role",
         "/admin/access-control/roles/operator",
         "/admin/settings",
+        "/admin/channels",
         "/admin/plugin-publishers",
         "/admin/server",
         "/account",

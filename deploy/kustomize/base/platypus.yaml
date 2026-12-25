@@ -10,7 +10,7 @@ metadata:
   labels:
     app.kubernetes.io/name: platypus
     app.kubernetes.io/instance: platypus
-    app.kubernetes.io/version: "v2.1.0"
+    app.kubernetes.io/version: "v2.2.0"
     app.kubernetes.io/part-of: platypus
 spec:
   podSelector:
@@ -41,7 +41,7 @@ metadata:
   labels:
     app.kubernetes.io/name: platypus
     app.kubernetes.io/instance: platypus
-    app.kubernetes.io/version: "v2.1.0"
+    app.kubernetes.io/version: "v2.2.0"
     app.kubernetes.io/part-of: platypus
 automountServiceAccountToken: false
 ---
@@ -54,7 +54,7 @@ metadata:
   labels:
     app.kubernetes.io/name: platypus
     app.kubernetes.io/instance: platypus
-    app.kubernetes.io/version: "v2.1.0"
+    app.kubernetes.io/version: "v2.2.0"
     app.kubernetes.io/part-of: platypus
 data:
   # platypus-server --config file (docs/configuration.md). Environment
@@ -71,7 +71,7 @@ metadata:
   labels:
     app.kubernetes.io/name: platypus
     app.kubernetes.io/instance: platypus
-    app.kubernetes.io/version: "v2.1.0"
+    app.kubernetes.io/version: "v2.2.0"
     app.kubernetes.io/part-of: platypus
     app.kubernetes.io/component: server
 spec:
@@ -99,7 +99,7 @@ metadata:
   labels:
     app.kubernetes.io/name: platypus
     app.kubernetes.io/instance: platypus
-    app.kubernetes.io/version: "v2.1.0"
+    app.kubernetes.io/version: "v2.2.0"
     app.kubernetes.io/part-of: platypus
     app.kubernetes.io/component: ops
 spec:
@@ -123,7 +123,7 @@ metadata:
   labels:
     app.kubernetes.io/name: platypus
     app.kubernetes.io/instance: platypus
-    app.kubernetes.io/version: "v2.1.0"
+    app.kubernetes.io/version: "v2.2.0"
     app.kubernetes.io/part-of: platypus
     app.kubernetes.io/component: server
 spec:
@@ -164,7 +164,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: platypus
-          image: ghcr.io/wangyihang/platypus-server:v2.1.0
+          image: ghcr.io/wangyihang/platypus-server:v2.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: PLATYPUS_LISTEN
@@ -281,7 +281,7 @@ metadata:
   labels:
     app.kubernetes.io/name: platypus
     app.kubernetes.io/instance: platypus
-    app.kubernetes.io/version: "v2.1.0"
+    app.kubernetes.io/version: "v2.2.0"
     app.kubernetes.io/part-of: platypus
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: 256m

@@ -200,11 +200,11 @@ func (m message) summaryTitle() string {
 
 // localTime is t in the time zone of the summary.
 func (m message) localTime(t time.Time, format string) string {
-	return t.In(m.zone()).Format(format)
+	return t.In(m.weekZone()).Format(format)
 }
 
-// zone is that of the summary.
-func (m message) zone() *time.Location {
+// weekZone is that of the summary.
+func (m message) weekZone() *time.Location {
 	if zone, err := time.LoadLocation(m.summary.TimeZone); err == nil {
 		return zone
 	}

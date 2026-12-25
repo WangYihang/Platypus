@@ -5,6 +5,7 @@ import { Link, MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 
 import type { Host } from "@/lib/api";
+import type { HostLogEntry, HostLogsQuery } from "@/lib/api/hostLogs";
 import { nth } from "@/lib/list";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -25,17 +26,21 @@ const host = (over: Partial<Host> = {}): Host => ({
     ...over,
 });
 
-const state = vi.hoisted(() => ({ role: "admin", hosts: [] as unknown[], server: "s1" }));
+const state = vi.hoisted(() => ({ role: "admin" as string | string[], hosts: [] as unknown[], server: "s1", preparation: undefined as unknown, logs: undefined as unknown as (q: HostLogsQuery) => unknown }));
 vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
-    getHost: vi.fn(() => Promise.resolve(state.hosts[0])),
+    getHost: vi.fn((_: string, id: string) => Promise.resolve(state.hosts.find((h) => (h as Host).id === id) ?? state.hosts[0])),
     listHostPage: vi.fn(() => Promise.resolve({ items: state.hosts, total: state.hosts.length })),
     listProjectMembers: vi.fn(() => Promise.resolve([{ user_id: "u1", role: state.role }])),
+    getPreparation: vi.fn(() => Promise.resolve(state.preparation)),
+    listPreparations: vi.fn(() => Promise.resolve([{ host_id: "h2", name: "db-1", round: {} }])),
     listRecordings: vi.fn().mockResolvedValue({ items: [], total: 0, recording_enabled: true }),
 }));
+vi.mock("@/lib/api/hostLogs", () => ({ hostLogs: vi.fn((_p: string, _h: string, q: HostLogsQuery) => Promise.resolve(state.logs(q))) }));
+vi.mock("@/lib/api/agents/plugins", () => ({ listPlugins: vi.fn(() => Promise.resolve([{ id: "com.platypus.sys-info", enabled: true }])), listPluginReports: vi.fn() }));
 vi.mock("@/lib/useAccess", async () => {
     const { accessAs } = await import("@/testing/access");
-    return { useAccess: () => accessAs(state.role) };
+    return { useAccess: () => accessAs(state.role as never) };
 });
 vi.mock("@/lib/auth", async (original) => ({
     ...(await original<typeof import("@/lib/auth")>()),
@@ -71,6 +76,8 @@ vi.mock("@/platform/runtime.web", () => ({
 
 import { rememberShell, rememberedShell } from "@/lib/terminalShells";
 
+import { START, milestone, plugin, preparation } from "@/preparation/testing";
+
 import TerminalDock from "./TerminalDock";
 import { useTerminals } from "./terminals";
 
@@ -78,11 +85,14 @@ function renderDock(path = "/projects/x/hosts/h1/info") {
     return renderWithQueryClient(
         <MemoryRouter initialEntries={[path]}>
             <Link to="/projects/x/overview">leave</Link>
+            <Link to="/projects/x/hosts/h2/info">other host</Link>
             <main id="main" tabIndex={-1} />
             <TerminalDock />
         </MemoryRouter>,
     );
 }
+const wrote = (more: Partial<HostLogEntry> = {}): HostLogEntry => ({ time: new Date(START + 1000).toISOString(), level: "warn", source: "plugin", message: "cannot read /etc/shadow", ...more });
+const logs = (entries: HostLogEntry[], over: object = {}) => ({ entries, counts: { "org.db": 1 }, since: new Date(START).toISOString(), forwarding: { supported: true, streaming: true, level: "warn", ...over } });
 const dock = () => screen.queryByTestId("terminal-dock");
 const open = (over?: Partial<Host>) => act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(over) }));
 const started = async (term: string, shell: string) => {
@@ -96,6 +106,8 @@ beforeEach(() => {
     events.clear();
     state.role = "admin";
     state.hosts = [host()];
+    state.preparation = preparation({ state: "none" });
+    state.logs = () => logs([]);
     let n = 0;
     OpenTerminal.mockReset().mockImplementation(() => Promise.resolve(`t${++n}`));
     CloseTerminal.mockReset().mockResolvedValue(undefined);
@@ -135,7 +147,7 @@ describe("<TerminalDock>", () => {
         expect(OpenTerminal).not.toHaveBeenCalled();
         press({ key: "`", ctrlKey: true });
         expect(dock()).toHaveAttribute("data-open", "false");
-        await userEvent.click(screen.getByRole("button", { name: /^Terminal/ }));
+        await userEvent.click(screen.getByRole("button", { name: "Expand the panel" }));
         expect(OpenTerminal).not.toHaveBeenCalled();
 
         await userEvent.click(await screen.findByRole("button", { name: "Open terminal on web-1" }));
@@ -175,7 +187,7 @@ describe("<TerminalDock>", () => {
         fireEvent.click(screen.getByText("leave"));
         press({ key: "`", ctrlKey: true });
         expect(dock()).toHaveAttribute("data-open", "false");
-        expect(screen.getAllByRole("tab")).toHaveLength(2);
+        expect(within(screen.getByRole("tablist", { name: "Terminals" })).getAllByRole("tab")).toHaveLength(2);
         press({ key: "`", ctrlKey: true });
         expect([...container.querySelectorAll(".xterm")]).toEqual(before);
         expect(CloseTerminal).not.toHaveBeenCalled();
@@ -332,6 +344,169 @@ describe("<TerminalDock>", () => {
         await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(1));
         unmount();
         expect(useTerminals.getState().shells).toEqual([]);
+    });
+});
+
+describe("the log in the dock (#677)", () => {
+    const tab = (name: string) => screen.getByRole("tab", { name });
+    const lines = () => [...document.querySelectorAll("[data-line]")].map((l) => l.textContent);
+
+    it("is that of the page's host, without a choice, and follows the page", async () => {
+        state.hosts = [host(), host({ id: "h2", hostname: "db-1" })];
+        state.preparation = preparation({ state: "done", plugins: [plugin("com.platypus.sys-files-read")] });
+        renderDock();
+        await screen.findByText("No open sessions");
+        await userEvent.click(tab("Log"));
+        await screen.findByRole("log", { name: "Log of web-1" });
+        expect(lines()).toHaveLength(3);
+        expect(lines()[2]).toMatch(/Installed.*1\.0\.0.*Files.*0\.2s/);
+        expect(screen.queryByRole("combobox", { name: "Host" })).toBeNull();
+        fireEvent.click(screen.getByText("other host"));
+        expect(await screen.findByRole("log", { name: "Log of db-1" })).toBeInTheDocument();
+        // Only where the panel covers the page does it name the host.
+        expect(screen.queryByText("db-1")).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: "Maximize the panel" }));
+        expect(screen.getByText("db-1")).toBeInTheDocument();
+    });
+
+    it("has a choice of the host on other pages, first the one seen last", async () => {
+        state.preparation = preparation({ state: "done" });
+        renderDock();
+        await screen.findByText("No open sessions");
+        fireEvent.click(screen.getByText("leave"));
+        await userEvent.click(tab("Log"));
+        expect(await screen.findByRole("log", { name: "Log of web-1" })).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("combobox", { name: "Host" }));
+        await userEvent.click(await screen.findByRole("option", { name: "db-1" }));
+        expect(await screen.findByRole("log", { name: "Log of db-1" })).toBeInTheDocument();
+    });
+
+    const choose = async (name: string | RegExp) => {
+        await userEvent.click(screen.getByRole("combobox", { name: "Log" }));
+        await userEvent.click(await screen.findByRole("option", { name }));
+    };
+
+    it("has a log of the agent and of each plugin, those that wrote something first", async () => {
+        state.preparation = preparation({ state: "done", plugins: [plugin("org.db"), plugin("com.platypus.sys-files-read")] });
+        state.logs = ({ plugin: id }) => logs(id === "org.db" ? [wrote({ plugin: id })] : []);
+        renderDock();
+        await screen.findByText("No open sessions");
+        await userEvent.click(tab("Log"));
+        await screen.findByRole("log", { name: "Log of web-1" });
+        await userEvent.click(screen.getByRole("combobox", { name: "Log" }));
+        await screen.findByRole("option", { name: "org.db 1 line" });
+        const [prepare, agent, db, ...others] = screen.getAllByRole("option").map((o) => o.textContent);
+        expect([prepare, agent, db]).toEqual(["Host preparation", "Agent", "org.db 1 line"]);
+        // Also one that no round has, as it was installed before.
+        expect(others).toHaveLength(2);
+        await userEvent.click(screen.getByRole("option", { name: "org.db 1 line" }));
+        // What was done with it, and what it wrote, by time.
+        await screen.findByText("cannot read /etc/shadow");
+        expect(lines()).toHaveLength(3);
+        expect(lines()[2]).toMatch(/Warning.*cannot read/);
+
+        await choose("Agent");
+        expect(await screen.findByText(/^The agent wrote nothing at the level Warning or above\. The server has only lines since/)).toBeInTheDocument();
+    });
+
+    it("keeps the channel on the next host that has it, or else shows the preparation", async () => {
+        state.hosts = [host(), host({ id: "h2", hostname: "db-1", agent_id: "" })];
+        state.preparation = preparation({ state: "done", plugins: [plugin("org.db")] });
+        renderDock();
+        await screen.findByText("No open sessions");
+        act(() => useTerminals.getState().showLog({ host: useTerminals.getState().log.host, channel: "org.db" }));
+        const shown = () => screen.getByRole("combobox", { name: "Log" });
+        await waitFor(() => expect(shown()).toHaveTextContent("org.db"));
+        fireEvent.click(screen.getByText("other host"));
+        await screen.findByRole("log", { name: "Log of db-1" });
+        expect(shown()).toHaveTextContent("org.db");
+        act(() => useTerminals.getState().showLog({ host: useTerminals.getState().log.host, channel: "org.gone" }));
+        await waitFor(() => expect(shown()).toHaveTextContent("Host preparation"));
+    });
+
+    it("says why a plugin has no lines, and offers no logs to who may not read them", async () => {
+        state.preparation = preparation({ state: "done", plugins: [plugin("org.db")] });
+        state.logs = () => logs([], { level: "off" });
+        const { unmount } = renderDock();
+        await screen.findByText("No open sessions");
+        act(() => useTerminals.getState().showLog({ channel: "org.db" }));
+        expect(await screen.findByText("Log forwarding is off for this project. It is in the project's settings.")).toBeInTheDocument();
+        unmount();
+
+        state.role = ["plugins:read"];
+        renderDock();
+        await userEvent.click(await screen.findByRole("tab", { name: "Log" }));
+        await screen.findByRole("log");
+        await userEvent.click(screen.getByRole("combobox", { name: "Log" }));
+        expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Host preparation"]);
+    });
+
+    it("leaves the terminals running, and the shortcut leads back to them", async () => {
+        renderDock();
+        open();
+        await started("t1", "/bin/bash");
+        await userEvent.click(tab("Log"));
+        expect(await screen.findByText("There is no record of this host's preparation.")).toBeInTheDocument();
+        expect(CloseTerminal).not.toHaveBeenCalled();
+        press({ key: "`", ctrlKey: true });
+        expect(tab("Terminal")).toHaveAttribute("aria-selected", "true");
+        expect(dock()).toHaveAttribute("data-open", "true");
+        press({ key: "`", ctrlKey: true });
+        expect(dock()).toHaveAttribute("data-open", "false");
+        expect(OpenTerminal).toHaveBeenCalledTimes(1);
+    });
+
+    it("moves between its parts with the arrow keys", async () => {
+        renderDock();
+        await screen.findByText("No open sessions");
+        act(() => tab("Terminal").focus());
+        await userEvent.keyboard("{ArrowRight}");
+        expect(tab("Log")).toHaveFocus();
+        await userEvent.keyboard("{ArrowRight}");
+        expect(tab("Terminal")).toHaveFocus();
+    });
+
+    it("is there for who may read plugins but open no terminal", async () => {
+        state.role = ["plugins:read"];
+        renderDock();
+        await userEvent.click(await screen.findByRole("tab", { name: "Log" }));
+        expect(screen.queryByRole("tab", { name: "Terminal" })).toBeNull();
+        expect(await screen.findByText("No log")).toBeInTheDocument();
+    });
+
+    it("begins at the round that an entry of the timeline is of, or says that it is gone", async () => {
+        state.preparation = preparation({ state: "done" });
+        renderDock();
+        await screen.findByText("No open sessions");
+        act(() => useTerminals.getState().showLog({ host: { id: "h1", projectID: "p1", name: "web-1" }, round: "r0" }));
+        expect(await screen.findByText(/those of the last 5 rounds are kept/)).toBeInTheDocument();
+        act(() => useTerminals.getState().showLog({ host: { id: "h1", projectID: "p1", name: "web-1" }, round: "r1" }));
+        await waitFor(() => expect(document.querySelector("[data-from]")).toHaveTextContent(/Started/));
+        expect(document.querySelector("time")).toHaveAttribute("datetime", new Date(START).toISOString());
+    });
+});
+
+describe("a terminal on a host that is being prepared (#677)", () => {
+    const at = (done: number, state: "running" | "failed" = "running") => preparation({ state, milestones: [{ ...milestone("terminal", 2, 1), done }] });
+    const preparing = { kind: "first", state: "running", total: 31, done: 0, failed: 0 } as const;
+
+    it("waits, keeps what is typed, and goes on by itself", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        state.hosts = [host({ preparing })];
+        state.preparation = at(0);
+        renderDock();
+        open({ preparing });
+        expect(await screen.findByText("The terminal opens when the host can start one.")).toBeInTheDocument();
+        await waitFor(() => expect(document.querySelector(".xterm-helper-textarea")).not.toBeNull());
+        fireEvent.paste(document.querySelector(".xterm-helper-textarea")!, { clipboardData: { getData: () => "ls" } });
+        expect(OpenTerminal).not.toHaveBeenCalled();
+        state.preparation = at(1);
+        await act(() => vi.advanceTimersByTimeAsync(1100));
+        vi.useRealTimers();
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(1));
+        await started("t1", "/bin/bash");
+        expect(screen.queryByText("The terminal opens when the host can start one.")).toBeNull();
+        expect(SendTerminalInput).toHaveBeenCalledTimes(1);
     });
 });
 

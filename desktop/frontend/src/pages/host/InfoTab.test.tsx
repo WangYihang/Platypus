@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 
@@ -22,29 +22,29 @@ import InfoTab from "./InfoTab";
 
 const host = { id: "h1", project_id: "p1", agent_id: "a1", os: "linux", arch: "amd64", approval_status: "approved", online: true } as Host;
 
-function show(changed: Partial<Host>, sysInfo: Partial<HostSysInfo> = {}) {
-    renderWithQueryClient(
-        <MemoryRouter>
-            <TooltipProvider>
-            <HostContextProvider
-                value={{
-                    host: { ...host, ...changed },
-                    hostID: "h1",
-                    access: accessAs("admin"),
-                    live: true,
-                    installed: null,
-                    sysInfo: sysInfo as HostSysInfo,
-                    sysInfoError: null,
-                    sysInfoAt: Date.now(),
-                    refreshSysInfo: () => {},
-                }}
-            >
-                <InfoTab />
-            </HostContextProvider>
-            </TooltipProvider>
-        </MemoryRouter>,
-    );
-}
+const page = (changed: Partial<Host>, sysInfo: Partial<HostSysInfo> | null) => (
+    <MemoryRouter>
+        <TooltipProvider>
+        <HostContextProvider
+            value={{
+                host: { ...host, ...changed },
+                hostID: "h1",
+                access: accessAs("admin"),
+                live: true,
+                installed: null,
+                sysInfo: sysInfo as HostSysInfo | null,
+                sysInfoError: null,
+                sysInfoAt: Date.now(),
+                refreshSysInfo: () => {},
+            }}
+        >
+            <InfoTab />
+        </HostContextProvider>
+        </TooltipProvider>
+    </MemoryRouter>
+);
+
+const show = (changed: Partial<Host>, sysInfo: Partial<HostSysInfo> | null = {}) => renderWithQueryClient(page(changed, sysInfo));
 
 // The agent answered before the upgrade; the server has recorded the new one.
 it("shows the version that the agent has after an upgrade", async () => {
@@ -52,6 +52,18 @@ it("shows the version that the agent has after an upgrade", async () => {
     expect(await screen.findByText("up to date")).toBeInTheDocument();
     expect(screen.getByText("v2.0.1")).toBeInTheDocument();
     expect(screen.queryByText("v2.0.0")).toBeNull();
+});
+
+// The live answer takes the row "Memory" away, which is above the version.
+it("keeps the open upgrade dialog when the agent answers", async () => {
+    const old = { build_version: "v2.0.0", mem_total_bytes: 1024 ** 3 };
+    const { rerender } = show(old, null);
+    fireEvent.click(await screen.findByRole("button", { name: /upgrade/i }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(screen.getByText("Memory")).toBeInTheDocument();
+    rerender(page(old, { build_version: "v2.0.0" }));
+    expect(screen.queryByText("Memory")).toBeNull();
+    expect(dialog).toBeInTheDocument();
 });
 
 it.each<[string, Partial<Host>, string[]]>([

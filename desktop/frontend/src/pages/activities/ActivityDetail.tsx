@@ -6,8 +6,9 @@ import { useCoalescedDetailRows } from "./CoalescedBadge";
 import CommandText from "./CommandText";
 import { locale, useT } from "@/i18n";
 
-// ActivityDetail is the rest of an event's record, beneath its row.
-export default function ActivityDetail({ item }: { item: ActivityItem }) {
+// ActivityDetail is the rest of an event's record, beneath its row. withAction adds
+// the action where the row has words for it.
+export default function ActivityDetail({ item, withAction }: { item: ActivityItem; withAction?: boolean }) {
     const t = useT();
     const mono = (label: string, value?: string | null): DataListItem[] =>
         value ? [{ label, value: <Mono>{value}</Mono> }] : [];
@@ -18,6 +19,7 @@ export default function ActivityDetail({ item }: { item: ActivityItem }) {
                 items={[
                     { label: t("activities:column.when"), value: new Date(item.at).toLocaleString(locale()) },
                     ...useCoalescedDetailRows(item),
+                    ...(withAction ? mono(t("activities:column.action"), item.action) : []),
                     { label: t("activities:column.actor"), value: item.actor_name },
                     ...(item.actor_name === item.actor_user ? [] : mono(t("activities:detail.actorId"), item.actor_user)),
                     ...mono(t("activities:column.token"), item.actor_token_id),

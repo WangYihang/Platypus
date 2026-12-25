@@ -77,7 +77,7 @@ type pluginLogEntryJSON struct {
 // agent-side).
 //
 // @Summary     Read the log of a plugin
-// @Description What the agent keeps in memory, oldest first. Needs plugins:read.
+// @Description What the agent keeps in memory, oldest first. Needs hosts:logs.
 // @ID          plugin_logs
 // @Tags        plugins
 // @Produce     json
@@ -87,7 +87,7 @@ type pluginLogEntryJSON struct {
 // @Param       tail query int false "Only this many of the newest entries; 0 for all"
 // @Success     200 {object} object{entries=[]pluginLogEntryJSON}
 // @Failure     400 {object} errorJSON "the agent has no such plugin"
-// @Failure     403 {object} deniedJSON "missing plugins:read"
+// @Failure     403 {object} deniedJSON "missing hosts:logs"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
 // @Failure     502 {object} errorJSON "the agent failed"
 // @Security    BearerAuth

@@ -13,7 +13,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/pki"
-	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // ErrInvalid wraps every validation failure so callers can tell
@@ -392,12 +391,6 @@ func (o *Options) validateNotifications() error {
 	if err := checkURL(strings.TrimSpace(o.WebURL), "http", "https"); err != nil {
 		return fmt.Errorf("--web-url (PLATYPUS_WEB_URL): %w", err)
 	}
-	if err := notify.ValidatePresenceTemplates(o.NotifyTitleTemplate, o.NotifyBodyTemplate); err != nil {
-		return fmt.Errorf("--notify-title-template (PLATYPUS_NOTIFY_TITLE_TEMPLATE) / --notify-body-template (PLATYPUS_NOTIFY_BODY_TEMPLATE): %w", err)
-	}
-	if _, known := translate.Parse(o.NotifyLanguage); !known {
-		return fmt.Errorf("--notify-language (PLATYPUS_NOTIFY_LANGUAGE) must be %s or %s", translate.English, translate.Chinese)
-	}
 	if _, err := notify.ParseAllowed(o.AllowInternalAddress); err != nil {
 		return fmt.Errorf("%s (PLATYPUS_ALLOW_INTERNAL_ADDRESS): %w", notify.AllowFlag, err)
 	}
@@ -409,18 +402,5 @@ func (o *Options) validateNotifications() error {
 			return fmt.Errorf("--telegram-api-url (PLATYPUS_TELEGRAM_API_URL): %w", err)
 		}
 	}
-	if err := o.validateSMTP(); err != nil {
-		return err
-	}
-	webhook := strings.TrimSpace(o.FeishuWebhook)
-	if webhook == "" {
-		if strings.TrimSpace(o.FeishuWebhookSecret) != "" {
-			return errors.New("--feishu-webhook-secret (PLATYPUS_FEISHU_WEBHOOK_SECRET) requires --feishu-webhook (PLATYPUS_FEISHU_WEBHOOK)")
-		}
-		return nil
-	}
-	if err := checkURL(webhook, "http", "https"); err != nil {
-		return fmt.Errorf("--feishu-webhook (PLATYPUS_FEISHU_WEBHOOK): %w", err)
-	}
-	return nil
+	return o.validateSMTP()
 }

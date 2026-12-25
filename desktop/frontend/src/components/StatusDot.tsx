@@ -1,4 +1,4 @@
-import { palette, tones, type Tone } from "@/layout/theme";
+import { markColor, palette, type Tone } from "@/layout/theme";
 
 // StatusDot is the round status mark. Neutral (offline) is a ring and the
 // rest are filled, so they differ by more than colour. Without a `title`
@@ -27,7 +27,7 @@ export default function StatusDot({
                 flexShrink: 0,
                 ...(tone === "neutral"
                     ? { border: `2px solid ${palette.textMuted}` }
-                    : { background: tone === "critical" ? palette.dangerSolid : tones[tone].fg }),
+                    : { background: markColor(tone) }),
             }}
         />
     );

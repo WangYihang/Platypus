@@ -20,8 +20,15 @@ export function severityTone(level: string): Tone {
 export const severityLabel = (level: string) => word("common:severity", level);
 
 /** The severities to choose from, the worst first. */
-export const severityOptions = () =>
-    (["critical", "high", "medium", "low", "info"] satisfies Severity[]).map((value) => ({ value, label: severityLabel(value) }));
+export const severityOptions = () => SEVERITIES.map((value) => ({ value, label: severityLabel(value) }));
+
+const SEVERITIES = ["critical", "high", "medium", "low", "info"] satisfies Severity[];
+
+/** The worse of two severities, either of which may be missing. */
+export const worse = (a?: Severity, b?: Severity) => SEVERITIES.find((s) => s === a || s === b);
+
+/** How bad a severity is: 5 for critical, 1 for info, and 0 without one. */
+export const severityRank = (s?: Severity) => (s ? SEVERITIES.length - SEVERITIES.indexOf(s) : 0);
 
 const WORST_FIRST = ["critical", "high", "medium", "low"] as const;
 

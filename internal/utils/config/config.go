@@ -77,14 +77,6 @@ type Options struct {
 
 	// --- External notifications ---------------------------------------
 
-	FeishuWebhook string `name:"feishu-webhook" env:"PLATYPUS_FEISHU_WEBHOOK" secret:"true" placeholder:"URL" help:"Feishu/Lark custom bot webhook URL. When set, approved hosts going online or offline are posted to the group chat. Empty disables external notifications."`
-
-	FeishuWebhookFile string `name:"feishu-webhook-file" env:"PLATYPUS_FEISHU_WEBHOOK_FILE" placeholder:"PATH" help:"Read --feishu-webhook from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --feishu-webhook."`
-
-	FeishuWebhookSecret string `name:"feishu-webhook-secret" env:"PLATYPUS_FEISHU_WEBHOOK_SECRET" secret:"true" placeholder:"SECRET" help:"Optional Feishu custom bot signing secret (the secret shown under 签名校验). Required when the bot has signature verification enabled."`
-
-	FeishuWebhookSecretFile string `name:"feishu-webhook-secret-file" env:"PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE" placeholder:"PATH" help:"Read --feishu-webhook-secret from this file (trailing newline trimmed). Mutually exclusive with --feishu-webhook-secret."`
-
 	WebURL string `name:"web-url" env:"PLATYPUS_WEB_URL" placeholder:"URL" help:"Public base URL of the Web UI, used for one-click host links in external notifications, e.g. https://platypus.example.com. Empty: https://<external-addr>. Set it explicitly behind a TLS-terminating proxy or when the browser URL differs from --external-addr."`
 
 	AlertChannelProxy string `name:"alert-channel-proxy" env:"PLATYPUS_ALERT_CHANNEL_PROXY" secret:"true" placeholder:"[KIND=]URL,..." help:"Proxy that the alert channels of projects send through: http://, https:// or socks5://[user:password@]host:port, for all channels or, as kind=URL, for one kind. Comma-separated. The proxy is asked only for the hosts of known services and for the names in --allow-internal-address; allowed internal addresses are reached directly, and nothing is sent directly when the proxy fails. Empty connects directly: HTTPS_PROXY is not used. See docs/alerts.md."`
@@ -107,12 +99,6 @@ type Options struct {
 
 	SMTPHourlyLimit int `name:"smtp-hourly-limit" env:"PLATYPUS_SMTP_HOURLY_LIMIT" default:"200" placeholder:"N" help:"How many mails each project may send in an hour, so that the server cannot be used for spam. A mail to 5 recipients counts as 5. At the limit alerts wait and are sent later."`
 
-	NotifyLanguage string `name:"notify-language" env:"PLATYPUS_NOTIFY_LANGUAGE" default:"zh-CN" placeholder:"TAG" help:"Language of the messages of --feishu-webhook: en-US or zh-CN. The alert channels of projects have a language of their own."`
-
-	NotifyTitleTemplate string `name:"notify-title-template" env:"PLATYPUS_NOTIFY_TITLE_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification titles. Empty uses the built-in title in --notify-language. Available fields and examples: docs/notifications.md."`
-
-	NotifyBodyTemplate string `name:"notify-body-template" env:"PLATYPUS_NOTIFY_BODY_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification bodies. Empty uses the built-in body in --notify-language with host, project, system, user, IP and time lines. Available fields and examples: docs/notifications.md."`
-
 	// --- Observability ------------------------------------------------
 
 	MetricsListen string `name:"metrics-listen" env:"PLATYPUS_METRICS_LISTEN" default:"127.0.0.1:9464" placeholder:"HOST:PORT" help:"Internal ops listener (plain HTTP) serving Prometheus /metrics, net/http/pprof under /debug/pprof/ and the /livez and /readyz probes. Keep it off the public network: the default binds loopback only; in Kubernetes bind 0.0.0.0:9464 on a cluster-internal port. Empty or off disables it. The probes are also served on --listen. See docs/observability.md."`
@@ -133,6 +119,8 @@ type Options struct {
 	// The name of --server-cert-project up to v2.0.0-rc.1, taken for one
 	// more release.
 	OldMeshProject string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" hidden:""`
+
+	OldBot
 
 	// --- AI agents (MCP) ----------------------------------------------
 

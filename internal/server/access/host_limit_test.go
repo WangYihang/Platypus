@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -39,9 +40,18 @@ type limitScene struct {
 	marks []string
 }
 
+// scenes counts them. Each has its own project and its own Li, so that nothing
+// that an earlier test writes late is about them. sameEverywhere takes the
+// number out.
+var (
+	scenes    atomic.Int32
+	sceneName = regexp.MustCompile(`scene\d{4}`)
+)
+
 func newLimitScene(t *testing.T, withHidden bool) *limitScene {
 	t.Helper()
-	s := &limitScene{accessServer: newAccessServer(t)}
+	name := fmt.Sprintf("scene%04d", scenes.Add(1))
+	s := &limitScene{accessServer: newAccessServerWith(t, name)}
 	must(t, s.db.AdminSettings().Upsert(t.Context(), settings.KeyVulnerabilitiesEnabled, "true", s.root.ID, time.Now()))
 	must(t, s.db.HostAnnotations().SetTag(t.Context(), s.here.host.ID, s.here.id, "role", "web", "root", 1))
 	s.fillTables(t, s.here)
@@ -66,15 +76,29 @@ func newLimitScene(t *testing.T, withHidden bool) *limitScene {
 		must(t, s.db.Users().Create(t.Context(), &user.User{ID: "members-of-second", Username: "member-second", Role: user.RoleViewer, PasswordHash: "x", CreatedAt: time.Now().UTC()}))
 		must(t, s.db.Projects().AddMember(t.Context(), s.here.id, "members-of-second", user.RoleViewer))
 	}
+	if withHidden {
+		s.lateRow()
+	}
 	s.nameTheOther(t)
 	_, err := s.db.ExecContext(t.Context(), `UPDATE hosts SET approval_status = 'approved' WHERE project_id = ?`, s.here.id)
 	must(t, err)
 	if withHidden {
 		s.hideMore(t)
 	}
-	s.li = s.session(t, "li", "viewer", "", "")
-	must(t, s.db.Projects().InsertMember(t.Context(), "u-li", storage.Membership{ProjectID: s.here.id, Role: "admin", Hosts: storage.HostLimit{"role=web"}}))
+	s.li = s.session(t, "li-"+name, "viewer", "", "")
+	must(t, s.db.Projects().InsertMember(t.Context(), "u-li-"+name, storage.Membership{ProjectID: s.here.id, Role: "admin", Hosts: storage.HostLimit{"role=web"}}))
 	return s
+}
+
+// lateRow is what the end of a WebSocket of an earlier test writes: it is in one
+// scene only, and must not make a difference.
+func (s *limitScene) lateRow() {
+	project, li, root := "p-here", "u-li", s.root.ID
+	for _, actor := range []*string{&li, &root} {
+		in := activity.Input{ProjectID: &project, ActorType: "user", ActorUser: *actor, Category: storage.CategorySession, Action: "desktop.leave"}
+		in.TargetType, in.TargetID, in.Outcome = "agent", "agent-here", storage.OutcomeSuccess
+		activity.Record(in)
+	}
 }
 
 // hideMore adds a hidden host that waits for approval and an archived one.
@@ -264,6 +288,7 @@ var cells = map[string]any{
 	"host_ssh_keys.options": "[]", "host_inventory_changes.details": "[]", "inspection_results.findings": "[]", "reason_text": "",
 	"collected": "{}", "granted_capabilities": "[]", "declared_scopes": "[]", "config_resolved": "{}", "host_plugins.version": "1.0.0",
 	"host_plugins.state": "installed", "success": true,
+	"host_preparations.kind": "first", "host_preparations.body": `{"plugins":[{"id":"p","version":"1","started_at":1,"ended_at":1,"code":"other"}]}`,
 }
 
 func (s *accessServer) cell(p *accessProject, table, column, typ string) any {
@@ -315,6 +340,7 @@ func (s *accessServer) cell(p *accessProject, table, column, typ string) any {
 
 // gone are parts of an answer that differ from server to server.
 var gone = []*regexp.Regexp{
+	sceneName,
 	regexp.MustCompile(`\d{8}T\d{6}Z`), // in the name of a file
 	regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`),
 	regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+(Z|\+00:00)`),
@@ -381,7 +407,7 @@ func TestNothingOfAHiddenHost(t *testing.T) {
 // refusedReads are what a limit takes away of a project, as it is about all hosts.
 var refusedReads = strings.Fields(`
 	alert_channels alert_channels/:id/deliveries alert_rules
-	ca certs crl enrollment-presets enrollment-presets/:rid install-artifacts install-artifacts/:did pat-tokens pat-tokens/:tid
+	ca certs crl displays enrollment-presets enrollment-presets/:rid install-artifacts install-artifacts/:did pat-tokens pat-tokens/:tid
 	inventory/policy secrets
 	`)
 
@@ -566,7 +592,7 @@ func (s *accessServer) rowsOf(t *testing.T, p *accessProject) map[string]string 
 // comparisons, which TestAHiddenHostInAQueryOrABody asks for, the export of what
 // a search shows, and those that need a connected agent or a newer release.
 var sameWithAnotherHost = strings.Fields(`
-	desktop_policy members tunnel_policy roles ready_scripts inventory/file-watch inventory/policy
+	desktop_policy displays members tunnel_policy roles ready_scripts inventory/file-watch inventory/policy
 	inventory/compare inventory/compare/export
 	inventory/env/export
 	agent_upgrades/summary topology/traffic

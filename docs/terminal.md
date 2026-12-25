@@ -4,6 +4,9 @@
 panel at the bottom. A host can have several terminals open at a time.
 Closing one ends its shell.
 
+On a [new host](hosts.md#a-new-host) the terminal says that the host is being prepared, and opens by itself
+as soon as it can.
+
 The shell runs as the user the agent runs as, often root. `TERM` is
 `xterm-256color` when neither the agent's environment nor the request
 sets it (Linux and macOS).
@@ -77,7 +80,9 @@ activity log has `shell.share`, `shell.unshare`, `shell.join`, `shell.leave`,
 ### When somebody restarts what you work on
 
 A line above your terminal says when a colleague restarts or stops a service, a container or
-the host, installs updates, or upgrades, stops or removes the agent. It comes as they begin.
+the host, installs updates, or upgrades, stops or removes the agent. It comes as they
+begin, says for ten seconds how it ended, and then goes. When the server does not learn how it
+ended, it goes without that.
 
 ## Recordings
 

@@ -1,0 +1,40 @@
+{
+    "title": "大屏模式",
+    "online": "在线",
+    "offline": "离线",
+    "alerts": "未确认告警",
+    "connecting": "正在连接服务端…",
+    "unreached": "无法连接服务端，正在重试…",
+    "lost": "与服务端的连接自 {{time}} 起中断",
+    "lostNote": "以下数据可能已经过时。",
+    "ended": "此大屏已没有访问权限。管理员可以创建新的链接。",
+    "noAccess": "你已没有访问此项目的权限。",
+    "noHosts": "此项目还没有主机。",
+    "nothingToShow": "没有未确认的告警，暂无用量数据。",
+    "paused": "已暂停",
+    "pause": "暂停（空格）",
+    "resume": "继续（空格）",
+    "previous": "上一个（←）",
+    "next": "下一个（→）",
+    "exit": "退出（Esc）",
+    "fullscreen": "全屏",
+    "views": {
+        "map": "地图",
+        "alerts": "告警",
+        "usage": "用量",
+        "hosts": "主机"
+    },
+    "alertsThere_other": "{{count}} 条告警",
+    "offlineThere_other": "{{count}} 台离线",
+    "more_other": "另有 {{count}} 条",
+    "average": "全部主机平均",
+    "hour": "最近 1 小时，0–100%",
+    "fullest": "每台主机最满的文件系统",
+    "over": "达到 {{percent}}%",
+    "hosts_other": "{{count}} 台",
+    "used": {
+        "disk": "磁盘已用 {{percent}}%",
+        "cpu": "CPU 占用 {{percent}}%",
+        "memory": "内存已用 {{percent}}%"
+    }
+}

@@ -214,7 +214,9 @@
         "script_one": "script",
         "script_other": "scripts",
         "vulnerability_one": "vulnerability",
-        "vulnerability_other": "vulnerabilities"
+        "vulnerability_other": "vulnerabilities",
+        "display_one": "display",
+        "display_other": "displays"
     },
     "count": {
         "AI agent_one": "{{n}} AI agent",
@@ -354,7 +356,9 @@
         "script_one": "{{n}} script",
         "script_other": "{{n}} scripts",
         "vulnerability_one": "{{n}} vulnerability",
-        "vulnerability_other": "{{n}} vulnerabilities"
+        "vulnerability_other": "{{n}} vulnerabilities",
+        "display_one": "{{n}} display",
+        "display_other": "{{n}} displays"
     },
     "state": {
         "loading": "Loading {{what}}…",
@@ -484,7 +488,7 @@
         "inventory:policy": "Change host inventory collection and redaction policies.",
         "inventory:refresh": "Collect host environment and command history on demand.",
         "inventory:accept": "Accept changes of watched files.",
-        "plugins:read": "List the plugins of hosts, read their logs and compatibility.",
+        "plugins:read": "List the plugins of hosts and their compatibility.",
         "plugins:manage": "Install, remove, enable and disable plugins on hosts.",
         "rpc:invoke": "Invoke arbitrary agent RPCs (programmatic interface).",
         "recordings:read": "List terminal recordings, read and download them.",
@@ -648,7 +652,6 @@
     },
     "deletedUser": "a deleted user",
     "listComma": ", ",
-    "comma": ", ",
     "fullStop": ".",
     "approval": {
         "approved": "approved",
@@ -699,7 +702,9 @@
         "scheduleLost": "Its day and time are not kept: to turn it on again, set them again.",
         "on": "On",
         "at": "At",
-        "zone": "Time zone"
+        "zone": "Time zone",
+        "findZone": "Find a time zone",
+        "ownZone": "of the browser"
     },
     "secondFactor": {
         "name": "Second factor",
@@ -744,6 +749,13 @@
         "saved": "Saved when the access of {{user}} ends",
         "role": "{{project}}: {{role}}",
         "roleUntil": "{{project}}: {{role}}, until {{time}}"
+    },
+    "displaysEnd": {
+        "title_one": "A display goes dark",
+        "title_other": "{{count}} displays go dark",
+        "which_one": "The display {{names}} goes dark: its link, which {{user}} made, ends for good. Make a new one for it.",
+        "which_other": "These displays go dark: {{names}}. Their links, which {{user}} made, end for good. Make new ones for them.",
+        "changeRole": "Change role"
     },
     "hostLimit": {
         "label": "Hosts they can access",

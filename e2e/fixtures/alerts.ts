@@ -296,7 +296,7 @@ function channelRoute(route: Route, path: string, all: ReturnType<typeof channel
         all.splice(all.indexOf(channel), 1);
         return route.fulfill({ json: { deleted: true } });
     }
-    if (method === "GET") return route.fulfill({ json: { channels: all, server_bot: false, unavailable: { email: "this server has no mail server set; its operator sets one with --smtp-address" } } });
+    if (method === "GET") return route.fulfill({ json: { channels: all, unavailable: { email: "this server has no mail server set; its operator sets one with --smtp-address" } } });
     const { settings, ...fields } = route.request().postDataJSON() as { settings?: { url?: string } };
     const url = settings?.url;
     if (url?.startsWith("https://10.")) {

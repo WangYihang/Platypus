@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Terminal as Xterm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { toast } from "sonner";
@@ -41,16 +41,24 @@ interface Props {
     shell?: string;
     // The ID of the container to start it in, instead of the host itself.
     container?: string;
+    // The host cannot start a shell yet. What is typed is kept until then.
+    waits?: boolean;
     // onShellStarted gets the shell the server reports it started.
     onShellStarted?: (shell: string) => void;
     // onClose gets the close reason (e.g. "shell_failed: …").
     onClose?: (reason?: string) => void;
 }
 
+function gate() {
+    let open = () => {};
+    const promise = new Promise<void>((resolve) => (open = resolve));
+    return { promise, open: () => open() };
+}
+
 // One <Terminal> per open session tab. Owns the xterm instance and the
 // underlying termID returned from OpenTerminal; reroutes Wails events to
 // xterm.write() and xterm.onData → SendTerminalInput.
-export default function Terminal({ projectID, sessionHash, shellId, focus, shell = "", container = "", onShellStarted, onClose }: Props) {
+export default function Terminal({ projectID, sessionHash, shellId, focus, shell = "", container = "", waits = false, onShellStarted, onClose }: Props) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const xtermRef = useRef<Xterm | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
@@ -67,6 +75,11 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
         onShellStartedRef.current = onShellStarted;
     }, [onShellStarted]);
     const { panel, onMessage: onTransfer, stop: stopTransfer } = useTransfers(() => xtermRef.current?.focus());
+
+    const [ready] = useState(gate);
+    useEffect(() => {
+        if (!waits) ready.open();
+    }, [waits, ready]);
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -123,8 +136,10 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
             size?.changed();
         });
 
-        OpenTerminal(projectID, sessionHash, shell, container)
+        ready.promise
+            .then(() => (cancelled ? "" : OpenTerminal(projectID, sessionHash, shell, container)))
             .then((id: string) => {
+                if (!id) return;
                 if (cancelled) {
                     void CloseTerminal(id);
                     return;
@@ -247,7 +262,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
             }
             xterm.dispose();
         };
-    }, [projectID, sessionHash, shellId, shell, container, onTransfer, stopTransfer]);
+    }, [projectID, sessionHash, shellId, shell, container, ready, onTransfer, stopTransfer]);
 
     // After the setup above, so a new terminal takes the keyboard too.
     useEffect(() => {

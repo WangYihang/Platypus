@@ -31,7 +31,7 @@ The hosts, users and findings in the pictures are examples.
 ## What it does
 
 - [Terminals](./docs/terminal.md) in the browser, with recordings, and [file transfers](./docs/transfers.md)
-- An [overview](./docs/hosts.md#the-project-overview) of the hosts, with a [map](./docs/hosts.md#the-host-map) and a topology
+- An [overview](./docs/hosts.md#the-project-overview) of the hosts, with a [map](./docs/hosts.md#the-host-map), a topology and a [big screen](./docs/big-screen.md) for a wall
 - [Host information](./docs/host-inventory.md): services, open ports, hardware, environment variables, command history, logins, and [containers](./docs/inventory/software.md#containers) with their logs, start and stop
 - A [timeline](./docs/host-timeline.md) of what happened on a host, and a [report](./docs/host-report.md) of what is stored about it
 - Security checks: [SSH settings and keys](./docs/inventory/access.md), [ports that other hosts can reach](./docs/inventory/network.md#network-security), [changes and watched files](./docs/inventory/changes.md), [packages with known vulnerabilities](./docs/inventory/software.md#known-vulnerabilities)

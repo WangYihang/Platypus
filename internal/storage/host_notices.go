@@ -96,11 +96,14 @@ func recordPresence(ctx context.Context, tx *sql.Tx, h HostChange, now time.Time
 	n, err := execCount(ctx, tx, `INSERT INTO host_presence (host_id, online, changed_at) SELECT id, CAST(? AS BIGINT), CAST(? AS BIGINT) FROM hosts WHERE id = ?
 		ON CONFLICT (host_id) DO UPDATE SET online = excluded.online, changed_at = excluded.changed_at
 		WHERE host_presence.online <> excluded.online`, boolInt(h.Online), now.UnixMilli(), h.ID)
+	if err == nil && n > 0 && !h.Online {
+		err = keepBefore(ctx, tx, h.ID)
+	}
 	return n > 0, err
 }
 
 func hostEventChannels(ctx context.Context, tx *sql.Tx, projectID string) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM alert_channels WHERE project_id = ? AND enabled = 1 AND host_events = 1`, projectID)
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM alert_channels WHERE (project_id = ? OR project_id IS NULL) AND enabled = 1 AND host_events = 1`, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -132,9 +135,11 @@ func noteHost(ctx context.Context, tx *sql.Tx, channelID string, h HostChange, n
 
 // NoticedHost is a host in a message.
 type NoticedHost struct {
-	ID     string
-	Name   string
-	Online bool
+	ID string
+	// ProjectID is "" once the host is deleted.
+	ProjectID string
+	Name      string
+	Online    bool
 	// At is since when, in Unix milliseconds: the last contact of a host
 	// that is offline.
 	At int64
@@ -160,8 +165,8 @@ func (r *AlertsRepo) DeliveryHosts(ctx context.Context, deliveryID string, limit
 	if n == (HostCounts{}) {
 		return nil, n, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT n.host_id, n.hostname, n.online, n.at, CASE WHEN p.online <> n.online THEN p.changed_at ELSE 0 END
-		FROM host_notices n LEFT JOIN host_presence p ON p.host_id = n.host_id
+	rows, err := r.db.QueryContext(ctx, `SELECT n.host_id, COALESCE(h.project_id, ''), n.hostname, n.online, n.at, CASE WHEN p.online <> n.online THEN p.changed_at ELSE 0 END
+		FROM host_notices n LEFT JOIN host_presence p ON p.host_id = n.host_id LEFT JOIN hosts h ON h.id = n.host_id
 		WHERE n.delivery_id = ? ORDER BY n.online, n.hostname, n.host_id LIMIT ?`, deliveryID, limit)
 	if err != nil {
 		return nil, n, fmt.Errorf("host_notices: list: %w", err)
@@ -170,7 +175,7 @@ func (r *AlertsRepo) DeliveryHosts(ctx context.Context, deliveryID string, limit
 	var out []NoticedHost
 	for rows.Next() {
 		var h NoticedHost
-		if err := rows.Scan(&h.ID, &h.Name, &h.Online, &h.At, &h.ChangedAt); err != nil {
+		if err := rows.Scan(&h.ID, &h.ProjectID, &h.Name, &h.Online, &h.At, &h.ChangedAt); err != nil {
 			return nil, n, err
 		}
 		out = append(out, h)
@@ -220,4 +225,27 @@ func (r *AlertsRepo) ChannelDeliveries(ctx context.Context, channelID string, pa
 		return nil, "", fmt.Errorf("alert_deliveries: of a channel: %w", err)
 	}
 	return out, next, nil
+}
+
+// UnsentMessages is what the messages of a channel that did not arrive, or not
+// yet, tell of.
+type UnsentMessages struct {
+	Alerts, Hosts, Summary bool
+	Events                 []string
+}
+
+// Unsent returns what a channel has not sent, and could send again.
+func (r *AlertsRepo) Unsent(ctx context.Context, channelID string) (UnsentMessages, error) {
+	var out UnsentMessages
+	var events string
+	const unsent = ` FROM alert_deliveries d WHERE d.channel_id = ? AND d.state <> '` + DeliverySent + `'`
+	const of = `n WHERE n.delivery_id IN (SELECT d.id` + unsent + `)`
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM alert_notices `+of+`), EXISTS (SELECT 1 FROM host_notices `+of+`),
+		EXISTS (SELECT 1`+unsent+` AND d.summary <> ''), COALESCE((SELECT string_agg(event, ',') FROM (SELECT DISTINCT n.event FROM event_notices `+of+`) e), '')`,
+		channelID, channelID, channelID, channelID).Scan(&out.Alerts, &out.Hosts, &out.Summary, &events)
+	if err != nil {
+		return out, fmt.Errorf("alert_deliveries: not sent: %w", err)
+	}
+	out.Events = splitNames(events)
+	return out, nil
 }

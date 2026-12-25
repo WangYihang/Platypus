@@ -1,14 +1,20 @@
+import { Suspense, createElement } from "react";
 import { toast } from "sonner";
 
+import { lazyPart } from "@/components/lazyPart";
 import { hostName } from "@/lib/hostName";
 import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, endedBy, projectDeleted, shellFailure } from "@/lib/terminalClose";
 import { DEFAULT_SHELL, rememberShell, rememberedShell, shellName } from "@/lib/terminalShells";
-import { t } from "@/i18n";
+import type { ShownAct } from "@/share/acts";
+import { t, withTexts } from "@/i18n";
+
+// Seldom needed.
+const EndedWhy = lazyPart(withTexts(() => import("./EndedWhy"), "share"));
 
 // Long enough to read: the terminal it explains is gone already.
 const READ_MS = 20_000;
 
-type Ended = { host: { id: string } & Parameters<typeof hostName>[0]; shell: string; container?: { name: string } };
+type Ended = { host: { id: string } & Parameters<typeof hostName>[0]; shell: string; container?: { name: string }; acts?: ShownAct[] };
 
 // reportTerminalEnd says in a toast why a terminal closed by itself: its
 // tab, and with it the terminal's last line, is gone. Toasts about one
@@ -25,13 +31,12 @@ export function reportTerminalEnd(reason: string | undefined, entry: Ended): voi
     if (reason?.includes(AGENT_RECONNECTED)) {
         toast.error(t("terminal:ended.reconnected", { host }), {
             ...options,
-            description:
-                t("terminal:ended.reconnectedWhy"),
+            description: whyOf(t("terminal:ended.reconnectedWhy"), entry),
         });
     } else if (reason?.includes(LINK_LOST)) {
         toast.error(t("terminal:ended.lost", { host }), {
             ...options,
-            description: t("terminal:ended.lostWhy"),
+            description: whyOf(t("terminal:ended.lostWhy"), entry),
         });
     } else if (projectDeleted(reason)) {
         toast.error(t("terminal:ended.deleted", { host }), {
@@ -45,6 +50,9 @@ export function reportTerminalEnd(reason: string | undefined, entry: Ended): voi
         });
     }
 }
+
+// whyOf is why the link of entry broke, with who did it if somebody did.
+const whyOf = (why: string, { acts }: Ended) => (acts?.length ? createElement(Suspense, { fallback: why }, createElement(EndedWhy, { why, acts })) : why);
 
 // reportShellFailure toasts when a terminal closed because its shell
 // could not start (#500). A chosen shell has no fallback, so the usual

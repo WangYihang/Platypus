@@ -7,8 +7,9 @@ import { isForUser } from "@/share/ActStrips";
 
 import { useTerminals } from "./terminals";
 
-/** Notes at the open terminals what others are about to do to their hosts. */
+/** Notes at the open terminals what others do to their hosts, and how it ended. */
 export function useHostActs(): void {
+    useEffect(() => onNotify(NotifyEvent.HostActEnded, (data) => useTerminals.getState().endAct(data as HostActPayload)), []);
     useEffect(
         () =>
             onNotify(NotifyEvent.HostAct, (data) => {

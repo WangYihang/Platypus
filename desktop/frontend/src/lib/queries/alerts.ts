@@ -1,6 +1,6 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 
-import { type AlertsSummary, getAlertsSummary, listAlertChannels, listAlertMutes, listAlertRules } from "@/lib/api";
+import { ALL_PROJECTS, type AlertsSummary, getAlertsSummary, listAlertChannels, listAlertMutes, listAlertRules } from "@/lib/api";
 import { muteState } from "@/lib/mutes";
 import { NotifyEvent } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
@@ -9,7 +9,7 @@ import { severityTone, worstSeverity } from "@/lib/severity";
 import { useLiveQueries } from "./live";
 
 const reloadAlerts = (client: QueryClient, projectID: string) =>
-    client.invalidateQueries({ queryKey: qk.alerts(projectID) });
+    Promise.all([qk.alerts(projectID), qk.hostPlaces(projectID)].map((queryKey) => client.invalidateQueries({ queryKey })));
 
 /** useLiveAlerts keeps all that is shown of a project's alerts current. */
 export function useLiveAlerts(projectID: string | undefined) {
@@ -27,9 +27,14 @@ export function useAlertsSummary(projectID: string | undefined) {
     });
 }
 
-/** The channels of a project, which only its admins may list. */
+/** The channels of a project, which only its admins may list, or of the server. */
 export function useAlertChannels(projectID: string) {
-    return useQuery({ queryKey: qk.alertChannels(projectID), queryFn: () => listAlertChannels(projectID) });
+    return useQuery({
+        queryKey: qk.alertChannels(projectID),
+        queryFn: () => listAlertChannels(projectID),
+        // No event tells of the messages of the server.
+        refetchInterval: projectID === ALL_PROJECTS && 30_000,
+    });
 }
 
 export function useAlertRules(projectID: string) {

@@ -207,7 +207,7 @@ test("the keyboard can skip the header, and headings and landmarks are in order"
 /** Members with custom roles whose names are long: words, and one word. */
 async function fakeLongRoles(page: Page) {
     const names = ["Operator", "Shell on the database hosts, nothing else", "read_only_access_to_the_production_database_hosts"];
-    const roles = names.map((name, i) => ({ slug: `role-${i}`, name, description: "", assignable: true }));
+    const roles = names.map((name, i) => ({ slug: `role-${i}`, name, description: "", assignable: true, displays: false }));
     const members = roles.map((r, i) => ({ user_id: `u${i}`, username: `user-${i}`, role: r.slug }));
     await page.route(/\/api\/v1\/projects\/[^/]+\/roles$/, (route) => route.fulfill({ json: { roles } }));
     await page.route(/\/api\/v1\/projects\/[^/]+\/members$/, (route) => route.fulfill({ json: { members } }));

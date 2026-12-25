@@ -10,7 +10,7 @@ import { loginWithForm } from "../fixtures/auth";
 import { SCREENSHOT_DIR, ZH_SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
-import { busyProject, fakeOverview } from "../fixtures/overview";
+import { busyDisplay, busyProject, fakeOverview } from "../fixtures/overview";
 import { fakeTasks } from "../fixtures/tasks";
 import { fakeTransfers } from "../fixtures/transfers";
 
@@ -31,6 +31,10 @@ test.beforeEach(async ({ page }) => {
 async function shoot(page: Page, name: string, ...content: Locator[]) {
     for (const c of content) await expect(c).toBeVisible();
     await expect(page.getByTestId("status-bar")).toContainText("Connected to");
+    await inBothLanguages(page, name);
+}
+
+async function inBothLanguages(page: Page, name: string) {
     await page.waitForLoadState("networkidle");
     await picture(page, path.join(SCREENSHOT_DIR, `${name}.webp`));
     await speak(page, "zh-CN");
@@ -73,6 +77,18 @@ test("project overview", async ({ page }) => {
         page.getByText("2 critical and 5 high security findings"),
         page.getByRole("region", { name: "Recent activity" }).getByText("web-fra-01").first(),
     );
+});
+
+test("big screen", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 810 }); // as a display is
+    await page.emulateMedia({ reducedMotion: "reduce" }); // the line of the turns stands still
+    await page.route(/\/api\/v1\/projects\/[^/]+\/display$/, (route) => route.fulfill({ json: busyDisplay() }));
+    await page.goto(`${PROJECT}/screen`);
+    await expect(page.getByText("Amsterdam").first()).toBeVisible();
+    await inBothLanguages(page, "big-screen-map");
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByText("build-mac-01").first()).toBeVisible();
+    await inBothLanguages(page, "big-screen-usage");
 });
 
 test("hosts list", async ({ page }) => {

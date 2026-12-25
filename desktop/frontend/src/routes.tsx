@@ -13,6 +13,7 @@ import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import { type Namespace, useT, withTexts } from "@/i18n";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
+import Unattended from "@/pages/bigscreen/Unattended";
 import { createRouter } from "@/platform/router";
 import { Button } from "@/components/ui/button";
 
@@ -25,7 +26,9 @@ const AccountLink = page(() => import("./pages/AccountLink"), "login");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
 const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
 const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "findings", "hosts", "overview", "plugins", "problems");
-const HostsShell = page(() => import("./pages/HostsShell"), "enrollment", "hosts", "plugins");
+const BigScreen = page(() => import("./pages/bigscreen/BigScreen"), "alerts", "bigScreen", "topology");
+const Display = page(() => import("./pages/bigscreen/Display"), "alerts", "bigScreen", "topology");
+const HostsShell = page(() => import("./pages/HostsShell"), "enrollment", "hosts", "plugins", "prepare");
 const SecurityPage = page(() => import("./pages/SecurityPage"), "findings", "security");
 const SecurityShell = page(() => import("./pages/SecurityShell"), "security");
 const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage"), "inspections");
@@ -39,13 +42,13 @@ const ProblemsPage = page(() => import("./pages/inventory/ProblemsPage"), "findi
 const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"), "collected", "inventory");
 const NetworkMachinesPage = page(() => import("./pages/inventory/NetworkMachinesPage"), "inventory");
 const HostComparePage = page(() => import("./pages/inventory/HostComparePage"), "inventory", "system");
-const HostsView = page(() => import("./pages/fleet/HostsView"), "enrollment", "hosts", "plugins", "security");
+const HostsView = page(() => import("./pages/fleet/HostsView"), "enrollment", "hosts", "plugins", "prepare", "security");
 const MapPanel = page(() => import("./pages/fleet/MapPanel"), "hosts", "topology");
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"), "hosts", "topology");
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"), "hosts");
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "findings", "host", "hosts", "inventory", "logs", "plugins", "problems", "security", "system", "terminal");
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "findings", "host", "hosts", "inventory", "logs", "plugins", "prepare", "problems", "security", "system", "terminal");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
-const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "findings", "host", "inventory", "system");
+const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "findings", "host", "inventory");
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts", "findings", "inventory");
 const MutesPage = page(() => import("./pages/alerts/mutes/MutesPage"), "alerts", "findings", "inventory");
 const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"), "alerts");
@@ -71,6 +74,7 @@ const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
 const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
+const Displays = page(() => import("./pages/settings/Displays"), "settings");
 const RemoteDesktopSettings = page(() => import("./pages/settings/RemoteDesktopSettings"), "desktop");
 const HelpPage = page(() => import("./pages/help/HelpPage"), "help");
 const Preferences = page(() => import("./pages/Preferences"), "notifications", "preferences");
@@ -81,6 +85,7 @@ const AdminUsers = page(() => import("./pages/admin/AdminUsers"), "admin");
 const MarketplacePage = page(() => import("./pages/MarketplacePage"), "plugins");
 const PluginDetailPage = page(() => import("./pages/marketplace/PluginDetailPage"), "plugins");
 const AdminSettings = page(() => import("./pages/admin/AdminSettings"), "admin");
+const AdminChannels = page(() => import("./pages/admin/AdminChannels"), "alerts");
 const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"), "admin", "plugins");
 const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"), "admin");
 const RolePage = page(() => import("./pages/admin/access-control/RolePage"), "access", "admin");
@@ -153,6 +158,11 @@ export const routeTree: RouteObject[] = [
         errorElement: <RootErrorBoundary />,
     },
     {
+        path: "/display",
+        element: <Unattended />,
+        children: [{ index: true, ...Display, errorElement: <RootErrorBoundary /> }],
+    },
+    {
         path: "/onboarding",
         ...Onboarding,
         errorElement: <RootErrorBoundary />,
@@ -179,6 +189,7 @@ export const routeTree: RouteObject[] = [
                             { path: "access-control/new-role", ...RolePage },
                             { path: "access-control/roles/:slug", ...RolePage },
                             { path: "settings", ...AdminSettings },
+                            { path: "channels", ...AdminChannels },
                             { path: "plugin-publishers", ...AdminPluginPublishers },
                             { path: "server", ...AdminServer },
                         ],
@@ -290,6 +301,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "collection", ...CollectionSettings },
                                     { path: "port-forwarding", ...PortForwardingSettings },
                                     { path: "remote-desktop", ...RemoteDesktopSettings },
+                                    { path: "displays", ...Displays },
                                 ],
                             },
                             ...Object.entries(MOVED_PAGES).map(([from, to]) => ({
@@ -300,6 +312,8 @@ export const routeTree: RouteObject[] = [
                     },
                 ],
             },
+            // Without the shell: a wall has no use for it.
+            { path: `${PROJECT}/screen`, ...BigScreen },
             // Catch-all → projects landing.
             { path: "*", element: <Goto to="/projects" /> },
         ],

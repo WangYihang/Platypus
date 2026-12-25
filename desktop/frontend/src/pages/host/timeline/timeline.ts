@@ -1,10 +1,13 @@
 import dayjs from "dayjs";
 
-import type { TimelineEvent, TimelineSource, TimelineSourceName } from "@/lib/api";
+import type { ActivityItem, TimelineEvent, TimelineSource, TimelineSourceName } from "@/lib/api";
 import { listWords } from "@/lib/listWords";
 import { spaced, written } from "@/lib/nouns";
 import type { Permission } from "@/lib/permissions";
+import { pluginName } from "@/lib/pluginName";
 import { sentences } from "@/lib/sentence";
+import { shortCommand } from "@/pages/activities/shortCommand";
+import { preparationTitle } from "@/preparation/event";
 
 import { changeLabel, kindLabel } from "../changes/changes";
 import { loginFrom } from "../plugins/sys-logins/authEventColumns";
@@ -26,17 +29,24 @@ export const sourceLabel = (source: TimelineSourceName) => t(`host:timeline.sour
 
 const inWords = ({ source }: TimelineSource) => t(`host:timeline.inSentence.${source}`);
 
-const HOUR = 3600;
-
-/** The address of what happened an hour before and after a time. */
-export const around = (atSeconds: number, withFailed = false) =>
-    `timeline?around=${Math.floor(atSeconds)}${withFailed ? "&failed=1" : ""}`;
-
-/** The hour before and after ?around=, or undefined without one. */
-export function hoursAround(value?: string) {
-    const at = Number(value);
-    return at > 0 && Number.isSafeInteger(at) ? { at, since: Math.max(at - HOUR, 1), until: at + HOUR + 1 } : undefined;
+// What was done to: the page is of one host, so that is not said again.
+function objectOf(a: ActivityItem): string | undefined {
+    if (/^(download|upload|tunnel\.target)/.test(a.action)) return a.target_label;
+    const meta = typeof a.meta === "object" ? a.meta : {};
+    if (typeof meta.plugin_id === "string" && a.action.startsWith("plugin.")) return pluginName({ id: meta.plugin_id, name: meta.plugin_id });
+    return shortCommand(a) ?? [meta.path, meta.from, meta.name, meta.key, meta.container].find((v) => typeof v === "string");
 }
+
+function activityTitle(a: ActivityItem): string {
+    const prepared = preparationTitle(a);
+    if (prepared) return prepared;
+    const words = word("activities:kind", a.action, "");
+    const what = [words || a.action, words ? objectOf(a) : a.target_label].filter(Boolean).join(" ");
+    return a.outcome === "success" ? what : t("activities:kindOutcome", { what, outcome: word("activities:outcome", a.outcome) });
+}
+
+// The server does some things itself, as "system:reconcile" and others.
+const actorOf = (a: ActivityItem) => (a.actor_type === "system" ? t("activities:actorType.system") : a.actor_name);
 
 /** What happened, in words. A command is itself. */
 export function titleOf(e: TimelineEvent): string {
@@ -49,7 +59,7 @@ export function titleOf(e: TimelineEvent): string {
         return session.remote_addr ? t("host:timeline.what.connectedFrom", { address: session.remote_addr }) : t("host:timeline.what.connected");
     }
     if (e.alert) return sentences(e.alert.title, e.alert.texts?.title);
-    if (e.activity) return [e.activity.action, e.activity.target_label].filter(Boolean).join(" ");
+    if (e.activity) return activityTitle(e.activity);
     const l = e.login;
     if (!l) return "";
     const from = loginFrom(l);
@@ -60,7 +70,7 @@ export function titleOf(e: TimelineEvent): string {
 }
 
 export const userOf = (e: TimelineEvent): string | undefined =>
-    e.change?.user ?? e.login?.user ?? e.command?.username ?? e.activity?.actor_name;
+    e.change?.user ?? e.login?.user ?? e.command?.username ?? (e.activity && actorOf(e.activity));
 
 /** One row of the page: an event, or several of a kind in a row. */
 export interface Entry {

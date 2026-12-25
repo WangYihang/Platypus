@@ -10,7 +10,7 @@
 | [Docker Compose](#docker-compose) | 想用 Docker 长期运行 |
 | [Helm](#helm) | 有 Kubernetes 集群 |
 
-四种方式装到的都是 2.1.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
+四种方式装到的都是 2.2.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
 
 请把命令里的 `platypus.example.com` 换成你服务器的域名或地址：浏览器和主机都要能通过它访问
 9443 端口，之后每条安装 agent 的命令里也会用到它。服务端使用自己生成的证书，
@@ -64,7 +64,7 @@ sudo rm -rf /etc/systemd/system/platypus-server.service /etc/platypus /var/lib/p
 docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
   -p 9443:9443 -p 9443:9443/udp -v platypus_data:/app/data \
   -e PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 \
-  ghcr.io/wangyihang/platypus-server:v2.1.0
+  ghcr.io/wangyihang/platypus-server:v2.2.0
 ```
 
 **创建管理员。** 打开 `https://platypus.example.com:9443`，粘贴下面命令显示的密钥：
@@ -140,7 +140,7 @@ docker compose down --volumes
 需要 `helm`（3.14 或更新版本）、默认的 StorageClass，以及能给 LoadBalancer 分配地址的集群：
 
 ```bash
-helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.1.0 \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.2.0 \
   -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false

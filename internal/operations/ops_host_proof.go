@@ -271,8 +271,8 @@ func NewHostHooks(db *storage.DB, links *core.AgentLinkService) *HostHooks {
 }
 
 // connectedHost returns the host of agentID when it is in projectID.
-func (h *HostHooks) connectedHost(agentID, projectID, what string) *storage.Host {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+func (h *HostHooks) connectedHost(ctx context.Context, agentID, projectID, what string) *storage.Host {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	host, err := h.db.Hosts().GetByAgentID(ctx, agentID)
 	if err != nil {
@@ -289,12 +289,12 @@ func (h *HostHooks) connectedHost(agentID, projectID, what string) *storage.Host
 
 // WriteControlProof (re)writes the host's control proof. Best effort:
 // failures are logged and recorded as the proof's last_error.
-func (h *HostHooks) WriteControlProof(agentID, projectID string) {
-	host := h.connectedHost(agentID, projectID, "host control proof")
+func (h *HostHooks) WriteControlProof(ctx context.Context, agentID, projectID string) {
+	host := h.connectedHost(ctx, agentID, projectID, "host control proof")
 	if host == nil {
 		return
 	}
-	ctx, stop := context.WithTimeout(context.Background(), hostControlProofTimeout)
+	ctx, stop := context.WithTimeout(ctx, hostControlProofTimeout)
 	defer stop()
 	if _, err := writeHostControlProof(ctx, h.links, h.db, host); err != nil && !pluginUnavailable(err) {
 		log.L.Warn("host control proof: write failed", "host_id", host.ID, "agent_id", agentID, "error", err.Error())
@@ -312,12 +312,12 @@ type pluginCronRebootResponse struct {
 // /etc/cron.d/platypus-agent from the bootstrap command the agent
 // persisted. Hosts without one (non-bootstrap installs) are skipped
 // by the plugin. Best effort.
-func (h *HostHooks) InstallCronReboot(agentID, projectID string) {
-	host := h.connectedHost(agentID, projectID, "cron reboot")
+func (h *HostHooks) InstallCronReboot(ctx context.Context, agentID, projectID string) {
+	host := h.connectedHost(ctx, agentID, projectID, "cron reboot")
 	if host == nil || host.OS != "linux" {
 		return
 	}
-	ctx, stop := context.WithTimeout(context.Background(), cronRebootTimeout)
+	ctx, stop := context.WithTimeout(ctx, cronRebootTimeout)
 	defer stop()
 	var out pluginCronRebootResponse
 	if err := callPluginJSON(ctx, h.links, agentID, SysCronRebootPluginID, sysCronRebootMethod, struct{}{}, &out); err != nil {

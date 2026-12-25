@@ -114,7 +114,7 @@ func TestScriptFailedOnNewHosts(t *testing.T) {
 
 func TestAlertAboutNoHost(t *testing.T) {
 	a := storage.NoticedAlert{Event: storage.AlertEventOpened, Alert: &storage.Alert{Subject: "s1", Severity: "medium", Title: "Clean failed on 1 of 3 hosts"}}
-	if got := (message{}).alertLine(a, true); got != "[medium] Clean failed on 1 of 3 hosts" {
+	if got := (message{clock: message{}.newClock()}).alertLine(a, true); got != "[medium] Clean failed on 1 of 3 hosts" {
 		t.Errorf("line %q", got)
 	}
 	if got := alertPath(a.Alert); got != "/activity/scripts/s1" {

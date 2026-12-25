@@ -25,6 +25,8 @@ import { qk } from "@/lib/queryKeys";
 import { severityTone } from "@/lib/severity";
 import { clockTime } from "@/lib/time";
 import { type TableState, useTableState } from "@/lib/useTableState";
+import { preparationSign } from "@/preparation/event";
+import StateSign from "@/components/StateSign";
 
 import { useHostContext } from "./HostContext";
 import { CHANGE_KINDS, CHANGE_TYPES, changeLabel, kindLabel } from "./changes/changes";
@@ -34,6 +36,7 @@ import HiddenValue from "./plugins/shared/HiddenValue";
 import { RedactionNotice } from "./plugins/shared/InventoryNotice";
 import { NAME_HIDDEN } from "./plugins/sys-logins/authEventColumns";
 import TimelineDetails from "./timeline/TimelineDetails";
+import { hoursAround } from "./timeline/around";
 import {
     type Entry,
     SOURCES,
@@ -42,7 +45,6 @@ import {
     entryUsers,
     eventTime,
     fold,
-    hoursAround,
     isLive,
     missingSources,
     reach,
@@ -63,6 +65,7 @@ const ICONS: Record<TimelineSourceName, LucideIcon> = {
 
 const NAMES = Object.keys(SOURCES) as TimelineSourceName[];
 const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
+const signOf = ({ events: [{ activity }] }: Entry) => activity && preparationSign(activity);
 const severityOf = (e: TimelineEvent) => e.alert?.severity ?? e.change?.severity;
 
 // The names of these are also in the links to this page: failed adds the
@@ -101,6 +104,7 @@ const columnsOf = (t: T): ServerColumn<Entry>[] => [
         className: "min-w-60 whitespace-normal",
         cell: (row) => (
             <span className={row.events[0].command ? "line-clamp-3 font-mono wrap-anywhere" : "line-clamp-3 wrap-anywhere"}>
+                {signOf(row) && <StateSign state={signOf(row)!} className="mr-1.5 inline-block align-[-2px]" />}
                 {entryTitle(row)}
                 {isLive(row) && (
                     <Badge tone="success" className="ml-2">

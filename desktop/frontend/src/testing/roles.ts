@@ -5,6 +5,7 @@ const role = (slug: string, name: string, assignable = true): RoleChoice => ({
     name,
     description: `About ${name}.`,
     assignable,
+    displays: slug === "admin" || slug === "boss",
 });
 
 // The roles the server offers a caller who may give all but "boss".

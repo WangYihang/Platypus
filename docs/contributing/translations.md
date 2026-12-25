@@ -70,6 +70,10 @@ server, such as the descriptions of the permissions, go through
 `translated(group, id, sent)`: English always shows what was sent. Never
 compare or translate by the English text.
 
+Every action of the activity log that the timeline of a host can show has words
+in the group `kind` of `activities.json`, in both languages.
+`TestActivitiesOfAHostHaveWords` (`internal/operations`) names those without.
+
 Security findings have their Chinese in `findings.json`, by their id; there is
 no such file in English. `lib/findingText` reads it, and keeps the text of the
 server for an id it does not know. In an id `*` stands for a part that differs:
@@ -106,7 +110,7 @@ in `internal/notify/words.go`, each with its English and Chinese side by side:
 problems, which `internal/hostfacts` writes and the database keeps in English, have
 their forms in `details.json` beside `findings.json`, for the web UI (`lib/detailText`)
 and, copied by `go test ./scripts/finding_texts -update`, for the server. The tests of the
-collectors name those that are missing. A form needs an example in
+collectors name those that are missing. `%_` in a form stands for technical text that the Chinese leaves out. A form needs an example in
 `internal/translate/testdata/details.json`, with which both are tested. After adding a kind of alert or an event:
 
 1. Give it an example in `internal/alerts/words_test.go`; the test names the kinds

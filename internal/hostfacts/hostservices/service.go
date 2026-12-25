@@ -130,7 +130,7 @@ func (s *Service) judge(h hostaudit.Hits) {
 		}
 		h.Add(failed, storage.SeverityHigh, hostaudit.ConfidenceHigh, "%s: %s", s.Name, reason)
 	case s.LoopingSinceUnix != 0:
-		h.Add(looping, storage.SeverityMedium, hostaudit.ConfidenceHigh, "%s: automatic restarts in the last 15 minutes: %d", s.Name, s.recentRestarts())
+		h.Add(Looping, storage.SeverityMedium, hostaudit.ConfidenceHigh, "%s: automatic restarts in the last 15 minutes: %d", s.Name, s.recentRestarts())
 	}
 }
 

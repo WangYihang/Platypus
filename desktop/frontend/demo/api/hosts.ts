@@ -10,6 +10,7 @@ import { fleet, hostsIn, projectOf } from "../world/world";
 import { USER, VERSION } from "./about";
 import { collectedAt } from "./audits";
 import { placeID } from "./places";
+import { preparing } from "./preparation";
 import { type Call, HOST, P, type Routes, hostOf, liveHost, notFound } from "./server";
 
 const CPU = { amd64: "Virtual CPU 2.6 GHz", arm64: "Virtual CPU (Arm) 2.8 GHz" } as Record<string, string>;
@@ -46,7 +47,7 @@ export function hostView(h: Host): api.HostResponse {
         fingerprint: hex(`${h.id} key`, 64), fingerprint_fallback: false, forwards_ports: true, takes_files: h.linux, mem_total_bytes: h.facts.memory,
         egress_ip: publicIP(h), egress_ip_info: info(h), primary_ip_info: info(h), public_ip_info: info(h), public_ipv4_info: info(h),
         public_addresses: [{ ip: publicIP(h), source: "link", info: info(h) }],
-        tags: h.tags, ...(h.online && { latency_ms: Math.round(h.latency()) }),
+        tags: h.tags, preparing: preparing(h), ...(h.online && { latency_ms: Math.round(h.latency()) }),
         usage: { at: h.measuredAt(), cpu: h.cpuPercent(h.measuredAt()), memory: (h.memoryUsed(h.measuredAt()) / h.facts.memory) * 100, disk: percent, disk_mount: outside(disk.mountpoint) },
     };
 }
@@ -154,8 +155,6 @@ export const hostRoutes: Routes = {
     [`GET ${HOST}/processes`]: (c) => processes(liveHost(c), c.query),
     [`GET ${HOST}/control-proof`]: (c) => proof(hostOf(c)),
     [`GET ${HOST}/inventory/status`]: (c) => inventoryStatus(hostOf(c)),
-    // Forwarding is off, as it is until somebody turns it on.
-    [`GET ${HOST}/logs`]: (): api.HostLogsResponse => ({ entries: [], forwarding: { level: "off", streaming: false, supported: true } }),
     [`GET ${HOST}/annotations`]: (c) => annotations(hostOf(c)),
     [`PUT ${HOST}/note`]: async (c) => {
         const host = hostOf(c);

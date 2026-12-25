@@ -3,8 +3,10 @@ import { detailForms } from "@/i18n";
 // The details of problems come in English without codes, in a closed list of
 // forms. internal/translate/details.go reads the same list.
 
-/** What a value of a form may be. %v is a form itself, and %w one or any text. */
+/** What a value of a form may be. %v is a form itself, and %w one or any text;
+ *  %_ is technical text that the Chinese leaves out. */
 const VALUES: Record<string, string> = {
+    "%_": ".+?",
     "%s": "(.+?)",
     "%v": "(.+?)",
     "%w": "(.+?)",
@@ -28,7 +30,7 @@ function forms(): Form[] {
         read = {
             from,
             forms: all.map(([english, chinese]) => ({
-                english: new RegExp(`^${english.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%[svwdt]/g, (v) => VALUES[v] ?? v)}$`),
+                english: new RegExp(`^${english.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%[svwdt_]/g, (v) => VALUES[v] ?? v)}$`),
                 verbs: english.match(/%[svwdt]/g) ?? [],
                 chinese,
             })),

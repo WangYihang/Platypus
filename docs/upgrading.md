@@ -16,7 +16,7 @@ What an upgrade costs depends on how the server runs:
 | Single binary (systemd) | A restart. Expect a few seconds of downtime. |
 | Docker Compose | A container restart. Expect a few seconds of downtime, plus the image pull if you did not pull first. |
 | Kubernetes, one replica | A pod restart. Expect downtime while the new pod starts and passes `/readyz`, usually 10 to 30 s. |
-| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. |
+| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. [To v2.3.0](#from-v220-to-v230) all replicas stop first. |
 
 The first three have downtime because only one server holds the agent
 links and serves the API. Agents reconnect on their own when the server
@@ -37,7 +37,7 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From v2.2.0
+**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.2.0
 [to v2.1.0](#from-v210-to-v220), from v2.1.0 [to v2.0.0](#from-v200-to-v210), from v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
 [to v2.0.0-rc.2](#from-v200-rc2-to-v200-rc3), you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
@@ -132,7 +132,9 @@ once:
    new requests.
 2. It refuses new agent links (`503 Retry-After: 1`) and, with several
    replicas, gives up the leader role, so the background jobs move to
-   another replica at once.
+   another replica at once. What it does for its hosts by itself
+   ends, such as collecting the inventory and installing the system
+   plugins, and goes on when they connect again.
 3. It hands its agents over. Each link stops taking new streams, waits
    for the open ones (an RPC, a terminal, a file transfer) to finish,
    then tells the agent to reconnect within 3 s (a random delay, so a
@@ -155,7 +157,9 @@ once:
    retry of the task repeats them; those not started run on another
    replica, or after the restart (a command only if it was started with
    `async`).
-6. It waits for recording summaries, leaves the cluster and exits.
+6. It closes the sessions of all its links in the database at once,
+   waits for recording summaries, leaves the cluster and exits. If it
+   is killed before that, the next start closes them.
 
 Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
 Give the process manager at least that much before it kills the server:
@@ -179,6 +183,36 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
+## From v2.2.0 to v2.3.0
+
+The [usual steps](#upgrading-the-server) are enough with one server, and [one command](#with-one-command) does them. The agents go on working as they are.
+
+**The Feishu bot of the server is gone.** If you set `--feishu-webhook`, that group gets no message about hosts after the upgrade until you
+[add a channel for all projects](notifications.md#move-to-a-channel) with the same address. This is done once, by hand, in the web UI. The other old
+settings of the bot do nothing either. The server starts with them, and its log and *Admin → Server channels* name them until you remove them.
+
+**Several replicas: this is not a rolling upgrade.** The migrations [remove what v2.2.0 uses](#the-two-release-rule), so its replicas are not ready
+any more once the first new one has started. Make a dump, stop all replicas, then upgrade as usual:
+
+```bash
+kubectl -n platypus scale statefulset/platypus --replicas=0
+kubectl -n platypus get pods --watch   # until none of the server is left
+```
+
+`helm upgrade` starts them again. With Argo CD, pause the Application first. A replica of v2.2.0 that still runs answers `/readyz` with 503 and
+`schema needs a server that knows version 144`, also in its log: stop it. The agents reconnect by themselves.
+
+**Alert channels**: the time zone of the weekly summary is now that of the channel, for all times in its messages; the one you chose is kept. In the API it is
+`time_zone` of the channel; `weekly_summary.time_zone` is refused. Channels that tell of hosts online and offline now [say more about them](alerts.md#hosts-online-and-offline),
+without IP addresses, names of people and notes. To switch this on in a channel also needs `hosts:read` and `inventory:read`.
+
+**The log of a plugin** needs `hosts:logs`; `plugins:read` no longer gives it. Give it to access tokens and roles of your own that read this log. The
+built-in roles have both or neither.
+
+**The database**: migrations 000141 to 000146 add tables and columns, build the table of channels anew and remove that of the bot.
+
+**Back to v2.2.0**: it refuses to start on the database. Restore the backup; what the server stored since then is lost.
+
 ## From v2.1.0 to v2.2.0
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
@@ -197,14 +231,20 @@ server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` mak
 [takes it or gives it back](alerts.md#who-works-on-an-alert). Change a program that takes everything but
 `opened` for the end of an alert.
 
+**A command that the host could not run** is an error in the API: `POST …/exec` answers 409 with the code
+[`not_run`](api.md#errors), or `plugin_not_installed`. Before it was a 200 with the field `error`, which is gone. Change a
+program that reads this field. A command that ends with an exit code is a 200 as before.
+
 **Viewers see who works on a host**, on its page, because they may read the activity log. To hide it, use a role without
 [`activity:read`](permissions.md).
 
 **With several replicas**, set no [end of access](permissions.md#access-that-ends) and send no
 [link to join](permissions.md#links-to-join-and-for-a-new-password) until all of them are upgraded: an older one ignores the
 end without saying so, and does not know the link. Nor does it know the limit to
-[some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. The same holds after
-going back to an older release, so remove those members before.
+[some hosts](permissions.md#only-some-hosts-of-a-project): it shows such a member all of them. A user of the hosts
+[in a role](permissions.md#a-user-of-the-hosts-for-a-role) it ignores as well, so that its people work as the user of the agent,
+and it does not know the link to a shared terminal. The same holds after
+going back to an older release, so remove those members, and take such roles from their people, before.
 
 **The database**: migrations 000127 to 000140 add columns, tables and indexes, and the permission
 `desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel
@@ -480,7 +520,7 @@ goes on.
 
 See [deploy-kubernetes: upgrading](deploy-kubernetes.md#upgrading) for
 the commands. With several replicas the chart sets up a rolling update
-with no downtime:
+with no downtime, except [to v2.3.0](#from-v220-to-v230):
 
 * **One pod at a time.** The StatefulSet replaces the highest ordinal
   first and waits for each new pod to be Ready before it replaces the

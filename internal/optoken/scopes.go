@@ -31,6 +31,9 @@ const (
 	// AccountLinkPrefix is that of the secret in an invitation or a link for a
 	// new password. It signs nobody in, so it is no Kind.
 	AccountLinkPrefix = "pli_"
+	// DisplayPrefix is that of the secret of a display on a wall. It is no Kind
+	// either: only the route of displays takes it.
+	DisplayPrefix = "pdl_"
 )
 
 // kindByPrefix is the single source of truth for prefix↔kind mapping.

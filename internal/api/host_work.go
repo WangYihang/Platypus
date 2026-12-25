@@ -39,7 +39,17 @@ func (h *HostsHandler) ListHostWork(c *gin.Context) {
 // a host where somebody else has a terminal. Its data is an operations.HostAct.
 const HostActNotifyEvent = "host.act"
 
+// HostActEndedNotifyEvent is that of how it ended. It has a name of its own,
+// as a page from before it would take it for one more that begins.
+const HostActEndedNotifyEvent = "host.act_ended"
+
 // HostActNotifier publishes them, to those who may see the host.
 func HostActNotifier(hub NotifyPublisher) func(operations.HostAct) {
-	return func(a operations.HostAct) { hub.Publish(HostScope(a.ProjectID, a.HostID), HostActNotifyEvent, a) }
+	return func(a operations.HostAct) {
+		event := HostActNotifyEvent
+		if a.End != "" {
+			event = HostActEndedNotifyEvent
+		}
+		hub.Publish(HostScope(a.ProjectID, a.HostID), event, a)
+	}
 }

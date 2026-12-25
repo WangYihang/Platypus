@@ -25,6 +25,7 @@ import { type DesktopPolicy, getDesktopPolicy } from "@/lib/api";
 import { pageAddress } from "@/lib/clientSetup";
 import { qk } from "@/lib/queryKeys";
 import { focusOr } from "@/lib/returnFocus";
+import { useTerminals } from "@/terminal/terminals";
 import ActStrips, { EndedByAct, useActsOn } from "@/share/ActStrips";
 import ShareBar from "@/share/ShareBar";
 import ShareButton from "@/share/ShareButton";
@@ -145,12 +146,12 @@ function PortChoice({ ports, which, choose }: { ports: readonly string[]; which:
     );
 }
 
-function WhyEnded({ state, acts }: { state: State; acts: ComponentProps<typeof EndedByAct>["acts"] }) {
+function WhyEnded({ state, ...by }: { state: State } & ComponentProps<typeof EndedByAct>) {
     if (state.at !== "idle" || !state.message) return null;
     return (
         <Alert tone="warning">
             {state.message}
-            {state.hostWentAway && <EndedByAct acts={acts} />}
+            {state.hostWentAway && <EndedByAct {...by} />}
         </Alert>
     );
 }
@@ -166,6 +167,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const { state, silent, viewer, start, stop, share } = useDesktop(picture, quality);
     const typing = useTyping(viewer);
     const [acts, forgetActs] = useActsOn(host.id, state.at === "open");
+    const strips = useTerminals((s) => (s.open ? s.shells.find((shell) => shell.id === s.activeID && shell.host.id === host.id)?.acts : undefined));
     // What was used of an ended desktop is gone.
     const choice = useRef<HTMLDivElement>(null);
     const before = useRef(state.at);
@@ -200,7 +202,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
             {state.at === "idle" && (
                 <>
                     <Notice vnc={vnc} recorded={policy.recorded} />
-                    <WhyEnded state={state} acts={acts} />
+                    <WhyEnded state={state} acts={acts} strips={strips} />
                     <OthersAtWork projectID={projectID} hostIDs={[host.id]} kind="desktop">
                         {!vnc && <p>{t("desktop:open.sameAccount")}</p>}
                     </OthersAtWork>

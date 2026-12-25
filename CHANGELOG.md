@@ -20,6 +20,94 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
 - (agent) An agent looks for its public address once it is connected, no longer while it enrolls (#679).
 
+### Upgrading (v2.3.0)
+
+- **Not a rolling upgrade**: migrations 000142 and 000144 are contract migrations. With several replicas, stop those of v2.2.0 first. To go back, restore the
+  backup. See [the guide](docs/upgrading.md#from-v220-to-v230).
+
+### Added (v2.3.0)
+
+- (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a
+  new host, its page has a bar with the parts that are ready, the current step and the time
+  left, the list of hosts says *Preparing*, and the add-host dialog stays open and goes on to
+  the host. Terminals and pages that need a missing plugin wait and go on by themselves. A
+  plugin that fails is tried twice; then the page says why and has *Retry*. The timeline has
+  one entry for each round and one for each failure. The rounds that upgrade plugins after an
+  upgrade of the server are shown too. Routes `GET .../hosts/{id}/preparation` and
+  `GET .../preparations`; the last 5 rounds of a host are kept. See
+  [the guide](docs/hosts.md#a-new-host). Migration 000146.
+- (hosts) **The log of a host is in the panel at the bottom** (#677), next to the terminals: how
+  its plugins were installed, and what the agent and each plugin wrote. It replaces *Agent and
+  plugins* on the page *Logs* and the drawer of a plugin. `GET .../hosts/{id}/logs` also has
+  `counts` and `since`.
+- (ui) **Big screen** (#676): a project in large numbers, which takes turns between the map, the open alerts and the usage. *Big screen* on
+  the overview opens it. A display on a wall opens it without a sign-in, with a link from *Settings → Displays* that reads only this. It has no
+  addresses, no people and no texts of alerts, and names of hosts only if the link says so. The link ends for good when it is removed, when its maker may no
+  longer change the project, or after 90 days without use. The display says when the server does not answer any more. API:
+  `/projects/{pid}/display`, `/projects/{pid}/displays` and `/display`, the error `display_ended`. Upgrade all servers before you make a
+  link. See [the guide](docs/big-screen.md). Migration 000145.
+- (ui) **The hosts on the project overview** (#675): the map is of the area where the hosts are, and beside it is each place with its hosts,
+  how many are offline and their open alerts, those with a problem first. A click on a place moves the map there and lists its hosts. The first view is
+  the flat map, or the topology if all hosts are in one place or more than half of them are connected through others; what is chosen instead stays. With up to
+  6 hosts the card is lower. The markers show open alerts and near places apart, and the flat map has names of large cities, on *Hosts → Map* too. API:
+  `hosts/places` has `alerts` and `worst_alert` of each place, of the alerts the caller may read, and `through_others`. See
+  [the guide](docs/hosts.md#the-project-overview).
+- (alerts) **A message about a host says what is known of it** (#673): when one or two hosts go offline or come back, the
+  message has what is bad (a full disk, lack of memory, failed services, open alerts), what changed, what was done through Platypus
+  before, the usage, tags, containers, system and hardware. It names facts, not a cause, and does not wait longer than two seconds for them.
+  IP addresses, names of people and the note of a host have a switch each in the channel, off at first. In a webhook the `details` have the same.
+  To switch on *Tell when a host goes online or offline* now also needs `hosts:read` and `inventory:read`.
+- (alerts) **A time zone for each channel** (#673), for the times in its messages and for the weekly summary, whose own time zone is gone: in the API
+  `time_zone` of the channel takes the place of `weekly_summary.time_zone`, which is refused. New channels start with the setting
+  `alerts.time_zone`. Migration 000141.
+- (alerts) **Channels for all projects** (#673): with `admin:settings`, *Admin → Server channels* adds channels of every kind that are
+  told of the hosts and events of all projects, and of alerts from a chosen severity on. A message about several projects names the project
+  in each line; in a webhook each alert, host and event has its `project`, in place of the one at the top. Whoever manages the alerts of a project sees
+  which of these channels there are, not where they send to. Saving a channel warns when another one of the server sends to the same address.
+  Migration 000142.
+- (alerts) **A template of one's own in a channel** (#673), for the title and text of messages about one or two hosts that go offline or come back, with a
+  preview about an example or a real host. It has fields, `if` and the usual conditions, nothing that loops or calls. Fields on addresses
+  and the note need their switch. In the API `host_template`, and `POST .../alert_channels/preview`. Migration 000143.
+
+### Changed (v2.3.0)
+
+- (terminal) The line above a terminal or a desktop that says what a colleague does to the host now says how it ended, and
+  goes after ten seconds. It stayed before, as if a restart never ended. A new event of `/notify`, `host.act_ended`, tells it.
+- (plugins) The log of a plugin, `GET .../plugins/{plugin_id}/logs` and the operation
+  `plugin_logs`, needs `hosts:logs` as the log of the host does; `plugins:read` no longer
+  gives it. Of the built-in roles, those that had one have the other.
+- (hosts) The server installs the plugins in groups: terminal and commands, files, system,
+  services, security.
+- (activity) While the database is busy or away, the server tries to write a row of the activity log again until it
+  succeeds, in order, together with the messages to channels about it. It writes what is waiting before it ends. Up to
+  4096 rows wait; then each action waits up to 3 seconds more. A row that is not written after all is named in the
+  server's log as `activity.lost`, with the action, the host and the user, and counted in the metric
+  `platypus_activity_lost_total`.
+
+### Removed (v2.3.0)
+
+- (alerts) **The Feishu bot of the whole server** (#673): `--feishu-webhook` and its file and secret, `--notify-language`, `--notify-title-template` and
+  `--notify-body-template` do nothing any more. **If you use it, add a Feishu channel under *Admin → Server channels* after the update; until then nothing is sent to that group.**
+  The log and that page name the old settings that are still there. [The guide](docs/notifications.md) has the steps. `--web-url` stays. In the API
+  `server_bot` is gone from the list of channels. Migration 000144.
+
+### Fixed (v2.3.0)
+
+- (ui) Screen readers read the name of the downloader in the dialog that adds a host, and the terminals in the panel as a list of tabs only.
+- (server) **A server with hundreds of hosts stops within its grace period.** With 272 hosts it took up to 107 s, longer than
+  Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of
+  each link kept a processor busy for nothing; the server went on collecting from its hosts and telling them of relays; and
+  each link closed its own session. Now a server that stops leaves this work to the next one, and closes all
+  sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
+  [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
+- (hosts) The timeline of a host says in words what was done with Platypus, such as *Open terminal* or *Approve host* instead of
+  `shell.open` and `host.approve`, and *system* for what the server did itself. The names of the actions are in the details.
+- (terminal) When somebody stops the agent, restarts or removes the host of an open terminal, the message about its end says who it was.
+- (hosts) The list of pages of a new host says *Preparing* beside those whose plugin is being installed, not *Needs plugin*.
+- (hosts) The dialog of *Upgrade* on the page of a host stays open when the answer of the agent arrives. It closed by itself.
+
+## v2.2.0 (2026-12-25)
+
 ### Added (v2.2.0)
 
 - (projects) **Access to some hosts of a project, by tag** (#612): a member can be limited to the hosts that have all of some
@@ -241,6 +329,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Needs updated agents.
 - (inventory) A host that only connects again, such as by another way, is no longer collected from anew. It is
   when the data is older than its interval, after a restart of the host, a failure, or an update of the plugin.
+- (alerts) A new address of an alert channel asks for the rights to all that the channel tells. A new name, language or
+  *off* does not. Servers with roles or tokens of their own that manage alert channels should upgrade soon.
 
 ### Removed (v2.2.0)
 

@@ -74,6 +74,7 @@ var notifyEvents = map[string]authz.Action{ // type -> permission
 	AlertsNotifyEvent:            authz.HostsRead,
 	InspectionsNotifyEvent:       authz.HostsRead,
 	HostActNotifyEvent:           authz.ActivityRead,
+	HostActEndedNotifyEvent:      authz.ActivityRead,
 }
 
 // NotifyPublisher sends /notify events; *NotifyHub in production.

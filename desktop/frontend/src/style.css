@@ -288,6 +288,16 @@ main {
     animation: pl-pulse 3.6s steps(20) infinite;
 }
 
+/* How much of its time a view of the big screen has been shown. */
+@keyframes pl-fill {
+    from {
+        transform: translateX(-100%);
+    }
+}
+.big-screen-progress {
+    animation: pl-fill linear both;
+}
+
 /* Nothing moves for someone who asked for that; a spinner stays a sign that
  * something runs. */
 @media (prefers-reduced-motion: reduce) {

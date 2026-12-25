@@ -64,6 +64,8 @@ interface SpawnAgentOpts {
     labelForLogs?: string;
     waitForHost?: boolean; // default true; waits until a new host row appears
     waitTimeoutMs?: number; // default 15_000
+    // Of a line to the server; see fixtures/line.
+    port?: number;
     // A home directory of its own; the others share ~/.platypus/proof.json.
     ownHome?: boolean;
     // Run it as on a host, also where the tests run in a cloud sandbox.
@@ -118,7 +120,7 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     // location.
     const args = [
         "--server",
-        `${BACKEND_HOST}:${BACKEND_PORT}`,
+        `${BACKEND_HOST}:${opts.port ?? BACKEND_PORT}`,
         "--data-dir",
         agentHome,
     ];

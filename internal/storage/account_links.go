@@ -170,13 +170,7 @@ func (r *AccountLinkRepo) Delete(ctx context.Context, id string) error {
 // DeleteAll ends every link in the SQLite database of a backup. An older one
 // has no such table.
 func (r *AccountLinkRepo) DeleteAll(ctx context.Context) error {
-	var exists bool
-	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'account_links')`).Scan(&exists)
-	if err != nil || !exists {
-		return err
-	}
-	_, err = r.db.ExecContext(ctx, `DELETE FROM account_links`)
-	return err
+	return deleteAllFrom(ctx, r.db, "account_links")
 }
 
 const accountLinkCols = `id, secret_hash, user_id, recipient, role, projects, made_by, token_id, confirmed, created_at, expires_at`

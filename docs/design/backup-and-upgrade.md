@@ -201,7 +201,7 @@ Few and exact tests in Go: a backup taken during writes and restored; each refus
 
 1. **After v2.0.0**, not before.
 2. **Migration numbers.** `server_state` is 000121. The migration lint fails until 000113 and 000115 to 000120 are on `main`. If one of them is not needed after all, give this one the next free number.
-3. **`scripts/secure-from`** says v2.1.0, the first release that has a `release.json`.
+3. **`scripts/secure-from`** says v2.2.0.
 4. **Changelog.** The entries stand under "Unreleased". A merge of `main` after a release can move them under that release without a conflict.
 5. **The guides** say v2.1.0 for the first version that can be upgraded with the script. Change that if the release gets another number.
 6. **Run `scripts/task check`** once more on the result.

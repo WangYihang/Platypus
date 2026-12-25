@@ -71,7 +71,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
-     --version 2.1.0 -n platypus -f platypus-values.yaml
+     --version 2.2.0 -n platypus -f platypus-values.yaml
    kubectl -n platypus rollout status statefulset/platypus
    ```
 
@@ -343,7 +343,7 @@ cluster:
 * 把自己的 agent 交给其他副本，每条连接要等上面的终端、文件传输等结束以后才交出；
 * 正在处理的请求，最多有 `server.shutdownGraceSeconds` 的时间完成。
 
-所以逐个替换副本就能不停机地升级（见[升级服务端](upgrading.md#kubernetes)）。
+所以逐个替换副本就能不停机地升级（见[升级服务端](upgrading.md#kubernetes)），但[升级到 v2.3.0](upgrading.md#从-v220-升级到-v230) 除外。
 
 从一个副本改为多个副本：
 
@@ -355,7 +355,7 @@ agent 不需要任何改动。
 
 ## 升级
 
-1. 阅读[更新日志](../../CHANGELOG.md)，并[备份](#备份和恢复)数据卷和 KEK。
+1. 阅读[更新日志](../../CHANGELOG.md)，并[备份](#备份和恢复)数据卷和 KEK。有多个副本时，[升级到 v2.3.0 之前要先全部停止](upgrading.md#从-v220-升级到-v230)。
 2. 升级到新版本的 chart，它默认使用同一版本的镜像：
 
    ```bash

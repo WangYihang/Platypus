@@ -429,6 +429,8 @@ export const NotifyEvent = {
     // Somebody is about to do something to a host where others have a terminal
     // open; data is HostActPayload.
     HostAct: "host.act",
+    // How that ended; the same data, with end.
+    HostActEnded: "host.act_ended",
 } as const;
 
 export interface BulkTaskUpdatedPayload {
@@ -447,6 +449,7 @@ export interface HostActPayload {
     /** The service or container. */
     target?: string;
     at: number;
+    end?: "done" | "failed" | "unknown";
 }
 
 /** Says only that something of a project changed: ask the server what. */

@@ -267,7 +267,47 @@
           ],
           "build_version": "2.0.0",
           "first_seen_at": "2026-12-22T05:10:09Z",
-          "last_seen_at": "2026-12-22T05:12:06Z"
+          "last_seen_at": "2026-12-22T05:12:06Z",
+          "offline_from": "2026-12-22T05:06:06Z",
+          "restarted_at": "2026-12-22T05:11:26Z",
+          "usage": {
+            "at": "2026-12-22T05:12:06Z",
+            "cpu_percent": 8.2,
+            "load1": 0.4,
+            "memory_percent": 31.5,
+            "file_systems_percent": {
+              "/": 41,
+              "/var": 96
+            }
+          },
+          "failed_services": [
+            {
+              "name": "nginx.service",
+              "seen_at": "2026-12-22T05:12:06Z"
+            }
+          ],
+          "open_alerts": [
+            {
+              "severity": "high",
+              "count": 1,
+              "taken": true
+            }
+          ],
+          "changes": [
+            {
+              "field": "kernel_version",
+              "before": "6.12.48+deb13-amd64",
+              "now": "6.12.57+deb13-amd64"
+            }
+          ],
+          "done_before": [
+            {
+              "at": "2026-12-22T05:03:06Z",
+              "kind": "task",
+              "task": "package_install"
+            }
+          ],
+          "security_updates": 3
         }
       }
     ]

@@ -1,4 +1,5 @@
-import type { HostPlace } from "@/lib/api";
+import type { HostPlace, Severity } from "@/lib/api";
+import { worse } from "@/lib/severity";
 
 import { distance, type LonLat, radians } from "./projection";
 
@@ -17,6 +18,8 @@ export interface Cluster {
     places: PlacedHosts[];
     hosts: number;
     online: number;
+    alerts: number;
+    worst_alert?: Severity;
 }
 
 /** Pixels between two markers at least. */
@@ -35,8 +38,10 @@ export function cluster(places: readonly PlacedHosts[], scale: number): Cluster[
             near.places.push(p);
             near.hosts += p.hosts;
             near.online += p.online;
+            near.alerts += p.alerts;
+            near.worst_alert = worse(near.worst_alert, p.worst_alert);
         } else {
-            clusters.push({ main: p, places: [p], hosts: p.hosts, online: p.online });
+            clusters.push({ main: p, places: [p], hosts: p.hosts, online: p.online, alerts: p.alerts, worst_alert: p.worst_alert });
         }
     }
     return clusters;
