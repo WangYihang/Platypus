@@ -1,7 +1,7 @@
 import { memo, type MouseEvent, type ReactNode } from "react";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { Link } from "react-router-dom";
-import { Layers, Server } from "lucide-react";
+import { ArrowRight, Layers, Server } from "lucide-react";
 
 import { OsIcon } from "@/components/OsName";
 import StatusDot from "@/components/StatusDot";
@@ -15,11 +15,13 @@ import { fromNowPrecise, hostState } from "@/lib/time";
 import { isHighUsage } from "@/lib/usage";
 
 import { LOW, SMALL_WIDTH } from "./arrange";
+import type { News } from "./follow";
 import type { TreeHost } from "./hostTree";
 import { isSlow, rttText, type Traffic, trafficText } from "./quality";
 
-export type HostNode = Node<{ host: TreeHost; through?: string; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
+export type HostNode = Node<{ host: TreeHost; through?: string; news?: News; faint?: boolean; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
 export type ServerNode = Node<{ hosts: number; online: number }, "server">;
+export type LeftNode = Node<{ name: string }, "left">;
 export type MoreNode = Node<{ hosts: number; online: number; high: number; slug: string }, "more">;
 
 const LOOK =
@@ -109,14 +111,14 @@ const isPlain = (e: MouseEvent) => e.button === 0 && !(e.metaKey || e.ctrlKey ||
 
 /** A host. It is a link to it; a plain click shows its details beside the
  *  graph instead. */
-export const HostCard = memo(function HostCard({ data: { host, through, traffic, slug, onOpen }, width, height = LOW }: NodeProps<HostNode>) {
+export const HostCard = memo(function HostCard({ data: { host, through, news, faint, traffic, slug, onOpen }, width, height = LOW }: NodeProps<HostNode>) {
     const t = useT();
     const { id, name, state, machine, link } = host;
     const os = { ...machine.sys_info, os: machine.os };
     const { tone, label } = hostState(machine);
-    const by = link?.through_another ? t("topology:graph.another") : through;
+    const by = state === "offline" ? undefined : link?.through_another ? t("topology:graph.another") : through;
     const rtt = state === "online" ? link?.rtt_ns : undefined;
-    const more = state === "offline" ? fromNowPrecise(machine.last_seen_at) : rttText(rtt);
+    const more = state === "offline" ? (host.since ?? fromNowPrecise(machine.last_seen_at)) : rttText(rtt);
     const rate = trafficText(traffic);
     const roomy = height > LOW;
     const usage = roomy ? usageOf(t, host) : [];
@@ -131,7 +133,7 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
                 title={`${name} · ${osName(os)}`}
                 aria-label={spoken.filter(Boolean).join(", ")}
                 aria-haspopup="dialog"
-                className={cn(LOOK, PRESSED, state === "offline" && "border-dashed bg-main")}
+                className={cn(LOOK, PRESSED, state === "offline" && "border-dashed bg-main", faint && "opacity-40")}
                 onClick={(e) => {
                     if (!isPlain(e)) return;
                     e.preventDefault();
@@ -144,7 +146,19 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
                 <Connection tone={tone} label={label} more={more} slow={isSlow(rtt)} rate={rate} />
                 {roomy && <Usage used={usage} narrow={width === SMALL_WIDTH} />}
             </Link>
+            {/* Its key: once for each. */}
+            {news && <span key={news.at} aria-hidden className={cn(!news.stays && "just-now", "pointer-events-none absolute inset-0 rounded-lg border-2", news.kind === "lost" ? "border-danger" : "border-text-primary")} />}
         </>
+    );
+});
+
+/** Where a host was, and may come back to. */
+export const LeftCard = memo(function LeftCard({ data: { name } }: NodeProps<LeftNode>) {
+    return (
+        <div aria-hidden className="flex size-full items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 text-xs text-text-muted">
+            <span className="truncate">{name}</span>
+            <ArrowRight className="size-3 shrink-0" />
+        </div>
     );
 });
 

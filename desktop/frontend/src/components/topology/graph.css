@@ -13,3 +13,21 @@
 .page-scrolls .react-flow__pane {
     touch-action: pan-y;
 }
+
+/* Around a host to which something has just happened: LIT_MS of follow.ts. */
+.just-now {
+    animation: just-now 4s ease-in forwards;
+}
+@keyframes just-now {
+    60% {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .just-now {
+        animation-timing-function: step-end;
+    }
+}

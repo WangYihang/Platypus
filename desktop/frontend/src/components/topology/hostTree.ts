@@ -16,6 +16,8 @@ export interface TreeHost {
     parent: string;
     /** The link to parent, unless there is none, as for a host offline. */
     link?: TopologyLink;
+    /** Since when it is offline, in words, if that is not told from now. */
+    since?: string;
 }
 
 export interface HostTree {

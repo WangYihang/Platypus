@@ -1,5 +1,6 @@
-import { type Arranged, arrange, scaleOf, type Size } from "./arrange";
+import { type Arranged, arrange, arrangeIn, cardIn, type Item, PAST_CARD, scaleOf, type Size } from "./arrange";
 import { type HostTree, SERVER, type TreeHost } from "./hostTree";
+import { type Places, withPlaces } from "./places";
 
 /** The id of the card that stands for the hosts without one. */
 export const MORE = "more";
@@ -16,16 +17,30 @@ export interface Picture {
     rest: TreeHost[];
 }
 
+/** What is to stay as it was. */
+export interface Before {
+    places: Places;
+    last?: Arranged;
+}
+const NOTHING: Before = { places: new Map() };
+
 /**
  * picture gives every host a card if all of them can be read in the room
- * there is. If not, those that wait for approval come first, then those in
+ * there is, for that also one without what it uses. If not, those that wait for approval come first, then those in
  * high, then those that are offline, the last to go first, each with what it
  * is connected through, and one card counts the rest.
  */
-export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size, usage: boolean, high: ReadonlySet<string>): Picture {
+export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size, usage: boolean, high: ReadonlySet<string>, { places, last }: Before = NOTHING): Picture {
     if (hosts.length <= MOST) {
-        const all = arrange(hosts, room, usage);
-        if (scaleOf(all, room) >= SMALLEST || hosts.length <= 2) return { arranged: all, rest: [] };
+        const all = hosts.map(({ id, parent }): Item => ({ id, parent }));
+        const kept = withPlaces(all, places);
+        const ways = usage ? [true, false] : [false];
+        for (const high of ways) {
+            for (const items of kept.length > all.length ? [kept, all] : [all]) {
+                const arranged = arrange(items, room, cardIn(room, high), last);
+                if (scaleOf(arranged, room) >= SMALLEST || hosts.length <= 2) return { arranged, rest: [] };
+            }
+        }
     }
     const of = (state: TreeHost["state"]) => hosts.filter((h) => h.state === state);
     const seen = (h: TreeHost) => Date.parse(h.machine.last_seen_at) || 0;
@@ -34,7 +49,7 @@ export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size, usage: b
     const first = withParents(inOrder);
     const cut = (n: number) => {
         const some = new Set(first.slice(0, n));
-        return arrange([...inOrder.filter((h) => some.has(h)), { id: MORE, parent: SERVER }], room, usage);
+        return arrange([...inOrder.filter((h) => some.has(h)), { id: MORE, parent: SERVER }], room, cardIn(room, usage));
     };
     let shown = 1;
     let tooMany = Math.min(hosts.length, MOST);
@@ -44,6 +59,17 @@ export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size, usage: b
         else tooMany = n;
     }
     return { arranged: cut(shown), rest: first.slice(shown) };
+}
+
+/**
+ * pictureOfPast is the topology at one time of a span, of which places has all
+ * the ways. The columns are as high at every time of it, so that a host that
+ * keeps its way keeps its place.
+ */
+export function pictureOfPast({ hosts }: Pick<HostTree, "hosts">, room: Size, places: Places): Picture {
+    const ever = [...places].flatMap(([id, all]) => all.map((parent, i): Item => (i === 0 ? { id, parent } : { id: `${id} ${parent}`, parent, room: "kept" })));
+    const { rows } = arrange(ever, room, PAST_CARD);
+    return { arranged: arrangeIn(withPlaces(hosts, places), rows, PAST_CARD), rest: [] };
 }
 
 /** The same hosts, each after the one it is connected through. */
