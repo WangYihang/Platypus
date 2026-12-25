@@ -12,6 +12,8 @@ func TestIsRefused(t *testing.T) {
 	db := openTestDB(t, ":memory:")
 	_, missing := db.Exec(`INSERT INTO no_such_table VALUES (1)`)
 	_, null := db.Exec(`INSERT INTO activities (at) VALUES (NULL)`)
+	var n int
+	noNumber := db.QueryRow(`SELECT 'x'`).Scan(&n)
 	closed := openTestDB(t, ":memory:")
 	_ = closed.Close()
 	for name, tc := range map[string]struct {
@@ -20,6 +22,7 @@ func TestIsRefused(t *testing.T) {
 	}{
 		"no such table":   {missing, true},
 		"a column NULL":   {null, true},
+		"not a number":    {noNumber, true},
 		"no action":       {db.Activities().Record(t.Context(), &Activity{Category: CategoryAgent}), true},
 		"closed":          {closed.PingContext(t.Context()), true},
 		"too long":        {&pgconn.PgError{Code: "22001"}, true},

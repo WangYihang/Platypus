@@ -3,6 +3,7 @@ package storage
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"modernc.org/sqlite"
@@ -82,5 +83,6 @@ func IsRefused(err error) bool {
 			sqlite3lib.SQLITE_READONLY, sqlite3lib.SQLITE_NOMEM, sqlite3lib.SQLITE_INTERRUPT, sqlite3lib.SQLITE_PROTOCOL,
 		}, e.Code()&0xff)
 	}
-	return err != nil && err.Error() == "sql: database is closed" // database/sql has no name for it
+	// database/sql has no names for these.
+	return err != nil && (err.Error() == "sql: database is closed" || strings.Contains(err.Error(), "sql: Scan error"))
 }
