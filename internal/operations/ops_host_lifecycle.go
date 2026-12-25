@@ -66,20 +66,20 @@ func hostAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerHostLifecycle() {
-	s.ListPendingHosts = define(s, Spec{Name: "list_pending_hosts", Action: authz.HostsRead}, s.listPendingHosts)
-	s.CountPendingHosts = define(s, Spec{Name: "count_pending_hosts", Action: authz.HostsRead}, s.countPendingHosts)
-	s.ListArchivedHosts = define(s, Spec{Name: "list_archived_hosts", Action: authz.HostsRead}, s.listArchivedHosts)
+	s.ListPendingHosts = define(s, Spec{Name: "list_pending_hosts", Action: authz.HostsRead, Reach: ReachRefused}, s.listPendingHosts)
+	s.CountPendingHosts = define(s, Spec{Name: "count_pending_hosts", Action: authz.HostsRead, Reach: ReachRefused}, s.countPendingHosts)
+	s.ListArchivedHosts = define(s, Spec{Name: "list_archived_hosts", Action: authz.HostsRead, Reach: ReachRefused}, s.listArchivedHosts)
 	s.ApproveHost = define(s, Spec{
-		Name: "approve_host", Action: authz.HostsManage, SideEffect: Additive, Audit: hostAudit("host.approve"),
+		Name: "approve_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Additive, Audit: hostAudit("host.approve"),
 	}, s.approveHost)
 	s.RejectHost = define(s, Spec{
-		Name: "reject_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.reject"),
+		Name: "reject_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.reject"),
 	}, s.rejectHost)
 	s.ArchiveHost = define(s, Spec{
-		Name: "archive_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.archive"),
+		Name: "archive_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.archive"),
 	}, s.archiveHost)
 	s.RestoreHost = define(s, Spec{
-		Name: "restore_host", Action: authz.HostsManage, SideEffect: Additive, Audit: hostAudit("host.restore"),
+		Name: "restore_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Additive, Audit: hostAudit("host.restore"),
 	}, s.restoreHost)
 }
 

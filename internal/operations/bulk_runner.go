@@ -439,7 +439,8 @@ func bulkCancelled(code, why string) *bulkOutcome {
 // same user of the hosts, and that the host is still there. A creator who may
 // not is refused for every host left.
 func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, authz.HostUser, *bulkOutcome) {
-	as, err := b.creatorAs(ctx, t)
+	may, err := b.creatorAs(ctx, t)
+	as := may.As
 	if err != nil {
 		var no *authz.Denied
 		if !errors.As(err, &no) {
@@ -451,42 +452,49 @@ func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.B
 		_, _ = b.closeQueued(ctx, t, storage.BulkCancelled, bulkCodeForbidden, why, "")
 		return nil, as, bulkCancelled(bulkCodeForbidden, why)
 	}
-	host, refused := b.hostNow(ctx, t, h)
+	host, refused := b.hostNow(ctx, t, h, may.Hosts)
 	return host, as, refused
 }
 
-// creatorAs asks whether t's creator may still do it, and as whom.
-func (b *BulkTasks) creatorAs(ctx context.Context, t *storage.BulkTask) (authz.HostUser, error) {
+// creatorAs asks whether t's creator may still do it, as whom, and on which
+// hosts.
+func (b *BulkTasks) creatorAs(ctx context.Context, t *storage.BulkTask) (authz.Access, error) {
 	kind := b.kinds[t.Kind]
 	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
 	if err != nil {
-		return authz.HostUser{}, err
+		return authz.Access{}, err
 	}
 	if err := b.authz.CheckScope(&caller.Principal, kind.action); err != nil {
-		return authz.HostUser{}, err
+		return authz.Access{}, err
 	}
-	as, err := b.authz.Authorize(ctx, &caller.Principal, kind.action, authz.Resource{ProjectID: t.ProjectID})
-	switch now := kind.hostUser.on(as); {
+	may, err := b.authz.Authorize(ctx, &caller.Principal, kind.action, authz.Resource{ProjectID: t.ProjectID})
+	switch now := kind.hostUser.on(may.As); {
 	case err != nil:
-		return authz.HostUser{}, err
+		return authz.Access{}, err
 	case now.Name() != "" && kind.hostUser != HostUserRuns:
-		return authz.HostUser{}, authz.NotAsHostUser(now)
+		return authz.Access{}, authz.NotAsHostUser(now)
 	case now.Name() != t.HostUser:
-		return authz.HostUser{}, authz.OtherHostUser(now)
+		return authz.Access{}, authz.OtherHostUser(now)
 	default:
-		return now, nil
+		may.As = now
+		return may, nil
 	}
 }
 
-// hostNow is h's host as it is now, if t may still go there.
-func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost) (*storage.Host, *bulkOutcome) {
+// hostNow is h's host as it is now, if t may still go there: a host that the
+// creator does not reach now is as one that is gone.
+func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage.BulkTaskHost, reach storage.HostReach) (*storage.Host, *bulkOutcome) {
 	host, err := b.db.Hosts().GetByID(ctx, h.HostID)
+	var reached map[string]bool
+	if err == nil {
+		reached, err = b.db.Hosts().Reached(ctx, reach, h.HostID)
+	}
 	switch {
 	case err != nil && !errors.Is(err, storage.ErrNotFound):
 		log.L.WarnContext(ctx, "bulk_task.host_failed", "task_id", t.ID, "agent_id", h.AgentID, "error", err.Error())
 		out := notSent("the host could not be looked up")
 		return nil, &out
-	case err != nil || host.ProjectID != t.ProjectID || host.AgentID != h.AgentID:
+	case err != nil || !reached[h.HostID] || host.ProjectID != t.ProjectID || host.AgentID != h.AgentID:
 		return nil, bulkCancelled(bulkCodeHostGone, fmt.Sprintf("agent %s not in project %s", h.AgentID, t.ProjectID))
 	case host.ArchivedAt != nil:
 		return nil, bulkCancelled(bulkCodeHostArchived, "the host is archived")

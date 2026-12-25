@@ -303,27 +303,32 @@ func (s *Service) registerAuthEvents() {
 	s.ListAuthEvents = define(s, Spec{
 		Name:   "list_auth_events",
 		Action: authz.InventoryHistory,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.auth.view", Target: TargetHost},
 	}, s.listAuthEvents)
 	s.GetAuthEventsSummary = define(s, Spec{
 		Name:   "get_auth_events_summary",
 		Action: authz.InventoryHistory,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.auth.summary", Target: TargetHost},
 	}, s.getAuthEventsSummary)
 	s.SearchAuthEvents = define(s, Spec{
 		Name:   "search_auth_events",
 		Action: authz.InventoryHistory,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.auth.search"},
 	}, s.searchAuthEvents(false))
 	s.ExportAuthEvents = define(s, Spec{
 		Name:        "export_auth_events",
 		Action:      authz.InventoryHistory,
+		Reach:       ReachRefused,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.auth.export"},
 	}, s.searchAuthEvents(true))
 	s.RefreshAuthEvents = define(s, Spec{
 		Name:        "refresh_auth_events",
 		Action:      authz.InventoryRefresh,
+		Reach:       ReachHost,
 		SideEffect:  Additive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.auth.refresh", Target: TargetHost},

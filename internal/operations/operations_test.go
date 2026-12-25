@@ -127,7 +127,7 @@ func TestDefineWithoutActionPanics(t *testing.T) {
 			t.Fatal("define without an action did not panic")
 		}
 	}()
-	define(s, Spec{Name: "nope"}, func(context.Context, *Call, *GetHostRequest) (*HostView, error) { return nil, nil })
+	define(s, Spec{Name: "nope", Reach: ReachHost}, func(context.Context, *Call, *GetHostRequest) (*HostView, error) { return nil, nil })
 }
 
 func TestEveryOperationDeclaresAction(t *testing.T) {

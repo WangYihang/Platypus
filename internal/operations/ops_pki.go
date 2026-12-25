@@ -53,7 +53,7 @@ type CRL struct {
 
 func (s *Service) registerPKI() {
 	pkiSpec := func(name string, se SideEffect, audit string) Spec {
-		sp := Spec{Name: name, Action: authz.ProjectsPKI, SideEffect: se}
+		sp := Spec{Name: name, Action: authz.ProjectsPKI, Reach: ReachRefused, SideEffect: se}
 		if audit != "" {
 			sp.Audit = &AuditSpec{Category: storage.CategoryAdmin, Action: audit}
 		}

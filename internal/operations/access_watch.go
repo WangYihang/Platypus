@@ -119,10 +119,11 @@ func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.
 	if err != nil {
 		return authz.HostUser{}, fmt.Errorf("host lookup: %w", err)
 	}
-	return s.authz.Authorize(ctx, p, action, authz.Resource{
+	may, err := s.authz.Authorize(ctx, p, action, authz.Resource{
 		ProjectID: host.ProjectID,
 		Hosts:     []authz.Host{{ID: now.ID, ProjectID: now.ProjectID, AgentID: now.AgentID}},
 	})
+	return may.As, err
 }
 
 // principalNow is a signed-in caller as they are now.

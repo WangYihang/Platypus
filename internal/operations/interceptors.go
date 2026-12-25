@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -118,7 +119,28 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	if err != nil {
 		return err
 	}
-	return c.takesHostUser()
+	if err := c.takesHostUser(); err != nil {
+		return err
+	}
+	return c.takesLimit()
+}
+
+// takesLimit refuses a caller with a limit to chosen hosts what does not say
+// that it works for them.
+func (c *Call) takesLimit() error {
+	if !c.reach.Limited() {
+		return nil
+	}
+	switch c.Spec.Reach {
+	case ReachNoHosts, ReachFiltered:
+		return nil
+	case ReachHost:
+		// authz has decided about each host that the resource names.
+		if len(c.Resource.Hosts) > 0 || slices.ContainsFunc(c.Resource.Owned, func(o authz.Owned) bool { return len(o.HostIDs) > 0 }) {
+			return nil
+		}
+	}
+	return fromAuthz(authz.NotForChosenHosts())
 }
 
 // takesHostUser refuses a caller with a user of the hosts what does not say
@@ -152,6 +174,9 @@ func (s *Service) authorizeScope(ctx context.Context, c *Call) error {
 			return fromAuthz(err)
 		}
 		c.Projects = ids
+		if c.reach, err = s.authz.Reach(ctx, p); err != nil {
+			return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
+		}
 		return nil
 	}
 	if err := s.resolveScope(ctx, c, sc); err != nil {
@@ -203,11 +228,25 @@ func (s *Service) authorizeResource(ctx context.Context, c *Call, ref *GrantRef)
 			return err
 		}
 	}
-	as, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, c.Resource)
+	may, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, c.Resource)
 	if err != nil {
 		return fromAuthz(err)
 	}
-	c.As = as
+	c.As, c.reach = may.As, may.Hosts
+	return nil
+}
+
+// authorizeProject checks res, which names no host or object yet, before these
+// are looked up. An operation that is refused to a caller with a limit to chosen
+// hosts is refused here, so that it does not tell what is there.
+func (s *Service) authorizeProject(ctx context.Context, c *Call, res authz.Resource) error {
+	may, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res)
+	if err != nil {
+		return fromAuthz(err)
+	}
+	if c.Spec.Reach == ReachRefused && may.Hosts.Limited() {
+		return fromAuthz(authz.NotForChosenHosts())
+	}
 	return nil
 }
 
@@ -222,9 +261,8 @@ func (s *Service) scopeHost(ctx context.Context, c *Call, sc Scope) error {
 	if project != "" {
 		// Set before the check so a denial's audit row names the project.
 		c.Resource = authz.Resource{ProjectID: project, Path: sc.Path}
-		_, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, c.Resource)
-		if err != nil {
-			return fromAuthz(err)
+		if err := s.authorizeProject(ctx, c, c.Resource); err != nil {
+			return err
 		}
 	}
 	host, err := s.resolveHost(ctx, c, sc.Host, project)
@@ -249,8 +287,8 @@ func (s *Service) scopeHost(ctx context.Context, c *Call, sc Scope) error {
 // ends it: as a host of no project, which authz refuses by name.
 func (s *Service) scopeAgents(ctx context.Context, c *Call, sc Scope) error {
 	res := authz.Resource{ProjectID: sc.Project, NameHosts: true}
-	if _, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res); err != nil {
-		return fromAuthz(err)
+	if err := s.authorizeProject(ctx, c, res); err != nil {
+		return err
 	}
 	// Refuse an oversized list before looking up each of its agents.
 	if n := countDistinct(sc.Agents); n > MaxBulkAgents {
@@ -261,6 +299,7 @@ func (s *Service) scopeAgents(ctx context.Context, c *Call, sc Scope) error {
 			return Errorf(apierror.CodeInvalidArgument, "agent_ids contains empty entry")
 		}
 		h, err := s.db.Hosts().GetByAgentID(ctx, id)
+		h, err = s.reachable(ctx, c, h, err)
 		switch {
 		case errors.Is(err, storage.ErrNotFound):
 			res.Hosts = append(res.Hosts, authz.Host{AgentID: id})
@@ -284,15 +323,15 @@ func (s *Service) scopeAgents(ctx context.Context, c *Call, sc Scope) error {
 // then checks the transfer belongs to the project.
 func (s *Service) scopeTransfer(ctx context.Context, c *Call, sc Scope) error {
 	project := authz.Resource{ProjectID: sc.Project}
-	if _, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, project); err != nil {
-		return fromAuthz(err)
+	if err := s.authorizeProject(ctx, c, project); err != nil {
+		return err
 	}
 	ft, err := s.transferByID(ctx, sc.Transfer)
 	if err != nil {
 		return err
 	}
 	c.Transfer = ft
-	project.Owned = []authz.Owned{{Kind: "transfer", ID: ft.ID, ProjectID: ft.ProjectID}}
+	project.Owned = []authz.Owned{{Kind: "transfer", ID: ft.ID, ProjectID: ft.ProjectID, HostIDs: hostIDs(ft.HostID)}}
 	c.Resource = project
 	return nil
 }
@@ -302,15 +341,19 @@ func (s *Service) scopeTransfer(ctx context.Context, c *Call, sc Scope) error {
 // project first, then the lookup, then authz's ownership check.
 func (s *Service) scopeObject(ctx context.Context, c *Call, sc Scope) error {
 	project := authz.Resource{ProjectID: sc.Project}
-	if _, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, project); err != nil {
-		return fromAuthz(err)
+	if err := s.authorizeProject(ctx, c, project); err != nil {
+		return err
 	}
 	owner, obj, err := s.objectByID(ctx, sc.Object)
 	if err != nil {
 		return err
 	}
 	c.Object = obj
-	project.Owned = []authz.Owned{{Kind: sc.Object.Kind, ID: sc.Object.ID, ProjectID: owner}}
+	owned := authz.Owned{Kind: sc.Object.Kind, ID: sc.Object.ID, ProjectID: owner}
+	if err := s.hostsOfObject(ctx, obj, &owned); err != nil {
+		return err
+	}
+	project.Owned = []authz.Owned{owned}
 	c.Resource = project
 	return nil
 }
@@ -332,11 +375,16 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 			action, found = kind.action, true
 		}
 	}
-	as, err := s.asInProject(ctx, c.Caller, action, sc.Project)
+	may, err := s.accessInProject(ctx, c.Caller, action, sc.Project)
 	if err != nil {
 		return fromAuthz(err)
 	}
-	c.As = as
+	c.As, c.reach = may.As, may.Hosts
+	if c.Spec.Reach == ReachRefused {
+		if err := c.takesLimit(); err != nil {
+			return err
+		}
+	}
 	if !found {
 		if err := c.takesHostUser(); err != nil {
 			return err
@@ -350,14 +398,15 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 // mayInProject is nil when caller may do action in the project, within
 // the scopes of its token.
 func (s *Service) mayInProject(ctx context.Context, caller *Caller, action authz.Action, projectID string) error {
-	_, err := s.asInProject(ctx, caller, action, projectID)
+	_, err := s.accessInProject(ctx, caller, action, projectID)
 	return err
 }
 
-// asInProject is mayInProject with as whom the caller does it on a host.
-func (s *Service) asInProject(ctx context.Context, caller *Caller, action authz.Action, projectID string) (authz.HostUser, error) {
+// accessInProject is mayInProject with as whom the caller does it on a host,
+// and on which.
+func (s *Service) accessInProject(ctx context.Context, caller *Caller, action authz.Action, projectID string) (authz.Access, error) {
 	if err := s.authz.CheckScope(&caller.Principal, action); err != nil {
-		return authz.HostUser{}, err
+		return authz.Access{}, err
 	}
 	return s.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: projectID})
 }

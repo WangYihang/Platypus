@@ -142,22 +142,22 @@ func authAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerAuth() {
-	s.AuthInfo = define(s, Spec{Name: "auth_info", Action: authz.Public}, s.authInfo)
+	s.AuthInfo = define(s, Spec{Name: "auth_info", Action: authz.Public, Reach: ReachNoHosts}, s.authInfo)
 	s.Bootstrap = define(s, Spec{
-		Name: "bootstrap", Action: authz.Public, SideEffect: Additive, Audit: authAudit("user.bootstrap"),
+		Name: "bootstrap", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: authAudit("user.bootstrap"),
 	}, s.bootstrap)
 	s.Login = define(s, Spec{
-		Name: "login", Action: authz.Public, SideEffect: Additive, Audit: authAudit("user.login"),
+		Name: "login", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: authAudit("user.login"),
 	}, s.login)
 	s.Logout = define(s, Spec{
-		Name: "logout", Action: authz.SignOut, SideEffect: Destructive, Audit: authAudit("user.logout"),
+		Name: "logout", Action: authz.SignOut, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("user.logout"),
 	}, s.logout)
 	s.ChangePassword = define(s, Spec{
-		Name: "change_password", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.password_change"),
+		Name: "change_password", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("user.password_change"),
 	}, s.changePassword)
-	s.ListAuthSessions = define(s, Spec{Name: "list_auth_sessions", Action: authz.Authenticated}, s.listAuthSessions)
+	s.ListAuthSessions = define(s, Spec{Name: "list_auth_sessions", Action: authz.Authenticated, Reach: ReachNoHosts}, s.listAuthSessions)
 	s.RevokeAuthSession = define(s, Spec{
-		Name: "revoke_auth_session", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.session_revoke"),
+		Name: "revoke_auth_session", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("user.session_revoke"),
 	}, s.revokeAuthSession)
 }
 

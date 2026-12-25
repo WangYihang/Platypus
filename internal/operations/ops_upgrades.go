@@ -205,17 +205,17 @@ type UpgradeBatch struct {
 
 func (s *Service) registerUpgrades() {
 	s.UpgradeAgent = define(s, Spec{
-		Name: "upgrade_agent", Action: authz.HostsUpgrade, SideEffect: Destructive,
+		Name: "upgrade_agent", Action: authz.HostsUpgrade, Reach: ReachHost, SideEffect: Destructive,
 		// The flow writes its own start and end rows; the operation's
 		// row records only what stopped it before or at the start.
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "agent.upgrade", FailuresOnly: true},
 	}, s.upgradeAgent)
-	s.UpgradeSummary = define(s, Spec{Name: "upgrade_summary", Action: authz.HostsRead}, s.upgradeSummary)
+	s.UpgradeSummary = define(s, Spec{Name: "upgrade_summary", Action: authz.HostsRead, Reach: ReachRefused}, s.upgradeSummary)
 	s.StartUpgradeBatch = define(s, Spec{
-		Name: "start_upgrade_batch", Action: authz.HostsUpgrade, SideEffect: Destructive, RateLimited: true,
+		Name: "start_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachRefused, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAdmin, Action: "agent.upgrade.bulk", Target: TargetProject},
 	}, s.startUpgradeBatch)
-	s.GetUpgradeBatch = define(s, Spec{Name: "get_upgrade_batch", Action: authz.HostsUpgrade}, s.getUpgradeBatch)
+	s.GetUpgradeBatch = define(s, Spec{Name: "get_upgrade_batch", Action: authz.HostsUpgrade, Reach: ReachRefused}, s.getUpgradeBatch)
 }
 
 func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRequest) (*UpgradeOutcome, error) {

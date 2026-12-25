@@ -103,30 +103,30 @@ func projectAudit(action string) *AuditSpec {
 
 func (s *Service) registerProjectAdmin() {
 	s.CreateProject = define(s, Spec{
-		Name: "create_project", Action: authz.ProjectsCreate, SideEffect: Additive,
+		Name: "create_project", Action: authz.ProjectsCreate, Reach: ReachNoHosts, SideEffect: Additive,
 		Audit: projectAudit("project.create"),
 	}, s.createProject)
-	s.GetProject = define(s, Spec{Name: "get_project", Action: authz.ProjectsRead}, s.getProject)
+	s.GetProject = define(s, Spec{Name: "get_project", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.getProject)
 	s.DeleteProject = define(s, Spec{
-		Name: "delete_project", Action: authz.ProjectsDelete, SideEffect: Destructive,
+		Name: "delete_project", Action: authz.ProjectsDelete, Reach: ReachNoHosts, SideEffect: Destructive,
 		Audit: projectAudit("project.delete"),
 	}, s.deleteProject)
 	s.SetAISummaries = define(s, Spec{
-		Name: "set_project_ai_summaries", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_project_ai_summaries", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.ai_summaries.set"),
 	}, s.setAISummaries)
 	s.SetLogForwardLevel = define(s, Spec{
-		Name: "set_project_log_forward_level", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_project_log_forward_level", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.log_forward_level.set"),
 	}, s.setLogForwardLevel)
-	s.ListMembers = define(s, Spec{Name: "list_project_members", Action: authz.ProjectsRead}, s.listMembers)
+	s.ListMembers = define(s, Spec{Name: "list_project_members", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.listMembers)
 	s.AddMember = define(s, Spec{
-		Name: "add_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "add_project_member", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.member_add"),
 	}, s.addMember)
-	s.ListProjectRoles = define(s, Spec{Name: "list_project_roles", Action: authz.ProjectsRead}, s.listProjectRoles)
+	s.ListProjectRoles = define(s, Spec{Name: "list_project_roles", Action: authz.ProjectsRead, Reach: ReachNoHosts}, s.listProjectRoles)
 	s.RemoveMember = define(s, Spec{
-		Name: "remove_project_member", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "remove_project_member", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.member_remove"),
 	}, s.removeMember)
 }

@@ -125,20 +125,20 @@ func userAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerUsers() {
-	s.ListUsers = define(s, Spec{Name: "list_users", Action: authz.AdminUsers}, s.listUsers)
-	s.ListGlobalRoles = define(s, Spec{Name: "list_global_roles", Action: authz.AdminUsers}, s.listGlobalRoles)
-	s.GetUser = define(s, Spec{Name: "get_user", Action: authz.AdminUsers}, s.getUser)
+	s.ListUsers = define(s, Spec{Name: "list_users", Action: authz.AdminUsers, Reach: ReachNoHosts}, s.listUsers)
+	s.ListGlobalRoles = define(s, Spec{Name: "list_global_roles", Action: authz.AdminUsers, Reach: ReachNoHosts}, s.listGlobalRoles)
+	s.GetUser = define(s, Spec{Name: "get_user", Action: authz.AdminUsers, Reach: ReachNoHosts}, s.getUser)
 	s.CreateUser = define(s, Spec{
-		Name: "create_user", Action: authz.AdminUsers, SideEffect: Additive, Audit: userAudit("user.create"),
+		Name: "create_user", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Additive, Audit: userAudit("user.create"),
 	}, s.createUser)
 	s.UpdateUser = define(s, Spec{
-		Name: "update_user", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.update"),
+		Name: "update_user", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.update"),
 	}, s.updateUser)
 	s.DeleteUser = define(s, Spec{
-		Name: "delete_user", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.delete"),
+		Name: "delete_user", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.delete"),
 	}, s.deleteUser)
 	s.RemoveSecondFactor = define(s, Spec{
-		Name: "remove_second_factor", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.second_factor_remove"),
+		Name: "remove_second_factor", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.second_factor_remove"),
 	}, s.removeSecondFactor)
 }
 

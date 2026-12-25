@@ -88,7 +88,7 @@ type AccessCheck struct {
 }
 
 func (s *Service) registerAccessDocuments() {
-	s.CheckAccess = define(s, Spec{Name: "check_access_document", Action: authz.Authenticated}, s.checkAccess)
+	s.CheckAccess = define(s, Spec{Name: "check_access_document", Action: authz.Authenticated, Reach: ReachNoHosts}, s.checkAccess)
 }
 
 func (s *Service) checkAccess(ctx context.Context, c *Call, req *CheckAccessRequest) (*AccessCheck, error) {

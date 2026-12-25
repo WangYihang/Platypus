@@ -95,8 +95,8 @@ func (s *Service) registerInventoryChanges() {
 	}
 	view := reads("view")
 	view.Target = TargetHost
-	s.ListHostChanges = define(s, Spec{Name: "list_host_changes", Action: authz.InventoryRead, Audit: view}, s.listHostChanges)
-	s.ListInventoryChanges = define(s, Spec{Name: "list_inventory_changes", Action: authz.InventoryRead, Audit: reads("list")}, s.listInventoryChanges)
+	s.ListHostChanges = define(s, Spec{Name: "list_host_changes", Action: authz.InventoryRead, Reach: ReachHost, Audit: view}, s.listHostChanges)
+	s.ListInventoryChanges = define(s, Spec{Name: "list_inventory_changes", Action: authz.InventoryRead, Reach: ReachRefused, Audit: reads("list")}, s.listInventoryChanges)
 }
 
 func (s *Service) listHostChanges(ctx context.Context, c *Call, req *HostChangesRequest) (*HostInventoryChanges, error) {

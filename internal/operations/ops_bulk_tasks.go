@@ -190,18 +190,18 @@ func (s *Service) registerBulkTasks() {
 	audit := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryCommand, Action: action, Target: TargetProject}
 	}
-	s.ListBulkTasks = define(s, Spec{Name: "bulk_task_list", Action: authz.HostsRead}, s.listBulkTasks)
+	s.ListBulkTasks = define(s, Spec{Name: "bulk_task_list", Action: authz.HostsRead, Reach: ReachRefused}, s.listBulkTasks)
 	// The interceptor asks for the permission of the task's kind.
-	s.GetBulkTask = define(s, Spec{Name: "bulk_task_get", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.getBulkTask)
-	s.ListBulkTaskHosts = define(s, Spec{Name: "bulk_task_hosts", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.listBulkTaskHosts)
-	s.GetBulkTaskHost = define(s, Spec{Name: "bulk_task_host", Action: authz.HostsRead, HostUser: HostUserNoHost}, s.getBulkTaskHost)
+	s.GetBulkTask = define(s, Spec{Name: "bulk_task_get", Action: authz.HostsRead, Reach: ReachRefused, HostUser: HostUserNoHost}, s.getBulkTask)
+	s.ListBulkTaskHosts = define(s, Spec{Name: "bulk_task_hosts", Action: authz.HostsRead, Reach: ReachRefused, HostUser: HostUserNoHost}, s.listBulkTaskHosts)
+	s.GetBulkTaskHost = define(s, Spec{Name: "bulk_task_host", Action: authz.HostsRead, Reach: ReachRefused, HostUser: HostUserNoHost}, s.getBulkTaskHost)
 	s.CancelBulkTask = define(s, Spec{
-		Name: "bulk_task_cancel", Action: authz.HostsRead, HostUser: HostUserNoHost, SideEffect: Additive, Audit: audit("bulk_task.cancel"),
+		Name: "bulk_task_cancel", Action: authz.HostsRead, Reach: ReachRefused, HostUser: HostUserNoHost, SideEffect: Additive, Audit: audit("bulk_task.cancel"),
 	}, s.cancelBulkTask)
 	// The new task draws on the rate limit through its own operation, which also
 	// decides about a user of the hosts.
 	s.RetryBulkTask = define(s, Spec{
-		Name: "bulk_task_retry", Action: authz.HostsRead, HostUser: HostUserNoHost, SideEffect: Destructive, Audit: audit("bulk_task.retry"),
+		Name: "bulk_task_retry", Action: authz.HostsRead, Reach: ReachRefused, HostUser: HostUserNoHost, SideEffect: Destructive, Audit: audit("bulk_task.retry"),
 	}, s.retryBulkTask)
 }
 

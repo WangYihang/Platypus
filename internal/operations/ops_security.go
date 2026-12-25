@@ -93,13 +93,13 @@ func scanAudit(action string) *AuditSpec {
 
 func (s *Service) registerSecurity() {
 	s.SecurityScan = define(s, Spec{
-		Name: "security_scan", Action: authz.HostsScan, SideEffect: Additive, Audit: scanAudit("security.scan"),
+		Name: "security_scan", Action: authz.HostsScan, Reach: ReachHost, SideEffect: Additive, Audit: scanAudit("security.scan"),
 	}, s.securityScan)
-	s.GetSecurityScan = define(s, Spec{Name: "get_security_scan", Action: authz.HostsRead}, s.getSecurityScan)
-	s.ListSecurityScans = define(s, Spec{Name: "list_security_scans", Action: authz.HostsRead}, s.listSecurityScans)
-	s.ListSecurityChecks = define(s, Spec{Name: "list_security_checks", Action: authz.HostsRead}, s.listSecurityChecks)
-	s.ListFindings = define(s, Spec{Name: "list_security_findings", Action: authz.HostsRead}, s.listFindings)
-	s.FindingsSummary = define(s, Spec{Name: "security_findings_summary", Action: authz.HostsRead}, s.findingsSummary)
+	s.GetSecurityScan = define(s, Spec{Name: "get_security_scan", Action: authz.HostsRead, Reach: ReachHost}, s.getSecurityScan)
+	s.ListSecurityScans = define(s, Spec{Name: "list_security_scans", Action: authz.HostsRead, Reach: ReachHost}, s.listSecurityScans)
+	s.ListSecurityChecks = define(s, Spec{Name: "list_security_checks", Action: authz.HostsRead, Reach: ReachHost}, s.listSecurityChecks)
+	s.ListFindings = define(s, Spec{Name: "list_security_findings", Action: authz.HostsRead, Reach: ReachRefused}, s.listFindings)
+	s.FindingsSummary = define(s, Spec{Name: "security_findings_summary", Action: authz.HostsRead, Reach: ReachRefused}, s.findingsSummary)
 }
 
 // liveAgent returns the call's host agent, for the operations that ask

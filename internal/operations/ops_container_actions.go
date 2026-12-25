@@ -45,6 +45,7 @@ func (s *Service) registerContainerActions() {
 	s.ContainerLogs = define(s, Spec{
 		Name:        "container_logs",
 		Action:      authz.FilesRead,
+		Reach:       ReachHost,
 		HostUser:    HostUserRuns,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryFile, Action: "container.logs", Target: TargetHost},
@@ -55,6 +56,7 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 	return define(s, Spec{
 		Name:        verb + "_container",
 		Action:      authz.HostsExec,
+		Reach:       ReachHost,
 		HostUser:    HostUserRuns,
 		SideEffect:  Destructive,
 		RateLimited: true,

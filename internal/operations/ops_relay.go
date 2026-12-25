@@ -37,13 +37,13 @@ type SetHostRelayRequest struct {
 func (r *SetHostRelayRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
 func (s *Service) registerRelay() {
-	s.GetRelayPolicy = define(s, Spec{Name: "get_relay_policy", Action: authz.ProjectsRead}, s.getRelayPolicy)
+	s.GetRelayPolicy = define(s, Spec{Name: "get_relay_policy", Action: authz.ProjectsRead, Reach: ReachRefused}, s.getRelayPolicy)
 	s.SetRelayPolicy = define(s, Spec{
-		Name: "set_relay_policy", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_relay_policy", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: projectAudit("project.relay.set"),
 	}, s.setRelayPolicy)
 	s.SetHostRelay = define(s, Spec{
-		Name: "set_host_relay", Action: authz.ProjectsSettings, SideEffect: Destructive,
+		Name: "set_host_relay", Action: authz.ProjectsSettings, Reach: ReachRefused, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "host.relay.set"},
 	}, s.setHostRelay)
 }

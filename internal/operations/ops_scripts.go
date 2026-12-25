@@ -171,21 +171,21 @@ func (s *Service) registerScripts() {
 	audit := func(action string, reads bool) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryCommand, Action: action, Reads: reads}
 	}
-	s.ListScripts = define(s, Spec{Name: "script_list", Action: authz.HostsExec, HostUser: HostUserNoHost, Audit: audit("script.list", true)}, s.listScripts)
-	s.GetScript = define(s, Spec{Name: "script_get", Action: authz.HostsExec, HostUser: HostUserNoHost, Audit: audit("script.get", true)}, s.getScript)
-	s.ReadyScripts = define(s, Spec{Name: "ready_script_list", Action: authz.HostsExec, HostUser: HostUserNoHost}, s.readyScripts)
-	s.ScriptHosts = define(s, Spec{Name: "script_hosts", Action: authz.HostsExec, HostUser: HostUserNoHost}, s.scriptHosts)
+	s.ListScripts = define(s, Spec{Name: "script_list", Action: authz.HostsExec, Reach: ReachRefused, HostUser: HostUserNoHost, Audit: audit("script.list", true)}, s.listScripts)
+	s.GetScript = define(s, Spec{Name: "script_get", Action: authz.HostsExec, Reach: ReachRefused, HostUser: HostUserNoHost, Audit: audit("script.get", true)}, s.getScript)
+	s.ReadyScripts = define(s, Spec{Name: "ready_script_list", Action: authz.HostsExec, Reach: ReachRefused, HostUser: HostUserNoHost}, s.readyScripts)
+	s.ScriptHosts = define(s, Spec{Name: "script_hosts", Action: authz.HostsExec, Reach: ReachRefused, HostUser: HostUserNoHost}, s.scriptHosts)
 	s.CreateScript = define(s, Spec{
-		Name: "script_create", Action: authz.HostsExec, SideEffect: Additive, Audit: audit("script.create", false),
+		Name: "script_create", Action: authz.HostsExec, Reach: ReachRefused, SideEffect: Additive, Audit: audit("script.create", false),
 	}, s.createScript)
 	s.UpdateScript = define(s, Spec{
-		Name: "script_update", Action: authz.HostsExec, SideEffect: Destructive, Audit: audit("script.update", false),
+		Name: "script_update", Action: authz.HostsExec, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("script.update", false),
 	}, s.updateScript)
 	s.DeleteScript = define(s, Spec{
-		Name: "script_delete", Action: authz.HostsExec, SideEffect: Destructive, Audit: audit("script.delete", false),
+		Name: "script_delete", Action: authz.HostsExec, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("script.delete", false),
 	}, s.deleteScript)
 	s.RunScript = define(s, Spec{
-		Name: "script_run", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true, Audit: audit("script.run", false),
+		Name: "script_run", Action: authz.HostsExec, Reach: ReachRefused, HostUser: HostUserRuns, SideEffect: Destructive, RateLimited: true, Audit: audit("script.run", false),
 	}, s.runScript)
 }
 

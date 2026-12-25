@@ -368,24 +368,24 @@ func (s *Service) registerAlerts() {
 	reads := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryProject, Action: action, Reads: true}
 	}
-	s.ListAlerts = define(s, Spec{Name: "list_alerts", Action: authz.HostsRead, Audit: reads("alert.list")}, s.listAlerts)
-	s.GetAlert = define(s, Spec{Name: "get_alert", Action: authz.HostsRead, Audit: reads("alert.get")}, s.getAlert)
-	s.AlertsSummary = define(s, Spec{Name: "alerts_summary", Action: authz.HostsRead}, s.alertsSummary)
+	s.ListAlerts = define(s, Spec{Name: "list_alerts", Action: authz.HostsRead, Reach: ReachRefused, Audit: reads("alert.list")}, s.listAlerts)
+	s.GetAlert = define(s, Spec{Name: "get_alert", Action: authz.HostsRead, Reach: ReachHost, Audit: reads("alert.get")}, s.getAlert)
+	s.AlertsSummary = define(s, Spec{Name: "alerts_summary", Action: authz.HostsRead, Reach: ReachRefused}, s.alertsSummary)
 	s.AcknowledgeAlerts = define(s, Spec{
-		Name: "acknowledge_alerts", Action: authz.AlertsAck, SideEffect: Additive, Audit: audit("alert.acknowledge"),
+		Name: "acknowledge_alerts", Action: authz.AlertsAck, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert.acknowledge"),
 	}, s.acknowledgeAlerts)
-	s.ListAlertRules = define(s, Spec{Name: "list_alert_rules", Action: authz.HostsRead, Audit: reads("alert_rule.list")}, s.listAlertRules)
+	s.ListAlertRules = define(s, Spec{Name: "list_alert_rules", Action: authz.HostsRead, Reach: ReachRefused, Audit: reads("alert_rule.list")}, s.listAlertRules)
 	s.UpdateAlertRule = define(s, Spec{
-		Name: "update_alert_rule", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_rule.update"),
+		Name: "update_alert_rule", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("alert_rule.update"),
 	}, s.updateAlertRule)
 	s.CreateAlertRule = define(s, Spec{
-		Name: "create_alert_rule", Action: authz.AlertsManage, SideEffect: Additive, Audit: audit("alert_rule.create"),
+		Name: "create_alert_rule", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Additive, Audit: audit("alert_rule.create"),
 	}, s.createAlertRule)
 	s.DeleteAlertRule = define(s, Spec{
-		Name: "delete_alert_rule", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_rule.delete"),
+		Name: "delete_alert_rule", Action: authz.AlertsManage, Reach: ReachRefused, SideEffect: Destructive, Audit: audit("alert_rule.delete"),
 	}, s.deleteAlertRule)
 	s.PreviewAlertRule = define(s, Spec{
-		Name: "preview_alert_rule", Action: authz.AlertsManage, Audit: reads("alert_rule.preview"),
+		Name: "preview_alert_rule", Action: authz.AlertsManage, Reach: ReachRefused, Audit: reads("alert_rule.preview"),
 	}, s.previewAlertRule)
 }
 

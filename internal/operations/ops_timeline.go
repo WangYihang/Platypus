@@ -131,7 +131,7 @@ type HostTimeline struct {
 
 func (s *Service) registerTimeline() {
 	s.ListHostTimeline = define(s, Spec{
-		Name: "list_host_timeline", Action: authz.HostsRead,
+		Name: "list_host_timeline", Action: authz.HostsRead, Reach: ReachHost,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "timeline.view", Target: TargetHost},
 	}, s.listHostTimeline)
 }

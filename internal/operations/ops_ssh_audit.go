@@ -144,21 +144,25 @@ func (s *Service) registerSSHAudit() {
 	s.GetHostSSHAudit = define(s, Spec{
 		Name:   "get_host_ssh_audit",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.ssh.view", Target: TargetHost},
 	}, s.getHostSSHAudit)
 	s.ListHostSSHKeys = define(s, Spec{
 		Name:   "list_host_ssh_keys",
 		Action: authz.InventoryRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.ssh.keys", Target: TargetHost},
 	}, s.listHostSSHKeys)
 	s.SearchSSHKeys = define(s, Spec{
 		Name:   "search_ssh_keys",
 		Action: authz.InventoryRead,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.ssh.search"},
 	}, s.searchSSHKeys)
 	s.RefreshHostSSHAudit = define(s, Spec{
 		Name:        "refresh_host_ssh_audit",
 		Action:      authz.InventoryRefresh,
+		Reach:       ReachHost,
 		SideEffect:  Additive,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "inventory.ssh.refresh", Target: TargetHost},

@@ -268,27 +268,32 @@ func (s *Service) registerHosts() {
 	s.ListHosts = define(s, Spec{
 		Name:   "list_hosts",
 		Action: authz.HostsRead,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
 	}, s.listHosts)
-	s.HostsRevision = define(s, Spec{Name: "hosts_revision", Action: authz.HostsRead}, s.hostsRevision)
+	s.HostsRevision = define(s, Spec{Name: "hosts_revision", Action: authz.HostsRead, Reach: ReachRefused}, s.hostsRevision)
 	s.HostFilters = define(s, Spec{
 		Name:   "host_filters",
 		Action: authz.HostsRead,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
 	}, s.hostFilters)
 	s.HostPlaces = define(s, Spec{
 		Name:   "host_places",
 		Action: authz.HostsRead,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
 	}, s.hostPlaces)
 	s.GetHost = define(s, Spec{
 		Name:   "get_host",
 		Action: authz.HostsRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.get", Reads: true},
 	}, s.getHost)
 	s.ListProcesses = define(s, Spec{
 		Name:   "list_processes",
 		Action: authz.HostsRead,
+		Reach:  ReachHost,
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "process.list", Reads: true},
 	}, s.listProcesses)
 }

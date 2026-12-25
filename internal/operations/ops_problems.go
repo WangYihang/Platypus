@@ -27,14 +27,14 @@ const maxProblemNoteLen = 500
 const maxOrProblems = 100
 
 func (s *Service) registerProblems() {
-	spec := func(name, action string, needs authz.Action, effect SideEffect) Spec {
-		return Spec{Name: name, Action: needs, SideEffect: effect, Audit: &AuditSpec{
+	spec := func(name, action string, needs authz.Action, effect SideEffect, reach ReachRule) Spec {
+		return Spec{Name: name, Action: needs, Reach: reach, SideEffect: effect, Audit: &AuditSpec{
 			Category: storage.CategoryProject, Action: "problems." + action, Target: TargetProject, Reads: effect == ReadOnly,
 		}}
 	}
-	s.ListProblems = define(s, spec("list_problems", "list", authz.InventoryRead, ReadOnly), s.listProblems)
-	s.ExpectProblem = define(s, spec("expect_problem", "expect", authz.InventoryAccept, Destructive), s.expectProblem)
-	s.UnexpectProblem = define(s, spec("unexpect_problem", "unexpect", authz.InventoryAccept, Destructive), s.unexpectProblem)
+	s.ListProblems = define(s, spec("list_problems", "list", authz.InventoryRead, ReadOnly, ReachRefused), s.listProblems)
+	s.ExpectProblem = define(s, spec("expect_problem", "expect", authz.InventoryAccept, Destructive, ReachRefused), s.expectProblem)
+	s.UnexpectProblem = define(s, spec("unexpect_problem", "unexpect", authz.InventoryAccept, Destructive, ReachRefused), s.unexpectProblem)
 }
 
 // ProblemsRequest pages the problems of a project.

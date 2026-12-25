@@ -39,10 +39,10 @@ func (r *NewPATSecretRequest) scope() Scope {
 
 func (s *Service) registerTokenSecrets() {
 	s.NewPATSecret = define(s, Spec{
-		Name: "new_pat_secret", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: patAudit("pat.new_secret"),
+		Name: "new_pat_secret", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Destructive, Audit: patAudit("pat.new_secret"),
 	}, s.newPATSecret)
 	s.EndOldPATSecret = define(s, Spec{
-		Name: "end_old_pat_secret", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: patAudit("pat.end_old_secret"),
+		Name: "end_old_pat_secret", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Destructive, Audit: patAudit("pat.end_old_secret"),
 	}, s.endOldPATSecret)
 }
 

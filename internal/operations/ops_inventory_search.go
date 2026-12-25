@@ -126,22 +126,26 @@ func (s *Service) registerInventorySearch() {
 	s.SearchEnvironment = define(s, Spec{
 		Name:   "search_environment",
 		Action: authz.InventoryRead,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.env.search"},
 	}, s.searchEnvironment(false))
 	s.ExportEnvironment = define(s, Spec{
 		Name:        "export_environment",
 		Action:      authz.InventoryRead,
+		Reach:       ReachRefused,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.env.export"},
 	}, s.searchEnvironment(true))
 	s.SearchCommandHistory = define(s, Spec{
 		Name:   "search_command_history",
 		Action: authz.InventoryHistory,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.history.search"},
 	}, s.searchCommandHistory(false))
 	s.ExportCommandHistory = define(s, Spec{
 		Name:        "export_command_history",
 		Action:      authz.InventoryHistory,
+		Reach:       ReachRefused,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.history.export"},
 	}, s.searchCommandHistory(true))

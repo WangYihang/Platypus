@@ -104,13 +104,13 @@ func exportAudit() *AuditSpec {
 }
 
 func (s *Service) registerActivities() {
-	s.ListActivities = define(s, Spec{Name: "list_activities", Action: authz.ActivityRead}, s.listActivities)
-	s.ListAllActivities = define(s, Spec{Name: "list_all_activities", Action: authz.ActivityRead}, s.listAllActivities)
+	s.ListActivities = define(s, Spec{Name: "list_activities", Action: authz.ActivityRead, Reach: ReachRefused}, s.listActivities)
+	s.ListAllActivities = define(s, Spec{Name: "list_all_activities", Action: authz.ActivityRead, Reach: ReachRefused}, s.listAllActivities)
 	s.ExportActivities = define(s, Spec{
-		Name: "export_activities", Action: authz.ActivityExport, Audit: exportAudit(),
+		Name: "export_activities", Action: authz.ActivityExport, Reach: ReachRefused, Audit: exportAudit(),
 	}, s.exportActivities)
 	s.ExportAllActivities = define(s, Spec{
-		Name: "export_all_activities", Action: authz.ActivityExport, Audit: exportAudit(),
+		Name: "export_all_activities", Action: authz.ActivityExport, Reach: ReachRefused, Audit: exportAudit(),
 	}, s.exportAllActivities)
 }
 

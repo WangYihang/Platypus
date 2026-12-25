@@ -74,13 +74,13 @@ func (r *CancelTransferRequest) scope() Scope {
 func (s *Service) registerTransfers() {
 	listAudit := &AuditSpec{Category: storage.CategoryFile, Action: "transfer.list", Reads: true}
 	s.ListTransfers = define(s, Spec{
-		Name: "list_transfers", Action: authz.FilesRead, HostUser: HostUserNoHost, Audit: listAudit,
+		Name: "list_transfers", Action: authz.FilesRead, Reach: ReachRefused, HostUser: HostUserNoHost, Audit: listAudit,
 	}, s.listTransfers)
 	s.ListAllTransfers = define(s, Spec{
-		Name: "list_all_transfers", Action: authz.FilesRead, HostUser: HostUserNoHost, Audit: listAudit,
+		Name: "list_all_transfers", Action: authz.FilesRead, Reach: ReachRefused, HostUser: HostUserNoHost, Audit: listAudit,
 	}, s.listAllTransfers)
 	s.CancelTransfer = define(s, Spec{
-		Name: "cancel_transfer", Action: authz.FilesWrite, HostUser: HostUserNoHost, SideEffect: Destructive,
+		Name: "cancel_transfer", Action: authz.FilesWrite, Reach: ReachHost, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryFile, Action: "transfer.cancel"},
 	}, s.cancelTransfer)
 }

@@ -41,8 +41,8 @@ type LinkTrafficResult struct {
 }
 
 func (s *Service) registerTopology() {
-	s.LinkTraffic = define(s, Spec{Name: "link_traffic", Action: authz.HostsRead}, s.linkTraffic)
-	s.Topology = define(s, Spec{Name: "topology", Action: authz.HostsRead}, s.topology)
+	s.LinkTraffic = define(s, Spec{Name: "link_traffic", Action: authz.HostsRead, Reach: ReachRefused}, s.linkTraffic)
+	s.Topology = define(s, Spec{Name: "topology", Action: authz.HostsRead, Reach: ReachRefused}, s.topology)
 }
 
 func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*TopologyResult, error) {

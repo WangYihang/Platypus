@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -79,8 +80,8 @@ func TestInfoV1_RuntimeAndCounts(t *testing.T) {
 	r, tok := setupInfoV1Router(t)
 	prev := Counts
 	defer func() { Counts = prev }()
-	Counts = func(_ context.Context) (storage.Counts, error) {
-		return storage.Counts{
+	Counts = func(context.Context, *operations.Caller) (*storage.Counts, error) {
+		return &storage.Counts{
 			Hosts: 12, LiveHosts: 9,
 			Sessions: 47, LiveSessions: 3,
 		}, nil

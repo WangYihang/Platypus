@@ -154,20 +154,20 @@ func (r *SaveBackupCheckRequest) scope() Scope { return Scope{Project: r.Project
 
 func (s *Service) registerBackups() {
 	kind := storage.InventoryKindBackups
-	project := func(name, action string, needs authz.Action, effect SideEffect) Spec {
-		return Spec{Name: name, Action: needs, SideEffect: effect, Audit: &AuditSpec{
+	project := func(name, action string, needs authz.Action, effect SideEffect, reach ReachRule) Spec {
+		return Spec{Name: name, Action: needs, Reach: reach, SideEffect: effect, Audit: &AuditSpec{
 			Category: storage.CategoryProject, Action: "inventory.backups." + action, Target: TargetProject, Reads: effect == ReadOnly,
 		}}
 	}
 	s.GetHostBackups = define(s, auditSpec(kind, "get", "view"), s.getHostBackups)
 	s.ListHostBackups = define(s, auditSpec(kind, "list", "list"), s.listHostBackups)
 	s.RefreshHostBackups = define(s, auditRefreshSpec(kind), s.refreshHostBackups)
-	s.ListBackupChecks = define(s, project("list_backup_checks", "checks", authz.InventoryRead, ReadOnly), s.listBackupChecks)
-	s.ListBackupCheckHosts = define(s, project("list_backup_check_hosts", "check_hosts", authz.InventoryRead, ReadOnly), s.listBackupCheckHosts)
-	s.PreviewBackupCheck = define(s, project("preview_backup_check", "check_preview", authz.InventoryRead, ReadOnly), s.previewBackupCheck)
-	s.CreateBackupCheck = define(s, project("create_backup_check", "check_create", authz.InventoryPolicy, Additive), s.saveBackupCheck)
-	s.UpdateBackupCheck = define(s, project("update_backup_check", "check_update", authz.InventoryPolicy, Destructive), s.saveBackupCheck)
-	s.DeleteBackupCheck = define(s, project("delete_backup_check", "check_delete", authz.InventoryPolicy, Destructive), s.deleteBackupCheck)
+	s.ListBackupChecks = define(s, project("list_backup_checks", "checks", authz.InventoryRead, ReadOnly, ReachRefused), s.listBackupChecks)
+	s.ListBackupCheckHosts = define(s, project("list_backup_check_hosts", "check_hosts", authz.InventoryRead, ReadOnly, ReachRefused), s.listBackupCheckHosts)
+	s.PreviewBackupCheck = define(s, project("preview_backup_check", "check_preview", authz.InventoryRead, ReadOnly, ReachRefused), s.previewBackupCheck)
+	s.CreateBackupCheck = define(s, project("create_backup_check", "check_create", authz.InventoryPolicy, Additive, ReachRefused), s.saveBackupCheck)
+	s.UpdateBackupCheck = define(s, project("update_backup_check", "check_update", authz.InventoryPolicy, Destructive, ReachRefused), s.saveBackupCheck)
+	s.DeleteBackupCheck = define(s, project("delete_backup_check", "check_delete", authz.InventoryPolicy, Destructive, ReachRefused), s.deleteBackupCheck)
 }
 
 // backupResult reads a stored result, nil before the first look.

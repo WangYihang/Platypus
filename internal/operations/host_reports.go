@@ -84,14 +84,14 @@ func (s *Service) registerHostReport() {
 	audit := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryAgent, Action: action, Target: TargetHost}
 	}
-	s.HostReportContents = define(s, Spec{Name: "get_host_report_contents", Action: authz.HostsRead}, s.hostReportContents)
+	s.HostReportContents = define(s, Spec{Name: "get_host_report_contents", Action: authz.HostsRead, Reach: ReachHost}, s.hostReportContents)
 	s.CreateHostReport = define(s, Spec{
-		Name: "create_host_report", Action: authz.HostsRead, SideEffect: Additive, RateLimited: true, Audit: audit("host.report.create"),
+		Name: "create_host_report", Action: authz.HostsRead, Reach: ReachHost, SideEffect: Additive, RateLimited: true, Audit: audit("host.report.create"),
 	}, s.createHostReport)
-	s.ListHostReports = define(s, Spec{Name: "list_host_reports", Action: authz.HostsRead}, s.listHostReports)
-	s.GetHostReport = define(s, Spec{Name: "get_host_report", Action: authz.HostsRead, Audit: audit("host.report.view")}, s.getHostReport)
+	s.ListHostReports = define(s, Spec{Name: "list_host_reports", Action: authz.HostsRead, Reach: ReachHost}, s.listHostReports)
+	s.GetHostReport = define(s, Spec{Name: "get_host_report", Action: authz.HostsRead, Reach: ReachHost, Audit: audit("host.report.view")}, s.getHostReport)
 	s.DeleteHostReport = define(s, Spec{
-		Name: "delete_host_report", Action: authz.HostsRead, SideEffect: Destructive, Audit: audit("host.report.delete"),
+		Name: "delete_host_report", Action: authz.HostsRead, Reach: ReachHost, SideEffect: Destructive, Audit: audit("host.report.delete"),
 	}, s.deleteHostReport)
 }
 

@@ -135,7 +135,7 @@ type BulkInstallResult struct {
 
 func (s *Service) registerBulkPluginInstall() {
 	s.BulkInstallPlugin = define(s, Spec{
-		Name: "bulk_install_plugin", Action: authz.PluginsManage, SideEffect: Destructive, RateLimited: true,
+		Name: "bulk_install_plugin", Action: authz.PluginsManage, Reach: ReachHost, SideEffect: Destructive, RateLimited: true,
 		Audit: &AuditSpec{Category: storage.CategoryAgent, Action: "plugin.install.bulk", Target: TargetProject},
 	}, s.bulkInstallPlugin)
 }

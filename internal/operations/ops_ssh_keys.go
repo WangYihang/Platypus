@@ -50,15 +50,15 @@ type RestoreSSHKeysRequest struct {
 }
 
 func (s *Service) registerSSHKeys() {
-	spec := func(name, action string, effect SideEffect) Spec {
+	spec := func(name, action string, reach ReachRule, effect SideEffect) Spec {
 		return Spec{
-			Name: name, Action: authz.HostsExec, SideEffect: effect, RateLimited: true,
+			Name: name, Action: authz.HostsExec, Reach: reach, SideEffect: effect, RateLimited: true,
 			Audit: &AuditSpec{Category: storage.CategoryCommand, Action: action, Target: TargetProject},
 		}
 	}
-	s.AddSSHKeys = define(s, spec("ssh_keys_add", "ssh_keys.add", Additive), s.addSSHKeys)
-	s.RemoveSSHKeys = define(s, spec("ssh_keys_remove", "ssh_keys.remove", Destructive), s.removeSSHKeys)
-	s.RestoreSSHKeys = define(s, spec("ssh_keys_restore", "ssh_keys.restore", Destructive), s.restoreSSHKeys)
+	s.AddSSHKeys = define(s, spec("ssh_keys_add", "ssh_keys.add", ReachHost, Additive), s.addSSHKeys)
+	s.RemoveSSHKeys = define(s, spec("ssh_keys_remove", "ssh_keys.remove", ReachHost, Destructive), s.removeSSHKeys)
+	s.RestoreSSHKeys = define(s, spec("ssh_keys_restore", "ssh_keys.restore", ReachRefused, Destructive), s.restoreSSHKeys)
 }
 
 // userName is one that means the same to every tool of the script.

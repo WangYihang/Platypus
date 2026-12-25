@@ -21,13 +21,13 @@ import (
 const maxVulnerablePackages = 100
 
 func (s *Service) registerVulnerabilities() {
-	spec := func(name, action string) Spec {
-		return Spec{Name: name, Action: authz.InventoryRead, Audit: &AuditSpec{
+	spec := func(name, action string, reach ReachRule) Spec {
+		return Spec{Name: name, Action: authz.InventoryRead, Reach: reach, Audit: &AuditSpec{
 			Category: storage.CategoryProject, Action: "vulnerabilities." + action, Target: TargetProject, Reads: true,
 		}}
 	}
-	s.ListVulnerabilities = define(s, spec("list_vulnerabilities", "list"), s.listVulnerabilities)
-	s.ListVulnerabilityHosts = define(s, spec("list_vulnerability_hosts", "hosts"), s.listVulnerabilityHosts)
+	s.ListVulnerabilities = define(s, spec("list_vulnerabilities", "list", ReachRefused), s.listVulnerabilities)
+	s.ListVulnerabilityHosts = define(s, spec("list_vulnerability_hosts", "hosts", ReachRefused), s.listVulnerabilityHosts)
 	s.RefreshHostVulnerabilities = define(s, auditRefreshSpec(storage.InventoryKindVulnerabilities), s.refreshHostVulnerabilities)
 }
 

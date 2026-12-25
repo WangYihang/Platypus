@@ -209,7 +209,8 @@ func (s *Service) authorizePluginCall(ctx context.Context, c *Call, ref *PluginR
 		return err
 	}
 	for _, action := range needs {
-		as, err := s.authz.Authorize(ctx, &c.Caller.Principal, action, c.Resource)
+		may, err := s.authz.Authorize(ctx, &c.Caller.Principal, action, c.Resource)
+		as := may.As
 		if err == nil && as.Name() != "" && (action != authz.RPCInvoke || refusedWithHostUser(ref)) {
 			// The plugin does it with the rights of the agent.
 			err = authz.NotAsHostUser(as)

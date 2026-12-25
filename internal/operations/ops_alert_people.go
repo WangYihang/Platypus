@@ -102,15 +102,15 @@ func alertScope(project, id string) Scope {
 }
 
 func (s *Service) registerAlertPeople() {
-	spec := func(name, action string, effect SideEffect) Spec {
-		return Spec{Name: name, Action: authz.AlertsAck, SideEffect: effect, Audit: &AuditSpec{
+	spec := func(name, action string, effect SideEffect, reach ReachRule) Spec {
+		return Spec{Name: name, Action: authz.AlertsAck, Reach: reach, SideEffect: effect, Audit: &AuditSpec{
 			Category: storage.CategoryAdmin, Action: action, Target: TargetProject,
 		}}
 	}
-	s.TakeAlerts = define(s, spec("take_alerts", "alert.take", Additive), s.takeAlerts)
-	s.ReleaseAlerts = define(s, spec("release_alerts", "alert.release", Additive), s.releaseAlerts)
-	s.CommentAlert = define(s, spec("comment_alert", "alert.comment", Additive), s.commentAlert)
-	s.DeleteAlertComment = define(s, spec("delete_alert_comment", "alert.comment.delete", Destructive), s.deleteAlertComment)
+	s.TakeAlerts = define(s, spec("take_alerts", "alert.take", Additive, ReachRefused), s.takeAlerts)
+	s.ReleaseAlerts = define(s, spec("release_alerts", "alert.release", Additive, ReachRefused), s.releaseAlerts)
+	s.CommentAlert = define(s, spec("comment_alert", "alert.comment", Additive, ReachHost), s.commentAlert)
+	s.DeleteAlertComment = define(s, spec("delete_alert_comment", "alert.comment.delete", Destructive, ReachHost), s.deleteAlertComment)
 }
 
 // changeAlerts checks ids and the kinds the caller may read, and has change do

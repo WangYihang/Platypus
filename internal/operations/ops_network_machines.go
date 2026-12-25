@@ -32,11 +32,13 @@ func (s *Service) registerNeighbours() {
 	s.ListNetworkMachines = define(s, Spec{
 		Name:   "list_network_machines",
 		Action: authz.InventoryRead,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.machines.list"},
 	}, s.listNetworkMachines)
 	s.MarkNetworkMachine = define(s, Spec{
 		Name:       "mark_network_machine",
 		Action:     authz.HostsAnnotate,
+		Reach:      ReachRefused,
 		SideEffect: Destructive,
 		Audit:      &AuditSpec{Category: storage.CategoryProject, Action: "inventory.machines.mark"},
 	}, s.markNetworkMachine)

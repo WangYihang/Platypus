@@ -95,12 +95,13 @@ func (r *HostAnnotationRepo) Tags(ctx context.Context, hostID string) ([]HostTag
 }
 
 // SetTag adds or updates one tag. Re-tagging an existing key replaces
-// its value and records the new author and time.
+// its value and records the new author and time. As a tag may give access to
+// the host, this and every other write of tags asks mayWrite.
 func (r *HostAnnotationRepo) SetTag(ctx context.Context, hostID, projectID, key, value, by string, atUnix int64) error {
 	if hostID == "" || projectID == "" || key == "" {
 		return errors.New("host_tags: host_id, project_id and key required")
 	}
-	_, err := r.db.ExecContext(ctx, `
+	_, err := checkedExec(ctx, r.db, `
 		INSERT INTO host_tags (host_id, project_id, key, value, created_by, created_at_unix)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(host_id, key) DO UPDATE SET
@@ -117,7 +118,7 @@ func (r *HostAnnotationRepo) SetTag(ctx context.Context, hostID, projectID, key,
 // DeleteTag removes one tag by key; it reports whether a row went.
 // Deleting a missing tag is not an error.
 func (r *HostAnnotationRepo) DeleteTag(ctx context.Context, hostID, key string) (bool, error) {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM host_tags WHERE host_id = ? AND key = ?`, hostID, key)
+	res, err := checkedExec(ctx, r.db, `DELETE FROM host_tags WHERE host_id = ? AND key = ?`, hostID, key)
 	if err != nil {
 		return false, fmt.Errorf("host_tags: delete: %w", err)
 	}
@@ -156,7 +157,7 @@ func (r *HostAnnotationRepo) DeleteTagOnHosts(ctx context.Context, projectID str
 func (r *HostAnnotationRepo) onHosts(ctx context.Context, projectID string, hostIDs []string,
 	fn func(tx *sql.Tx, in string, ids []any) (int64, error),
 ) (int64, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return 0, fmt.Errorf("host_tags: bulk: %w", err)
 	}
@@ -224,11 +225,15 @@ type TagFilter struct {
 // tagFilterSQL is the WHERE fragment (starting with " AND", or empty)
 // that keeps the hosts rows carrying every tag in tags, and its args.
 // One EXISTS per tag, so several tags mean all of them (AND).
-func tagFilterSQL(tags []TagFilter) (string, []any) {
+func tagFilterSQL(tags []TagFilter) (string, []any) { return tagsOfHostSQL("hosts.id", tags) }
+
+// tagsOfHostSQL is tagFilterSQL for a row that has the host's id in the column
+// host.
+func tagsOfHostSQL(host string, tags []TagFilter) (string, []any) {
 	var b strings.Builder
 	args := make([]any, 0, 2*len(tags))
 	for _, t := range tags {
-		b.WriteString(` AND EXISTS (SELECT 1 FROM host_tags ht WHERE ht.host_id = hosts.id AND ht.key = ?`)
+		b.WriteString(` AND EXISTS (SELECT 1 FROM host_tags ht WHERE ht.host_id = ` + host + ` AND ht.key = ?`)
 		args = append(args, t.Key)
 		if t.Value != "" {
 			b.WriteString(` AND ht.value = ?`)

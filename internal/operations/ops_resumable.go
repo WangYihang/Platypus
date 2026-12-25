@@ -157,23 +157,23 @@ func resumableAudit(action string) *AuditSpec {
 }
 
 func (s *Service) registerResumable() {
-	s.ListResumableJobs = define(s, Spec{Name: "list_resumable_jobs", Action: authz.HostsRead}, s.listResumableJobs)
-	s.GetResumableJob = define(s, Spec{Name: "get_resumable_job", Action: authz.HostsRead}, s.getResumableJob)
+	s.ListResumableJobs = define(s, Spec{Name: "list_resumable_jobs", Action: authz.HostsRead, Reach: ReachRefused}, s.listResumableJobs)
+	s.GetResumableJob = define(s, Spec{Name: "get_resumable_job", Action: authz.HostsRead, Reach: ReachHost}, s.getResumableJob)
 	s.StartResumableJob = define(s, Spec{
-		Name: "start_resumable_job", Action: authz.RPCInvoke, HostUser: HostUserReport, SideEffect: Destructive, RateLimited: true,
+		Name: "start_resumable_job", Action: authz.RPCInvoke, Reach: ReachRefused, HostUser: HostUserReport, SideEffect: Destructive, RateLimited: true,
 		Audit: resumableAudit("resumable_job.start"),
 	}, s.startResumableJob)
 	s.CancelResumableJob = define(s, Spec{
-		Name: "cancel_resumable_job", Action: authz.RPCInvoke, HostUser: HostUserNoHost, SideEffect: Destructive,
+		Name: "cancel_resumable_job", Action: authz.RPCInvoke, Reach: ReachHost, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: resumableAudit("resumable_job.cancel"),
 	}, s.cancelResumableJob)
-	s.ListResumableSchedules = define(s, Spec{Name: "list_resumable_schedules", Action: authz.HostsRead}, s.listResumableSchedules)
+	s.ListResumableSchedules = define(s, Spec{Name: "list_resumable_schedules", Action: authz.HostsRead, Reach: ReachRefused}, s.listResumableSchedules)
 	s.CreateResumableSchedule = define(s, Spec{
-		Name: "create_resumable_schedule", Action: authz.RPCInvoke, HostUser: HostUserReport, SideEffect: Additive,
+		Name: "create_resumable_schedule", Action: authz.RPCInvoke, Reach: ReachRefused, HostUser: HostUserReport, SideEffect: Additive,
 		Audit: resumableAudit("resumable_schedule.create"),
 	}, s.createResumableSchedule)
 	s.DeleteResumableSchedule = define(s, Spec{
-		Name: "delete_resumable_schedule", Action: authz.RPCInvoke, HostUser: HostUserNoHost, SideEffect: Destructive,
+		Name: "delete_resumable_schedule", Action: authz.RPCInvoke, Reach: ReachHost, HostUser: HostUserNoHost, SideEffect: Destructive,
 		Audit: resumableAudit("resumable_schedule.delete"),
 	}, s.deleteResumableSchedule)
 }
@@ -251,6 +251,7 @@ func (s *Service) agentInProject(ctx context.Context, c *Call, agentID string) (
 	res := c.Resource
 	res.NameAgent = true
 	h, err := s.db.Hosts().GetByAgentID(ctx, agentID)
+	h, err = s.reachable(ctx, c, h, err)
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
 		res.Hosts = []authz.Host{{AgentID: agentID}}
@@ -259,11 +260,11 @@ func (s *Service) agentInProject(ctx context.Context, c *Call, agentID string) (
 	default:
 		res.Hosts = []authz.Host{{ID: h.ID, ProjectID: h.ProjectID, AgentID: h.AgentID}}
 	}
-	as, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res)
+	may, err := s.authz.Authorize(ctx, &c.Caller.Principal, c.Spec.Action, res)
 	if err != nil {
 		return nil, refuse(fromAuthz(err))
 	}
-	c.Host, c.Resource, c.As = h, res, as
+	c.Host, c.Resource, c.As, c.reach, c.askedReach = h, res, may.As, may.Hosts, true
 	return h, nil
 }
 

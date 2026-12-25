@@ -122,16 +122,16 @@ type DispatchResult struct {
 
 func (s *Service) registerSessions() {
 	s.ListSessions = define(s, Spec{
-		Name: "list_sessions", Action: authz.HostsRead,
+		Name: "list_sessions", Action: authz.HostsRead, Reach: ReachRefused,
 	}, s.listSessions)
 	s.ListHostSessions = define(s, Spec{
-		Name: "list_host_sessions", Action: authz.HostsRead,
+		Name: "list_host_sessions", Action: authz.HostsRead, Reach: ReachHost,
 	}, s.listHostSessions)
 	s.SessionStats = define(s, Spec{
-		Name: "session_stats", Action: authz.HostsRead,
+		Name: "session_stats", Action: authz.HostsRead, Reach: ReachRefused,
 	}, s.sessionStats)
 	s.Dispatch = define(s, Spec{
-		Name: "dispatch", Action: authz.HostsExec, HostUser: HostUserRuns, SideEffect: Destructive,
+		Name: "dispatch", Action: authz.HostsExec, Reach: ReachRefused, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategoryCommand, Action: "command.dispatch", Target: TargetProject},
 	}, s.dispatch)
 }

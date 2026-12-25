@@ -85,7 +85,7 @@ type HostReplaced struct {
 
 func (s *Service) registerHostConflicts() {
 	s.ReplaceHost = define(s, Spec{
-		Name: "replace_host", Action: authz.HostsManage, SideEffect: Destructive, Audit: hostAudit("host.replace"),
+		Name: "replace_host", Action: authz.HostsManage, Reach: ReachHost, SideEffect: Destructive, Audit: hostAudit("host.replace"),
 	}, s.replaceHost)
 }
 

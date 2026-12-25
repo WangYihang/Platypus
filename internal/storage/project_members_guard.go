@@ -14,25 +14,26 @@ var ErrLastProjectAdmin = errors.New("storage: the project's last admin")
 
 // A project's admins are its members whose role holds the admin
 // permission the caller names (projects:settings), and whose membership has
-// no end: so none has to be found when one ends. SetMemberKeepAdmin
+// no end and no limit to chosen hosts, with which the permission does not
+// count: so none has to be found when one ends. SetMemberKeepAdmin
 // and RemoveMemberKeepAdmin check and write in one write transaction,
 // which holds the database's write lock on both backends, so two
 // concurrent changes cannot each remove "the other" admin.
 
 // SetMemberKeepAdmin adds userID with m, or changes their role and end, unless
-// that demotes the project's last admin or gives them an end
+// that demotes the project's last admin or gives them an end or a limit
 // (ErrLastProjectAdmin).
 func (r *ProjectRepo) SetMemberKeepAdmin(ctx context.Context, userID string, m Membership, adminPerm string) error {
 	var lasting user.Role
-	if m.EndsAt.IsZero() {
+	if m.EndsAt.IsZero() && len(m.Hosts) == 0 {
 		lasting = m.Role
 	}
 	return r.keepAdmin(ctx, m.ProjectID, userID, adminPerm, lasting, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO project_members (project_id, user_id, role, ends_at)
-			VALUES (?, ?, ?, ?)
-			ON CONFLICT (project_id, user_id) DO UPDATE SET role = excluded.role, ends_at = excluded.ends_at`,
-			m.ProjectID, userID, string(m.Role), endMillis(m.EndsAt))
+			INSERT INTO project_members (project_id, user_id, role, ends_at, host_tags)
+			VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT (project_id, user_id) DO UPDATE SET role = excluded.role, ends_at = excluded.ends_at, host_tags = excluded.host_tags`,
+			m.ProjectID, userID, string(m.Role), endMillis(m.EndsAt), m.Hosts.column())
 		return err
 	})
 }
@@ -83,7 +84,7 @@ func (r *ProjectRepo) keepAdmin(ctx context.Context, projectID, userID, adminPer
 
 const lastingAdmins = `SELECT COUNT(*) FROM project_members m
 	JOIN role_permissions rp ON rp.role_slug = m.role
-	WHERE m.project_id = ? AND rp.perm_slug = ? AND m.ends_at = 0`
+	WHERE m.project_id = ? AND rp.perm_slug = ? AND m.ends_at = 0 AND m.host_tags = ''`
 
 // lastAdmin reports whether userID is projectID's only admin.
 func lastAdmin(ctx context.Context, tx *sql.Tx, projectID, userID, adminPerm string) (bool, error) {
@@ -102,11 +103,11 @@ func keepProjectAdmins(ctx context.Context, tx *sql.Tx, role, adminPerm string) 
 	n, err := txCount(ctx, tx, `
 		SELECT COUNT(*) FROM project_members m
 		JOIN role_permissions rp ON rp.role_slug = m.role
-		WHERE m.role = ? AND rp.perm_slug = ? AND m.ends_at = 0
+		WHERE m.role = ? AND rp.perm_slug = ? AND m.ends_at = 0 AND m.host_tags = ''
 		  AND NOT EXISTS (
 		    SELECT 1 FROM project_members m2
 		    JOIN role_permissions rp2 ON rp2.role_slug = m2.role
-		    WHERE m2.project_id = m.project_id AND rp2.perm_slug = ? AND m2.role <> ? AND m2.ends_at = 0
+		    WHERE m2.project_id = m.project_id AND rp2.perm_slug = ? AND m2.role <> ? AND m2.ends_at = 0 AND m2.host_tags = ''
 		  )`, role, adminPerm, adminPerm, role)
 	if err == nil && n > 0 {
 		return ErrLastProjectAdmin

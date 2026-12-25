@@ -54,6 +54,8 @@ type accessServer struct {
 type accessProject struct {
 	id   string
 	host *storage.Host
+	// mark is in the ids and names of its objects.
+	mark string
 	// objects are the ids of its objects, by the part of the route that
 	// names them: "alerts/:id".
 	objects map[string]string
@@ -126,7 +128,7 @@ func (s *accessServer) newProject(t *testing.T, slug string) *accessProject {
 		ProjectID: p.ID, MachineID: "m-" + slug, Hostname: "host-" + slug, OS: "linux", AgentID: "agent-" + slug, SeenAt: time.Now().UTC(),
 	})
 	must(t, err)
-	return &accessProject{id: p.ID, host: h, objects: map[string]string{}}
+	return &accessProject{id: p.ID, host: h, mark: p.ID, objects: map[string]string{}}
 }
 
 // addObjects gives p one object of each kind that a route can name.
@@ -135,19 +137,24 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	ctx, now := t.Context(), time.Now().UTC()
 	agent, ms, future := p.host.AgentID, now.UnixMilli(), now.Add(time.Hour)
 	o := p.objects
+	own, people := "own ", p.mark
+	if p.mark != p.id { // the second host of a project, which its people are not about
+		own, people = p.mark+"-", "second"
+	}
 	id := func(route string) string {
-		o[route] = strings.ReplaceAll(strings.Split(route, "/")[0], "_", "-") + "-of-" + p.id
+		o[route] = strings.ReplaceAll(strings.Split(route, "/")[0], "_", "-") + "-of-" + p.mark
 		return o[route]
 	}
 	o["agents/:agent_id"], o["hosts/:hid"], o["machines/:hid"] = agent, p.host.ID, p.host.ID
 	o["plugins/:plugin_id"] = "org.example.plugin"
 
-	member := &user.User{ID: id("members/:uid"), Username: "member-" + p.id, Role: user.RoleViewer, PasswordHash: storagetest.PasswordHash(), CreatedAt: now}
+	member := &user.User{ID: "members-of-" + people, Username: "member-" + people, Role: user.RoleViewer, PasswordHash: storagetest.PasswordHash(), CreatedAt: now}
+	o["members/:uid"] = member.ID
 	must(t, s.db.Users().Create(ctx, member))
 	must(t, s.db.Projects().AddMember(ctx, p.id, member.ID, user.RoleViewer))
 
 	must(t, s.db.TerminalRecordings().Create(ctx, &storage.TerminalRecording{
-		ID: id("recordings/:id"), ProjectID: p.id, HostID: p.host.ID, AgentID: agent, UserID: s.root.ID, Title: "secret title",
+		ID: id("recordings/:id"), ProjectID: p.id, HostID: p.host.ID, AgentID: agent, UserID: s.root.ID, Title: "secret title " + p.mark,
 		Status: storage.RecordingStatusCompleted, StartedAt: now,
 	}))
 	must(t, s.db.FileTransfers().Create(ctx, &storage.FileTransfer{
@@ -174,13 +181,13 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	must(t, s.db.BulkTasks().Create(ctx, &upgrade, "", []*storage.BulkTaskHost{{HostID: p.host.ID, AgentID: agent, Hostname: p.host.Hostname, State: storage.BulkQueued}}))
 
 	// The client refuses this address, so a test message goes nowhere.
-	channel := &storage.AlertChannel{ProjectID: p.id, Name: "own channel", Kind: "json", Target: "127.0.0.1", Enabled: true}
+	channel := &storage.AlertChannel{ProjectID: p.id, Name: own + "channel", Kind: "json", Target: "127.0.0.1", Enabled: true}
 	must(t, s.db.Alerts().CreateChannel(ctx, channel, storage.ChannelSettings{"url": "https://127.0.0.1/hook"}, 20, s.root.ID, now))
 	o["alert_channels/:id"] = channel.ID
-	rule := &storage.AlertRule{ID: id("alert_rules/:id"), ProjectID: p.id, Kind: "host_offline", Name: "own rule", Enabled: true, Severity: "low", Params: "{}"}
+	rule := &storage.AlertRule{ID: id("alert_rules/:id"), ProjectID: p.id, Kind: "host_offline", Name: own + "rule", Enabled: true, Severity: "low", Params: "{}"}
 	must(t, s.db.Alerts().CreateRule(ctx, rule, []string{channel.ID}, 100, s.root.ID, now))
 	must(t, s.db.Alerts().Apply(ctx, storage.AlertChanges{Raise: []storage.AlertRaise{{
-		Rule: rule, HostID: p.host.ID, Hostname: p.host.Hostname, Subject: "x", Severity: "low", Title: "gone",
+		Rule: rule, HostID: p.host.ID, Hostname: p.host.Hostname, Subject: p.mark, Severity: "low", Title: "gone",
 	}}}, now))
 	delivery, err := s.db.Alerts().ClaimDelivery(ctx, channel.ID, 0, nil, future)
 	must(t, err)
@@ -195,28 +202,28 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID
-	comment := &storage.AlertComment{AlertID: raised[0].ID, UserID: s.root.ID, Body: "own comment"}
+	comment := &storage.AlertComment{AlertID: raised[0].ID, UserID: s.root.ID, Body: own + "comment"}
 	must(t, s.db.Alerts().AddComment(ctx, comment, 100, now))
 	o["comments/:cid"] = comment.ID
 	tunnel := &storage.Tunnel{ID: id("tunnels/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: member.ID, Mode: "ports", CodeHash: "x", CodeExpiresAtMs: future.UnixMilli(), CreatedAtMs: ms}
 	must(t, s.db.Tunnels().Create(ctx, tunnel))
 	_, err = s.db.Tunnels().Connect(ctx, tunnel.ID, "x", now)
 	must(t, err)
-	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
+	inspection := &storage.Inspection{ProjectID: p.id, Name: own + "inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
 	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
 	o["inspections/:id"] = inspection.ID
-	script := &storage.Script{ProjectID: p.id, Name: "own script", Text: "true", Interpreter: "sh", TimeoutSec: 60, UpdatedBy: s.root.ID}
+	script := &storage.Script{ProjectID: p.id, Name: own + "script", Text: "true", Interpreter: "sh", TimeoutSec: 60, UpdatedBy: s.root.ID}
 	must(t, s.db.Scripts().Create(ctx, script, 100, now))
 	o["scripts/:id"] = script.ID
-	check := &storage.BackupCheck{ProjectID: p.id, Name: "own check", Path: "/backup/*", MaxAgeSec: 3600}
+	check := &storage.BackupCheck{ProjectID: p.id, Name: own + "check", Path: "/backup/*", MaxAgeSec: 3600}
 	must(t, s.db.Backups().Save(ctx, check))
 	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID
-	container := &storage.Container{Runtime: "docker", ID: fmt.Sprintf("%x", sha256.Sum256([]byte(p.id))), Name: "own", State: "running"}
+	container := &storage.Container{Runtime: "docker", ID: fmt.Sprintf("%x", sha256.Sum256([]byte(p.mark))), Name: own + "container", State: "running"}
 	must(t, s.db.Containers().Save(ctx, &storage.HostSnapshot{HostID: p.host.ID, ProjectID: p.id, CollectedAtUnix: 1, Payload: []byte(`{"states":{},"runtimes":[]}`), ContentHash: "h"},
 		[]*storage.Container{container}, nil, nil))
 	o["containers/:cid"] = container.ID
 	changed := &storage.FileVersion{
-		HostID: p.host.ID, ProjectID: p.id, Path: "/etc/hosts", Severity: "low", SeenAt: 1, Change: storage.ChangeChanged, Review: storage.FileOpen, StateHash: "s",
+		HostID: p.host.ID, ProjectID: p.id, Path: "/etc/" + p.mark, Severity: "low", SeenAt: 1, Change: storage.ChangeChanged, Review: storage.FileOpen, StateHash: "s",
 		State: storage.FileState{Type: storage.FileTypeFile},
 	}
 	must(t, s.db.FileIntegrity().Scan(ctx, p.host.ID, func(*storage.FileScanTx, *storage.HostSnapshot, []*storage.WatchedFile) (*storage.FileScan, error) {
@@ -237,9 +244,9 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 		DownloadID: id("install-artifacts/:did"), SecretHash: sum[:], ProjectID: p.id, IssuedByUser: s.root.ID, IssuedAt: now, ExpiresAt: future, MaxUses: 1, PATTTLSeconds: 60, PATMaxUses: 1, ServerEndpoint: "server.example:443",
 	}))
 	must(t, s.db.EnrollmentPresets().Create(ctx, &storage.EnrollmentPreset{
-		PresetID: id("enrollment-presets/:rid"), ProjectID: p.id, Name: "own preset", CreatedByUser: s.root.ID, CreatedAt: now, UpdatedAt: now,
+		PresetID: id("enrollment-presets/:rid"), ProjectID: p.id, Name: own + "preset", CreatedByUser: s.root.ID, CreatedAt: now, UpdatedAt: now,
 	}))
-	secret, err := s.db.ProjectSecrets().Create(ctx, p.id, "own-secret", "", s.root.ID, []byte("hidden"))
+	secret, err := s.db.ProjectSecrets().Create(ctx, p.id, own+"secret", "", s.root.ID, []byte("hidden"))
 	must(t, err)
 	o["secrets/:sid"] = secret.SecretID
 
@@ -272,7 +279,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	o["network-machines/:mac"] = mac
 
 	// Its author may delete a report, so that is nobody who calls.
-	w := s.do(http.MethodPost, "/api/v1/projects/"+p.id+"/hosts/"+p.host.ID+"/reports", s.session(t, "author-"+p.id, "admin", p.id, "admin"), "{}")
+	w := s.do(http.MethodPost, "/api/v1/projects/"+p.id+"/hosts/"+p.host.ID+"/reports", s.session(t, "author-"+people, "admin", p.id, "admin"), "{}")
 	var report struct{ ID string }
 	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || report.ID == "" {
 		t.Fatalf("report: %d %s", w.Code, w.Body)

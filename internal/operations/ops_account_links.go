@@ -89,22 +89,22 @@ const (
 )
 
 func (s *Service) registerAccountLinks() {
-	s.ListAccountLinks = define(s, Spec{Name: "list_account_links", Action: authz.AdminUsers}, s.listAccountLinks)
+	s.ListAccountLinks = define(s, Spec{Name: "list_account_links", Action: authz.AdminUsers, Reach: ReachNoHosts}, s.listAccountLinks)
 	s.CreateInvitation = define(s, Spec{
-		Name: "create_invitation", Action: authz.AdminUsers, SideEffect: Additive, Audit: userAudit("user.invite"),
+		Name: "create_invitation", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Additive, Audit: userAudit("user.invite"),
 	}, s.createInvitation)
 	s.CreatePasswordLink = define(s, Spec{
-		Name: "create_password_link", Action: authz.AdminUsers, SideEffect: Additive, Audit: userAudit("user.password_link"),
+		Name: "create_password_link", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Additive, Audit: userAudit("user.password_link"),
 	}, s.createPasswordLink)
 	s.DeleteAccountLink = define(s, Spec{
-		Name: "delete_account_link", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.link_delete"),
+		Name: "delete_account_link", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.link_delete"),
 	}, s.deleteAccountLink)
-	s.LookAtLink = define(s, Spec{Name: "look_at_account_link", Action: authz.Public}, s.lookAtLink)
+	s.LookAtLink = define(s, Spec{Name: "look_at_account_link", Action: authz.Public, Reach: ReachNoHosts}, s.lookAtLink)
 	s.UseInvitation = define(s, Spec{
-		Name: "use_invitation", Action: authz.Public, SideEffect: Additive, Audit: userAudit("user.create"),
+		Name: "use_invitation", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: userAudit("user.create"),
 	}, s.useInvitation)
 	s.UsePasswordLink = define(s, Spec{
-		Name: "use_password_link", Action: authz.Public, SideEffect: Destructive, Audit: userAudit("user.update"),
+		Name: "use_password_link", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.update"),
 	}, s.usePasswordLink)
 }
 

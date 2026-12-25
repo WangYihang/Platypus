@@ -225,11 +225,11 @@ func TestAgentCannotBecomeTheUser(t *testing.T) {
 // submitAs is submit for somebody who works as the user as.
 func (s *bulkServer) submitAs(t *testing.T, caller *Caller, as string, hosts ...*storage.Host) *storage.BulkTask {
 	t.Helper()
-	user, err := s.svc.asInProject(t.Context(), caller, authz.HostsExec, "A")
-	if err != nil || user.Name() != as {
-		t.Fatalf("as %q, %v", user.Name(), err)
+	may, err := s.svc.accessInProject(t.Context(), caller, authz.HostsExec, "A")
+	if err != nil || may.As.Name() != as {
+		t.Fatalf("as %q, %v", may.As.Name(), err)
 	}
-	c := &Call{Spec: &Spec{HostUser: HostUserRuns}, As: user, Caller: caller, Hosts: hosts, Resource: authz.Resource{ProjectID: "A"}}
+	c := &Call{Spec: &Spec{HostUser: HostUserRuns}, As: may.As, Caller: caller, Hosts: hosts, Resource: authz.Resource{ProjectID: "A"}}
 	task, err := s.svc.createBulkExec(context.Background(), c, &BulkExecRequest{Project: "A", MaxConcurrency: 1, Command: "id"}, uint32(DefaultExecTimeout.Milliseconds()))
 	if err != nil {
 		t.Fatal(err)

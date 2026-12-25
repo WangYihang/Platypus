@@ -26,7 +26,7 @@ type HostSummary struct {
 }
 
 func (s *Service) registerHostSummary() {
-	s.HostSummary = define(s, Spec{Name: "host_summary", Action: authz.HostsRead}, s.hostSummary)
+	s.HostSummary = define(s, Spec{Name: "host_summary", Action: authz.HostsRead, Reach: ReachRefused}, s.hostSummary)
 }
 
 func (s *Service) hostSummary(ctx context.Context, _ *Call, req *ProjectRequest) (*HostSummary, error) {

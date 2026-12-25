@@ -110,7 +110,7 @@ type HostWorkList struct {
 }
 
 func (s *Service) registerHostWork() {
-	s.ListHostWork = define(s, Spec{Name: "list_host_work", Action: seeHostWork, Audit: &AuditSpec{
+	s.ListHostWork = define(s, Spec{Name: "list_host_work", Action: seeHostWork, Reach: ReachHost, Audit: &AuditSpec{
 		Category: storage.CategorySession, Action: "host.work", Reads: true,
 	}}, s.listHostWork)
 }

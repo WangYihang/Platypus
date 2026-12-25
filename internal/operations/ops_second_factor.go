@@ -66,7 +66,7 @@ type RecoveryCodes struct {
 
 func (s *Service) registerSecondFactor() {
 	own := func(name string, effect SideEffect, audit string) Spec {
-		spec := Spec{Name: name, Action: authz.ManageSecondFactor, SideEffect: effect}
+		spec := Spec{Name: name, Action: authz.ManageSecondFactor, Reach: ReachNoHosts, SideEffect: effect}
 		if audit != "" {
 			spec.Audit = authAudit(audit)
 		}

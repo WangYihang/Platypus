@@ -174,7 +174,7 @@ func enrollAudit(action string) *AuditSpec {
 
 func (s *Service) registerEnrollment() {
 	enroll := func(name string, se SideEffect, audit string) Spec {
-		sp := Spec{Name: name, Action: authz.HostsEnroll, SideEffect: se}
+		sp := Spec{Name: name, Action: authz.HostsEnroll, Reach: ReachRefused, SideEffect: se}
 		if audit != "" {
 			sp.Audit = enrollAudit(audit)
 		}

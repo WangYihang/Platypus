@@ -139,23 +139,27 @@ type HostListNotifier struct {
 }
 
 // ProjectReadCheck decides whether a principal holds permission
-// action in a project, for the /notify events about it;
-// NotifyVisibility in production.
-type ProjectReadCheck func(ctx context.Context, p *Principal, projectID string, action authz.Action) bool
+// action on what scope, one with a project, is about, for the /notify
+// events; NotifyVisibility in production.
+type ProjectReadCheck func(ctx context.Context, p *Principal, scope NotifyScope, action authz.Action) bool
 
 // NotifyVisibility is the production ProjectReadCheck: authz's
-// visibility answer for one project (authz.CanSeeProject), with the
+// visibility answer (authz.CanSee), with the
 // principal's token scopes bound as on any REST call. A nil principal,
 // or one bound to another project, sees nothing.
 func NotifyVisibility(db *storage.DB) ProjectReadCheck {
 	a := authz.New(db)
-	return func(ctx context.Context, p *Principal, projectID string, action authz.Action) bool {
-		if p == nil || (p.ProjectID != "" && p.ProjectID != projectID) {
+	return func(ctx context.Context, p *Principal, scope NotifyScope, action authz.Action) bool {
+		if p == nil || (p.ProjectID != "" && p.ProjectID != scope.projectID) {
 			return false
 		}
 		ap := authzPrincipal(p)
 		ap.BindScopes(true)
-		return a.CanSeeProject(ctx, &ap, action, projectID)
+		res := authz.Resource{ProjectID: scope.projectID}
+		if scope.hostID != "" {
+			res.Hosts = []authz.Host{{ID: scope.hostID, ProjectID: scope.projectID}}
+		}
+		return a.CanSee(ctx, &ap, action, res, scope.allHosts)
 	}
 }
 

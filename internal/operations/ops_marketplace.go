@@ -76,11 +76,11 @@ type MarketplaceRefreshed struct {
 }
 
 func (s *Service) registerMarketplace() {
-	s.SearchMarketplace = define(s, Spec{Name: "search_marketplace", Action: authz.Authenticated}, s.searchMarketplace)
-	s.MarketplaceVersions = define(s, Spec{Name: "marketplace_versions", Action: authz.Authenticated}, s.marketplaceVersions)
-	s.MarketplaceStatus = define(s, Spec{Name: "marketplace_status", Action: authz.Authenticated}, s.marketplaceStatus)
+	s.SearchMarketplace = define(s, Spec{Name: "search_marketplace", Action: authz.Authenticated, Reach: ReachNoHosts}, s.searchMarketplace)
+	s.MarketplaceVersions = define(s, Spec{Name: "marketplace_versions", Action: authz.Authenticated, Reach: ReachNoHosts}, s.marketplaceVersions)
+	s.MarketplaceStatus = define(s, Spec{Name: "marketplace_status", Action: authz.Authenticated, Reach: ReachNoHosts}, s.marketplaceStatus)
 	s.RefreshMarketplace = define(s, Spec{
-		Name: "refresh_marketplace", Action: authz.PluginsManage, SideEffect: Additive,
+		Name: "refresh_marketplace", Action: authz.PluginsManage, Reach: ReachRefused, SideEffect: Additive,
 		Audit: &AuditSpec{Category: storage.CategoryServer, Action: "marketplace.refresh"},
 	}, s.refreshMarketplace)
 }

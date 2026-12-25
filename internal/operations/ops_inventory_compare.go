@@ -159,17 +159,20 @@ func (s *Service) registerInventoryCompare() {
 	s.CompareHosts = define(s, Spec{
 		Name:   "compare_hosts",
 		Action: authz.InventoryRead,
+		Reach:  ReachRefused,
 		Audit:  &AuditSpec{Category: storage.CategoryProject, Action: "inventory.compare"},
 	}, s.compareHosts(false))
 	s.ExportHostComparison = define(s, Spec{
 		Name:        "export_host_comparison",
 		Action:      authz.InventoryRead,
+		Reach:       ReachRefused,
 		RateLimited: true,
 		Audit:       &AuditSpec{Category: storage.CategoryProject, Action: "inventory.compare.export"},
 	}, s.compareHosts(true))
 	s.ReadHostLists = define(s, Spec{
 		Name:        "read_host_lists",
 		Action:      authz.RPCInvoke,
+		Reach:       ReachRefused,
 		HostUser:    HostUserReport,
 		SideEffect:  Additive,
 		RateLimited: true,
