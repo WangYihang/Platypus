@@ -6,6 +6,48 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: Unreleased
+    slug: next
+    en:
+      new:
+        - "[See how a new host is prepared](docs/hosts.md#a-new-host): which parts are ready, the current step and the time left. A terminal that you open too early waits and goes on by itself."
+        - "[The big screen](docs/big-screen.md) shows a project in large numbers. A [display on a wall](docs/big-screen.md#a-display-on-a-wall) opens it with a link and does not sign in."
+        - "[Channels for all projects](docs/alerts.md#for-all-projects): one place for the hosts, events and alerts of the whole server, with every kind of service."
+        - "[Messages about a host](docs/alerts.md#hosts-online-and-offline) that goes offline or comes back say what is known of it: a full disk, failed services, open alerts, what was done before. You can write [a template of your own](docs/alerts.md#a-template-of-your-own)."
+        - "Each [channel](docs/alerts.md#channels) has a time zone."
+        - "The [project overview](docs/hosts.md#the-project-overview) lists each place beside the map, those with a problem first."
+        - "The [log of the agent and of each plugin](docs/observability.md#agent-log-forwarding) is in the panel at the bottom, beside the terminals."
+        - "A server with hundreds of hosts [stops within its grace period](docs/upgrading.md#what-the-server-does-on-sigterm)."
+      upgrade:
+        - "If you use `--feishu-webhook`: that bot is gone, and its group gets no messages until you add a channel once under Admin → Server channels. [The steps](docs/notifications.md#move-to-a-channel)."
+        - "Back up first: v2.2.0 cannot use the database afterwards. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
+        - "With several replicas, [stop them all first](docs/upgrading.md#from-v220-to-v230): this release cannot run beside v2.2.0."
+        - "The agents go on working as they are."
+      breaking:
+        - "`--feishu-webhook` with its file and secret, `--notify-language`, `--notify-title-template` and `--notify-body-template` do nothing any more. The server starts with them and warns."
+        - "In the API, the time zone of a weekly summary is `time_zone` of the channel. `weekly_summary.time_zone` is refused."
+        - "The log of a plugin needs the permission `hosts:logs`. `plugins:read` no longer gives it."
+        - "To switch on messages about hosts online and offline in a channel also needs `hosts:read` and `inventory:read`."
+    zh:
+      new:
+        - "[查看新主机的准备过程](docs/hosts.md#a-new-host)：哪些部分已经就绪、当前步骤和剩余时间。提前打开的终端会等待，就绪后自动继续。"
+        - "[大屏](docs/big-screen.md)用大号数字显示一个项目。[墙上的大屏](docs/big-screen.md#a-display-on-a-wall)通过链接打开，不需要登录。"
+        - "[用于所有项目的渠道](docs/alerts.md#for-all-projects)：在一个地方接收整个服务端的主机、事件和告警消息，支持所有种类的服务。"
+        - "[主机离线或恢复时的消息](docs/alerts.md#hosts-online-and-offline)会说明已知的情况：磁盘已满、失败的服务、未结束的告警，以及此前的操作。也可以编写[自己的模板](docs/alerts.md#a-template-of-your-own)。"
+        - "每个[渠道](docs/alerts.md#channels)都有自己的时区。"
+        - "[项目概览](docs/hosts.md#the-project-overview)在地图旁列出每个地点，有问题的排在前面。"
+        - "[agent 和每个插件的日志](docs/observability.md#agent-log-forwarding)移到了底部面板，与终端并列。"
+        - "连接数百台主机的服务端，[能在规定时间内停止](docs/upgrading.md#what-the-server-does-on-sigterm)。"
+      upgrade:
+        - "如果设置了 `--feishu-webhook`：这个机器人已移除，在“管理 → 服务端渠道”里添加一次渠道之前，那个群收不到消息。见[操作步骤](docs/notifications.md#move-to-a-channel)。"
+        - "请先备份：升级后 v2.2.0 不能再使用这个数据库。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自己导出数据库。"
+        - "有多个副本时，请[先全部停止](docs/upgrading.md#from-v220-to-v230)：此版本不能和 v2.2.0 同时运行。"
+        - "已有的 agent 可以继续使用。"
+      breaking:
+        - "`--feishu-webhook` 及其文件和密钥设置、`--notify-language`、`--notify-title-template` 和 `--notify-body-template` 不再起作用。保留它们时服务端仍能启动，并会给出警告。"
+        - "在 API 里，每周摘要的时区改为渠道的 `time_zone`，`weekly_summary.time_zone` 会被拒绝。"
+        - "读取插件日志需要 `hosts:logs` 权限，只有 `plugins:read` 不再够用。"
+        - "在渠道里开启主机上线和离线的通知，还需要 `hosts:read` 和 `inventory:read` 权限。"
   - heading: v2.2.0
     slug: v2.2.0
     en:

@@ -5,6 +5,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Upgrading (v2.3.0)
+
+- **Not a rolling upgrade**: migrations 000142 and 000144 are contract migrations. With several replicas, stop those of v2.2.0 first. To go back, restore the
+  backup. See [the guide](docs/upgrading.md#from-v220-to-v230).
+
 ### Added (v2.3.0)
 
 - (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a
