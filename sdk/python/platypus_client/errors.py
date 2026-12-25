@@ -87,6 +87,7 @@ class Timeout(ApiError): code = "timeout"
 class NoSpace(ApiError): code = "no_space"
 class SecondFactorRequired(ApiError): code = "second_factor_required"
 class SecondFactorSetupRequired(ApiError): code = "second_factor_setup_required"
+class DisplayEnded(ApiError): code = "display_ended"
 
 
 class Forbidden(ApiError):
