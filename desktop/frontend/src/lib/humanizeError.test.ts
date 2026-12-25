@@ -129,11 +129,16 @@ describe("humanizeError — by the server's code", () => {
         expect(humanizeError(full())).toBe("Conflict: a file scan is running already (job 7).");
     });
 
+    it("does not capitalise an address", () => {
+        expect(humanizeError(new ApiError(400, '{"error":"http:// is not allowed","code":"invalid_argument"}'))).toBe("http:// is not allowed");
+    });
+
     it("says it in Chinese by the code, and keeps a text without one", async () => {
         await setLanguage("zh-CN");
         try {
             expect(humanizeError(full())).toBe("已经有一个这样的任务在运行。");
             expect(humanizeError(new ApiError(400, '{"error":"name: at most 64 characters","code":"invalid_argument"}'))).toBe("Name: at most 64 characters");
+            expect(humanizeError(new ApiError(400, '{"error":"the URL must not contain a # part","code":"invalid_argument"}'))).toBe("URL 不能包含 # 部分");
         } finally {
             await setLanguage("en-US");
         }

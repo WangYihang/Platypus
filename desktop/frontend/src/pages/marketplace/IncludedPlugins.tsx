@@ -19,7 +19,7 @@ import { osName, runsOn } from "@/lib/os";
 import { useHost } from "@/lib/queries/hosts";
 import { useProjectsWhere } from "@/lib/useProjectsWhere";
 import PluginItem from "@/pages/host/PluginItem";
-import { pluginName } from "@/lib/pluginName";
+import { pluginAbout, pluginName } from "@/lib/pluginName";
 
 // IncludedPlugins are those that come with the server and that not every host gets. They
 // are here without a plugin index too.
@@ -29,7 +29,7 @@ export default function IncludedPlugins({ query }: { query: string }) {
     const projects = useProjectsWhere(useShell().projects, "plugins:manage");
     const { data = [] } = useQuery({ queryKey: ["system-plugins"], queryFn: listSystemPlugins });
     const wanted = query.trim().toLowerCase();
-    const plugins = data.filter((p) => p.optional && `${p.id} ${p.name} ${pluginName(p)} ${p.description ?? ""}`.toLowerCase().includes(wanted));
+    const plugins = data.filter((p) => p.optional && `${p.id} ${p.name} ${pluginName(p)} ${pluginAbout(p)}`.toLowerCase().includes(wanted));
     if (plugins.length === 0) return null;
     return (
         <Section title={t("plugins:included.title")}>
@@ -41,7 +41,7 @@ export default function IncludedPlugins({ query }: { query: string }) {
                         id={p.id}
                         name={pluginName(p)}
                         version={p.version}
-                        description={p.description}
+                        description={pluginAbout(p)}
                         capabilities={p.capabilities}
                         actions={projects.length > 0 && (
                             <Button size="sm" variant="outline" onClick={() => setPicked(p)}>

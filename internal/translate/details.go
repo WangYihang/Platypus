@@ -10,7 +10,7 @@ import (
 )
 
 // The details of problems, which internal/hostfacts writes in English and
-// stores without codes. Their forms are those of lib/detailText.ts of the web
+// stores without codes, and why the server refused something. Their forms are those of lib/detailText.ts of the web
 // UI: English and Chinese, with the values in the same order.
 // scripts/finding_texts copies them.
 //
@@ -29,13 +29,13 @@ type detailForm struct {
 
 // detailForms are tried in this order, so a form is before those that take more.
 var detailForms = func() []detailForm {
-	var forms struct{ Backups, Services, Hardware, Collectors, Around [][2]string }
+	var forms struct{ Backups, Services, Hardware, Collectors, Refusals, Around [][2]string }
 	if err := json.Unmarshal(detailsJSON, &forms); err != nil {
 		panic(fmt.Sprintf("translate: %v", err))
 	}
 	verb := regexp.MustCompile(`%[svwdt]`)
 	var out []detailForm
-	for _, f := range slices.Concat(forms.Backups, forms.Services, forms.Hardware, forms.Collectors, forms.Around) {
+	for _, f := range slices.Concat(forms.Backups, forms.Services, forms.Hardware, forms.Collectors, forms.Refusals, forms.Around) {
 		pattern := verb.ReplaceAllStringFunc(regexp.QuoteMeta(f[0]), func(v string) string { return detailValues[v] })
 		out = append(out, detailForm{f[0], regexp.MustCompile("^" + pattern + "$"), verb.FindAllString(f[0], -1), f[1]})
 	}

@@ -7,6 +7,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.2.0)
 
+- (ui) **A browser no longer offers to add a second server**, which its page may not
+  connect to. It says to open the address of the other server instead; the desktop app
+  still connects to several, and `Alt+1` to `Alt+9` belong to it.
+- (ui) **The keyboard is led back** after the command palette, the preview of a recording,
+  a remote desktop and *Show more*. The preview of a recording is a dialog now.
+- (ui) **More reasons in Chinese**: what a collection could not read, why a desktop or a
+  message of an alert channel failed, and what the two optional plugins do.
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
   for its messages, mails and tests. Existing channels stay English, and so does
   *Webhook (JSON)*. The server's Feishu bot stays Chinese; `--notify-language`

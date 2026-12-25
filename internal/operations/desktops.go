@@ -6,6 +6,7 @@ import (
 	"io"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -225,7 +226,7 @@ func (d *Desktop) end(err, host error) error {
 	case errors.As(err, &bad):
 		return &DesktopEnd{DesktopFailed, bad.Error()}
 	case errors.Is(err, rfb.ErrRefused):
-		return &DesktopEnd{DesktopRefused, err.Error()}
+		return &DesktopEnd{DesktopRefused, strings.TrimPrefix(err.Error(), rfb.ErrRefused.Error()+": ")}
 	case errors.As(err, &refusal):
 		return &DesktopEnd{DesktopUnreachable, refusal.Message}
 	case host == nil:

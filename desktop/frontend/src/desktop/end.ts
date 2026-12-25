@@ -1,4 +1,5 @@
 import { type TextKey, t } from "@/i18n";
+import { reasonText } from "@/lib/detailText";
 
 // The reasons that the server closes a desktop with (internal/operations/desktops.go).
 // A text of the desktop may follow after ": ".
@@ -22,5 +23,5 @@ export function endText(reason: string): string {
     const at = reason.indexOf(": ");
     const kind = at < 0 ? reason : reason.slice(0, at);
     if (!Object.hasOwn(ENDS, kind)) return t("desktop:end.cut");
-    return t(ENDS[kind]!, { text: at < 0 ? "" : reason.slice(at + 2) });
+    return t(ENDS[kind]!, { text: at < 0 ? "" : reasonText(reason.slice(at + 2)) });
 }
