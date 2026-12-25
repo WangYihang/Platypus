@@ -370,6 +370,28 @@ fn pages_miss_nothing_and_repeat_nothing() {
     }
 }
 
+// Each command may take ten seconds, and the server gives a page forty.
+#[test]
+fn a_page_has_three_commands_at_most() {
+    let commands = Fake {
+        answer: |_: &str, args: &[String]| match (args[0].as_str(), second(args)) {
+            ("info", _) => ok("\"1\" null"),
+            ("ps", _) | (_, "ls") => ok(&many(2).join("\n")),
+            _ => ok(&docs(args)),
+        },
+        asked: RefCell::default(),
+    };
+    let mut req = Request::default();
+    let mut counts = Vec::new();
+    while counts.len() < 4 {
+        req.cursor = collect(&docker_runs(), &commands, &req)
+            .unwrap()
+            .next_cursor;
+        counts.push(commands.asked.take().len());
+    }
+    assert_eq!(counts, [3, 2, 3, 2], "of docker, then of podman");
+}
+
 #[test]
 fn one_bad_container_does_not_hide_the_others() {
     let list = many(5);
@@ -566,11 +588,19 @@ fn docker_that_stops_meanwhile_is_not_started() {
         },
         asked: RefCell::default(),
     };
-    let page = collect(&Stopping(&host, &stopped), &commands, &Request::default()).unwrap();
-    let items = serde_json::to_value(&page.items).unwrap();
+    let host = Stopping(&host, &stopped);
+    let first = collect(&host, &commands, &Request::default()).unwrap();
+    let asked = commands.asked.borrow().len();
+    assert_eq!(asked, 4, "info, ps, inspect and --version");
+    let cursor = first.next_cursor;
+    let second = Request {
+        cursor,
+        ..Default::default()
+    };
+    let second = collect(&host, &commands, &second).unwrap();
+    let items = first.items.iter().chain(&second.items);
+    let items: Vec<_> = items.map(|i| serde_json::to_value(i).unwrap()).collect();
     let warnings: Vec<_> = items
-        .as_array()
-        .unwrap()
         .iter()
         .filter(|i| i["item"] == "warning")
         .map(|w| w["message"].as_str().unwrap())

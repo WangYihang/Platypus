@@ -25,6 +25,8 @@ type gatherLimits struct {
 	// budget is when no further page is asked for, which leaves the last
 	// one its time under Timeout.
 	budget time.Duration
+	// pageMS is the time for one page, 0 for what the plugin usually gets.
+	pageMS uint32
 }
 
 var defaultGatherLimits = gatherLimits{warnings: 2000, bytes: 32 << 20, pages: 400, budget: 75 * time.Second}
@@ -47,6 +49,10 @@ type gathered struct {
 	last string
 	// turn, if not nil, says which page comes after one, in place of the plugin.
 	turn func(next string, done bool) (string, bool)
+	// slow, if not nil, says which page comes after one that took all its time.
+	// Without it, that ends the collection with nothing.
+	slow     func() (string, bool)
+	answered bool // a page came
 	// seen are the items so far: what changes between two pages may come
 	// again.
 	seen         map[string]bool
@@ -144,7 +150,8 @@ func keep[T any](g *gathered, raw json.RawMessage, to *[]*T, limit int, what str
 
 // pageTimeoutMS is the time for one page. Windows can need more to go through
 // what it knows about updates, and answers in a single one. A page of containers
-// takes up to five commands, each of 10 seconds at most.
+// takes up to three commands, each of 10 seconds at most, and more when one
+// container cannot be read.
 func pageTimeoutMS(pluginID string) uint32 {
 	switch pluginID {
 	case PackageAuditWindowsPluginID:
@@ -163,12 +170,21 @@ func (g *gathered) gather(
 	g.seen, g.dropped = map[string]bool{}, map[string]int{}
 	// Items that a limit leaves out are remembered too.
 	tooMuch := ""
+	pageMS := cmp.Or(g.limits.pageMS, pageTimeoutMS(pluginID))
+	var tookLong error
 	stopped, err := walkPages("", g.limits.pages, g.limits.budget, func(cursor string) (string, bool, error) {
 		var raw json.RawMessage
 		req := map[string]any{"cursor": cursor, "max_items": gatherPageMaxItems, "max_bytes": pageMaxBytes}
-		if err := callPluginJSON(ctx, svc, agentID, pluginID, method, pageTimeoutMS(pluginID), req, &raw); err != nil {
+		began := time.Now()
+		if err := callPluginJSON(ctx, svc, agentID, pluginID, method, pageMS, req, &raw); err != nil {
+			if late := time.Since(began) >= time.Duration(pageMS)*time.Millisecond; late && g.slow != nil && ctx.Err() == nil {
+				tookLong = err
+				next, done := g.slow()
+				return next, done, nil
+			}
 			return "", false, oldPlugin(pluginID, err)
 		}
+		g.answered = true
 		pg, err := g.read(raw)
 		if err != nil {
 			return "", false, fmt.Errorf("decode %s: %w", method, err)
@@ -188,6 +204,9 @@ func (g *gathered) gather(
 		}
 		return pg.NextCursor, pg.Done, nil
 	})
+	if err == nil && !g.answered {
+		err = tookLong
+	}
 	if err != nil {
 		return err
 	}

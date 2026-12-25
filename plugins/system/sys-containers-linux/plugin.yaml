@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-containers-linux
 name: Containers (linux)
-version: 1.0.1
+version: 1.0.2
 author:
   name: Platypus
   email: dev@example.com

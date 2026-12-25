@@ -161,6 +161,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.2.0)
 
+- (containers) **A slow Docker no longer hides Podman**, or the other way round: a page of the collector
+  `sys-containers-linux` 1.0.2 has three commands at most, and a runtime that takes too long is named,
+  with what it had said before kept. The plugin still has to be signed and staged.
 - (files) An upload of several parts could fail when the agent confirmed a part very early.
   The old file stayed as it was.
 

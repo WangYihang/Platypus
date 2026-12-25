@@ -76,6 +76,21 @@ func (s *containersState) turn(next string, done bool) (string, bool) {
 	return next, done
 }
 
+// slow is gathered.slow: a runtime whose page took all its time is not asked again.
+func (s *containersState) slow() (string, bool) {
+	const why = "no answer in time"
+	name := containerRuntimes[s.turns.at]
+	if knows(s.audit.Runtimes, name) {
+		s.cover.Missing(fmt.Sprintf("the other containers and images of %s: %s", name, why))
+	} else {
+		s.tell(containers.Runtime{Runtime: name, Status: containers.StatusError, Message: why})
+	}
+	s.turns.taken, s.turns.over[s.turns.at] = true, true
+	next, done := s.turns.another()
+	s.last = cmp.Or(s.turns.kept(), s.last)
+	return next, done
+}
+
 func knows(told []containers.Runtime, name string) bool {
 	return slices.ContainsFunc(told, func(r containers.Runtime) bool { return r.Runtime == name })
 }
@@ -121,7 +136,7 @@ func collectContainers(
 		},
 		limits: limits,
 	}
-	s.gathered = gathered{cover: &s.audit.Coverage, limits: limits.gatherLimits, what: "containers and images", add: s.addItem, turn: s.turn}
+	s.gathered = gathered{cover: &s.audit.Coverage, limits: limits.gatherLimits, what: "containers and images", add: s.addItem, turn: s.turn, slow: s.slow}
 	if err := s.gather(ctx, svc, host.AgentID, pluginForOS(containersPlugins, host.OS), containersMethod, nil); err != nil {
 		return nil, err
 	}

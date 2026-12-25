@@ -63,3 +63,65 @@ func TestCollectContainers_InTurn(t *testing.T) {
 		t.Errorf("without time: %q, %q", told, missing)
 	}
 }
+
+// A runtime that takes all the time of a page hides nothing of the others, and
+// what it had said before stays.
+func TestCollectContainers_SlowRuntime(t *testing.T) {
+	db, host := newInventoryTestDB(t)
+	host.AgentID = "agent-slow"
+	slow := map[string]bool{}
+	svc := fakePluginAgent(t, host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		var req struct{ Cursor string }
+		_ = json.Unmarshal(pc.GetPayload(), &req)
+		at := struct {
+			Runtime int
+			Phase   string
+		}{Phase: "Containers"}
+		_ = json.Unmarshal([]byte(req.Cursor), &at)
+		name := containerRuntimes[at.Runtime]
+		if slow[name+" "+at.Phase] {
+			time.Sleep(time.Duration(pc.GetTimeoutMs()) * time.Millisecond)
+			return &v2pb.PluginCallResponse{Error: "context deadline exceeded"}
+		}
+		if at.Phase == "Containers" {
+			return pluginResp(item{"next_cursor": fmt.Sprintf(`{"runtime":%d,"phase":"Images","after":""}`, at.Runtime), "items": []item{
+				{"item": "runtime", "runtime": name, "status": "ok"}, containerItem(name, item{"runtime": name}),
+			}})
+		}
+		next := fmt.Sprintf(`{"runtime":%d,"phase":"Containers","after":""}`, at.Runtime+1)
+		return pluginResp(item{"done": at.Runtime == 2, "next_cursor": next, "items": []item{}})
+	})
+	limits := defaultContainersLimits
+	limits.pageMS = 200
+	for _, tc := range []struct {
+		slow              []string
+		told              []string
+		containers, holes int
+	}{
+		{[]string{"docker Containers"}, []string{"docker error", "podman ok", "cri ok"}, 2, 1},
+		{[]string{"docker Images", "podman Containers"}, []string{"docker ok", "podman error", "cri ok"}, 2, 2},
+		{nil, []string{"docker ok", "podman ok", "cri ok"}, 3, 0},
+	} {
+		clear(slow)
+		for _, s := range tc.slow {
+			slow[s] = true
+		}
+		audit, err := collectContainers(t.Context(), svc, db, host, limits)
+		if err != nil {
+			t.Fatalf("%v: %v", tc.slow, err)
+		}
+		var told []string
+		for _, r := range audit.Runtimes {
+			told = append(told, r.Runtime+" "+r.Status)
+		}
+		if !slices.Equal(told, tc.told) || audit.ContainersTotal != tc.containers || len(audit.IncompleteReasons) != tc.holes {
+			t.Errorf("%v: %q, %d containers, %q", tc.slow, told, audit.ContainersTotal, audit.IncompleteReasons)
+		}
+	}
+	for _, name := range containerRuntimes {
+		slow[name+" Containers"] = true
+	}
+	if _, err := collectContainers(t.Context(), svc, db, host, limits); err == nil {
+		t.Error("nothing answered, and the last list was replaced")
+	}
+}
