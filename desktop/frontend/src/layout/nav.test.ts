@@ -24,9 +24,9 @@ describe("navigation", () => {
         const admins = ["Admin", "Users", "Access control", "Server settings", "Plugin publishers", "Server status"];
         const enroll = ["Install commands", "Enrollment tokens"];
         expect(hidden("admin")).toEqual([]);
-        expect(hidden("operator")).toEqual([...enroll, "Channels", "Data collection", ...admins]);
-        expect(hidden("viewer")).toEqual([...enroll, "Channels", "Logs", "Tasks", "Scripts", "Data collection", ...admins]);
-        expect(hidden(["hosts:enroll", "admin:users"])).toEqual(["Channels", "Logs", "Tasks", "Scripts", "Data collection", ...admins.slice(2)]);
+        expect(hidden("operator")).toEqual([...enroll, "Channels", "Data collection", "Displays", ...admins]);
+        expect(hidden("viewer")).toEqual([...enroll, "Channels", "Logs", "Tasks", "Scripts", "Data collection", "Displays", ...admins]);
+        expect(hidden(["hosts:enroll", "admin:users"])).toEqual(["Channels", "Logs", "Tasks", "Scripts", "Data collection", "Displays", ...admins.slice(2)]);
     });
 
     it("finds the active tab and sub-tab", () => {
