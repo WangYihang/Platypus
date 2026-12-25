@@ -34,7 +34,9 @@ func ofTerminal(ctx context.Context, front int) *v2pb.DropPlaceReply {
 		}
 		r.Place.User, r.Place.AsAgent = name, false
 	}
-	if !seesHost(proc) {
+	if same, err := seesHost(proc); err != nil { // no right to look: an agent in a container, and a shell of another user
+		return because(r, whyProgram)
+	} else if !same {
 		return because(r, whyContainer)
 	}
 	dir, err := folderOf(proc)
@@ -81,15 +83,18 @@ func programOf(proc string) string {
 }
 
 // seesHost says whether a path means the same to the process as to the agent.
-func seesHost(proc string) bool {
+func seesHost(proc string) (bool, error) {
 	theirs, err := os.Readlink(filepath.Join(proc, "ns/mnt"))
 	ours, err2 := os.Readlink("/proc/self/ns/mnt")
-	if err != nil || err2 != nil || theirs != ours {
-		return false
+	if err = errors.Join(err, err2); err != nil || theirs != ours {
+		return false, err
 	}
 	root, err := os.Stat(filepath.Join(proc, "root"))
 	own, err2 := os.Stat("/")
-	return err == nil && err2 == nil && os.SameFile(root, own)
+	if err = errors.Join(err, err2); err != nil {
+		return false, err
+	}
+	return os.SameFile(root, own), nil
 }
 
 // folderOf is where the process is, if that is still there under its name.
