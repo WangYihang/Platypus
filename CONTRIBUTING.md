@@ -207,7 +207,8 @@ In `internal`, besides `agent`:
   `enrollment`, `accessdoc` (a role or a token as JSON)
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
 - connections: `link`, `relay` (hosts that carry others), `core`, `cluster`, `drain`,
-  `forward` (port forwarding), `vpn` (the network card of `platypus-cli forward --vpn`),
+  `share` (who looks on at a terminal and may type), `forward` (port forwarding),
+  `vpn` (the network card of `platypus-cli forward --vpn`),
   `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
