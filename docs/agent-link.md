@@ -34,10 +34,6 @@ process runs, and exits with code 1. It changes nothing and uses no token.
 Upgrades from the web UI need none of this. For a second agent on purpose, use
 `--data-dir`.
 
-Agents up to v2.0.0-rc.1 are noticed only on Linux. Elsewhere two agents can
-run, and the server
-[notices](terminal.md#when-a-terminal-closes-by-itself).
-
 ### Reboot persistence and self-upgrade
 
 **After a reboot**, an agent of root on Linux is started by cron, which must
@@ -131,8 +127,7 @@ To remove the service, its data and its program:
 **To make a service of an agent that was started by hand** or by a scheduled
 task:
 
-1. Stop it, and its task. An agent from before v2.0.0-rc.2 is not noticed if
-   you forget.
+1. Stop it, and its task.
 2. Run a new install command as administrator. The host stays the same: the
    identity is copied from `.platypus\agent` in your profile. If the data is
    elsewhere, run the program with
@@ -151,13 +146,6 @@ longer must be [enrolled again](#recovering-an-agent-whose-certificate-expired).
 
 When you revoke a certificate, or reject, archive or [remove](#stopping-an-agent-or-removing-a-host) a host, its connection is
 closed at once. All certificates of the same agent and key are revoked with it.
-
-### Agents enrolled by v2.0.0-rc.1
-
-**Replace them before their certificates expire**, as in
-[upgrading](upgrading.md#agents-of-v200-rc1). Their certificates last 30 days
-and are not renewed, and those that the install command started cannot upgrade
-themselves.
 
 ### Recovering an agent whose certificate expired
 

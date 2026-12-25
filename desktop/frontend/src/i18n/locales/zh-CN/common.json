@@ -54,6 +54,7 @@
         "pending": "待批准",
         "online": "在线",
         "offline": "离线",
+        "waiting": "等待重连",
         "isOffline": "主机离线",
         "choose": "选择主机",
         "find": "查找主机"

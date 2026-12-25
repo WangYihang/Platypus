@@ -3,7 +3,9 @@ import type * as api from "@/lib/api/schema.gen";
 import { DIR_SIZE, type Dir, type Node, isWithin, joinPath, sizeOf } from "../world/files";
 import type { Host } from "../world/host";
 import { MB, now } from "../world/time";
+import { outside } from "../world/paths";
 import type { Disk } from "../world/tree";
+import { forecastsOf } from "./forecast";
 import { HOST, type Routes, hostOf, liveHost, notFound } from "./server";
 
 const DEPTH = 6;
@@ -58,7 +60,8 @@ function diskOf(h: Host, mountpoint: string | null): Disk {
 }
 
 function overview(h: Host): api.HostDiskSpace {
-    return { host_id: h.id, file_systems: h.files.disks.map((disk) => ({ ...fileSystem(h, disk), last_search: results.get(disk) })) };
+    const soon = forecastsOf(h);
+    return { host_id: h.id, file_systems: h.files.disks.map((disk) => ({ ...fileSystem(h, disk), last_search: results.get(disk), forecast: soon.find((f) => f.mountpoint === outside(disk.mountpoint)) })) };
 }
 
 export const diskSpaceRoutes: Routes = {

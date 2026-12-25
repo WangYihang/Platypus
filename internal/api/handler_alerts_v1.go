@@ -20,13 +20,13 @@ type AlertAcknowledgeRequest struct {
 
 // AlertRuleCreateRequest is the body of POST .../alert_rules.
 type AlertRuleCreateRequest struct {
-	Kind string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed,script_failed"`
+	Kind string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,disk_filling,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed,script_failed"`
 	operations.AlertRuleFields
 }
 
 // AlertRulePreviewRequest is the body of POST .../alert_rules/preview.
 type AlertRulePreviewRequest struct {
-	Kind   string              `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed,script_failed"`
+	Kind   string              `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,disk_filling,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed,script_failed"`
 	Params *alerts.Params      `json:"params,omitempty"`
 	Scope  *storage.AlertScope `json:"scope,omitempty"`
 }
@@ -98,7 +98,7 @@ func queryMs(c *gin.Context, name string) (int64, error) {
 // @Param       pid            path  string true  "Project ID"
 // @Param       state          query string false "only these states, separated by commas: open, acknowledged, resolved"
 // @Param       severity       query string false "only these severities, separated by commas: critical, high, medium, low, info"
-// @Param       kind           query string false "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed"
+// @Param       kind           query string false "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed"
 // @Param       host_id        query string false "only alerts about this host"
 // @Param       rule_id        query string false "only alerts of this rule"
 // @Param       seen_from_ms   query int    false "last seen at this time or later, Unix milliseconds"

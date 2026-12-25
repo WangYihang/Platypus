@@ -13,10 +13,11 @@ import { Alert } from "@/components/ui/alert";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref } from "@/layout/nav";
 import { palette } from "@/layout/theme";
-import { type HostMetrics, type HostMetricsPoint, type MetricsValue, type ServiceUsage, getHostMetrics } from "@/lib/api";
+import { type DiskForecast, type HostMetrics, type HostMetricsPoint, type MetricsValue, type ServiceUsage, getHostMetrics } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { systemOf } from "@/lib/hostSystem";
 
+import DiskForecastLine from "./DiskForecastLine";
 import { useHostContext } from "./HostContext";
 import OutOfMemory from "./OutOfMemory";
 import { type T, useT } from "@/i18n";
@@ -157,7 +158,7 @@ function Charts({ data }: { data: HostMetrics }) {
                     />
                 </Section>
             ))}
-            <Disks {...time} />
+            <Disks {...time} forecasts={data.disk_forecasts} />
             {systemOf(host.os).linux && !charts.some((c) => c.id === "pressure") && (
                 <p className="text-xs text-text-secondary">
                     <Trans k="host:usage.noPressure" parts={{ code: <Mono /> }} />
@@ -191,7 +192,8 @@ function Services({ all = [], by }: { all?: readonly ServiceUsage[]; by: "cpu" |
 }
 
 // Disks draws the fullest file systems, and names the others.
-function Disks(time: { points: readonly HostMetricsPoint[]; since: number; until: number; step: number }) {
+// An older server sends no forecasts.
+function Disks({ forecasts = [], ...time }: { points: readonly HostMetricsPoint[]; since: number; until: number; step: number; forecasts?: readonly DiskForecast[] }) {
     const t = useT();
     const last: Record<string, number> = {};
     for (const p of time.points) Object.assign(last, p.disks);
@@ -202,6 +204,13 @@ function Disks(time: { points: readonly HostMetricsPoint[]; since: number; until
     return (
         <Section title={t("host:usage.disks")}>
             <TimeChart title={t("host:usage.disks")} unit="percent" mono series={drawn.map(([m]): PointSeries => ({ name: m, value: (p) => p.disks?.[m] }))} {...time} />
+            {forecasts.length > 0 && (
+                <div className="mt-2 flex flex-col gap-1">
+                    {forecasts.map((f) => (
+                        <DiskForecastLine key={f.mountpoint} of={f} />
+                    ))}
+                </div>
+            )}
             {others.length > 0 && (
                 <p className="mt-2 text-xs text-text-secondary">
                     {t("host:usage.lessFull")}

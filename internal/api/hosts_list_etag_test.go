@@ -171,6 +171,26 @@ func TestHosts_ListETag(t *testing.T) {
 	changed("restore", func() error {
 		return db.Hosts().Restore(ctx, host.ID)
 	}, func(h []hostResponse) bool { return len(h) == 1 })
+
+	// The server stops; later the host is offline, as another was back.
+	if err := db.Sessions().Begin(ctx, &storage.Session{ID: "s1", ProjectID: proj.ID, HostID: host.ID, ConnectedAt: time.Now().Add(-time.Hour).UTC()}, storage.SessionWay{}); err != nil {
+		t.Fatal(err)
+	}
+	changed("server stops", func() error {
+		_, err := db.Sessions().StampOpenAuditRowsClosed(ctx)
+		return err
+	}, func(h []hostResponse) bool { return !h[0].Online && h[0].Waiting })
+	if _, err := db.ExecContext(ctx, `UPDATE sessions SET disconnected_at = ? WHERE id = 's1'`, time.Now().Add(-10*time.Minute).UTC()); err != nil {
+		t.Fatal(err)
+	}
+	second, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: proj.ID, MachineID: "m2", Fingerprint: "fp2", Hostname: "beta", SeenAt: time.Now().Add(-time.Hour).UTC(), InitialApproval: storage.HostApprovalApproved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.get()
+	changed("a minute after the first is back", func() error {
+		return db.Sessions().Begin(ctx, &storage.Session{ID: "s2", ProjectID: proj.ID, HostID: second.ID, ConnectedAt: time.Now().Add(-5 * time.Minute).UTC()}, storage.SessionWay{})
+	}, func(h []hostResponse) bool { return !h[0].Online && !h[0].Waiting })
 }
 
 // A list that shows latencies is a full response once per
@@ -461,7 +481,7 @@ func TestHostListNotifier_LinkClosed(t *testing.T) {
 	}
 	link("s1")
 	tick("baseline", 0)
-	if err := db.Sessions().MarkDisconnected(ctx, "s1"); err != nil {
+	if err := db.Sessions().End(ctx, "s1", storage.EndedByPeer, nil); err != nil {
 		t.Fatal(err)
 	}
 	tick("link closed", 1)

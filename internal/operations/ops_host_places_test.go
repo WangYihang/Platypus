@@ -52,7 +52,7 @@ func TestHostPlaces(t *testing.T) {
 	if err := f.db.Sessions().Insert(ctx, &storage.Session{ID: "s1", ProjectID: "A", HostID: left.ID, ConnectedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Sessions().MarkDisconnected(ctx, "s1"); err != nil {
+	if err := f.db.Sessions().End(ctx, "s1", storage.EndedByPeer, nil); err != nil {
 		t.Fatal(err)
 	}
 	addHost(t, f.db, "A", "js", "1.1.2.1", approved, now)
@@ -186,8 +186,8 @@ func TestHostPlacesAlertsAndWays(t *testing.T) {
 		}
 	}
 	// The viewer reads no logins, and nobody has a script's alert at a host.
-	places("viewer", "CN|江苏省|苏州市 3 high, JP|| 0 , no address 12, through 2")
-	places("operator", "CN|江苏省|苏州市 3 high, JP|| 1 critical, no address 14, through 2")
+	places("viewer", "CN|江苏省|苏州市 3 high, JP|| 0 , no address 13, through 2")
+	places("operator", "CN|江苏省|苏州市 3 high, JP|| 1 critical, no address 15, through 2")
 
 	// Whoever sees only some of the hosts gets nothing of the others: neither
 	// their alerts nor that one of them is connected through a visible host.

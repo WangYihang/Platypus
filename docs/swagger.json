@@ -817,7 +817,7 @@
                         }
                     },
                     "409": {
-                        "description": "the token is revoked or expired, or an older one (scopes_enforced is false) was to get a new end",
+                        "description": "the token is revoked or expired",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3553,62 +3553,6 @@
                 ],
                 "x-session-only": true,
                 "x-web-ui": true
-            }
-        },
-        "/api/v1/auth/token": {
-            "post": {
-                "description": "First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "auth"
-                ],
-                "summary": "Exchange secret for token",
-                "operationId": "exchange_token",
-                "parameters": [
-                    {
-                        "description": "Server secret",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tokenRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.tokenResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "410": {
-                        "description": "Gone",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    }
-                },
-                "x-example": {
-                    "secret": "the-secret-from-the-data-directory"
-                }
             }
         },
         "/api/v1/display": {
@@ -10106,7 +10050,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -28760,6 +28704,75 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/topology/history": {
+            "get": {
+                "description": "The links of the hosts in a time, with the way that each took. Needs\nhosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "topology"
+                ],
+                "summary": "Get how a project's hosts were connected",
+                "operationId": "topology_history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339; default: a day before to",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "RFC3339; default: now. At most 400 days after from",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.topologyHistory"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/topology/traffic": {
             "get": {
                 "description": "How much goes over the connections of the hosts with the server just\nnow, over the last seconds. Ask every few seconds: the first answer\nonly begins to count. Needs hosts:read.",
@@ -30751,6 +30764,10 @@
                 },
                 "window_min": {
                     "type": "integer"
+                },
+                "within_days": {
+                    "description": "WithinDays is how many days ahead a disk must be full.",
+                    "type": "integer"
                 }
             }
         },
@@ -30772,7 +30789,7 @@
                     }
                 },
                 "found": {
-                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above\nthe limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
+                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above\nthe limit that long now, the disks that will be full that soon, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
                     "type": "integer"
                 },
                 "from_ms": {
@@ -34878,6 +34895,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -35037,6 +35055,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -37303,6 +37322,30 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.DiskForecast": {
+            "type": "object",
+            "required": [
+                "full_on",
+                "growth_per_day",
+                "mountpoint",
+                "used_percent"
+            ],
+            "properties": {
+                "full_on": {
+                    "description": "FullOn is a date and no time: the same one for all readers.",
+                    "type": "string"
+                },
+                "growth_per_day": {
+                    "type": "number"
+                },
+                "mountpoint": {
+                    "type": "string"
+                },
+                "used_percent": {
+                    "type": "number"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.DiskSpaceDeleted": {
             "type": "object",
             "required": [
@@ -38275,6 +38318,9 @@
             "properties": {
                 "device": {
                     "type": "string"
+                },
+                "forecast": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskForecast"
                 },
                 "inodes": {
                     "type": "integer"
@@ -39661,6 +39707,7 @@
         "github_com_WangYihang_Platypus_internal_operations.HostMetrics": {
             "type": "object",
             "required": [
+                "disk_forecasts",
                 "host_id",
                 "oom_kills",
                 "points",
@@ -39671,6 +39718,13 @@
                 "until"
             ],
             "properties": {
+                "disk_forecasts": {
+                    "description": "DiskForecasts is about now, whatever since and until are.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DiskForecast"
+                    }
+                },
                 "host_id": {
                     "type": "string"
                 },
@@ -40399,11 +40453,12 @@
                 "pending_hosts",
                 "recently_offline",
                 "recently_offline_days",
-                "recently_offline_hosts"
+                "recently_offline_hosts",
+                "waiting"
             ],
             "properties": {
                 "approved": {
-                    "description": "Approved = Online + Offline.",
+                    "description": "Approved = Online + Waiting + Offline.",
                     "type": "integer"
                 },
                 "offline": {
@@ -40436,6 +40491,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostRef"
                     }
+                },
+                "waiting": {
+                    "description": "Waiting have not connected again since the server stopped, and still may.",
+                    "type": "integer"
                 }
             }
         },
@@ -47334,6 +47393,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -47388,6 +47448,7 @@
                         "host_offline",
                         "host_indirect",
                         "usage_high",
+                        "disk_filling",
                         "host_health",
                         "service_failed",
                         "backup_problem",
@@ -48546,7 +48607,6 @@
                 "name",
                 "revoked",
                 "scopes",
-                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
@@ -48620,10 +48680,6 @@
                         "type": "string"
                     }
                 },
-                "scopes_enforced": {
-                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
-                    "type": "boolean"
-                },
                 "token_id": {
                     "type": "string"
                 }
@@ -48638,7 +48694,6 @@
                 "name",
                 "revoked",
                 "scopes",
-                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
@@ -48700,10 +48755,6 @@
                     "items": {
                         "type": "string"
                     }
-                },
-                "scopes_enforced": {
-                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
-                    "type": "boolean"
                 },
                 "token_id": {
                     "type": "string"
@@ -50471,6 +50522,10 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
                         }
                     ]
+                },
+                "waiting": {
+                    "description": "Waiting: it has not connected again since the server stopped, and still\nmay. A minute after the first host is back it is offline.",
+                    "type": "boolean"
                 }
             }
         },
@@ -52120,6 +52175,67 @@
                 }
             }
         },
+        "internal_api.pastLink": {
+            "type": "object",
+            "required": [
+                "host_id",
+                "start",
+                "way"
+            ],
+            "properties": {
+                "end": {
+                    "type": "string"
+                },
+                "ended_by": {
+                    "description": "EndedBy says how End is known: peer, the connection was closed; agent, it\nsaid so later; notice, the server noticed a silence, up to a minute late;\nserver, the server stopped.",
+                    "type": "string",
+                    "enum": [
+                        "peer",
+                        "agent",
+                        "notice",
+                        "server"
+                    ]
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "rtt_ms": {
+                    "description": "RTTMS is a round trip in milliseconds, at the end or soon after the start.",
+                    "type": "integer"
+                },
+                "start": {
+                    "type": "string"
+                },
+                "via": {
+                    "type": "string"
+                },
+                "way": {
+                    "description": "Way is how the host reached the server: directly, through the host via,\nthrough another one that you do not see or that is gone, or unknown, for\nlinks from before v2.4.0.",
+                    "type": "string",
+                    "enum": [
+                        "direct",
+                        "host",
+                        "another",
+                        "unknown"
+                    ]
+                },
+                "why": {
+                    "description": "Why the agent made this link: it had started, the old link had ended or was\nsilent, or the new way was better. Absent if it did not say.",
+                    "type": "string",
+                    "enum": [
+                        "started",
+                        "ended",
+                        "silent",
+                        "faster",
+                        "slow",
+                        "shorter",
+                        "lighter",
+                        "follow",
+                        "direct"
+                    ]
+                }
+            }
+        },
         "internal_api.permissionAccess": {
             "type": "object",
             "required": [
@@ -53394,26 +53510,47 @@
                 }
             }
         },
-        "internal_api.tokenRequest": {
+        "internal_api.topologyHistory": {
             "type": "object",
             "required": [
-                "secret"
+                "from",
+                "links",
+                "networks",
+                "to"
             ],
             "properties": {
-                "secret": {
-                    "description": "Secret is the value printed at server startup (\"API secret: …\").",
-                    "type": "string",
-                    "example": "the-secret-from-the-data-directory"
-                }
-            }
-        },
-        "internal_api.tokenResponse": {
-            "type": "object",
-            "required": [
-                "token"
-            ],
-            "properties": {
-                "token": {
+                "counts": {
+                    "description": "Counts is set if more than 5000 links began: how many in each of 300 equal\nparts of the time. Links has only those from before then; ask for less time.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "cut": {
+                    "description": "Cut are the hosts that began more than 200 links in the time. Links has only\nthe newest 200 of each, and nothing of these hosts from before.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "from": {
+                    "type": "string"
+                },
+                "links": {
+                    "description": "Links are the last one that each host had begun before from, and those that\nbegan until to, by host and then by time.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.pastLink"
+                    }
+                },
+                "networks": {
+                    "description": "Networks are those of the hosts now, by host id, as far as known.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "to": {
                     "type": "string"
                 }
             }
@@ -53534,6 +53671,10 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
                         }
                     ]
+                },
+                "waiting": {
+                    "description": "Waiting: it is not online as the server had stopped, and has a minute to\nconnect again from when the first host was back.",
+                    "type": "boolean"
                 }
             }
         },

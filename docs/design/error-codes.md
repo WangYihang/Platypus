@@ -68,8 +68,8 @@ More precise codes, only where a client acts on them:
 | `already_running` (+`active_job_id`) | 409 | new: resumable jobs |
 | `plugin_not_installed` (+`plugin_id`) | 502 | new: the web UI finds this in the text today |
 
-A new code is a constant, a row and a changelog line. A code is never renamed
-or given another meaning within a major version. Outcomes of single hosts in a
+A new code is a constant, a row and a changelog line. A code is not renamed
+or given another meaning; one that goes is in the changelog, as [the promise](../api.md#what-stays-stable) says. Outcomes of single hosts in a
 bulk task have codes of their own and are not part of this list.
 
 ## The places that write errors

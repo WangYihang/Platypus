@@ -138,8 +138,7 @@ func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild
 var verifyPackage = pluginbundle.VerifyPackage
 
 // verifyBuild refuses a build whose signature does not cover its files,
-// or that is not the version it is offered as. The agent checks again;
-// one built before #568 does not check the manifest.
+// or that is not the version it is offered as. The agent checks again.
 func verifyBuild(b *PluginBuild, pk minisign.PublicKey) error {
 	if b.verified {
 		return nil
@@ -147,7 +146,7 @@ func verifyBuild(b *PluginBuild, pk minisign.PublicKey) error {
 	m, err := verifyPackage(pk, b.Manifest, b.Wasm, b.Signature)
 	switch {
 	case errors.Is(err, pluginbundle.ErrManifestNotSigned):
-		return Errorf(apierror.CodeManifestNotSigned, "%s@%s: the signature does not cover plugin.yaml; the publisher has to sign it again", b.PluginID, b.Version)
+		return Errorf(apierror.CodeManifestNotSigned, "%s@%s: %v", b.PluginID, b.Version, err)
 	case err != nil:
 		return Errorf(apierror.CodeInvalidArgument, "%s@%s: %v", b.PluginID, b.Version, err)
 	}

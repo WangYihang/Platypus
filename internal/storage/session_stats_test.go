@@ -40,7 +40,7 @@ func TestSessions_StatsAndSearch(t *testing.T) {
 	insert("edge", p.ID, dbh.ID, from.Add(2*time.Hour))
 	insert("last", p.ID, web.ID, from.Add(2*time.Hour+59*time.Minute+59*time.Second+999*time.Millisecond))
 	insert("elsewhere", other.ID, far.ID, from)
-	if err := repo.MarkDisconnected(ctx, "first"); err != nil {
+	if err := repo.End(ctx, "first", storage.EndedByPeer, nil); err != nil {
 		t.Fatal(err)
 	}
 

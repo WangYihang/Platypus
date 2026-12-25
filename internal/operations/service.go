@@ -247,6 +247,8 @@ type Service struct {
 	specs            []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
+	// started is since when this server runs.
+	started time.Time
 
 	ListProjects *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts    *Op[ListHostsRequest, ListHostsResult]
@@ -315,9 +317,11 @@ type Service struct {
 	GetControlProof    *Op[GetHostRequest, ControlProofResult]
 	RotateControlProof *Op[GetHostRequest, ControlProofResult]
 
-	Topology    *Op[ProjectRequest, TopologyResult]
-	LinkTraffic *Op[ProjectRequest, LinkTrafficResult]
-	HostMetrics *Op[HostMetricsRequest, HostMetrics]
+	Topology *Op[ProjectRequest, TopologyResult]
+	// TopologyHistory is in ops_topology_history.go.
+	TopologyHistory *Op[TopologyHistoryRequest, TopologyHistoryResult]
+	LinkTraffic     *Op[ProjectRequest, LinkTrafficResult]
+	HostMetrics     *Op[HostMetricsRequest, HostMetrics]
 
 	UpgradeAgent      *Op[UpgradeAgentRequest, UpgradeOutcome]
 	UpgradeSummary    *Op[ProjectRequest, UpgradeSummary]
@@ -733,7 +737,7 @@ func New(d Deps) *Service {
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}

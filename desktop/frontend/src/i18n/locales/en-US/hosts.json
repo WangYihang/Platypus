@@ -1,5 +1,6 @@
 {
     "online": "{{n}} online",
+    "waiting": "{{n}} reconnecting",
     "offline": "{{n}} offline",
     "list": "List",
     "worst": {
@@ -113,10 +114,6 @@
         "approvedHint": "A host is listed here, and its agent may connect, once an admin approves it.",
         "title": "No hosts yet",
         "hint": "A host appears here once its agent enrolls into this project. Generate an install command or an enrollment token, then run the agent on the target machine."
-    },
-    "rc1": {
-        "note": "An agent of v2.0.0-rc.1 that the install command started cannot upgrade itself. Run this on its Linux or macOS host instead:",
-        "docs": "Agents of v2.0.0-rc.1"
     },
     "approve": {
         "done": "Host approved",

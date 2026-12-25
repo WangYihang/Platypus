@@ -1,7 +1,6 @@
 import { startBulkAgentUpgrade } from "@/lib/api";
 
 import { useAgentUpgradeSummary } from "../agentUpgrades";
-import RC1AgentNote from "../RC1AgentNote";
 import BulkStartDialog, { type BulkDialogProps } from "./BulkStartDialog";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
@@ -32,12 +31,7 @@ export default function BulkUpgradeDialog(props: BulkDialogProps) {
                 disturbs: true,
                 title: (count) => t("hosts:bulk.upgrade.question", { count }),
                 label: t("hosts:upgrades.do"),
-                description: (
-                    <>
-                        {t("hosts:upgrades.steps")}
-                        <RC1AgentNote builds={(summary?.hosts ?? []).map((h) => h.build_version)} />
-                    </>
-                ),
+                description: t("hosts:upgrades.steps"),
             }}
             start={(agentIDs) =>
                 startBulkAgentUpgrade(props.projectID, {

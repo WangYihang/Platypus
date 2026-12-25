@@ -14,6 +14,7 @@ type Look = {
     state: HostState;
     slow: boolean;
     busy: Busy;
+    faint?: boolean;
     /** What it is, for the mouse. */
     title: string;
 };
@@ -57,7 +58,7 @@ export const SharedLine = memo(function SharedLine({ data }: EdgeProps<SharedEdg
 /** The connection of one host: in the colour of its state, dashed if there
  *  is none, and the thicker the more goes over it. */
 export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
-    const { way, state, busy, title } = data!;
+    const { way, state, busy, faint, title } = data!;
     const d = roundPath(way);
     return (
         <>
@@ -67,6 +68,7 @@ export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
                 stroke={colorOf(data!)}
                 strokeWidth={WIDTH[busy]}
                 strokeDasharray={state === "online" ? undefined : "4 4"}
+                opacity={faint ? 0.25 : undefined}
                 pointerEvents="none"
             />
             <path d={d} fill="none" stroke="transparent" strokeWidth={20}>

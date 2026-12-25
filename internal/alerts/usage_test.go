@@ -27,6 +27,7 @@ func (w *world) usedFor(minutes int, disks map[string]float64) {
 
 func TestUsageHigh(t *testing.T) {
 	w := newWorld(t, 2)
+	w.enable(storage.AlertUsageHigh, false)
 	full := map[string]float64{"/": 40, "/var": 91.2, "/data": 95}
 	w.usedFor(20, full) // before the rule is on
 	w.enable(storage.AlertUsageHigh, true)

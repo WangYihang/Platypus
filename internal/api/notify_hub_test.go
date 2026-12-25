@@ -324,14 +324,12 @@ func notifyProducers(db *storage.DB, hub *NotifyHub) map[string]func(pid string)
 
 // Every /notify event type reaches only connections allowed to see
 // its project: project members (ticket or Bearer) and global admins.
-// A user without access to project A gets no event about A, and a
-// legacy server-secret connection, which names no user, gets none.
+// A user without access to project A gets no event about A.
 func TestNotify_EveryEventTypeIsScoped(t *testing.T) {
 	e := newNotifyEnv(t)
 	admin := e.dial("admin (bearer)", e.session(e.admin), false)
 	alice := e.dial("alice (ticket)", e.session(e.alice), true)
 	bob := e.dial("bob (bearer)", e.session(e.bob), false)
-	legacy := e.dial("legacy secret", e.auth.CreateToken(), false)
 
 	producers := notifyProducers(e.db, e.hub)
 	for typ, need := range notifyEvents {
@@ -353,7 +351,6 @@ func TestNotify_EveryEventTypeIsScoped(t *testing.T) {
 	}
 	alice.wantNothing()
 	bob.wantNothing()
-	legacy.wantNothing()
 }
 
 // Publish drops an event that is not in notifyEvents, and only the log says so:

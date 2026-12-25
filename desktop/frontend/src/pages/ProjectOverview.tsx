@@ -15,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { hostHref, hostsHref, projectHref } from "@/layout/nav";
 import {
     getFindingsSummary,
-    getHostSummary,
     getServerInfo,
     getSessionStats,
     type HostSummary,
@@ -26,6 +25,7 @@ import { listAllPluginUpdates } from "@/lib/api/agents/plugins";
 import { hostName } from "@/lib/hostName";
 import { counted, spaced } from "@/lib/nouns";
 import { useAlertsSummary } from "@/lib/queries/alerts";
+import { useHostSummary } from "@/lib/queries/hosts";
 import { useUrgentProblems } from "@/lib/queries/problems";
 import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
@@ -132,11 +132,7 @@ export default function ProjectOverview({ project }: { project: Project }) {
 // by them.
 function useOverview(projectID: string) {
     const access = useAccess(projectID);
-    const hosts = useQuery({
-        queryKey: qk.hostSummary(projectID),
-        queryFn: () => getHostSummary(projectID),
-        refetchInterval: POLL_MS,
-    });
+    const hosts = useHostSummary(projectID, POLL_MS);
     const findings = useQuery({
         queryKey: qk.findingsSummary(projectID),
         queryFn: () => getFindingsSummary(projectID),
@@ -197,6 +193,7 @@ function fleetFacts(
     const gone = h ? h.offline - h.recently_offline : 0;
     return [
         { label: t("common:host.online"), value: fact(hosts, (d) => t("overview:fleet.online", { online: d.online, count: d.approved })) },
+        ...(h && h.waiting > 0 ? [{ label: t("common:host.waiting"), value: counted(t, "host", h.waiting, h.waiting) }] : []),
         // Away for so long that "Needs attention" leaves them out.
         ...(h && gone > 0
             ? [

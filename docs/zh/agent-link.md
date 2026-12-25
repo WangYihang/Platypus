@@ -20,9 +20,6 @@
 
 从网页界面升级不需要这样做。如果确实需要第二个 agent，请使用 `--data-dir`。
 
-v2.0.0-rc.1 及之前的 agent，只有在 Linux 上才能发现。在其他系统上，两个 agent 可能同时运行，之后服务端会
-[发现这种情况](terminal.md#终端自己关闭时)。
-
 ### 重启后自动运行和自我升级
 
 **主机重启后**，Linux 上以 root 运行的 agent 由 cron 启动，这个 cron 必须会读取 `/etc/cron.d`。在 Windows 上，agent 是
@@ -100,7 +97,7 @@ Move-Item "$env:ProgramFiles\Platypus\platypus-agent.exe.bak" "$env:ProgramFiles
 
 **把手动启动的 agent**，或者由计划任务启动的 agent **变成服务**：
 
-1. 停止它和它的计划任务。如果忘了停止，v2.0.0-rc.2 之前的 agent 不会被发现。
+1. 停止它和它的计划任务。
 2. 以管理员身份运行一条新的安装命令。主机还是原来那一台：身份从你的主目录里的 `.platypus\agent` 复制。
    如果数据在别的位置，改用 `--service install --data-dir <directory>` 运行 agent 程序。
 3. 主机上线以后，删除旧目录。里面还有这台主机的密钥。
@@ -112,11 +109,6 @@ Move-Item "$env:ProgramFiles\Platypus\platypus-agent.exe.bak" "$env:ProgramFiles
 过期的证书不能续期：离线更久的主机必须[重新注册](#恢复证书过期的-agent)。
 
 吊销证书、拒绝、归档或[移除](#停止-agent-或移除主机)主机时，它的连接会立刻关闭。同一 agent、同一密钥的所有证书会一起吊销。
-
-### 用 v2.0.0-rc.1 注册的 agent
-
-**请在证书到期之前换掉它们**，方法见[升级服务端](upgrading.md#v200-rc1-的-agent)。它们的证书只有 30 天有效期，不会续期；
-由安装命令启动的那些还不能升级自己。
 
 ### 恢复证书过期的 agent
 

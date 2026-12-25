@@ -54,6 +54,7 @@
         "pending": "Pending approval",
         "online": "Online",
         "offline": "Offline",
+        "waiting": "Reconnecting",
         "isOffline": "The host is offline",
         "choose": "Choose a host",
         "find": "Find a host"

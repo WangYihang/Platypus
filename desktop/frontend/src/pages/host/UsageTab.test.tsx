@@ -14,7 +14,7 @@ import { HostContextProvider } from "./HostContext";
 import UsageTab from "./UsageTab";
 
 const answer = (points: HostMetricsPoint[], more: Partial<HostMetrics> = {}) =>
-    vi.mocked(getHostMetrics).mockResolvedValue({ host_id: "h1", since: 0, until: 3600, step_seconds: 60, supported: true, recording: true, points, oom_kills: [], ...more });
+    vi.mocked(getHostMetrics).mockResolvedValue({ host_id: "h1", since: 0, until: 3600, step_seconds: 60, supported: true, recording: true, points, oom_kills: [], disk_forecasts: [], ...more });
 
 function show(host: Partial<Host> = {}) {
     renderWithQueryClient(
@@ -56,6 +56,23 @@ describe("<UsageTab>", () => {
         show();
         expect(await screen.findByRole("figure", { name: /^Disks: \/b last 90%, \/c last 50%, \/d last 40%, \/e last 30%/ })).toBeInTheDocument();
         expect(screen.getByText(/^Less full/)).toHaveTextContent("Less full: /a 10%");
+        expect(screen.queryByTestId("disk-forecast")).not.toBeInTheDocument();
+    });
+
+    it("shows the disks of an older server, which sends no forecasts", async () => {
+        answer([{ at: 60, disks: { "/b": 90 } }], { disk_forecasts: undefined });
+        show();
+        expect(await screen.findByRole("figure", { name: /^Disks/ })).toBeInTheDocument();
+    });
+
+    it("says of each disk that fills up when it will be full", async () => {
+        const of = (mountpoint: string) => ({ mountpoint, full_on: "2099-12-31", used_percent: 90, growth_per_day: 1.8 });
+        answer([{ at: 60, disks: { "/b": 90 } }], { disk_forecasts: [of("/b"), of("/hidden")] });
+        show();
+        expect((await screen.findAllByTestId("disk-forecast")).map((p) => p.textContent)).toEqual([
+            expect.stringMatching(/^At the rate of the last 17 days, \/b will be full in about \d+ days \(around December 31\)\.$/),
+            expect.stringContaining("/hidden"),
+        ]);
     });
 
     it("shows what the host waited for", async () => {

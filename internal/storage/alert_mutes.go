@@ -65,18 +65,37 @@ const muteRuns = `m.starts_at <= ? AND m.ends_at > ?`
 // noticeDue is the condition that a notice waits, is due and not held back.
 // Its arguments are dueArgs.
 func noticeDue(table string) string {
-	due := table + `.delivery_id IS NULL AND ` + table + `.due_at <= ?`
-	if mutes, ok := mutesOf[table]; ok {
-		due += ` AND NOT EXISTS (` + mutes + ` AND ` + muteRuns + `)`
+	due := noticeReady(table)
+	if table == "host_notices" {
+		due += ` AND (host_notices.online = 1 OR host_notices.channel_id NOT IN (` + channelsThatWait + `))`
 	}
 	return due
 }
 
-func dueArgs(table string, ms int64) []any {
-	if _, ok := mutesOf[table]; ok {
-		return []any{ms, ms, ms}
+// noticeReady is noticeDue without what is held for hosts that go together. It
+// takes the time as readyArgs.
+func noticeReady(table string) string {
+	ready := table + `.delivery_id IS NULL AND ` + table + `.due_at <= ?`
+	if mutes, ok := mutesOf[table]; ok {
+		ready += ` AND NOT EXISTS (` + mutes + ` AND ` + muteRuns + `)`
 	}
-	return []any{ms}
+	return ready
+}
+
+func dueArgs(table string, ms int64) []any {
+	args := readyArgs(table, ms, ms)
+	if table == "host_notices" {
+		args = append(args, waitArgs(ms)...)
+	}
+	return args
+}
+
+// readyArgs are for what was due by then, and is not muted now.
+func readyArgs(table string, by, now int64) []any {
+	if _, ok := mutesOf[table]; ok {
+		return []any{by, now, now}
+	}
+	return []any{by}
 }
 
 // dropMuted forgets what a mute that is over held back from a channel and nobody
@@ -86,17 +105,17 @@ func dropMuted(ctx context.Context, tx *sql.Tx, channelID string, ms int64) erro
 	held := func(table string) string {
 		return table + `.channel_id = ? AND ` + noticeDue(table) + ` AND EXISTS (` + mutesOf[table] + ` AND m.starts_at <= ? AND m.ends_at > ` + table + `.due_at)`
 	}
-	args := []any{channelID, ms, ms, ms, ms}
+	args := func(table string) []any { return append(append([]any{channelID}, dueArgs(table, ms)...), ms) }
 	//nolint:gosec // G202: constant fragments, values bound
 	if _, err := tx.ExecContext(ctx, `DELETE FROM alert_notices WHERE channel_id = ? AND delivery_id IS NULL AND alert_id IN (
 		SELECT alert_notices.alert_id FROM alert_notices JOIN alerts o ON o.id = alert_notices.alert_id AND o.state <> '`+AlertOpen+`'
-		 WHERE alert_notices.event = '`+AlertEventOpened+`' AND `+held("alert_notices")+`)`, append([]any{channelID}, args...)...); err != nil {
+		 WHERE alert_notices.event = '`+AlertEventOpened+`' AND `+held("alert_notices")+`)`, append([]any{channelID}, args("alert_notices")...)...); err != nil {
 		return err
 	}
 	//nolint:gosec // G202: constant fragments, values bound
 	_, err := tx.ExecContext(ctx, `DELETE FROM host_notices WHERE `+held("host_notices")+` AND online = COALESCE((
 		SELECT t.online FROM host_notices t WHERE t.channel_id = host_notices.channel_id AND t.host_id = host_notices.host_id AND t.delivery_id IS NOT NULL
-		 ORDER BY t.noted_at DESC LIMIT 1), 1)`, args...)
+		 ORDER BY t.noted_at DESC LIMIT 1), 1)`, args("host_notices")...)
 	return err
 }
 

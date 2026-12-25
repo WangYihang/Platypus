@@ -89,7 +89,12 @@ func stopWithManyLinks(t *testing.T, db *storage.DB, tracer *sdktrace.TracerProv
 		}
 		return n
 	}
-	for limit := time.Now().Add(time.Minute); count(`SELECT COUNT(*) FROM sessions`) < many+1; time.Sleep(20 * time.Millisecond) {
+	// Until each link has stored all that it does at its start: that is not to count.
+	settled := func() bool {
+		return count(`SELECT COUNT(*) FROM hosts WHERE latency_ms IS NOT NULL`) >= many &&
+			count(`SELECT COUNT(*) FROM host_relay`) >= many
+	}
+	for limit := time.Now().Add(time.Minute); !settled(); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(limit) {
 			t.Fatal("not all links are recorded")
 		}
@@ -121,6 +126,9 @@ func stopWithManyLinks(t *testing.T, db *storage.DB, tracer *sdktrace.TracerProv
 	}
 	if n := count(`SELECT COUNT(*) FROM sessions WHERE disconnected_at IS NULL`); n != 1 {
 		t.Errorf("%d sessions are open, want only that of another server", n)
+	}
+	if n := count(`SELECT COUNT(*) FROM sessions WHERE ended_by = 'server'`); n != many {
+		t.Errorf("%d links say that the server ended them, want %d", n, many)
 	}
 	if n := count(`SELECT COUNT(*) FROM activities a JOIN hosts h ON h.agent_id = a.actor_user AND h.project_id = a.project_id
 		JOIN sessions s ON s.id = a.session_id AND s.host_id = h.id AND s.disconnected_at = a.at WHERE a.action = 'session.end'`); n != many {

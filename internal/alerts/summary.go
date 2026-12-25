@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
+	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -61,14 +63,15 @@ type weekHost struct {
 	updates            *packageaudit.Updates
 	checked            time.Time
 	noDisks, noUpdates bool
+	fullOn             time.Time
 }
 
 // weekHosts sorts the hosts of a project into the lists of a summary.
 type weekHosts struct {
-	until                        time.Time
-	audits                       map[string]storage.ItemOfHost
-	all                          int
-	full, updates, gone, unknown []weekHost
+	until                                 time.Time
+	audits                                map[string]storage.ItemOfHost
+	all                                   int
+	full, filling, updates, gone, unknown []weekHost
 }
 
 func (w *Channels) summarize(ctx context.Context, projectID string, until time.Time) (*storage.WeeklySummary, error) {
@@ -98,32 +101,53 @@ func (w *Channels) weekHosts(ctx context.Context, projectID string, until time.T
 		}
 		after = hosts[len(hosts)-1].ID
 		of.all += len(hosts)
-		ids := make([]string, len(hosts))
-		for i, h := range hosts {
-			ids[i] = h.ID
-		}
-		usage, err := w.db.HostUsage().Latest(ctx, ids, until.Add(-goneAfter))
-		if err != nil {
+		if err := w.addHosts(ctx, of, projectID, hosts); err != nil {
 			return nil, err
 		}
-		for _, h := range hosts {
-			of.add(h, usage[h.ID].Disks)
-		}
 	}
+	of.sort()
+	return of, nil
+}
+
+// addHosts adds a batch of the hosts of a project, with their disks.
+func (w *Channels) addHosts(ctx context.Context, of *weekHosts, projectID string, hosts []storage.OfflineHost) error {
+	ids := make([]string, len(hosts))
+	for i, h := range hosts {
+		ids[i] = h.ID
+	}
+	usage, err := w.db.HostUsage().Latest(ctx, ids, of.until.Add(-goneAfter))
+	if err != nil {
+		return err
+	}
+	forecasts, err := hostmetrics.ReadForecasts(ctx, w.db, ids, usage, of.until)
+	if err != nil {
+		if ctx.Err() != nil {
+			return err
+		}
+		// The rest of the summary is worth sending without them.
+		w.logger.Warn("weekly summary without forecasts", slog.String("project_id", projectID), slog.String("error", err.Error()))
+	}
+	for _, h := range hosts {
+		of.add(h, usage[h.ID].Disks, forecasts[h.ID])
+	}
+	return nil
+}
+
+func (s *weekHosts) sort() {
 	for list, by := range map[*[]weekHost]func(weekHost) int64{
-		&of.full:    func(h weekHost) int64 { return -int64(h.Percent) },
-		&of.updates: func(h weekHost) int64 { return -int64(h.Updates) },
-		&of.gone:    func(h weekHost) int64 { return h.LastSeenAt.Unix() },
-		&of.unknown: func(weekHost) int64 { return 0 },
+		&s.full:    func(h weekHost) int64 { return -int64(h.Percent) },
+		&s.updates: func(h weekHost) int64 { return -int64(h.Updates) },
+		&s.filling: func(h weekHost) int64 { return h.fullOn.Unix() },
+		&s.gone:    func(h weekHost) int64 { return h.LastSeenAt.Unix() },
+		&s.unknown: func(weekHost) int64 { return 0 },
 	} {
 		slices.SortFunc(*list, func(a, b weekHost) int {
 			return cmp.Or(cmp.Compare(by(a), by(b)), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
 		})
 	}
-	return of, nil
 }
 
-func (s *weekHosts) add(h storage.OfflineHost, disks map[string]float64) {
+func (s *weekHosts) add(h storage.OfflineHost, disks map[string]float64, forecasts map[string]hostmetrics.DiskForecast) {
 	host := weekHost{SummaryHost: storage.SummaryHost{ID: h.ID, Name: h.Name}}
 	if h.LastSeenAt.Before(s.until.Add(-goneAfter)) {
 		seen := h.LastSeenAt.UTC()
@@ -141,7 +165,17 @@ func (s *weekHosts) add(h storage.OfflineHost, disks map[string]float64) {
 	if KindOf(storage.AlertUsageHigh).Params.high(percent) {
 		full := host
 		full.Disk, full.Percent = disk, int(percent)
+		if f := forecasts[disk]; f.Fills {
+			full.FullOn = f.FullOn.Format(time.DateOnly)
+		}
 		s.full = append(s.full, full)
+		forecasts = maps.Clone(forecasts)
+		delete(forecasts, disk)
+	}
+	if disk, f := soonest(forecasts); f.Fills {
+		filling := host
+		filling.Disk, filling.Percent, filling.FullOn, filling.fullOn = disk, int(f.Used), f.FullOn.Format(time.DateOnly), f.FullOn
+		s.filling = append(s.filling, filling)
 	}
 	if !host.noUpdates && *host.updates.SecurityTotal > 0 {
 		host.Updates = *host.updates.SecurityTotal
@@ -154,7 +188,7 @@ func (s *weekHosts) summary() *storage.WeeklySummary {
 	to := s.until.UTC().Truncate(time.Second)
 	return &storage.WeeklySummary{
 		From: to.Add(-week), To: to, Hosts: s.all,
-		DisksNearlyFull: firstOf(s.full), SecurityUpdates: firstOf(s.updates), Offline: firstOf(s.gone), WithoutData: firstOf(s.unknown),
+		DisksNearlyFull: firstOf(s.full), DisksFilling: firstOf(s.filling), SecurityUpdates: firstOf(s.updates), Offline: firstOf(s.gone), WithoutData: firstOf(s.unknown),
 	}
 }
 
@@ -175,6 +209,17 @@ func fullest(disks map[string]float64) (disk string, percent float64) {
 		}
 	}
 	return disk, percent
+}
+
+// soonest is the disk that will be full first. Its forecast has Fills false
+// when none will.
+func soonest(forecasts map[string]hostmetrics.DiskForecast) (disk string, first hostmetrics.DiskForecast) {
+	for name, f := range forecasts {
+		if f.Fills && (!first.Fills || f.Days < first.Days || f.Days == first.Days && name < disk) {
+			disk, first = name, f
+		}
+	}
+	return disk, first
 }
 
 // updatesOf is nil when the host does not know its security updates.
@@ -228,7 +273,16 @@ func (m message) summaryParts() []summaryPart {
 		}
 		out = append(out, p)
 	}
-	hosts(disksFull, s.DisksNearlyFull, "/hosts", func(h storage.SummaryHost) string { return diskUsed.In(l, summaryName(h.Disk), h.Percent) })
+	disk := func(h storage.SummaryHost) string {
+		used := diskUsed.In(l, summaryName(h.Disk), h.Percent)
+		if day, err := time.Parse(time.DateOnly, h.FullOn); err == nil {
+			// One date for all, in no time zone.
+			used += comma.In(l) + diskFullOn.In(l, day.Format(dayFormat.In(l)))
+		}
+		return used
+	}
+	hosts(disksFull, s.DisksNearlyFull, "/hosts", disk)
+	hosts(disksFilling, s.DisksFilling, "/hosts", disk)
 	hosts(updatesMissing, s.SecurityUpdates, "/security", func(h storage.SummaryHost) string { return updatesOfHost.in(l, h.Updates) })
 	if s.Alerts.Opened > 0 {
 		out = append(out, m.summaryAlerts())

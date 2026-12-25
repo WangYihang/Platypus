@@ -17,7 +17,7 @@ const setup = (): api.McpInfoResponse => ({
     presets: [{ id: "look", scopes: ["hosts:read"] }, { id: "read", scopes: READ }, { id: "run", scopes: [...READ, "hosts:exec"] }],
 });
 
-const token = (n: number, name: string, scopes: string[], made: number, days: number, more: Partial<api.AccountPATListItem> = {}): api.AccountPATListItem => ({ token_id: `pat-${n}`, name, scopes, created_at: iso(made), expires_at: iso(made + days * DAY), revoked: false, all_projects: true, scopes_enforced: true, ...more });
+const token = (n: number, name: string, scopes: string[], made: number, days: number, more: Partial<api.AccountPATListItem> = {}): api.AccountPATListItem => ({ token_id: `pat-${n}`, name, scopes, created_at: iso(made), expires_at: iso(made + days * DAY), revoked: false, all_projects: true, ...more });
 const used = (at: number) => ({ last_used_at: iso(at), last_used_ip: world.visitor.ip });
 
 const tokens: api.AccountPATListItem[] = [

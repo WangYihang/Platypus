@@ -617,7 +617,7 @@ the install / uninstall / enable rows for fleet-wide forensics.
 | `scope_change_needs_approval` (409) on install or upgrade | The new version may do more than the installed one — review `scope_change`, then confirm with its `digest` |
 | `signature_mismatch` on install                  | Publisher key on the agent doesn't match the .minisig — re-distribute the .pub file               |
 | `manifest_changed` on install, "the signature is for another plugin.yaml" | `plugin.yaml` changed after the author signed the plugin — get the original file, or ask the author to sign again |
-| `manifest_not_signed` on install | The plugin was signed for v2.0.0-rc.1 or earlier, over the wasm only — ask the author to sign it again |
+| `manifest_not_signed` on install | The signature covers the wasm only, not `plugin.yaml` — ask the author to sign it again |
 | `capability_overgrant` on install                | `granted_capabilities` includes something the manifest doesn't request — narrow the list           |
 | `manifest_id_mismatch` on install                | The id in `plugin.yaml` doesn't match the install request's `plugin_id` field                      |
 | `plugin_not_installed` on call                   | Plugin isn't on this agent — install it first                                                     |

@@ -344,7 +344,7 @@ describe("changing a token", () => {
                 { permission: "hosts:read", used_at: ago(0), refused_at: ago(2), refused: 9 },
             ],
         };
-        const answer = (since: string) => ({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions }, scopes_enforced: true, permission_use: { ...permission_use, since } }, etag: '"1"' });
+        const answer = (since: string) => ({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions }, permission_use: { ...permission_use, since } }, etag: '"1"' });
         api.getTokenDocument.mockResolvedValue(answer(ago(40)));
         const user = open("/account/tokens/pat_a");
         const lines = within(await screen.findByRole("list", { name: "What it uses" })).getAllByRole("listitem");
@@ -390,7 +390,7 @@ describe("changing a token", () => {
 
     it("says that it ends soon, and offers a later end with a new secret", async () => {
         const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
-        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: soon, document, scopes_enforced: true }, etag: '"1"' });
+        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: soon, document }, etag: '"1"' });
         const later = new Date(Date.now() + 30 * 86_400_000).toISOString();
         api.newSecret.mockResolvedValue({ token_id: "pat_a", token: "pat_a.second", name: "deploy", scopes: ["hosts:read"], expires_at: later });
         const user = open("/account/tokens/pat_a");
@@ -411,32 +411,21 @@ describe("changing a token", () => {
         expect(screen.getByRole("radio", { name: /As now/ })).toBeChecked();
     });
 
-    it("keeps the end of an older token, and says why", async () => {
+    it("offers a token without permissions a new secret, but no later end", async () => {
         const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
-        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: soon, document, scopes_enforced: false }, etag: '"1"' });
-        api.newSecret.mockResolvedValue({ token_id: "pat_a", token: "pat_a.second", name: "deploy", scopes: ["hosts:read"], expires_at: soon });
+        api.getTokenDocument.mockResolvedValue({ value: { name: "old", expires_at: soon, document: { ...document, permissions: [] } }, etag: '"1"' });
+        api.newSecret.mockResolvedValue({ token_id: "pat_a", token: "pat_a.second", name: "old", scopes: [], expires_at: soon });
         const user = open("/account/tokens/pat_a");
-        expect(await screen.findByText(/Save its permissions once/)).toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: "New secret" }));
-        expect(screen.getByText(/It is an older token that can do more/)).toBeInTheDocument();
-        expect(screen.queryByRole("radio", { name: "Another end" })).toBeNull();
+        await user.click(await screen.findByRole("button", { name: "New secret" }));
+        expect(screen.queryByRole("radio", { name: /As now/ })).toBeNull();
         await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "New secret" }));
         expect(api.newSecret).toHaveBeenCalledWith("pat_a", 86400, null);
-    });
-
-    it("saves an older token without a change, so that its permissions count", async () => {
-        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document, scopes_enforced: false }, etag: '"1"' });
-        api.checkAccess.mockResolvedValue({ ...NOTHING, warnings: [{ path: "/permissions", code: "scopes_bind", message: "" }] });
-        const user = open("/account/tokens/pat_a");
-        await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
-        await user.click(screen.getByRole("button", { name: "Save" }));
-        expect(api.changeToken).toHaveBeenCalledTimes(1);
     });
 
     it("advises nothing before it has watched long enough", async () => {
         const permission_use = { since: new Date().toISOString(), permissions: [{ permission: "hosts:read", used_at: new Date().toISOString(), refused: 0 }] };
         api.getTokenDocument.mockResolvedValue({
-            value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions: ["files:read", "hosts:read"] }, scopes_enforced: true, permission_use },
+            value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions: ["files:read", "hosts:read"] }, permission_use },
             etag: '"1"',
         });
         open("/account/tokens/pat_a");
@@ -451,7 +440,6 @@ describe("changing a token", () => {
             added: ["hosts:exec"],
             projects_removed: ["web"],
             warnings: [
-                { path: "/permissions", code: "scopes_bind", message: "" },
                 { path: "/projects/1", code: "not_there", value: "hosts:exec", message: "" },
             ],
         });
@@ -466,7 +454,6 @@ describe("changing a token", () => {
         await user.click(screen.getByRole("checkbox", { name: /Run commands/ }));
         expect(await screen.findByText("Project Web")).toBeInTheDocument();
         expect(screen.getByLabelText("Added")).toBeInTheDocument();
-        expect(screen.getByText(/This is an older token/)).toBeInTheDocument();
         expect(screen.getByText(/In Web the token can do less/)).toBeInTheDocument();
         expect(screen.getByText(/often as root/)).toBeInTheDocument();
         const save = screen.getByRole("button", { name: "Save" });

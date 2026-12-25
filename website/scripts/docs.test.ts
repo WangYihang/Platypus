@@ -35,13 +35,13 @@ test("every guide that the web UI links to is there, in both languages, with its
     }
 });
 
-test("a correction names a release, pages it has and a section of main", () => {
-    const one = { version: "v2.0.0", pages: ["upgrading.md"], en: "x", zh: "x", link: "upgrading.md#back-up-v200-by-hand" };
+test("a correction names a release, pages it has and a section of main or of a release", () => {
+    const one = { version: "v2.0.0", pages: ["upgrading.md"], en: "x", zh: "x", link: "upgrading.md#with-one-command" };
     const ofRelease = (v: { tag?: string | undefined }, file: string) => file !== "alerts.md" || !v.tag; // as if the release had no such page
     assert.deepEqual(wrongCorrections([...corrections, one], ofRelease), []);
     for (const [change, says] of [
         [{ version: "v9.9.9" }, /"v9\.9\.9" is no release/], [{ version: "main" }, /"main" is no release/], [{ pages: ["upgrading.md", "alerts.md"] }, /v2\.0\.0 has no page alerts\.md/],
-        [{ link: "upgrading.md#no-such-heading" }, /has no such heading/],
+        [{ link: "upgrading.md#no-such-heading" }, /has no such heading/], [{ in: "v9.9" }, /"v9\.9" is no version/],
     ] as const) {
         const wrong = wrongCorrections([{ ...one, ...change, pages: [...(("pages" in change && change.pages) || one.pages)] }], ofRelease);
         assert.equal(wrong.length, 1);

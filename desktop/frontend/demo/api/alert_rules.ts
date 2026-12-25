@@ -13,7 +13,7 @@ import { STARTED } from "./project";
 import { type Call, P, type Routes, Refusal, notFound } from "./server";
 
 const NAMES: Record<AlertKind, string> = {
-    ssh_key_added: "New SSH key", login_after_failures: "Login after failed attempts", finding_new: "New security finding", login_failures: "Many failed logins", host_offline: "Host offline", usage_high: "High usage",
+    ssh_key_added: "New SSH key", login_after_failures: "Login after failed attempts", finding_new: "New security finding", login_failures: "Many failed logins", host_offline: "Host offline", usage_high: "High usage", disk_filling: "Disk filling up",
     host_health: "Host health", service_failed: "Failed service", backup_problem: "Backup problem", oom_kill: "Out of memory", item_new: "New on a host", file_changed: "Watched file changed",
     host_indirect: "Host connected through another", vulnerability_new: "New vulnerability", machine_changed: "Different machine", script_failed: "Scheduled script failed",
 };

@@ -1,11 +1,13 @@
 import { useEffect } from "react";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 
-import { type ProjectPayload, onNotify } from "@/lib/notify";
+import { type ProjectPayload, connectionState, onConnectionStateChange, onNotify } from "@/lib/notify";
+import { getActiveServerId } from "@/lib/servers";
 
 /**
  * useLiveQueries reads things of a project again each time the server says
- * by event that they changed. reload does it and must be a constant.
+ * by event that they changed, and when the connection for events is back:
+ * nothing said what changed without it. reload does it and must be a constant.
  */
 export function useLiveQueries(
     event: string,
@@ -19,8 +21,20 @@ export function useLiveQueries(
         const off = onNotify(event, (data) => {
             if ((data as ProjectPayload | null)?.project_id === projectID) rounds.ask();
         });
+        let was = connectionState(getActiveServerId() ?? "") === "connected";
+        let missed = false;
+        const offState = onConnectionStateChange((server, state) => {
+            if (server !== getActiveServerId()) return;
+            if (state !== "connected") missed = was;
+            else {
+                was = true;
+                if (missed) rounds.ask();
+                missed = false;
+            }
+        });
         return () => {
             off();
+            offState();
             rounds.end();
         };
     }, [client, event, projectID, reload]);

@@ -61,7 +61,6 @@ func mountServer(t *testing.T) *gin.Engine {
 // ownNames are the operationIds that are not the name of an operation:
 // the route has none, or shares one with another route.
 var ownNames = map[string]string{
-	"exchange_token":             "no operation: signs in with the token of the desktop app",
 	"get_server_info":            "no operation",
 	"get_version":                "no operation",
 	"get_mcp_setup":              "no operation",

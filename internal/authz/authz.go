@@ -199,23 +199,6 @@ type Agent struct {
 	ProjectID string
 }
 
-// ScopeMode says where a personal access token's scopes bind.
-type ScopeMode int
-
-// Scope modes.
-const (
-	// ScopesEverywhere: the scopes bind on every surface (tokens
-	// issued since scopes are enforced on REST, #441).
-	ScopesEverywhere ScopeMode = iota
-	// ScopesMCPOnly: a token issued before that. Its scopes bind over
-	// MCP, as they always did; over REST it keeps its owner's access,
-	// as it always had.
-	ScopesMCPOnly
-	// ScopesNone: a token with no scopes recorded keeps its owner's
-	// access everywhere.
-	ScopesNone
-)
-
 // Principal is an authenticated subject as authz sees it.
 type Principal struct {
 	UserID   string
@@ -230,19 +213,13 @@ type Principal struct {
 	// Secret is the secret of the token that it came with
 	// (optoken.SecretID): what was opened with it ends with it.
 	Secret string
-	// Scopes are a token's scopes and ScopeMode where they bind. A
-	// token's effective permissions in a project are its scopes
+	// Scopes are a token's scopes. A token's effective permissions in a project are its scopes
 	// intersected with its owner's role there (for a server
 	// permission, the owner's global role).
-	Scopes    []string
-	ScopeMode ScopeMode
+	Scopes []string
 	// MustSetUp marks a browser session of somebody who must have a second
 	// factor and has none: it may set one up and sign out, nothing else.
 	MustSetUp bool
-	// EnforceScopes limits the principal to Scopes for this call. Set
-	// with BindScopes from the token's ScopeMode and the surface the
-	// call came through; never set it by hand.
-	EnforceScopes bool
 	// Asking says that p only asks what it might do, to show it: no answer
 	// is noted as a use of a permission or a refusal.
 	Asking bool
@@ -260,10 +237,10 @@ type Principal struct {
 }
 
 // SetToken makes p, whose user is set already, a personal access token:
-// with its scopes and where they bind, and the projects it works in.
-func (p *Principal) SetToken(id string, scopes []string, enforced bool, projects storage.TokenProjects) {
+// with its scopes and the projects it works in.
+func (p *Principal) SetToken(id string, scopes []string, projects storage.TokenProjects) {
 	p.Token, p.TokenID = true, id
-	p.Scopes, p.ScopeMode = slices.Clone(scopes), TokenScopeMode(scopes, enforced)
+	p.Scopes = slices.Clone(scopes)
 	p.Limits = &projects
 }
 
@@ -275,34 +252,8 @@ func (p *Principal) reaches(projectID string) bool {
 	return !p.Limited() || p.Limits != nil && slices.Contains(p.Limits.IDs, projectID)
 }
 
-// TokenScopeMode says where the scopes of a personal access token bind.
-// Tokens issued since scopes bind on REST too are enforced;
-// older ones keep the behaviour they were issued with: scopes on MCP
-// only, the owner's access on REST. A token with no scopes recorded
-// keeps its owner's access everywhere.
-func TokenScopeMode(scopes []string, enforced bool) ScopeMode {
-	switch {
-	case len(scopes) == 0:
-		return ScopesNone
-	case !enforced:
-		return ScopesMCPOnly
-	}
-	return ScopesEverywhere
-}
-
-// BindScopes sets EnforceScopes for a call through REST (viaREST) or
-// another surface (MCP): a token's scopes bind unless its ScopeMode
-// exempts the surface. Not a token: nothing to bind.
-func (p *Principal) BindScopes(viaREST bool) {
-	switch {
-	case !p.Token, p.ScopeMode == ScopesNone:
-		p.EnforceScopes = false
-	case p.ScopeMode == ScopesMCPOnly:
-		p.EnforceScopes = !viaREST
-	default:
-		p.EnforceScopes = true
-	}
-}
+// lacks says that p is a token whose scopes do not name perm.
+func (p *Principal) lacks(perm string) bool { return p.Token && !slices.Contains(p.Scopes, perm) }
 
 // Grant is a capability the adapter verified (e.g. the signature of a
 // preview URL). It allows Action on the host with agent AgentID in
@@ -729,7 +680,7 @@ func (a *Authorizer) holdsGrants(ctx context.Context, p *Principal, projectID st
 		return nil
 	}
 	for _, perm := range given.Permissions {
-		if p.EnforceScopes && !slices.Contains(p.Scopes, perm) {
+		if p.lacks(perm) {
 			return notHeld(perm)
 		}
 	}
@@ -914,7 +865,7 @@ func CheckScope(p *Principal, action Action) error {
 		}
 		return nil
 	}
-	if scoped(action) && p.EnforceScopes && !slices.Contains(p.Scopes, string(action)) {
+	if scoped(action) && p.lacks(string(action)) {
 		return &Denied{Kind: ErrForbidden, Msg: fmt.Sprintf("token lacks scope %s", action), Permission: action}
 	}
 	return nil
@@ -1108,7 +1059,7 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 	if err := mustSetUp(p, action); err != nil {
 		return nil, err
 	}
-	if p.EnforceScopes && scoped(action) && !slices.Contains(p.Scopes, string(action)) {
+	if scoped(action) && p.lacks(string(action)) {
 		return nil, nil
 	}
 	projects, err := a.Projects(ctx, p)

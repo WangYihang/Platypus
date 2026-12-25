@@ -87,7 +87,7 @@ func newUserChecks(t *testing.T, db *storage.DB) *userChecks {
 		"manager": mintSessionForTest(t, db, seedUserForAPITest(t, db, "mgr", "manager")),
 		"super":   mintSessionForTest(t, db, seedUserForAPITest(t, db, "sup", "super")),
 		"lead":    mintSessionForTest(t, db, &user.User{ID: "u-lead-super", Username: "lead-super", Role: user.RoleViewer}),
-		"scoped": mintEnforcedPAT(t, db, root,
+		"scoped": mintPATForTest(t, db, root,
 			perms(user.RoleViewer, authz.AdminUsers, authz.AdminRoles)),
 	}}}
 	rbac := NewRBAC(db, NewTokenVerifier(db, optoken.NewCache(64, 30*time.Second)))

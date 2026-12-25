@@ -31,13 +31,8 @@ func (r *PATRow) Document() accessdoc.Document {
 	}
 }
 
-// ETag changes with the document, and with where the scopes count.
-func (r *PATRow) ETag() string {
-	if r.ScopesEnforced {
-		return r.Document().ETag()
-	}
-	return r.Document().ETag("older")
-}
+// ETag changes with the document.
+func (r *PATRow) ETag() string { return r.Document().ETag() }
 
 // patRows adds the slugs of their projects to pats.
 func (s *Service) patRows(ctx context.Context, pats ...*storage.PAT) ([]*PATRow, error) {
@@ -111,7 +106,6 @@ func (s *Service) updatePAT(ctx context.Context, c *Call, req *UpdatePATRequest)
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store pat", Err: err}
 	}
 	s.tokenRevoked(req.TokenID) // what was cached of it, and what it has open
-	rows[1].ScopesEnforced = true
 	c.setMeta("name", next.Name)
 	c.setMeta("scopes", next.Scopes)
 	c.setChange("", now.Scopes, next.Scopes)

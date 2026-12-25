@@ -21,18 +21,23 @@ type Report struct {
 	Zone                   *time.Location
 	Hosts                  int
 
-	Disks   []Disk
+	Disks []Disk
+	// Filling are those that will be full soon and are not among Disks.
+	Filling []Disk
 	Updates []Updates
 	Alerts  Alerts
 	Offline []Offline
 	NoData  []NoData
 }
 
-// Disk is one that is nearly full. WeekAgo is nil when it is not known.
+// Disk is one that is nearly full, or will be. WeekAgo is nil when it is not
+// known. FullOn is the day around which it will be full, in UTC as midnight,
+// zero without an estimate.
 type Disk struct {
 	Host, Path string
 	Percent    int
 	WeekAgo    *int
+	FullOn     time.Time
 }
 
 // Updates are those of a host that are not installed.

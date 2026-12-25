@@ -1,6 +1,4 @@
 [
-    {"key": "auth.access_token_ttl", "type": "duration_seconds", "section": "auth", "label": "Access token TTL", "description": "Lifetime of an issued access JWT, in seconds.", "default": 900},
-    {"key": "auth.refresh_token_ttl", "type": "duration_seconds", "section": "auth", "label": "Refresh token TTL", "description": "Lifetime of an issued refresh JWT, in seconds.", "default": 1209600},
     {"key": "auth.pat_default_ttl", "type": "duration_seconds", "section": "auth", "label": "PAT default TTL", "description": "Default lifetime of a minted PAT when the admin doesn't specify one, in seconds.", "default": 3600},
     {"key": "auth.require_second_factor", "type": "choice", "options": ["nobody", "administrators", "everybody"], "section": "auth", "label": "Require a second factor", "description": "Who must have a second factor. Somebody without one can only set one up after signing in. It applies at once.", "default": "nobody"},
     {"key": "distributor.channel", "type": "string", "section": "distributor", "label": "Default release channel", "description": "Channel shipped in agent install scripts (e.g. stable, beta, dev).", "default": "stable"},

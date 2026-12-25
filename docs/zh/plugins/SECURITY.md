@@ -194,9 +194,9 @@ CLI、服务端、agent 和网站的检查使用同一个函数，即 `internal/
 安装时验证失败：agent 返回 `signature_mismatch` 或 `manifest_changed`，磁盘上不留下任何东西。重新加载时验证失败：
 不加载这个插件，agent 在日志里写明原因，文件留在原处。
 
-**用旧方式签名的插件。** 在 v2.0.0-rc.1 及之前，签名只保护 wasm。CLI、服务端和 agent 都拒绝安装这样的插件（`manifest_not_signed`），
-要由作者重新签名。已经安装的继续运行；agent 启动时会在日志里列出它们一次（`plugin.load.manifest_not_signed`）。
-v2.0.0-rc.1 的 agent 能运行用新方式签名的插件，但不会核对清单，这一步由服务端替它们做。
+**签名必须包含 `plugin.yaml`。** 如果签名只包含 wasm，CLI、服务端和 agent 都会拒绝这个插件（`manifest_not_signed`），
+需要作者重新签名。从 v2.4.0 开始，agent 也不再运行很久以前安装的这类插件：启动时会写入日志（`plugin.load.failed`），
+主机的插件列表里也不再显示它。
 
 ## 固定发布者的公钥
 

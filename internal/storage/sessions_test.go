@@ -70,7 +70,7 @@ func TestSessions_MarkDisconnected(t *testing.T) {
 		ConnectedAt: time.Now().UTC(),
 	})
 
-	if err := db.Sessions().MarkDisconnected(ctx, "s-1"); err != nil {
+	if err := db.Sessions().End(ctx, "s-1", storage.EndedByPeer, nil); err != nil {
 		t.Fatalf("MarkDisconnected: %v", err)
 	}
 	got, _ := db.Sessions().Get(ctx, "s-1")
@@ -79,7 +79,7 @@ func TestSessions_MarkDisconnected(t *testing.T) {
 	}
 
 	// Idempotent — second call is a no-op on the already-disconnected row.
-	if err := db.Sessions().MarkDisconnected(ctx, "s-1"); err != nil {
+	if err := db.Sessions().End(ctx, "s-1", storage.EndedByPeer, nil); err != nil {
 		t.Fatalf("second MarkDisconnected: %v", err)
 	}
 }
@@ -100,7 +100,7 @@ func TestSessions_ListLiveForProject(t *testing.T) {
 		ID: "dead", ProjectID: proj.ID, IngressAddr: testIngressAddr, HostID: host.ID,
 		ConnectedAt: time.Now().UTC(),
 	})
-	_ = db.Sessions().MarkDisconnected(ctx, "dead")
+	_ = db.Sessions().End(ctx, "dead", storage.EndedByPeer, nil)
 
 	live, err := db.Sessions().ListLiveForProject(ctx, storage.AllHosts(), proj.ID)
 	if err != nil {
@@ -132,7 +132,7 @@ func TestSessions_ListForProject(t *testing.T) {
 			t.Fatalf("Insert %s: %v", id, err)
 		}
 		if !alive {
-			if err := db.Sessions().MarkDisconnected(ctx, id); err != nil {
+			if err := db.Sessions().End(ctx, id, storage.EndedByPeer, nil); err != nil {
 				t.Fatalf("MarkDisconnected %s: %v", id, err)
 			}
 		}
@@ -255,7 +255,7 @@ func TestSessions_StampOpenAuditRowsClosed_IdempotentAndScoped(t *testing.T) {
 	if err := db.Sessions().Insert(ctx, closed); err != nil {
 		t.Fatalf("Insert closed: %v", err)
 	}
-	if err := db.Sessions().MarkDisconnected(ctx, "closed-1"); err != nil {
+	if err := db.Sessions().End(ctx, "closed-1", storage.EndedByPeer, nil); err != nil {
 		t.Fatalf("MarkDisconnected: %v", err)
 	}
 	closedBefore, _ := db.Sessions().Get(ctx, "closed-1")

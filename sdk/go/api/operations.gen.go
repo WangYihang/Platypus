@@ -757,12 +757,6 @@ func (c *Client) ExchangeCliCode(ctx context.Context, body *ExchangeCLICodeReque
 	return call[ExchangeCLICodeResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/cli-codes/exchange", body: body})
 }
 
-// ExchangeToken: Exchange secret for token
-// First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
-func (c *Client) ExchangeToken(ctx context.Context, body *TokenRequest) (*TokenResponse, error) {
-	return call[TokenResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/token", body: body})
-}
-
 // Exec: Run a command on a host
 // Runs one command and waits for it. Answers 200 when it ran, with its
 // exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for
@@ -1987,7 +1981,7 @@ type ListAlertsQuery struct {
 	State string `url:"state"`
 	// only these severities, separated by commas: critical, high, medium, low, info
 	Severity string `url:"severity"`
-	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
+	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string `url:"kind"`
 	// only alerts about this host
 	HostID string `url:"host_id"`
@@ -4596,6 +4590,21 @@ func (c *Client) TestServerChannel(ctx context.Context, id string) (*AlertChanne
 // stored. Needs hosts:read.
 func (c *Client) Topology(ctx context.Context, pid string) (*TopologySnapshot, error) {
 	return call[TopologySnapshot](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/topology"})
+}
+
+// TopologyHistoryQuery is what TopologyHistory can be asked for.
+type TopologyHistoryQuery struct {
+	// RFC3339; default: a day before to
+	From string `url:"from"`
+	// RFC3339; default: now. At most 400 days after from
+	To string `url:"to"`
+}
+
+// TopologyHistory: Get how a project's hosts were connected
+// The links of the hosts in a time, with the way that each took. Needs
+// hosts:read.
+func (c *Client) TopologyHistory(ctx context.Context, pid string, q *TopologyHistoryQuery) (*TopologyHistory, error) {
+	return call[TopologyHistory](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/topology/history", query: query(q)})
 }
 
 // TrustPluginPublisher: Trust a plugin publisher key

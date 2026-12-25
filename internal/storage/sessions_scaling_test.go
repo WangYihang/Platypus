@@ -84,7 +84,7 @@ func TestSessions_DeleteClosedOlderThan(t *testing.T) {
 			t.Fatalf("insert %s: %v", id, err)
 		}
 		if closed {
-			if err := repo.MarkDisconnected(ctx, id); err != nil {
+			if err := repo.End(ctx, id, storage.EndedByPeer, nil); err != nil {
 				t.Fatalf("disconnect %s: %v", id, err)
 			}
 		}

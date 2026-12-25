@@ -332,7 +332,7 @@ That is less than a minute more in tier 2. Two things to add:
 - **A route that is not described** is found by no client: the terminal shows it. A test compares the routes of
   the server with the description, with a list of exceptions (agents, install scripts, health).
 - **A break of the promise** in [What stays stable](../api.md#what-stays-stable). A test compares with the description of the last release:
-  no operation, field or parameter may be gone, and no parameter newly required.
+  no operation, field or parameter may be gone unless the changelog names it, and no parameter newly required.
 
 ## 6. Order of work
 

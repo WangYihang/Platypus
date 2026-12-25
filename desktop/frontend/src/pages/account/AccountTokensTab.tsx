@@ -136,12 +136,7 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
         header: t("account:tokens.scopes"),
         phone: "below",
         className: "text-xs whitespace-normal text-text-secondary",
-        cell: (pat) => (
-            <>
-                <span className="font-mono">{pat.scopes.join(" ")}</span>
-                {!pat.scopes_enforced && <div>{t(pat.scopes.length ? "account:tokens.older" : "account:tokens.olderAll")}</div>}
-            </>
-        ),
+        cell: (pat) => (pat.scopes.length ? <span className="font-mono">{pat.scopes.join(" ")}</span> : t("account:tokens.noScopes")),
     },
     {
         id: "projects",

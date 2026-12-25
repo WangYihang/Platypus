@@ -744,14 +744,6 @@ export class Operations {
     }
 
     /**
-     * Exchange secret for token
-     * First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
-     */
-    exchangeToken(body: t.TokenRequest): Promise<t.TokenResponse> {
-        return this.#http.json("POST", `/api/v1/auth/token`, { body });
-    }
-
-    /**
      * Run a command on a host
      * Runs one command and waits for it. Answers 200 when it ran, with its
      * exit_code, and the code not_run when the host could not run it. The output is text: a byte that is none is lost, unless raw asks for
@@ -3487,6 +3479,15 @@ export class Operations {
     }
 
     /**
+     * Get how a project's hosts were connected
+     * The links of the hosts in a time, with the way that each took. Needs
+     * hosts:read.
+     */
+    topologyHistory(pid: string, query?: TopologyHistoryQuery): Promise<t.TopologyHistory> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/topology/history`, { query });
+    }
+
+    /**
      * Trust a plugin publisher key
      * Plugins signed by a trusted key install even when unknown publishers
      * are not allowed (setting plugins.allow_unknown_publishers). pubkey must
@@ -4152,7 +4153,7 @@ export interface ListAlertsQuery {
     state?: string;
     /** only these severities, separated by commas: critical, high, medium, low, info */
     severity?: string;
-    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed */
+    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, disk_filling, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed */
     kind?: string;
     /** only alerts about this host */
     host_id?: string;
@@ -5132,6 +5133,14 @@ export interface SearchSshKeysQuery {
 export interface StopContainerQuery {
     /** Stop it even if that deletes it */
     delete?: boolean;
+}
+
+/** What topologyHistory can be asked for. */
+export interface TopologyHistoryQuery {
+    /** RFC3339; default: a day before to */
+    from?: string;
+    /** RFC3339; default: now. At most 400 days after from */
+    to?: string;
 }
 
 /** What unexpectProblem can be asked for. */

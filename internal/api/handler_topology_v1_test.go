@@ -286,3 +286,53 @@ func TestTopologyV1_Traffic(t *testing.T) {
 		}
 	}
 }
+
+// Each link of the time says which way it took: the web reads it from "way".
+func TestTopologyV1_History(t *testing.T) {
+	a := newAgentRouteFixture(t, "topology-history")
+	ctx := t.Context()
+	host, err := a.DB.Hosts().GetByAgentID(ctx, a.AgentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.DB.Hosts().Approve(ctx, host.ID, "", "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Date(2026, 5, 1, 3, 0, 0, 0, time.UTC)
+	insert := func(id string, minute int) {
+		if err := a.DB.Sessions().Insert(ctx, &storage.Session{ID: id, ProjectID: a.ProjectID, HostID: host.ID, ConnectedAt: start.Add(time.Duration(minute) * time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert("before", -30)
+	insert("inside", 10)
+	insert("after", 90)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterV1TopologyRoutes(r, NewTopologyHandler(a.DB), a.RBAC)
+	get := func(query string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+a.ProjectID+"/topology/history?"+query, nil)
+		req.Header.Set("Authorization", "Bearer "+a.Token)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	var got topologyHistory
+	if err := json.Unmarshal(get("from=2026-05-01T03:00:00Z&to=2026-05-01T04:00:00Z").Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Links) != 2 {
+		t.Fatalf("links %+v, want the one from before and the one inside", got.Links)
+	}
+	if l := got.Links[0]; l.Way != "unknown" || l.Start != "2026-05-01T02:30:00Z" || l.End != "2026-05-01T03:10:00Z" {
+		t.Errorf("first link %+v", l)
+	}
+	if l := got.Links[1]; l.End != "" || l.HostID != host.ID {
+		t.Errorf("second link %+v", l)
+	}
+	for _, bad := range []string{"from=yesterday", "from=0100-01-01T00:00:00Z", "from=2026-05-01T04:00:00Z&to=2026-05-01T03:00:00Z"} {
+		if w := get(bad); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", bad, w.Code)
+		}
+	}
+}

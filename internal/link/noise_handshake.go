@@ -41,7 +41,29 @@ type HelloRelay struct {
 	Next string `json:"next,omitempty"`
 	// Refuses: it was started so that it carries nobody.
 	Refuses bool `json:"refuses,omitempty"`
+	// Why its last link ended, one of the Left constants.
+	Why string `json:"why,omitempty"`
+	// QuietMS is for how long the server has not been heard, since that link.
+	// A duration, as the clocks may differ.
+	QuietMS int64 `json:"quiet_ms,omitempty"`
 }
+
+// Lefts are the words for HelloRelay.Why.
+var Lefts = []string{LeftStarted, LeftEnded, LeftSilent, LeftFaster, LeftSlow, LeftShorter, LeftLighter, LeftFollow, LeftDirect}
+
+// Why an agent makes a new link.
+const (
+	LeftStarted = "started" // the agent has just started
+	LeftEnded   = "ended"   // the old link ended
+	LeftSilent  = "silent"  // the server did not answer on it
+	// The old link worked, but there was a better way.
+	LeftFaster  = "faster"
+	LeftSlow    = "slow" // the old one had become slow
+	LeftShorter = "shorter"
+	LeftLighter = "lighter" // carries fewer others
+	LeftFollow  = "follow"  // the next host had changed its way
+	LeftDirect  = "direct"  // no other host is needed any more
+)
 
 // Welcome statuses.
 const (

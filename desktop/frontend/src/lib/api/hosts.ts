@@ -698,6 +698,7 @@ export type ServiceUsage = api.ServiceUsage;
 export type OomKill = api.OomKill;
 
 export type HostMetrics = api.HostMetrics;
+export type DiskForecast = api.DiskForecast;
 
 export async function getHostMetrics(pid: string, hid: string, seconds: number): Promise<HostMetrics> {
     const until = Math.floor(Date.now() / 1000);

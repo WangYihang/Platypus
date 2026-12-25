@@ -84,6 +84,12 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { metric: "disk", ...METRICS.disk.limits },
         severity: "medium",
     },
+    disk_filling: {
+        view: "usage",
+        when: ({ within_days = 0 }) => t("alerts:when.disk_filling", { count: within_days }),
+        params: { within_days: 7 },
+        severity: "medium",
+    },
     oom_kill: {
         view: "usage",
         when: () => t("alerts:when.oom_kill"),
