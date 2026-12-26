@@ -141,7 +141,7 @@ func (e *AuthEvent) nameMayBePassword() bool {
 }
 
 // Normalize makes e fit to store: bounded, with one spelling per
-// address, and without NUL, which PostgreSQL refuses in text.
+// address, and storable, as the names are compared.
 func (e *AuthEvent) Normalize() {
 	if ip, err := netip.ParseAddr(e.RemoteIP); err == nil {
 		e.RemoteIP = ip.Unmap().String()
@@ -153,7 +153,7 @@ func (e *AuthEvent) Normalize() {
 			*s = truncateUTF8(*s, authNameMax)
 			e.Flags = append(e.Flags, "server_truncated")
 		}
-		*s = strings.ReplaceAll(*s, "\x00", "\uFFFD")
+		*s = storableText(*s)
 	}
 	e.NamePrivate = e.nameMayBePassword()
 }

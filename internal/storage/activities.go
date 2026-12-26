@@ -257,12 +257,6 @@ func normalizeActivity(e *Activity) error {
 // request: an index of PostgreSQL holds 2704 bytes, with two of them in some.
 const maxActivityID = 1024
 
-// storableText is s with a mark for what PostgreSQL does not take as text, so
-// that no row is lost for it. SQLite takes all, but the log is to be the same.
-func storableText(s string) string {
-	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
-}
-
 // queryRower is the subset of *Pool / *sql.Tx insertActivity needs.
 type queryRower interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row

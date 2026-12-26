@@ -247,7 +247,15 @@ inserts, each table's count is verified against the source, activity search
 vectors are rebuilt, identity sequences are moved past the copied ids and
 triggers re-enabled. Seed tables (roles, permissions, role_permissions) are
 replaced by the source's. A failed run changes nothing; a target holding
-data is refused unless `--truncate`.
+data is refused unless `--truncate`. An error names the table and the key of the row.
+
+**Text.** PostgreSQL refuses a whole statement for one text with a NUL or broken UTF-8, and a
+host can send both, in its shell history for example. Every argument of a statement goes
+through `storableArg`, on both databases, which puts U+FFFD in their place; so no
+repository has to do it. For 100 rows of the history that takes 0.015 ms of 3.4. The copy
+does the same with what an older server stored in SQLite, and says how many texts it were.
+JSON stays as it is: it is in TEXT columns, where `\u0000` is six plain characters, and no statement
+reads it as JSON. One that does has to deal with that escape.
 
 ## 7. Tests
 

@@ -114,7 +114,8 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	certs := pki.New(db)
 	cl := server.NewCluster(cfg, db)
 	cl.StartBus(ctx)
-	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg), &checks.List{})
+	engine, links, recordings := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg), &checks.List{})
+	t.Cleanup(func() { recordings.Wait(context.Background()) }) // it writes to dir, which goes after this
 	t.Cleanup(func() {
 		rec := activity.GetRecorder()
 		activity.SetRecorder(nil)

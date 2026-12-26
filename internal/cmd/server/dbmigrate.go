@@ -65,5 +65,8 @@ func migrateToPostgres(ctx context.Context, cmd migrateToPostgresCmd, out io.Wri
 		rows += t.Rows
 	}
 	fmt.Fprintf(out, "done: %d tables, %d rows copied and verified\n", len(report.Tables), rows)
+	if report.CleanedTexts > 0 {
+		fmt.Fprintf(out, "%d texts had a NUL or broken UTF-8, which PostgreSQL does not store; they have U+FFFD there now\n", report.CleanedTexts)
+	}
 	return nil
 }

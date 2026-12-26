@@ -238,8 +238,8 @@ func raiseAlerts(ctx context.Context, tx *sql.Tx, raised []AlertRaise, now time.
 			return err
 		}
 		rows = append(rows, []any{
-			id.String(), rule.ProjectID, rule.ID, rule.Name, rule.Kind, c.HostID, plainText(c.Hostname), c.Subject, c.Subject,
-			AlertOpen, c.Severity, plainText(c.Title), plainText(c.Detail), texts, max(c.Count, 1), ms, ms,
+			id.String(), rule.ProjectID, rule.ID, rule.Name, rule.Kind, c.HostID, c.Hostname, c.Subject, c.Subject,
+			AlertOpen, c.Severity, c.Title, c.Detail, texts, max(c.Count, 1), ms, ms,
 		})
 		added = append(added, id.String())
 	}
@@ -273,7 +273,7 @@ func continueAlert(ctx context.Context, tx *sql.Tx, k *knownAlert, c AlertRaise,
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE alerts SET active_key = subject, finished_at = NULL, resolved_reason = '', resolved_text = '', state = ?,
 		severity = ?, title = ?, detail = ?, texts = ?, count = count + ?, last_seen_at = ?`+unack+` WHERE id = ?`,
-		state, c.Severity, plainText(c.Title), plainText(c.Detail), texts, max(c.Count, 1), ms, k.id); err != nil || k.active {
+		state, c.Severity, c.Title, c.Detail, texts, max(c.Count, 1), ms, k.id); err != nil || k.active {
 		return err
 	}
 	return noteReopened(ctx, tx, k.id, ms)
