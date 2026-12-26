@@ -33,7 +33,11 @@ gh auth status                              # "Logged in to github.com", scope r
    git fetch && git switch main && git merge --ff-only origin/main
    git merge origin/dev    # a fast-forward if all fixes of main are in dev
    PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off
+   scripts/task test:many-hosts
    ```
+
+   The last one, three minutes on Linux with Docker, says so if the server
+   makes people wait while [many hosts connect at once](releasing.md#many-hosts-at-once).
 
 3. **A rehearsal works.** It publishes nothing and uses a key of its own:
 

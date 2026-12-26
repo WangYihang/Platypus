@@ -17,15 +17,11 @@ step() {
 languages() { $task build -- docs && (cd website && NODE_PATH="$PWD/../e2e/node_modules/.pnpm/node_modules" pnpm run test:language); }
 # Its results do not go into the file that the website shows.
 platforms() { $task build -- ts go && (cd website && MATRIX_OUT="$PWD/../build/platforms.json" pnpm run test:platforms); }
-# It fails when a sign-in, the host list, a terminal, a command or a tag takes
-# longer than 2 s. With 5 connections to the database the server has none to waste.
-at_once() { $task perf -- -storms enrol,bulk,restart -connections 5 -longest 2s -spread 30s -patience 1m postgres 160; }
-
 step "Go tests with large data, or of this machine" $task test -- go-nightly
 step "the languages of the website" languages
 step "system plugins on real Linux systems" platforms
 step "every platform of a release" $task build:targets
-step "160 hosts at once, on PostgreSQL" at_once
+step "160 hosts at once, on PostgreSQL" $task test:many-hosts
 step "fuzzing" $task fuzz
 step "known vulnerabilities" $task vulns
 

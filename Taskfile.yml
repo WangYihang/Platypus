@@ -219,6 +219,17 @@ tasks:
     cmds:
       - scripts/test-nightly.sh
 
+  test:many-hosts:
+    desc: '160 simulated hosts at once on PostgreSQL, in three minutes; fails if something simple waits over 2 s (needs docker)'
+    summary: |
+      All enrol within 30 s, take a command, and return after a restart. It
+      fails when a sign-in, the host list, a terminal, a command or a tag takes
+      longer than 2 s. With 5 connections to the database the server has none
+      to waste: that found the server hanging for two minutes. Linux only.
+    cmds:
+      - task: perf
+        vars: { CLI_ARGS: '-storms enrol,bulk,restart -connections 5 -longest 2s -spread 30s -patience 1m postgres 160' }
+
   _merge:server:
     internal: true
     preconditions:

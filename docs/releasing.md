@@ -41,6 +41,16 @@ others set `RELEASE_PUBKEY_B64` to the contents of
 `.goreleaser.yaml`. Signatures, `agent-manifest.json` and
 `sbom.cdx.json` carry the time or random ids and differ every time.
 
+## Many hosts at once
+
+`scripts/task test:many-hosts` lets 160 simulated hosts enrol within 30 seconds,
+take a command and return after a restart of the server, on PostgreSQL. It fails
+when a sign-in, the host list, a terminal, a command or a tag takes longer than
+2 seconds. The server has only 5 connections to the database there, so that one that is
+held too long shows. It takes three minutes, needs Linux and Docker, and is one of the nightly tests
+too. The tables, the server's log and what each stall waited for are in
+`build/perf/results`. More about it: [performance](design/performance.md).
+
 ## The release signing key
 
 A dedicated Ed25519 key, separate from the system-plugin key, signs
