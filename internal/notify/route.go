@@ -2,6 +2,8 @@ package notify
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"maps"
@@ -114,6 +116,14 @@ func (w *WebhookClient) Through(proxy *url.URL, kind string) *WebhookClient {
 func (w *WebhookClient) Trusting() *WebhookClient {
 	c := *w
 	c.trusting = true
+	return &c
+}
+
+// WithTLS returns the client that trusts roots, the system's if nil, and shows
+// certs to a receiver that asks.
+func (w *WebhookClient) WithTLS(roots *x509.CertPool, certs []tls.Certificate) *WebhookClient {
+	c := *w
+	c.roots, c.certs = roots, certs
 	return &c
 }
 

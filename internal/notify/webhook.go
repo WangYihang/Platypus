@@ -89,8 +89,10 @@ type WebhookClient struct {
 	fixed   []string
 	// trusting: see Trusting.
 	trusting bool
-	// roots replaces the system's certificate authorities in tests.
+	// roots replaces the system's certificate authorities, nil for these.
 	roots *x509.CertPool
+	// certs show the receiver who the server is.
+	certs []tls.Certificate
 }
 
 // NewWebhookClient builds a client that may also reach allowed.
@@ -210,7 +212,7 @@ func (w *WebhookClient) Post(ctx context.Context, rawURL string, header http.Hea
 	}
 	resp, err := w.client(way).Do(req)
 	if err != nil {
-		return nil, connectError(err)
+		return nil, ConnectError(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
@@ -235,7 +237,7 @@ func (w *WebhookClient) client(way route) *http.Client {
 	}}
 	transport := &http.Transport{
 		DialContext: dialer.DialContext, DisableKeepAlives: true, ForceAttemptHTTP2: true,
-		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: w.roots},
+		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: w.roots, Certificates: w.certs},
 	}
 	if way.proxy != nil {
 		transport.Proxy, transport.DialContext, transport.OnProxyConnectResponse = http.ProxyURL(way.proxy), dialProxy, proxyAnswered
@@ -260,9 +262,9 @@ func statusError(status int) *SendError {
 	return e
 }
 
-// connectError names the kind of failure only: the error itself has the
-// URL in it.
-func connectError(err error) error {
+// ConnectError names the kind of failure only: the error itself has the
+// URL in it. It is a SendError.
+func ConnectError(err error) error {
 	if own, ok := errors.AsType[*SendError](err); ok {
 		return own
 	}

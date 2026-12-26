@@ -1,9 +1,11 @@
 package notify
 
 import (
+	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -150,5 +152,31 @@ func TestWebhookIgnoresProxy(t *testing.T) {
 	tr := NewWebhookClient(Allowed{}).client(route{}).Transport.(*http.Transport)
 	if tr.Proxy != nil {
 		t.Fatal("the client uses a proxy, behind which it cannot check addresses")
+	}
+}
+
+// A receiver can have an authority of its own, and ask for a certificate.
+func TestWebhookWithTLS(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	srv.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.StartTLS()
+	defer srv.Close()
+	loopback, _ := ParseAllowed([]string{"127.0.0.0/8"})
+	plain := NewWebhookClient(loopback)
+	roots := x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
+	for name, c := range map[string]struct {
+		client *WebhookClient
+		works  bool
+	}{
+		"both":           {plain.WithTLS(roots, srv.TLS.Certificates), true},
+		"no certificate": {plain.WithTLS(roots, nil), false},
+		"no authority":   {plain.WithTLS(nil, srv.TLS.Certificates), false},
+		"the first one":  {plain, false},
+	} {
+		if _, err := c.client.Post(t.Context(), srv.URL, nil, nil); (err == nil) != c.works {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

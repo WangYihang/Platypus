@@ -198,7 +198,7 @@ func smtpError(err error) error {
 		return &SendError{Reason: fmt.Sprintf("the mail server refused the mail with code %d", reply.Code), Status: reply.Code, Retry: reply.Code < 500}
 	}
 	var no *SendError
-	errors.As(connectError(err), &no)
+	errors.As(ConnectError(err), &no)
 	no.Reason = "mail server: " + no.Reason
 	return no
 }
