@@ -363,7 +363,8 @@ For anything else, use `server.env` with `valueFrom`.
 
 ## Several replicas
 
-Several replicas share one PostgreSQL database and one S3 bucket. Agents
+Several replicas share one PostgreSQL database and one S3 bucket. The chart brings neither; the guide to the
+database says which [settings](database.md#settings-of-postgresql) PostgreSQL should have. Agents
 and browsers can reach any replica through the Service. A request for an
 agent held by another replica is forwarded to it over an internal,
 encrypted channel. Revocations and live events reach every replica, and

@@ -300,12 +300,41 @@ changes a day are about 2 MB a host and year.
 
   From 10 to 15% on the table is faster to count, but a rare word needs it twice, once to count
   and once for the page. From a third on nothing is slower than before. The part is estimated
-  from the rowids, and too low where many entries were deleted: then it stays as it was. An
-  index of trigrams was measured too, and not built: 60 MB more for 1 million commands on SQLite
-  and 109 MB on PostgreSQL, and no help for words of two letters. People who may not see
-  passwords in commands still wait 2 s, as the server reads each match to decide.
+  from the rowids, and too low where many entries were deleted: then it stays as it was.
+  Since v2.9.0 PostgreSQL has an index of trigrams (migration 000158): see
+  [below](#indexes-and-settings-of-postgresql). SQLite has none: 60 MB more for 1 million commands.
+  People who may not see passwords in commands still wait 2 s, as the server reads each match to decide.
 - **A value in the environment that no host has**: every environment is read,
   0.5 to 0.8 s with 1,000 hosts on SQLite, 1.1 s on PostgreSQL.
+
+### Indexes and settings of PostgreSQL
+
+Measured for v2.9.0 with PostgreSQL 17 on 4 CPUs, with a year of 1,000 hosts; for 5,000
+hosts the history (7.5 million commands) and the activity log were multiplied by five.
+
+| | Before | After |
+|---|---|---|
+| Search for a rare word in the history, page and count, 1,000 hosts | 220 ms | 0.5 ms |
+| The same, 5,000 hosts | 3.6 s | 3 ms |
+| Search for a common word, 5,000 hosts: nearly all is the count | 1.5 s | 0.9 s |
+| History until a time, first page | 430 ms | 2.6 ms |
+| Activities of one target | 11.4 ms | 1.5 ms |
+| Indexes for the target of an activity | 160 MB | 69 MB |
+| Reading unused file contents, once an hour, under the write lock | 124–234 ms | 0 |
+| Move from SQLite, 1 GB | 68 s | 28 s |
+
+The index of trigrams takes 108 MB with 1,000 hosts and 373 MB with 5,000. To store 100 new commands takes 4.8 ms, before 3.5.
+It is no help for words of two letters.
+
+Tried and left out:
+
+- **The type `uuid`** for ids of login events: 4.6 GB in place of 6.1, and inserts 10% faster. But every
+  comparison with other tables needs a cast then, and SQLite has no such type.
+- **BRIN** on the usage by the minute: PostgreSQL did not use it.
+- **JIT off**: no difference.
+
+Not tried: partitions for login events. Their unique key has no time in it, and a
+partitioned table needs it there.
 
 ### One agent
 
@@ -430,12 +459,10 @@ What costs most now:
    work, on SQLite.
 2. **Search in the environment**: 38% of it on PostgreSQL. Every snapshot
    is read and unpacked.
-3. **PostgreSQL runs one write transaction at a time.** Each takes the same
-   lock (`internal/storage/pgdriver.go`). That is the likely reason why it
-   takes longer than SQLite to store what is collected after a restart; it
-   is not measured by itself.
+3. **PostgreSQL runs one write transaction at a time.** Writing the reports of different hosts
+   side by side was no gain: see [multi-replica](multi-replica.md#the-global-write-lock).
 4. **A metric counts all inventory rows once an hour**, on SQLite over some
-   seconds.
+   seconds. PostgreSQL estimates the large tables.
 
 For the agent (#562): its highest memory was 168 MB, 200 MB on a busy host.
 *Fixed*: 91 and 99 MB. Running plugins is the largest cost left: two thirds

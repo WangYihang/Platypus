@@ -303,7 +303,8 @@ LLM 的 API key（用于生成录像摘要）和 Pyroscope 密码的用法相同
 
 ## 多副本
 
-多个副本共用一个 PostgreSQL 数据库和一个 S3 存储桶。agent 和浏览器通过 Service 可以连到任意一个副本。
+多个副本共用一个 PostgreSQL 数据库和一个 S3 存储桶。chart 不包含这两者；PostgreSQL 建议的设置见
+[数据库指南](database.md#postgresql-的设置)。agent 和浏览器通过 Service 可以连到任意一个副本。
 发给某个 agent 的请求，会通过内部的加密通道转发到它所连接的副本。吊销和实时事件会传到所有副本；
 后台任务由选举出来的一个副本执行。设计、限制和指标见[多副本设计](../design/multi-replica.md)。
 

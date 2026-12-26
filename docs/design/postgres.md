@@ -268,14 +268,15 @@ single-use token redemption, concurrent creation of one active resumable job.
 
 Compose: optional `PLATYPUS_DATABASE_URL`. Helm: optional
 `secrets.databaseUrl` (or a `database-url` key in an existing Secret). No
-production Postgres is bundled: use a managed service or an operator
-(CloudNativePG, Zalando). Several replicas need it
+production Postgres is in the chart: use a managed service or an operator
+(CloudNativePG, Zalando). Compose can run one beside the server
+([`postgres.yml`](../deploy-compose.md#postgresql)). Several replicas need it
 ([multi-replica](multi-replica.md)).
 
 ## 9. Follow-ups
 
-- Narrow the global write lock to row locks, path by path, if a measured
-  workload is ever limited by it (#425 kept it; see multi-replica.md).
+- Narrow the global write lock, path by path, if a measured workload is limited by it. A lock for
+  each host was built, was slower for people, and was left out (see multi-replica.md).
 - #438: rolling upgrades on top of the expand/contract lint.
 - Native `boolean` columns are a possible contract-phase refinement; not
   needed for correctness.
