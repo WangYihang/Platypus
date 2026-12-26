@@ -180,7 +180,7 @@ func warnSlowSearch(ctx context.Context, pool *Pool) {
 	err := pool.QueryRowContext(ctx, `SELECT to_regclass('host_command_history') IS NOT NULL AND to_regclass('idx_host_command_history_command') IS NULL`).Scan(&missing)
 	if err == nil && missing {
 		log.L.WarnContext(ctx, "database.search_index_missing", "hint", "the search in the command history is slow without it; as the owner of the database run: "+
-			"CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE INDEX CONCURRENTLY idx_host_command_history_command ON host_command_history USING gin (LOWER(command) gin_trgm_ops);")
+			"CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE INDEX CONCURRENTLY idx_host_command_history_command ON host_command_history USING gin (LOWER(command) gin_trgm_ops); ANALYZE host_command_history;")
 	}
 }
 

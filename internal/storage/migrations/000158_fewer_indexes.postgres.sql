@@ -11,6 +11,8 @@ DO $$
 BEGIN
     CREATE EXTENSION IF NOT EXISTS pg_trgm;
     CREATE INDEX idx_host_command_history_command ON host_command_history USING gin (LOWER(command) gin_trgm_ops);
+    -- Else PostgreSQL takes every text for a rare one, and a common one takes three times as long.
+    ANALYZE host_command_history;
 EXCEPTION
     -- No right to create it, not installed, not allowed by the provider, or in a schema that is not searched.
     WHEN insufficient_privilege OR undefined_file OR feature_not_supported OR undefined_object THEN NULL;

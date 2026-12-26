@@ -49,3 +49,29 @@ func TestSearchWithoutTrigramExtension(t *testing.T) {
 		t.Errorf("found %d commands, want 1", found.Total)
 	}
 }
+
+// The migration counts the table after it made the index. Without that,
+// PostgreSQL takes every text for a rare one, and a common one took 500 ms, not 2.
+func TestSearchIndexHasStatistics(t *testing.T) {
+	if !onPostgres() {
+		t.Skip("PostgreSQL run only (PLATYPUS_TEST_DB=postgres)")
+	}
+	url := pgtest.NewDatabase(t, "")
+	before, err := openURLWith(url, migrationsBefore(t, "000158"))
+	must(t, err)
+	project := seedProjectForCluster(t, before)
+	h, err := before.Hosts().Upsert(t.Context(), &HostIdentity{ProjectID: project, Fingerprint: "fp"})
+	must(t, err)
+	_, err = before.CommandHistory().UpsertEntries(t.Context(), h.ID, project, []*CommandHistoryEntry{{SourcePath: "/h", Command: "docker ps"}}, 1)
+	must(t, err)
+	must(t, before.Close())
+
+	db, err := OpenURL(url)
+	must(t, err)
+	defer func() { _ = db.Close() }()
+	var n int
+	must(t, db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM pg_stats WHERE tablename = 'idx_host_command_history_command'`).Scan(&n))
+	if n != 1 {
+		t.Errorf("statistics of the index: %d, want 1", n)
+	}
+}
