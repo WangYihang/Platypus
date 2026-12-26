@@ -6,6 +6,7 @@ import { ADMIN_PASSWORD, ADMIN_USERNAME, BACKEND_PORT, backendURL, baseURL } fro
 import { fakeAlerts } from "../fixtures/alerts";
 import { fakeInspections } from "../fixtures/inspections";
 import { fakeFleet } from "../fixtures/fleet";
+import { loaded } from "../fixtures/loaded";
 
 // Navigation (#529): seven tabs, their sub-tabs, old addresses, roles.
 const P = "/projects/default";
@@ -251,9 +252,7 @@ test.describe("on a phone", () => {
             "/hosts/host-pending/info",
         ]) {
             await page.goto(P + path);
-            await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-            await page.waitForLoadState("networkidle");
-            await expect(page.locator("[data-slot=skeleton]")).toHaveCount(0);
+            await loaded(page);
             const wide = await page.evaluate(() => {
                 const scrolled = (el: Element | null) => (el ? el.scrollWidth - el.clientWidth : 0);
                 return Math.max(

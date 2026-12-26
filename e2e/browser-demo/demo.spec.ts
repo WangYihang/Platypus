@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import { loaded } from "../fixtures/loaded";
 import { SITE, command, expect, test } from "./site";
 
 const FULL = "hosts/host-files-01";
@@ -202,9 +203,9 @@ for (const at of PAGES) {
     test(`has data for ${at}`, async ({ page, demo }) => {
         await demo.open(at);
         await expect(page.getByTestId("demo-bar")).toBeVisible();
+        await loaded(page);
         await expect(page.locator("#main")).not.toContainText("Loading");
         await expect(page.getByText("not part of the demo")).toHaveCount(0);
-        await page.waitForLoadState("networkidle");
     });
 }
 

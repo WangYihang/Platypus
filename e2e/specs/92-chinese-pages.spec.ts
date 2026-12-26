@@ -10,6 +10,7 @@ import { BASELINE_HOST_ID, FRONTEND_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { fakeInspections } from "../fixtures/inspections";
 import { expect, test } from "../fixtures/inventory";
+import { loaded } from "../fixtures/loaded";
 import { busyProject, fakeOverview, fakeTopology } from "../fixtures/overview";
 import { fakeTasks } from "../fixtures/tasks";
 import { fakeTransfers } from "../fixtures/transfers";
@@ -111,8 +112,7 @@ class Walk {
 
     async read(address: string) {
         await this.page.goto(address);
-        await this.page.waitForLoadState("networkidle");
-        await expect(this.page.locator("[data-slot=skeleton]")).toHaveCount(0);
+        await loaded(this.page);
         await this.check(address);
     }
 

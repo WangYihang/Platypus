@@ -1,5 +1,6 @@
 // The Chinese world: docs/design/browser-demo.md.
 
+import { loaded } from "../fixtures/loaded";
 import { command, expect, test } from "./site";
 
 test("starts the collection of the second line", async ({ page, demo }) => {
@@ -75,8 +76,8 @@ for (const at of PAGES) {
     test(`has data for ${at}`, async ({ page, demo }) => {
         await demo.open(at, "zh");
         await expect(page.locator("#main")).not.toBeEmpty();
+        await loaded(page);
         await expect(page.locator("#main")).not.toContainText("正在加载");
         await expect(page.getByText("演示不包含此功能")).toHaveCount(0);
-        await page.waitForLoadState("networkidle");
     });
 }
