@@ -154,7 +154,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
-    "hash": "d0ac002dbe917db6",
+    "hash": "182af20e854ad780",
     "date": "2026-12-26"
   },
   "docs/zh/big-screen.md": {
@@ -170,15 +170,15 @@
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
-    "hash": "cc01b33745b63780",
+    "hash": "cff809b7d5bf5f7c",
     "date": "2026-12-26"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "1b408a1337a69c13",
-    "date": "2026-12-25"
+    "hash": "f550b804d0d1d292",
+    "date": "2026-12-26"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "fe57787cb705825a",
+    "hash": "bb116d056d278721",
     "date": "2026-12-26"
   },
   "docs/zh/hardening.md": {
@@ -254,11 +254,11 @@
     "date": "2026-12-26"
   },
   "docs/zh/observability.md": {
-    "hash": "48b17e250d01413c",
+    "hash": "7c5f1a13e4ef06d4",
     "date": "2026-12-26"
   },
   "docs/zh/performance.md": {
-    "hash": "968a1bc0b80442d3",
+    "hash": "678f56682d6a3117",
     "date": "2026-12-26"
   },
   "docs/zh/permissions.md": {
@@ -310,7 +310,7 @@
     "date": "2026-12-26"
   },
   "docs/zh/upgrading.md": {
-    "hash": "259a67dc6ed5bafe",
+    "hash": "89b00d8b5543e239",
     "date": "2026-12-26"
   },
   "docs/zh/whats-new.md": {

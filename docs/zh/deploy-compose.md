@@ -227,8 +227,8 @@ docker compose stop platypus-server
 docker compose exec -T postgres pg_dump -U platypus -Fc platypus > platypus.dump
 docker compose exec -T postgres pg_restore --list < platypus.dump > /dev/null && echo readable
 docker compose down
-docker volume rm platypus_postgres_data        # 旧的数据库：确认导出的文件已妥善保存后再删除
-# 把 .env 中的 PLATYPUS_POSTGRES_IMAGE 改为新版本
+docker volume rm platypus_postgres_data        # the old database: only once the dump is safe
+# set PLATYPUS_POSTGRES_IMAGE in .env to the new version
 docker compose up -d --wait postgres
 docker compose exec -T postgres pg_restore -U platypus -d platypus --exit-on-error < platypus.dump
 docker compose up -d --wait
