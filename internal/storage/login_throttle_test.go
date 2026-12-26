@@ -49,10 +49,12 @@ func TestLoginThrottleRows(t *testing.T) {
 	if a, b := get("a", now), get("b", now); a.Failures != 0 || b.Failures != 2 {
 		t.Errorf("after DeleteExpired: a = %d, b = %d failures, want 0 and 2", a.Failures, b.Failures)
 	}
-	if err := r.Delete(ctx, "a", "b"); err != nil {
-		t.Fatal(err)
-	}
-	if b := get("b", now); b.Failures != 0 {
-		t.Errorf("after Delete: %d failures", b.Failures)
+	for _, by := range []time.Duration{-time.Millisecond, 0} {
+		if err := r.Forget(ctx, map[string]time.Time{"a": get("b", now).Expires, "b": get("b", now).Expires.Add(by)}); err != nil {
+			t.Fatal(err)
+		}
+		if b := get("b", now); (b.Failures == 0) != (by == 0) {
+			t.Errorf("after Forget %v from its end: %d failures", by, b.Failures)
+		}
 	}
 }

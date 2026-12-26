@@ -18,6 +18,7 @@ import (
 func (h *AuthHandler) Operations(r *RBAC) *operations.Service {
 	d, auth := r.deps(nil), h.deps
 	d.LoginThrottle, d.PasswordThrottle, d.FirstRefusal = auth.LoginThrottle, auth.PasswordThrottle, auth.FirstRefusal
+	d.Later = auth.Later
 	d.Hooks, d.SecondFactorRequired = auth.Hooks, auth.SecondFactorRequired
 	return operations.New(d)
 }

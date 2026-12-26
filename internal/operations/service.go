@@ -114,6 +114,8 @@ type Deps struct {
 	AccessRecheck time.Duration
 	// LoginThrottle limits password checks at login. Nil disables it.
 	LoginThrottle LoginThrottle
+	// Later does what a sign-in need not wait for. Nil does it before the answer.
+	Later *Later
 	// PasswordThrottle does the same for the current password that a
 	// password change asks for, per session. Nil disables it.
 	PasswordThrottle LoginThrottle
@@ -234,6 +236,7 @@ type Service struct {
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
+	later            *Later
 	codes            authn.Codes
 	passwordThrottle LoginThrottle
 	setupLimiter     Limiter
@@ -765,7 +768,7 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, ssh: d.SSH, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, firstRefusal: d.FirstRefusal,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, later: d.Later, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,

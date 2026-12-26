@@ -40,6 +40,9 @@ const (
 	LoginUnchecked LoginOutcome = iota
 	LoginFailed
 	LoginSucceeded
+	// LoginSucceededHere is LoginSucceeded, but the other replicas are only
+	// told by LoginThrottle.Succeeded.
+	LoginSucceededHere
 )
 
 // LoginThrottle limits password checks. Begin reserves an attempt before
@@ -49,6 +52,9 @@ const (
 // and how long to wait when the attempt is refused.
 type LoginThrottle interface {
 	Begin(ctx context.Context, ip, username string) (end func(LoginOutcome), retryAfter time.Duration)
+	// Succeeded tells the other replicas that an attempt succeeded at a time,
+	// which waits for the database.
+	Succeeded(ip, username string, at time.Time)
 }
 
 // beginAttempt is t.Begin; without a throttle every attempt goes ahead.
@@ -315,8 +321,9 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if err != nil {
 		return nil, err // ends the attempt as LoginUnchecked: the password was right, the user is not in
 	}
-	end(LoginSucceeded)
-	_ = s.db.Users().TouchLastLogin(ctx, u.ID) // non-fatal
+	end(LoginSucceededHere)
+	// Behind the session, whose transaction would else wait for theirs.
+	defer s.noteSignIn(ctx, u.ID, ip, req.Username, time.Now())
 	c.setActorUser(u.ID)
 	c.setMeta("username", u.Username)
 	c.setMeta("method", "password")
@@ -329,6 +336,18 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	}
 	out.Factor, out.MustSetUp = factor, mustSetUp
 	return out, nil
+}
+
+// noteSignIn stores what a sign-in at a time leaves besides its session, after
+// the answer. username is as it was typed, which is what the throttle counts.
+func (s *Service) noteSignIn(ctx context.Context, userID, ip, username string, at time.Time) {
+	s.later.Do(ctx, "last sign-in", func(ctx context.Context) error { return s.db.Users().TouchLastLogin(ctx, userID, at) })
+	if s.loginThrottle != nil && username != "" {
+		s.later.Do(ctx, "wrong passwords before a sign-in", func(context.Context) error {
+			s.loginThrottle.Succeeded(ip, username, at)
+			return nil
+		})
+	}
 }
 
 // sessionAfter is issueSession after a sign-in that began with the second

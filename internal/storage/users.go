@@ -310,9 +310,9 @@ func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role, ch
 	return tx.Commit()
 }
 
-func (r *UserRepo) TouchLastLogin(ctx context.Context, id string) error {
+func (r *UserRepo) TouchLastLogin(ctx context.Context, id string, at time.Time) error {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE users SET last_login_at = ? WHERE id = ? AND `+living, time.Now().UTC(), id)
+		`UPDATE users SET last_login_at = ? WHERE id = ? AND `+living, at.UTC(), id)
 	if err != nil {
 		return err
 	}

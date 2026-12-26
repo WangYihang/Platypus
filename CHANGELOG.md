@@ -5,6 +5,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Changed (v2.9.0)
+
+- (server) A sign-in answers when its session is stored. The time of the last sign-in and, with `--cluster`, the end of the count of wrong passwords are stored
+  right after the answer, so it waits less while another server writes. A server that stops stores them first. A wrong password is still counted before the answer.
+
 ### Fixed (v2.9.0)
 
 - (server) **With PostgreSQL, pages stay fast while writes wait for each other.** Waiting writes took all connections to the database, for example when many hosts

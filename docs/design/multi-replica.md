@@ -82,8 +82,13 @@ closing a newer link.
 With `--cluster` the replicas count wrong passwords together, in the
 table `login_throttle`, both at sign-in and when changing the password:
 the [limits](../api.md#limits) apply to the deployment, not to each
-replica. A wrong password is one small transaction; a successful sign-in
+replica. A wrong password is one small transaction, before the answer; a successful sign-in
 ends the count of the user name.
+
+A sign-in answers when its session is stored. The time of the last sign-in, the end of the count
+and the address that is now known are stored after the answer (`operations.Later`), so that it does not
+wait for the write lock again. A server that stops waits for them. A wrong password that comes in between
+still counts.
 
 * A row's id is an HMAC with a key derived from the replica secret, so
   the table shows neither user names nor addresses. With a new secret the

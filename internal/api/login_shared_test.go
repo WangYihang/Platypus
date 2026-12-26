@@ -1,6 +1,8 @@
 package api
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -403,3 +405,101 @@ func TestLogin_ThrottleSharedByReplicas(t *testing.T) {
 		}
 	}
 }
+
+// A failure after a success counts, also when the success is stored behind it.
+func TestSharedLoginThrottle_FailureAfterSuccess(t *testing.T) {
+	a, b, now := twoThrottles(t)
+	for range userFreeFailures {
+		a.Record("1.2.3.4", "alice", false)
+	}
+	success := *now
+	*now = now.Add(time.Second)
+	b.Record("5.6.7.8", "alice", false)
+	a.Succeeded("1.2.3.4", "alice", success)
+	if c, err := a.shared.Counts(authn.LoginKey{IP: "5.6.7.8", Block: "5.6.7.8", Username: "alice"}, *now); err != nil || c.Failures != userFreeFailures+1 || len(c.Pair) != 1 {
+		t.Errorf("forgotten: %+v, %v", c, err)
+	}
+	a.Succeeded("1.2.3.4", "alice", *now)
+	if c, err := a.shared.Counts(authn.LoginKey{IP: "1.2.3.4", Block: "1.2.3.4", Username: "alice"}, *now); err != nil || c.Failures != 0 || len(c.Pair) != 0 || !c.Known {
+		t.Errorf("not forgotten: %+v, %v", c, err)
+	}
+}
+
+// A sign-in needs the write lock for its session only: when another server takes
+// the lock right behind that, it answers, and stores the rest later.
+func TestLogin_AnswersWhileAnotherServerWrites(t *testing.T) {
+	if !pgtest.Enabled() {
+		t.Skip("PostgreSQL run only (PLATYPUS_TEST_DB=postgres)")
+	}
+	gin.SetMode(gin.TestMode)
+	db, other := twoReplicaDBs(t)
+	h := NewAuthHandler(db, nil, bootstrapSecret).ShareLoginThrottle(db, sharedThrottleSecret)
+	r := gin.New()
+	r.POST("/bootstrap", h.Bootstrap)
+	r.POST("/login", h.Login)
+	jsonReq(t, r, "POST", "/bootstrap", map[string]string{"secret": bootstrapSecret, "username": "alice", "password": "correct-horse"})
+	login := func(password string) int {
+		return jsonReq(t, r, "POST", "/login", map[string]string{"username": "alice", "password": password}).Code
+	}
+	if got := login("wrong"); got != http.StatusUnauthorized {
+		t.Fatal(got)
+	}
+	failures := func() int {
+		c, err := h.deps.LoginThrottle.(*loginThrottle).shared.Counts(authn.LoginKey{Username: "alice"}, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.Failures
+	}
+	if n := failures(); n != 1 {
+		t.Fatalf("%d wrong passwords stored before the answer, want 1", n)
+	}
+
+	lockWaiters := func(want int) {
+		t.Helper()
+		for n := -1; n != want; time.Sleep(5 * time.Millisecond) {
+			if err := other.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+				AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	first, err := other.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answered := make(chan int, 1)
+	go func() { answered <- login("correct-horse") }()
+	lockWaiters(1) // for the session
+	second, err := other.BeginTx(t.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	locked := make(chan error, 1)
+	go func() {
+		_, err := second.ExecContext(t.Context(), `SELECT pg_advisory_xact_lock(1886151028)`)
+		locked <- err
+	}()
+	lockWaiters(2)
+	if err := errors.Join(first.Commit(), <-locked); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-answered:
+		if got != http.StatusOK {
+			t.Errorf("sign-in = %d, want 200", got)
+		}
+	case <-time.After(sharedLoginAnswer):
+		t.Error("the sign-in waits for what it could store later")
+	}
+	if err := second.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	h.Wait(t.Context())
+	if n := failures(); n != 0 {
+		t.Errorf("%d wrong passwords left after the sign-in", n)
+	}
+}
+
+// sharedLoginAnswer is shorter than SharedLogins waits for the database.
+const sharedLoginAnswer = 1500 * time.Millisecond
