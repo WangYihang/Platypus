@@ -6,6 +6,8 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/signin"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // What an edition knows of people (internal/signin), in the operations.
@@ -42,4 +44,16 @@ func (s *Service) confirmProof(ctx context.Context, c *Call) error {
 		c.setMeta("confirmed_with", "sign_in")
 	}
 	return signInError(err, apierror.CodeConfirmationRequired)
+}
+
+// beforeUserChange has the write with ctx ask in its transaction, after what
+// ctx asks already, whether the user may get the role to or, if that is empty,
+// be deleted.
+func beforeUserChange(ctx context.Context, userID string, to user.Role) context.Context {
+	if !signin.UserChanges() {
+		return ctx
+	}
+	return storage.AlsoWriteCheck(ctx, func(ctx context.Context, w *storage.WriteReader) error {
+		return signInError(signin.UserChange(ctx, w, userID, to), apierror.CodeConflict)
+	})
 }

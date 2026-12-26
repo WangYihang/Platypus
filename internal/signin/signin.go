@@ -67,13 +67,10 @@ func Confirm(ctx context.Context, db *storage.DB, userID, sessionID, proof strin
 	return hooks.Confirm(ctx, db, userID, sessionID, proof)
 }
 
-// BeforeUserChange has the next change with ctx ask Hooks.UserChange, after
-// what ctx asks already.
-func BeforeUserChange(ctx context.Context, userID string, to user.Role) context.Context {
-	if hooks.UserChange == nil {
-		return ctx
-	}
-	return storage.AlsoWriteCheck(ctx, func(ctx context.Context, w *storage.WriteReader) error {
-		return hooks.UserChange(ctx, w, userID, to)
-	})
+// UserChanges reports whether there is a Hooks.UserChange.
+func UserChanges() bool { return hooks.UserChange != nil }
+
+// UserChange asks Hooks.UserChange. Ask UserChanges first.
+func UserChange(ctx context.Context, w *storage.WriteReader, userID string, to user.Role) error {
+	return hooks.UserChange(ctx, w, userID, to)
 }

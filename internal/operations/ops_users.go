@@ -426,8 +426,8 @@ func errLastGlobalAdmin() error {
 // setUserRole applies a role change, then runs the change hook: the
 // user's cached tokens must not keep the old role.
 func (s *Service) setUserRole(ctx context.Context, id string, role user.Role, check storage.RoleCheck) error {
-	if err := s.db.Users().UpdateRole(ctx, id, role, check); err != nil {
-		if errors.Is(err, errUnconfirmed) {
+	if err := s.db.Users().UpdateRole(beforeUserChange(ctx, id, role), id, role, check); err != nil {
+		if _, refused := errors.AsType[*Error](err); refused || errors.Is(err, errUnconfirmed) {
 			return err
 		}
 		if errors.Is(err, storage.ErrLastGlobalAdmin) {
@@ -479,7 +479,7 @@ func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserReques
 	}
 	c.setTarget("user", u.ID, u.Username)
 	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
-		return s.db.Users().DeleteKeepAdmins(ctx, req.UserID, string(authz.ProjectsSettings), roleCheck(confirmed))
+		return s.db.Users().DeleteKeepAdmins(beforeUserChange(ctx, req.UserID, ""), req.UserID, string(authz.ProjectsSettings), roleCheck(confirmed))
 	})
 	if _, refused := errors.AsType[*Error](err); refused {
 		return nil, err
