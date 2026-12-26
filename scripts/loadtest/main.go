@@ -5,6 +5,9 @@
 //	loadtest [flags] sqlite|postgres HOSTS
 //	loadtest [flags] agent
 //
+// With -storms it measures the bad moments of an empty server with N hosts:
+// all enrol, a restart, an outage. -longest makes a test of that.
+//
 // It is a development tool: no release has it.
 package main
 

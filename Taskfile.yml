@@ -652,6 +652,9 @@ tasks:
       minutes for 100 hosts, an hour or more from 1000. A run then takes
       about 10 minutes. Tables, JSON and profiles are in build/perf/results.
       Flags come first: -- -compare build/perf/results/…/result.json sqlite 1000
+      -storms all measures the bad moments in place of that, on an empty
+      server: all enrol, a restart, an outage, an upgrade … It needs no data
+      made before. With -longest 2s it fails when something simple waits longer.
     preconditions:
       - sh: '[ -n "{{.CLI_ARGS}}" ]'
         msg: 'say what to measure: scripts/task perf -- sqlite 1000'

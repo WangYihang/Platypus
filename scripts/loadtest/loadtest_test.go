@@ -157,3 +157,21 @@ func TestReport(t *testing.T) {
 		}
 	}
 }
+
+// The release test fails by judge alone: a fast server that also fails, or a
+// slow one that passes, would make it worthless.
+func TestJudgeKeepsWhatTookTooLong(t *testing.T) {
+	s := &storms{config: config{longest: 2 * time.Second}}
+	s.judge("restart", "sign-in", 2*time.Second)
+	if len(s.tooLong) != 0 {
+		t.Errorf("2 s are allowed, and it noted %q", s.tooLong)
+	}
+	s.judge("restart", "sign-in", 2100*time.Millisecond)
+	if len(s.tooLong) != 1 || s.tooLong[0] != "restart: sign-in took 2.1 s" {
+		t.Errorf("noted %q", s.tooLong)
+	}
+	s = &storms{}
+	if s.judge("restart", "sign-in", time.Hour); len(s.tooLong) != 0 {
+		t.Errorf("without a limit it noted %q", s.tooLong)
+	}
+}
