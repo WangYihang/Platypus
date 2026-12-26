@@ -63,8 +63,11 @@ func FactorDone(ctx context.Context, db *storage.DB, sessionID string) (bool, er
 // Confirms reports whether there are proofs other than the password.
 func Confirms() bool { return hooks.Confirm != nil }
 
-// Confirm asks Hooks.Confirm. Ask Confirms first.
+// Confirm asks Hooks.Confirm; without it no proof is good.
 func Confirm(ctx context.Context, db *storage.DB, userID, sessionID, proof string) error {
+	if hooks.Confirm == nil {
+		return &Refused{Msg: "this takes the password"}
+	}
 	return hooks.Confirm(ctx, db, userID, sessionID, proof)
 }
 
