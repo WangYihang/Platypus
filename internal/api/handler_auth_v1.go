@@ -127,6 +127,10 @@ type loginResponse struct {
 }
 
 func writeNewSession(c *gin.Context, s *operations.NewSession) {
+	c.JSON(http.StatusOK, newLoginResponse(s))
+}
+
+func newLoginResponse(s *operations.NewSession) loginResponse {
 	out := loginResponse{
 		SessionToken:  s.Token,
 		TokenID:       s.Session.TokenID,
@@ -142,7 +146,7 @@ func writeNewSession(c *gin.Context, s *operations.NewSession) {
 			out.RecoveryCodesLeft = &f.RecoveryCodesLeft
 		}
 	}
-	c.JSON(http.StatusOK, out)
+	return out
 }
 
 // PublicInfo answers GET /api/v1/auth/info without a bearer token: what

@@ -173,7 +173,8 @@ async function postJSON<T>(url: string, body: unknown): Promise<T> {
     return (await r.json()) as T;
 }
 
-interface LoginResponse {
+/** What the server answers to a sign-in. */
+export interface NewSession {
     session_token: string;
     token_id: string;
     expires_at: string;
@@ -186,7 +187,7 @@ interface LoginResponse {
 
 function storeSession(
     profile: ServerProfile,
-    resp: LoginResponse,
+    resp: NewSession,
     password: string,
 ): Session {
     const user = resp.user;
@@ -311,13 +312,18 @@ export async function login(
         typeof urlOrProfile === "string"
             ? findOrCreateProfile(urlOrProfile)
             : urlOrProfile;
-    const resp = await postJSON<LoginResponse>(
+    const resp = await postJSON<NewSession>(
         profile.url + "/api/v1/auth/login",
         { username, password, code },
     ).catch((err: unknown) => {
         if (codeRefused(err)) throw err;
         return refusedCredential(401, t("common:errors.wrongCredentials"))(err);
     });
+    return adoptSession(profile, resp, password);
+}
+
+/** Signs in with what the server answered. */
+export function adoptSession(profile: ServerProfile, resp: NewSession, password = ""): ServerProfile {
     if (resp.wrong_codes || resp.recovery_codes_left !== undefined) {
         notices.set(profile.id, { wrongCodes: resp.wrong_codes ?? 0, recoveryCodesLeft: resp.recovery_codes_left });
     }
@@ -336,7 +342,7 @@ export async function bootstrap(
         typeof urlOrProfile === "string"
             ? findOrCreateProfile(urlOrProfile)
             : urlOrProfile;
-    const resp = await postJSON<LoginResponse>(
+    const resp = await postJSON<NewSession>(
         profile.url + "/api/v1/auth/bootstrap",
         { secret, username, password },
         // i18n-ignore: the forms go by the class of the error
