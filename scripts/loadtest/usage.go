@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/agent/logship"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -116,4 +117,12 @@ func usageSample(r *rand.Rand) *v2pb.HostMetricsSample {
 		s.Services = append(s.Services, &v2pb.ServiceUsage{Name: b.Name, Container: b.Container, CpuPercent: float32(b.CPU), MemoryPercent: float32(b.Memory)})
 	}
 	return s
+}
+
+// sendLogs keeps the stream for log lines open, with the warning about the last
+// link that ended.
+func (h host) sendLogs(ctx context.Context, sess *link.Session) {
+	s := logship.New(logship.Options{MaxRecords: 16})
+	s.Enqueue(&v2pb.LogRecord{UnixNano: time.Now().UnixNano(), Level: v2pb.LogLevel_LOG_LEVEL_WARN, Message: "agent connect failed, retrying", Attrs: map[string]string{"error": "EOF", "next_retry_in": "2s"}})
+	_ = s.Serve(ctx, sess)
 }

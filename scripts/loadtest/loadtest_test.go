@@ -85,7 +85,7 @@ func TestLoginsPages(t *testing.T) {
 
 // The server must find every plugin it would install.
 func TestInstalledPlugins(t *testing.T) {
-	plugins, err := installedPlugins()
+	plugins, err := allPlugins()
 	if err != nil || len(plugins) < 10 {
 		t.Fatalf("%d plugins, error %v", len(plugins), err)
 	}

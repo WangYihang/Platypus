@@ -48,6 +48,11 @@ type config struct {
 	image    string
 	prepare  bool
 	more     bool
+	// storms are the bad moments to measure, "" for none of them.
+	storms     string
+	everything bool
+	spread     time.Duration
+	patience   time.Duration
 }
 
 func numCPU() int { return runtime.NumCPU() }
@@ -87,6 +92,10 @@ func main() {
 	flag.IntVar(&c.sooner, "sooner", 0, "how many hosts have a suspicious login at once, and are collected sooner; only that is measured")
 	flag.BoolVar(&c.more, "more", false, "measure large recordings and exports, and something new on every host with every alert rule on, in place of the work")
 	flag.BoolVar(&c.prepare, "prepare", false, "only make the data")
+	flag.StringVar(&c.storms, "storms", "", "measure bad moments on a new server, in place of all else: all, or some of "+strings.Join(stormNames, ","))
+	flag.BoolVar(&c.everything, "everything", false, "storms: with what is off by default but costs something: relays, neighbours, vulnerabilities")
+	flag.DurationVar(&c.spread, "spread", 3*time.Minute, "storms: within what time all hosts enrol")
+	flag.DurationVar(&c.patience, "patience", 5*time.Minute, "storms: how long to wait for what does not end before its pace is all that is said")
 	flag.Parse()
 	if err := c.parse(flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "loadtest:", err)
@@ -103,7 +112,7 @@ func main() {
 
 // parse reads what to measure.
 func (c *config) parse(args []string) error {
-	if len(args) == 1 && (args[0] == modeAgent || args[0] == modeBusy) {
+	if len(args) == 1 && (args[0] == modeAgent || args[0] == modeBusy || args[0] == modeTruth || args[0] == modeRecord) {
 		c.database = args[0]
 		return nil
 	}
@@ -140,6 +149,9 @@ func run(ctx context.Context, c config) error {
 			return err
 		}
 	}
+	if c.database == modeRecord {
+		return recordAgent(ctx)
+	}
 	if c.prepare {
 		_, err := prepare(ctx, c)
 		return err
@@ -147,6 +159,12 @@ func run(ctx context.Context, c config) error {
 	name, measure := fmt.Sprintf("%s-%d", c.database, c.hosts), measureServer
 	if c.database == modeAgent || c.database == modeBusy {
 		name, measure = c.database, measureAgent
+	}
+	if c.database == modeTruth {
+		name, measure = modeTruth, measureTruth
+	}
+	if c.storms != "" {
+		name, measure = "storms-"+name, measureStorms
 	}
 	out := filepath.Join(c.dir, "results", name+"-"+time.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(out, 0o750); err != nil {
