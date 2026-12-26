@@ -19,7 +19,7 @@ have to be open to the network.
 
 It is off until it is on in both places:
 
-1. **The server**: *Admin → Settings → Remote desktop* (needs `admin:settings`).
+1. **The server**: *Admin → Server settings → Remote desktop* (needs `admin:settings`).
 2. **The project**: *Settings → Remote desktop* in the project (needs
    `projects:settings`). Here are also:
    - **Desktops of the hosts**: the ports where a host may have one, at first

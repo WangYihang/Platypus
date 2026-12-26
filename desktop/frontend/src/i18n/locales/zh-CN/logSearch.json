@@ -27,7 +27,7 @@
         },
         "search": "搜索",
         "stop": "停止",
-        "how": "按原样查找，不区分大小写，不支持正则表达式。日志从主机上直接读取，不保存在服务器上。",
+        "how": "按原文查找，不区分大小写，不支持正则表达式。日志直接从主机读取，不保存在服务端。",
         "noHosts": "没有可以搜索的主机",
         "tooMany": "选中了 {{n}} 台主机，一次最多搜索 {{max}} 台",
         "names": {
@@ -39,15 +39,15 @@
     "progress_other": "已完成 {{done}} 台，共 {{count}} 台。停止后保留已经找到的内容。",
     "found_other": "{{hosts}} 台主机上找到 {{count}} 条，最新的在前。",
     "clocks": "时间按本地时区显示，以各主机的时钟为准。",
-    "masked_other": "遮盖了 {{count}} 处敏感信息。",
+    "masked_other": "已遮盖 {{count}} 处机密信息。",
     "copy": "复制全部",
     "nothing": {
         "title": "没有找到",
         "hint": "可以扩大时间范围，或检查日志来源。"
     },
     "incomplete": {
-        "title_other": "{{count}} 台主机中有 {{n}} 台没有查完",
-        "stopped_other": "搜索已停止，{{count}} 台主机中有 {{n}} 台没有查完",
+        "title_other": "{{count}} 台主机中有 {{n}} 台未完整搜索",
+        "stopped_other": "搜索已停止，{{count}} 台主机中有 {{n}} 台未完整搜索",
         "colon": "：",
         "more_other": "另外 {{count}} 台"
     },
@@ -65,14 +65,14 @@
         "stopped": "已停止",
         "done": "已完成",
         "nothing": "未找到",
-        "partial": "没有查完",
+        "partial": "未完整搜索",
         "failed": "无法搜索",
         "offline": "离线"
     },
     "failed": {
         "offline": "离线，没有搜索。",
         "unsupported": "目前只支持 Linux 主机。",
-        "notReached": "搜索时间已到，没有轮到这台主机。",
+        "notReached": "搜索时间已用完，未搜索这台主机。",
         "noJournal": "主机上没有 systemd 日志，可以改为搜索文件。",
         "noFile": "没有文件 {{name}}。",
         "notAFile": "{{name}} 不是普通文件。",
@@ -83,16 +83,16 @@
         "other": "没有搜索：{{error}}"
     },
     "stopped": {
-        "entries_other": "找到的内容太多，只保留最新的 {{count}} 条。",
-        "bytes_other": "找到的内容太长，只保留最新的 {{count}} 条。",
-        "read_other": "文件太大，只读取了最新的部分。",
-        "time_other": "{{seconds}} 秒内没有查完。",
+        "entries_other": "找到的内容过多，只保留最新的 {{count}} 条。",
+        "bytes_other": "找到的内容过长，只保留最新的 {{count}} 条。",
+        "read_other": "文件过大，只读取了最新的部分。",
+        "time_other": "未能在 {{seconds}} 秒内完成搜索。",
         "error": "读取中断：{{error}}。",
-        "from": "查到 {{time}} 为止，更早的内容没有查。",
-        "until": "{{time}} 之后的内容没有查。",
+        "from": "已搜索到 {{time}}，更早的内容未搜索。",
+        "until": "{{time}} 之后的内容未搜索。",
         "ownOnly": "agent 只能读取自己的系统日志。",
-        "skipped": "有些旧文件不是 gzip 压缩，没有搜索。",
-        "byUser": "停止时还没有查完。",
+        "skipped": "部分旧文件采用 gzip 以外的压缩格式，未搜索。",
+        "byUser": "停止时搜索尚未完成。",
         "between": "",
         "format": "M 月 D 日 HH:mm"
     },

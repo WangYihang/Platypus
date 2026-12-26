@@ -20,7 +20,7 @@ import (
 const template = "file:platypus-template?mode=memory&cache=shared"
 
 func init() {
-	storage.StuckForTest = 10 * time.Second
+	storage.StuckForTest, storage.RefuseNestedForTest = 10*time.Second, true
 	db, err := storage.Open(template)
 	if err != nil {
 		return // tests run the migrations themselves and say what is wrong
@@ -30,6 +30,15 @@ func init() {
 	db.SetConnMaxIdleTime(0)
 	db.SetConnMaxLifetime(0)
 	storage.FillForTest = copyTemplate
+}
+
+// Elsewhere runs fn in another goroutine and waits for it. It is for a test that
+// uses the database on purpose while it holds a write transaction, which
+// storage.RefuseNestedForTest refuses.
+func Elsewhere(fn func() error) error {
+	done := make(chan error)
+	go func() { done <- fn() }()
+	return <-done
 }
 
 // copying is held from the look whether a database is empty until it is

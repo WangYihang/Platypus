@@ -21,6 +21,7 @@ type Pool struct {
 	// writer is the same as connections with SQLite.
 	writer  *sql.DB
 	waiting atomic.Int64
+	held    *holding
 	// next is held by the one write transaction that waits for writer. sql.DB
 	// gives a free connection to any of those that wait, at random; behind
 	// next they get it in the order in which they came.
@@ -43,13 +44,33 @@ func InBackground(ctx context.Context) context.Context {
 	return context.WithValue(ctx, background{}, true)
 }
 
-func newPool(raw, writer *sql.DB) *Pool {
-	return &Pool{connections: raw, writer: writer, next: make(chan struct{}, 1), later: make(chan struct{}, 1)}
+func newPool(raw, writer *sql.DB, held *holding) *Pool {
+	return &Pool{
+		connections: raw, writer: writer, held: held,
+		next: make(chan struct{}, 1), later: make(chan struct{}, 1),
+	}
+}
+
+// ExecContext, QueryContext and QueryRowContext are those of sql.DB.
+func (p *Pool) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	p.held.another()
+	return p.connections.ExecContext(ctx, query, args...)
+}
+
+func (p *Pool) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	p.held.another()
+	return p.connections.QueryContext(ctx, query, args...)
+}
+
+func (p *Pool) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	p.held.another()
+	return p.connections.QueryRowContext(ctx, query, args...)
 }
 
 // BeginTx is that of sql.DB. A write transaction waits for the one before it,
 // so none may begin within another.
 func (p *Pool) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) {
+	p.held.another()
 	if opts != nil && opts.ReadOnly {
 		return p.connections.BeginTx(ctx, opts)
 	}

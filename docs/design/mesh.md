@@ -54,7 +54,10 @@ A host whose way is too long for one that waits looks again after 15 s.
 **Spreading.** An answer also has the number of connections on the busiest host of the
 way. If a way as good and as short carries clearly fewer, a host moves by chance, so
 that about half the difference does. One that carries many moves only if it is worth
-that, as those behind it follow.
+that, as those behind it follow. Before it goes, it asks on both ways how many they
+carry now, and each host on them asks the next one first (`GET /way?now=7`; the number
+falls with each). What an answer says without this is as old as the last looks of
+all on the way: hosts went on leaving a gateway when enough had left, and then came back.
 
 **A bad neighbour.** A way through which the link fails, ends within the hour, or
 takes three times as long as promised gives that neighbour a strike: it is asked last,

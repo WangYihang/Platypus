@@ -1,5 +1,5 @@
 #!/bin/sh
-DAYS=21      # fail when one ends within this many days / 多少天内到期算失败
+DAYS=21      # fail when one ends within this many days / 在此天数内到期即视为失败
 ADDRESSES='' # for example 'example.com:443 mail.example.com:993' / 要检查的地址，用空格分开
 DIRS='/etc/letsencrypt/live /etc/nginx /etc/apache2 /etc/httpd /etc/haproxy' # with certificate files / 证书文件所在目录
 set -eu

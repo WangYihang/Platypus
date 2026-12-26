@@ -1,20 +1,20 @@
 {
     "title": "Platypus",
-    "subtitleDefault": "登录你的服务端，或用启动时生成的密钥创建第一个管理员。",
-    "subtitlePinned": "重新登录 {{url}}；如果还没有管理员，可以创建第一个。",
+    "subtitleDefault": "登录服务端，或用启动时生成的密钥创建首个管理员。",
+    "subtitlePinned": "重新登录 {{url}}；如果还没有管理员，可以创建首个管理员。",
     "tabs": {
         "login": "登录",
         "bootstrap": "创建管理员"
     },
     "bootstrap": {
-        "intro": "粘贴服务端上 <mono><数据目录>/bootstrap.secret</mono> 里的密钥（权限 0600，首次启动时写入）。有了第一个管理员之后，这里就不能再用了。",
+        "intro": "粘贴服务端上 <mono><数据目录>/bootstrap.secret</mono> 中的密钥（权限 0600，首次启动时写入）。创建首个管理员后，此标签页失效。",
         "secretLabel": "服务端密钥",
         "adminUsername": "管理员用户名",
         "adminPassword": "管理员密码",
         "submit": "创建管理员"
     },
     "backToServers": "返回服务端列表",
-    "url": "地址格式不对",
+    "url": "地址格式不正确",
     "required": "必填",
     "min8": "至少 8 个字符",
     "link": {
@@ -23,19 +23,19 @@
         "by": "邀请人",
         "gives": "你可以使用",
         "noProject": "还没有项目",
-        "until": "有效期到",
-        "usernameHint": "以后用它登录。",
-        "taken": "这个用户名已经有人用了，换一个。",
+        "until": "有效期至",
+        "usernameHint": "登录时使用此用户名。",
+        "taken": "该用户名已被使用，请选择其他用户名。",
         "password": "新密码",
         "again": "再输入一次密码",
-        "notSame": "两次输入的密码不一样",
-        "ends": "保存后，你现在的登录和访问令牌都会失效。第二步验证不变，登录时仍然需要验证码。",
+        "notSame": "两次输入的密码不一致",
+        "ends": "保存后，现有的登录会话和访问令牌将全部失效。第二步验证保持不变，登录时仍需验证码。",
         "create": "创建账号并登录",
         "save": "保存并登录",
         "joined": "账号已创建。",
         "changed": "新密码已保存。",
-        "dead": "这个链接不能使用",
-        "deadWhy": "它可能已经用过、过期或被撤回。请向发链接的人要一个新的。",
-        "toLogin": "去登录页"
+        "dead": "链接无效",
+        "deadWhy": "链接可能已使用、已过期或已被撤回。请联系发送者获取新链接。",
+        "toLogin": "前往登录页"
     }
 }

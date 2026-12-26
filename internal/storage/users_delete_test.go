@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -191,7 +192,7 @@ func TestDeletedPersonIsNoUser(t *testing.T) {
 		"by the name":     read(users.GetByUsername(ctx, name)),
 		"a role":          users.UpdateRole(ctx, leaver.ID, user.RoleAdmin, nil),
 		"a password":      users.UpdatePasswordHash(ctx, leaver.ID, "hash"),
-		"a sign-in":       users.TouchLastLogin(ctx, leaver.ID),
+		"a sign-in":       users.TouchLastLogin(ctx, leaver.ID, time.Now()),
 		"a member":        db.Projects().InsertMember(ctx, leaver.ID, storage.Membership{ProjectID: p.ID, Role: user.RoleViewer}),
 		"a member's role": db.Projects().SetMemberKeepAdmin(ctx, leaver.ID, storage.Membership{ProjectID: p.ID, Role: user.RoleViewer}, adminPerm),
 		"once more":       users.DeleteKeepAdmins(ctx, leaver.ID, adminPerm, nil),

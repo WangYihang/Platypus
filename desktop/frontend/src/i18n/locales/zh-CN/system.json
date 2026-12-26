@@ -1,18 +1,18 @@
 {
     "shared": {
         "heldBack": {
-            "needsNewer": "{{feature}}：agent 版本太旧",
+            "needsNewer": "{{feature}}：agent 版本过低",
             "cannotRun": "{{feature}}：无法在这个 agent 上运行",
-            "why": "服务端没有把 <plugin>{{plugin}}</plugin> v{{version}} 装到这个 agent 上：{{reason}}。",
-            "upgradeTo": "把 agent 升级到 {{version}}，它重新连接后会自动安装这个插件。",
-            "upgrade": "升级 agent，它重新连接后会自动安装这个插件。",
+            "why": "服务端未在此 agent 上安装 <plugin>{{plugin}}</plugin> v{{version}}：{{reason}}。",
+            "upgradeTo": "请将 agent 升级到 {{version}}，重新连接后会自动安装此插件。",
+            "upgrade": "请升级 agent，重新连接后会自动安装此插件。",
             "noAgent": "{{version}} 没有 {{platform}} 的 agent。"
         },
         "findings": {
             "title": "安全问题",
             "from": "{{when}}采集",
-            "none": "没有查出问题。",
-            "noneInRead": "读到的内容里没有查出问题。"
+            "none": "检查未发现问题。",
+            "noneInRead": "已读取的内容中未发现问题。"
         },
         "severity": {
             "critical": "严重",
@@ -29,7 +29,7 @@
             "medium": "根据读到的内容推断，主机没有确认",
             "low": "没有读到这个值，按默认值推断"
         },
-        "notAllRead": "有些内容没有读到",
+        "notAllRead": "部分内容未读取",
         "coverage": "检查范围",
         "notListed": "未列出：{{items}}。",
         "listComma": "、",
@@ -51,7 +51,7 @@
         },
         "collected": "已采集 {{items}}",
         "collectedWithFindings": "已采集 {{items}}，{{findings}}",
-        "ownersMissing": "agent 版本太旧，读不到文件的所有者，因此查不出属于其他用户的文件。升级 agent 即可。",
+        "ownersMissing": "agent 版本过低，无法获取文件的所有者，因此无法发现属于其他用户的文件。请升级 agent。",
         "collectNow": "立即采集",
         "status": {
             "label": "采集状态",
@@ -63,7 +63,7 @@
             "never": "还没有采集过",
             "off": "这台主机已关闭自动采集",
             "noSchedule": "定时采集已关闭",
-            "whenOnline": "主机上线后再采集",
+            "whenOnline": "主机恢复在线后采集",
             "due": "即将开始下次采集",
             "next": "下次采集：{{when}}",
             "failed": "最近一次采集（{{when}}）失败：{{error}}",
@@ -73,7 +73,7 @@
         },
         "notGranted": {
             "title": "插件缺少权限",
-            "why": "{{plugin}} 在这台主机上没有这些权限：{{missing}}。需要这些权限的数据这里没有，或者是旧的。请重新安装插件并授予权限。"
+            "why": "{{plugin}} 在这台主机上缺少以下权限：{{missing}}。因此，相关数据缺失或已过时。请重新安装插件并授予这些权限。"
         },
         "noCollector": {
             "title": "{{kind}}：这台主机上没有插件采集",
@@ -84,14 +84,14 @@
         "openInFiles": "在“文件”中打开",
         "hidden": {
             "label": "已隐藏",
-            "maybeSecret": "这里可能有敏感信息，需要 inventory:secrets 权限才能查看",
+            "maybeSecret": "可能包含机密信息，需要 inventory:secrets 权限才能查看",
             "needs": "需要 inventory:secrets 权限才能查看"
         },
         "redaction": {
             "values": "只显示变量名，值已隐藏",
-            "all": "{{hidden}}：你在项目里的角色没有 inventory:secrets 权限，可以找项目管理员开通。",
-            "policy": "按这台主机的采集策略，敏感信息已脱敏，显示为 [redacted]。",
-            "policyCount": "按这台主机的采集策略，敏感信息已脱敏（{{n}} 处），显示为 [redacted]。",
+            "all": "{{hidden}}：你在此项目中的角色没有 inventory:secrets 权限，请联系项目管理员授权。",
+            "policy": "按这台主机的采集策略，机密信息已脱敏，显示为 [redacted]。",
+            "policyCount": "按这台主机的采集策略，机密信息已脱敏（{{n}} 处），显示为 [redacted]。",
             "disabled": "这台主机的采集策略已停用采集，显示的是最后一次采集的数据。"
         },
         "refresh": {
@@ -200,7 +200,7 @@
         "these": "自启动项",
         "collected_other": "{{count}} 条记录",
         "notCollected": "还没有采集过自启动项",
-        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。脚本和启动文件的内容只留在主机上。",
+        "hint": "agent 连接时采集，之后定时自动采集，也可以点击“立即采集”。脚本和启动文件的内容只留在主机上。",
         "entries": "自启动项",
         "commandsHidden": "命令已隐藏，搜索也不包括命令",
         "searchCommands": "搜索名称、文件、用户或命令",
@@ -211,7 +211,7 @@
         "textStaysOpen": "内容只留在主机上，可以打开文件查看。",
         "textStays": "内容只留在主机上。",
         "cut": "已截断",
-        "cutWhy": "命令太长或太多，没有全部采集。",
+        "cutWhy": "命令过长或过多，没有全部采集。",
         "alsoFrom": "其他来源",
         "owner": "所有者（uid:gid）",
         "changed": "修改时间",
@@ -230,15 +230,15 @@
         "knownAs": "已知身份",
         "interface": "网卡",
         "lastAnswered": "最近响应",
-        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。采集时不会向网络发送任何内容。",
+        "hint": "agent 连接时采集，之后定时自动采集，也可以点击“立即采集”。采集时不会向网络发送任何内容。",
         "search": "搜索地址或 MAC",
         "none": "没有网络邻居",
-        "noneWhy": "采集前不久，这台主机没有和同一网络里的机器通信。",
-        "coverage": "数据来自内核，内核只记得最近几分钟响应过这台主机的机器。没有通信的机器不在其中，容器网络等只存在于主机内部的网络也不在其中。",
+        "noneWhy": "采集前不久，这台主机没有和同一网络中的机器通信。",
+        "coverage": "数据来自内核，内核只保留最近几分钟响应过这台主机的机器。未通信的机器不会列出，仅存在于主机内部的网络（例如容器网络）也不会列出。",
         "allMachines": "查看所有主机的网络邻居",
         "off": {
             "title": "不采集这台主机的网络邻居",
-            "why": "采集策略没有包括这一项。默认就是如此，因为其中也会有别人的机器。可以在项目的<settings>数据采集设置</settings>中修改。"
+            "why": "采集策略未包括这一项。默认不采集，因为其中也会包含他人的机器。可在项目的<settings>数据采集设置</settings>中修改。"
         }
     },
     "netSecurity": {
@@ -280,7 +280,7 @@
         "expires": "过期时间",
         "these": "网络安全信息",
         "notCollected": "还没有采集过网络安全信息",
-        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。采集时主机不做任何查询，也不建立连接。",
+        "hint": "agent 连接时采集，之后定时自动采集，也可以点击“立即采集”。采集时主机不做任何查询，也不建立连接。",
         "firewallAndDNS": "防火墙和 DNS 信息",
         "firewall": {
             "title": "防火墙",
@@ -297,7 +297,7 @@
         },
         "dns": {
             "aside": "只读配置，没有发起查询",
-            "none": "常用的配置文件里没有配置 DNS 服务器。",
+            "none": "常用的配置文件中没有配置 DNS 服务器。",
             "servers": "服务器",
             "aName": "域名",
             "settings": {
@@ -318,16 +318,16 @@
             "fromTo": "{{from}} 至 {{to}}",
             "authority": "CA 证书",
             "isCA": "是，可以签发证书",
-            "afterIt": "文件里的其他证书",
+            "afterIt": "文件中的其他证书",
             "more_other": "另有 {{count}} 张"
         },
-        "coverage": "采集时没有扫描、查询或连接任何地址。看不到的内容：主机外部的防火墙；使用独立网络的容器里的套接字和规则；与 nftables 并存的 iptables-legacy 规则；以及不在 /etc/ssl、/etc/pki、/etc/letsencrypt、/etc/kubernetes 和 nginx、Apache、HAProxy 相应目录里的证书。只凭端口号不能断定运行的是什么服务。实时情况见<network>网络</network>和<firewall>防火墙</firewall>。"
+        "coverage": "采集时没有扫描、查询或连接任何地址。看不到的内容：主机外部的防火墙；使用独立网络的容器中的套接字和规则；与 nftables 并存的 iptables-legacy 规则；以及不在 /etc/ssl、/etc/pki、/etc/letsencrypt、/etc/kubernetes 和 nginx、Apache、HAProxy 相应目录中的证书。只凭端口号不能断定运行的是什么服务。实时情况见<network>网络</network>和<firewall>防火墙</firewall>。"
     },
     "packageAudit": {
         "updates": {
             "aside": "以主机现有的软件包列表为准",
             "none": "没有待安装的更新",
-            "notKnown": "不知道有没有缺少更新",
+            "notKnown": "无法确定是否缺少更新",
             "title": "待安装的更新",
             "search": "搜索软件包、版本或安全公告"
         },
@@ -366,7 +366,7 @@
         "errorNotKnown": "原因未知",
         "trustedFor": "适用的软件源",
         "everyRepository": "所有软件源",
-        "namingRepositories": "指定了它的软件源",
+        "namingRepositories": "指定此密钥的软件源",
         "files": {
             "title": "被修改的程序和库",
             "check": "检查文件",
@@ -382,7 +382,7 @@
         },
         "these": "更新信息",
         "notCollected": "还没有采集过更新信息",
-        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。采集时不会刷新软件包列表，也不会安装任何东西。",
+        "hint": "agent 连接时采集，之后定时自动采集，也可以点击“立即采集”。采集时不会刷新软件包列表，也不会安装任何软件。",
         "title": "更新",
         "summary": "摘要",
         "restart": {
@@ -412,25 +412,25 @@
         "oldest": "最旧的软件源：{{repository}}",
         "andMore": "{{items}} 等",
         "pending": "{{n}} 个待安装",
-        "noneMarked": "没有标明的",
+        "noneMarked": "没有标明为安全更新的软件包",
         "notMarked": "另有 {{n}} 个不确定，软件源没有标明是否为安全更新。",
         "details": {
             "addresses": "地址",
             "keys": "密钥",
             "anyKey": "不限定密钥",
             "login": "登录信息",
-            "needsLogin": "需要，内容没有采集"
+            "needsLogin": "需要登录，登录信息未采集"
         },
-        "coverage": "采集时没有刷新软件包列表，所以看不到之后发布的更新。pacman 和 apk 不会说明哪些更新修复安全漏洞。看不到的内容：不通过软件包管理器安装的软件，例如 Snap、Flatpak、pip 和容器镜像；以及仍在使用旧库的服务。缺少某个更新，不代表相应的漏洞一定能被利用。当前安装的软件包见<packages>软件包</packages>。",
+        "coverage": "采集时不会刷新软件包列表，因此不包括之后发布的更新。pacman 和 apk 不会说明哪些更新修复安全漏洞。未检查的内容：不通过软件包管理器安装的软件，例如 Snap、Flatpak、pip 和容器镜像；以及仍在使用旧库的服务。缺少某个更新，不代表相应的漏洞一定能被利用。当前安装的软件包见<packages>软件包</packages>。",
         "windows": {
             "update": "更新",
             "source": "来源",
-            "aside": "以 Windows 上次自己检查的结果为准",
+            "aside": "以 Windows 上次检查更新的结果为准",
             "search": "搜索标题或 KB 编号",
             "searched": "上次检查更新",
             "installed": "上次安装更新",
-            "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。采集时不会联网检查更新，也不会安装任何东西。",
-            "coverage": "采集时没有让 Windows 检查更新，所以看不到它上次检查之后发布的更新。不计入的内容：隐藏的和可选的更新、驱动程序，以及防病毒软件每天的病毒库更新。看不到的内容：不通过 Windows 更新分发的程序有没有更新。缺少某个更新，不代表相应的漏洞一定能被利用。当前安装的软件包见<packages>软件包</packages>。"
+            "hint": "agent 连接时采集，之后定时自动采集，也可以点击“立即采集”。采集时不会联网检查更新，也不会安装任何更新。",
+            "coverage": "采集时不会让 Windows 检查更新，因此不包括 Windows 上次检查之后发布的更新。不计入的内容：隐藏的和可选的更新、驱动程序，以及防病毒软件每天的病毒库更新。未检查的内容：不通过 Windows 更新分发的程序的更新。缺少某个更新，不代表相应的漏洞一定能被利用。当前安装的软件包见<packages>软件包</packages>。"
         }
     },
     "columns": {
@@ -523,7 +523,7 @@
         "available": "可用",
         "usage": "使用率",
         "usageOf": "{{path}} 的使用率",
-        "whatUses": "查看空间被什么占用",
+        "whatUses": "分析磁盘空间占用",
         "none": "没有文件系统"
     },
     "mounts": {
@@ -538,7 +538,7 @@
         "includeMounted": "包括已挂载的",
         "search": "搜索路径、来源或选项",
         "none": "除伪文件系统外没有其他挂载",
-        "noneInFstab": "fstab 里没有未挂载的条目。只有 Linux 有这个文件"
+        "noneInFstab": "fstab 中没有未挂载的条目。只有 Linux 有这个文件"
     },
     "firewall": {
         "rule": "规则",
@@ -607,8 +607,8 @@
             "debug": "调试及以上"
         },
         "search": "按正则表达式搜索日志内容",
-        "empty": "日志是空的",
-        "noneOfKernel": "日志里没有内核警告或错误",
+        "empty": "日志为空",
+        "noneOfKernel": "日志中没有内核警告或错误",
         "kernel": {
             "title": "内核日志",
             "aside": "从主机实时读取。不按级别筛选时只显示警告和错误"
@@ -625,7 +625,7 @@
         "none": "没有软件包",
         "noUpdates": "没有可升级的软件包",
         "listsRefreshed": "主机上次刷新软件包列表：{{when}}。",
-        "listsAgeUnknown": "不知道主机的软件包列表是何时刷新的。"
+        "listsAgeUnknown": "主机软件包列表的刷新时间未知。"
     },
     "views": {
         "packageAudit": "更新和软件源"
@@ -650,7 +650,7 @@
         "search": "搜索",
         "none": "除系统账号外没有其他账号",
         "noGroups": "除系统用户组外没有其他用户组",
-        "noSudoers": "没有人可以使用 sudo",
+        "noSudoers": "没有用户可以使用 sudo",
         "shell": "Shell"
     },
     "network": {
@@ -665,8 +665,8 @@
         "missing": {
             "onlyLinux": "只有在 Linux 上才能看到监听端口的进程。",
             "updatePlugin": "更新插件 sys-net-linux 后，可以看到监听端口的进程。",
-            "unreadable_other": "agent 无权查看 {{count}} 个进程，所以有些端口可能没有对应的进程。以 root 运行就可以查看。",
-            "tooMany": "主机打开的文件太多，没有全部检查，所以有些端口可能没有对应的进程。"
+            "unreadable_other": "agent 无权查看 {{count}} 个进程，因此部分端口可能没有对应的进程。以 root 运行 agent 后可以查看。",
+            "tooMany": "主机打开的文件过多，没有全部检查，因此部分端口可能没有对应的进程。"
         },
         "local": "本地地址",
         "peer": "对端地址",
@@ -693,8 +693,8 @@
         "collected_other": "{{count}} 个部件",
         "hidden": "序列号、模块参数和内核命令行已隐藏",
         "notCollected": "还没有采集过硬件信息",
-        "hint": "agent 连接时和到了预定时间会自动采集，也可以点击“立即采集”。",
-        "inContainer": "这台主机是容器，下面大部分是它所在机器的信息。",
+        "hint": "agent 连接时采集，之后定时自动采集，也可以点击“立即采集”。",
+        "inContainer": "这台主机是容器，以下信息大部分属于容器所在的机器。",
         "coverage": "磁盘自己报告的健康状态（SMART）需要主机上有 smartctl 和 root 权限。不包括：风扇、设备固件，以及只有厂商驱动才能提供的信息。序列号和内存条信息只有 root 能读取；虚拟机只能看到虚拟化平台提供的信息。阵列和磁盘健康状态只用模拟磁盘测试过，没有在物理磁盘上验证。",
         "flags": {
             "unsigned": "没有有效签名",
@@ -736,7 +736,7 @@
             "firmware": "内核绕过了固件缺陷",
             "outOfTree": "加载了内核源码树以外的模块",
             "unsigned": "加载了没有有效签名的模块",
-            "hung": "有任务卡死过",
+            "hung": "曾有任务停止响应",
             "livePatch": "应用过实时补丁",
             "distribution": "由发行版标记"
         },
@@ -758,10 +758,10 @@
             "title": "启动记录",
             "all": "在“登录记录”中查看全部",
             "these": "启动记录",
-            "none": "读到的日志里没有这台主机的启动记录。",
+            "none": "读到的日志中没有这台主机的启动记录。",
             "afterShutdown": "此前关机于 {{at}}",
             "unexpected": "此前没有关机记录",
-            "unexpectedWhy": "日志里没有这次启动之前的关机记录：可能是崩溃、断电或硬重启"
+            "unexpectedWhy": "日志中没有这次启动之前的关机记录：可能是崩溃、断电或硬重启"
         },
         "serial": "序列号",
         "machine": {
@@ -831,7 +831,7 @@
             "notUsed": "没有其他模块",
             "parameters": "参数",
             "noParameters": "没有可读取的参数",
-            "withheld": "它的名称像是密码，所以值没有离开主机",
+            "withheld": "参数名称疑似密码，因此其值未从主机发送。",
             "andMore": "还有更多",
             "marksOf": "特征",
             "marks": {

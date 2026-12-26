@@ -4,7 +4,7 @@
         "none": "还没有项目",
         "noneOfYours": "你还没有加入任何项目",
         "howToCreate": "点击“新建项目”来创建。每个项目有自己的主机、会话和权限。",
-        "askAdmin": "找项目管理员或服务端管理员把你加进去，并告诉他们你的用户名：<strong>{{user}}</strong>",
+        "askAdmin": "请联系项目管理员或服务端管理员将你添加到项目，并提供你的用户名：<strong>{{user}}</strong>",
         "hosts_other": "{{count}} 台主机，{{online}} 台在线",
         "created": "创建时间：{{time}}"
     },
@@ -40,16 +40,16 @@
     "showTopology": "显示拓扑",
     "map": {
         "none": "没有位置已知的主机",
-        "noAddress_other": "服务端看不到 {{count}} 台主机的公网地址。",
-        "unknown_other": "位置库里没有 {{count}} 台主机的地址。",
+        "noAddress_other": "无法获取 {{count}} 台主机的公网地址。",
+        "unknown_other": "位置库中没有 {{count}} 台主机的地址。",
         "source": "按 IP 地址估计的大致位置。数据：GeoNames、Natural Earth。"
     },
     "hostsFailed": "无法加载主机",
     "attention": {
         "title": "需要处理",
-        "checking": "正在检查哪些需要处理",
-        "nothingElse": "其他没有需要处理的。",
-        "nothing": "没有需要处理的",
+        "checking": "正在检查需要处理的事项",
+        "nothingElse": "没有其他需要处理的事项。",
+        "nothing": "没有需要处理的事项",
         "what": {
             "access": "你的权限",
             "hosts": "主机",
@@ -67,15 +67,15 @@
         "openFindings": "查看安全问题",
         "pending_other": "{{count}} 台主机待批准",
         "pendingWhy_other": "{{hosts}} 批准后才能连接。",
-        "review_other": "去审批",
+        "review_other": "审批主机",
         "offline_other": "{{count}} 台主机离线",
-        "offlineFor_other": "{{hosts}}，离线最久的：{{time}}。",
+        "offlineFor_other": "{{hosts}}，最长已离线 {{time}}。",
         "viewHosts_other": "查看主机",
         "pluginUpdates_other": "{{count}} 个插件更新",
         "agentsRun_other": "{{hosts}} 的版本是 {{version}}。",
-        "agentsTooOld_other": "{{count}} 个 agent 版本太旧，装不了 {{updates}}",
+        "agentsTooOld_other": "{{count}} 个 agent 版本过低，无法安装 {{updates}}",
         "agentUpdates_other": "{{count}} 个 agent 可以升级",
-        "someTooOld_other": "其中 {{count}} 个版本太旧，装不了 {{updates}}。",
+        "someTooOld_other": "其中 {{count}} 个版本过低，无法安装 {{updates}}。",
         "showHosts_other": "查看主机",
         "pluginsBehind_other": "{{count}} 个插件有更新",
         "behind_other": "{{version}}，{{count}} 台主机待升级。",
@@ -83,12 +83,12 @@
         "reviewUpgrades": "查看升级…",
         "more": "另外 {{n}} 个",
         "withdrawn_other": "{{count}} 个插件已被撤回",
-        "withdrawnWhy_other": "{{version}} 装在 {{count}} 台主机上：{{reason}}"
+        "withdrawnWhy_other": "{{count}} 台主机上安装了 {{version}}：{{reason}}"
     },
     "noHosts": {
         "title": "还没有主机",
         "enroll": "在机器上安装并注册 agent，就可以在这里管理它。",
-        "pending": "第一台主机正在等管理员批准。",
+        "pending": "第一台主机正在等待管理员批准。",
         "askAdmin": "管理员可以添加第一台。"
     },
     "clear": {

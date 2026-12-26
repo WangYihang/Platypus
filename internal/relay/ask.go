@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 )
 
@@ -34,16 +35,27 @@ type offer struct {
 
 // ask asks the neighbour at addr for its way, and lets it wait for one.
 func (r *Relay) ask(ctx context.Context, addr string, wait time.Duration) (offer, error) {
+	return r.question(ctx, addr, "wait="+wait.String())
+}
+
+// askNow is ask, but each of the n hosts at most that are on the way asks the
+// next one first how many are carried. Else that is as old as their last look,
+// and the more the farther it is. Hosts before v2.9.0 answer as to ask.
+func (r *Relay) askNow(ctx context.Context, addr string, n int) (offer, error) {
+	return r.question(ctx, addr, "now="+strconv.Itoa(n))
+}
+
+func (r *Relay) question(ctx context.Context, addr, query string) (offer, error) {
 	r.asking(addr)
-	o, err := r.askWay(ctx, addr, wait)
+	o, err := r.askWay(ctx, addr, query)
 	r.heard(addr, o.Path, err)
 	return o, err
 }
 
-func (r *Relay) askWay(ctx context.Context, addr string, wait time.Duration) (offer, error) {
+func (r *Relay) askWay(ctx context.Context, addr, query string) (offer, error) {
 	begin := time.Now()
 	c, name, resp, err := r.request(ctx, addr, &http.Request{
-		Method: http.MethodGet, URL: &url.URL{Path: "/way", RawQuery: "wait=" + wait.String()}, Host: r.cfg.Server(),
+		Method: http.MethodGet, URL: &url.URL{Path: "/way", RawQuery: query}, Host: r.cfg.Server(),
 	})
 	if err != nil {
 		return offer{}, err
@@ -66,6 +78,28 @@ func (r *Relay) askWay(ctx context.Context, addr string, wait time.Duration) (of
 	}
 	o.addr = addr
 	return o, nil
+}
+
+// refresh asks the next host how many the way carries now, and by it the n-1
+// after that one. n only falls, so no question goes round.
+func (r *Relay) refresh(ctx context.Context, n int) {
+	r.mu.Lock()
+	now := r.now
+	r.mu.Unlock()
+	if now == nil || now.addr == "" || n <= 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(n)*pipeTimeout/mostHops)
+	defer cancel()
+	o, err := r.askNow(ctx, now.addr, n-1)
+	if err != nil {
+		return
+	}
+	r.measured(func(w *Way) {
+		if slices.Equal(o.Path, w.Path) {
+			w.Load = o.Load
+		}
+	})
 }
 
 // pipe returns a connection to the server through the neighbour at addr, and

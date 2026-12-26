@@ -5,8 +5,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Changed (v2.9.0)
+
+- (server) A sign-in answers when its session is stored. The time of the last sign-in and, with `--cluster`, the end of the count of wrong passwords are stored
+  right after the answer, so it waits less while another server writes. A server that stops stores them first. A wrong password is still counted before the answer.
+- (server) Migration 000157 drops the table of the agent upgrades from before v2.2.0. v2.8.0 no longer starts on the database: with several replicas see the
+  [upgrade guide](docs/upgrading.md#from-v280-to-v290), and to go back you need the backup.
+
 ### Fixed (v2.9.0)
 
+- (agent) Hosts behind other hosts settle sooner. Those several hosts away from a gateway knew only minutes later how many it carried, so too many left it
+  for another one, and some came back. Now a host asks for the present numbers before it changes to a way that carries fewer. Agents older than this answer as before.
 - (server) **With PostgreSQL, pages stay fast while writes wait for each other.** Waiting writes took all connections to the database, for example when many hosts
   connected while another server was writing, and pages had to wait too. One of the 30 connections is now for transactions that write; the
   limit, `--database-max-connections`, is still the sum. New metric `platypus_db_writers_waiting`, and the metrics `go_sql_*` count that connection as `db_name="platypus_writer"`. The

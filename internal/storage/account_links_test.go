@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -28,7 +29,10 @@ func TestLinkHoldsTheSessionOfItsMaker(t *testing.T) {
 		if db.Dialect.Name() != "postgres" {
 			return nil // SQLite has one writer at a time
 		}
-		if _, err := db.ExecContext(ctx, `SELECT 1 FROM auth_tokens WHERE token_id = 'ses_1' FOR UPDATE NOWAIT`); err == nil {
+		if err := storagetest.Elsewhere(func() error {
+			_, err := db.ExecContext(ctx, `SELECT 1 FROM auth_tokens WHERE token_id = 'ses_1' FOR UPDATE NOWAIT`)
+			return err
+		}); err == nil {
 			t.Error("a reset would not wait")
 		}
 		return nil

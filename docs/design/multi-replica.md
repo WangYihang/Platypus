@@ -57,7 +57,6 @@ and `sessions`.
 | `agent_link_presence` | One per connected agent: the replica holding the link, the link session id and `connected_at`. Written when an agent registers and removed when it disconnects. |
 | `cluster_leases` | Named leases: holder (`replica-id/boot-id`), epoch and expiry. |
 | `ws_tickets` | WebSocket tickets (SHA-256 of the ticket), so a ticket minted on one replica opens a socket on another. |
-| `agent_upgrade_batches` | Not used since v2.2.0. v2.1.0 still reads it, so the table is dropped one release later. |
 
 `core.AgentLinkService` is still the in-memory registry of the links
 this replica holds. With `--cluster` it also asks the node:
@@ -82,8 +81,13 @@ closing a newer link.
 With `--cluster` the replicas count wrong passwords together, in the
 table `login_throttle`, both at sign-in and when changing the password:
 the [limits](../api.md#limits) apply to the deployment, not to each
-replica. A wrong password is one small transaction; a successful sign-in
+replica. A wrong password is one small transaction, before the answer; a successful sign-in
 ends the count of the user name.
+
+A sign-in answers when its session is stored. The time of the last sign-in, the end of the count
+and the address that is now known are stored after the answer (`operations.Later`), so that it does not
+wait for the write lock again. A server that stops waits for them. A wrong password that comes in between
+still counts.
 
 * A row's id is an HMAC with a key derived from the replica secret, so
   the table shows neither user names nor addresses. With a new secret the

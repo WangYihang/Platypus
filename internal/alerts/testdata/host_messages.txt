@@ -133,7 +133,7 @@ web-fra-01 离线
 Production · 最后在线 13:02（UTC+8），1 分钟前
 
 • 磁盘 /var 已满：100%
-• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束
+• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被终止
 • 交换空间已用 93%
 • 服务 nginx.service 运行失败
 • 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理
@@ -165,7 +165,7 @@ db-ams-02 恢复在线
 
 Production · 离线 6 分钟，12:31 至 12:37（UTC+8）
 
-主机重新启动过，开机时间 12:36
+主机已重启，开机时间 12:36
 
 变化
 内核：6.8.0-49-generic → 6.8.0-51-generic
@@ -193,7 +193,7 @@ web-fra-01 离线
 Production · 最后在线 13:02（UTC+8），1 分钟前
 
 • 磁盘 /var 已满：100%
-• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束
+• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被终止
 • 交换空间已用 93%
 • 服务 nginx.service 运行失败
 • 2 条告警未结束：严重 1 条、中 1 条。有人正在处理
@@ -223,7 +223,7 @@ db-ams-02 恢复在线
 
 Production · 离线 6 分钟，12:31 至 12:37（UTC+8）
 
-主机重新启动过，开机时间 12:36
+主机已重启，开机时间 12:36
 
 变化
 内核：6.8.0-49-generic → 6.8.0-51-generic
@@ -248,10 +248,10 @@ CPU：8%
 Production：1 台主机离线，1 台主机上线
 
 web-fra-01 离线
-/var 100% · 内存 97% · 交换 93% · nginx.service 异常 · 2 条告警
+/var 100% · 内存 97% · 交换 93% · nginx.service 运行失败 · 2 条告警
 Production · 最后在线 13:02（UTC+8），1 分钟前
 db-ams-02 恢复在线
-重新启动过 · 有变化：内核
+已重启 · 有变化：内核
 Production · 离线 6 分钟，12:31 至 12:37
 
 ## Feishu
@@ -262,7 +262,7 @@ Production · 离线 6 分钟，12:31 至 12:37
   "Plain": false,
   "Sections": [
     "<font color='grey'>Production · 最后在线 13:02（UTC+8），1 分钟前</font>",
-    "<font color='red'>●</font> 磁盘 /var 已满：100%\n<font color='red'>●</font> 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束\n<font color='red'>●</font> 交换空间已用 93%\n<font color='red'>●</font> 服务 nginx.service 运行失败\n<font color='red'>●</font> 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理",
+    "<font color='red'>●</font> 磁盘 /var 已满：100%\n<font color='red'>●</font> 内存已用 97%，离线前一小时内有 2 个进程因内存不足被终止\n<font color='red'>●</font> 交换空间已用 93%\n<font color='red'>●</font> 服务 nginx.service 运行失败\n<font color='red'>●</font> 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理",
     "**离线前的用量（13:02）**\n<font color='grey'>CPU</font>  ██<font color='grey'>░░░░░░░░</font> 23% · 负载 1.8 / 4 核\n<font color='grey'>内存</font>  <font color='red'>█████████</font><font color='grey'>░</font> <font color='red'>97%</font> · 7.8 / 8.0 GiB\n<font color='grey'>交换</font>  <font color='red'>█████████</font><font color='grey'>░</font> <font color='red'>93%</font>\n<font color='grey'>/var</font>  <font color='red'>██████████</font> <font color='red'>100%</font>",
     "**可能影响**\n<font color='grey'>标签</font>  env=prod · role=web\n<font color='grey'>容器</font>  6 个运行中（03:02 的数据）",
     "**离线前通过 Platypus 的操作**\n<font color='grey'>12:58</font>  wanglei 打开了终端",
@@ -303,7 +303,7 @@ Production · 离线 6 分钟，12:31 至 12:37
   },
   {
     "text": {
-      "text": "• 磁盘 /var 已满：100%\n• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束\n• 交换空间已用 93%\n• 服务 nginx.service 运行失败\n• 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理",
+      "text": "• 磁盘 /var 已满：100%\n• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被终止\n• 交换空间已用 93%\n• 服务 nginx.service 运行失败\n• 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理",
       "type": "mrkdwn",
       "verbatim": true
     },
@@ -372,7 +372,7 @@ Production · 离线 6 分钟，12:31 至 12:37
   {
     "title": "web-fra-01 离线",
     "url": "https://platypus.example.com/projects/production/hosts/h1",
-    "description": "Production · 最后在线 13:02（UTC+8），1 分钟前\n\n• 磁盘 /var 已满：100%\n• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束\n• 交换空间已用 93%\n• 服务 nginx.service 运行失败\n• 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理",
+    "description": "Production · 最后在线 13:02（UTC+8），1 分钟前\n\n• 磁盘 /var 已满：100%\n• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被终止\n• 交换空间已用 93%\n• 服务 nginx.service 运行失败\n• 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理",
     "color": 15026253,
     "fields": [
       {
@@ -450,7 +450,7 @@ Production · 离线 6 分钟，12:31 至 12:37
     "source": {
       "desc": "Platypus"
     },
-    "sub_title_text": "/var 100% · 内存 97% · 交换 93% · nginx.service 异常 · 2 条告警"
+    "sub_title_text": "/var 100% · 内存 97% · 交换 93% · nginx.service 运行失败 · 2 条告警"
   }
 }
 
@@ -458,7 +458,7 @@ Production · 离线 6 分钟，12:31 至 12:37
 
 {
   "markdown": {
-    "text": "Platypus\n\n#### web-fra-01 离线\n\nProduction · 最后在线 13:02（UTC+8），1 分钟前\n\n• 磁盘 /var 已满：100%  \n• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束  \n• 交换空间已用 93%  \n• 服务 nginx.service 运行失败  \n• 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理\n\n**离线前的用量（13:02）**  \n██░░░░░░░░ 23%  CPU · 负载 1.8 / 4 核  \n█████████░ 97%  内存 · 7.8 / 8.0 GiB  \n█████████░ 93%  交换  \n██████████ 100%  /var\n\n**可能影响**  \n标签  env=prod · role=web  \n容器  6 个运行中（03:02 的数据）\n\n**离线前通过 Platypus 的操作**  \n12:58  wanglei 打开了终端\n\n**主机**  \n系统  Ubuntu 24.04 · x86\\_64 · 内核 6.8.0-49-generic  \n硬件  虚拟机 · Amazon EC2 c5.xlarge · 4 核  \n已运行  41 天  \nAgent  v2.3.0  \n地址  10.0.3.21 · 公网 203.0.113.8  \n备注  Front end. When it is down, move the traffic to web-fra-02 first.\n\n[打开主机](https://platypus.example.com/projects/production/hosts/h1) · [查看告警](https://platypus.example.com/projects/production/alerts/list?host_id=h1)",
+    "text": "Platypus\n\n#### web-fra-01 离线\n\nProduction · 最后在线 13:02（UTC+8），1 分钟前\n\n• 磁盘 /var 已满：100%  \n• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被终止  \n• 交换空间已用 93%  \n• 服务 nginx.service 运行失败  \n• 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理\n\n**离线前的用量（13:02）**  \n██░░░░░░░░ 23%  CPU · 负载 1.8 / 4 核  \n█████████░ 97%  内存 · 7.8 / 8.0 GiB  \n█████████░ 93%  交换  \n██████████ 100%  /var\n\n**可能影响**  \n标签  env=prod · role=web  \n容器  6 个运行中（03:02 的数据）\n\n**离线前通过 Platypus 的操作**  \n12:58  wanglei 打开了终端\n\n**主机**  \n系统  Ubuntu 24.04 · x86\\_64 · 内核 6.8.0-49-generic  \n硬件  虚拟机 · Amazon EC2 c5.xlarge · 4 核  \n已运行  41 天  \nAgent  v2.3.0  \n地址  10.0.3.21 · 公网 203.0.113.8  \n备注  Front end. When it is down, move the traffic to web-fra-02 first.\n\n[打开主机](https://platypus.example.com/projects/production/hosts/h1) · [查看告警](https://platypus.example.com/projects/production/alerts/list?host_id=h1)",
     "title": "Platypus: web-fra-01 离线"
   },
   "msgtype": "markdown"
@@ -470,7 +470,7 @@ Production · 离线 6 分钟，12:31 至 12:37
 Production · 最后在线 13:02（UTC+8），1 分钟前
 
 • 磁盘 /⁠var 已满：100%
-• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被结束
+• 内存已用 97%，离线前一小时内有 2 个进程因内存不足被终止
 • 交换空间已用 93%
 • 服务 nginx.⁠service 运行失败
 • 2 条告警未结束：严重 1 条、中 1 条。lina 正在处理

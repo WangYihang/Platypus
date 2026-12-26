@@ -142,10 +142,19 @@ also be chosen on the login page.
 
 ## Chinese
 
-Write as an administrator would say it to a colleague: short and plain. Read
-the English for what it means and write that; do not follow its sentences.
+The UI, the messages, the reports and the guides have one style, the same as
+the website: written, precise, neutral product language. The rules, with
+examples of before and after, are in [中文文案规范](../design/chinese-style.md)
+(in Chinese). Read the English for what it means and write that; do not follow
+its sentences.
 
-- 你, never 您. No slogans, and no 请 before every sentence.
+- Short and plain, but not as one speaks: 无法连接, not 连不上; 例如, not 比如;
+  重试, not 再试. No advertising, no exclamation marks, nothing bureaucratic.
+- Programs do not know, see or tell: 无法确定, 读取, 提示.
+- 你, never 您, and left out where the sentence is clear without it. 请 where
+  the reader is asked to do something, not before every sentence.
+- 中, not 里: `项目中的主机`.
+- Titles, columns and options are not questions: 处理方法, not 怎么办.
 - Buttons are verbs: 保存, 删除, 批准. A title of a dialog names the action:
   删除主机.
 - A space between Chinese and Latin letters or numbers, none next to
@@ -163,16 +172,23 @@ the English for what it means and write that; do not follow its sentences.
 | agent | agent | in lower case; AI agent: AI 客户端 |
 | plugin | 插件 | |
 | project | 项目 | |
-| enroll, enrollment | 注册 | *Enroll agent*: 添加主机 where it is about the host |
+| enroll, enrollment | 注册 | *Enroll agent*: 添加主机 where it is about the host; enrollment token: 注册令牌 |
 | approve, reject, pending | 批准, 拒绝, 待批准 | |
 | token | 令牌 | |
 | user, member, role, permission | 用户, 成员, 角色, 权限 | |
+| account | 账号 | 账户 only in 用户账户控制 and Azure 存储账户 |
+| second factor | 第二步验证 | |
+| activity log | 活动日志 | one entry: 活动 |
+| run a command | 执行命令 | 运行 in instructions: 在主机上运行以下命令 |
+| web UI | 网页界面 | |
+| edition | 版本类型 | or its name, 开源版; never 发行版, which is a Linux distribution |
 | Admin, Operator, Viewer | Admin, Operator, Viewer | with 管理员, 操作员, 只读 as a gloss where it helps |
 | session | 会话 | of a user's login: 登录 |
-| terminal, recording | 终端, 录像 | |
+| terminal, recording | 终端, 录像 | the saved file; the action and the function: 录制 |
+| port forwarding, tunnel | 端口转发, 隧道 | the function; one connection |
 | file transfer, upload, download | 文件传输, 上传, 下载 | |
 | alert, rule, channel | 告警, 规则, 渠道 | |
-| acknowledge, resolved, open | 确认, 已恢复, 未确认 | of an alert |
+| open, acknowledged, resolved | 未确认, 已确认, 已结束 | of an alert; a host that is back: 恢复在线 |
 | inventory | 主机资产 | |
 | bulk task | 批量任务 | |
 | tag, note | 标签, 备注 | |
@@ -198,13 +214,18 @@ the English for what it means and write that; do not follow its sentences.
 | command history | 命令历史 | |
 | compare | 对比 | |
 | login (record) | 登录记录 | |
-| online, offline, last seen | 在线, 离线, 最近在线 | |
+| online, offline, last seen | 在线, 离线, 最后在线 | |
 | upgrade | 升级 | |
 | settings, preferences | 设置, 偏好设置 | |
 | marketplace, publisher | 插件市场, 发布者 | |
 | expires | 过期时间 | |
 | report | 报告 | |
-| enable, disable | 启用, 停用 | |
+| enable, disable | 启用, 停用 | rules, channels, plugins; functions and settings: 开启, 关闭 |
+| too old | 版本过低, 过旧 | programs; data and backups |
+| severity, level | 严重程度, 级别 | 级别 only of logs |
+| disk is nearly full | 磁盘空间不足, 即将写满 | now; as a forecast |
+| scheduled task | 计划任务, 定时运行 | of the host; of scripts |
+| uninstall, kill | 卸载, 终止 | a plugin; a process |
 | retry, refresh, cancel, close | 重试, 刷新, 取消, 关闭 | |
 | capability (of a plugin) | 权限 | as a permission of a user; the Linux ones stay capabilities |
 | manifest | 清单 | |

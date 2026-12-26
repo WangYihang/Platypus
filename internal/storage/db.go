@@ -124,7 +124,7 @@ func open(ctx context.Context, path string, files fs.FS, fill func(*sql.DB, driv
 	if err := runMigrationsFrom(ctx, raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return newDB(newPool(raw, raw), dialect, saves), nil
+	return newDB(newPool(raw, raw, saves.holding()), dialect, saves), nil
 }
 
 // createPrivate creates a new database file as 0600: SQLite would take the
@@ -160,7 +160,7 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
-	pool := openPGPool(connector)
+	pool := openPGPool(connector, saves.holding())
 	if err := pool.Ping(); err != nil {
 		return nil, closeWith(pool, fmt.Errorf("ping postgres: %w", err))
 	}
@@ -177,9 +177,9 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 const DefaultMaxConns = 30
 
 // openPGPool opens nothing yet.
-func openPGPool(connector driver.Connector) *Pool {
+func openPGPool(connector driver.Connector, held *holding) *Pool {
 	open := func() *sql.DB { return otelsql.OpenDB(connector, dbTraceOptions(postgresDialect{})...) }
-	pool := newPool(open(), open())
+	pool := newPool(open(), open(), held)
 	pool.LimitConnections(DefaultMaxConns)
 	return pool
 }

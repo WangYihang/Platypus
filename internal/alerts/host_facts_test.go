@@ -61,7 +61,7 @@ func TestHostMessageHasWhatIsKnown(t *testing.T) {
 	want("offline", r.after(2*time.Minute), " 离线", "UTC+8", "磁盘 /var 已满", "97%", "1 个进程因内存不足", "负载 1.8 / 4 核", "env=prod", "1 个运行中", "打开了终端", "内核 6.8.0-49", "3 天", "198.51.100.7", "Ask lina first")
 
 	r.exec(`UPDATE hosts SET kernel_version = '6.8.0-51', boot_time_unix = ?, public_ipv4 = '198.51.100.23' WHERE id = ?`, r.now.Unix(), ids[0])
-	want("online", r.after(3*time.Minute, ids...), " 恢复在线", "离线 5 分钟", "主机重新启动过", "6.8.0-49 → 6.8.0-51", "198.51.100.7 → 198.51.100.23", "打开了终端")
+	want("online", r.after(3*time.Minute, ids...), " 恢复在线", "离线 5 分钟", "主机已重启", "6.8.0-49 → 6.8.0-51", "198.51.100.7 → 198.51.100.23", "打开了终端")
 }
 
 // The channels of one event have the same facts, and one that cannot be

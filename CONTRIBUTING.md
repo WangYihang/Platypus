@@ -161,6 +161,10 @@ already listed in `complexity-baseline.json` may not get worse. If you
 simplify a listed function, run `task complexity:baseline` and commit
 the smaller baseline; it refuses to grow unless `ALLOW_GROW=1`.
 
+**Length** — a source file has 600 lines at most; `go test ./scripts/repo_checks`
+says which one is longer. Split it by subject, within its package. The longer ones from
+before this rule are in `scripts/repo_checks/long_files.txt`, which only gets shorter.
+
 ## Layout
 
 To change

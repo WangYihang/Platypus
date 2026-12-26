@@ -16,7 +16,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -307,7 +306,7 @@ func (s *hostSend) upload(ctx context.Context) ([]byte, error) {
 	var mode *uint32
 	if s.task.Mode != "" {
 		m, _ := strconv.ParseUint(s.task.Mode, 8, 32) // SendFileRequest.check
-		mode = proto.Uint32(uint32(m))
+		mode = new(uint32(m))
 	}
 	if _, err := uploadStep(ctx, s.files, &v2pb.FileUploadRequest{UploadId: s.id, Step: &v2pb.FileUploadRequest_Open{Open: &v2pb.FileUploadOpen{
 		Path: s.at.path, Size: s.task.Size, PartSize: UploadPartSize, Replace: s.at.sum != "", KeepSeconds: sendKeepSeconds,

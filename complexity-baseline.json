@@ -173,7 +173,7 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/storage/hosts.go",
+      "file": "internal/storage/host_identity.go",
       "func": "mergeHost",
       "score": 31
     },

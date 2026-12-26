@@ -20,7 +20,7 @@ port for this.
 
 It is off until both are on:
 
-1. **For the server**: *Admin → Settings → Port forwarding* (permission
+1. **For the server**: *Admin → Server settings → Port forwarding* (permission
    `admin:settings`). The limits are there too: tunnels per user, per host
    and in all, and how long they last.
 2. **For the project**: *Settings → Port forwarding* in the project
@@ -92,7 +92,7 @@ SOCKS is not encrypted, so with `-D --allow-remote` the password and the
 traffic cross your local network in clear.
 
 **Web pages that you visit can reach that port too.** As with `ssh -L`, a page
-in your browser can send requests to it, and with a trick of DNS also read the
+in your browser can send requests to it, and with DNS rebinding also read the
 answers. End a tunnel when you no longer need it, and take special care with
 services that ask for no password.
 

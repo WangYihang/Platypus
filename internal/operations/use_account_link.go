@@ -85,8 +85,7 @@ func (s *Service) openLink(ctx context.Context, c *Call, secret string, invitati
 	c.setMeta("link", l.ID)
 	c.setMeta("link_by", l.MadeBy)
 	gives, maker, err := s.mayStillGive(ctx, l, asking)
-	var no *brokenLink
-	if errors.As(err, &no) {
+	if no, ok := errors.AsType[*brokenLink](err); ok {
 		return nil, nil, dead(no.Error())
 	}
 	return &openedLink{l, gives, maker}, finish, err

@@ -149,8 +149,7 @@ func (p *Parsed) members() ([]member, bool) {
 	}
 	if err != nil {
 		one := NewProblem("", CodeSyntax, err.Error())
-		var at *json.SyntaxError
-		if errors.As(err, &at) {
+		if at, ok := errors.AsType[*json.SyntaxError](err); ok {
 			one.Line = p.lineOf(int(at.Offset) - 1)
 		}
 		p.Problems = append(p.Problems, one)

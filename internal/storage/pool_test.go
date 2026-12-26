@@ -50,10 +50,17 @@ func eventually(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-func begin(t *testing.T, ctx context.Context, db *DB) *sql.Tx { //nolint:revive // t first, as everywhere
+// begin is as if another goroutine held the transaction, so the test may go on
+// using the database (RefuseNestedForTest).
+func begin(t *testing.T, ctx context.Context, db *DB) (tx *sql.Tx) { //nolint:revive // t first, as everywhere
 	t.Helper()
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
+	begun := make(chan error)
+	go func() {
+		var err error
+		tx, err = db.BeginTx(ctx, nil)
+		begun <- err
+	}()
+	if err := <-begun; err != nil {
 		t.Fatal(err)
 	}
 	return tx

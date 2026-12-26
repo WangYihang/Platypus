@@ -1,5 +1,5 @@
 {
-    "notRestored": "This says that a file is there, not that it can be restored.",
+    "notRestored": "The check only shows that a file is there, not that it can be restored.",
     "add": "Add check",
     "change": "Edit",
     "delete": "Delete",

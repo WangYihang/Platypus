@@ -104,7 +104,7 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 	hostaudit.FlagRule{
 		ID:          weakCertificate,
 		Title:       "A certificate uses weak cryptography",
-		Description: "RSA keys under 2048 bits, and signatures with MD5 or SHA-1, can be forged with enough effort. Current clients refuse them. Whether something uses it is not known.",
+		Description: "RSA keys under 2048 bits can be broken, and signatures with MD5 or SHA-1 can be forged, with enough effort. Current clients refuse them. Whether something uses it is not known.",
 		Remediation: "Issue a new one with RSA 2048 or ECDSA P-256 and SHA-256.",
 		Severity:    medium, Confidence: sure,
 	},

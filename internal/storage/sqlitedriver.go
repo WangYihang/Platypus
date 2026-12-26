@@ -103,7 +103,8 @@ func (c *sqliteConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver
 		return nil, c.saves.noted(err)
 	}
 	c.writing = true
-	return &sqliteTx{Tx: tx, saves: c.saves, end: func() { c.writing = false; done() }}, nil
+	free := c.saves.holding().begin(ctx)
+	return &sqliteTx{Tx: tx, saves: c.saves, end: func() { c.writing = false; free(); done() }}, nil
 }
 
 func (c *sqliteConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {

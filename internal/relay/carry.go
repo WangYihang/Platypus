@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -132,6 +133,9 @@ func (r *Relay) answer(in net.Conn, who string, req *http.Request) {
 		_, _ = in.Read(make([]byte, 1))
 		cancel()
 	}()
+	if n, err := strconv.Atoi(req.URL.Query().Get("now")); err == nil {
+		r.refresh(context.Background(), min(n, mostHops-1))
+	}
 	w := r.offered(ctx)
 	if w == nil {
 		refuse(in, http.StatusServiceUnavailable)

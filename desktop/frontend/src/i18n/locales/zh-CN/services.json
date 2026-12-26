@@ -9,11 +9,11 @@
     "collect": "立即采集",
     "all": "全部服务",
     "offline": "全部服务需要从主机实时读取",
-    "offlineHint": "主机重新上线后即可查看。上方是上次采集时失败的服务。",
+    "offlineHint": "主机恢复在线后即可查看。上方是上次采集时失败的服务。",
     "problems": "在“故障”页面标记为预期内",
     "unavailable": {
         "not_available": "该主机没有运行 systemd 或 OpenRC，无法得知服务的状态。容器中通常如此。",
-        "plugin_too_old": "该主机上的服务插件版本太旧，无法判断哪些服务失败，需要 sys-systemd-linux 1.1.0。请在“插件”页面更新；如果那里没有可用的更新，说明服务端还没有这个版本。"
+        "plugin_too_old": "该主机上的服务插件版本过低，无法判断哪些服务失败，需要 sys-systemd-linux 1.1.0。请在“插件”页面更新；如果该页面没有可用的更新，说明服务端尚未包含此版本。"
     },
     "state": {
         "service_failed": "失败",

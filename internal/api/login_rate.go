@@ -139,6 +139,13 @@ func (lt *loginThrottle) Begin(ctx context.Context, ip, username string) (func(o
 	}, 0
 }
 
+// Succeeded implements operations.LoginThrottle.
+func (lt *loginThrottle) Succeeded(ip, username string, at time.Time) {
+	if lt.shared != nil {
+		lt.shared.Succeeded(authn.LoginKey{IP: ip, Block: addressBlock(ip), Username: username}, at)
+	}
+}
+
 // reserve counts an attempt as under way, or says how long to wait
 // when a limit is reached.
 func (lt *loginThrottle) reserve(ip, username string) (time.Duration, bool) {
@@ -208,7 +215,7 @@ func (lt *loginThrottle) settle(ip, username string, outcome operations.LoginOut
 			lt.shared.Succeeded(key, lt.now())
 		case operations.LoginFailed:
 			lt.shared.Failed(key, lt.now())
-		case operations.LoginUnchecked:
+		case operations.LoginUnchecked, operations.LoginSucceededHere:
 		}
 	}
 	lt.mu.Lock()
@@ -221,7 +228,7 @@ func (lt *loginThrottle) settle(ip, username string, outcome operations.LoginOut
 	countDown(lt.pendingAddrs, addr)
 	countDown(lt.pendingUsers, username)
 	switch outcome {
-	case operations.LoginSucceeded:
+	case operations.LoginSucceeded, operations.LoginSucceededHere:
 		delete(lt.state, key)
 		delete(lt.users, username)
 		known := loginRateKey{addr, username}

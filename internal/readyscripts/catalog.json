@@ -31,7 +31,7 @@
         },
         "about": {
             "en": "Shows the rotated logs in /var/log that are older than 30 days. With DELETE=yes it deletes them, and what the journal of systemd has from before. Present logs stay.",
-            "zh": "显示 /var/log 里超过 30 天的已轮转日志。改成 DELETE=yes 后会删除它们，以及 systemd 日志中更早的内容。正在写入的日志不受影响。"
+            "zh": "显示 /var/log 中超过 30 天的已轮转日志。改成 DELETE=yes 后会删除它们，以及 systemd 日志中更早的内容。正在写入的日志不受影响。"
         },
         "systems": ["Debian 12", "Debian 13", "Ubuntu 22.04", "Ubuntu 24.04", "Ubuntu 26.04", "Rocky Linux 9", "Rocky Linux 10", "AlmaLinux 9", "Fedora 43", "Fedora 44", "Alpine Linux 3.23", "Arch Linux", "openSUSE Leap 15.6", "openSUSE Leap 16.0"]
     },

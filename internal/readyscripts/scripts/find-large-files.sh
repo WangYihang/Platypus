@@ -1,6 +1,6 @@
 #!/bin/sh
-MIN_MB=100 # smallest size in MB / 最小大小（MB）
-SHOW=20    # how many to list / 列出多少个
+MIN_MB=100 # smallest size in MB / 最小文件大小（MB）
+SHOW=20    # how many to list / 列出的数量
 DIR=       # where to look, empty for all disks / 查找的目录，留空为所有磁盘
 set -eu
 

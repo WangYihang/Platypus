@@ -80,12 +80,21 @@ type Saving struct {
 // saving hears of the errors of the driver's writes, so that it knows of a
 // problem with the first write that meets it, whatever it was for.
 type saving struct {
+	held holding // here, as each connection of the database has it
+
 	tryEvery, calm time.Duration
 
 	mu   sync.Mutex
 	try  func(context.Context) error // nil until the database is open
 	now  Saving
 	last time.Time // the last failure
+}
+
+func (s *saving) holding() *holding {
+	if s == nil {
+		return nil
+	}
+	return &s.held
 }
 
 func newSaving() *saving { return &saving{tryEvery: saveTryEvery, calm: saveCalm} }

@@ -208,7 +208,7 @@ var (
 {{end}}最后在线：{{.LastSeenText}}{{if .OfflineFor}}，离线时长 {{.OfflineFor}}{{end}}
 {{if .CPUSummary}}CPU：{{.CPUSummary}}
 {{end}}{{if .MemorySummary}}内存：{{.MemorySummary}}
-{{end}}{{if .DiskSummary}}最满的磁盘：{{.DiskSummary}}
+{{end}}{{if .DiskSummary}}使用率最高的磁盘：{{.DiskSummary}}
 {{end}}系统：{{.SystemText}}`)
 )
 

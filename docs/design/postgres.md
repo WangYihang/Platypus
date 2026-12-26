@@ -101,6 +101,8 @@ unchanged on Postgres:
 
   A write transaction must not begin within another: it would wait for ever. In
   tests that ends the program with all stacks after 10 s (`StuckForTest`).
+  One that uses another connection of the database, even to read, ends them at
+  once, with the stack of the place (`RefuseNestedForTest`).
   SQLite keeps a single pool; its writers queue in the driver
   (`sqlitedriver.go`), and most tests give it one connection, so that a
   transaction that needs a second one is found there.

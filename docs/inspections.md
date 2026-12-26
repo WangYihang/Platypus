@@ -124,7 +124,7 @@ Checks that you may not read are left out of runs and results, and
 
 ## How long runs are kept
 
-Forever, unless *Admin → Settings → Inspection run retention*
+Forever, unless *Admin → Server settings → Inspection run retention*
 (`inspections.retention_days`) says otherwise. A run stores a row per host
 and one more per check that did not pass: a daily run on 1,000 hosts with two
 such checks each adds about 1.1 million rows a year. Deleting an inspection

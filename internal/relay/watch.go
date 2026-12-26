@@ -388,7 +388,7 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 // compare proves o if it promises to be better than the present way.
 func (r *Relay) compare(ctx context.Context, v view, o offer) seen {
 	faster, shorter := o.cost() < v.cost()*7/10-hopCost, v.shorter(o)
-	if !faster && !shorter && !v.freer(o) {
+	if !faster && !shorter && !v.freer(o, rand.IntN) { //nolint:gosec // G404: spreads load
 		return seen{}
 	}
 	w, err := r.prove(ctx, o.Way, time.Second+4*o.cost())
@@ -403,7 +403,9 @@ func (r *Relay) compare(ctx context.Context, v view, o offer) seen {
 	case shorter:
 		return seen{twice: &w, why: link.LeftShorter}
 	case !faster:
-		return seen{now: &w, why: link.LeftLighter}
+		if r.stillFreer(ctx, v, o) {
+			return seen{now: &w, why: link.LeftLighter}
+		}
 	case cost(w.RTT, w.Path) < v.cost():
 		return seen{twice: &w, why: link.LeftFaster}
 	}
@@ -419,13 +421,32 @@ func (v view) shorter(o offer) bool {
 
 // freer tells whether to leave a way that carries many for one with few that
 // is about as good. Each host decides by chance, so that together about half
-// the difference moves, and not all at once to the other side. Those behind a
-// host follow it, so one that carries many moves only if it is worth that.
-func (v view) freer(o offer) bool {
+// the difference moves, and not all at once to the other side.
+func (v view) freer(o offer, chance func(n int) int) bool {
+	less := v.fewer(o)
+	return less > 0 && chance(2*v.way.Load) < less
+}
+
+// fewer is how many fewer o carries, 0 if that or o is not worth a change.
+// Those behind a host follow it, so one that carries many moves only if it is
+// worth that.
+func (v view) fewer(o offer) int {
 	load := v.way.Load
 	less := load - o.Load - v.behind
 	if less <= max(2, load/5) || len(o.Path) > len(v.way.Path) || o.cost() > v.alike() {
-		return false
+		return 0
 	}
-	return rand.IntN(2*load) < less //nolint:gosec // G404: spreads load
+	return less
+}
+
+// stillFreer asks on both ways how many they carry now. What was known of the
+// present one may be minutes old: hosts went on leaving it when enough had, and
+// then came back.
+func (r *Relay) stillFreer(ctx context.Context, v view, o offer) bool {
+	r.refresh(ctx, mostHops)
+	r.measured(func(w *Way) { v.way.Load = w.Load })
+	ctx, cancel := context.WithTimeout(ctx, pipeTimeout)
+	defer cancel()
+	now, err := r.askNow(ctx, o.addr, mostHops-1)
+	return err == nil && slices.Equal(now.Path, o.Path) && v.fewer(offer{Way: now.Way, took: o.took}) > 0
 }

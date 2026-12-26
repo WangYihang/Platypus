@@ -109,14 +109,14 @@ the tests.
 | SRV-1 | Without a valid token, only sign-in, enrollment, install links, release files and health checks answer, and the WebSocket of a tunnel, which takes a code instead (FWD-3). | `api/rbac.go:87-118`; an operation cannot be built without the permission check, `operations/registry.go:253-262`; an operation without a permission is refused, `authz/authz.go:409-411` |
 | SRV-2 | A user reaches nothing in a project they are not in, and does not learn what is there. | The project is checked before the host is looked up, `operations/interceptors.go:178-205`, `214-243`, `267-280`; ownership, `authz/authz.go:541-560` |
 | SRV-3 | Each permission allows what [permissions](../permissions.md) says and no more, over REST, WebSocket and MCP. | One permission for each operation, checked for all three, `operations/registry.go:253-262`. Tests call every route and every tool as each kind of caller, `internal/server/access/matrix_test.go`, `internal/server/access/mcp_test.go` |
-| SRV-4 | Nobody gives a role, token or account more than they hold. Only a server admin makes another one. | `authz/authz.go:484-533`; `operations/ops_account_tokens.go:119-132` |
+| SRV-4 | Nobody gives a role, token or account more than they hold. Only a server admin makes another one. | `authz/grants.go` (`holdsGrants`, `holdsServerGrants`); `operations/ops_account_tokens.go:119-132` |
 | SRV-5 | A token does no more than its owner may do now. A changed role, a password reset by an admin and a revocation take effect at once. | `authn/verifier.go:85-90`, `142-156`; `operations/ops_users.go:347-364` |
 | SRV-6 | Guessing passwords is slow, from many addresses too. | Limits for each user name, each address and, for changing a password, each session, `api/login_rate.go:12-45`. The replicas of a cluster count together ([several replicas](multi-replica.md), #505). Passwords are stored with bcrypt, `user/user.go:58-62` |
 | SRV-7 | The first-run secret stops working once a user exists. | `api/auth.go:79-91`, `227-230` |
 | SRV-8 | Paths, archives, uploads, searches and oversized requests cannot leave their place or run something. | A body has a limit, `api/body_limit.go:55-90`. Tests send hostile input to every route, `internal/server/access/input_test.go` |
 | SRV-9 | Secrets do not appear in logs, errors, traces, exports or the activity log. | A test looks for planted secrets in answers, logs, traces, the activity log and the database, `internal/server/access/secrets_test.go`. |
 | SRV-10 | One user, or somebody without an account, cannot stop the server for others. | Limits for the size of a body and the time to send it, `api/body_limit.go:55-90` ([limits](../api.md#limits)). Without a session they are smaller, `internal/server/access/body_test.go`. See R-17 |
-| SRV-11 | With a second factor, the password alone gives no session, and codes cannot be guessed or used twice. Where it is required, a session without one can only set it up. | The code is checked, counted and used up in one write transaction, `operations/second_factor_check.go`; refused at sign-in and in `authz`, `api/rbac.go` (`admit`), `authz/authz.go` (`mustSetUp`). See [the design](second-factor.md) and R-21 |
+| SRV-11 | With a second factor, the password alone gives no session, and codes cannot be guessed or used twice. Where it is required, a session without one can only set it up. | The code is checked, counted and used up in one write transaction, `operations/second_factor_check.go`; refused at sign-in and in `authz`, `api/rbac.go` (`admit`), `authz/token_scope.go` (`mustSetUp`). See [the design](second-factor.md) and R-21 |
 | SRV-12 | Somebody with a stolen session or token of an administrator cannot make another administrator, take one over or away, or get the backup of the server. With a session alone nobody can guess at, use up or lock the codes of its user. | The password and a code are asked again, `operations/confirm.go`; the transaction of the change decides whether it is needed; tokens are refused, `internal/server/access/confirm_test.go`. See [the design](second-factor.md#sessions-tokens-and-other-ways-in) |
 
 ### Web UI (A1, A2, A4)
@@ -132,7 +132,7 @@ the tests.
 
 | Id | What must hold | Protected by |
 |---|---|---|
-| MCP-1 | A tool checks what the REST API checks: the owner's permissions within the token's scopes. | The same operations, `mcpserver/server.go:148-170`, `authz/authz.go:637-666` |
+| MCP-1 | A tool checks what the REST API checks: the owner's permissions within the token's scopes. | The same operations, `mcpserver/server.go:148-170`, `authz/token_scope.go` (`CheckScope`) |
 | MCP-2 | Running commands, collecting on demand and unmasked values are off until the operator of the server turns them on. | `mcpserver/server.go:28-41`, `136-141`, `194-196` |
 | MCP-3 | Text from hosts is marked as untrusted data. | `mcpserver/server.go:130-134`; `mcpserver/tools.go:16-22` |
 
@@ -208,8 +208,8 @@ The model in detail: [plugin security](../plugins/SECURITY.md).
 |---|---|---|
 | SUP-1 | An agent upgrades itself only to a signed and newer version. | `agent/upgrade_stream.go:342-357`; `agent/upgrade_version.go:36-56` |
 | SUP-2 | A server that fetches agents from the official release hands out only signed ones. | `releases/client.go:131-165`; `releases/agentstore.go:284` |
-| SUP-3 | The agent's install script runs only the file its server lists. | SHA-256, `core/distributor.go:570-573` |
-| SUP-4 | An install link works once by default. | `core/distributor.go:437-484` |
+| SUP-3 | The agent's install script runs only the file its server lists. | SHA-256, `core/install_script.go` (`posixVerifyFunc`) |
+| SUP-4 | An install link works once by default. | `core/install_script.go` (`serveInstallScript`) |
 | SUP-5 | What a user installs from a release is what the maintainer built. | `scripts/install.sh:83-99` checks the signature of the checksums with OpenSSL 3. Without it, it warns, or refuses with `PLATYPUS_REQUIRE_SIGNATURE=1` ([quickstart](../quickstart.md#1-get-the-binary)) |
 
 ### Database and object storage (A1, A4)

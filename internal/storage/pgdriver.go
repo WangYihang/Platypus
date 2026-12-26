@@ -108,15 +108,24 @@ func (c *pgConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx,
 		_ = tx.Rollback()
 		return nil, err
 	}
-	return &pgTx{Tx: tx, saves: c.saves}, nil
+	return &pgTx{Tx: tx, saves: c.saves, end: c.saves.holding().begin(ctx)}, nil
 }
 
 type pgTx struct {
 	driver.Tx
 	saves *saving
+	end   func()
 }
 
-func (t *pgTx) Commit() error { return t.saves.noted(t.Tx.Commit()) }
+func (t *pgTx) Commit() error {
+	defer t.end()
+	return t.saves.noted(t.Tx.Commit())
+}
+
+func (t *pgTx) Rollback() error {
+	defer t.end()
+	return t.Tx.Rollback()
+}
 
 // pgStmt converts arguments of prepared statements the same way.
 type pgStmt struct{ *stdlib.Stmt }

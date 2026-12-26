@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -35,7 +36,7 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	deps := operations.Deps{
 		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: login, PasswordThrottle: newPasswordThrottle(login.gate),
 		SetupLimiter: addressThrottle{newThrottle(setupRateConfig)}, FirstRefusal: FirstRefusal(),
-		Codes: authn.NewMemoryTickets(), Refresh: refreshPrincipal(verifier),
+		Later: &operations.Later{}, Codes: authn.NewMemoryTickets(), Refresh: refreshPrincipal(verifier),
 		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
 	}
 	if verifier != nil {
@@ -47,6 +48,10 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 
 // PasswordThrottle limits the checks of the password of a signed-in user.
 func (h *AuthHandler) PasswordThrottle() operations.LoginThrottle { return h.deps.PasswordThrottle }
+
+// Wait waits, until ctx ends, for what sign-ins have still to store. Call it when
+// no request is left.
+func (h *AuthHandler) Wait(ctx context.Context) { h.deps.Later.Wait(ctx) }
 
 // OnBootstrapped runs fn once bootstrap has created the first admin.
 func (h *AuthHandler) OnBootstrapped(fn func()) *AuthHandler {
