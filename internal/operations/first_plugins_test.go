@@ -31,6 +31,20 @@ func TestNewHostsGetWhatPeopleWaitForFirst(t *testing.T) {
 		},
 	}})}
 	sess, _ := links.Get(agentID)
+	// Even while others take every turn for the rest.
+	for range maxInstalling {
+		l.s.pluginTurns.most <- struct{}{}
+	}
+	busy, stop := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer stop()
+	l.afterConnect(busy, sess)
+	if !slices.Equal(later, []bool{true}) {
+		t.Errorf("with a full line for the rest: %v, want the first round alone", later)
+	}
+	for range maxInstalling {
+		<-l.s.pluginTurns.most
+	}
+	later = nil
 	l.afterConnect(t.Context(), sess)
 	if !slices.Equal(later, []bool{true, false}) {
 		t.Errorf("a new host: the rest is left for later in %v, want first yes, then no", later)

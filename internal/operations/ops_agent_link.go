@@ -152,7 +152,12 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	ctx = storage.InBackground(ctx)
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
-	prepare := func(do func()) bool { return l.s.pluginTurns.take(ctx, do) }
+	// A terminal and files first, in a line of their own: when many new hosts
+	// come at once, that for the rest is minutes long.
+	if host != nil && l.s.lacksFirstPlugins(ctx, host.ID) &&
+		!l.s.firstPluginTurns.take(ctx, func() { l.reconcile(WithFirstPlugins(ctx), sess, host, fn) }) {
+		return
+	}
 	// First, as plugins may be called already, and again after those of the
 	// server: a new version starts without settings.
 	steps := []func(){
@@ -160,12 +165,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 		func() { l.reconcile(ctx, sess, host, fn) },
 		func() { l.s.giveAgentSettings(ctx, agentID) },
 	}
-	// When many new hosts come at once, each gets a terminal and files before
-	// any gets the rest, which would take the last of them minutes.
-	if host != nil && l.s.lacksFirstPlugins(ctx, host.ID) {
-		steps = slices.Insert(steps, 1, func() { l.reconcile(WithFirstPlugins(ctx), sess, host, fn) })
-	}
-	if slices.ContainsFunc(steps, func(step func()) bool { return !prepare(step) }) {
+	if slices.ContainsFunc(steps, func(step func()) bool { return !l.s.pluginTurns.take(ctx, step) }) {
 		return
 	}
 	if ctx.Err() != nil {

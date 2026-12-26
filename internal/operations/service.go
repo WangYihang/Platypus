@@ -215,8 +215,9 @@ type Service struct {
 	included    func(pluginID string) string
 	// comparing and reporting limit comparisons and host reports.
 	comparing, reporting places
-	// refreshing, pluginTurns and collecting limit what connecting agents start.
-	refreshing, pluginTurns, collecting turns
+	// refreshing, firstPluginTurns, pluginTurns and collecting limit what
+	// connecting agents start.
+	refreshing, firstPluginTurns, pluginTurns, collecting turns
 	// accepting and recording limit what the links of connecting agents ask of
 	// the database, before and after they are let in.
 	accepting, recording turns
@@ -782,6 +783,7 @@ func New(d Deps) *Service {
 	crowded := func() bool { return s.db.PoolStats().Waiting() >= maxConnectWork/2 }
 	s.refreshing, s.collecting = newTurns(maxConnectWork, turnMost, crowded), newTurns(maxConnectWork, collectMost, crowded)
 	s.accepting, s.recording = newTurns(maxConnectWork, turnMost, crowded), newTurns(maxConnectWork, turnMost, crowded)
+	s.firstPluginTurns = newTurns(maxInstalling, turnMost, crowded)
 	s.pluginTurns = newTurns(maxInstalling, turnMost, crowded)
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links, d.Distributor)
