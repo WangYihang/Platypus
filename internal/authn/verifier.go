@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -182,7 +183,7 @@ func principalWith(v *optoken.Verified, secretID string) *Principal {
 // reports false, treated as revoked, when the owner or the role is gone.
 func (v *TokenVerifier) refreshOwner(ctx context.Context, verified *optoken.Verified, kind optoken.Kind) bool {
 	u, err := v.db.Users().GetByID(ctx, verified.UserID)
-	if err != nil {
+	if err != nil || signin.Access(ctx, v.db, u.ID) != nil {
 		return false
 	}
 	ceiling, err := v.rolePermissions(ctx, string(u.Role))
@@ -322,6 +323,9 @@ func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, 
 	if err != nil {
 		return nil, signedOut(err)
 	}
+	if err := signin.Access(ctx, v.db, u.ID); err != nil {
+		return nil, signedOut(err)
+	}
 	ceiling, err := v.rolePermissions(ctx, string(u.Role))
 	if err != nil {
 		return nil, signedOut(err)
@@ -349,9 +353,10 @@ func (v *TokenVerifier) KeepSignedIn(ctx context.Context, p *Principal) error {
 	return v.db.AuthTokens().KeepSignedIn(ctx, p.TokenID, now.Add(SessionIdleWindow), now)
 }
 
-// signedOut is err, or ErrSignedOut when it says that a row is gone.
+// signedOut is err, or ErrSignedOut when it says that a row is gone or that the
+// user has no access.
 func signedOut(err error) error {
-	if errors.Is(err, storage.ErrNotFound) {
+	if _, no := errors.AsType[*signin.Refused](err); no || errors.Is(err, storage.ErrNotFound) {
 		return ErrSignedOut
 	}
 	return err

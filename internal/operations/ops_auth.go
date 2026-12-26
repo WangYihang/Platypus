@@ -389,6 +389,9 @@ func loginFailed(c *Call, reason, msg string) {
 
 // issueSession mints a browser session for u.
 func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*NewSession, error) {
+	if err := s.hasAccess(ctx, c, u.ID); err != nil {
+		return nil, err
+	}
 	id, _, hash, plaintext, err := optoken.Generate(optoken.UserSessionPrefix)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate session", Err: err}

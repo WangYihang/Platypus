@@ -10,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/schedule"
+	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -70,8 +71,8 @@ func denied(err error) bool {
 // storedCaller is the creator of a schedule or bulk task as a caller now: with
 // the current role and, if they used a token, that token as it is now. A
 // creator who is gone has no role and is refused; work without a creator is
-// unauthenticated; a token that is gone, revoked, expired or another's is
-// denied.
+// unauthenticated; a creator without access and a token that is gone, revoked,
+// expired or another's are denied.
 func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, origin Origin) (*Caller, error) {
 	c := &Caller{UserID: userID, Origin: origin}
 	if userID == "" {
@@ -83,6 +84,13 @@ func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, o
 		return c, nil
 	case err != nil:
 		return nil, fmt.Errorf("creator lookup: %w", err)
+	}
+	err = signin.Access(ctx, db, userID)
+	if no, ok := errors.AsType[*signin.Refused](err); ok {
+		return nil, &authz.Denied{Kind: authz.ErrForbidden, Msg: no.Msg}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("creator access: %w", err)
 	}
 	c.Username, c.Role = u.Username, u.Role
 	if tokenID == "" {
