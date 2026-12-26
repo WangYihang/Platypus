@@ -2,6 +2,7 @@ package core
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/base64"
@@ -72,6 +73,8 @@ type Distributor struct {
 	// platforms that Store lacks. Each keeps its own signed manifest;
 	// they are never merged into one that nobody signed.
 	Fallback artifact.Store `json:"-"`
+
+	packed packedAgents
 }
 
 // RegisterDistributorRoutes mounts the distributor + installer routes
@@ -250,6 +253,23 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 		})
 		return
 	}
+	accepts := httpgzip.Accepted(c.GetHeader("Accept-Encoding"))
+	if accepts {
+		if body := d.packed.get(ctx, art.SHA256, func(ctx context.Context) (io.ReadCloser, error) {
+			r, _, _, err := art.store.GetObjectReader(ctx, art.Key)
+			return r, err
+		}); body != nil {
+			c.Header("Content-Type", "application/octet-stream")
+			c.Header("Vary", "Accept-Encoding")
+			c.Header("Content-Encoding", "gzip")
+			c.Header("Content-Length", strconv.Itoa(len(body)))
+			c.Status(http.StatusOK)
+			if err := sendArtifact(c.Writer, bytes.NewReader(body), art.Size, false, defaultDownloadPace); err != nil {
+				log.Debug("distributor: artifact %s was not sent whole: %s", art.Key, err)
+			}
+			return
+		}
+	}
 	// Not under the timeout above: a slow host takes minutes for the
 	// binary, and a store in S3 stops reading when its context ends.
 	reader, size, contentType, err := art.store.GetObjectReader(c.Request.Context(), art.Key)
@@ -264,7 +284,7 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 	}
 	c.Header("Content-Type", contentType)
 	c.Header("Vary", "Accept-Encoding")
-	zip := httpgzip.Accepted(c.GetHeader("Accept-Encoding")) && startCompression()
+	zip := accepts && startCompression()
 	if zip {
 		defer endCompression()
 		c.Header("Content-Encoding", "gzip")

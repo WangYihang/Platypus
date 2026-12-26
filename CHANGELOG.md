@@ -41,6 +41,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) **After a restart with thousands of hosts, people wait much less.** The hosts that connect no longer take all connections to the database. With 5,000 hosts
   on PostgreSQL all are online after 12 s in place of 29 s, and the host list opens within 3 s in place of 17 s. Every read of a host
   read the open links of all hosts as well; migration 000156 adds an index for it.
+- (server) **Signing in, commands and tags no longer wait behind the inventories** of thousands of hosts. While 5,000 hosts enrolled within 5 minutes on
+  PostgreSQL a tag took up to 7 s, now under 0.5 s, and a command on 500 hosts up to 17 s, now 3 s.
+- (agents) An upgrade of all hosts takes less of the server's CPU: it compresses the new agent once, not for every host.
 - (hosts) An enrolment that the server cannot check at the moment, as its database is too busy, is refused with 503 *the server could not read its key*. It
   said 421 *the install command pins another server's key*, which was wrong.
 
