@@ -134,7 +134,7 @@ func enrollFail(status int, format string, args ...any) *enrollError {
 //	421 request sealed to a server key this server does not hold
 //	500 no certificate, or the host could not be recorded (the use of
 //	    the token is given back)
-//	503 PKI not configured on this server
+//	503 PKI not configured on this server, or its key cannot be read now
 func (h *EnrollV2Handler) Enroll(c *gin.Context) {
 	if h.pki == nil {
 		c.String(http.StatusServiceUnavailable, "enroll: PKI not configured on this server")
@@ -178,6 +178,8 @@ func (h *EnrollV2Handler) openRequest(c *gin.Context) (*v2pb.EnrollRequest, *lin
 		return nil, nil, enrollFail(http.StatusForbidden, "enroll: %s", err)
 	case errors.Is(err, link.ErrUnknownServerKey):
 		return nil, nil, enrollFail(http.StatusMisdirectedRequest, "enroll: %s (the install command pins another server's key)", err)
+	case errors.Is(err, link.ErrKeyNotRead):
+		return nil, nil, enrollFail(http.StatusServiceUnavailable, "enroll: %s", err)
 	case err != nil:
 		return nil, nil, enrollFail(http.StatusBadRequest, "enroll: open request: %s", err)
 	}

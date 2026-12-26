@@ -28,6 +28,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   to the database while all others (30 by default) waited for it to end; nothing went on until it was given up, after up to two minutes.
   The same could happen when a user who is not an administrator changed their password, or used some other permission of the server. Both now need one connection.
   PostgreSQL and SQLite were affected: file integrity since v2.0.0, the permissions since v2.2.0.
+- (server) **With PostgreSQL, new hosts no longer slow the server down for everybody.** Storing the login events of a host read those of all hosts while
+  nothing else could be written. When 1,000 hosts enrolled within 3 minutes, a sign-in took up to 15 s; now 2 s. SQLite was not affected.
+- (hosts) An enrolment that the server cannot check at the moment, as its database is too busy, is refused with 503 *the server could not read its key*. It
+  said 421 *the install command pins another server's key*, which was wrong.
 
 ### Added (v2.7.0)
 

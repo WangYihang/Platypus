@@ -299,19 +299,28 @@ func loadNearEvents(ctx context.Context, tx *sql.Tx, hostID string, events []*Au
 	return n, nil
 }
 
-func (n *nearEvents) load(ctx context.Context, tx *sql.Tx, hostID string, spans [][2]int64) error {
-	args := make([]any, 0, 2*len(spans)+1)
-	for _, s := range spans {
-		args = append(args, s[0], s[1])
-	}
-	// CROSS JOIN: SQLite then looks each span up in the index.
-	//nolint:gosec // G202: placeholders only
-	rows, err := tx.QueryContext(ctx, `
-		WITH span(lo, hi) AS (VALUES `+valuesList(len(spans), "(CAST(? AS BIGINT), CAST(? AS BIGINT))")+`)
+// nearEventsQuery reads the events of a host within any of spans times. Its
+// arguments are these, the host, and the first and last time of all.
+//
+// CROSS JOIN: SQLite then looks each span up in the index. PostgreSQL does not:
+// without the first and last time it would read all events of the host, or of
+// all hosts, while nothing else can be written.
+func nearEventsQuery(spans int) string {
+	return `
+		WITH span(lo, hi) AS (VALUES ` + valuesList(spans, "(CAST(? AS BIGINT), CAST(? AS BIGINT))") + `)
 		SELECT e.id, e.event_key, e.source, e.kind, e.ts_us, e.username, e.remote_ip, e.times, e.dup_of,
 		       CASE WHEN e.kind IN ('sudo', 'su') THEN e.details ELSE '' END
 		  FROM span CROSS JOIN host_auth_events e
-		 WHERE e.host_id = ? AND e.ts_us BETWEEN span.lo AND span.hi`, append(args, hostID)...)
+		 WHERE e.host_id = ? AND e.ts_us BETWEEN ? AND ? AND e.ts_us BETWEEN span.lo AND span.hi`
+}
+
+func (n *nearEvents) load(ctx context.Context, tx *sql.Tx, hostID string, spans [][2]int64) error {
+	args := make([]any, 0, 2*len(spans)+3)
+	for _, s := range spans {
+		args = append(args, s[0], s[1])
+	}
+	args = append(args, hostID, spans[0][0], spans[len(spans)-1][1])
+	rows, err := tx.QueryContext(ctx, nearEventsQuery(len(spans)), args...)
 	if err != nil {
 		return err
 	}

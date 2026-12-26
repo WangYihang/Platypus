@@ -61,6 +61,8 @@ type fileScan struct {
 	ask     func(plugin, method string, req, out any) error
 	// contents are those that were read just now, by SHA-256.
 	contents map[string][]byte
+	// stored are contents that the server had before the scan.
+	stored map[string][]byte
 }
 
 func collectFiles(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, now time.Time) (*fileintegrity.Head, error) {
@@ -97,7 +99,11 @@ func collectFiles(ctx context.Context, svc *core.AgentLinkService, db *storage.D
 	if err != nil {
 		return nil, err
 	}
-	s.askPackages(s.NewStates(known))
+	changed := s.NewStates(known)
+	s.askPackages(changed)
+	if err := s.readStored(ctx, changed); err != nil {
+		return nil, err
+	}
 	return s.save(ctx, host)
 }
 
@@ -241,10 +247,27 @@ func (s *fileScan) askPackages(changed []*fileintegrity.Seen) {
 	}
 }
 
+// readStored gets the stored contents that are compared with the checksums of
+// packages. One by one during the scan, they would hold up every other write.
+func (s *fileScan) readStored(ctx context.Context, changed []*fileintegrity.Seen) (err error) {
+	var hashes []string
+	for _, f := range changed {
+		if _, ok := s.Packages[f.Path]; ok && s.contents[f.SHA256] == nil && s.Stored[f.SHA256] {
+			hashes = append(hashes, f.SHA256)
+		}
+	}
+	slices.Sort(hashes)
+	s.stored, err = s.repo.Contents(ctx, s.project, slices.Compact(hashes))
+	return err
+}
+
 // contentsIn finds the contents of the scan, and those that tx sees stored.
 func (s *fileScan) contentsIn(ctx context.Context, tx *storage.FileScanTx) func(sha string) []byte {
 	return func(sha string) []byte {
 		if c, ok := s.contents[sha]; ok {
+			return c
+		}
+		if c, ok := s.stored[sha]; ok {
 			return c
 		}
 		c, err := tx.Content(ctx, s.project, sha)
