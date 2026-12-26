@@ -314,8 +314,9 @@ hosts the history (7.5 million commands) and the activity log were multiplied by
 
 | | Before | After |
 |---|---|---|
-| Search for a rare word in the history, page and count, 1,000 hosts | 220 ms | 0.5 ms |
-| The same, 5,000 hosts | 3.6 s | 3 ms |
+| Search in the history through the API, median, 1,000 hosts: a word in no command | 271 ms | 16 ms |
+| The same, a word in 15% of the commands | 252 ms | 167 ms |
+| Statements of a search for a rare word, page and count, 5,000 hosts | 3.6 s | 3 ms |
 | Search for a common word, 5,000 hosts: nearly all is the count | 1.5 s | 0.9 s |
 | History until a time, first page | 430 ms | 2.6 ms |
 | Activities of one target | 11.4 ms | 1.5 ms |
@@ -324,7 +325,8 @@ hosts the history (7.5 million commands) and the activity log were multiplied by
 | Move from SQLite, 1 GB | 68 s | 28 s |
 
 The index of trigrams takes 108 MB with 1,000 hosts and 373 MB with 5,000. To store 100 new commands takes 4.8 ms, before 3.5.
-It is no help for words of two letters.
+It is no help for words of two letters. PostgreSQL has to `ANALYZE` the table after the index is made:
+until then it takes every word for rare, and the page for a common one took 500 ms, not 2.
 
 Tried and left out:
 
