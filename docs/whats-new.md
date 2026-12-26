@@ -1,9 +1,10 @@
-# What is new in 2.7.0
+# What is new in 2.8.0
 
-What the next release has for you, if you come from v2.6.0. Every change, with its routes and
+What the next release has for you, if you come from v2.7.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
 - **From an older version**: read this page of each version that you skip as well:
+  [v2.7.0](https://github.com/WangYihang/Platypus/blob/v2.7.0/docs/whats-new.md#before-you-upgrade),
   [v2.6.0](https://github.com/WangYihang/Platypus/blob/v2.6.0/docs/whats-new.md#before-you-upgrade),
   [v2.5.0](https://github.com/WangYihang/Platypus/blob/v2.5.0/docs/whats-new.md#before-you-upgrade),
   [v2.4.0](https://github.com/WangYihang/Platypus/blob/v2.4.0/docs/whats-new.md#before-you-upgrade) and
@@ -13,23 +14,40 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## Before you upgrade
 
-[Upgrading](upgrading.md#from-v260-to-v270) has the steps, and how to go back.
+[Upgrading](upgrading.md#from-v270-to-v280) has the steps, and how to go back.
 
 - **Back up first**, as always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
-- **Then upgrade the agents.** The ones you have go on working, but settings for plugins and direct copies need new ones.
-- **For direct copies `platypus-cli` has to be new too**, and the port of the server, 9443 by default, open for UDP.
+- **The agents of v2.7.0 go on working as they are**, and nothing here needs new ones.
 - **No desktop app to download yet.** Use the web UI, or
   [build the app](../desktop/README.md#build) from the source.
 
 ### What is different without your doing
 
+- **`GET /api/v1/info` tells the numbers of hosts and sessions only to global administrators.** For others the fields are absent. If a program of yours reads
+  them, give it a token of a global administrator for all projects, or let it count the hosts of its projects.
+
+## What is new since v2.7.0
+
+### Is the server well?
+
+- [*Admin → Server status* answers in one sentence](observability.md#server-status-in-the-web-ui), and has a row each for the database, the file storage, the
+  disks, the backup, the alert channels, the TLS certificate, security updates and the replicas.
+- A row that is not well says since when, why, and what to do. What the server cannot know is *not known*, never good.
+- The status bar of every page tells administrators how many problems there are, in place of the notices for the disk and the backup.
+
+### After an upgrade
+
+- The status bar offers to load the page again when the server was updated since. It asks first if that would close a terminal, stop a transfer or lose changes.
+- The status bar shows the version of the server. For administrators it leads to *Admin → Server status*.
+
+## What is new in 2.7.0
+
+v2.7.0 follows v2.6.0. [Upgrading](upgrading.md#from-v260-to-v270) has the steps. Settings for plugins and direct copies need new agents,
+and direct copies also a new `platypus-cli` and the port of the server, 9443 by default, open for UDP.
+
 - **A preset or an install link cannot name a secret** in `plugin_specs`: the server refuses it. Until now the reference went to the agent as text and did nothing.
 - **A stop or restart of the server ends terminals at once**, and remote desktops, SSH connections and tunnels, also with a long
   `PLATYPUS_SHUTDOWN_GRACE`. Only requests, commands and transfers [use that time](upgrading.md#what-the-server-does-on-sigterm).
-
-Direct copies are off, and tabs appear only once you open a host in one.
-
-## What is new since v2.6.0
 
 ### Several hosts at once
 
