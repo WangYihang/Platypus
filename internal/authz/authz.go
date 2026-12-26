@@ -425,6 +425,7 @@ type Authorizer struct {
 // roleReader reads the roles that a decision needs.
 type roleReader interface {
 	Member(ctx context.Context, projectID, userID string) (*storage.Membership, error)
+	MembershipsOf(ctx context.Context, userID string) ([]storage.Membership, error)
 	HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error)
 	PermissionAs(ctx context.Context, roleSlug, permSlug string) (ok bool, hostUser string, err error)
 	HostUser(ctx context.Context, roleSlug string) (string, error)
@@ -435,6 +436,10 @@ type dbRoles struct{ db *storage.DB }
 
 func (r dbRoles) Member(ctx context.Context, projectID, userID string) (*storage.Membership, error) {
 	return r.db.Projects().Member(ctx, projectID, userID)
+}
+
+func (r dbRoles) MembershipsOf(ctx context.Context, userID string) ([]storage.Membership, error) {
+	return r.db.Projects().MembershipsOf(ctx, userID)
 }
 
 func (r dbRoles) HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error) {

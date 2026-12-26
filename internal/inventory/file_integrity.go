@@ -82,16 +82,6 @@ func collectFiles(ctx context.Context, svc *core.AgentLinkService, db *storage.D
 			return CallPluginJSON(ctx, svc, host.AgentID, plugin, method, req, out)
 		},
 	}
-	s.Contents = func(sha string) []byte {
-		if c, ok := s.contents[sha]; ok {
-			return c
-		}
-		c, err := s.repo.Content(ctx, host.ProjectID, sha)
-		if err != nil {
-			return nil
-		}
-		return c
-	}
 	watch, err := s.repo.Watch(ctx, host.ProjectID)
 	if err != nil {
 		return nil, err
@@ -272,6 +262,16 @@ func (s *fileScan) save(ctx context.Context, host *storage.Host) (*fileintegrity
 		}
 		for sha := range s.contents {
 			s.Stored[sha] = true
+		}
+		s.Contents = func(sha string) []byte {
+			if c, ok := s.contents[sha]; ok {
+				return c
+			}
+			c, err := tx.Content(ctx, s.project, sha)
+			if err != nil {
+				return nil
+			}
+			return c
 		}
 		var scan *storage.FileScan
 		if head, scan, err = s.Compare(old, files, recent); err != nil {
