@@ -214,7 +214,7 @@ func (d *fileDownload) send(ctx context.Context, file *fileRead, from int64) {
 			return
 		}
 		if _, err := c.Writer.Write(data); err != nil {
-			d.end(ctx.Err() == nil || c.Request.Context().Err() != nil, storage.TransferStatusCanceled, from, at, err.Error())
+			d.end(ctx.Err() == nil || c.Request.Context().Err() != nil, storage.TransferStatusCanceled, from, at, endReason(ctx, errClientGone))
 			return
 		}
 		at += int64(len(data))

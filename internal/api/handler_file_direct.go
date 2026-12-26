@@ -386,7 +386,7 @@ func (r *directRun) finish(ctx context.Context, done bool, why string) {
 	case done:
 		at, status, reason = r.ft.TotalBytes, storage.TransferStatusDone, ""
 	case ctx.Err() != nil:
-		status, reason = storage.TransferStatusCanceled, endReason(ctx, context.Cause(ctx))
+		status, reason = storage.TransferStatusCanceled, r.deps.cutReason(ctx, context.Cause(ctx))
 	}
 	finalizeFile(r.deps, r.ft, "download.file", status, at, reason, r.path, map[string]any{"direct_from_byte": r.from})
 }

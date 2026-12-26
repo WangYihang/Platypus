@@ -109,6 +109,10 @@ func (d FileArchiveDeps) on(files *operations.HostFiles) FileArchiveDeps {
 // one again whose client only lost its connection, which is "canceled" too.
 var errCanceledInList = errors.New("canceled")
 
+// errClientGone is a download whose client went away. Its words are not those
+// of errCanceledInList, by which the web UI knows not to start again.
+var errClientGone = errors.New("the client disconnected before the transfer was complete")
+
 // cutReason is err as the error message of a transfer that ctx carried. If a
 // server that stops cut it, that says so, unless the agent gave another reason.
 func (d FileArchiveDeps) cutReason(ctx context.Context, err error) string {
@@ -116,6 +120,9 @@ func (d FileArchiveDeps) cutReason(ctx context.Context, err error) string {
 	byAgent := ok && said.Err == nil
 	if !byAgent && !operations.AccessEnded(ctx) && !errors.Is(context.Cause(ctx), errCanceledInList) && (d.Drain.Draining() || d.moving != nil && d.moving()) {
 		return drain.MovedMessage
+	}
+	if !byAgent && errors.Is(context.Cause(ctx), context.Canceled) {
+		err = errClientGone
 	}
 	return endReason(ctx, err)
 }
@@ -562,7 +569,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			if len(ch.Data) > 0 {
 				if _, werr := c.Writer.Write(ch.Data); werr != nil {
 					// Client disconnect mid-stream — treat as cancel.
-					finalizeTransfer(deps, ft, storage.TransferStatusCanceled, sourceBytes, wireBytes, endReason(streamCtx, werr), body.Paths)
+					finalizeTransfer(deps, ft, storage.TransferStatusCanceled, sourceBytes, wireBytes, endReason(streamCtx, errClientGone), body.Paths)
 					return
 				}
 				atomic.AddInt64(&wireBytes, int64(len(ch.Data)))

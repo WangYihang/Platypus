@@ -249,7 +249,7 @@ describe("downloadArchive", () => {
         it("starts again from the beginning, with nothing of the first try", async () => {
             const saved = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
             URL.revokeObjectURL = vi.fn();
-            listed("canceled", "write: broken pipe");
+            listed("canceled", "the client disconnected before the transfer was complete");
             authFetchMock
                 .mockResolvedValueOnce(broken("ft-1"))
                 .mockRejectedValueOnce(new TypeError("Failed to fetch"))
