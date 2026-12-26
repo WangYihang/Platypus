@@ -89,14 +89,19 @@ async function downloadOverStop(page: Page, name: string, says: string) {
         const saved = page.waitForEvent("download", { timeout: 90_000 });
         await page.getByRole("menuitem", { name: "Download", exact: true }).click();
         if (name === "folder") await page.getByRole("dialog").getByRole("button", { name: "Download" }).click();
-        await expect.poll(() => line.received() - before, { intervals: [50] }).toBeGreaterThan(12 * MiB);
+        // An archive comes slower, on a busy machine below 1 MiB/s. It starts again anyway.
+        const underWay = name === "folder" ? 2 * MiB : 12 * MiB;
+        await expect.poll(() => line.received() - before, { intervals: [50] }).toBeGreaterThan(underWay);
         await stopBackend();
         await expect(page.getByText(says)).toBeVisible();
         const row = page.getByTestId("transfers-drawer-row").first();
-        await row.evaluate((el) => {
+        // Only of this download: the list has those of other tests too.
+        await row.evaluate((el, dir) => {
             const said = ((window as { said?: string[] }).said = []) as string[];
-            new MutationObserver(() => said.push(el.parentElement!.textContent)).observe(el.parentElement!, { childList: true, subtree: true, characterData: true });
-        });
+            const list = el.parentElement!;
+            const now = () => [...list.children].map((r) => r.textContent).filter((text) => text.includes(dir));
+            new MutationObserver(() => said.push(...now())).observe(list, { childList: true, subtree: true, characterData: true });
+        }, dir);
         await expect(row).toContainText("Waiting for the connection");
         await expect(row).not.toContainText("Stalled");
         await restartBackend();
