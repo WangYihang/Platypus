@@ -121,7 +121,7 @@ func wecomError(code int64, _ string) *notify.SendError {
 	case -1:
 		means = "it is busy"
 	case 45009:
-		err := botRefusal("WeCom", code, "its limit of messages is reached")
+		err := botRefusal("WeCom", code, "its rate limit for messages is reached")
 		err.Retry, err.Wait = true, time.Minute
 		return err
 	case 93000:
@@ -150,7 +150,7 @@ func dingtalkError(code int64, said string) *notify.SendError {
 		means = "it is busy"
 	case 410100, 130101:
 		// DingTalk takes nothing for ten minutes then.
-		err := botRefusal("DingTalk", code, "its limit of messages is reached")
+		err := botRefusal("DingTalk", code, "its rate limit for messages is reached")
 		err.Retry, err.Wait = true, 10*time.Minute
 		return err
 	case 400101, 400106:

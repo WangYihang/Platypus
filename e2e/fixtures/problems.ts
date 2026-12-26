@@ -35,7 +35,7 @@ export const RULES = {
     },
     backup_small: {
         title: "Backup much smaller than before",
-        description: "The newest file has less than half of the usual size, the median of up to 5 files before it. This says that a file is there, not that it can be restored.",
+        description: "The newest file has less than half of the usual size, the median of up to 5 files before it. The check only shows that a file is there, not that it can be restored.",
         remediation: "See whether data is missing in it. After a cleanup it can be right: then mark it as expected.",
     },
 } as const;

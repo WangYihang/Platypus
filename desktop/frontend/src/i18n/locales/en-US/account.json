@@ -116,7 +116,7 @@
             "end": "End the old secret",
             "newTitle": "Make a new secret?",
             "newNote": "What the token can do stays the same.",
-            "newAgain": "What the token can do stays the same. The secret of now becomes the old one; the old one from before ends at once.",
+            "newAgain": "What the token can do stays the same. The current secret becomes the old one; the previous old one stops working at once.",
             "life": "How long the old secret still works",
             "lives": {
                 "now": "It ends at once. Choose this if somebody has it.",

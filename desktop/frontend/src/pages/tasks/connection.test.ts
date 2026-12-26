@@ -24,7 +24,7 @@ describe("what a connection check found", () => {
         ["name_not_found", found(), "The name does not exist for this host"],
         ["connection_refused", found(["10.0.3.7", "timeout"], ["10.0.3.8", "connection_refused"]), "10.0.3.8 refuses the connection."],
         ["timeout", found(["10.0.3.7", "timeout"], ["fd00::7", "timeout"]), "No answer from 10.0.3.7 and fd00::7 within 5s."],
-        ["unreachable", found(["fd00::7", "unreachable", "network is unreachable"]), "There is no way to fd00::7: network is unreachable."],
+        ["unreachable", found(["fd00::7", "unreachable", "network is unreachable"]), "fd00::7 cannot be reached: network is unreachable."],
         ["", withCertificate([]), "with a valid certificate until 15 January 2027."],
         ["certificate", withCertificate(["expired", "untrusted"]), "the certificate expired on 15 January 2027."],
         ["tls_failed", { ...found(["10.0.3.7", "open"]), tls: { address: "10.0.3.7", ms: 1, error: "not_tls" as const } }, "does not start with TLS"],

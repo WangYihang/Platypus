@@ -219,7 +219,7 @@ var allDescriptors = []descriptorMeta{
 		Type:        typeBool,
 		Section:     "enrollment",
 		Label:       "Require admin approval",
-		Description: "When on, fresh agent enrollments land in `pending` and can't open a link until an admin approves them. PATs minted with auto_approve=true bypass this regardless of the global setting.",
+		Description: "When on, fresh agent enrollments land in `pending` and can't open a link until an admin approves them. Enrollment tokens created with auto_approve=true bypass this regardless of the global setting.",
 	},
 	{
 		Key:         KeyPluginsAllowUnknownPublishers,

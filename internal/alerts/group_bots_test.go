@@ -99,7 +99,7 @@ func TestGroupBotRefusals(t *testing.T) {
 		retry              bool
 	}{
 		{ChannelWeCom, `{"errcode":93000,"errmsg":"secret"}`, "code 93000: the URL is wrong", 0, false},
-		{ChannelWeCom, `{"errcode":45009,"errmsg":"secret"}`, "code 45009: its limit", time.Minute, true},
+		{ChannelWeCom, `{"errcode":45009,"errmsg":"secret"}`, "code 45009: its rate limit", time.Minute, true},
 		{ChannelWeCom, `{"errcode":-1}`, "code -1", 0, true},
 		{ChannelWeCom, `{"errcode":12345,"errmsg":"secret"}`, "code 12345", 0, false},
 		{ChannelWeCom, `{"ok":true}`, "not that of a group bot", 0, false},
@@ -109,7 +109,7 @@ func TestGroupBotRefusals(t *testing.T) {
 		{ChannelDingTalk, `{"errcode":310000,"errmsg":"invalid timestamp"}`, "clock", 0, false},
 		{ChannelDingTalk, `{"errcode":310000,"errmsg":"ip 192.0.2.1 not in whitelist"}`, "IP address of the Platypus server", 0, false},
 		{ChannelDingTalk, `{"errcode":310000,"errmsg":"secret"}`, "code 310000: a security setting", 0, false},
-		{ChannelDingTalk, `{"errcode":410100,"errmsg":"secret"}`, "code 410100: its limit", 10 * time.Minute, true},
+		{ChannelDingTalk, `{"errcode":410100,"errmsg":"secret"}`, "code 410100: its rate limit", 10 * time.Minute, true},
 		{ChannelDingTalk, `{"errcode":400101,"errmsg":"secret"}`, "code 400101: the URL is wrong", 0, false},
 	} {
 		r.answer = c.answer

@@ -19,10 +19,10 @@
     "wizard": {
         "title": "Enroll agent",
         "step": "Step {{n}} of {{of}}",
-        "done": "Done — show me Fleet",
+        "done": "Done, show hosts",
         "next": "Next",
         "failed": "Couldn't generate install command: {{error}}",
-        "hint": "Generate an install command for a new host. The link is one-shot by default, or reusable up to max uses for fleet installs. The agent appears in Fleet once it dials back.",
+        "hint": "Generate an install command for a new host. The link works once by default; for many hosts, raise its max uses. The host appears under Hosts once its agent connects.",
         "image": "Hosts from an image, or many at once? <to>Use a join key</to>: they join by themselves."
     },
     "wait": {
@@ -118,7 +118,7 @@
         "times_other": "This link can be fetched up to {{count}} times.",
         "once": "This link can be fetched once.",
         "bundle": "offline bundle",
-        "scriptHint": "Run on the target machine. Downloads the agent binary, then enrols using the freshly-minted PAT.",
+        "scriptHint": "Run on the target machine. It downloads the agent, then enrolls it with a new enrollment token.",
         "bundleHint": "For offline or scripted hosts where <code>| sh</code> isn't appropriate. The downloader returns a self-contained <code>pinst_</code> token; pipe it straight to <code>platypus-agent</code> (binary must already be on the host).",
         "downloader": "Downloader",
         "skipTlsWhy": "Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert.",
@@ -198,7 +198,7 @@
         "os": "OS",
         "arch": "Arch",
         "ttl": "TTL",
-        "pat_max_uses": "PAT uses",
+        "pat_max_uses": "Token uses",
         "auto_approve": "Approval",
         "baseline_plugins": "Plugins",
         "description": "Note",
@@ -217,7 +217,7 @@
         "ttl": "Install URL TTL",
         "default": "Default ({{value}})",
         "uses": "Install URL max uses",
-        "tokenUses": "PAT max uses",
+        "tokenUses": "Enrollment token max uses",
         "approval": "Approval policy",
         "autoApprove": "Auto-approve",
         "manual": "Manual approval",
@@ -233,10 +233,10 @@
         "hint": "Keep enabled for self-signed bootstraps. Disable for production certificates trusted by the OS."
     },
     "note": {
-        "hint": "Optional note shown in Audit and install artifact records."
+        "hint": "Optional note, shown in the activity log and with the install command."
     },
     "uses": {
-        "tokenHint": "Set max redemptions for each PAT minted from this install link. (Use the previous step for how many times the URL itself can be fetched.)",
+        "tokenHint": "How often each enrollment token from this install link can be used. (How many times the link itself can be fetched is set in the previous step.)",
         "token": "Token max uses",
         "tokenDefault": "Default is 1 redemption.",
         "hint": "Set how long this install URL remains valid and how many times it can be fetched.",
@@ -267,7 +267,7 @@
         "blank": "Start blank",
         "ttl": "{{time}} TTL",
         "uses": "{{n}}× link use",
-        "tokenUses": "{{n}}× PAT use",
+        "tokenUses": "{{n}}× token use",
         "autoApprove": "auto-approve",
         "manual": "manual approval",
         "plugins_one": "{{count}} plugin",
@@ -282,7 +282,7 @@
         "deleteNamed": "Delete preset {{name}}"
     },
     "run": {
-        "hint": "Run this on the target machine. The agent appears in Fleet automatically once it dials back — usually within 10 seconds.",
+        "hint": "Run this on the target machine. The host appears under Hosts once its agent connects, usually within 10 seconds.",
         "bundleHint": "For air-gapped or scripted bootstraps where <code>| sh</code> isn't appropriate. The downloader returns a self-contained <code>pinst_</code> token; pipe it straight to <code>platypus-agent</code>.",
         "bundleHintWindows": "For air-gapped or scripted bootstraps where <code>iwr | iex</code> isn't appropriate. <code>Invoke-RestMethod</code> returns a self-contained <code>pinst_</code> token; pass it straight to <code>platypus-agent.exe</code>.",
         "windows": "Use a PowerShell started with “Run as administrator”: the agent then becomes a Windows service and starts with Windows."
