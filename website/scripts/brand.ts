@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// Makes the copies and pictures of the logo that cannot be used from docs/brand/:
+//
+//   node scripts/brand.ts
+import { copyFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+import { REPO, read } from "../src/lib/data.ts";
+
+const at = (file: string) => path.join(REPO, file);
+const drawing = (name: string) => read(`docs/brand/${name}.svg`);
+/** A drawing as a PNG of that width, drawn at that size and not enlarged. With a height it stands in the middle of it. */
+const png = async (svg: string, width: number, height?: number) => {
+    const { width: own = width } = await sharp(Buffer.from(svg)).metadata();
+    return sharp(Buffer.from(svg), { density: (72 * width) / own }).resize({ width, height, fit: "contain", background: "#0000" }).png({ compressionLevel: 9 }).toBuffer();
+};
+const centred = (picture: Buffer, width: number, height: number, background: string) =>
+    sharp({ create: { width, height, channels: 4, background } }).composite([{ input: picture }]).png({ compressionLevel: 9 }).toBuffer();
+
+/** The small drawing up to 48 px, the full one above. */
+async function ico(sizes: number[]) {
+    const pictures = await Promise.all(sizes.map((size) => png(drawing(size > 48 ? "tile" : "favicon"), size)));
+    const head = Buffer.alloc(6 + 16 * sizes.length);
+    head.writeUInt16LE(1, 2);
+    head.writeUInt16LE(sizes.length, 4);
+    let offset = head.length;
+    pictures.forEach((p, i) => {
+        const entry = 6 + 16 * i, size = (sizes[i] ?? 0) % 256; // 0 is 256
+        head.writeUInt8(size, entry);
+        head.writeUInt8(size, entry + 1);
+        head.writeUInt16LE(1, entry + 4);
+        head.writeUInt16LE(32, entry + 6);
+        head.writeUInt32LE(p.length, entry + 8);
+        head.writeUInt32LE(offset, entry + 12);
+        offset += p.length;
+    });
+    return Buffer.concat([head, ...pictures]);
+}
+
+for (const dir of ["website/public", "desktop/frontend/public"]) copyFileSync(at("docs/brand/favicon.svg"), at(`${dir}/favicon.svg`));
+writeFileSync(at("desktop/frontend/public/favicon.ico"), await ico([16, 32, 48]));
+writeFileSync(at("desktop/build/windows/icon.ico"), await ico([16, 24, 32, 48, 64, 128, 256]));
+// macOS shows icons with this margin.
+writeFileSync(at("desktop/build/appicon.png"), await centred(await png(drawing("tile"), 824), 1024, 1024, "#0000"));
+// What a chat shows for a link to the website.
+writeFileSync(at("website/public/social.png"), await centred(await png(drawing("wordmark-on-dark"), 720), 1200, 630, "#0a0a0a"));
