@@ -163,7 +163,6 @@ var deleteProjectRows = []string{
 	`DELETE FROM sessions WHERE project_id = ?`,
 	`DELETE FROM install_download_tokens WHERE project_id = ?`, // refer to enrollment_tokens
 	`DELETE FROM plugin_install_blocks WHERE agent_id IN (SELECT agent_id FROM hosts WHERE project_id = ?)`,
-	`DELETE FROM agent_upgrade_batches WHERE project_id = ?`, // not used since v2.2.0; dropped when no v2.1.0 can run on the database
 	`DELETE FROM machine_stats WHERE project_id = ?`,
 	`DELETE FROM mesh_link_stats WHERE project_id = ?`,
 	`DELETE FROM projects WHERE id = ?`,

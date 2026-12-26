@@ -57,7 +57,7 @@ and `sessions`.
 | `agent_link_presence` | One per connected agent: the replica holding the link, the link session id and `connected_at`. Written when an agent registers and removed when it disconnects. |
 | `cluster_leases` | Named leases: holder (`replica-id/boot-id`), epoch and expiry. |
 | `ws_tickets` | WebSocket tickets (SHA-256 of the ticket), so a ticket minted on one replica opens a socket on another. |
-| `agent_upgrade_batches` | Not used since v2.2.0. v2.1.0 still reads it, so the table is dropped one release later. |
+| `agent_upgrade_batches` | Not used since v2.2.0, and empty from v2.9.0 on. v2.8.0 still deletes from it with each project, so the release after v2.9.0 drops it. |
 
 `core.AgentLinkService` is still the in-memory registry of the links
 this replica holds. With `--cluster` it also asks the node:
