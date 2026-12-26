@@ -104,14 +104,7 @@ func (r *SessionRepo) WaitingSince(ctx context.Context, reach HostReach, project
 	rows, err := relayRows(ctx, r.db, func(rows *sql.Rows) (w waiting, err error) {
 		err = rows.Scan(&w.host, &w.back)
 		return w, err
-	}, `
-		SELECT s.host_id, (SELECT b.connected_at FROM sessions b
-		        WHERE b.project_id = s.project_id AND b.connected_at >= s.disconnected_at`+first+` ORDER BY b.connected_at LIMIT 1)
-		  FROM hosts h JOIN sessions s ON s.id = (
-		       SELECT l.id FROM sessions l WHERE l.host_id = h.id AND l.project_id = h.project_id ORDER BY l.connected_at DESC, l.id DESC LIMIT 1)
-		 WHERE h.project_id = ? AND h.archived_at IS NULL AND s.disconnected_at IS NOT NULL AND s.ended_by = '`+EndedByServer+`'
-		   AND NOT EXISTS (SELECT 1 FROM sessions o WHERE o.host_id = h.id AND o.disconnected_at IS NULL)
-		   AND NOT `+r.of.heard(ctx).sql("h")+reached,
+	}, waitingSinceQuery(first, r.of.heard(ctx).sql("h"), reached),
 		append(append(args, projectID), more...)...)
 	if err != nil {
 		return nil, err
@@ -121,4 +114,18 @@ func (r *SessionRepo) WaitingSince(ctx context.Context, reach HostReach, project
 		out[w.host] = w.back
 	}
 	return out, nil
+}
+
+// waitingSinceQuery says s.host_id = h.id, though that follows from the rest:
+// right after the stop PostgreSQL still expects no ended links, and compared
+// each host with each link, for 46 s with 5,000 hosts.
+func waitingSinceQuery(first, heard, reached string) string {
+	return `
+		SELECT s.host_id, (SELECT b.connected_at FROM sessions b
+		        WHERE b.project_id = s.project_id AND b.connected_at >= s.disconnected_at` + first + ` ORDER BY b.connected_at LIMIT 1)
+		  FROM hosts h JOIN sessions s ON s.host_id = h.id AND s.id = (
+		       SELECT l.id FROM sessions l WHERE l.host_id = h.id AND l.project_id = h.project_id ORDER BY l.connected_at DESC, l.id DESC LIMIT 1)
+		 WHERE h.project_id = ? AND h.archived_at IS NULL AND s.disconnected_at IS NOT NULL AND s.ended_by = '` + EndedByServer + `'
+		   AND NOT EXISTS (SELECT 1 FROM sessions o WHERE o.host_id = h.id AND o.disconnected_at IS NULL)
+		   AND NOT ` + heard + reached
 }
