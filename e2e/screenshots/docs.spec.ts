@@ -11,6 +11,7 @@ import { SCREENSHOT_DIR, ZH_SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
 import { busyProject, fakeOverview } from "../fixtures/overview";
+import { SAVED, fakeRecordings, playAt } from "../fixtures/recordings";
 import { fakeTasks } from "../fixtures/tasks";
 import { fakeTransfers } from "../fixtures/transfers";
 
@@ -160,6 +161,14 @@ test("bulk task", async ({ page }) => {
     await fakeTasks(page);
     await page.goto(`${PROJECT}/activity/tasks/task-command`);
     await shoot(page, "bulk-task", page.getByTestId("task-hosts-table").getByRole("link", { name: "web-fra-01" }));
+});
+
+test("desktop recording", async ({ page }) => {
+    await fakeRecordings(page);
+    await page.goto(`${PROJECT}/activity/recordings`);
+    await page.getByRole("row", { name: /metrics-fra-01/ }).getByRole("button", { name: "Preview" }).click();
+    await playAt(page, SAVED);
+    await shoot(page, "desktop-recording", page.getByTestId("pointer-mark"), page.getByTestId("key-strip").getByText("Ctrl+S"));
 });
 
 test("host environment", async ({ page, inventory }) => {

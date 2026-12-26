@@ -17,12 +17,12 @@ import Screens from "../components/Screens.astro";
 
 // Each with how near to go up to it, and what then shows of it: from x on, in %
 // of the way to the right (`narrow` on a phone, where less of it fits), and
-// below the topmost `top` %. So the edges are between the lines of text.
+// below the topmost `top` % (`narrowTop` on a phone). So the edges are between the lines of text.
 const screens = [
   { name: "project-overview", x: 0, top: 13, zoom: 1.25 },
   { name: "hosts-globe", x: 100, narrow: 54, top: 12.6, zoom: 1.22 },
   { name: "host-terminal", x: 0, top: 27, zoom: 1.37 },
-  { name: "host-ssh", x: 97, narrow: 49, top: 12.6, zoom: 1.2 },
+  { name: "desktop-recording", x: 50, narrow: 100, top: 1.5, narrowTop: 4.6, zoom: 1.02 },
   { name: "host-usage", x: 98, narrow: 49, top: 12.6, zoom: 1.2 },
   { name: "bulk-task", x: 0, top: 12.6, zoom: 1.2 },
 ];
