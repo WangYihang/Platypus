@@ -402,6 +402,35 @@ const DefaultActivityListLimit = 50
 // MaxActivityListLimit caps runaway requests at the handler boundary.
 const MaxActivityListLimit = 200
 
+// selectActivity reads what scanActivity takes, with complete commands or a
+// mark that there is one.
+func selectActivity(fullCommands bool) string {
+	command := `NULL`
+	if fullCommands {
+		command = `full_command`
+	}
+	return `
+		SELECT id, at, project_id, actor_type, actor_user, actor_ip,
+		       actor_ua, actor_token_id, category, action, target_type,
+		       target_id, target_label, outcome, error, duration_ms,
+		       request_id, session_id, meta, count, last_at,
+		       ` + command + `, full_command IS NOT NULL
+		  FROM activities`
+}
+
+// ByIDs returns the rows that are still there of ids, in no order.
+func (r *ActivityRepo) ByIDs(ctx context.Context, ids []int64, fullCommands bool) ([]*Activity, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	q := selectActivity(fullCommands) + ` WHERE id IN (` + placeholders(len(ids)) + `)`
+	return queryRows(ctx, r.db, q, args, len(ids), scanActivity)
+}
+
 // List returns a page of activities matching the filter, newest first, those
 // about hosts in reach (see Viewer), plus an opaque cursor that the caller can pass back to fetch the next
 // page. When there are no more rows the returned cursor is "".
@@ -414,17 +443,7 @@ func (r *ActivityRepo) List(ctx context.Context, reach HostReach, f ActivityFilt
 		limit = MaxActivityListLimit
 	}
 
-	command := `NULL`
-	if f.FullCommands {
-		command = `full_command`
-	}
-	q := `
-		SELECT id, at, project_id, actor_type, actor_user, actor_ip,
-		       actor_ua, actor_token_id, category, action, target_type,
-		       target_id, target_label, outcome, error, duration_ms,
-		       request_id, session_id, meta, count, last_at,
-		       ` + command + `, full_command IS NOT NULL
-		  FROM activities`
+	q := selectActivity(f.FullCommands)
 	where, args := activityWhere(reach, f, r.dialect)
 
 	// Keyset cursor: (at DESC, id DESC). The cursor encodes the last row

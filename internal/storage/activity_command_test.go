@@ -3,6 +3,7 @@ package storage_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -54,5 +55,31 @@ func TestActivities_FullCommand(t *testing.T) {
 	}
 	if _, err := db.ExecContext(t.Context(), `DELETE FROM activities`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestActivities_ByIDs(t *testing.T) {
+	db, ctx := newTestDB(t), t.Context()
+	var ids []int64
+	for _, what := range []string{"one", "two", "three"} {
+		a := &storage.Activity{At: time.Now(), Category: storage.CategoryCommand, Action: "command.exec", Outcome: storage.OutcomeSuccess, TargetLabel: what, FullCommand: "echo " + what}
+		if err := db.Activities().Record(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, a.ID)
+	}
+	for _, full := range []bool{false, true} {
+		rows, err := db.Activities().ByIDs(ctx, []int64{ids[2], ids[0], 1 << 40}, full)
+		if err != nil || len(rows) != 2 {
+			t.Fatalf("%d rows, %v", len(rows), err)
+		}
+		for _, a := range rows {
+			if a.TargetLabel == "two" || a.FullCommandHidden == full || (a.FullCommand != "") != full {
+				t.Errorf("full %v: %+v", full, a)
+			}
+		}
+	}
+	if rows, err := db.Activities().ByIDs(ctx, nil, true); err != nil || rows != nil {
+		t.Errorf("none: %v, %v", rows, err)
 	}
 }
