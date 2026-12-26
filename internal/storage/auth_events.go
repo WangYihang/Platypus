@@ -188,6 +188,23 @@ func (r *AuthEventRepo) Insert(ctx context.Context, hostID, projectID string, ev
 			return 0, errors.New("host_auth_events: event without a key, source or kind")
 		}
 	}
+	total := 0
+	for part := range slices.Chunk(events, authEventsAtOnce) {
+		n, err := r.insertPart(ctx, hostID, projectID, part, collectedAtUnix)
+		total += n
+		if err != nil {
+			return total, err
+		}
+	}
+	return total, nil
+}
+
+// authEventsAtOnce is how many events one transaction stores. Nobody else can
+// write during it, 7 ms for 100 events with PostgreSQL. If the collection
+// breaks off between two parts, the next one leaves out what is there.
+const authEventsAtOnce = 1000
+
+func (r *AuthEventRepo) insertPart(ctx context.Context, hostID, projectID string, events []*AuthEvent, collectedAtUnix int64) (int, error) {
 	// On PostgreSQL two collections of a host can write at once. Rows
 	// the other one wrote first are left out by the conflict, and a
 	// duplicate of such a row would refer to nothing: start again, now
