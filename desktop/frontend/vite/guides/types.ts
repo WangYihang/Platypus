@@ -6,6 +6,8 @@ export interface Guide {
     title: string;
     /** Another than that of the UI where there is no translation. */
     lang: "en" | "zh";
+    /** The website does not have it. */
+    ofEdition?: true;
     /** Those below the title, in the order of the text. The ids are the English ones in every language. */
     headings: Heading[];
     /** Markdown without the title. Its links are /help/…, or REPOSITORY and a path; its pictures are keys of `pictures`. */

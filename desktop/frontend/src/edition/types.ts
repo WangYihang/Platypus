@@ -4,7 +4,8 @@ import type { RouteObject } from "react-router-dom";
 /** What the pages of another edition have besides those of the open one. Its
  *  build names the folder that takes the place of this one in
  *  PLATYPUS_EDITION_UI: index and plain, with the same exports.
- *  src/testing/edition is one for the tests. */
+ *  src/testing/edition is one for the tests. Guides of its own, for Help, are in
+ *  docs/ beside that folder: vite/guides/prepare.ts. */
 export interface Edition {
     /** Below the form of the sign-in page and that of the first steps. from is the path to go to after. */
     SignIn?: ComponentType<{ server: string; from: string }>;

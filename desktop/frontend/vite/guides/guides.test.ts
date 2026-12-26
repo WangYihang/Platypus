@@ -99,4 +99,19 @@ describe("a small set of guides", () => {
         expect(values(html, "id")).toEqual(["top"]);
         expect(html).not.toMatch(/<script|onerror|<img|javascript/);
     });
+
+    it("has those of an edition at the end of a group, with links both ways", () => {
+        const own = path.join(root, "own");
+        write("own/docs/sidebar.yaml", "sidebar:\n  - { title: Use, zh: 使用, pages: [e.md] }\n  - { title: More, zh: 更多, pages: [f.md] }\n");
+        write("own/docs/e.md", "# E\n\n[A](a.md#second) ![shot](e.webp)\n");
+        write("own/docs/zh/e.md", "# 戊\n\n[甲](a.md#第二) [己](f.md) ![图](e.webp)\n");
+        write("own/docs/f.md", "# F\n");
+        write("own/docs/zh/e.webp", "");
+        const [use, more] = prepareGuides(root, "zh", own).groups;
+        expect(use!.guides.map((g) => [g.slug, g.ofEdition])).toEqual([["a", undefined], ["sub/b-c", undefined], ["e", true]]);
+        expect(use!.guides[2]).toMatchObject({ title: "戊", lang: "zh" });
+        expect(use!.guides[2]!.text).toContain("[甲](/help/a#second) [己](/help/f) ![图](zh/e.webp)");
+        expect(more).toMatchObject({ title: "更多", guides: [{ slug: "f", lang: "en" }] });
+        expect(prepareGuides(root, "zh").groups).toHaveLength(1);
+    });
 });

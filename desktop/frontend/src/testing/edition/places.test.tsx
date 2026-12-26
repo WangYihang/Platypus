@@ -24,6 +24,7 @@ vi.mock("@/lib/api", async (original) => ({
 
 import AdminNotices from "@/components/AdminNotices";
 import { setLanguage, startLanguage } from "@/i18n";
+import { reasonText } from "@/lib/detailText";
 import Login from "@/pages/Login";
 import AdminServer from "@/pages/admin/AdminServer";
 import { routeTree } from "@/routes";
@@ -59,6 +60,8 @@ describe("an edition", () => {
         open("/admin/sample");
         expect(await screen.findByRole("link", { name: "示例" }, { timeout: 4000 })).toHaveAttribute("href", "/admin/sample");
         expect(await screen.findByRole("heading", { name: "示例页面" }, { timeout: 4000 })).toBeInTheDocument();
+        expect(reasonText("the sample is late by 3 days")).toBe("示例晚了 3 天");
+        expect(reasonText("permission denied")).toBe("没有权限");
         await act(() => setLanguage("en-US"));
         expect(await screen.findByRole("heading", { name: "The sample page" })).toBeInTheDocument();
     });

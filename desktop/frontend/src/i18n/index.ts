@@ -121,9 +121,12 @@ async function load(lang: Language, namespaces: Iterable<Namespace>) {
     await Promise.all(
         // Every page may show an error that has a form.
         [...namespaces].flatMap((ns) => (ns === "common" ? [ns, DETAILS] : ns)).map(async (ns) => {
-            const file = files[`./locales/${lang}/${ns}.json`] ?? editionTexts[`${lang}/${ns}`];
+            const file = files[`./locales/${lang}/${ns}.json`];
+            const own = editionTexts[`${lang}/${ns}`];
             // Findings and details have no file in English.
-            if (file && !i18n.hasResourceBundle(lang, ns)) i18n.addResourceBundle(lang, ns, await file());
+            if ((!file && !own) || i18n.hasResourceBundle(lang, ns)) return;
+            const [texts, more] = await Promise.all([file?.(), own?.()]);
+            i18n.addResourceBundle(lang, ns, { ...texts, ...more });
         }),
     );
 }
