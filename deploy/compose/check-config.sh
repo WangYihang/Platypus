@@ -22,6 +22,7 @@ for f in deploy/compose/docker-compose.yml docker-compose.dev.yml; do
 	check -f "$f" --profile observability
 done
 check -f deploy/compose/docker-compose.yml --profile proxy
+check -f deploy/compose/docker-compose.yml -f deploy/compose/postgres.yml
 PLATYPUS_EXTERNAL_ADDR=localhost:9443 check -f deploy/compose/quick/compose.yaml
 check -f deploy/compose/demo/compose.yaml
 PLATYPUS_OBSERVABILITY=1 check -f deploy/compose/docker-compose.yml --profile observability --profile proxy

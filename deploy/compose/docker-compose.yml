@@ -66,8 +66,7 @@ services:
       # data volume (the default here). Point it at an external or managed
       # PostgreSQL for a high-availability deployment, e.g.
       #   PLATYPUS_DATABASE_URL=postgres://platypus:pass@db:5432/platypus?sslmode=disable
-      # This compose file does not bundle a production Postgres; see
-      # docs/database.md.
+      # postgres.yml runs one beside the server; see docs/deploy-compose.md.
       PLATYPUS_DATABASE_URL: ${PLATYPUS_DATABASE_URL:-}
       # The CA key-encryption-key, kept off the data volume.
       PLATYPUS_CA_KEK_FILE: /run/secrets/platypus_ca_kek

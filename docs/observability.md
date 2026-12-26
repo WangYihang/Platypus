@@ -120,7 +120,7 @@ as `other`. If the database does not answer, the metrics that come from it are m
 | `platypus_objects_operations_total` | `backend`, `op`, `result` = `ok`, `not_found`, `error` | Use of the [object store](object-storage.md). |
 | `platypus_objects_operation_duration_seconds` | `backend`, `op` | How long it took. |
 | `platypus_objects_bytes_total` | `backend`, `op` = `put`, `get` | Bytes written and read. |
-| `platypus_inventory_stored_rows`, `platypus_inventory_stored_bytes` | `kind` | Size of the [host inventory](host-inventory.md), counted once an hour. `env_snapshot_raw` is the size before compression. |
+| `platypus_inventory_stored_rows`, `platypus_inventory_stored_bytes` | `kind` | Size of the [host inventory](host-inventory.md), counted once an hour. With PostgreSQL the numbers of the command history and login events are estimates from 100,000 rows on. `env_snapshot_raw` is the size before compression. |
 | `platypus_inventory_gc_deleted_total` | `reason` = `retention`, `per_host_cap`, `unused` | Old rows of it that were deleted. |
 | `platypus_inventory_gc_duration_seconds` | | How long that took. |
 | `platypus_db_writers_waiting` | | Transactions that wait to write: for others of this server, or for another server. Short peaks are normal; if it stays high, the database is slow or another server holds the lock. |

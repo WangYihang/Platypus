@@ -8,6 +8,7 @@
 #
 #   deploy/compose/smoke-test.sh                       # server only
 #   SMOKE_PROFILES=observability deploy/compose/smoke-test.sh
+#   SMOKE_POSTGRES=1 deploy/compose/smoke-test.sh      # with postgres.yml
 #
 # The image is the one docker-compose.yml names; set PLATYPUS_IMAGE and
 # PLATYPUS_VERSION to test a local build, e.g. after
@@ -22,7 +23,7 @@ profiles=${SMOKE_PROFILES:-}
 
 tmp=$(mktemp -d)
 compose() {
-	docker compose -p "$project" -f "$here/docker-compose.yml" --env-file /dev/null "$@"
+	docker compose -p "$project" -f "$here/docker-compose.yml" ${SMOKE_POSTGRES:+-f "$here/postgres.yml"} --env-file /dev/null "$@"
 }
 cleanup() {
 	status=$?
@@ -39,7 +40,10 @@ trap cleanup EXIT
 openssl rand -hex 32 >"$tmp/ca.kek"
 chmod 0444 "$tmp/ca.kek"
 
-export PLATYPUS_CA_KEK_SECRET="$tmp/ca.kek"
+echo "postgres://platypus:$(openssl rand -hex 32)@postgres:5432/platypus?sslmode=disable" >"$tmp/database-url"
+chmod 0444 "$tmp/database-url"
+
+export PLATYPUS_CA_KEK_SECRET="$tmp/ca.kek" PLATYPUS_DATABASE_URL_SECRET="$tmp/database-url"
 export PLATYPUS_BIND=127.0.0.1 PLATYPUS_PORT="$port"
 export PLATYPUS_EXTERNAL_ADDR="localhost:$port"
 export GRAFANA_PORT=${SMOKE_GRAFANA_PORT:-33000}
@@ -53,6 +57,11 @@ compose up --detach --wait --wait-timeout "${SMOKE_TIMEOUT:-180}"
 echo "→ /readyz on 127.0.0.1:$port"
 curl --silent --show-error --fail --insecure --noproxy '*' "https://127.0.0.1:$port/readyz"
 echo
+
+if [ -n "${SMOKE_POSTGRES:-}" ]; then
+	hosts=$(compose exec -T postgres psql -U platypus -Atc 'SELECT COUNT(*) FROM hosts')
+	echo "✓ the server uses PostgreSQL ($hosts hosts)"
+fi
 
 case ",$profiles," in
 *,observability,*) ;;

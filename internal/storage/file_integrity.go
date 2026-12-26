@@ -807,17 +807,40 @@ func (r *FileIntegrityRepo) DeleteBefore(ctx context.Context, cutoff int64, batc
 		AND host_file_versions.id IN (f.current_id, f.accepted_id))`, []any{cutoff}, batch)
 }
 
-// DeleteUnusedContents deletes the contents that no version has.
+// DeleteUnusedContents deletes the contents that no version has. It looks for
+// them first: that reads all contents, too long to keep other writers waiting.
 func (r *FileIntegrityRepo) DeleteUnusedContents(ctx context.Context) (int64, error) {
-	var n int64
-	// In a transaction no scan can start to use one meanwhile.
-	err := inTx(ctx, r.db, func(tx *sql.Tx) (err error) {
-		n, err = execCount(ctx, tx, `DELETE FROM file_contents WHERE NOT EXISTS (
-			SELECT 1 FROM host_file_versions v WHERE v.content_hash = file_contents.hash AND v.project_id = file_contents.project_id)`)
-		return err
-	})
+	const unused = ` AND NOT EXISTS (
+		SELECT 1 FROM host_file_versions v WHERE v.content_hash = file_contents.hash AND v.project_id = file_contents.project_id)`
+	found, err := queryRows(ctx, r.db, `SELECT project_id, hash FROM file_contents WHERE 1 = 1`+unused, nil, 0,
+		func(s rowScanner) (c [2]any, err error) {
+			var project, hash string
+			err = s.Scan(&project, &hash)
+			return [2]any{project, hash}, err
+		})
 	if err != nil {
-		return 0, fmt.Errorf("file_contents: delete unused: %w", err)
+		return 0, fmt.Errorf("file_contents: find unused: %w", err)
 	}
-	return n, nil
+	var total int64
+	for chunk := range slices.Chunk(found, unusedBatch) {
+		args := make([]any, 0, 2*len(chunk))
+		for _, c := range chunk {
+			args = append(args, c[:]...)
+		}
+		// In a transaction no scan can start to use one meanwhile.
+		err := inTx(ctx, r.db, func(tx *sql.Tx) error {
+			//nolint:gosec // G202: placeholders
+			n, err := execCount(ctx, tx, `DELETE FROM file_contents WHERE (project_id, hash) IN (VALUES (?, ?)`+
+				strings.Repeat(", (?, ?)", len(chunk)-1)+`)`+unused, args...)
+			total += n
+			return err
+		})
+		if err != nil {
+			return total, fmt.Errorf("file_contents: delete unused: %w", err)
+		}
+	}
+	return total, nil
 }
+
+// unusedBatch is how many contents are deleted at once.
+const unusedBatch = 500

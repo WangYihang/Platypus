@@ -44,14 +44,17 @@ func activityWhere(reach HostReach, f ActivityFilter, dialect string) ([]string,
 	return w.where, w.args
 }
 
-// activityArgs has PostgreSQL plan a search for its words each time. A prepared
-// statement soon gets one plan for all words, which is slow for the rare ones.
-// The words stay arguments: traces and logs have the text of a statement.
+// planEach has PostgreSQL plan a statement for its arguments each time, for a
+// search of words or parts of them. A prepared statement soon gets one plan for
+// all, which is slow for the rare ones. The words stay arguments: traces and
+// logs have the text of a statement.
+func planEach(args []any) []any { return append([]any{pgx.QueryExecModeExec}, args...) }
+
 func activityArgs(f ActivityFilter, dialect string, args []any) []any {
 	if dialect != dialectPostgres || f.Search == "" {
 		return args
 	}
-	return append([]any{pgx.QueryExecModeExec}, args...)
+	return planEach(args)
 }
 
 type whereBuilder struct {

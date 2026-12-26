@@ -23,6 +23,8 @@ import (
 	"github.com/XSAM/otelsql"
 	"modernc.org/sqlite" // pure-Go driver; keeps the server CGO-free for cross-compiles
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"github.com/WangYihang/Platypus/internal/log"
 )
 
 //go:embed migrations/*.sql
@@ -167,7 +169,19 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	if err := runMigrationsFrom(context.Background(), pool.writer, dialect, files); err != nil {
 		return nil, closeWith(pool, err)
 	}
+	warnSlowSearch(context.Background(), pool)
 	return newDB(pool, dialect, saves), nil
+}
+
+// warnSlowSearch says that migration 000158 could not make the index for the
+// search in commands.
+func warnSlowSearch(ctx context.Context, pool *Pool) {
+	var missing bool
+	err := pool.QueryRowContext(ctx, `SELECT to_regclass('host_command_history') IS NOT NULL AND to_regclass('idx_host_command_history_command') IS NULL`).Scan(&missing)
+	if err == nil && missing {
+		log.L.WarnContext(ctx, "database.search_index_missing", "hint", "the search in the command history is slow without it; as the owner of the database run: "+
+			"CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE INDEX CONCURRENTLY idx_host_command_history_command ON host_command_history USING gin (LOWER(command) gin_trgm_ops);")
+	}
 }
 
 // DefaultMaxConns is how many database connections a server opens at most:

@@ -362,6 +362,31 @@ concurrent writers on a 4-CPU machine:
 Narrow the lock only when a measured workload is limited by it, one
 transaction path at a time. Re-run the benchmark to check the gain.
 
+**Tried for v2.9.0 and left out: a lock for each host.** The login events and the command
+history took a lock for their host in place of the global one, on 2, 4 or 7 connections of their own.
+New hosts enrolled while people worked, on 4 CPUs shared with the load generator. The
+median of the runs, for 1,000 hosts in 90 s:
+
+| | one lock (4 runs) | 2 for hosts (2) | 4 (2) | 7 (2) |
+|---|---|---|---|---|
+| global lock held | 78% of the time | 45% | 46% | 52% |
+| set a tag, p95 | 158 ms | 168 ms | 510 ms | 660 ms |
+| run a command, p95 | 312 ms | 585 ms | 1,325 ms | 1,500 ms |
+| sign in, p95 | 513 ms | 681 ms | 926 ms | 1,100 ms |
+
+The lock was free more often, but people waited longer, and all hosts had their plugins no sooner. With
+commits that take 2 ms, as on many cloud disks, it was the same: a command took 902 to 1,295 ms in
+place of 314 to 358. With 5,000 hosts in 5 minutes and 2 connections, two runs each: a command 1,518 to 1,808 ms, before 486 to 549,
+and all hosts had their plugins after about 414 to 445 s, before 351 to 366.
+
+The lines in which writes wait (`InBackground` in `internal/storage/pool.go`) let people pass the hosts. Whoever
+writes beside these lines passes the people. Before there were lines, a lock for each host
+did help: a tag took 123 to 255 ms, and 451 to 582 without. A server
+with many more CPUs than the load needs was not measured.
+
+Taking the global lock *shared*, together with that of the host, was slower still: PostgreSQL gives a
+lock in order, so one other writer waits for the longest report, and all later reports wait behind it.
+
 ## Draining and rolling upgrades (#438)
 
 On SIGTERM `drain.State.Shutdown` (`internal/drain`) runs, in every

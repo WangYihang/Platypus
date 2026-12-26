@@ -5,8 +5,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.9.0)
+
+- (deploy) **PostgreSQL beside the server with Docker Compose**: one line in `.env` and one secret file. Its settings follow from its memory, 2 GB unless you
+  say otherwise. The guide has the move from SQLite, backups and new major versions: [PostgreSQL](docs/deploy-compose.md#postgresql). The guide to the
+  [database](docs/database.md#settings-of-postgresql) has the same settings for a PostgreSQL of your own.
+
 ### Changed (v2.9.0)
 
+- (server) PostgreSQL gets the extension `pg_trgm`, which comes with it. If the user of the server may not create it, all works, but the search in the
+  command history stays slow, and the log says at each start what to run: `database.search_index_missing`.
+- (server) Faster with much data. With PostgreSQL the search in the command history finds a rare text in milliseconds, in the history of 5,000 hosts
+  after 3.6 s before; the index for it takes a third more time to store new entries. A search until a time, and the activities of one target, no longer read all that is
+  newer. The hourly clean-up no longer holds up writes while it looks for unused file contents, and with PostgreSQL
+  `platypus_inventory_stored_rows` and `_bytes` of large tables are estimates. Migration 000158: see [how long it takes](docs/upgrading.md#migrations-that-take-long).
+- (server) `platypus-server db migrate-to-postgres` takes less than half the time: 28 s for 1 GB, before 68.
 - (server) A sign-in answers when its session is stored. The time of the last sign-in and, with `--cluster`, the end of the count of wrong passwords are stored
   right after the answer, so it waits less while another server writes. A server that stops stores them first. A wrong password is still counted before the answer.
 - (server) Migration 000157 drops the table of the agent upgrades from before v2.2.0. v2.8.0 no longer starts on the database: with several replicas see the

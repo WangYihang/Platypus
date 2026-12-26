@@ -203,6 +203,7 @@ pg_dump -Fc "$PLATYPUS_DATABASE_URL" > platypus.dump
 platypus-server backup --without-database -o platypus.tar.gz.age
 ```
 
+使用[我们的 Compose 文件运行的 PostgreSQL](deploy-compose.md#postgresql) 时，在它的容器里导出。
 `pg_dump` 的版本不能低于 PostgreSQL 服务器。导出的文件没有加密。恢复时，停止所有服务端，在一个空的数据库上运行
 `pg_restore -d "$PLATYPUS_DATABASE_URL" platypus.dump`，再运行 `platypus-server restore`。
 
