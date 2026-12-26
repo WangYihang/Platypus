@@ -296,7 +296,11 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup user", Err: err}
 	}
-	if !user.VerifyPassword(u.PasswordHash, req.Password) {
+	hash := u.PasswordHash
+	if !u.HasPassword() {
+		hash = loginDummyHash() // the same work here too
+	}
+	if !user.VerifyPassword(hash, req.Password) || !u.HasPassword() {
 		end(LoginFailed)
 		c.setTarget("user", u.ID, u.Username)
 		loginFailed(c, "bad_password", "invalid password")
@@ -319,6 +323,17 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if factor != nil {
 		c.setMeta("method", factor.Method)
 	}
+	out, err := s.sessionAfter(ctx, c, u, before)
+	if err != nil {
+		return nil, err
+	}
+	out.Factor, out.MustSetUp = factor, mustSetUp
+	return out, nil
+}
+
+// sessionAfter is issueSession after a sign-in that began with the second
+// factor before.
+func (s *Service) sessionAfter(ctx context.Context, c *Call, u *user.User, before *storage.SecondFactor) (*NewSession, error) {
 	out, err := s.issueSession(ctx, c, u)
 	if err != nil {
 		return nil, err
@@ -326,7 +341,6 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if err := s.sameFactor(ctx, c, u.ID, before, out.Session.TokenID); err != nil {
 		return nil, err
 	}
-	out.Factor, out.MustSetUp = factor, mustSetUp
 	return out, nil
 }
 

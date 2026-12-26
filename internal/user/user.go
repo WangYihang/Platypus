@@ -83,3 +83,9 @@ func HashPassword(plain string) (string, error) {
 func VerifyPassword(hash, plain string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain)) == nil
 }
+
+// NoPassword is the PasswordHash of a user without a password: no password has it.
+const NoPassword = "!"
+
+// HasPassword reports whether u can sign in with a password.
+func (u *User) HasPassword() bool { return !strings.HasPrefix(u.PasswordHash, NoPassword) }
