@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import StatusDot from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
+import { edition } from "@edition/index";
 import { useT } from "@/i18n";
 import { getNewVersion, getServerBackup, getServerStorage } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
@@ -31,6 +32,7 @@ export default function AdminNotices() {
                     text={t("common:status.diskLow", { free: formatBytes(disk.free_bytes) })}
                 />
             ))}
+            {edition.Notices && <edition.Notices />}
             {release?.version && (
                 <Notice
                     tone={release.security ? "danger" : "info"}

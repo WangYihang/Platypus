@@ -5,7 +5,7 @@ import { t, useT } from "@/i18n";
 import { NAME_MAX } from "@/lib/names";
 import { toast } from "sonner";
 import { humanizeError } from "../lib/humanizeError";
-import { type Control, type Path, useForm } from "react-hook-form";
+import { type Control, type Path, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "@/lib/zod";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -19,7 +19,9 @@ import { bootstrap, InvalidCredentialsError, login } from "../lib/auth";
 import { initialBootstrapSecret } from "../lib/bootstrapLink";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { defaultServerURL, getServer, listServers } from "../lib/servers";
+import { returnTo } from "../layout/Redirect";
 import { font, palette, space } from "../layout/theme";
+import { edition } from "@edition/index";
 
 import RestoreBackup from "./restore/RestoreBackupPart";
 import { Button } from "@/components/ui/button";
@@ -90,6 +92,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
         resolver: zodResolver(loginSchema),
         defaultValues: { url: defaultURL, username: "", password: "" },
     });
+    const server = useWatch({ control: loginForm.control, name: "url" });
     const bootstrapForm = useForm<BootstrapFormValues>({
         resolver: zodResolver(bootstrapSchema),
         defaultValues: { url: defaultURL, secret: linkSecret, username: "admin", password: "" },
@@ -253,6 +256,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     </Button>
                                 </form>
                             </Form>
+                            {edition.SignIn && <edition.SignIn server={server} from={returnTo(state)} />}
                         </TabsContent>
 
                         <TabsContent value="bootstrap">

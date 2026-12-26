@@ -1,3 +1,4 @@
+import { edition } from "@edition/index";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -57,6 +58,7 @@ export default function AdminServer() {
                     <Metrics info={info} at={query.dataUpdatedAt} series={series} />
                     <StorageCard />
                     <ServerBackupCard />
+                    {edition.ServerCards && <edition.ServerCards />}
                     <Card header={t("admin:server.build")}>
                         <Build info={info} />
                     </Card>

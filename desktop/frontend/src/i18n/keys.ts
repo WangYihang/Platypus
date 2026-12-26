@@ -1,7 +1,8 @@
 // The keys of the texts, as types: a key that is not in the English files
 // does not compile. One line per namespace.
 
-interface Texts {
+/** An edition adds its namespaces to it. */
+export interface Texts {
     access: typeof import("./locales/en-US/access.json");
     account: typeof import("./locales/en-US/account.json");
     activities: typeof import("./locales/en-US/activities.json");

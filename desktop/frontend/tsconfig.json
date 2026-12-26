@@ -18,7 +18,8 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@edition/*": ["./src/edition/*"]
     }
   },
   "include": ["src"]

@@ -8,6 +8,8 @@ import { guides } from "./vite/guides/index.ts";
 // loads anew.
 process.env.NODE_COMPILE_CACHE ??= path.resolve(import.meta.dirname, "node_modules/.cache/node");
 
+const edition = process.env.PLATYPUS_EDITION_UI; // src/edition/types.ts
+
 // Apart from vite.config.ts, which is about the build.
 export default defineConfig({
     plugins: [react(), guides()],
@@ -23,11 +25,12 @@ export default defineConfig({
                 find: "@/pages/host/files/pdfWorkerSrc",
                 replacement: path.resolve(import.meta.dirname, "src/test/pdfWorkerSrc.stub.ts"),
             },
+            { find: "@edition", replacement: edition ?? path.resolve(import.meta.dirname, "src/edition") },
             { find: "@", replacement: path.resolve(import.meta.dirname, "src") },
         ],
     },
     // A test reads a Go file of the repository.
-    server: { fs: { allow: [path.resolve(import.meta.dirname, "../..")] } },
+    server: { fs: { allow: [path.resolve(import.meta.dirname, "../.."), ...(edition ? [path.resolve(edition, "..")] : [])] } },
     test: {
         globals: false,
         maxWorkers: "100%", // the default leaves one core idle
@@ -48,8 +51,14 @@ export default defineConfig({
                 test: {
                     name: "dom",
                     environment: "jsdom",
-                    include: ["src/**/*.{test,spec}.tsx"],
+                    include: ["src/**/*.{test,spec}.tsx", ...(edition ? [`${edition}/**/*.test.tsx`] : [])],
+                    exclude: ["src/testing/edition/**"],
                 },
+            },
+            {
+                extends: true,
+                resolve: { alias: [{ find: "@edition", replacement: path.resolve(import.meta.dirname, "src/testing/edition") }] },
+                test: { name: "edition", environment: "jsdom", include: ["src/testing/edition/*.test.tsx"] },
             },
         ],
         // Vitest blanks CSS by default; designTokens.test.ts reads it.

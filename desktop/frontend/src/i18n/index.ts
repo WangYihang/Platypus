@@ -7,6 +7,7 @@ import { initReactI18next, useTranslation } from "react-i18next";
 
 import common from "./locales/en-US/common.json";
 import layout from "./locales/en-US/layout.json";
+import { texts as editionTexts } from "@edition/plain";
 import type { Namespace, TextGroup, TextKey } from "./keys";
 
 export type { Namespace, TextGroup, TextKey };
@@ -111,7 +112,8 @@ export const detailForms = () => i18n.getResourceBundle(language(), DETAILS) as 
 
 const files = import.meta.glob<object>("./locales/*/*.json", { import: "default" });
 
-const used = new Set<Namespace>(FRAME_TEXTS);
+// Those of an edition are few, and may be anywhere in the frame.
+const used = new Set<Namespace>([...FRAME_TEXTS, ...Object.keys(editionTexts).map((file) => file.split("/")[1] as Namespace)]);
 // The language that is loaded, before it is there.
 let next: Language = "en-US";
 
@@ -119,7 +121,7 @@ async function load(lang: Language, namespaces: Iterable<Namespace>) {
     await Promise.all(
         // Every page may show an error that has a form.
         [...namespaces].flatMap((ns) => (ns === "common" ? [ns, DETAILS] : ns)).map(async (ns) => {
-            const file = files[`./locales/${lang}/${ns}.json`];
+            const file = files[`./locales/${lang}/${ns}.json`] ?? editionTexts[`${lang}/${ns}`];
             // Findings and details have no file in English.
             if (file && !i18n.hasResourceBundle(lang, ns)) i18n.addResourceBundle(lang, ns, await file());
         }),

@@ -1,4 +1,5 @@
 import { type TextKey, t } from "@/i18n";
+import { adminNav } from "@edition/plain";
 import type { Access, Permission } from "@/lib/permissions";
 
 // The navigation, once: the tab row, the sub-tabs, the command palette,
@@ -22,7 +23,7 @@ export interface NavPage {
     children?: readonly NavPage[];
 }
 
-interface Page extends Omit<NavPage, "label" | "children"> {
+export interface Page extends Omit<NavPage, "label" | "children"> {
     label: TextKey;
     children?: readonly Page[];
 }
@@ -151,6 +152,7 @@ export const GLOBAL_NAV = named([
             { path: "admin/settings", label: "layout:nav.serverSettings", needs: ["admin:settings"] },
             { path: "admin/channels", label: "layout:nav.serverChannels", needs: ["admin:settings"], keywords: "notifications messages feishu slack telegram email webhook" },
             { path: "admin/plugin-publishers", label: "layout:nav.pluginPublishers", needs: ["admin:settings"], keywords: "trust keys" },
+            ...adminNav,
             { path: "admin/server", label: "layout:nav.serverStatus", needs: ["admin:settings"], keywords: "metrics memory cpu goroutines uptime version" },
         ],
     },

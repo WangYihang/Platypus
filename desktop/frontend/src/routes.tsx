@@ -1,4 +1,4 @@
-import { type ComponentType, Suspense } from "react";
+import { edition } from "@edition/index";
 import {
     RouteObject,
     matchRoutes,
@@ -11,9 +11,8 @@ import ProjectShell from "./layout/ProjectShell";
 import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import { loadHostPage } from "./hosttabs/hostPage";
-import { type Namespace, useT, withTexts } from "@/i18n";
-import StateView from "@/components/StateView";
-import { lazyPart } from "@/components/lazyPart";
+import { useT } from "@/i18n";
+import { page } from "@/components/page";
 import Unattended from "@/pages/bigscreen/Unattended";
 import { createRouter } from "@/platform/router";
 import { Button } from "@/components/ui/button";
@@ -94,22 +93,6 @@ const RolePage = page(() => import("./pages/admin/access-control/RolePage"), "ac
 const AdminServer = page(() => import("./pages/admin/AdminServer"), "admin");
 const AdminLayout = page(() => import("./pages/admin/AdminLayout"));
 const Servers = page(() => import("./pages/Servers"), "onboarding");
-
-// page is a route whose component comes in a chunk of its own, with its
-// texts, and a spinner until they are there. handle.load lets fetchPages ask for the chunk
-// before the route renders.
-function page(code: () => Promise<{ default: ComponentType }>, ...texts: Namespace[]) {
-    const load = withTexts(code, ...texts);
-    const Page = lazyPart(load);
-    return {
-        element: (
-            <Suspense fallback={<StateView state="loading" />}>
-                <Page />
-            </Suspense>
-        ),
-        handle: { load },
-    };
-}
 
 // RootErrorBoundary catches rendering errors. Code that could not be loaded
 // does not get here: lazyPart says so in the part's own place.
@@ -193,6 +176,7 @@ export const routeTree: RouteObject[] = [
                             { path: "settings", ...AdminSettings },
                             { path: "channels", ...AdminChannels },
                             { path: "plugin-publishers", ...AdminPluginPublishers },
+                            ...(edition.adminRoutes ?? []),
                             { path: "server", ...AdminServer },
                         ],
                     },
