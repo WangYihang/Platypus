@@ -55,7 +55,7 @@ type restoreJSON struct {
 	About *restoreAboutJSON `json:"about" extensions:"x-nullable"`
 	// Problem says what is wrong. After wrong_password the state stays, and
 	// another password can be tried.
-	Problem string `json:"problem,omitempty" enums:"wrong_password,not_a_backup,damaged,newer_version,other_key,no_keys,postgres,no_accounts,no_space,failed"`
+	Problem string `json:"problem,omitempty" enums:"wrong_password,not_a_backup,damaged,newer_version,other_edition,other_key,no_keys,postgres,no_accounts,no_space,failed"`
 	Error   string `json:"error,omitempty"`
 }
 

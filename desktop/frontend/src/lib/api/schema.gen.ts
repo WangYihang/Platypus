@@ -7287,7 +7287,7 @@ export interface RestoreJSON {
      * Problem says what is wrong. After wrong_password the state stays, and
      * another password can be tried.
      */
-    problem?: "wrong_password" | "not_a_backup" | "damaged" | "newer_version" | "other_key" | "no_keys" | "postgres" | "no_accounts" | "no_space" | "failed";
+    problem?: "wrong_password" | "not_a_backup" | "damaged" | "newer_version" | "other_edition" | "other_key" | "no_keys" | "postgres" | "no_accounts" | "no_space" | "failed";
     received: number;
     size: number;
     state: "uploading" | "checking" | "ready" | "restoring" | "failed";

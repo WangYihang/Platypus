@@ -14,6 +14,9 @@ const (
 	ProblemNotABackup Problem = "not_a_backup"
 	ProblemDamaged    Problem = "damaged"
 	ProblemNewer      Problem = "newer_version"
+	// ProblemOtherEdition: the backup has tables that this program knows
+	// nothing of.
+	ProblemOtherEdition Problem = "other_edition"
 	// ProblemOtherKey: the server cannot write the key of the backup to where it
 	// has its own.
 	ProblemOtherKey Problem = "other_key"

@@ -135,6 +135,7 @@ describe("RestoreBackup", () => {
         ["not_a_backup", /not a backup of Platypus/],
         ["damaged", /incomplete or was changed/],
         ["newer_version", /version v2\.0\.0, which is newer/],
+        ["other_edition", /another edition/],
         ["other_key", /print-kek/],
         ["no_space", /not enough room/],
     ])("explains %s and that the server is unchanged", async (problem, text) => {

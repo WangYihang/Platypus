@@ -135,12 +135,20 @@ func describe(ctx context.Context, cfg *config.Options, db *storage.DB, opts Cre
 	if err != nil {
 		return nil, fmt.Errorf("read the version of the database: %w", err)
 	}
+	edition, editionSchema, err := db.Edition(ctx)
+	if err != nil {
+		return nil, err
+	}
 	mark, err := cryptobox.Mark(cfg.CAKEK)
 	if err != nil {
 		return nil, err
 	}
+	format := formatOpen
+	if edition != "" {
+		format = formatEdition
+	}
 	m := &Manifest{
-		Format: format, Version: version.Version, Schema: schema, At: time.Now().UTC().Truncate(time.Second),
+		Format: format, Version: version.Version, Schema: schema, Edition: edition, EditionSchema: editionSchema, At: time.Now().UTC().Truncate(time.Second),
 		Database: !opts.WithoutDatabase, Keys: opts.Password != "", KEK: mark, LeftOut: leftOut(opts),
 	}
 	if cfg.ObjectsBackend == objstore.BackendS3 {

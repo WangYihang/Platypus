@@ -72,6 +72,7 @@
             "not_a_backup": "This file is not a backup of Platypus.",
             "damaged": "The file is incomplete or was changed. Copy it from the old server again.",
             "newer_version": "The backup is of version {{version}}, which is newer than this server. Install that version and try again.",
+            "other_edition": "The backup is of another edition of Platypus. Install that edition and try again.",
             "other_key": "This server got its key from its configuration, and the backup needs another one. Read that from the backup with the command below, put it where this server has its key, start the server again and start over. See <guide>Backup and restore</guide>.",
             "no_keys": "The backup was made without a password, so it does not have the key that its data needs. It can only be restored on a server with the same key.",
             "postgres": "The backup is of a server with PostgreSQL. See <guide>Backup and restore</guide>.",

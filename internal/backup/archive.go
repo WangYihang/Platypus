@@ -33,8 +33,10 @@ const (
 
 	kekName = "ca.kek"
 
-	// format changes when an older server could not restore the result.
-	format = 1
+	// The format changes when an older server could not restore the result: 2
+	// is the backup of an edition, which v2.7.0 would put in place and then
+	// not start with.
+	formatOpen, formatEdition = 1, 2
 
 	asidePrefix = "before-restore-"
 	workPrefix  = ".backup-"
@@ -42,10 +44,14 @@ const (
 
 // Manifest is backup.json.
 type Manifest struct {
-	Format  int       `json:"format"`
-	Version string    `json:"version"`
-	Schema  int64     `json:"schema"`
-	At      time.Time `json:"at"`
+	Format  int    `json:"format"`
+	Version string `json:"version"`
+	Schema  int64  `json:"schema"`
+	// Edition is that of the database, "" for the open one, and EditionSchema
+	// the version of its own tables.
+	Edition       string    `json:"edition,omitempty"`
+	EditionSchema int64     `json:"edition_schema,omitempty"`
+	At            time.Time `json:"at"`
 	// Database is false when it is PostgreSQL, which pg_dump backs up.
 	Database bool `json:"database"`
 	Keys     bool `json:"keys"`

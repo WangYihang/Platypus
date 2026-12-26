@@ -6912,7 +6912,7 @@ type RestoreJSON struct {
 	Error string            `json:"error,omitzero"`
 	// Problem says what is wrong. After wrong_password the state stays, and
 	// another password can be tried.
-	// One of: wrong_password, not_a_backup, damaged, newer_version, other_key, no_keys, postgres, no_accounts, no_space, failed
+	// One of: wrong_password, not_a_backup, damaged, newer_version, other_edition, other_key, no_keys, postgres, no_accounts, no_space, failed
 	Problem  string `json:"problem,omitzero"`
 	Received int64  `json:"received"`
 	Size     int64  `json:"size"`

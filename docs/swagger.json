@@ -54713,6 +54713,7 @@
                         "not_a_backup",
                         "damaged",
                         "newer_version",
+                        "other_edition",
                         "other_key",
                         "no_keys",
                         "postgres",

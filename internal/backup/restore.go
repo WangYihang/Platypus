@@ -110,6 +110,12 @@ func Prepare(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	return p, nil
 }
 
+// RestoredEdition is a hook of the edition of this program: it gets the unpacked
+// database of a backup of that edition, before it takes the place of the
+// server's own. What it fails with refuses the restore. The tables are of the
+// version that the backup is of. PostgreSQL's own tools restore without it.
+var RestoredEdition func(context.Context, *storage.DB) error
+
 // endSessions signs everybody out and ends the links to join, for a new
 // password and of displays: what ended or was used since the backup would work again.
 func (p *Prepared) endSessions(ctx context.Context) error {
@@ -117,7 +123,18 @@ func (p *Prepared) endSessions(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	edition, _, err := db.Edition(ctx)
+	if errors.Is(err, storage.ErrOtherEdition) { // the manifest did not say it
+		err = refuse(ProblemOtherEdition, "%v", err)
+	}
+	if err != nil {
+		return errors.Join(err, db.Close())
+	}
+	if edition != "" && RestoredEdition != nil {
+		err = RestoredEdition(ctx, db)
+	}
 	return errors.Join(
+		err,
 		db.AuthTokens().RevokeAllSessions(ctx, "restored from a backup", time.Now()),
 		db.AccountLinks().DeleteAll(ctx),
 		db.Displays().DeleteAll(ctx),
@@ -201,8 +218,14 @@ func checkManifest(cfg *config.Options, l layout, m Manifest, replace bool) (wri
 	if err != nil {
 		return false, err
 	}
+	edition, editionSchema, err := storage.ExpectedEdition()
+	if err != nil {
+		return false, err
+	}
 	switch {
-	case m.Format > format || m.Schema > known:
+	case m.Edition != "" && m.Edition != edition:
+		return false, refuse(ProblemOtherEdition, "the backup is of another edition of Platypus (%s): restore it with the program of that edition", m.Edition)
+	case m.Format > formatEdition || m.Schema > known || m.EditionSchema > editionSchema:
 		return false, refuse(ProblemNewer, "the backup is of %s, which is newer than this server (%s): use that version", m.Version, version.Version)
 	case m.Database && l.database == "":
 		return false, refuse(ProblemPostgres, "the backup has a SQLite database, and this server uses PostgreSQL: restore it without --database-url, then see docs/database.md")
