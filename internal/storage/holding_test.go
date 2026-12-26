@@ -11,7 +11,7 @@ func TestHolding(t *testing.T) {
 	defer cancel()
 	held := func(want bool, when string) {
 		t.Helper()
-		if got := db.Pool.held.holds(); got != want {
+		if got := db.held.holds(); got != want {
 			t.Errorf("%s: holds = %v", when, got)
 		}
 	}
@@ -23,7 +23,7 @@ func TestHolding(t *testing.T) {
 		}
 		held(true, "in a transaction")
 		other := make(chan bool)
-		go func() { other <- db.Pool.held.holds() }()
+		go func() { other <- db.held.holds() }()
 		if <-other {
 			t.Error("another goroutine holds it")
 		}
