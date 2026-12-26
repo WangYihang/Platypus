@@ -12,6 +12,20 @@ export interface Proof {
     code?: string;
 }
 
+// What stands in for the password, in an edition that knows such proofs. It
+// goes as a header with the requests of the action it is for.
+let other: string | undefined;
+export const signInProof = () => other;
+
+export async function withSignInProof<R>(proof: string | undefined, action: () => Promise<R>): Promise<R> {
+    other = proof;
+    try {
+        return await action();
+    } finally {
+        other = undefined;
+    }
+}
+
 export const wantsProof = (e: unknown): boolean => e instanceof ApiError && e.code === "confirmation_required";
 
 export interface Question {

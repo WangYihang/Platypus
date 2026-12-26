@@ -2,7 +2,7 @@
 // (pst_…), in localStorage. The server ends it after 24 h without use, after 30 days, at
 // sign-out and when the password changes.
 
-import { errorOf, statusOf } from "./apiError";
+import { errorOf, signInRefusal, statusOf } from "./apiError";
 import {
     ServerProfile,
     addServer,
@@ -15,6 +15,7 @@ import {
     setActiveServerId,
 } from "./servers";
 import { codeRefused } from "./codeRefused";
+import { signInProof } from "./proof";
 import { t } from "@/i18n";
 
 export interface SessionUser {
@@ -317,13 +318,14 @@ export async function login(
         { username, password, code },
     ).catch((err: unknown) => {
         if (codeRefused(err)) throw err;
-        return refusedCredential(401, t("common:errors.wrongCredentials"))(err);
+        return refusedCredential(401, t("common:errors.wrongCredentials"))(signInRefusal(err));
     });
     return adoptSession(profile, resp, password);
 }
 
 /** Signs in with what the server answered. */
-export function adoptSession(profile: ServerProfile, resp: NewSession, password = ""): ServerProfile {
+export function adoptSession(urlOrProfile: string | ServerProfile, resp: NewSession, password = ""): ServerProfile {
+    const profile = typeof urlOrProfile === "string" ? findOrCreateProfile(urlOrProfile) : urlOrProfile;
     if (resp.wrong_codes || resp.recovery_codes_left !== undefined) {
         notices.set(profile.id, { wrongCodes: resp.wrong_codes ?? 0, recoveryCodesLeft: resp.recovery_codes_left });
     }
@@ -501,6 +503,8 @@ async function send(id: string, path: string, init: RequestInit): Promise<Respon
 
     const headers = new Headers(init.headers);
     headers.set("Authorization", "Bearer " + session.sessionToken);
+    const proof = signInProof();
+    if (proof && id === getActiveServerId()) headers.set("X-Platypus-Sign-In-Proof", proof);
     const r = await fetch(session.serverURL + path, { ...init, headers });
 
     if (r.status === 401) {

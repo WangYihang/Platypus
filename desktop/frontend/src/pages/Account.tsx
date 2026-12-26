@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+
+import { edition } from "@edition/index";
 import { useNavigate, useParams } from "react-router-dom";
 
 import Card from "../components/Card";
@@ -60,8 +62,9 @@ export default function Account() {
                     </TabsContent>
 
                     <TabsContent value="sign-in" className="space-y-4">
+                        {edition.AccountCards && <edition.AccountCards />}
                         <SecondFactorCard />
-                        <PasswordCard />
+                        {edition.OwnPassword ? <edition.OwnPassword><PasswordCard /></edition.OwnPassword> : <PasswordCard />}
                     </TabsContent>
 
                     <TabsContent value="tokens" className="space-y-4">

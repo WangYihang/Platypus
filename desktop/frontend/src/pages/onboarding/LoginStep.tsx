@@ -1,5 +1,9 @@
+import { useLocation } from "react-router-dom";
+
+import { edition } from "@edition/index";
 import { useT } from "@/i18n";
 
+import { returnTo } from "../../layout/Redirect";
 import { space } from "../../layout/theme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +39,7 @@ export default function LoginStep({
     onSubmit,
 }: Props) {
     const t = useT();
+    const { state } = useLocation();
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <ConfirmedBanner url={url} hint={t("onboarding:login.title")} />
@@ -75,6 +80,7 @@ export default function LoginStep({
                     {t("common:actions.logIn")}
                 </Button>
             </div>
+            {!code.needed && edition.SignIn && <edition.SignIn server={url} from={returnTo(state)} />}
         </div>
     );
 }

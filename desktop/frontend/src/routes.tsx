@@ -142,6 +142,7 @@ export const routeTree: RouteObject[] = [
         ...AccountLink,
         errorElement: <RootErrorBoundary />,
     },
+    ...(edition.publicRoutes ?? []).map((r) => ({ errorElement: <RootErrorBoundary />, ...r }) as RouteObject),
     {
         path: "/display",
         element: <Unattended />,

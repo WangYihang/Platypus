@@ -4,12 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import CodeField from "@/components/CodeField";
 import Field from "@/components/Field";
 import InlineError from "@/components/InlineError";
+import PasswordAgain from "@/components/PasswordAgain";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { newSecondFactor, setSecondFactor } from "@/lib/api";
 import { statusOf } from "@/lib/apiError";
 import { codeRefused, codeRefusedText } from "@/lib/codeRefused";
+import { withSignInProof } from "@/lib/proof";
 import { useT } from "@/i18n";
 
 import AddToApp from "./AddToApp";
@@ -42,6 +44,7 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
     const made = useQuery({ queryKey: ["newSecondFactor"], queryFn: newSecondFactor, staleTime: Infinity, gcTime: 0 });
     const [password, setPassword] = useState(typedPassword ?? "");
     const [askPassword, setAskPassword] = useState(!typedPassword);
+    const [proof, setProof] = useState<string>();
     const [currentCode, setCurrentCode] = useState("");
     const [code, setCode] = useState("");
     const [busy, setBusy] = useState(false);
@@ -56,16 +59,21 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
         setProblem(undefined);
         try {
             const secret = made.data.secret;
-            onDone(await setSecondFactor({ secret, code, account_password: password, ...(change && { current_code: currentCode }) }));
+            const chosen = { secret, code, account_password: password, ...(change && { current_code: currentCode }) };
+            onDone(await withSignInProof(proof, () => setSecondFactor(chosen)));
         } catch (err) {
             const found = problemOf(err, t("common:errors.wrongCurrentPassword"));
-            setProblem(found);
-            if (found.at === "password") setAskPassword(true);
+            setProblem(proof && found.at === "password" ? { at: "form", error: err } : found);
+            if (found.at === "password") {
+                setAskPassword(true);
+                setProof(undefined); // it may be too old
+            }
         } finally {
             setBusy(false);
         }
     }
 
+    const complete = [password || proof, code, !change || currentCode].every(Boolean);
     if (!made.data) {
         return <StateView state="loading" error={made.error} onRetry={() => made.refetch()} />;
     }
@@ -73,17 +81,19 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
         <form onSubmit={(e) => void submit(e)} className="grid gap-6">
             <Step n={1}>
                 {askPassword ? (
-                    <Field label={t("account:secondFactor.setup.password")} error={errorAt("password")}>
-                        <Input
-                            type="password"
-                            autoFocus
-                            autoComplete="current-password"
-                            className="max-w-72"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            aria-invalid={!!errorAt("password")}
-                        />
-                    </Field>
+                    <PasswordAgain proof={proof} onProof={setProof}>
+                        <Field label={t("account:secondFactor.setup.password")} error={errorAt("password")}>
+                            <Input
+                                type="password"
+                                autoFocus
+                                autoComplete="current-password"
+                                className="max-w-72"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                aria-invalid={!!errorAt("password")}
+                            />
+                        </Field>
+                    </PasswordAgain>
                 ) : (
                     <>
                         <Heading>{t("account:secondFactor.setup.passwordDone")}</Heading>
@@ -117,7 +127,7 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
                 />
                 <InlineError error={problem?.at === "form" && problem.error} />
                 <div className="flex flex-wrap gap-2">
-                    <Button type="submit" loading={busy} disabled={!password || !code || (change && !currentCode)}>
+                    <Button type="submit" loading={busy} disabled={!complete}>
                         {t(change ? "account:secondFactor.setup.change" : "account:secondFactor.setup.turnOn")}
                     </Button>
                     {otherAction}

@@ -62,6 +62,11 @@ export async function errorOf(r: Response): Promise<ApiError> {
     return new ApiError(r.status, await r.text(), Number(r.headers?.get("Retry-After")) || undefined);
 }
 
+/** A no to a sign-in is about the person, not about a role: only the server's
+ *  own sentence says what to do. Any other error stays as it is. */
+export const signInRefusal = (e: unknown): unknown =>
+    e instanceof ApiError && (e.status === 403 || e.status === 409) && e.body.error ? new Error(e.body.error) : e;
+
 function parse(text: string): ErrorBody {
     try {
         const body: unknown = JSON.parse(text);
