@@ -21,9 +21,15 @@ type Pool struct {
 	// writer is the same as connections with SQLite.
 	writer  *sql.DB
 	waiting atomic.Int64
+	// next is held by the one write transaction that waits for writer. sql.DB
+	// gives a free connection to any of those that wait, at random; behind
+	// next they get it in the order in which they came.
+	next chan struct{}
 }
 
-func newPool(raw, writer *sql.DB) *Pool { return &Pool{connections: raw, writer: writer} }
+func newPool(raw, writer *sql.DB) *Pool {
+	return &Pool{connections: raw, writer: writer, next: make(chan struct{}, 1)}
+}
 
 // BeginTx is that of sql.DB. A write transaction waits for the one before it,
 // so none may begin within another.
@@ -35,6 +41,14 @@ func (p *Pool) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error
 	defer p.waiting.Add(-1)
 	if StuckForTest > 0 {
 		defer time.AfterFunc(StuckForTest, stuck).Stop()
+	}
+	if p.writer != p.connections {
+		select {
+		case p.next <- struct{}{}:
+			defer func() { <-p.next }()
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	return p.writer.BeginTx(ctx, opts)
 }
