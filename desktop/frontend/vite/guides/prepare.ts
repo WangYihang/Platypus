@@ -21,13 +21,26 @@ interface Source {
 const REFERENCE = `${websiteURL("en-US")}docs/api-reference/`;
 
 export const LIST = "website/data/docs.yaml";
+/** The guides of an edition, in its own docs/: groups as in LIST. A group with a title that is there gets them at its end. */
+export const EDITION_LIST = "docs/sidebar.yaml";
 
-/** The guides in a language, with the English text of those that lack it. */
-export function prepareGuides(root: string, lang: Lang): { groups: GuideGroup[]; pictures: string[] } {
-    const { sidebar } = load(readFileSync(path.join(root, LIST), "utf8")) as { sidebar: { title: string; zh: string; pages: string[] }[] };
+type Sidebar = { title: string; zh: string; pages: string[] }[];
+
+/** The guides in a language, with the English text of those that lack it; own is the folder above the docs/ of an edition. */
+export function prepareGuides(root: string, lang: Lang, own?: string): { groups: GuideGroup[]; pictures: string[] } {
+    const listed = (file: string) => (load(readFileSync(file, "utf8")) as { sidebar: Sidebar }).sidebar;
+    const sidebar = listed(path.join(root, LIST));
+    const ofEdition = own ? listed(path.join(own, EDITION_LIST)) : [];
+    for (const group of ofEdition) {
+        const same = sidebar.find((g) => g.title === group.title);
+        if (same) same.pages = [...same.pages, ...group.pages];
+        else sidebar.push(group);
+    }
+    const added = new Set(ofEdition.flatMap((group) => group.pages));
     const files = sidebar.flatMap((group) => group.pages);
-    const english = new Map(files.map((file) => [file, read(root, file, "en")]));
-    const shown = new Map([...english].map(([file, en]) => [file, lang === "zh" && existsSync(path.join(root, "docs/zh", file)) ? read(root, `zh/${file}`, "zh") : en]));
+    const find = (file: string) => docsFile(root, file, own);
+    const english = new Map(files.map((file) => [file, read(find(file)!, file, "en")]));
+    const shown = new Map([...english].map(([file, en]) => [file, lang === "zh" && find(`zh/${file}`) ? read(find(`zh/${file}`)!, `zh/${file}`, "zh") : en]));
     const pictures = new Set<string>();
 
     const target = (link: string, from: Source): string => {
@@ -44,7 +57,7 @@ export function prepareGuides(root: string, lang: Lang): { groups: GuideGroup[];
         }
         if (/\.(webp|png|svg)$/.test(file)) {
             // A Chinese page shows the Chinese picture, if there is one.
-            const picture = existsSync(path.join(root, "docs", file)) ? file : guide;
+            const picture = find(file) ? file : guide;
             pictures.add(picture);
             return picture;
         }
@@ -61,6 +74,7 @@ export function prepareGuides(root: string, lang: Lang): { groups: GuideGroup[];
             slug: slugOf(file),
             title: from.headings[0]?.text ?? file,
             lang: from.lang,
+            ...(added.has(file) && { ofEdition: true }),
             headings: from.headings.slice(1).map((h) => ({ ...h, id: englishId(h.id, from, en) })),
             text: mapLinks(from.text.replace(/^[^]*?^# .+\n+/m, ""), (link) => target(link, from)),
         };
@@ -69,8 +83,12 @@ export function prepareGuides(root: string, lang: Lang): { groups: GuideGroup[];
     return { groups, pictures: [...pictures] };
 }
 
-function read(root: string, file: string, lang: Lang): Source {
-    const raw = readFileSync(path.join(root, "docs", file), "utf8").replaceAll("\r\n", "\n");
+/** Where a file of docs/ is, if there is one. */
+export const docsFile = (root: string, file: string, own?: string): string | undefined =>
+    [own, root].flatMap((dir) => (dir ? path.join(dir, "docs", file) : [])).find((at) => existsSync(at));
+
+function read(at: string, file: string, lang: Lang): Source {
+    const raw = readFileSync(at, "utf8").replaceAll("\r\n", "\n");
     const text = lang === "zh" ? joined(raw) : raw;
     return { path: file, lang, text, headings: headingsOf(text) };
 }

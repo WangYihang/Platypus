@@ -1,11 +1,14 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import type { Plugin } from "vite";
 
-import { LIST, prepareGuides } from "./prepare.ts";
+import { EDITION_LIST, LIST, docsFile, prepareGuides } from "./prepare.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
+/** The folder above that of the pages of an edition, if it has guides too (src/edition/types.ts). */
+const above = process.env.PLATYPUS_EDITION_UI && path.dirname(process.env.PLATYPUS_EDITION_UI);
+const OWN = above && existsSync(path.join(above, EDITION_LIST)) ? above : undefined;
 const GUIDES = "virtual:guides/";
 const PICTURE = "virtual:guide-picture/";
 /** The pictures are twice as large as they are shown, and no larger than this. */
@@ -22,7 +25,7 @@ export function guides(): Plugin {
         resolveId: (id) => (id.startsWith(GUIDES) || id.startsWith(PICTURE) ? `\0${id}` : undefined),
         async load(id) {
             if (id.startsWith(`\0${PICTURE}`)) {
-                const file = path.join(ROOT, "docs", id.slice(PICTURE.length + 1));
+                const file = docsFile(ROOT, id.slice(PICTURE.length + 1), OWN)!;
                 const { data, info } = await sharp(readFileSync(file)).resize({ width: WIDTH, withoutEnlargement: true }).webp({ quality: 75 }).toBuffer({ resolveWithObject: true });
                 // Only a build has files to emit.
                 const src = building
@@ -31,8 +34,9 @@ export function guides(): Plugin {
                 return `export default { src: ${src}, width: ${info.width / 2}, height: ${info.height / 2} };`;
             }
             if (!id.startsWith(`\0${GUIDES}`)) return;
-            const { groups, pictures } = prepareGuides(ROOT, id.endsWith("zh") ? "zh" : "en");
+            const { groups, pictures } = prepareGuides(ROOT, id.endsWith("zh") ? "zh" : "en", OWN);
             for (const file of [LIST, "docs"]) this.addWatchFile(path.join(ROOT, file));
+            if (OWN) this.addWatchFile(path.join(OWN, "docs"));
             return [
                 ...pictures.map((p, i) => `import p${i} from ${JSON.stringify(PICTURE + p)};`),
                 `export const pictures = { ${pictures.map((p, i) => `${JSON.stringify(p)}: p${i}`).join(", ")} };`,

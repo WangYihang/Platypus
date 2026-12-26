@@ -31,7 +31,7 @@ export default function GuideView({ guide, pictures }: { guide: Guide; pictures:
         <article ref={top} className="max-w-180">
             <h1 ref={heading} lang={guide.lang} className="text-xl font-semibold tracking-tight">{guide.title}</h1>
             <p className="mt-2 mb-4 text-xs text-text-muted">
-                {release ? (
+                {guide.ofEdition ? null : release ? (
                     <Trans k="help:version" values={{ version: release }} parts={{ newest }} />
                 ) : (
                     <Trans k="help:development" parts={{ newest }} />
