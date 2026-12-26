@@ -74,6 +74,7 @@ test("each host keeps its page in a tab, and is not asked for behind another", a
     await page.getByRole("menuitem", { name: "Reopen web-fra-02" }).click();
     await expect(page).toHaveURL(/host-web-fra-02/);
     await expect(tabs(page)).toHaveCount(3);
+    await expect(shown(page).getByRole("heading", { name: "web-fra-02" })).toBeVisible(); // a page that was closed is read again
     await expectAccessible(page);
 });
 
