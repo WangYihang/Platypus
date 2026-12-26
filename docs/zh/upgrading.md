@@ -317,6 +317,9 @@ kubectl -n platypus get pods --watch   # until none of the server is left
 机器刚重启、磁盘尚无缓存时耗时较长；PostgreSQL 耗时约 1 分钟。登录事件越多，时间越长。我们的 Compose 文件和
 Helm chart 会等待 30 分钟；如果用 SQLite 并且有几千台主机，请先调大 `startupProbe.failureThreshold` 或 `start_period`。
 
+**迁移 000158** 更换了几个索引。1,000 台主机一年的数据，PostgreSQL 上用了 11 秒，SQLite 上用了 3 秒。按 5,000 台主机的命令历史和
+活动日志测试，PostgreSQL 建立新索引大约需要 50 秒。
+
 使用 PostgreSQL 的多副本部署中，其他副本这时会继续工作：页面能打开，终端和 `/readyz` 正常，用量数据照常保存。
 其他改动大多要等迁移完成，例如新的登录事件，但不会失败。
 

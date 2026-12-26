@@ -413,6 +413,10 @@ grows with the number of login events. Our Compose file and Helm chart wait
 with several thousand hosts on SQLite, raise `startupProbe.failureThreshold`
 or `start_period` first.
 
+**Migration 000158** exchanges some indexes. With 1,000 hosts and a year of data it took 11 seconds on
+PostgreSQL and 3 on SQLite. With the command history and activities of 5,000 hosts, PostgreSQL built the new indexes in
+about 50 seconds.
+
 With several replicas on PostgreSQL the others go on meanwhile: pages load,
 terminals and `/readyz` work and usage is stored. Most other changes, such as
 new login events, wait until the migration is done; nothing fails.

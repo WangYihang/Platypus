@@ -37,3 +37,6 @@ func SearchHistoryBothWays(ctx context.Context, db *DB, f CommandHistorySearch) 
 
 // HostUnlinkedSQL is the condition for a host without an open link.
 var HostUnlinkedSQL = hostUnlinkedSQL
+
+// HistorySearchWhere is the condition of a search over all hosts.
+func HistorySearchWhere(f CommandHistorySearch) (string, []any) { return f.where(AllHosts()) }

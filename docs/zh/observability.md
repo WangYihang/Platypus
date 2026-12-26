@@ -109,11 +109,11 @@
 | `platypus_objects_operations_total` | `backend`、`op`、`result` = `ok`、`not_found`、`error` | [对象存储](object-storage.md)的使用次数。 |
 | `platypus_objects_operation_duration_seconds` | `backend`、`op` | 这些操作的耗时。 |
 | `platypus_objects_bytes_total` | `backend`、`op` = `put`、`get` | 写入和读取的字节数。 |
-| `platypus_inventory_stored_rows`、`platypus_inventory_stored_bytes` | `kind` | [主机资产](host-inventory.md)占用的空间，每小时统计一次。`env_snapshot_raw` 是压缩前的大小。 |
+| `platypus_inventory_stored_rows`、`platypus_inventory_stored_bytes` | `kind` | [主机资产](host-inventory.md)占用的空间，每小时统计一次。使用 PostgreSQL 时，命令历史和登录事件超过 10 万行后为估计值。`env_snapshot_raw` 是压缩前的大小。 |
 | `platypus_inventory_gc_deleted_total` | `reason` = `retention`、`per_host_cap`、`unused` | 清理时删除的旧资产行数。 |
 | `platypus_inventory_gc_duration_seconds` | | 清理的耗时。 |
 | `platypus_db_writers_waiting` | | 正在等待写入的事务数：等待这个服务端的其他写入，或等待另一个服务端。短暂升高属于正常；持续较高说明数据库较慢，或另一个服务端占用着写锁。 |
-| `go_sql_*` | `db_name` = `platypus`、`platypus_writer` | 数据库连接。使用 PostgreSQL 时，`platypus_writer` 是专用于写入事务的那个连接，`platypus` 是其余的连接。 |
+| `go_sql_*` | `db_name` = `platypus`、`platypus_writer`、`platypus_host_writers` | 数据库连接。使用 PostgreSQL 时，`platypus_writer` 是专用于写入事务的那个连接，`platypus_host_writers` 用于写入登录事件和命令历史，`platypus` 是其余的连接。 |
 | `go_*`、`process_*`、`promhttp_*` | | 程序本身：内存、CPU、打开的文件。 |
 
 有多个副本（`--cluster`）时还有：

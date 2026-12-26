@@ -42,81 +42,6 @@ func (r *EnvSnapshotRepo) Get(ctx context.Context, hostID string) (*EnvSnapshot,
 	return r.store.get(ctx, hostID)
 }
 
-// InventoryUsage is what the inventory tables hold, for metrics.
-type InventoryUsage struct {
-	EnvSnapshots        int64
-	EnvStoredBytes      int64 // payload bytes as stored (compressed)
-	EnvRawBytes         int64 // payload bytes uncompressed
-	HistoryEntries      int64
-	HistoryStoredBytes  int64 // command text bytes
-	SSHAudits           int64
-	SSHAuditBytes       int64 // payload bytes as stored (compressed)
-	SSHKeys             int64
-	SSHKeyBytes         int64 // comment and option text bytes
-	AuthEvents          int64
-	AuthEventBytes      int64 // user name and detail text bytes
-	AutostartEntries    int64
-	AutostartEntryBytes int64 // command and detail text bytes
-	Containers          int64
-	ContainerBytes      int64 // command and detail text bytes
-	ContainerImages     int64
-	ContainerImageBytes int64 // tag and detail text bytes
-	// AuditItems are those of host_audit_items by kind.
-	AuditItems map[string]StoredRows
-}
-
-// StoredRows counts rows and the bytes of their names and details.
-type StoredRows struct{ Rows, Bytes int64 }
-
-// InventoryUsage sums the inventory tables. It scans them, so callers
-// run it from a background loop, not per request.
-func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
-	var u InventoryUsage
-	err := db.QueryRowContext(ctx, `
-		SELECT COUNT(*), COALESCE(SUM(LENGTH(payload)), 0),
-		       COALESCE(SUM(CASE WHEN raw_bytes > 0 THEN raw_bytes ELSE LENGTH(payload) END), 0)
-		  FROM host_env_snapshots`).Scan(&u.EnvSnapshots, &u.EnvStoredBytes, &u.EnvRawBytes)
-	if err != nil {
-		return nil, fmt.Errorf("inventory usage: env: %w", err)
-	}
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*), COALESCE(SUM(LENGTH(command)), 0) FROM host_command_history`).
-		Scan(&u.HistoryEntries, &u.HistoryStoredBytes)
-	if err != nil {
-		return nil, fmt.Errorf("inventory usage: history: %w", err)
-	}
-	err = db.QueryRowContext(ctx, `
-		SELECT a.n, a.b, k.n, k.b FROM
-		       (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(payload)), 0) AS b FROM host_ssh_audits) a,
-		       (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(comment) + LENGTH(options)), 0) AS b FROM host_ssh_keys) k`).
-		Scan(&u.SSHAudits, &u.SSHAuditBytes, &u.SSHKeys, &u.SSHKeyBytes)
-	if err != nil {
-		return nil, fmt.Errorf("inventory usage: ssh audit: %w", err)
-	}
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*), COALESCE(SUM(LENGTH(username) + LENGTH(details)), 0) FROM host_auth_events`).
-		Scan(&u.AuthEvents, &u.AuthEventBytes)
-	if err != nil {
-		return nil, fmt.Errorf("inventory usage: auth events: %w", err)
-	}
-	err = db.QueryRowContext(ctx, `
-		SELECT COUNT(*), COALESCE(SUM(LENGTH(commands) + LENGTH(details)), 0) FROM host_autostart_entries`).
-		Scan(&u.AutostartEntries, &u.AutostartEntryBytes)
-	if err != nil {
-		return nil, fmt.Errorf("inventory usage: autostart: %w", err)
-	}
-	err = db.QueryRowContext(ctx, `
-		SELECT c.n, c.b, i.n, i.b FROM
-		       (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(command) + LENGTH(details)), 0) AS b FROM host_container_items) c,
-		       (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(tags) + LENGTH(details)), 0) AS b FROM host_container_images) i`).
-		Scan(&u.Containers, &u.ContainerBytes, &u.ContainerImages, &u.ContainerImageBytes)
-	if err != nil {
-		return nil, fmt.Errorf("inventory usage: containers: %w", err)
-	}
-	u.AuditItems, err = db.auditUsage(ctx)
-	return &u, err
-}
-
 // CommandHistoryEntry is one recorded command-history entry for a host.
 // OccurredAtUnix is parsed from the history file when the shell stores
 // timestamps and is 0 otherwise; FirstSeenAtUnix/LastSeenAtUnix are when
@@ -498,11 +423,22 @@ func (f CommandHistorySearch) where(reach HostReach) (string, []any) {
 		args = append(args, f.SinceUnix)
 	}
 	if f.UntilUnix > 0 {
-		where.WriteString(" AND " + historyTimeExpr + " <= ?")
-		args = append(args, f.UntilUnix)
+		// The first follows from the second. It is what the index of the order
+		// can skip to; else a search reads all that is newer.
+		where.WriteString(" AND occurred_at_unix <= ? AND " + historyTimeExpr + " <= ?")
+		args = append(args, f.UntilUnix, f.UntilUnix)
 	}
 	reached, reachArgs := reach.ofRows("host_command_history")
 	return where.String() + reached, append(args, reachArgs...)
+}
+
+// where is that of f, with idx_host_command_history_command in mind.
+func (r *CommandHistoryRepo) where(reach HostReach, f CommandHistorySearch) (string, []any) {
+	where, args := f.where(reach)
+	if !r.sqlite && strings.TrimSpace(f.Query) != "" {
+		args = planEach(args)
+	}
+	return where, args
 }
 
 // Search returns one page of the project's command history matching f,
@@ -516,7 +452,7 @@ func (r *CommandHistoryRepo) Search(ctx context.Context, reach HostReach, f Comm
 		limit = 200
 	}
 	limit = min(limit, MaxSearchLimit)
-	where, args := f.where(reach)
+	where, args := r.where(reach, f)
 	scan, err := r.scans(ctx, f)
 	if err != nil {
 		return nil, err
@@ -536,7 +472,7 @@ func (r *CommandHistoryRepo) SearchEach(ctx context.Context, reach HostReach, f 
 	if f.ProjectID == "" {
 		return nil, errors.New("host_command_history: search needs a project")
 	}
-	where, args := f.where(reach)
+	where, args := r.where(reach, f)
 	limit, offset := min(f.Limit, MaxSearchLimit), max(f.Offset, 0)
 	ids, total, err := r.pageIDs(ctx, where, args, limit, offset, f.Visible)
 	if err != nil {
