@@ -23,10 +23,12 @@ export default function LoadMoreButton({
 }) {
     const t = useT();
     const box = useRef<HTMLDivElement>(null);
-    const pressed = useRef<{ list: Element | null | undefined; last?: HTMLElement } | null>(null);
+    const pressed = useRef<{ list: Element | null | undefined; last?: HTMLElement; byPointer: boolean } | null>(null);
     useEffect(() => {
-        // A button that is busy loses the focus.
-        if (!loading && pressed.current && document.activeElement === document.body) box.current?.querySelector("button")?.focus();
+        // A button that is busy loses the focus. After a click the new rows
+        // stay in view; the keyboard goes on from the button.
+        if (!loading && pressed.current && document.activeElement === document.body)
+            box.current?.querySelector("button")?.focus({ preventScroll: pressed.current.byPointer });
     }, [loading]);
     // With the last page the button goes: the first new row gets the focus.
     useEffect(
@@ -44,9 +46,9 @@ export default function LoadMoreButton({
                 variant="outline"
                 size="sm"
                 loading={loading}
-                onClick={() => {
+                onClick={(e) => {
                     const list = box.current?.previousElementSibling;
-                    pressed.current = { list, last: lines(list).at(-1) };
+                    pressed.current = { list, last: lines(list).at(-1), byPointer: e.detail > 0 };
                     onClick();
                 }}
                 data-testid="load-more"

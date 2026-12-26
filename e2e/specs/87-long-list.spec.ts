@@ -75,6 +75,16 @@ test("the row in view stays where it is when the list becomes long", async ({ pa
     expect(Math.abs((await topOf(page, name)) - before)).toBeLessThanOrEqual(2);
 });
 
+for (const shown of [100, 300]) {
+    test(`more hosts come below the ${shown} shown`, async ({ page }) => {
+        await openHosts(page, shown);
+        const button = page.getByRole("button", { name: /^Load more/ });
+        await button.scrollIntoViewIfNeeded();
+        await button.click();
+        await expect(table(page).getByRole("link", { name: `node-${shown}`, exact: true })).toBeInViewport();
+    });
+}
+
 test("Tab goes on from the row that has the keyboard, also after scrolling away", async ({ page }) => {
     await openHosts(page);
     await scroll(page, 0);
