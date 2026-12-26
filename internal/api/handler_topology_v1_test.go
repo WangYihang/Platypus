@@ -336,3 +336,22 @@ func TestTopologyV1_History(t *testing.T) {
 		}
 	}
 }
+
+// The answer has every host, and the web UI asks for it again as they change.
+func TestTopologyV1_IsCompressed(t *testing.T) {
+	a := newAgentRouteFixture(t, "topology-gzip")
+	for i := range 20 {
+		seedHost(t, a.DB, a.ProjectID, fmt.Sprintf("agent-gz-%d", i), storage.HostApprovalApproved)
+	}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterV1TopologyRoutes(r, NewTopologyHandler(a.DB), a.RBAC)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+a.ProjectID+"/topology", nil)
+	req.Header.Set("Authorization", "Bearer "+a.Token)
+	req.Header.Set("Accept-Encoding", "gzip")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK || w.Header().Get("Content-Encoding") != "gzip" {
+		t.Errorf("%d, Content-Encoding %q", w.Code, w.Header().Get("Content-Encoding"))
+	}
+}

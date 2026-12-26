@@ -95,7 +95,7 @@ func (h *TopologyHandler) GetHistory(c *gin.Context) {
 	for _, l := range res.Links {
 		out.Links = append(out.Links, pastLinkOf(l))
 	}
-	c.JSON(http.StatusOK, out)
+	writeInventoryJSON(c, out)
 }
 
 func pastLinkOf(l operations.PastLink) pastLink {

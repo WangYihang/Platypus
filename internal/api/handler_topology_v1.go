@@ -206,7 +206,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		snap.Links = append(snap.Links, link)
 	}
 
-	c.JSON(http.StatusOK, snap)
+	writeInventoryJSON(c, snap)
 }
 
 // linkedHosts are those that are online, and of the others those that were

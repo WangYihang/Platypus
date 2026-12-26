@@ -65,7 +65,7 @@ func (h *FleetUpgradesHandler) summary(ops *operations.Service) gin.HandlerFunc 
 			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, out)
+		writeInventoryJSON(c, out)
 	}
 }
 
