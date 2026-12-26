@@ -44,3 +44,6 @@ writeFileSync(at("desktop/build/windows/icon.ico"), await ico([16, 24, 32, 48, 6
 writeFileSync(at("desktop/build/appicon.png"), await centred(await png(drawing("tile"), 824), 1024, 1024, "#0000"));
 // What a chat shows for a link to the website.
 writeFileSync(at("website/public/social.png"), await centred(await png(drawing("wordmark-on-dark"), 720), 1200, 630, "#0a0a0a"));
+// For the PDF reports and the mails, on white.
+writeFileSync(at("internal/pdfbook/logo.png"), await png(drawing("mark"), 160, 160));
+writeFileSync(at("internal/alerts/mail/mark.png"), await png(drawing("mark"), 56, 56));

@@ -1,6 +1,8 @@
 package pdfbook
 
 import (
+	"bytes"
+	_ "embed"
 	"fmt"
 	"math"
 
@@ -106,17 +108,15 @@ func (p *paper) short(l Line, size, width float64, n int) [][]glyph {
 	return lines
 }
 
-// logo is website/public/favicon.svg.
+// logoPNG is docs/brand/mark.svg, from website/scripts/brand.ts.
+//
+//go:embed logo.png
+var logoPNG []byte
+
 func (p *paper) logo(x, y, size float64) {
-	unit := size / 20
-	p.pdf.SetFillColor(10, 10, 10)
-	p.pdf.RoundedRect(x, y, size, size, 4*unit, "1234", "F")
-	p.pdf.SetDrawColor(255, 255, 255)
-	p.pdf.SetLineWidth(2 * unit)
-	p.pdf.SetLineJoinStyle("round")
-	at := func(px, py float64) fpdf.PointType { return fpdf.PointType{X: x + px*unit, Y: y + py*unit} }
-	// The library does not close the line: going on along it rounds the first corner.
-	p.pdf.Polygon([]fpdf.PointType{at(10, 4), at(16, 10), at(10, 16), at(4, 10), at(10, 4), at(16, 10)}, "D")
+	of := fpdf.ImageOptions{ImageType: "PNG"}
+	p.pdf.RegisterImageOptionsReader("logo", of, bytes.NewReader(logoPNG))
+	p.pdf.ImageOptions("logo", x, y, size, size, false, of, 0, "")
 }
 
 func (p *paper) qrCode(x, y, size float64) error {

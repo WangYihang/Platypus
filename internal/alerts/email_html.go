@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	// mailMark is website/public/favicon.svg with a light edge, for dark mode.
+	// mailMark is docs/brand/mark.svg, from website/scripts/brand.ts.
 	//go:embed mail/mark.png
 	mailMark []byte
 	//go:embed mail/mail.html
