@@ -135,7 +135,7 @@ read the database and the key already, so it gives nobody more than they have.
 
 ## Requiring it
 
-*Admin → Settings → Sign-in → Require a second factor*: **nobody** (the
+*Admin → Server settings → Sign-in → Require a second factor*: **nobody** (the
 default), **administrators**, **everybody**. Key `auth.require_second_factor`.
 An administrator is who has the global role `admin` or another global role
 with an `admin:` permission. Admins of a project are not meant: with them,
