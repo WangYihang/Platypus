@@ -72,6 +72,7 @@ No setting of a project has another default, so projects that you have and new o
 - With [a second address](agent-link.md#the-server-gets-a-new-address), hosts stay connected when one is lost.
 - [The server warns before its own disk is full](database.md#when-the-disk-of-the-server-is-full), and shows what takes the space.
   When it is full, hosts stay online and every page says what to do.
+- **Adding many hosts at once is faster with PostgreSQL**: while up to 1,000 enrol, others can go on working.
 - A server with hundreds of hosts [stops within its grace period](upgrading.md#what-the-server-does-on-sigterm).
 - Rows of the activity log are written later if the database is busy, and
   [a metric](observability.md) counts any that are lost.
