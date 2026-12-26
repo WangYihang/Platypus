@@ -27,7 +27,8 @@ test("a new host shows how far it is, and what waits for it goes on by itself", 
     await expectAccessible(page);
 
     line = await openLine();
-    line.down(30_000);
+    // The first plugin, 80 kB compressed, lets the terminal open: that takes longer than the steps until then.
+    line.down(10_000);
     agent = await spawnAgent({ projectID: project.id, port: line.port });
 
     // The dialog stays, and goes on to the host.
