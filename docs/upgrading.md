@@ -413,9 +413,10 @@ grows with the number of login events. Our Compose file and Helm chart wait
 with several thousand hosts on SQLite, raise `startupProbe.failureThreshold`
 or `start_period` first.
 
-**Migration 000158** exchanges some indexes. With 1,000 hosts and a year of data it took 11 seconds on
-PostgreSQL and 3 on SQLite. With the command history and activities of 5,000 hosts, PostgreSQL built the new indexes in
-about 50 seconds.
+**Migration 000158** exchanges some indexes. With 1,000 hosts and a year of data the server was ready after 13 seconds on
+PostgreSQL and 43 to 52 on SQLite, most of them for the check of all foreign keys. On PostgreSQL other servers went on: reads
+waited at most 0.8 seconds, but new commands of the shell history were stored only when it had ended. With the history of
+5,000 hosts PostgreSQL needs 45 seconds for the largest index alone.
 
 With several replicas on PostgreSQL the others go on meanwhile: pages load,
 terminals and `/readyz` work and usage is stored. Most other changes, such as

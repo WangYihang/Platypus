@@ -16,7 +16,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) PostgreSQL gets the extension `pg_trgm`, which comes with it. If the user of the server may not create it, all works, but the search in the
   command history stays slow, and the log says at each start what to run: `database.search_index_missing`.
 - (server) Faster with much data. With PostgreSQL the search in the command history finds a rare text in milliseconds, in the history of 5,000 hosts
-  after 3.6 s before; the index for it takes a third more time to store new entries. A search until a time, and the activities of one target, no longer read all that is
+  after 3.6 s before; the index for it makes the first inventories of new hosts 3% slower. Two other indexes of the history are 21 MB, not 325, with 1,000 hosts. A search until a time, and the activities of one target, no longer read all that is
   newer. The hourly clean-up no longer holds up writes while it looks for unused file contents, and with PostgreSQL
   `platypus_inventory_stored_rows` and `_bytes` of large tables are estimates. Migration 000158: see [how long it takes](docs/upgrading.md#migrations-that-take-long).
 - (server) `platypus-server db migrate-to-postgres` takes less than half the time: 28 s for 1 GB, before 68.

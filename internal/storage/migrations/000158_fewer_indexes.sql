@@ -7,6 +7,13 @@
 --
 -- The others are the beginning of another index, or the same as the primary key.
 
+-- The pages of the command history sort the entries of one second themselves. Their
+-- indexes had the entry's number and id for that, which was most of their size.
+CREATE INDEX idx_host_command_history_host_at ON host_command_history(host_id, occurred_at_unix, first_seen_at_unix);
+CREATE INDEX idx_host_command_history_project_at ON host_command_history(project_id, occurred_at_unix, first_seen_at_unix);
+DROP INDEX idx_host_command_history_host_order;
+DROP INDEX idx_host_command_history_project_order;
+
 CREATE INDEX idx_activities_target_at ON activities(target_id, target_type, at, id);
 DROP INDEX idx_activities_target;
 DROP INDEX idx_activities_target_time;

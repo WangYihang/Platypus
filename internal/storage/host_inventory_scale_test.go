@@ -104,22 +104,22 @@ func TestCommandHistoryPagingLimits(t *testing.T) {
 }
 
 // The history of a host and of a project is read from an index, newest first.
-// bash keeps no times by default, so all entries of a collection have the same
-// one; the entry's index and id must be in the index too, or each page sorts
-// the whole collection.
-func TestCommandHistoryPagesNeedNoSort(t *testing.T) {
+// Only the entries of one second are sorted. bash keeps no times by default, so
+// these are all of a collection, which takes 1 to 3 ms; an index with the
+// entry's number and id too was ten times as large with PostgreSQL.
+func TestCommandHistoryPagesSortOneSecond(t *testing.T) {
 	storage.SkipOnPostgres(t, "EXPLAIN QUERY PLAN is SQLite's")
 	db := storage.OpenTestDB(t, ":memory:")
 	order := `ORDER BY occurred_at_unix DESC, first_seen_at_unix DESC, entry_index DESC, id DESC LIMIT 200 OFFSET 0`
 	for _, c := range []struct{ name, index, q string }{
-		{"list", "host_order", `WHERE host_id = 'h' `},
-		{"list query", "host_order", `WHERE host_id = 'h' AND LOWER(command) LIKE '%x%' ESCAPE '!' `},
-		{"search", "project_order", `WHERE project_id = 'p' `},
-		{"search query", "project_order", `WHERE project_id = 'p' AND LOWER(command) LIKE '%x%' ESCAPE '!' `},
+		{"list", "host_at", `WHERE host_id = 'h' `},
+		{"list query", "host_at", `WHERE host_id = 'h' AND LOWER(command) LIKE '%x%' ESCAPE '!' `},
+		{"search", "project_at", `WHERE project_id = 'p' `},
+		{"search query", "project_at", `WHERE project_id = 'p' AND LOWER(command) LIKE '%x%' ESCAPE '!' `},
 	} {
 		plan := queryPlan(t, db, "EXPLAIN QUERY PLAN SELECT id FROM host_command_history "+c.q+order)
-		if !strings.Contains(plan, "idx_host_command_history_"+c.index) || strings.Contains(plan, "TEMP B-TREE") {
-			t.Errorf("%s plan = %q; want a search of idx_host_command_history_%s without a sort", c.name, plan, c.index)
+		if !strings.Contains(plan, "idx_host_command_history_"+c.index) || !strings.Contains(plan, "TEMP B-TREE FOR LAST 2 TERMS") {
+			t.Errorf("%s plan = %q; want a search of idx_host_command_history_%s that sorts only by number and id", c.name, plan, c.index)
 		}
 	}
 }

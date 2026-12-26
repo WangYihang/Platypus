@@ -65,8 +65,8 @@ func TestCommandHistoryUntilSkipsNewer(t *testing.T) {
 	if onPostgres(db) {
 		want = "Index Cond: ((project_id = 'p'::text) AND (occurred_at_unix <= 5))"
 	}
-	if !strings.Contains(plan, "idx_host_command_history_project_order") || !strings.Contains(plan, want) {
-		t.Errorf("plan = %q; want idx_host_command_history_project_order with %q", plan, want)
+	if !strings.Contains(plan, "idx_host_command_history_project_at") || !strings.Contains(plan, want) {
+		t.Errorf("plan = %q; want idx_host_command_history_project_at with %q", plan, want)
 	}
 }
 

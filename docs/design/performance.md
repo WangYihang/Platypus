@@ -324,8 +324,25 @@ hosts the history (7.5 million commands) and the activity log were multiplied by
 | Reading unused file contents, once an hour, under the write lock | 124–234 ms | 0 |
 | Move from SQLite, 1 GB | 68 s | 28 s |
 
-The index of trigrams takes 108 MB with 1,000 hosts and 373 MB with 5,000. To store 100 new commands takes 4.8 ms, before 3.5.
-It is no help for words of two letters. PostgreSQL has to `ANALYZE` the table after the index is made:
+**The indexes of the command history** were 885 MB for 1.5 million commands and are 690 MB, the new one included:
+
+| Index | Size | 100 new commands without it | For |
+|---|---|---|---|
+| host, file, number, hash (unique) | 456 MB | 0.2 ms less | the upsert, and two servers with one host |
+| host, time: number and id left out | 189 → 11 MB | both: 0.3 ms less than before | the page of a host |
+| project, time: the same | 136 → 10 MB | | the page of a project, a search until a time |
+| trigrams of the text | 108 MB; 373 MB with 5,000 hosts | 1.4 ms less | the search |
+| id | 84 MB | 0.2 ms less | the upsert of what is known |
+| host, last seen; last seen | 21 MB | nothing | the state of the inventory; the clean-up at night |
+
+Of all 1,000 new hosts the inventories were stored after 389 s before, after 384 s with the short indexes, and after
+399 s with the trigrams too (one or two runs). A page sorts the entries of one second itself, 1 to 3 ms, and 5 ms on SQLite for the 25th page. The two short
+ones save SQLite 148 MB as well. The unique index is the largest that is left; a smaller one was not tried.
+
+**The 12 indexes of the login events** stay as they are: each serves a query, and what one of
+them costs was less than the noise of the measurement (100 inserts take 3.1 to 5.3 ms).
+
+The trigrams are no help for words of two letters. PostgreSQL has to `ANALYZE` the table after the index is made:
 until then it takes every word for rare, and the page for a common one took 500 ms, not 2.
 
 Tried and left out:
