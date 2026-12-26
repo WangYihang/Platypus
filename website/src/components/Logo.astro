@@ -1,0 +1,10 @@
+---
+// The mark on its tile. The word is beside it.
+import small from "../../../docs/brand/tile-small.svg?raw";
+import tile from "../../../docs/brand/tile.svg?raw";
+
+interface Props { size: number }
+const { size } = Astro.props;
+---
+<span class="logo" style={`width: ${size}px; height: ${size}px`} aria-hidden="true" set:html={size > 32 ? tile : small} />
+<style>.logo { display: inline-block; flex: none; }</style>

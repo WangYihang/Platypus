@@ -1,5 +1,6 @@
 ---
 import "../styles/site.css";
+import Logo from "../components/Logo.astro";
 import { tokens } from "../lib/tokens.ts";
 import { shownPosts } from "../lib/blog.ts";
 import { type Lang, ZH, demoIn, inLang, isTranslated, langOf, ui } from "../lib/i18n.ts";
@@ -95,6 +96,8 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <meta property="og:image" content={`${SITE}/social.png`} />
+    <meta name="twitter:card" content="summary_large_image" />
     {index ? <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} /> : <meta name="robots" content="noindex" />}
     {index && languages && languages.map(([l]) => <link rel="alternate" hreflang={l} href={SITE + inLang(l, page)} />)}
     {index && languages && <link rel="alternate" hreflang="x-default" href={SITE + page} />}
@@ -108,7 +111,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
       <div class="wrap">
         <div class="bar">
           <a class="brand" href={inLang(lang, "/")}>
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10 2.2 17.8 10 10 17.8 2.2 10z" stroke-linejoin="round" /></svg>
+            <Logo size={24} />
             Platypus
           </a>
           {crumb && <span class="crumb">{crumb}</span>}
@@ -126,7 +129,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
     <main id="main" data-pagefind-body={index ? "" : undefined} data-pagefind-filter={`chinese:${languages ? "yes" : "no"}`}><slot /></main>
     <footer class="site-footer">
       <div class="wrap">
-        <span>{t.foot[0]}</span>
+        <span class="about"><Logo size={24} />{t.foot[0]}</span>
         <a href={REPOSITORY}>{t.foot[1]}</a>
         <a href={inLang(lang, "/changelog/")}>{t.foot[2]}</a>
         {shownPosts().length > 0 && <a href={inLang(lang, "/blog/")}>{t.blog}</a>}
