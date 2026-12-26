@@ -11,7 +11,7 @@ import { dragOver } from "../fixtures/drag";
 import { SCREENSHOT_DIR, ZH_SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
-import { busyDisplay, busyProject, fakeOverview } from "../fixtures/overview";
+import { busyDisplay, busyProject, fakeInfo, fakeOverview } from "../fixtures/overview";
 import { fakeTasks } from "../fixtures/tasks";
 import { fakeTransfers } from "../fixtures/transfers";
 
@@ -19,6 +19,8 @@ import { fakeTransfers } from "../fixtures/transfers";
 // open a page here whose data the fixtures do not answer, as it would show the
 // machine this runs on.
 
+// The status bar shows it: the release that the images are for.
+const VERSION = "v2.9.0";
 const PROJECT = "/projects/default";
 const HOST = `${PROJECT}/hosts/host-web`;
 
@@ -28,6 +30,7 @@ test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("platypus.pref.ui.otherServerAddresses", '["platypus.example.com:443"]'));
     await fakeFleet(page, { project: true });
     await loginWithForm(page, "https://platypus.example.com");
+    await fakeInfo(page, { version: VERSION });
 });
 
 // shoot waits for `content` and for everything still loading around it.
@@ -63,7 +66,7 @@ async function picture(page: Page, file: string) {
         animations: "disabled",
         // The button of the TanStack devtools, in dev builds only, and the
         // server's answer time, which is another one every time.
-        style: `.tsqd-parent-container, [data-testid=status-bar] [title] { display: none }`,
+        style: `.tsqd-parent-container, [data-testid=status-bar] > [title] { display: none }`,
     });
     // Without loss, and a third of the PNG.
     mkdirSync(path.dirname(file), { recursive: true });
@@ -71,7 +74,7 @@ async function picture(page: Page, file: string) {
 }
 
 test("project overview", async ({ page }) => {
-    await fakeOverview(page, busyProject());
+    await fakeOverview(page, busyProject(), { version: VERSION });
     await page.goto(`${PROJECT}/overview`);
     await expect(page.getByTestId("attention-checking")).toHaveCount(0);
     await shoot(
@@ -100,14 +103,14 @@ test("hosts list", async ({ page }) => {
 });
 
 test("hosts map", async ({ page }) => {
-    await fakeOverview(page, busyProject());
+    await fakeOverview(page, busyProject(), { version: VERSION });
     await page.goto(`${PROJECT}/hosts/map`);
     await shoot(page, "hosts-map", page.getByRole("group", { name: /^Map of the hosts/ }).getByRole("button", { name: /^Singapore/ }));
 });
 
 test("hosts globe", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" }); // or it turns
-    await fakeOverview(page, busyProject());
+    await fakeOverview(page, busyProject(), { version: VERSION });
     await page.goto(`${PROJECT}/hosts/map`);
     await page.getByText("Globe", { exact: true }).click();
     await shoot(page, "hosts-globe", page.getByRole("group", { name: /^Map of the hosts/ }).getByRole("button", { name: /^Frankfurt/ }));
