@@ -71,6 +71,26 @@ func CopySQLiteToPostgres(ctx context.Context, src, dst *DB, opts CopyOptions) (
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	progress := opts.Progress
+	if progress == nil {
+		progress = io.Discard
+	}
+	report, err := copyAll(ctx, src, conn, tx, opts.Overwrite, progress)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	// Until autovacuum comes to it, PostgreSQL would plan for empty tables.
+	if _, err := conn.ExecContext(ctx, "VACUUM ANALYZE"); err != nil {
+		_, _ = fmt.Fprintf(progress, "all is copied, but VACUUM ANALYZE failed; run it yourself: %v\n", err)
+	}
+	return report, nil
+}
+
+// copyAll copies every table within tx, whose connection is conn.
+func copyAll(ctx context.Context, src *DB, conn *sql.Conn, tx *sql.Tx, overwrite bool, progress io.Writer) (*CopyReport, error) {
 	tables, err := copyOrder(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -78,16 +98,12 @@ func CopySQLiteToPostgres(ctx context.Context, src, dst *DB, opts CopyOptions) (
 	if err := checkSourceTables(ctx, src, tables); err != nil {
 		return nil, err
 	}
-	if err := clearTarget(ctx, tx, tables, opts.Overwrite); err != nil {
+	if err := clearTarget(ctx, tx, tables, overwrite); err != nil {
 		return nil, err
 	}
 	rebuild, err := dropForCopy(ctx, tx)
 	if err != nil {
 		return nil, err
-	}
-	progress := opts.Progress
-	if progress == nil {
-		progress = io.Discard
 	}
 	report := &CopyReport{}
 	for _, t := range tables {
@@ -99,17 +115,7 @@ func CopySQLiteToPostgres(ctx context.Context, src, dst *DB, opts CopyOptions) (
 		_, _ = fmt.Fprintf(progress, "copied %-30s %d rows\n", t, n)
 	}
 	_, _ = fmt.Fprintf(progress, "building %d indexes and foreign keys\n", len(rebuild))
-	if err := finishCopy(ctx, tx, tables, rebuild); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	// Until autovacuum comes to it, PostgreSQL would plan for empty tables.
-	if _, err := conn.ExecContext(ctx, "VACUUM ANALYZE"); err != nil {
-		_, _ = fmt.Fprintf(progress, "all is copied, but VACUUM ANALYZE failed; run it yourself: %v\n", err)
-	}
-	return report, nil
+	return report, finishCopy(ctx, tx, tables, rebuild)
 }
 
 // dropForCopy drops the foreign keys, and the indexes that no constraint
@@ -303,34 +309,39 @@ func copyTableRows(ctx context.Context, src *DB, conn *sql.Conn, tx *sql.Tx, tab
 		return 0, err
 	}
 	defer func() { _ = rows.Close() }()
-	vals, ptrs := make([]any, len(cols)), make([]any, len(cols))
-	for i := range vals {
-		ptrs[i] = &vals[i]
-	}
 	var copied int64
 	err = conn.Raw(func(c any) error {
 		pg, err := pgxConn(c)
 		if err != nil {
 			return err
 		}
-		copied, err = pg.CopyFrom(ctx, pgx.Identifier{table}, names, pgx.CopyFromFunc(func() ([]any, error) {
-			if !rows.Next() {
-				return nil, rows.Err()
-			}
-			if err := rows.Scan(ptrs...); err != nil {
-				return nil, err
-			}
-			for i, v := range vals {
-				vals[i] = pgValue(copyValue(v, cols[i].dataType))
-			}
-			return vals, nil
-		}))
+		copied, err = pg.CopyFrom(ctx, pgx.Identifier{table}, names, rowsForCopy(rows, cols))
 		return err
 	})
 	if err != nil {
 		return 0, err
 	}
 	return verifyCount(ctx, src, tx, table, copied)
+}
+
+// rowsForCopy gives rows of SQLite the types of cols.
+func rowsForCopy(rows *sql.Rows, cols []copyColumn) pgx.CopyFromSource {
+	vals, ptrs := make([]any, len(cols)), make([]any, len(cols))
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+	return pgx.CopyFromFunc(func() ([]any, error) {
+		if !rows.Next() {
+			return nil, rows.Err()
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return nil, err
+		}
+		for i, v := range vals {
+			vals[i] = pgValue(copyValue(v, cols[i].dataType))
+		}
+		return vals, nil
+	})
 }
 
 // pgxConn is what is within a connection of the pool.
