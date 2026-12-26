@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -26,8 +27,8 @@ import (
 // @Description bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
 // @Description somebody canceled the transfer, it is a 409. A request for one range without an
 // @Description ID is answered 206 and not listed, nor is one with offset or length. All are in the activity log; further ranges of
-// @Description the same file may share an entry for 5 minutes, with a second one when a range without an
-// @Description end is asked for or they add up to more than 1 MiB. In place of the bearer token it takes
+// @Description the same file may share an entry for 5 minutes, with a second one when they add up to more than
+// @Description 1 MiB or half of the file. In place of the bearer token it takes
 // @Description exp and preview_token of fs_preview_token. Needs files:read.
 // @ID          fs_download
 // @Tags        files
@@ -44,7 +45,7 @@ import (
 // @Param       X-Transfer-Id header string false "The download to go on with, from the header of its first answer"
 // @Success     200 {file} file
 // @Success     206 {file} file "the range"
-// @Failure     400 {object} errorJSON "no path, or an X-Transfer-Id without Range: bytes=N-"
+// @Failure     400 {object} errorJSON "no path, offset or length is no number from 0 on, or an X-Transfer-Id without Range: bytes=N-"
 // @Failure     403 {object} deniedJSON "missing files:read"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline; or the caller has no such download"
 // @Failure     408 {object} errorJSON "the caller's access ended while it ran"
@@ -81,13 +82,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		case ranged:
 			serveFsReadRange(c, d.deps, files, path, spec)
 		default:
-			offset, _ := parseInt64Query(c, "offset")
-			length, _ := parseInt64Query(c, "length")
-			if offset > 0 || length > 0 {
-				d.part(offset, length)
-				return
-			}
-			d.start()
+			d.byQuery()
 		}
 	}
 }
@@ -113,6 +108,20 @@ func (d *fileDownload) unregister() {
 	}
 }
 
+// byQuery sends the part that offset and length name, or the whole file.
+func (d *fileDownload) byQuery() {
+	offset, err := parseInt64Query(d.c, "offset")
+	length, err2 := parseInt64Query(d.c, "length")
+	switch {
+	case err != nil || err2 != nil:
+		badRequest(d.c, "offset and length are numbers from 0 on")
+	case offset > 0 || length > 0:
+		d.part(offset, length)
+	default:
+		d.start()
+	}
+}
+
 // part sends the bytes that offset and length name, for example a page of the
 // viewer. Like a range, it is not listed as a transfer.
 func (d *fileDownload) part(offset, length int64) {
@@ -124,14 +133,11 @@ func (d *fileDownload) part(offset, length int64) {
 		return
 	}
 	defer file.close()
-	asked, read := length, fmt.Sprintf("bytes */%d", file.size)
-	if left := file.size - offset; left > 0 {
-		if length == 0 || length > left {
-			length = left
-		}
-		read = fmt.Sprintf("bytes %d-%d/%d", offset, offset+length-1, file.size)
+	n := max(file.size-offset, 0)
+	if length > 0 {
+		n = min(n, length)
 	}
-	d.deps.Activity.PartRead(d.files.Host, d.path, asked, read)
+	d.deps.Activity.PartRead(d.files.Host, d.path, offset, n, file.size)
 	d.c.Status(http.StatusOK)
 	d.send(ctx, file, 0)
 }
@@ -278,19 +284,12 @@ func refuseRead(c *gin.Context, deps FileArchiveDeps, files *operations.HostFile
 	writeCutError(c, err)
 }
 
-// parseInt64Query is the query parameter key; zero if it is missing or no
-// number.
-func parseInt64Query(c *gin.Context, key string) (int64, bool) {
+// parseInt64Query is the query parameter key, zero if it is missing.
+func parseInt64Query(c *gin.Context, key string) (int64, error) {
 	s := c.Query(key)
 	if s == "" {
-		return 0, false
+		return 0, nil
 	}
-	var n int64
-	for _, ch := range s {
-		if ch < '0' || ch > '9' {
-			return 0, false
-		}
-		n = n*10 + int64(ch-'0')
-	}
-	return n, true
+	n, err := strconv.ParseUint(s, 10, 63)
+	return int64(n), err // #nosec G115 -- 63 bits
 }

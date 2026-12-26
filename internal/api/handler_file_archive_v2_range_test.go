@@ -292,6 +292,13 @@ func TestFileRead_PartByQueryIsNotATransfer(t *testing.T) {
 			t.Errorf("%s: %s %q, want %q", query, resp.Status, got, want)
 		}
 	}
+	for _, query := range []string{"&offset=1&length=18446744073709551615", "&length=9223372036854775808", "&offset=-1", "&length=x"} {
+		resp := fsReadGet(t, srv.URL, a.fixture.URL("/fs/read?path=/x"+query), a.fixture.Token, "")
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: %s, want 400", query, resp.Status)
+		}
+	}
 	a.recorder.mu.Lock()
 	defer a.recorder.mu.Unlock()
 	if len(a.recorder.created) != 0 {

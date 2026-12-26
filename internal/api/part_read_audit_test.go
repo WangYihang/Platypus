@@ -49,6 +49,8 @@ func TestFileRead_Range_Audited(t *testing.T) {
 	}
 	get("/small-first&length=1", "", http.StatusOK)
 	get("/small-first&offset=1", "", http.StatusOK)
+	get("/last-first&offset=99", "", http.StatusOK)
+	get("/last-first&offset=0&length=100", "", http.StatusOK)
 	get("/both", "bytes=0-9", http.StatusPartialContent)
 	get("/suffix", "bytes=-10", http.StatusPartialContent)
 	get("/past-the-end", "bytes=100-", http.StatusRequestedRangeNotSatisfiable)
@@ -79,7 +81,7 @@ func TestFileRead_Range_Audited(t *testing.T) {
 			t.Errorf("%s: read by %q", row.TargetLabel, row.ActorUser)
 		}
 		reader := "user "
-		if strings.Contains(row.Meta, "bytes 0-99") {
+		if row.TargetLabel == "/open" && strings.Contains(row.Meta, "bytes 0-99") {
 			reader = "link "
 		}
 		got[reader+row.TargetLabel+" "+row.Meta] = true
@@ -87,6 +89,7 @@ func TestFileRead_Range_Audited(t *testing.T) {
 	want := []string{
 		`user /open {"range":"bytes 1-99/100"}`,
 		`user /small-first {"range":"bytes 0-0/100"}`, `user /small-first {"range":"bytes 1-99/100"}`,
+		`user /last-first {"range":"bytes 99-99/100"}`, `user /last-first {"range":"bytes 0-99/100"}`,
 		`user /both {"range":"bytes 0-9/100"}`, `user /suffix {"range":"bytes 90-99/100"}`, `link /open {"range":"bytes 0-99/100"}`,
 	}
 	if len(rows) != len(want) {

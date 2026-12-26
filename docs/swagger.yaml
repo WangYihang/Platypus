@@ -23114,8 +23114,8 @@ paths:
         bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
         somebody canceled the transfer, it is a 409. A request for one range without an
         ID is answered 206 and not listed, nor is one with offset or length. All are in the activity log; further ranges of
-        the same file may share an entry for 5 minutes, with a second one when a range without an
-        end is asked for or they add up to more than 1 MiB. In place of the bearer token it takes
+        the same file may share an entry for 5 minutes, with a second one when they add up to more than
+        1 MiB or half of the file. In place of the bearer token it takes
         exp and preview_token of fs_preview_token. Needs files:read.
       operationId: fs_download
       parameters:
@@ -23178,7 +23178,8 @@ paths:
           schema:
             type: file
         "400":
-          description: 'no path, or an X-Transfer-Id without Range: bytes=N-'
+          description: 'no path, offset or length is no number from 0 on, or an X-Transfer-Id
+            without Range: bytes=N-'
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":

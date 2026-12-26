@@ -1,7 +1,6 @@
 package operations
 
 import (
-	"math"
 	"slices"
 	"strconv"
 	"testing"
@@ -34,23 +33,23 @@ func TestPartReads_OneRowInAWindow(t *testing.T) {
 func TestPartReads_ASecondRowWhenItBecomesMuch(t *testing.T) {
 	now := time.Now()
 	for name, tc := range map[string]struct {
-		asked []int64
-		want  []bool
+		sent []int64
+		want []bool
 	}{
-		"small parts add up": {[]int64{1, fewBytes - 1, 1, 1, 0}, []bool{true, false, true, false, false}},
-		"no end":             {[]int64{1, 0, 0, fewBytes + 1}, []bool{true, true, false, false}},
-		"much at once":       {[]int64{math.MaxInt64, 1, 0}, []bool{true, false, false}},
-		"much after little":  {[]int64{1, math.MaxInt64, 1}, []bool{true, true, false}},
+		"small parts add up":     {[]int64{4, 6, 1, 1, 100}, []bool{true, false, true, false, false}},
+		"much after little":      {[]int64{1, 99, 99}, []bool{true, true, false}},
+		"much at once":           {[]int64{99, 1, 99}, []bool{true, false, false}},
+		"nothing, then too much": {[]int64{0, 0, 11}, []bool{true, false, true}},
 	} {
 		var p partReads
-		got := make([]bool, len(tc.asked))
-		for i, asked := range tc.asked {
-			got[i] = p.count([32]byte{}, asked, now)
+		got := make([]bool, len(tc.sent))
+		for i, n := range tc.sent {
+			got[i] = p.count([32]byte{}, n, 10, now)
 		}
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%s: rows %v, want %v", name, got, tc.want)
 		}
-		if !p.count([32]byte{}, 1, now.Add(partReadWindow)) {
+		if !p.count([32]byte{}, 1, 10, now.Add(partReadWindow)) {
 			t.Errorf("%s: no row after the window", name)
 		}
 	}

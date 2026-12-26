@@ -13,21 +13,25 @@ const (
 	// partReadWindow is how long further reads of parts of a file share the
 	// activity row of the first: a player asks for a part at every seek.
 	partReadWindow = 5 * time.Minute
-	// fewBytes is what parts may add up to before there is a second row.
+	// fewBytes is what parts may add up to before there is a second row, or half
+	// of a smaller file.
 	fewBytes = 1 << 20
 	// maxPartReads bounds what partReads keeps.
 	maxPartReads = 4096
 )
 
-// PartRead records that the caller reads a part of the file at path, once in
-// partReadWindow for the same reader and file, and once more when it
-// becomes much: small parts must not hide that the whole file went out. asked is the length asked for, 0 for all to
-// the end; contentRange is the part, as in the header Content-Range.
-func (a *TransferAudit) PartRead(host *storage.Host, path string, asked int64, contentRange string) {
-	if a == nil || a.caller == nil || !a.parts.count(a.partKey(host.ID, path), asked, time.Now()) {
+// PartRead records that the caller gets n bytes from byte start on of the file
+// at path, which has size bytes: once in partReadWindow for the same reader and
+// file, and once more when it becomes much, which small parts must not hide.
+func (a *TransferAudit) PartRead(host *storage.Host, path string, start, n, size int64) {
+	if a == nil || a.caller == nil || !a.parts.count(a.partKey(host.ID, path), n, min(fewBytes, size/2), time.Now()) {
 		return
 	}
-	a.Access(host, "download.file", path, "", map[string]any{"range": contentRange})
+	part := fmt.Sprintf("bytes */%d", size)
+	if n > 0 {
+		part = fmt.Sprintf("bytes %d-%d/%d", start, start+n-1, size)
+	}
+	a.Access(host, "download.file", path, "", map[string]any{"range": part})
 }
 
 func (a *TransferAudit) partKey(hostID, path string) [sha256.Size]byte {
@@ -52,20 +56,20 @@ type partReads struct {
 
 type partRow struct {
 	at    time.Time
-	bytes int64 // asked for since
+	bytes int64 // sent since
 	much  bool  // there is a row for that too
 }
 
 // first reports whether key has no row of the last partReadWindow, and
 // remembers now as its row.
 func (p *partReads) first(key [sha256.Size]byte, now time.Time) bool {
-	return p.count(key, 1, now)
+	return p.count(key, 0, 0, now)
 }
 
-// count is first for a read of asked bytes, 0 for all to the end. It also
-// reports true once when they become much. When full it forgets everything,
+// count is first for a read of n bytes. It also reports true once when they add
+// up to more than few. When full it forgets everything,
 // which costs further rows but never loses one.
-func (p *partReads) count(key [sha256.Size]byte, asked int64, now time.Time) bool {
+func (p *partReads) count(key [sha256.Size]byte, n, few int64, now time.Time) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	row, known := p.rows[key]
@@ -75,9 +79,8 @@ func (p *partReads) count(key [sha256.Size]byte, asked int64, now time.Time) boo
 	if row.much {
 		return false
 	}
-	if row.much = asked <= 0 || asked > fewBytes-row.bytes; !row.much {
-		row.bytes += asked
-	}
+	row.bytes += n
+	row.much = row.bytes > few
 	if p.rows == nil || !known && len(p.rows) >= maxPartReads {
 		p.rows = map[[sha256.Size]byte]partRow{}
 	}

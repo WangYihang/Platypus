@@ -154,7 +154,7 @@ func serveFsReadRange(
 	}
 	contentLen := end - offset + 1
 	contentRange := fmt.Sprintf("bytes %d-%d/%d", offset, end, size)
-	deps.Activity.PartRead(files.Host, path, length, contentRange)
+	deps.Activity.PartRead(files.Host, path, offset, contentLen, size)
 
 	c.Header("Content-Type", "application/octet-stream")
 	c.Header("Content-Disposition", fileAttachment(path))
