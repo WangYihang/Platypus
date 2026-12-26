@@ -11,8 +11,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // infoSmokeReq runs a GET with an optional Bearer token.
@@ -28,7 +29,10 @@ func infoSmokeReq(_ *testing.T, r *gin.Engine, method, path, tok string) *httpte
 
 func setupInfoV1Router(t *testing.T) (*gin.Engine, string) {
 	t.Helper()
-	auth, _, token := authWithSession(t)
+	_, db := authTestSetup(t)
+	auth := NewAuth()
+	auth.SetOpaqueVerifier(NewTokenVerifier(db, optoken.NewCache(64, 30*time.Second)))
+	token := mintSessionForTest(t, db, seedUserForAPITest(t, db, "root", user.RoleAdmin))
 	r := gin.New()
 	RegisterV1Routes(r, auth)
 	return r, token
@@ -80,8 +84,8 @@ func TestInfoV1_RuntimeAndCounts(t *testing.T) {
 	r, tok := setupInfoV1Router(t)
 	prev := Counts
 	defer func() { Counts = prev }()
-	Counts = func(context.Context, *operations.Caller) (*storage.Counts, error) {
-		return &storage.Counts{
+	Counts = func(context.Context) (storage.Counts, error) {
+		return storage.Counts{
 			Hosts: 12, LiveHosts: 9,
 			Sessions: 47, LiveSessions: 3,
 		}, nil

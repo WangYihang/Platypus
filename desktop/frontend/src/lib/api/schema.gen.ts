@@ -7888,8 +7888,8 @@ export interface ServerInfoResponse {
     /** Network identity. */
     public_addr: string;
     /**
-     * Counts over all projects, absent for a token for chosen projects and
-     * for who sees only some hosts of one.
+     * Counts over all projects, for global administrators only, and not for
+     * their tokens for chosen projects.
      *
      * SessionCount stays as the legacy "live agent count" alias for
      * backwards-compat with older clients; new fields are

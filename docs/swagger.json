@@ -3631,7 +3631,7 @@
         },
         "/api/v1/info": {
             "get": {
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which only a global administrator gets, and not with a token for chosen projects. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -55145,7 +55145,7 @@
                     "type": "string"
                 },
                 "session_count": {
-                    "description": "Counts over all projects, absent for a token for chosen projects and\nfor who sees only some hosts of one.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
+                    "description": "Counts over all projects, for global administrators only, and not for\ntheir tokens for chosen projects.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
                     "type": "integer"
                 },
                 "started_at": {

@@ -5,6 +5,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Changed (v2.8.0)
+
+- (api) `GET /api/v1/info` has the numbers of hosts and sessions over all projects (`session_count`, `live_session_count`, `total_session_count`,
+  `host_count`, `live_host_count`) only for global administrators. For others the fields are absent, as they were for a token for chosen projects.
+  The CLI and the clients do not read them. *Admin → Server status* has no cards for them then.
+
 ### Added (v2.7.0)
 
 - (hosts) **Several hosts open in tabs, and two of them side by side** (#681). There are no tabs until somebody asks for them: select hosts in

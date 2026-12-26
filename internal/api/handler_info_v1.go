@@ -22,11 +22,8 @@ var LiveAgentCounter func() int = func() int { return 0 }
 // Counts returns the cross-project host / session telemetry the
 // status bar polls at 1 Hz. main() wires this to storage.DB.Counts;
 // tests stub it. Defaults to an always-zero implementation so the
-// handler doesn't crash when no DB is attached. It answers nil for a caller who
-// may not see them: one who sees only some of the hosts of a project.
-var Counts = func(context.Context, *operations.Caller) (*storage.Counts, error) {
-	return &storage.Counts{}, nil
-}
+// handler doesn't crash when no DB is attached.
+var Counts = func(context.Context) (storage.Counts, error) { return storage.Counts{}, nil }
 
 // CannotSave returns what keeps the server from storing anything, nil while it
 // can. The server sets it.
@@ -65,8 +62,8 @@ type serverInfoResponse struct {
 	// Network identity.
 	PublicAddr string `json:"public_addr"`
 
-	// Counts over all projects, absent for a token for chosen projects and
-	// for who sees only some hosts of one.
+	// Counts over all projects, for global administrators only, and not for
+	// their tokens for chosen projects.
 	//
 	// SessionCount stays as the legacy "live agent count" alias for
 	// backwards-compat with older clients; new fields are
@@ -85,7 +82,7 @@ type serverInfoResponse struct {
 // GetServerInfoV1 returns build and runtime metadata for the server.
 //
 // @Summary     Get server info
-// @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.
+// @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which only a global administrator gets, and not with a token for chosen projects. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.
 // @ID          get_server_info
 // @Tags        info
 // @Produce     json
@@ -113,15 +110,15 @@ func GetServerInfoV1(c *gin.Context) {
 	}
 	caller := restCaller(c)
 	info.CannotSave = CannotSave(c.Request.Context(), caller)
-	counts, err := Counts(c.Request.Context(), caller)
-	if err != nil {
-		counts = &storage.Counts{}
-	}
-	if counts != nil && (caller == nil || !caller.Limited()) {
+	if caller != nil && caller.IsGlobalAdmin() && !caller.Limited() {
 		// session_count is what this server has in memory, for older clients;
 		// live_session_count comes from the database and is the one that
 		// counts. Without an answer of the database they are 0, and the
 		// status bar still has the rest.
+		counts, err := Counts(c.Request.Context())
+		if err != nil {
+			counts = storage.Counts{}
+		}
 		live := LiveAgentCounter()
 		info.SessionCount, info.LiveSessionCount, info.TotalSessionCount = &live, &counts.LiveSessions, &counts.Sessions
 		info.HostCount, info.LiveHostCount = &counts.Hosts, &counts.LiveHosts

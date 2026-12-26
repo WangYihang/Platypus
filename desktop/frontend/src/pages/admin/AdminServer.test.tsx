@@ -26,6 +26,8 @@ vi.mock("./NewVersionAlert", () => ({ default: () => null }));
 vi.mock("./ServerBackupCard", () => ({ default: () => null }));
 vi.stubGlobal("__APP_COMMIT__", "abc1234");
 
+import { getServerInfo } from "@/lib/api";
+
 import AdminServer, { versionLabel } from "./AdminServer";
 
 describe("AdminServer", () => {
@@ -38,6 +40,14 @@ describe("AdminServer", () => {
             "href",
             "https://github.com/WangYihang/Platypus/releases/tag/v2.6.0",
         );
+    });
+
+    it("has no cards for totals that the server keeps back", async () => {
+        const { live_host_count: _h, live_session_count: _s, ...info } = await getServerInfo();
+        vi.mocked(getServerInfo).mockResolvedValueOnce(info);
+        render(<AdminServer />);
+        expect(await screen.findByText("321")).toBeInTheDocument();
+        expect(screen.queryByText(/in all projects/)).not.toBeInTheDocument();
     });
 
     it("writes one v before a version", () => {

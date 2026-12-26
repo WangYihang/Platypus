@@ -105,8 +105,9 @@ func TestTokenForOneProjectReadsNoAccountActivity(t *testing.T) {
 	}
 }
 
-// Nor does it get the counts over all projects or the sessions of its owner.
-func TestTokenForOneProjectGetsNoServerCounts(t *testing.T) {
+// Nor does it get the sessions of its owner, or the counts over all projects,
+// which are for global administrators.
+func TestWhoGetsServerCounts(t *testing.T) {
 	s := newAccessServer(t)
 	limited := s.tokenFor(t, s.root.ID, storage.TokenProjects{IDs: []string{s.here.id}}, "projects:read")
 	for token, open := range map[string]bool{limited: false, s.token(t, s.root.ID, "projects:read"): true, s.sessionOf(t, s.root.ID): true} {
@@ -117,6 +118,11 @@ func TestTokenForOneProjectGetsNoServerCounts(t *testing.T) {
 		w = s.do(http.MethodGet, "/api/v1/auth/sessions", token, "")
 		if (w.Code == http.StatusOK) != open || !open && !strings.Contains(w.Body.String(), "session_required") {
 			t.Errorf("sessions, want them: %v: %d %s", open, w.Code, w.Body)
+		}
+	}
+	for name, token := range map[string]string{"admin of a project": s.session(t, "project-admin", "viewer", s.here.id, "admin"), "user without a project": s.session(t, "stranger", "viewer", "", "")} {
+		if w := s.do(http.MethodGet, "/api/v1/info", token, ""); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "_count") {
+			t.Errorf("info of a %s: %d %s", name, w.Code, w.Body)
 		}
 	}
 }

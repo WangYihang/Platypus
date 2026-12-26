@@ -86,12 +86,17 @@ function Metrics({ info, at, series }: { info: ServerInfo; at: number; series: (
                 }
             />
             <MetricCard label={t("admin:server.uptime")} value={formatUptimeSeconds(uptime)} hint={t("admin:server.started", { time: new Date(info.started_at).toLocaleString(locale()) })} />
-            <MetricCard label={t("admin:server.hosts")} value={info.live_host_count ?? "—"} hint={t("admin:server.hostsAll", { n: info.host_count ?? "—" })} />
-            <MetricCard
-                label={t("admin:server.sessions")}
-                value={info.live_session_count ?? info.session_count}
-                hint={t("admin:server.sessionsAll", { n: info.total_session_count ?? "—" })}
-            />
+            {/* Only a global administrator gets these. */}
+            {info.live_host_count !== undefined && (
+                <MetricCard label={t("admin:server.hosts")} value={info.live_host_count} hint={t("admin:server.hostsAll", { n: info.host_count ?? "—" })} />
+            )}
+            {info.live_session_count !== undefined && (
+                <MetricCard
+                    label={t("admin:server.sessions")}
+                    value={info.live_session_count}
+                    hint={t("admin:server.sessionsAll", { n: info.total_session_count ?? "—" })}
+                />
+            )}
         </AutoGrid>
     );
 }
