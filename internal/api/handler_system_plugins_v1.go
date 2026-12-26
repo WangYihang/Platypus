@@ -59,7 +59,7 @@ type systemPluginInfo struct {
 	// to skip incompatible plugins for an already-enrolled agent.
 	OSTargets   []string `json:"os_targets,omitempty"`
 	ArchTargets []string `json:"arch_targets,omitempty"`
-	// bytes is what an install sends; only in the catalog.
+	// bytes is the size of its files; only in the catalog.
 	bytes int64
 	// build are its files, only in the catalog of the agent links.
 	build *systemBuild

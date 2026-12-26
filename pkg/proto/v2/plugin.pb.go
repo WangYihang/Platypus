@@ -1015,6 +1015,10 @@ type PluginInlineSource struct {
 	// Total .wasm size in bytes; the agent uses this to validate the
 	// streamed length before instantiating wazero.
 	WasmSizeBytes uint64 `protobuf:"varint,1,opt,name=wasm_size_bytes,json=wasmSizeBytes,proto3" json:"wasm_size_bytes,omitempty"`
+	// The WASM chunks are gzip-compressed. Only for an agent that said
+	// takes_gzip. wasm_size_bytes, the digest and the signature are those of
+	// the .wasm itself.
+	Gzip          bool `protobuf:"varint,2,opt,name=gzip,proto3" json:"gzip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1054,6 +1058,13 @@ func (x *PluginInlineSource) GetWasmSizeBytes() uint64 {
 		return x.WasmSizeBytes
 	}
 	return 0
+}
+
+func (x *PluginInlineSource) GetGzip() bool {
+	if x != nil {
+		return x.Gzip
+	}
+	return false
 }
 
 // PluginURLSource: agent dials the URL itself. sha256 is mandatory
@@ -1411,9 +1422,11 @@ func (*PluginListRequest) Descriptor() ([]byte, []int) {
 }
 
 type PluginListResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Plugins       []*PluginInfo          `protobuf:"bytes,1,rep,name=plugins,proto3" json:"plugins,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Plugins []*PluginInfo          `protobuf:"bytes,1,rep,name=plugins,proto3" json:"plugins,omitempty"`
+	Error   string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	// The agent installs a build whose .wasm is sent gzip-compressed.
+	TakesGzip     bool `protobuf:"varint,3,opt,name=takes_gzip,json=takesGzip,proto3" json:"takes_gzip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1460,6 +1473,13 @@ func (x *PluginListResponse) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+func (x *PluginListResponse) GetTakesGzip() bool {
+	if x != nil {
+		return x.TakesGzip
+	}
+	return false
 }
 
 // PluginInfo is one row of the agent's installed-plugin catalog as
@@ -2341,9 +2361,10 @@ const file_plugin_proto_rawDesc = "" +
 	"\vconfig_json\x182 \x01(\fR\n" +
 	"configJson\x122\n" +
 	"\x15config_schema_version\x183 \x01(\x05R\x13configSchemaVersionB\b\n" +
-	"\x06source\"<\n" +
+	"\x06source\"P\n" +
 	"\x12PluginInlineSource\x12&\n" +
-	"\x0fwasm_size_bytes\x18\x01 \x01(\x04R\rwasmSizeBytes\"\x95\x01\n" +
+	"\x0fwasm_size_bytes\x18\x01 \x01(\x04R\rwasmSizeBytes\x12\x12\n" +
+	"\x04gzip\x18\x02 \x01(\bR\x04gzip\"\x95\x01\n" +
 	"\x0fPluginURLSource\x12\x19\n" +
 	"\bwasm_url\x18\x01 \x01(\tR\awasmUrl\x12#\n" +
 	"\rsignature_url\x18\x02 \x01(\tR\fsignatureUrl\x12!\n" +
@@ -2386,10 +2407,12 @@ const file_plugin_proto_rawDesc = "" +
 	"\x05actor\x18\x03 \x01(\tR\x05actor\"/\n" +
 	"\x17PluginUninstallResponse\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\"\x13\n" +
-	"\x11PluginListRequest\"]\n" +
+	"\x11PluginListRequest\"|\n" +
 	"\x12PluginListResponse\x121\n" +
 	"\aplugins\x18\x01 \x03(\v2\x17.platypus.v2.PluginInfoR\aplugins\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\x9f\x04\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1d\n" +
+	"\n" +
+	"takes_gzip\x18\x03 \x01(\bR\ttakesGzip\"\x9f\x04\n" +
 	"\n" +
 	"PluginInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +

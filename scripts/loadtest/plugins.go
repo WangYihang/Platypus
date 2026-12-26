@@ -59,7 +59,7 @@ func (p *installed) serve(ctx context.Context, stream io.ReadWriteCloser, req *v
 	defer func() { _ = stream.Close() }()
 	switch op := req.GetOp().(type) {
 	case *v2pb.PluginMgmtRequest_List:
-		return link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{Plugins: p.list()}}})
+		return link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{Plugins: p.list(), TakesGzip: true}}})
 	case *v2pb.PluginMgmtRequest_Install:
 		for {
 			var chunk v2pb.PluginInstallChunk

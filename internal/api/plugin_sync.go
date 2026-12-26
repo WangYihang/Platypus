@@ -76,7 +76,7 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 		// All hosts get the same. Some 16 MB in memory are less than what
 		// reading them anew for each of thousands of hosts leaves behind.
 		if manifest, wasm, sig, err := readSystemBundle(systemBundle, p.ID, p.Version); err == nil {
-			p.build, p.bytes = &systemBuild{manifest: manifest, wasm: wasm, sig: sig}, int64(len(manifest)+len(wasm)+len(sig))
+			p.build, p.bytes = newSystemBuild(manifest, wasm, sig), int64(len(manifest)+len(wasm)+len(sig))
 		}
 		latestByID[p.ID] = p
 	}
@@ -84,17 +84,6 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 		log.Error("system plugins: %d of %d are left out, because their signatures do not cover plugin.yaml: no host gets them. Sign them again with `platypus-cli plugin sign`, or in the source with `task plugins:stage`", oldWay, len(catalog))
 	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
-}
-
-// systemBuild are the files of a system plugin. Nobody may change them.
-type systemBuild struct{ manifest, wasm, sig []byte }
-
-// files returns p's files, from the bundle when p does not have them.
-func (p systemPluginInfo) files(bundle fs.FS) (manifest, wasm, sig []byte, err error) {
-	if p.build != nil {
-		return p.build.manifest, p.build.wasm, p.build.sig, nil
-	}
-	return readSystemBundle(bundle, p.ID, p.Version)
 }
 
 // verifySystemPlugin checks p's files in the bundle with its key.
@@ -174,10 +163,11 @@ func reconcileSystemPlugins(
 		return nil
 	}
 
-	installed, err := listInstalledViaMgmt(ctx, sess, agentID)
+	list, err := listInstalledViaMgmt(ctx, sess, agentID)
 	if err != nil {
 		return fmt.Errorf("list installed: %w", err)
 	}
+	installed := list.GetPlugins()
 	// What is installed, by plugin id, to see what is missing or in another
 	// version.
 	haveInfo := make(map[string]*v2pb.PluginInfo, len(installed))
@@ -208,10 +198,11 @@ func reconcileSystemPlugins(
 	r := &systemReconcile{
 		sess: sess, agentID: agentID, agentOS: agentOS, agentArch: agentArch,
 		bundle: systemBundle, gate: gate, specByID: specByID, haveInfo: haveInfo, pubkey: cat.pubkey,
+		takesGzip: list.GetTakesGzip(),
 	}
 	if r.install(ctx, r.plan(ctx, desired, cat)) && gate.blocks != nil {
 		if after, err := listInstalledViaMgmt(ctx, sess, agentID); err == nil {
-			gate.blocks.SnapshotInstalled(ctx, agentID, after)
+			gate.blocks.SnapshotInstalled(ctx, agentID, after.GetPlugins())
 		}
 	}
 	return nil
@@ -228,6 +219,8 @@ type systemReconcile struct {
 	specByID           map[string]storage.PluginSpec
 	haveInfo           map[string]*v2pb.PluginInfo
 	pubkey             []byte
+	// takesGzip: the agent can unpack a build.
+	takesGzip bool
 }
 
 // plannedInstall is a build that is going to be installed.
@@ -321,7 +314,7 @@ func (r *systemReconcile) closed() bool {
 func (r *systemReconcile) push(ctx context.Context, p plannedInstall, round *operations.Preparation) bool {
 	id := p.info.ID
 	round.Start(id)
-	last, err := installOneViaMgmt(ctx, r.sess, r.agentID, p.info, p.spec, p.grants, r.pubkey, r.bundle,
+	last, err := installOneViaMgmt(ctx, r.sess, r.agentID, p.info, p.spec, p.grants, r.pubkey, r.bundle, r.takesGzip,
 		func(f *v2pb.PluginInstallProgress) { round.Progress(id, f) })
 	if err != nil {
 		log.Warn("plugin sync: install %s@%s on %s: %v", id, p.info.Version, r.agentID, err)
@@ -499,7 +492,7 @@ type pluginSyncSession interface {
 	OpenContext(ctx context.Context, streamType v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error)
 }
 
-func listInstalledViaMgmt(ctx context.Context, sess pluginSyncSession, agentID string) ([]*v2pb.PluginInfo, error) {
+func listInstalledViaMgmt(ctx context.Context, sess pluginSyncSession, agentID string) (*v2pb.PluginListResponse, error) {
 	req := &v2pb.PluginMgmtRequest{Op: &v2pb.PluginMgmtRequest_List{List: &v2pb.PluginListRequest{}}}
 	meta, err := proto.Marshal(req)
 	if err != nil {
@@ -517,7 +510,7 @@ func listInstalledViaMgmt(ctx context.Context, sess pluginSyncSession, agentID s
 	if errMsg := resp.GetError(); errMsg != "" {
 		return nil, errors.New(errMsg)
 	}
-	return resp.GetList().GetPlugins(), nil
+	return resp.GetList(), nil
 }
 
 func installOneViaMgmt(
@@ -529,6 +522,7 @@ func installOneViaMgmt(
 	grants []string,
 	pubkeyBytes []byte,
 	systemBundle fs.FS,
+	takesGzip bool,
 	seen func(*v2pb.PluginInstallProgress),
 ) (last *v2pb.PluginInstallProgress, err error) {
 	manifestBytes, wasmBytes, sigBytes, err := info.files(systemBundle)
@@ -538,6 +532,10 @@ func installOneViaMgmt(
 	if err := operations.CheckBuildSize(manifestBytes, wasmBytes, sigBytes); err != nil {
 		return nil, err
 	}
+	var packed []byte
+	if takesGzip && info.build != nil {
+		packed = info.build.packed()
+	}
 	req := &v2pb.PluginMgmtRequest{
 		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
 			PluginId:        info.ID,
@@ -545,6 +543,7 @@ func installOneViaMgmt(
 			PublisherPubkey: pubkeyBytes,
 			Source: &v2pb.PluginInstallRequest_Inline{Inline: &v2pb.PluginInlineSource{
 				WasmSizeBytes: uint64(len(wasmBytes)),
+				Gzip:          packed != nil,
 			}},
 			GrantedCapabilities: grants,
 			Actor:               "system:reconcile",
@@ -560,6 +559,9 @@ func installOneViaMgmt(
 		"plugin-sync-install-"+agentID+"-"+info.ID)
 	if err != nil {
 		return nil, fmt.Errorf("open install stream: %w", err)
+	}
+	if packed != nil {
+		wasmBytes = packed
 	}
 	progress, err := operations.InstallOverStream(ctx, stream, manifestBytes, wasmBytes, sigBytes, seen)
 	if err != nil {

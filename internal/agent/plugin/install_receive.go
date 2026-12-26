@@ -1,6 +1,8 @@
 package plugin
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -44,7 +46,7 @@ func validateInstallRequest(req *v2pb.PluginInstallRequest) error {
 func receiveSource(_ context.Context, stream io.Reader, req *v2pb.PluginInstallRequest) (manifest, wasm, sig []byte, err error) {
 	switch s := req.GetSource().(type) {
 	case *v2pb.PluginInstallRequest_Inline:
-		return readInlineChunks(stream, s.Inline.GetWasmSizeBytes())
+		return readInlineChunks(stream, s.Inline.GetWasmSizeBytes(), s.Inline.GetGzip())
 	case *v2pb.PluginInstallRequest_Url:
 		return nil, nil, nil, errors.New("url source not implemented in MVP; use inline")
 	default:
@@ -57,7 +59,7 @@ func receiveSource(_ context.Context, stream io.Reader, req *v2pb.PluginInstallR
 // segment is bounded by its own `last=true` frame; the segments must
 // arrive in this order. wasmExpected is the size declared in the
 // install request so we can refuse a wildly oversized stream early.
-func readInlineChunks(stream io.Reader, wasmExpected uint64) (manifest, wasm, sig []byte, err error) {
+func readInlineChunks(stream io.Reader, wasmExpected uint64, packed bool) (manifest, wasm, sig []byte, err error) {
 	manifest, err = readChunkSegment(stream, v2pb.PluginInstallChunk_KIND_MANIFEST, pluginbundle.MaxManifestBytes)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("manifest: %w", err)
@@ -70,6 +72,11 @@ func readInlineChunks(stream io.Reader, wasmExpected uint64) (manifest, wasm, si
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("wasm: %w", err)
 	}
+	if packed {
+		if wasm, err = unpack(wasm, maxWasm); err != nil {
+			return nil, nil, nil, fmt.Errorf("wasm: %w", err)
+		}
+	}
 	if wasmExpected > 0 && uint64(len(wasm)) != wasmExpected {
 		return nil, nil, nil, fmt.Errorf("wasm: declared size=%d, got %d", wasmExpected, len(wasm))
 	}
@@ -78,6 +85,23 @@ func readInlineChunks(stream io.Reader, wasmExpected uint64) (manifest, wasm, si
 		return nil, nil, nil, fmt.Errorf("signature: %w", err)
 	}
 	return manifest, wasm, sig, nil
+}
+
+// unpack returns what the gzip-compressed data holds, unless that is more than
+// most bytes: a small file can hold very much.
+func unpack(data []byte, most uint64) ([]byte, error) {
+	r, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("unpack: %w", err)
+	}
+	out, err := io.ReadAll(io.LimitReader(r, int64(most)+1)) //nolint:gosec // G115: a size of a build, far below
+	if err != nil {
+		return nil, fmt.Errorf("unpack: %w", err)
+	}
+	if uint64(len(out)) > most {
+		return nil, fmt.Errorf("size cap %d exceeded", most)
+	}
+	return out, nil
 }
 
 // readChunkSegment accumulates frames of one kind until last=true.

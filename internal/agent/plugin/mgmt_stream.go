@@ -75,7 +75,7 @@ func readChunk(stream io.Reader) (*v2pb.PluginInstallChunk, error) {
 func (r *Registry) replyList(stream io.Writer) error {
 	resp := &v2pb.PluginMgmtResponse{
 		Result: &v2pb.PluginMgmtResponse_List{
-			List: &v2pb.PluginListResponse{Plugins: r.List()},
+			List: &v2pb.PluginListResponse{Plugins: r.List(), TakesGzip: true},
 		},
 	}
 	if err := link.WriteFrame(stream, resp); err != nil {

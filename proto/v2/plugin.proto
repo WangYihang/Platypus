@@ -208,6 +208,10 @@ message PluginInlineSource {
   // Total .wasm size in bytes; the agent uses this to validate the
   // streamed length before instantiating wazero.
   uint64 wasm_size_bytes = 1;
+  // The WASM chunks are gzip-compressed. Only for an agent that said
+  // takes_gzip. wasm_size_bytes, the digest and the signature are those of
+  // the .wasm itself.
+  bool gzip = 2;
 }
 
 // PluginURLSource: agent dials the URL itself. sha256 is mandatory
@@ -272,6 +276,8 @@ message PluginListRequest {}
 message PluginListResponse {
   repeated PluginInfo plugins = 1;
   string error                = 2;
+  // The agent installs a build whose .wasm is sent gzip-compressed.
+  bool takes_gzip             = 3;
 }
 
 // PluginInfo is one row of the agent's installed-plugin catalog as
