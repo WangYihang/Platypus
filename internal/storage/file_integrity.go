@@ -163,6 +163,7 @@ func (db *DB) FileIntegrity() *FileIntegrityRepo { return &FileIntegrityRepo{db:
 // queryer is a database or a transaction.
 type queryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 func selectAll[T any](ctx context.Context, db queryer, scan func(rowScanner) (T, error), q string, args ...any) ([]T, error) {
@@ -242,7 +243,8 @@ func (r *FileIntegrityRepo) Scan(
 	})
 }
 
-// FileScanTx reads within a Scan.
+// FileScanTx reads within a Scan. What a Scan calls must read through it: with
+// the write lock held, a second connection may never come.
 type FileScanTx struct{ tx *sql.Tx }
 
 // Recent returns the versions of a file that were seen at since or later,
@@ -352,8 +354,17 @@ func saveContents(ctx context.Context, tx *sql.Tx, scan *FileScan) error {
 
 // Content returns the project's content with this hash, or ErrNotFound.
 func (r *FileIntegrityRepo) Content(ctx context.Context, projectID, hash string) ([]byte, error) {
+	return fileContent(ctx, r.db, projectID, hash)
+}
+
+// Content returns the project's content with this hash, or ErrNotFound.
+func (t *FileScanTx) Content(ctx context.Context, projectID, hash string) ([]byte, error) {
+	return fileContent(ctx, t.tx, projectID, hash)
+}
+
+func fileContent(ctx context.Context, q queryer, projectID, hash string) ([]byte, error) {
 	var encoding, body string
-	err := r.db.QueryRowContext(ctx, `SELECT encoding, body FROM file_contents WHERE project_id = ? AND hash = ?`, projectID, hash).Scan(&encoding, &body)
+	err := q.QueryRowContext(ctx, `SELECT encoding, body FROM file_contents WHERE project_id = ? AND hash = ?`, projectID, hash).Scan(&encoding, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
