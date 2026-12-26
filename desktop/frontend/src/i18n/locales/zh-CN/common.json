@@ -292,7 +292,9 @@
         "backupDue": "该备份服务端了",
         "newVersion": "{{version}} 已发布",
         "securityFix": "{{version}}：安全更新",
-        "newBuild": "服务端已更新，请重新加载页面"
+        "newBuild": "服务端已更新到 {{version}}",
+        "reload": "重新加载",
+        "version": "服务端版本"
     },
     "cannotSave": {
         "diskFull": "服务端磁盘已满，暂时不能保存新的数据",

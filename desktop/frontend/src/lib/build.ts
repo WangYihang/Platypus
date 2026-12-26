@@ -1,4 +1,4 @@
-interface Build {
+export interface Build {
     version: string;
     edition?: string;
 }

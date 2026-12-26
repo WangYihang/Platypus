@@ -1,6 +1,10 @@
+import { Link } from "react-router-dom";
+
 import StatusDot from "@/components/StatusDot";
 import { humanizeError } from "@/lib/humanizeError";
+import { fullVersion } from "@/lib/build";
 import { defaultServerURL, hostnameFromURL } from "@/lib/servers";
+import { useAccess } from "@/lib/useAccess";
 import { useServerPing, useServerURL } from "@/lib/useServerPing";
 
 import AdminNotices from "./AdminNotices";
@@ -11,8 +15,8 @@ import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
 // StatusBar is the last row of every page: whether the server answers and
-// how fast, and on the right what is running in the background: bulk
-// tasks and transfers. The server's own metrics are on the
+// how fast, and on the right what is running in the background, bulk
+// tasks and transfers, and the version of the server. The server's own metrics are on the
 // Admin page.
 export default function StatusBar() {
     const t = useT();
@@ -52,7 +56,16 @@ export default function StatusBar() {
                 <AdminNotices />
                 <RunningTasks />
                 <TransfersButton />
+                {ping.data !== undefined && <Version of={fullVersion(ping.data.build)} />}
             </span>
         </footer>
     );
+}
+
+function Version({ of }: { of: string }) {
+    const t = useT();
+    const title = t("common:status.version");
+    const look = "shrink-0 tabular-nums max-md:hidden";
+    if (!useAccess().can("admin:settings")) return <span className={look} title={title}>{of}</span>;
+    return <Link to="/admin/server" className={`${look} hover:text-text-primary hover:underline`} title={title}>{of}</Link>;
 }

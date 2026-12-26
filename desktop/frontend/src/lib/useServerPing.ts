@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { getServerInfo } from "@/lib/api";
 import { getSession, onActiveChange, onSessionChange } from "@/lib/auth";
-import { buildOf } from "@/lib/build";
+import type { Build } from "@/lib/build";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
 const PING_MS = 5_000;
@@ -27,7 +27,8 @@ export function useServerPing() {
         queryFn: async () => {
             const start = performance.now();
             const info = await getServerInfo();
-            return { ms: Math.round(performance.now() - start), cannotSave: info.cannot_save, build: buildOf(info) };
+            const build: Build = { version: info.version, edition: info.edition };
+            return { ms: Math.round(performance.now() - start), cannotSave: info.cannot_save, build };
         },
         refetchInterval: PING_MS,
         meta: NOT_OF_PAGE,

@@ -183,7 +183,7 @@ test("the server's figures are on the Admin page, and the status bar is quiet", 
     expect(await version.textContent()).not.toMatch(/^vv/);
 
     const bar = page.getByTestId("status-bar");
-    await expect(bar).toHaveText(new RegExp(`^Connected to 127\\.0\\.0\\.1:${BACKEND_PORT}\\d+ msTransfers$`));
+    await expect(bar).toHaveText(new RegExp(`^Connected to 127\\.0\\.0\\.1:${BACKEND_PORT}\\d+ msTransfersv\\S+$`));
     // The server goes away.
     await page.route(/\/api\/v1\/info$/, (route) => route.abort());
     await expect(bar.getByRole("status")).toHaveText(`Cannot reach 127.0.0.1:${BACKEND_PORT}`, { timeout: 10_000 });

@@ -434,7 +434,9 @@
         "backupDue": "Time for a server backup",
         "newVersion": "{{version}} is out",
         "securityFix": "{{version}}: security update",
-        "newBuild": "Server updated: reload the page"
+        "newBuild": "Server updated to {{version}}",
+        "reload": "Reload",
+        "version": "Version of the server"
     },
     "cannotSave": {
         "diskFull": "The server's disk is full. New data cannot be saved for now",

@@ -9,6 +9,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (ui) The status bar offers to load the page again when the server was updated since. It asks first if that would close a terminal, stop a transfer or
   lose changes. Until now a page stayed as it was until it needed code that is gone.
+- (ui) The status bar shows the version of the server at its right end. For administrators it leads to Admin → Server status. Phones do not show it.
 
 ### Changed (v2.8.0)
 

@@ -13,12 +13,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const offer = () => screen.queryByRole("button", { name: "Server updated: reload the page" });
+const offer = () => screen.queryByRole("button", { name: "Server updated to v2.8.0 (Example 1) Reload" });
 
 function updated() {
-    const { rerender } = render(<NewBuild build="v2.8.0" />);
+    const { rerender } = render(<NewBuild build={{ version: "v2.8.0" }} />);
     expect(offer()).toBeNull();
-    rerender(<NewBuild build="v2.8.0 example.1" />);
+    rerender(<NewBuild build={{ version: "v2.8.0", edition: "example.1" }} />);
     fireEvent.click(offer()!);
 }
 
