@@ -2,6 +2,7 @@ import { AppWindow, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import Brand from "@/components/Brand";
 import Keys from "@/components/Keys";
 import RefreshButton from "@/components/RefreshButton";
 import StatusDot from "@/components/StatusDot";
@@ -53,9 +54,7 @@ export default function TopBar({ user, serverURL, inServer, onAddServer, onManag
                     aria-label={t("layout:home")}
                     className="inline-flex h-8 shrink-0 items-center gap-2 pr-2 text-base font-semibold"
                 >
-                    <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-                        <path d="M8 2l6 6-6 6-6-6z" />
-                    </svg>
+                    <Brand />
                     <span className="max-md:hidden">Platypus</span>
                 </Link>
                 {inServer && (
