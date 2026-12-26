@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
@@ -516,7 +517,7 @@ func TestLoadOfLiar(t *testing.T) {
 		if len(got) != 1 {
 			t.Fatalf("took %+v", got)
 		}
-		view{way: got[0].Way, rtt: time.Second}.freer(offer{Way: Way{Path: []string{"g"}}})
+		view{way: got[0].Way, rtt: time.Second}.freer(offer{Way: Way{Path: []string{"g"}}}, rand.IntN)
 	})
 }
 
@@ -652,7 +653,7 @@ func FuzzAnswer(f *testing.F) {
 		synctest.Test(t, func(t *testing.T) {
 			for _, o := range newWorld(t).offersOfRaw(response) {
 				v := view{way: o.Way, rtt: time.Second}
-				v.freer(offer{Way: Way{Path: []string{"g"}}})
+				v.freer(offer{Way: Way{Path: []string{"g"}}}, rand.IntN)
 				v.shorter(o)
 				if o.cost() < 0 || late(o.cost()) < 0 || o.next() != "bad" {
 					t.Errorf("took %+v", o)

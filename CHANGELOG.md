@@ -14,6 +14,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.9.0)
 
+- (agent) Hosts behind other hosts settle sooner. Those several hosts away from a gateway knew only minutes later how many it carried, so too many left it
+  for another one, and some came back. Now a host asks for the present numbers before it changes to a way that carries fewer. Agents older than this answer as before.
 - (server) **With PostgreSQL, pages stay fast while writes wait for each other.** Waiting writes took all connections to the database, for example when many hosts
   connected while another server was writing, and pages had to wait too. One of the 30 connections is now for transactions that write; the
   limit, `--database-max-connections`, is still the sum. New metric `platypus_db_writers_waiting`, and the metrics `go_sql_*` count that connection as `db_name="platypus_writer"`. The
