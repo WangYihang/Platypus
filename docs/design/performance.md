@@ -284,7 +284,42 @@ What limits it, each found by what waited:
 joined hosts and links compared each with each, 46 s for one host list. The statistics cannot be right at that moment, so a query
 about all hosts must be written so that no plan is bad; `waitingSinceQuery` is the example.
 
-Not measured: 10,000 hosts, a year of data with 5,000, SQLite with these storms, and the web UI with 5,000 hosts.
+**The web UI with 5,000 hosts**, processor four times slower. The list draws only the rows in view, so it is as fast as with 1,000:
+with all 5,000 loaded the last page of 100 came after 1.0 to 1.5 s (1,000 hosts: 1.4 s), and a tick after 0.9 s. The overview's
+map took 3.5 to 4.3 s. The topology of 5,000 hosts, three runs each on one machine: 4.1 to 4.6 s with a pause of 2.2 to 2.6 s before, 1.9 to
+2.9 s with one of 0.7 to 0.9 s now. The hosts were sorted by name with `localeCompare`, which with options makes a new collator for each
+comparison: 0.25 s for 5,000 names, 0.01 s with one for all (`byName`). This machine was slower than the one [below](#the-web-ui), so
+compare only the numbers of one paragraph.
+
+What the server answers for all hosts at once, sent before and after compression, with nobody connected:
+
+| 5,000 hosts, asked again at most every 3 s while hosts change | Before | Now | Time |
+|---|---|---|---|
+| Topology | 2.4 MB | 0.33 MB | 0.3 s |
+| Topology of the last day | 1.2 MB | 0.29 MB | 0.4 s |
+| Agents to upgrade, asked for by the host list and the overview | 1.2 MB | 0.24 MB | 0.2 s |
+
+With all hosts online the topology has 5.1 MB before compression. During the first inventories of all hosts the slowest answer
+took 1.5 s, and all others less than 0.9 s.
+
+**SQLite**, one run each, all hosts enrolling within a minute:
+
+| | 200 | 500 | 1,000 |
+|---|---|---|---|
+| At rest: cores, memory | 0.37, 303 MB | 0.43, 377 MB | 0.59, 557 MB |
+| At rest: longest sign-in, host list | 0.33 s, 0.03 s | 0.31 s, 0.06 s | 0.31 s, 0.12 s |
+| Command on all, at most 500, longest | 0.25 s | 0.79 s | 0.70 s |
+| Enrolment: longest command, host list | 0.8 s, 0.3 s | 2.9 s, 1.8 s | 4.2 s, 3.1 s |
+| Enrolment: a new host has terminal and files, longest | 2.0 s | 5.6 s | 10.9 s |
+| All first inventories | 93 s | 230 s | 494 s |
+| Restart: all online, longest sign-in | 3.2 s, 0.4 s | 3.6 s, 0.7 s | 4.6 s, 1.5 s |
+| 40% of the hosts return: all online | 24 s | 24 s | 27 s |
+| Every inventory is due: all collected | 237 s | 526 s | 1,010 s |
+
+In the enrolment all connections wait behind the one that writes; SQLite has one writer. The advice of 500 hosts is a judgement: a year of
+data was measured with 100 and 1,000 hosts only.
+
+Not measured: 10,000 hosts, a year of data with 5,000, and SQLite above 1,000 hosts.
 
 ### Growth of the database
 

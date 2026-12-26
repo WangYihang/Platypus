@@ -27,6 +27,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.9.0)
 
+- (web) A click on "Load more" no longer jumps to the end of the list, past the new rows.
+- (web) The topology of 5,000 hosts stops a slow computer for 0.8 s, before 2.3, when it opens. Tables with thousands of rows also sort faster.
+- (server) The topology and the list of agents to upgrade are sent compressed: 0.9 MB in place of 4.8 with 5,000 hosts, which an open page asks for
+  again while hosts change.
+- (docs) [SQLite or PostgreSQL](docs/performance.md#sqlite-or-postgresql): SQLite up to 500 hosts, measured up to 1,000.
+- (server) A download whose browser or client went away says so in the list of transfers, and no longer "i/o deadline reached".
 - (server) With PostgreSQL, one NUL character in a host's shell history kept all of that history from being stored, and `db migrate-to-postgres` failed on one in
   SQLite. In any text NUL and broken UTF-8 now become `�`, with both databases. An error of the move names the table and the row.
 - (server) **Thousands of new hosts are ready about three times sooner.** With PostgreSQL, hosts that got their plugins and hosts that reported their inventories
